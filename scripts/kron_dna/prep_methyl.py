@@ -21,7 +21,7 @@ import csv
 import json
 import os
 from collections import defaultdict
-from multiprocessing import Pool
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -84,8 +84,10 @@ def one(exp: str) -> dict:
     reads, meth = np.zeros(cells, dtype=np.float64), np.zeros(cells, dtype=np.float64)
     used = 0
     for f in files:
-        t = pl.read_csv(f, separator="\t", has_header=False, columns=[0, 1, 9, 10], new_columns=["chrom", "start", "cov", "pct"],
-                        schema_overrides={"chrom": pl.Utf8, "start": pl.Int64, "cov": pl.Float64, "pct": pl.Float64})
+        t = pl.read_csv(f, separator="\t", has_header=False, infer_schema_length=0)
+        c = t.columns                                   # by place: polars has named them from 0 and from 1
+        t = t.select(pl.col(c[0]).alias("chrom"), pl.col(c[1]).cast(pl.Int64).alias("start"),
+                     pl.col(c[9]).cast(pl.Float64).alias("cov"), pl.col(c[10]).cast(pl.Float64).alias("pct"))
         used += add_table(reads, meth, layout, t["chrom"].to_numpy(), t["start"].to_numpy(), t["cov"].to_numpy(),
                           t["pct"].to_numpy(), b)
     frac = fraction(meth, reads, _G["min_reads"])
@@ -128,7 +130,8 @@ def main(select: Path, files: Path, out: Path, name: str = "hg38", bin: int = 12
     (out / "cells").mkdir(parents=True, exist_ok=True)
     g = dict(files=dict(by), out=out, bin=bin, layout=layout, cells=cells, min_reads=min_reads)
     infos = {}
-    with Pool(workers, initializer=_init, initargs=(g,)) as p:
+    # spawned, not forked: this process has used polars, whose thread pool a forked worker would wait on forever
+    with get_context("spawn").Pool(workers, initializer=_init, initargs=(g,)) as p:
         for info in p.imap_unordered(one, ids):
             infos[info["experiment"]] = info
             typer.echo(f"  {info['experiment']} {bio[info['experiment']]}: covered {info['covered_cells']:.3f} "
