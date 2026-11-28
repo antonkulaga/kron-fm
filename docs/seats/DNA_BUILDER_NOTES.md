@@ -460,3 +460,8 @@ trainer once validated:
   86, lowest 10.2 (CNhs13460); vs all cells median 224 (job 6671260, `check-hg38.json` in the scratch folder). Handed to
   the trainer for the Sunday resume. Catch-up step 4 done.
 - Left: Sunday the second Hi-C list (after downloads 6668046-8).
+- 28 Nov, 20:45: ENCODE releases no splice-junction tables for human (search `output_type=splice junctions`: 1 file), so
+  splice usage for cell lines cannot come from ENCODE files as they are; candidates are recount3's `sra` and `tcga`
+  sources (same file layout as GTEx, so `prep_gtex_junctions.py` would need only the tissue column generalised) or
+  junctions extracted from ENCODE alignments. Not started. Background waiter submits the second
+  `prep_hic_batch.py` pass (`dna-build-hic-batch`) when 6668046-8 end.
