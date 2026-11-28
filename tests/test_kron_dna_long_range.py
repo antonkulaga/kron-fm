@@ -43,6 +43,8 @@ def test_slow_heads_set_the_vendored_layers_decay():
     mixer = kron_core.blocks.kronlstm_mixer(64, 4, 0)                 # built on CPU; never run here
     per = mixer.dt_bias.shape[0] // mixer.A_log.shape[0]
     with torch.no_grad():                                             # heads 3 and 1 remember longest, in that order
+        mixer.A_log.zero_()                                           # (from equal heads: the layer's own draw
+        mixer.dt_bias.zero_()                                         # could put another head between them)
         mixer.dt_bias[3 * per:] -= 6.0
         mixer.dt_bias[per:2 * per] -= 3.0
     before = (mixer.A_log.clone(), mixer.dt_bias.clone(), mixer.f_proj[-1].weight.clone())
@@ -104,6 +106,8 @@ def test_memory_tiers_take_different_heads_and_leave_the_rest():
     mixer = kron_core.blocks.kronlstm_mixer(64, 4, 0)
     per = mixer.dt_bias.shape[0] // mixer.A_log.shape[0]
     with torch.no_grad():                                             # memory, longest first: heads 3, 1, 2, 0
+        mixer.A_log.zero_()
+        mixer.dt_bias.zero_()
         for k, shift in ((3, 6.0), (1, 4.0), (2, 2.0)):
             mixer.dt_bias[k * per:(k + 1) * per] -= shift
     before = mixer.dt_bias.clone()
