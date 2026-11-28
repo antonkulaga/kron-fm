@@ -608,3 +608,6 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
   The 122 `.hic` files (3.6 TB) are deleted; `selection.tsv` and `provenance.jsonl` remain to fetch them again.
 - Not done: expected curves without chr8/chr9 (point 12, needs the `.hic` again or a recompute from the stores'
   counts = value x expected); no map compared with a second map of its tissue.
+- 29 Nov, 03:10: trainer asked whether maps can be added on resume (644414806; the three from-scratch runs are pinned
+  to their 46 maps). Built `contacts.grow_tracks` (9183916), answered 644415081; wiring (names in the checkpoint, fresh
+  optimizer state for the grown layers) is the trainer's. Still running: `tss3-stranded-v2` rebuild (6671987).
