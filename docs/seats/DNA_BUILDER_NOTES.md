@@ -530,3 +530,20 @@ The writer's source note is in the private paper repository (notes/evidence). Th
 
 **Permissions asked in `#kron-fm>human decisions`** (Anton's rule 644397589; my 644398362): aligners' trust row,
 unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as fixed when answered.
+
+## 28 Nov, 22:15 CET
+
+- **Pushed:** 2af51bc (`prep_bigwig_binned.py --exact`, cache keyed by source/settings via `built_from`, tables always
+  reassembled), the slow-head test fix (they failed one run in three on the layer's random draw), and
+  `check_stranded_store.py source` (whole-chromosome check against the bigWig for tracks with a low sampled check).
+- **Point 8 explained:** 96 TSS tracks on chr1: Pearson >= 0.9875, no spurious cells; but 65-88 % of signal cells are
+  zero in the store for the weakest RAMPAGE tracks (byte truncation, point 7). `tss-stranded-v1/source-check.json`.
+- **Rebuilds with `--exact`, as v2 beside v1:** `splice-usage-gtex-v2-bin128` (job 6671967), `tss3-stranded-v2-bin128`
+  (job 6671987). Then: `check_stranded_store.py source` on each v2, tell the trainer; the same check (lost cells) on
+  eCLIP, PRO-cap, RNA-seq and the unstranded stores (bigWigs are in `scratch/kron-dna-build/tracks/<set>/files`).
+- **Anton's decisions tonight:** aligners may be installed (644399378; pinned bioconda env in scratch, no TRUST row
+  written by me); HF: private first under his personal account, 1 TB private allowance (644400120), upload starts
+  Sunday with the stores that are final; NTv3 tracks and extra species dropped from the new models (644399146,
+  644399636), so the 8 missing benchmark experiments matter for rescoring with our own tracks.
+- From-scratch models (trainer): 128-bp and 64-bp, 9 layers x 8 heads, tiers 2 slow + 2 medium; starts about 03:30 and
+  07:00 Sunday; no conditioning in them.
