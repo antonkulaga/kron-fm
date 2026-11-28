@@ -576,3 +576,17 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
   present (v1 lowest 13 %), rank r 1.000, annotated own sites with signal median 82 % (v1 58 %); told the trainer it can
   replace v1 at a restart (same ids, scales, non-zero means). The from-scratch runs (64-bp, 128-bp, control) started
   28 Nov 21:32 on v1 stores; main line, spectrum pilot and K562 arm are paused at checkpoints.
+
+## 29 Nov, 00:45 CET
+
+- `prep_methyl.py` fixed after two stuck jobs and a trial: workers spawned (a forked worker hangs on polars), columns by
+  place. Trial on 2 hg38 experiments: 56 % of cells known, mean fraction 0.80 genome-wide vs 0.44 at TSS cells, the two
+  tissues agree at r 0.71; 12 GB per worker. Full builds: jobs 6672272 (hg38), 6672273 (mm10) ->
+  `tracks/{hg38,mm10}/methyl-wgbs-v1-bin128`. Then: the same TSS check on all experiments, replicate/tissue sanity,
+  hand over.
+- T2T download done (44 enrichment, 58 coverage, 8 PRO-seq, 4 RNA-seq files). **Before binning:** the enrichment
+  bigWigs hold values from -4 to 8 (a log2 ratio, to verify in the T2T paper's methods), not ENCODE's fold change:
+  bin as 2**x (a transform option in `prep_bigwig_binned.py`) or use coverage + control; PRO-seq/RNA-seq come in four
+  mappability variants (default, k100, k100_21mer, dual-21mer): choose one (read the writer's note). Genome `chm13v2`
+  has `ntv3/split.u8` and `mappability.u8`; bigWig chromosome names match (chr1..chrY). bigWig files need
+  `<id>.bigWig` names (links) and a select.tsv.
