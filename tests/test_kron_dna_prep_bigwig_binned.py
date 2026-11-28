@@ -122,3 +122,53 @@ def test_a_negative_minus_strand_file_gives_the_same_cells(genomes, tmp_path, mo
         def header(self):
             return dict(minVal=-2.0, maxVal=3.0)
     assert Signed(Mixed()).sign == 1.0
+
+
+def test_weak_signal_survives_exact_binning_and_a_changed_source_is_built_again(genomes, tmp_path, monkeypatch):
+    """A signal under one byte step is zero in the byte encoding and kept by ``--exact``; and a track's cached
+    cells are used again only when they came from the same file and settings."""
+    import os
+
+    hgt, root = genomes["hgt"], genomes["root"]
+    idx = pl.read_parquet(hgt / "contigs.parquet").sort("offset")
+    total = int((idx["end"] - idx["start"]).sum())
+    (hgt / "ntv3").mkdir(exist_ok=True)
+    np.ones(total, dtype=np.uint8).tofile(hgt / "ntv3" / "split.u8")
+    bwd = tmp_path / "bw"
+    bwd.mkdir()
+    sizes = [(r["chrom"], int(r["end"])) for r in idx.iter_rows(named=True)]
+
+    def write(level: float, seed: int) -> None:
+        rng = np.random.default_rng(seed)
+        bw = pyBigWig.open(str(bwd / "W.bigWig"), "w")
+        bw.addHeader(sizes)
+        for c, n in sizes:
+            bw.addEntries(c, 0, values=np.where(rng.random(n) < 0.3, level, 0.0), span=1, step=1)
+        bw.close()
+
+    sel = tmp_path / "select.tsv"
+    sel.write_text("experiment\tfile\tassay\tbiosample\ttarget\toutput_type\nE1\tW\tsplice-donor\tliver\t\tusage\n")
+    BB = load("prep_bigwig_binned")
+    monkeypatch.setattr(BB, "interim_dir", lambda *p: root.joinpath(*p))
+    cells = -(-total // 16)
+    read = lambda out: np.fromfile(out / "log1p.f16", dtype=np.float16).astype(np.float32)
+    run = lambda out, exact: BB.main(sel, bwd, out, name="hgt", bin=16, workers=1, scale_percentile=99.99,
+                                     convert_only=False, provenance=None, check_cells=200, split=None, exact=exact)
+    write(0.001, 0)                              # log1p 0.001: under the byte step of this scale (0.69 / 255)
+    run(tmp_path / "bytes", False)
+    run(tmp_path / "exact", True)
+    assert read(tmp_path / "bytes").shape == (cells,) and not read(tmp_path / "bytes").any()
+    kept = read(tmp_path / "exact")
+    assert abs(float(kept.mean()) / (0.3 * np.log1p(0.001)) - 1) < 0.1
+    meta = json.loads((tmp_path / "exact" / "binned.json").read_text())
+    assert meta["exact"] and meta["encoding"].startswith("signal as read")
+    # the same folder again: byte encoding asked now, so the exact cells are stale and are not used
+    run(tmp_path / "exact", False)
+    assert not read(tmp_path / "exact").any()
+    # and a source file that changed (other positions) is read again
+    run(tmp_path / "exact", True)
+    before = read(tmp_path / "exact")
+    write(0.001, 1)
+    os.utime(bwd / "W.bigWig", ns=(1, 1))        # whatever the clock's grain, the file's time differs
+    run(tmp_path / "exact", True)
+    assert not np.array_equal(read(tmp_path / "exact"), before)

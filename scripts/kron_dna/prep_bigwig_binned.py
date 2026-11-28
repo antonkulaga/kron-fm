@@ -17,9 +17,15 @@ full pass, from 400 sampled 100 kb windows of the prepared genome's training spl
 per-base stores compute it after, over 1 base in 64 of that split. A NaN in a listed contig counts as zero (its share
 is recorded); a contig the bigWig does not list is unobserved and recorded.
 
+``--exact`` bins the signal as read, clipped at the scale's top but not rounded to bytes first: the byte step
+is ``scale / 255`` in log1p, so a signal under about ``expm1(scale / 510)`` (0.01 for a scale of 5) is otherwise
+rounded to zero before binning, which empties the weak sites of a sparse track (junction reads per million).
+
 Cells are ``[k * BIN, (k + 1) * BIN)`` of the global base layout, as bin_track_store.py writes them, so the output
 is read by ``xheads.BinnedTrackStore`` like any pre-binned store. Per-track results go to ``OUT_DIR/cells/`` (a rerun
-skips finished tracks, every file written under a temporary name and renamed); ``--convert-only`` stops there, so
+skips finished tracks, every file written under a temporary name and renamed; a finished track is one whose record
+names the same source file (size and time), bin, percentile, split and ``--exact`` as this run, any other is built
+again, and the store's two tables are always assembled anew); ``--convert-only`` stops there, so
 several jobs can convert parts of one selection; a last run on the whole list assembles ``target.f16``, ``log1p.f16``
 and ``binned.json``, then checks random cells against the bigWig read again.
 """
@@ -52,8 +58,11 @@ def one(fid: str) -> dict:
 
     rows, total, src, out, b = _G["rows"], _G["total"], _G["src"], _G["out"], _G["bin"]
     side = out / "cells" / f"{fid}.json"
+    key = track_key(src / f"{fid}.bigWig", b, _G["percentile"], _G["split_id"], _G["exact"])
     if side.exists():
-        return json.loads(side.read_text())
+        old = json.loads(side.read_text())
+        if old.get("built_from") == key:
+            return old
     bw = Signed(pyBigWig.open(str(src / f"{fid}.bigWig")))      # minus-strand files may be negative
     split = _G["split"]
     sc = scale_of(bw, rows, _G["percentile"], split)        # the shared calibration (kron_dna.prep.bigwig)
@@ -64,9 +73,13 @@ def one(fid: str) -> dict:
     s_l = np.zeros(cells, dtype=np.float64)
     stats = ScanStats()
     for g0, x in scan(bw, rows, stats, CHUNK):
-        u = encode_u8(x, sc)
-        lg = u.astype(np.float32) / 255.0 * sc
-        t = targets_np(decode_u8(u, sc) / nz, rna)
+        if _G["exact"]:
+            lg = np.minimum(np.log1p(np.maximum(np.nan_to_num(x), 0)), sc).astype(np.float32)
+            t = targets_np(np.expm1(lg) / nz, rna)
+        else:
+            u = encode_u8(x, sc)
+            lg = u.astype(np.float32) / 255.0 * sc
+            t = targets_np(decode_u8(u, sc) / nz, rna)
         k = (g0 + np.arange(len(x))) // b                                 # each base's global cell
         lo = int(k[0])
         s_t[lo:lo + int(k[-1]) - lo + 1] += np.bincount(k - lo, weights=t)
@@ -79,10 +92,17 @@ def one(fid: str) -> dict:
         tmp = str(dst) + PART
         arr.astype(np.float16).tofile(tmp)
         os.replace(tmp, dst)
-    info = {"file": fid, "log1p_scale": sc, "nonzero_mean": nz, "sign": bw.sign, **stats.info()}
+    info = {"file": fid, "log1p_scale": sc, "nonzero_mean": nz, "sign": bw.sign, "built_from": key, **stats.info()}
     Path(str(side) + PART).write_text(json.dumps(info))
     os.replace(str(side) + PART, side)
     return info
+
+
+def track_key(source: Path, bin: int, percentile: float, split_id: str, exact: bool) -> dict:
+    """What a track's cached cells were built from: a cache with another key is stale."""
+    st = source.stat()
+    return dict(source=source.name, size=st.st_size, mtime_ns=st.st_mtime_ns, bin=bin, percentile=percentile,
+                split=split_id, exact=bool(exact))
 
 
 def _init(g: dict) -> None:
@@ -94,11 +114,13 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
          convert_only: bool = typer.Option(False, help="write the per-track cells only, no store"),
          provenance: Path = typer.Option(None), check_cells: int = 2000,
          split: Path = typer.Option(None, help="uint8 per base of the layout, 1 = training (the non-zero mean is "
-                                                "sampled there); default: the genome's ntv3/split.u8")) -> None:
+                                                "sampled there); default: the genome's ntv3/split.u8"),
+         exact: bool = typer.Option(False, help="bin the signal as read, not its byte encoding")) -> None:
     import pyBigWig
 
     from kron_dna.prep.bigwig import Signed
 
+    exact = exact is True                      # a caller that passes none gets the byte encoding, as before
     genome = interim_dir("genome", name)
     if genome.resolve() in [out.resolve(), *out.resolve().parents]:
         raise typer.BadParameter("OUT_DIR lies inside the prepared genome; choose a new path")
@@ -111,8 +133,10 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
     ids = [r.get("channel") or r["file"] for r in sel]
     assert len(set(files)) == len(files) and len(set(ids)) == len(ids), "a file or channel is listed twice"
     (out / "cells").mkdir(parents=True, exist_ok=True)
-    g = dict(rows=rows, total=total, src=bigwigs, out=out, bin=bin, percentile=scale_percentile,
-             split=np.memmap(split or genome / "ntv3" / "split.u8", dtype=np.uint8, mode="r"),
+    split_path = (split or genome / "ntv3" / "split.u8").resolve()
+    g = dict(rows=rows, total=total, src=bigwigs, out=out, bin=bin, percentile=scale_percentile, exact=exact,
+             split_id=f"{split_path.name}:{split_path.stat().st_size}:{split_path.stat().st_mtime_ns}",
+             split=np.memmap(split_path, dtype=np.uint8, mode="r"),
              rna={r["file"]: "RNA-seq" in r["assay"] for r in sel})
     infos = {}
     with Pool(workers, initializer=_init, initargs=(g,)) as p:
@@ -125,9 +149,7 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
         return
     t, cells = len(files), -(-total // bin)
     for kind in ("target", "log1p"):
-        dst = out / f"{kind}.f16"
-        if dst.exists() and dst.stat().st_size == cells * t * 2:
-            continue
+        dst = out / f"{kind}.f16"                       # always anew: a table of the right size may be other tracks'
         mm = np.memmap(str(dst) + PART, dtype=np.float16, mode="w+", shape=(cells, t))
         src_ = [np.memmap(out / "cells" / f"{fid}.{kind}.f16", dtype=np.float16, mode="r") for fid in files]
         step = 1 << 20
@@ -167,8 +189,9 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
     meta = dict(ids=ids, total_bases=total, n_tracks=t, bin=bin, cells=cells, genome=name,
                 scales=[infos[f]["log1p_scale"] for f in files], nonzero_mean=[infos[f]["nonzero_mean"] for f in files],
                 assays=[r["assay"] for r in sel], scale_percentile=scale_percentile,
-                encoding="uint8 = log1p(signal)/log1p_scale*255, clipped; cells: float16 means of the training target "
-                         "and of log1p over 128 bases",
+                encoding=("signal as read, clipped at the scale" if exact else
+                          "uint8 = log1p(signal)/log1p_scale*255, clipped") + "; cells: float16 means of the training "
+                         "target and of log1p over 128 bases", exact=exact,
                 nonzero_mean_method="400 sampled 100 kb windows of the training split, before the full pass",
                 grid=f"cell k = global bases [k*{bin}, (k+1)*{bin}) of the genome's layout",
                 strand="stranded pairs by channel id (_P plus, _M minus)" if stranded else "unstranded",
