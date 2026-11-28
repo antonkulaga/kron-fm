@@ -451,5 +451,5 @@ trainer once validated:
 - Limit found: the 8-bit encoding rounds sites under ~0.01 reads per million to zero (under 0.1 % of reads; ~40 % of
   annotated sites in deep tissues). A finer store would need a per-track scale chosen for sparse tracks, or the sparse
   per-base store. Not built.
-- Owed: move `check_store.py` and `check_tss.py` into `scripts/kron_dna/` with tests; human CAGE (job 6670754) then
-  `check_tss.py`; Sunday the second Hi-C list.
+- The two checks are now `scripts/kron_dna/check_stranded_store.py` (`tss`, `splice`; the rerun gave the same numbers). Owed: human CAGE (job 6670754) then
+  `check_stranded_store.py tss`; Sunday the second Hi-C list.

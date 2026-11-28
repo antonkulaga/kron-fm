@@ -1,0 +1,133 @@
+"""Checks of a stranded binned track store (``prep.py tracks binned``) against annotation, over the whole genome.
+
+    uv run python scripts/kron_dna/check_stranded_store.py tss STORE GENE_STRUCTURE_DIR OUT.json
+    uv run python scripts/kron_dna/check_stranded_store.py splice STORE TISSUE_TABLES SPLICE_SITES_DIR OUT.json --name hg38
+
+``tss`` (CAGE and other 5'-end stores): per track, the mean target in cells holding an annotated TSS of its own
+strand, of the other strand, and in all cells. ``splice`` (the store ``prep_gtex_junctions.py`` leads to): per track,
+whether the store's non-zero cells are the cells the junction tables put a site in, whether their values rank alike,
+and how much of the signal lies in cells with an annotated site of the track's kind and strand. Both hold the whole
+``target.f16`` in memory.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import numpy as np
+import typer
+
+app = typer.Typer(add_completion=False)
+
+
+def cell_flags(labels: np.ndarray, cells: int, bin: int, step: int = 1 << 20) -> np.ndarray:
+    """Per cell, the bitwise OR of its bases' labels (``labels`` per base; a last cell may be short)."""
+    out = np.zeros(cells, dtype=labels.dtype)
+    for k in range(0, cells, step):
+        x = np.asarray(labels[k * bin:(k + step) * bin])
+        x = np.pad(x, (0, (-len(x)) % bin)).reshape(-1, bin)
+        out[k:k + len(x)] = np.bitwise_or.reduce(x, axis=1)
+    return out
+
+
+def cell_of(start: np.ndarray, end: np.ndarray, offset: np.ndarray, pos: np.ndarray, bin: int) -> np.ndarray:
+    """The store cell of each 0-based position of one chromosome, whose placed stretches are ``[start, end)`` (sorted)
+    at global ``offset``; -1 for a position in none of them."""
+    k = np.searchsorted(start, pos, side="right") - 1
+    j = np.maximum(k, 0)
+    return np.where((k >= 0) & (pos < end[j]), (offset[j] + pos - start[j]) // bin, -1)
+
+
+def rank_r(a: np.ndarray, b: np.ndarray) -> float:
+    rank = lambda v: np.argsort(np.argsort(v, kind="stable"), kind="stable").astype(np.float64)
+    return float(np.corrcoef(rank(a), rank(b))[0, 1])
+
+
+def bit(flags: np.ndarray, k: int) -> np.ndarray:
+    return (flags >> k) & 1 > 0
+
+
+@app.command()
+def tss(store: Path, labels: Path, out: Path) -> None:
+    meta = json.loads((store / "binned.json").read_text())
+    n, t, b = meta["cells"], meta["n_tracks"], meta["bin"]
+    bits = json.loads((labels / "labels.json").read_text())["bits"]
+    flags = cell_flags(np.memmap(labels / "labels.u16", dtype=np.uint16, mode="r"), n, b)
+    plus, minus = bit(flags, bits["tss_plus"]), bit(flags, bits["tss_minus"])
+    plus, minus = plus & ~minus, minus & ~plus
+    tgt = np.fromfile(store / "target.f16", dtype=np.float16).reshape(n, t)
+    rows = []
+    for j, i in enumerate(meta["ids"]):
+        col = np.nan_to_num(tgt[:, j].astype(np.float32))
+        rows.append(dict(id=i, mean_all=float(col.mean(dtype=np.float64)), at_plus_tss=float(col[plus].mean(dtype=np.float64)),
+                         at_minus_tss=float(col[minus].mean(dtype=np.float64))))
+    out.write_text(json.dumps(dict(cells=n, plus_cells=int(plus.sum()), minus_cells=int(minus.sum()), rows=rows)))
+    own = np.array([r["at_plus_tss"] if r["id"].endswith("_P") else r["at_minus_tss"] for r in rows])
+    oth = np.array([r["at_minus_tss"] if r["id"].endswith("_P") else r["at_plus_tss"] for r in rows])
+    allm = np.array([r["mean_all"] for r in rows])
+    ok = allm > 0
+    typer.echo(f"{t} tracks, {int((~ok).sum())} with zero total: {[r['id'] for r, o in zip(rows, ok) if not o]}")
+    typer.echo("own TSS / all cells: median %.1f, min %.1f" % (np.median(own[ok] / allm[ok]), (own[ok] / allm[ok]).min()))
+    r = own[ok] / np.maximum(oth[ok], 1e-12)
+    typer.echo("own TSS / other-strand TSS: median %.1f, min %.2f, tracks under 2: %d" % (np.median(r), r.min(), int((r < 2).sum())))
+    typer.echo(f"lowest: {sorted(zip(r.round(2).tolist(), [x['id'] for x, o in zip(rows, ok) if o]))[:8]}")
+
+
+@app.command()
+def splice(store: Path, tables: Path, labels: Path, out: Path, name: str = "hg38") -> None:
+    import polars as pl
+
+    from kron_core.paths import interim_dir
+
+    spec = importlib.util.spec_from_file_location("prep_gtex_junctions", Path(__file__).with_name("prep_gtex_junctions.py"))
+    gtex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gtex)
+    meta = json.loads((store / "binned.json").read_text())
+    n, t, b = meta["cells"], meta["n_tracks"], meta["bin"]
+    tgt = np.fromfile(store / "target.f16", dtype=np.float16).reshape(n, t)
+    idx = pl.read_parquet(interim_dir("genome", name) / "contigs.parquet").sort("chrom", "start")
+    lay = {(c[0] if isinstance(c, tuple) else c): (p["start"].to_numpy(), p["end"].to_numpy(), p["offset"].to_numpy())
+           for c, p in idx.partition_by("chrom", as_dict=True).items()}
+    bits = json.loads((labels / "splice.json").read_text())["bits"]
+    flags = cell_flags(np.memmap(labels / "splice.u8", dtype=np.uint8, mode="r"), n, b)
+    book = json.loads((tables / "tissues.json").read_text())
+    rows = []
+    for s in sorted(book):
+        tab = pl.read_parquet(tables / f"{s}.parquet").filter(pl.col("chrom").is_in(list(lay)) & pl.col("strand").is_in(["+", "-"]))
+        want: dict = {}
+        for chrom, part in tab.partition_by("chrom", as_dict=True).items():
+            chrom = chrom[0] if isinstance(chrom, tuple) else chrom
+            for key, (pos, val) in gtex.site_counts(part["start"].to_numpy(), part["end"].to_numpy(), part["strand"].to_numpy(),
+                                                    part["reads"].to_numpy().astype(np.float64)).items():
+                c = cell_of(*lay[chrom], pos, b)
+                want.setdefault(key, []).append((c[c >= 0], val[c >= 0]))
+        for (kind, sign), parts in want.items():
+            tid = f"{s}-{kind}_{'P' if sign == '+' else 'M'}"
+            exp = np.bincount(np.concatenate([p[0] for p in parts]), weights=np.concatenate([p[1] for p in parts]), minlength=n)
+            col = np.nan_to_num(tgt[:, meta["ids"].index(tid)].astype(np.float32))
+            has_e, has_s = exp > 0, col > 0
+            both = has_e & has_s
+            own = bit(flags, bits[f"{kind}_{'plus' if sign == '+' else 'minus'}"])
+            oth = bit(flags, bits[f"{kind}_{'minus' if sign == '+' else 'plus'}"])
+            own, oth = own & ~oth, oth & ~own
+            rows.append(dict(id=tid, expected_cells=int(has_e.sum()), store_cells=int(has_s.sum()), both=int(both.sum()),
+                             spearman=rank_r(exp[both], col[both]),
+                             share_of_signal_at_own_sites=float(col[own].sum(dtype=np.float64) / max(col.sum(dtype=np.float64), 1e-12)),
+                             mean_own=float(col[own].mean()), mean_other=float(col[oth].mean()),
+                             own_sites_with_signal=float(has_s[own].mean())))
+    out.write_text(json.dumps(rows))
+    a = lambda k: np.array([r[k] for r in rows], dtype=np.float64)
+    typer.echo(f"{len(rows)} tracks")
+    typer.echo("store cells with signal that the tables give: min %.4f; table cells found in the store: min %.4f" %
+               ((a("both") / a("store_cells")).min(), (a("both") / a("expected_cells")).min()))
+    typer.echo("rank correlation, table cell sums vs store: min %.4f median %.4f" % (a("spearman").min(), np.median(a("spearman"))))
+    typer.echo("share of the signal at annotated sites of own kind and strand: min %.3f median %.3f" %
+               (a("share_of_signal_at_own_sites").min(), np.median(a("share_of_signal_at_own_sites"))))
+    r = a("mean_own") / np.maximum(a("mean_other"), 1e-12)
+    typer.echo("own-strand sites / other-strand sites: min %.1f median %.1f" % (r.min(), np.median(r)))
+    typer.echo("annotated own sites with signal: min %.3f median %.3f" % (a("own_sites_with_signal").min(), np.median(a("own_sites_with_signal"))))
+
+
+if __name__ == "__main__":
+    app()
