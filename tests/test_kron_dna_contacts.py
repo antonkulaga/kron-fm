@@ -174,3 +174,20 @@ def test_the_profile_head_reads_one_cell_only_and_is_asked_each_pair_from_both_e
     a, b = head(core, cells)
     C.contact_profile_loss(a, b, target.expand(2, -1, -1, -1)).backward()
     assert float(head.ahead.weight.grad.abs().sum()) > 0 and float(head.behind.weight.grad.abs().sum()) > 0
+
+
+def test_with_anchors_the_profile_loss_counts_only_rows_read_from_anchor_cells():
+    from kron_dna.contacts import anchor_rows, behind_target, contact_loss, contact_profile_loss
+
+    torch.manual_seed(0)
+    target = torch.rand(2, 6, 4, 1) * 3
+    ahead, behind = torch.randn(2, 6, 4, 1), torch.randn(2, 6, 4, 1)
+    anchors = torch.zeros(2, 6, 1, dtype=torch.bool)
+    anchors[:, 2] = True
+    masked = anchor_rows(target, anchors)
+    assert torch.isnan(masked[:, [0, 1, 3, 4, 5]]).all() and torch.equal(masked[:, 2], target[:, 2])
+    got = contact_profile_loss(ahead, behind, target, anchors)
+    want = 0.5 * (contact_loss(ahead[:, 2], target[:, 2]) + contact_loss(behind[:, 2], behind_target(target)[:, 2]))
+    assert torch.allclose(got, want)
+    assert not torch.allclose(got, contact_profile_loss(ahead, behind, target))
+    assert contact_profile_loss(ahead, behind, target, torch.zeros_like(anchors)).item() == 0.0

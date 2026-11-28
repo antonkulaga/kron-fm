@@ -144,9 +144,21 @@ def behind_target(target: torch.Tensor) -> torch.Tensor:
     return torch.where((j - d >= 0).unsqueeze(-1), out, torch.full_like(out, float("nan")))
 
 
-def contact_profile_loss(ahead: torch.Tensor, behind: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-    """``contact_loss`` of both readings of a ``ContactProfileHead`` against one target, their mean."""
-    return 0.5 * (contact_loss(ahead, target) + contact_loss(behind, behind_target(target)))
+def anchor_rows(target: torch.Tensor, anchors: torch.Tensor) -> torch.Tensor:
+    """``target`` ``[..., C, reach, tracks]`` with NaN on the rows of cells that are not anchors (``anchors``
+    ``[..., C, tracks]``, true or 1 for an anchor), so a loss counts only the rows read from an anchor cell."""
+    return torch.where(anchors.bool().unsqueeze(-2), target, torch.full_like(target, float("nan")))
+
+
+def contact_profile_loss(ahead: torch.Tensor, behind: torch.Tensor, target: torch.Tensor,
+                         anchors: torch.Tensor | None = None) -> torch.Tensor:
+    """``contact_loss`` of both readings of a ``ContactProfileHead`` against one target, their mean. With ``anchors``
+    (``[..., C, tracks]``, as ``contact_anchors.py`` marks them for a pull-down map) each reading counts only at the
+    anchor cells it is read from: ahead from the pair's first cell, behind from its second."""
+    back = behind_target(target)
+    if anchors is not None:
+        target, back = anchor_rows(target, anchors), anchor_rows(back, anchors)
+    return 0.5 * (contact_loss(ahead, target) + contact_loss(behind, back))
 
 
 def contact_target(observed_over_expected: torch.Tensor) -> torch.Tensor:
