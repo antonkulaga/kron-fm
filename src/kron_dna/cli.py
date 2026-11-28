@@ -39,6 +39,16 @@ app = typer.Typer(add_completion=False, no_args_is_help=True)
 JEPA_TRACE: list | None = None
 
 
+def flip_ntv3(rows: np.ndarray, swap: np.ndarray, scales: np.ndarray) -> np.ndarray:
+    """NTv3 targets ``[n, T]`` uint8 of the other strand: reversed, each stranded track's bytes moved into its
+    partner's column (``swap``) and re-encoded in that column's scale. A byte encodes log1p signal as
+    ``b / 255 * scale`` of its own column, and the two strands of a track have different scales (up to 38 % apart
+    in the hg38 store), so a plain byte swap decoded the minus strand's signal with the plus strand's scale
+    (Astra track review, 28 Nov). Signal above the destination column's range is clipped to 255."""
+    out = rows[::-1][:, swap].astype(np.float32) * (scales[swap] / scales)[None, :]
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
 def _config(d_model: int, n_heads: int, n_layers: int, ff_units: int, dropout: float, attention_every: int,
             tie_directions: bool) -> KronDNAConfig:
     return KronDNAConfig(d_model=d_model, n_heads=n_heads, n_layers=n_layers, ff_units=ff_units, dropout=dropout,
@@ -1057,6 +1067,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                "config slow_pick)"),
                  slow_range: str = typer.Option("30000,1000000", help="with --slow-layers: the half-lives' range in bases, "
                                                 "spread log-uniformly over those heads' channels"),
+                 slow_tiers: str = typer.Option("", help="with --slow-layers: memory tiers in place of --slow-heads and "
+                                                "--slow-range, HEADS:SHORTEST:LONGEST half-lives in bases per tier, comma "
+                                                "separated (e.g. 2:30000:1000000,2:3000:30000); each tier takes heads no "
+                                                "earlier tier took (model config slow_tiers)"),
                  coarse_ratio: int = typer.Option(0, help="> 0: a block over the core states pooled by this many bins "
                                                   "(model config coarse_ratio; 16 at 128-bp bins = 2,048 bp); it "
                                                   "starts at zero, so --init from a checkpoint without it is unchanged"),
@@ -2304,7 +2318,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     else:                                                # its held-out draw / training contigs
                         sp_[:take] = 4 if force_genome is not None else 1
                 if flip_row and (xs is not None or not from_mito):        # reverse AND swap the strand partners
-                    nt[:take] = nt[:take][::-1][:, ntv3["swap"]]
+                    nt[:take] = flip_ntv3(nt[:take], ntv3["swap"], ntv3["scales"])
                     sp_[:take] = sp_[:take][::-1]
                 g_row = genomes[fg].name if fg is not None else None
                 for n_, st_ in xstores.items():           # primary rows, and further-genome rows of a species store
@@ -2417,7 +2431,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 contact_profile=contact_profile_weight > 0,
                                 **({"contact_reach": cstores.diagonals} if cstores is not None else {}),
                                 slow_layers=[int(v_) for v_ in slow_layers.split(",") if v_.strip()], slow_heads=slow_heads, slow_pick=slow_pick, slow_spread=slow_spread,
-                                slow_range=[int(v_) for v_ in slow_range.split(",")], coarse_ratio=coarse_ratio,
+                                slow_range=[int(v_) for v_ in slow_range.split(",")],
+                                slow_tiers=[[int(x_) for x_ in t_.split(":")] for t_ in slow_tiers.split(",") if t_.strip()], coarse_ratio=coarse_ratio,
                                 coarse_after=coarse_after, coarse_kind=coarse_kind, coarse_width=coarse_width,
                                 coarse_heads=coarse_heads,
                                 inter_levels=[int(v_) for v_ in inter_levels.split(",") if v_.strip()],
@@ -2657,7 +2672,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         say(f"initialised from {init}; new: {missing}; dropped: {unexpected}; padded: {notes or 'nothing'}")
         src_cfg_ = init_state.get("config") or {}
         slow_ = lambda c_: (sorted(int(v_) for v_ in (c_.get("slow_layers") or [])), int(c_.get("slow_heads", 2)), c_.get("slow_pick", "longest"), c_.get("slow_spread", "channels"),
-                            [int(v_) for v_ in (c_.get("slow_range") or [30_000, 1_000_000])])
+                            [int(v_) for v_ in (c_.get("slow_range") or [30_000, 1_000_000])],
+                            [[int(x_) for x_ in t_] for t_ in (c_.get("slow_tiers") or [])])
         if model.config.slow_layers and slow_(src_cfg_) != slow_(vars(model.config)):
             # the load overwrote the slow init, or the checkpoint's slow heads were set otherwise (other layers, heads
             # or range): set them again on the checkpoint's weights (the builder's apply_slow_heads, every listed layer)
@@ -3228,6 +3244,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             want_x = ntv3_batch[0][4][n_]
             cm_x = ntv3_batch[0][5][n_]     # [B, T] the channels each row supervises
             if model.training:
+                # no row with both supervised bases and a channel of this head (e.g. a mouse-only batch for a
+                # human-only head): no loss, so the head's weights get no gradient and AdamW leaves them, its
+                # moments and its labelled-update count alone (Astra track review, 28 Nov)
+                if not bool(((x_ok.sum(1) > 0).cpu() & cm_x.cpu().bool().any(-1)).any()):
+                    continue
                 kind_x = xstores[n_].kind
                 lo_x, hi_x = (0, 0) if split_now else model.last_x_at
                 bin_x = x_bin.get(n_, 1)
