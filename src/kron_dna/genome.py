@@ -39,14 +39,17 @@ MASK_CHANNEL = 5
 #:              species list that a run must store beside its checkpoint
 #: 192 - 223    assemblies / haplotypes of one species (e.g. T2T-CHM13 vs hg38, hap1 vs hap2)
 #: 224 - 255    cell states / conditions (tissue, age bin, treatment)
+#: 256 - 4351   cell types / biosamples (4,096 slots): a run stores its biosample list beside its checkpoint, the
+#:              id is ``256 + index``; a window given none is the model without a cell type
 #: ===========  ==========================================================================================
 #:
 #: A window may carry several ids at once (``context`` of shape ``[B, K]``; their rows are summed and ids < 0 are
 #: ignored), e.g. ``[64 + k, 192 + a]`` for species k on assembly a. ``n_contexts = 256`` provisions every range.
 CONTEXT_RANGES = {"nuclear": (0, 1), "organelle": (1, 34), "sequence_class": (34, 64), "species": (64, 192),
-                  "assembly": (192, 224), "cell_state": (224, 256)}
+                  "assembly": (192, 224), "cell_state": (224, 256), "cell": (256, 4352)}
 N_CONTEXTS_ORGANELLE = 34      # what --mito needs: ids 0..33
-N_CONTEXTS_ALL = 256
+N_CONTEXTS_ALL = 256           # every range but the cell types
+N_CONTEXTS_CELLS = 4352        # with the cell types
 
 
 def context_id(kind: str, index: int = 0) -> int:
@@ -107,6 +110,10 @@ class KronGenomeConfig:
                                 # slow_heads = n_heads and a range from a few bins to the window gives each head its own)
     slow_range: list = field(default_factory=lambda: [30_000, 1_000_000])   # their channels' half-lives, bases,
                                 # spread log-uniformly from the first to the second
+    context_layers: list = field(default_factory=list)   # core layers (0-based) before which the window's context
+                                # vector (species, cell type, ...: the summed rows of its ids) is added again, each
+                                # through its own map that starts at zero; the vector enters at the core's input
+                                # in every model, this carries it to later layers
     slow_tiers: list = field(default_factory=list)   # memory tiers in place of slow_heads and slow_range: a list of
                                 # [heads, shortest half-life, longest half-life] (bases), set in the order given, each
                                 # tier taking its heads from those no earlier tier took ([[2, 30000, 1000000],
@@ -907,6 +914,13 @@ class KronGenome(nn.Module):
         self.last_codon = self.last_codon_ok = None
         self._init_xheads(c, widths[0])
         self.context = nn.Embedding(c.n_contexts, c.d_model) if c.n_contexts else None
+        if c.context_layers:
+            if not c.n_contexts or c.chunk_ratio or any(not 0 <= int(i) < c.n_layers for i in c.context_layers):
+                raise ValueError("context_layers needs n_contexts, no chunk_ratio, and layers of the core")
+            self.context_deep = nn.ModuleDict({str(int(i)): nn.Linear(c.d_model, c.d_model, bias=False)
+                                               for i in c.context_layers})
+            for m_ in self.context_deep.values():
+                nn.init.zeros_(m_.weight)
         self.jepa_pred = make_jepa_predictor(c)
         self.jepa_tracks = make_jepa_track_readout(c)
         self.jepa_hidden, self.jepa_decode_pred = None, False
@@ -1193,8 +1207,10 @@ class KronGenome(nn.Module):
             raise ValueError(f"length {length} is not a multiple of {2 ** c.n_down}")
         x, skips = self.encode(seq, extra)
         h = x.transpose(1, 2)                                       # [B, bins, d_model]
+        ctx = None
         if self.context is not None:                                # context: [B]; none given = nuclear (0)
-            h = h + self.context_rows(context, b, seq.device).unsqueeze(1).to(h.dtype)
+            ctx = self.context_rows(context, b, seq.device)
+            h = h + ctx.unsqueeze(1).to(h.dtype)
         bins = h.shape[1]
         if self.config.chunk_ratio:
             return self._forward_chunked(h, skips, segments)
@@ -1205,7 +1221,7 @@ class KronGenome(nn.Module):
         flat = segments.reshape(-1)
         starts = torch.nonzero(torch.diff(flat, prepend=flat[:1] - 1)).squeeze(1)
         cu = torch.cat([starts, torch.tensor([flat.numel()], device=seq.device)]).to(torch.int32)
-        core = self.run_core(h.reshape(1, b * bins, -1), cu, rows=b,
+        core = self.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx,
                              checkpoint=self.checkpoint_core and torch.is_grad_enabled()).reshape(b, bins, -1)
         # inside forward, so data-parallel training syncs the predictor's gradients
         self.last_jepa = self.predict_jepa(core, cu) if self.jepa_pred is not None and self.training else None
@@ -1389,12 +1405,23 @@ class KronGenome(nn.Module):
     coarse_off = False                  # evaluation: leave the coarse block out
     coarse_local = False                # evaluation: the coarse block without mixing between positions (a control)
 
-    def run_core(self, h: torch.Tensor, cu: torch.Tensor, checkpoint: bool = False, rows: int = 1) -> torch.Tensor:
+    def run_core(self, h: torch.Tensor, cu: torch.Tensor, checkpoint: bool = False, rows: int = 1,
+                 ctx: torch.Tensor | None = None) -> torch.Tensor:
         """The KronLSTM core over ``[1, N, d_model]`` packed bins; ``checkpoint`` recomputes each layer in backward.
         The coarse block, when the model has one, works per segment of ``cu`` as the layers do (``rows`` is kept
-        for callers and no longer read)."""
+        for callers and no longer read). ``ctx``: the windows' context vectors, ``[rows, d_model]`` (each row's bins
+        are N / rows consecutive ones) or ``[d_model]``; a model with ``context_layers`` adds them before those
+        layers and refuses to run without them."""
         coarse = None if self.coarse_off else getattr(self, "coarse", None)
+        deep = getattr(self, "context_deep", None)
+        if deep is not None:
+            if ctx is None:
+                raise ValueError("this model has context_layers: run_core needs the windows' context vectors (ctx)")
+            ctx = ctx.reshape(-1, ctx.shape[-1])
+            ctx = ctx.repeat_interleave(h.shape[1] // ctx.shape[0], dim=0).unsqueeze(0)       # [1, N, d]
         for i, layer in enumerate(self.core):
+            if deep is not None and str(i) in deep:
+                h = h + deep[str(i)](ctx.to(h.dtype))
             h = torch.utils.checkpoint.checkpoint(layer, h, cu, use_reentrant=False) if checkpoint else layer(h, cu)
             if coarse is not None and i + 1 == self.config.coarse_after:
                 h = coarse(h[0], cu, local=self.coarse_local).unsqueeze(0)
@@ -1460,14 +1487,15 @@ class KronGenome(nn.Module):
             a = (s - lo) // unit
             bins.append(x[:, :, a:a + (min(s + chunk, length) - s) // unit])
         h = torch.cat(bins, 2).transpose(1, 2)
+        ctx = None
         if self.context is not None:                                # none given = nuclear (0)
             if isinstance(context, (list, tuple)):
-                ids = [int(i) for i in context if int(i) >= 0]
-                h = h + self.context.weight[ids].sum(0).to(h.dtype)
+                ctx = self.context.weight[[int(i) for i in context if int(i) >= 0]].sum(0)
             else:
-                h = h + self.context.weight[int(context or 0)].to(h.dtype)
+                ctx = self.context.weight[int(context or 0)]
+            h = h + ctx.to(h.dtype)
         cu = torch.tensor([0, h.shape[1]], dtype=torch.int32, device=seq.device)
-        core = self.run_core(h, cu, checkpoint=grad).transpose(1, 2)    # [1, d_model, bins]
+        core = self.run_core(h, cu, checkpoint=grad, ctx=ctx).transpose(1, 2)    # [1, d_model, bins]
         def heads(bins_, piece, piece_x, a, b):
             _, skips = self.encode(piece, piece_x)
             x = self.decode(bins_, skips)
@@ -1564,8 +1592,10 @@ class KronGenome(nn.Module):
             enc.append((None if core_only else skips, x[:, :, a:a + (end - start) // step].to(dev0)))
         x = torch.cat([e[1] for e in enc], 2 if by == "length" else 0)
         h = x.transpose(1, 2)                                         # [B, bins, d_model], as in forward
+        ctx = None
         if self.context is not None:
-            h = h + self.context_rows(context, b, dev0).unsqueeze(1).to(h.dtype)
+            ctx = self.context_rows(context, b, dev0)
+            h = h + ctx.unsqueeze(1).to(h.dtype)
         bins = h.shape[1]
         if segments is None:
             segments = torch.arange(b, device=dev0).unsqueeze(1).expand(b, bins)
@@ -1574,7 +1604,7 @@ class KronGenome(nn.Module):
         flat = segments.reshape(-1)
         starts = torch.nonzero(torch.diff(flat, prepend=flat[:1] - 1)).squeeze(1)
         cu = torch.cat([starts, torch.tensor([flat.numel()], device=dev0)]).to(torch.int32)
-        core = self.run_core(h.reshape(1, b * bins, -1), cu, rows=b,
+        core = self.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx,
                              checkpoint=self.checkpoint_core and torch.is_grad_enabled()).reshape(b, bins, -1)
         self.last_jepa = self.predict_jepa(core, cu) if self.jepa_pred is not None and self.training else None
         self.last_epi = self.epigenome_logits(core) if self.config.n_epigenomes else None

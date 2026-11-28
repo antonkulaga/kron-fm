@@ -32,6 +32,24 @@ from kron_dna import genome as G
 _FDS: dict = {}
 
 
+def recode_u8(u: np.ndarray, was: np.ndarray, now: np.ndarray) -> np.ndarray:
+    """Bytes ``[n, T]`` written with the log1p scales ``was`` [T], as the bytes that decode to the same signal with
+    the scales ``now`` (a strand flip moves a channel's bytes into its partner's column, which is decoded with the
+    partner's scale); a value above the new scale's top is clipped to it. Equal scales leave the bytes as they are."""
+    if np.array_equal(was, now):
+        return u
+    return np.clip(np.rint(u.astype(np.float32) * (was / now).astype(np.float32)), 0, 255).astype(np.uint8)
+
+
+def flip_gain(nonzero_mean: np.ndarray, is_rna: np.ndarray, swap: np.ndarray) -> np.ndarray:
+    """Per channel, what a pre-binned store's target cells are multiplied by after a strand flip put the partner's
+    cells there: targets are signal over the track's own non-zero mean (to the power 0.75 for RNA-seq), so the
+    partner's are brought to this channel's mean. Exact below the soft clip at 10, which is applied per base before
+    the cell's mean; 1 for a channel that is its own partner."""
+    ratio = nonzero_mean[swap].astype(np.float64) / nonzero_mean.astype(np.float64)
+    return np.where(is_rna, ratio ** 0.75, ratio).astype(np.float32)
+
+
 def read_rows(mm, a: int, b: int) -> np.ndarray:
     """Rows ``a:b`` of a row-major memmap read with ``os.pread`` at their offset, not through the mapping: a run
     touches hundreds of GB of stores at random, and every page read through a mapping stays mapped in the process
@@ -117,7 +135,7 @@ class TrackStore:
         out = self.empty(width)
         out[:take] = read_rows(self.dense, at, at + take)
         if flip:
-            out[:take] = out[:take][::-1][:, self.swap]
+            out[:take] = recode_u8(out[:take][::-1][:, self.swap], self.scales[self.swap], self.scales)
         return out
 
     def empty(self, width: int) -> np.ndarray:
@@ -275,6 +293,11 @@ class BinnedTrackStore:
     def total_bases(self) -> int:
         return int(self.identity["total_bases"])
 
+    @property
+    def flip_gain(self) -> np.ndarray:
+        """[T]: see :func:`flip_gain` (the strand partners' non-zero means differ; RNA-seq pairs by 1.2 at the median)."""
+        return flip_gain(self.nonzero_mean, self.is_rna, self.swap)
+
     def empty(self, width: int) -> np.ndarray:
         return np.zeros((width // self.bin, len(self.ids), 2), dtype=np.float16)
 
@@ -292,6 +315,7 @@ class BinnedTrackStore:
         out[:n, :, 1] = read_rows(self.log1p, c, c + n)
         if flip:
             out[:n] = out[:n][::-1][:, self.swap]
+            out[:n, :, 0] = out[:n, :, 0] * self.flip_gain          # the partner's targets, in this channel's units
         return out
 
     def differences(self, saved: dict) -> list[str]:
@@ -548,6 +572,22 @@ def binned_targets(want: torch.Tensor, ok: torch.Tensor, consts: tuple, bin: int
     """A track head's training targets and mask at ``bin`` bases: the per-base targets (:func:`targets_of`) averaged
     over each bin, so a binned head learns the bin's mean signal in the same units as a per-base head."""
     return pool_bins(targets_of(want, *consts), bin), pool_ok(ok, bin)
+
+
+def for_cells(want: torch.Tensor, consts: tuple, channels: torch.Tensor) -> tuple[torch.Tensor, tuple, torch.Tensor]:
+    """A conditioned head's targets: the head has one output per assay, and each window is scored against the
+    channels of the cell type it was given. ``want`` ``[B, L, T]`` stored targets (or ``[B, cells, T, k]`` of a
+    pre-binned store), ``consts`` the store's per-channel constants, ``channels`` ``[B, A]``: per window and assay
+    the store channel of that window's cell, -1 where the cell has no such track. Returns ``want`` with the A chosen
+    channels, the constants as ``[B, 1, A]`` (they broadcast as the per-channel ones do) and the ``cmask`` ``[B, A]``
+    of the assays each window has: what :func:`head_loss` takes in place of the store's own."""
+    has = channels >= 0
+    at = channels.clamp_min(0).long().to(want.device)
+    index = at[:, None, :].expand(-1, want.shape[1], -1)
+    if want.dim() == 4:
+        index = index[..., None].expand(-1, -1, -1, want.shape[3])
+    picked = tuple(c[at.to(c.device)].unsqueeze(1) if torch.is_tensor(c) and c.dim() == 1 else c for c in consts)
+    return want.gather(2, index), picked, has
 
 
 def head_loss(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: tuple,
