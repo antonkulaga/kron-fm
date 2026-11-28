@@ -323,6 +323,66 @@ class BinnedTrackStore:
                 for k in ("ids", "encoding", "bin", "genome", "total_bases") if saved.get(k) != self.identity.get(k)]
 
 
+@dataclass
+class MethylStore:
+    """A store ``scripts/kron_dna/prep_methyl.py`` wrote: per cell of ``bin`` bases and experiment the methylated
+    fraction over the cell's CpG reads, unknown (NaN on disk) where the cell has too few. Kind ``fraction_binned``: a
+    head predicts a logit per cell and channel, trained with cross-entropy against the fraction on the known cells
+    (:func:`head_loss`), scored by Pearson of the predicted against the measured fraction over them."""
+    path: Path
+    ids: list[str]
+    fraction: np.ndarray              # [cells, T] float16, NaN = unknown
+    bin: int
+    genome: str
+    identity: dict = field(default_factory=dict)
+    kind = "fraction_binned"
+
+    def consts(self, device) -> tuple:
+        return ()                     # a fraction needs no scale
+
+    def scorer(self, bin: int = 1):
+        return Pearson(len(self.ids), 1)
+
+    @classmethod
+    def open(cls, path: str | Path) -> "MethylStore":
+        path = Path(path)
+        raw = (path / "methyl.json").read_bytes()
+        j = json.loads(raw)
+        ids, cells, b = list(j["ids"]), int(j["cells"]), int(j["bin"])
+        identity = dict(ids=ids, encoding=j["encoding"], bin=b, genome=j.get("genome"),
+                        total_bases=int(j["total_bases"]), record_sha256=hashlib.sha256(raw).hexdigest())
+        return cls(path=path, ids=ids, bin=b, genome=str(j.get("genome")), identity=identity,
+                   fraction=np.memmap(path / "fraction.f16", dtype=np.float16, mode="r", shape=(cells, len(ids))))
+
+    @property
+    def total_bases(self) -> int:
+        return int(self.identity["total_bases"])
+
+    def empty(self, width: int) -> np.ndarray:
+        return np.zeros((width // self.bin, len(self.ids), 2), dtype=np.float16)
+
+    def window(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        """``[width / bin, T, 2]`` float16 of the cells in bases ``at:at + take``: the fraction (0 where unknown) and
+        1 where it is known. The window must start on the grid; methylation has no strand, a flip only reverses."""
+        out = self.empty(width)
+        n = take // self.bin
+        if not n:
+            return out
+        if at % self.bin:
+            raise ValueError(f"a window at base {at} is off the store's {self.bin}-base grid")
+        f = read_rows(self.fraction, at // self.bin, at // self.bin + n).astype(np.float32)
+        known = np.isfinite(f)
+        out[:n, :, 0] = np.where(known, f, 0.0)
+        out[:n, :, 1] = known
+        if flip:
+            out[:n] = out[:n][::-1]
+        return out
+
+    def differences(self, saved: dict) -> list[str]:
+        return [f"{k}: checkpoint {saved.get(k)!r}, now {self.identity.get(k)!r}"
+                for k in ("ids", "encoding", "bin", "genome", "total_bases") if saved.get(k) != self.identity.get(k)]
+
+
 def channel_keys(store) -> list:
     """What makes two stores' channels the same output: for a label store its channel id (the same definition in
     every genome); for a track store (assay, target, biosample, strand) from its record, the assay folded so that
@@ -485,6 +545,8 @@ def open_store(path: str | Path):
     path = Path(path)
     if (path / "binned.json").exists():
         return BinnedTrackStore.open(path)
+    if (path / "methyl.json").exists():
+        return MethylStore.open(path)
     if (path / "dense.json").exists():
         return TrackStore.open(path)
     if (path / "splice.json").exists() or (path / "labels.json").exists():
@@ -540,6 +602,17 @@ def _values(m: torch.Tensor, cmask: torch.Tensor | None) -> torch.Tensor:
 def _n_values(ok: torch.Tensor, t: int, cmask: torch.Tensor | None) -> torch.Tensor:
     """The number of supervised (position, channel) values: ``ok`` [B, L] summed over the channels each row has."""
     return (ok.sum() * t if cmask is None else (ok.sum(1) * cmask.to(ok.dtype).sum(1)).sum()).clamp_min(1)
+
+
+def fraction_sums(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, bin: int,
+                  cmask: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+    """A fraction head's summed cross-entropy and the number of values it is summed over: ``pred`` [B, cells, T]
+    logits, ``want`` [B, cells, T, 2] (fraction, known), ``ok`` [B, L] per base. A cell counts where all its bases
+    are supervised and its fraction is known. The cross-entropy of a fraction f is that of f methylated and 1 - f
+    unmethylated reads, least at the logit of f."""
+    m = _values(pool_ok(ok, bin).unsqueeze(-1), cmask) * want[..., 1].float()
+    per = F.binary_cross_entropy_with_logits(pred.float(), want[..., 0].float(), reduction="none")
+    return (per * m).sum(), m.sum()
 
 
 def span_of(ok: torch.Tensor, unit: int) -> tuple[int, int] | None:
@@ -600,6 +673,9 @@ def head_loss(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: 
         if bin != 1:
             raise ValueError("a binary head predicts per base")
         return _bce_sum(pred, want, ok, consts, cmask) / _n_values(ok, pred.shape[-1], cmask)
+    if kind == "fraction_binned":
+        tot, n = fraction_sums(pred, want, ok, bin, cmask)
+        return tot / n.clamp_min(1)
     y, m = (want[..., 0].float(), pool_ok(ok, bin)) if kind == "tracks_binned" else binned_targets(want, ok, consts, bin)
     return G.poisson_multinomial_loss(F.softplus(pred.float()), y, _values(m.unsqueeze(-1), cmask))
 
@@ -619,6 +695,10 @@ def split_head_loss(pieces: list, name: str, want: torch.Tensor, ok: torch.Tenso
     Each piece's outputs cover its ``x_at`` bases (the model's ``x_span`` within the piece); ``ok`` must be zero
     outside the span, which :func:`span_of` guarantees."""
     cm = (lambda p: None) if cmask is None else (lambda p: cmask[p.rows].to(p.device))
+    if kind == "fraction_binned":
+        sums = [fraction_sums(p.x[name], want[p.rows, p.x_at[0] // bin:p.x_at[1] // bin].to(p.device),
+                              ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), bin, cm(p)) for p in pieces]
+        return sum(t.to(device) for t, _ in sums) / sum(n.to(device) for _, n in sums).clamp_min(1)
     if kind == "binary":
         tot = sum(_bce_sum(p.x[name], want[p.rows, p.x_at[0]:p.x_at[1]].to(p.device),
                            ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), consts_on(p.device), cm(p)).to(device)
@@ -642,7 +722,7 @@ class Pearson:
         self.s = [torch.zeros(n, dtype=torch.float64) for _ in range(5)]
 
     def add(self, pred_log1p: torch.Tensor, want_log1p: torch.Tensor, cmask: torch.Tensor | None = None,
-            pmask: torch.Tensor | None = None) -> None:
+            pmask: torch.Tensor | None = None, vmask: torch.Tensor | None = None) -> None:
         """``[B, L, T]`` each; whole bins only. ``cmask`` [B, T]: the channels each row counts for (None: all).
         ``pmask`` [B, L]: the positions that count (None: all); a bin counts only when all its positions do, so
         padding and positions outside the held-out contigs never enter the score."""
@@ -655,6 +735,8 @@ class Pearson:
         if pmask is not None:
             pm = pmask[:, :keep].bool().cpu().reshape(b, -1, self.bin).all(2)
             w = w * pm.unsqueeze(-1).double()
+        if vmask is not None:                    # [B, L, T]: the values that count (a known methylation cell)
+            w = w * vmask[:, :keep].bool().cpu().reshape(b, -1, self.bin, t).all(2).double()
         w = w.reshape(-1, t)
         x = pred_log1p[:, :keep].double().reshape(b, -1, self.bin, t).mean(2).reshape(-1, t).cpu()
         y = want_log1p[:, :keep].double().reshape(b, -1, self.bin, t).mean(2).reshape(-1, t).cpu()
@@ -753,6 +835,8 @@ def eval_pair(store, pred: torch.Tensor, want: torch.Tensor, consts: tuple, bin:
     labels for binary heads."""
     if store.kind == "binary":
         return pred.float(), want
+    if store.kind == "fraction_binned":               # score with ``vmask=want[..., 1]``: the known cells only
+        return torch.sigmoid(pred.float()), want[..., 0].float()
     if store.kind == "tracks_binned":                 # the cell means of log1p signal, stored
         return signal_of(F.softplus(pred.float()), consts[1], consts[2]), want[..., 1].float()
     # a binned head's prediction is its bin's mean; the target side is the bin's mean of log1p signal
