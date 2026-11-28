@@ -939,6 +939,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  batch_size: int = 1, steps: int = 20_000, lr: float = 3e-4, warmup: int = 500,
                  mask_prob: float = 0.15, val_chroms: str = "chr8,chr9", eval_every: int = 500,
                  d_model: int = 384, n_layers: int = 8, stem_channels: int = 96, max_hours: float = 0.0,
+                 n_heads: int = typer.Option(6, help="memory heads per KronLSTM direction in each core layer (model "
+                                             "config n_heads; d_model must divide by it)"),
                  n_down: int = typer.Option(7, help="halvings before the core: 2**n_down bases per core step"),
                  bench: bool = typer.Option(False, help="time one step and report peak memory, then stop"),
                  labels: bool = typer.Option(False, help="stage 2: also predict the genome-labels tracks (TRACKS)"),
@@ -2423,7 +2425,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     elif mito and n_contexts < G.N_CONTEXTS_ORGANELLE:
         raise typer.BadParameter(f"--mito tags windows with genetic-code ids up to 33: --n-contexts must be at least "
                                  f"{G.N_CONTEXTS_ORGANELLE}")
-    config = G.KronGenomeConfig(d_model=d_model, n_layers=n_layers, stem_channels=stem_channels, n_down=n_down,
+    config = G.KronGenomeConfig(d_model=d_model, n_layers=n_layers, n_heads=n_heads, stem_channels=stem_channels, n_down=n_down,
                                 xheads=[[n_x, k_x] + ([x_bin[n_x]] if x_bin.get(n_x, 1) > 1 else [])
                                         for n_x, k_x in xhead_sizes.items()], xhead_hidden=xhead_hidden,
                                 xhead_kind=xhead_kind, xhead_layers=xhead_layers, xhead_bin=xhead_step_bases,
