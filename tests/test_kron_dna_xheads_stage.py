@@ -38,7 +38,12 @@ def test_store_reads_windows_and_flips_strand_partners(tmp_path):
     w = st.window(100, 50, 64)
     assert w.shape == (64, 3) and np.array_equal(w[:50], dense[100:150]) and not w[50:].any()
     f = st.window(100, 50, 64, flip=True)
-    assert np.array_equal(f[:50], dense[100:150][::-1][:, [0, 2, 1]]) and not f[50:].any()
+    back = dense[100:150][::-1]
+    assert np.array_equal(f[:50, 0], back[:, 0]) and not f[50:].any()     # its own partner: the bytes as they are
+    # a moved channel decodes, with its new column's scale, to the signal its bytes held (b_P 3.0, b_M 3.5)
+    assert np.allclose(f[:50, 2] / 255 * 3.5, back[:, 1] / 255 * 3.0, atol=3.5 / 255 / 2 + 1e-6)
+    assert np.allclose(f[:50, 1] / 255 * 3.0, np.minimum(back[:, 2] / 255 * 3.5, 3.0), atol=3.0 / 255 / 2 + 1e-6)
+    assert not np.array_equal(f[:50, 1], back[:, 2])                  # so the bytes themselves changed
     assert st.unobserved[1] == ["chrY:0-10"]
 
 
@@ -427,3 +432,23 @@ def test_running_the_heads_on_the_span_changes_neither_loss_nor_gradients(device
         loose = device.type == "cuda" and n.split(".")[0] in UPSTREAM
         scale = float(g.abs().max()) + 1e-12
         assert float((g1[n] - g).abs().max()) <= (5e-3 if loose else 1e-4) * scale + 1e-9, n
+
+
+def test_a_flipped_binned_window_is_in_its_new_channels_units(tmp_path):
+    p = tmp_path / "b"
+    p.mkdir()
+    rng = np.random.default_rng(1)
+    target = rng.random((32, 3)).astype(np.float16)
+    target.tofile(p / "target.f16")
+    target.tofile(p / "log1p.f16")
+    (p / "binned.json").write_text(json.dumps(dict(
+        ids=["a", "b_P", "b_M"], cells=32, bin=128, total_bases=4096, genome="toy", scales=[2.0, 3.0, 3.5],
+        nonzero_mean=[0.8, 1.5, 1.2], assays=["DNase-seq", "total RNA-seq", "total RNA-seq"])))
+    st = X.BinnedTrackStore.open(p)
+    assert np.allclose(st.flip_gain, [1.0, (1.2 / 1.5) ** 0.75, (1.5 / 1.2) ** 0.75])
+    f = st.window(0, 1024, 1024, flip=True).astype(np.float32)
+    back = target[:8][::-1].astype(np.float32)
+    assert np.allclose(f[:, 0, 0], back[:, 0]) and np.allclose(f[:, :, 1], back[:, [0, 2, 1]])   # log1p: no gain
+    # the minus strand's cells, moved to the plus channel: signal / 1.2 became signal / 1.5, to the power 0.75
+    assert np.allclose(f[:, 1, 0], back[:, 2] * (1.2 / 1.5) ** 0.75, rtol=2e-3)
+    assert np.allclose(f[:, 2, 0], back[:, 1] * (1.5 / 1.2) ** 0.75, rtol=2e-3)
