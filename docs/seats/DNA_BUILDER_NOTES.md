@@ -547,3 +547,19 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
   644399636), so the 8 missing benchmark experiments matter for rescoring with our own tracks.
 - From-scratch models (trainer): 128-bp and 64-bp, 9 layers x 8 heads, tiers 2 slow + 2 medium; starts about 03:30 and
   07:00 Sunday; no conditioning in them.
+
+## 28 Nov, 22:50 CET: chains running overnight
+
+- `prep_methyl.py` (39fb067): store kind `methyl-wgbs-v1-bin128` = `fraction.f16` (NaN = fewer than 5 reads in the
+  cell), `reads.f16`, `methyl.json`. A waiter submits `dna-build-methyl-{hg38,mm10}` when each download completes.
+  **Still to write:** `xheads` store class for it (window -> fraction + reads/mask) and a fraction loss (cross-entropy
+  on the fraction under the mask), with tests; then check the store (CpG islands low, gene bodies high; replicate
+  agreement) and hand over. Promised human Tue 1 Dec, mouse Wed 2 Dec.
+- 8 missing benchmark experiments: `scratch/.../tracks/ntv3-missing-v1/select.tsv` (9 files, 13 GB); a waiter downloads
+  then bins them (exact) into `tracks/hg38/benchmark-rest-v1-bin128`. Then: source check, tell trainer and writer.
+- T2T: after download 6671948, make `<id>.bigWig` links and a select.tsv (ChIP enrichment 44 tracks; PRO-seq pos/neg
+  as `_P/_M`, RNA-seq; which mappability variant: read the writer's note first), bin on genome `chm13v2` with
+  `--exact` (needs a split file for chm13v2: check `ntv3/split.u8` exists there or pass `--split`).
+- Sunday list: second Hi-C pass result (waiter submits it ~02:00) -> depth list -> trainer, delete `.hic`; v2 store
+  checks (splice, tss3); lost-cell check on eCLIP, PRO-cap, RNA, unstranded stores; point 6 mask (dnase-rest 121
+  tracks); HF private upload (final stores first, under 1 TB); T2T realignment scoping post by 20:00; aligner env.
