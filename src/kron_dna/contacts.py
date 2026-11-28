@@ -69,6 +69,19 @@ class ContactStores:
         return cells, target
 
 
+def pool_cells(core: torch.Tensor, cells: torch.Tensor, n_cells: int | None = None) -> torch.Tensor:
+    """``core`` ``[B, bins, d]`` averaged over the bins of each cell (``cells`` ``[B, bins]`` long, 0 .. C - 1, -1
+    for a bin of no cell) -> ``[B, C, d]``; a cell with no bin is zeros."""
+    b, bins, d = core.shape
+    c = int(n_cells) if n_cells is not None else int(cells.max()) + 1
+    ok = cells >= 0
+    at = (torch.arange(b, device=core.device).unsqueeze(1) * c + cells.clamp(min=0))[ok]
+    total = torch.zeros(b * c, d, device=core.device, dtype=core.dtype).index_add_(0, at, core[ok])
+    count = torch.zeros(b * c, device=core.device, dtype=core.dtype).index_add_(
+        0, at, torch.ones(at.shape[0], device=core.device, dtype=core.dtype))
+    return (total / count.clamp(min=1).unsqueeze(1)).reshape(b, c, d)
+
+
 class ContactHead(nn.Module):
     """Contacts between the cells of a window from the core's states. The states of the bins of a cell are averaged;
     each cell gets two vectors, and a pair's features are their products taken both ways (so a pair reads the same
@@ -87,14 +100,7 @@ class ContactHead(nn.Module):
         """``core`` ``[B, bins, d_model]``, ``cells`` ``[B, bins]`` long (each bin's cell, 0 .. C - 1; -1 for a bin
         that belongs to none) -> ``[B, C, reach, tracks]``, entry (i, d) for the pair (i, i + d). A pair whose
         second cell is past C, or a cell with no bin, gets a value all the same: mask it with the target."""
-        b, bins, d = core.shape
-        c = int(n_cells if n_cells is not None else cells.max()) + (0 if n_cells is not None else 1)
-        ok = cells >= 0
-        at = (torch.arange(b, device=core.device).unsqueeze(1) * c + cells.clamp(min=0))[ok]
-        total = torch.zeros(b * c, d, device=core.device, dtype=core.dtype).index_add_(0, at, core[ok])
-        count = torch.zeros(b * c, device=core.device, dtype=core.dtype).index_add_(
-            0, at, torch.ones(at.shape[0], device=core.device, dtype=core.dtype))
-        u = self.inp((total / count.clamp(min=1).unsqueeze(1)).reshape(b, c, d))
+        u = self.inp(pool_cells(core, cells, n_cells))
         left, right = self.left(u), self.right(u)                      # [B, C, w]
 
         def ahead(x: torch.Tensor) -> torch.Tensor:                    # [B, C, reach, w]: cell i + d beside cell i
@@ -102,6 +108,45 @@ class ContactHead(nn.Module):
 
         pair = left.unsqueeze(2) * ahead(right) + ahead(left) * right.unsqueeze(2)
         return self.out(pair + self.distance.weight.to(pair.dtype))
+
+
+class ContactProfileHead(nn.Module):
+    """Each cell's contacts read from that cell's state alone: for cell i, its contact with the cell d ahead
+    (i + d) and with the cell d behind (i - d), for every d below ``reach``, per track. ``ContactHead`` is given
+    both ends of a pair, so the core only has to describe each cell and the head does the distant step; here
+    nothing of the other end reaches the head, so a pair is predicted well only if the core has carried what lies
+    d cells away into the state at i. Each pair is asked twice, once from either end."""
+
+    def __init__(self, d_model: int, width: int, reach: int, tracks: int) -> None:
+        super().__init__()
+        self.reach, self.tracks = int(reach), int(tracks)
+        self.body = nn.Sequential(nn.Linear(d_model, 2 * width), nn.GELU(), nn.RMSNorm(2 * width, eps=1e-5),
+                                  nn.Linear(2 * width, 2 * width), nn.GELU())
+        self.ahead, self.behind = (nn.Linear(2 * width, self.reach * self.tracks) for _ in range(2))
+
+    def forward(self, core: torch.Tensor, cells: torch.Tensor, n_cells: int | None = None
+                ) -> tuple[torch.Tensor, torch.Tensor]:
+        """``core`` ``[B, bins, d_model]``, ``cells`` as for ``ContactHead`` -> (``ahead``, ``behind``), each
+        ``[B, C, reach, tracks]``: ``ahead[:, i, d]`` is the pair (i, i + d), ``behind[:, i, d]`` the pair
+        (i - d, i). ``ahead`` lines up with the stores' target; ``behind`` with ``behind_target`` of it."""
+        u = self.body(pool_cells(core, cells, n_cells))
+        shape = (*u.shape[:2], self.reach, self.tracks)
+        return self.ahead(u).reshape(shape), self.behind(u).reshape(shape)
+
+
+def behind_target(target: torch.Tensor) -> torch.Tensor:
+    """A target ``[..., C, reach, tracks]`` whose entry (i, d) is the pair (i, i + d), laid out by the pair's
+    second cell: entry (j, d) is the pair (j - d, j), NaN where j - d lies before the window."""
+    c, reach = target.shape[-3], target.shape[-2]
+    j, d = torch.meshgrid(torch.arange(c, device=target.device), torch.arange(reach, device=target.device),
+                          indexing="ij")
+    out = target[..., (j - d).clamp(min=0), d, :]
+    return torch.where((j - d >= 0).unsqueeze(-1), out, torch.full_like(out, float("nan")))
+
+
+def contact_profile_loss(ahead: torch.Tensor, behind: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+    """``contact_loss`` of both readings of a ``ContactProfileHead`` against one target, their mean."""
+    return 0.5 * (contact_loss(ahead, target) + contact_loss(behind, behind_target(target)))
 
 
 def contact_target(observed_over_expected: torch.Tensor) -> torch.Tensor:
