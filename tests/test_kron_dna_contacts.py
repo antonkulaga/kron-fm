@@ -138,3 +138,39 @@ def test_the_model_carries_the_head_as_new_parameters_only(monkeypatch) -> None:
     assert pred.shape == (2, 8, 4, 2)
     C.contact_loss(pred, torch.rand(2, 8, 4, 2)).backward()
     assert any(p.grad is not None and float(p.grad.abs().sum()) > 0 for p in new.core.parameters())     # it trains the core
+
+
+def test_the_profile_head_reads_one_cell_only_and_is_asked_each_pair_from_both_ends():
+    torch.manual_seed(0)
+    head = C.ContactProfileHead(d_model=16, width=8, reach=4, tracks=2).eval()
+    core = torch.randn(2, 12, 16)
+    cells = torch.arange(12).div(2, rounding_mode="floor").expand(2, 12).clone()      # 6 cells of 2 bins
+    with torch.no_grad():
+        ahead, behind = head(core, cells)
+        moved = core.clone()
+        moved[0, 10:] += 1.0                                          # the bins of row 0's cell 5
+        ahead2, behind2 = head(moved, cells)
+    assert ahead.shape == behind.shape == (2, 6, 4, 2)
+    for a, b in ((ahead, ahead2), (behind, behind2)):                 # nothing of another cell reaches a cell's output
+        assert torch.allclose(a[0, :5], b[0, :5], atol=1e-6) and torch.allclose(a[1], b[1], atol=1e-6)
+        assert not torch.allclose(a[0, 5], b[0, 5], atol=1e-4)
+    target = torch.arange(6 * 4 * 2, dtype=torch.float32).reshape(6, 4, 2)
+    i, d = torch.meshgrid(torch.arange(6), torch.arange(4), indexing="ij")
+    target[i + d >= 6] = float("nan")                                 # as the stores give it
+    back = C.behind_target(target)
+    for j in range(6):
+        for dd in range(4):
+            if j - dd >= 0:
+                assert torch.equal(back[j, dd], target[j - dd, dd])   # the pair (j - d, j)
+            else:
+                assert bool(torch.isnan(back[j, dd]).all())
+    # the same pairs are asked from both ends: as many targets behind as ahead
+    assert int((~torch.isnan(back)).sum()) == int((~torch.isnan(target)).sum())
+    exact_a = C.contact_target(target).nan_to_num(0.0).expand(2, -1, -1, -1)
+    exact_b = C.contact_target(back).nan_to_num(0.0).expand(2, -1, -1, -1)
+    assert float(C.contact_profile_loss(exact_a, exact_b, target.expand(2, -1, -1, -1))) < 1e-10
+    assert float(C.contact_profile_loss(exact_a + 1, exact_b, target.expand(2, -1, -1, -1))) == pytest.approx(0.5, rel=1e-5)
+    head.train()
+    a, b = head(core, cells)
+    C.contact_profile_loss(a, b, target.expand(2, -1, -1, -1)).backward()
+    assert float(head.ahead.weight.grad.abs().sum()) > 0 and float(head.behind.weight.grad.abs().sum()) > 0

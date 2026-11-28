@@ -19,7 +19,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from kron_core.bidirectional import BiKronLSTMBlock
-from kron_dna.contacts import ContactHead
+from kron_dna.contacts import ContactHead, ContactProfileHead
 
 #: Input channels: A, C, G, T, N (unknown or gap), MASK.
 BASES = "ACGTN"
@@ -128,6 +128,9 @@ class KronGenomeConfig:
                                 # through contacts.ContactStores). Run by the trainer on forward's core states
     contact_width: int = 64
     contact_reach: int = 201    # pairs up to this many cells apart, the store's diagonals (1 Mb at 5 kb cells)
+    contact_profile: bool = False   # with contact_tracks: a second head, contacts.ContactProfileHead, that reads
+                                # each cell's contacts from that cell's state alone (the pair head sees both ends,
+                                # so only this one asks the core to carry the far end)
     n_contexts: int = 0         # v2: learned context embeddings added to the core's input bins: 0 nuclear, else
                                 # the organelle's NCBI genetic code table (2 vertebrate mito, 5 invertebrate, ...)
     n_ntv3: int = 0             # quantitative per-base assay tracks (NTv3 bigwigs): one output per track, predicted
@@ -880,6 +883,9 @@ class KronGenome(nn.Module):
         self.codon_head = CodonHead(widths[0], c.head_hidden or 2 * widths[0], c.codon_dims) if c.codon_dims else None
         self.contact_head = (ContactHead(c.d_model, c.contact_width, c.contact_reach, c.contact_tracks)
                              if c.contact_tracks else None)
+        self.contact_profile_head = (
+            ContactProfileHead(c.d_model, c.contact_width, c.contact_reach, c.contact_tracks)
+            if c.contact_tracks and c.contact_profile else None)
         if c.coarse_ratio and (c.chunk_ratio or c.arch == "v3" or not 0 < c.coarse_after <= c.n_layers):
             raise ValueError("coarse_ratio needs a plain core (no learned chunking) and 0 < coarse_after <= n_layers")
         self.coarse = (CoarseBlock(c.d_model, c.coarse_width, c.coarse_heads, c.coarse_kind, c.coarse_ratio, c.n_layers)
