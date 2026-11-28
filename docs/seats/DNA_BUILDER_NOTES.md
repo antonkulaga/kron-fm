@@ -413,3 +413,31 @@ trainer once validated:
   100-250 kb): best recipe 0.250 / 0.047; with Hi-C contact loss 0.234 / 0.053. Anton: the contact loss goes into
   the best recipe; main line restarted with it at 273k (12:40).
 - Lesson: a commit hash is written into a message only after the commit exists (two corrections sent today).
+
+## 28 Nov, 17:00: contact stores handed over, pull-down stores with anchors, splice usage under way
+
+- **Handed to the trainer today** (all in `interim/contacts/<genome>/`): Micro-C `microc-h1-5kb`, `microc-hffc6-5kb`
+  (chr20 all NaN: KR did not converge), `microc-mesc-jm8-n4-5kb` (644362651); ENCODE Hi-C under 0.25 empty pairs at
+  100 kb, 14 human + 15 mouse (644362816; list and depth of all 51 in `$SCRATCH/kron-dna-build/hic/encode-v2/depth.json`).
+  The pilot trains on 22 human maps. Mouse stores wait for a mouse contact path (the trainer's).
+- **Held:** `microc-h1-definitive-endoderm-5kb`, `microc-wtc-11-5kb` (4DN sets without a publication; asked Anton,
+  644360866, default = published only; the 4DN policy page could not be opened, so the obligation is from memory).
+  `microc-hela-s3-5kb` is too shallow (0.50). About 30 more unpublished 4DN sets not downloaded.
+- **Still to do Sunday:** when 6668046-8 end, rerun `prep_hic_batch.py` on `hic/encode-v2`, depth list, second list
+  to the trainer (cut 0.25, my choice, untested), delete the `.hic` files.
+- **Pull-down stores** (ChIA-PET 92 `chiapet-<target>-<biosample>-5kb`, 4DN PLAC-seq/HiChIP 18
+  `4dn-<assay>-<target>-<biosample>-5kb`): built with `--norm NONE` (1ef8fac; 4DN's files hold no vectors, and KR
+  failed on whole chromosomes in half of the ChIA-PET files). Sparse by design (0.17-0.98 empty at 100 kb), so not
+  given as ordinary maps. Each has `coverage.f32`, `anchors.u8` (coverage >= 3x median; `contact_anchors.py`,
+  1437df6) and the loss takes them: `contact_profile_loss(..., anchors)`, `ContactStores.window_anchors` (90a3c5b).
+  K562 H3K4me3 PLAC anchors on chr1: 59 % hold an annotated TSS (14 % of all cells). Trainer wired
+  `--contact-anchors` and queued the K562 arm (PLAC H3K4me3, Pol II and CTCF ChIA-PET) for about 21:30, result
+  about 05:30 Sunday, judged on chr8/chr9 (644366283). Writer: none of these kinds feeds the CRISPRi benchmark.
+- **Step 5, splice usage** (plan told to Anton, 644358080): `prep_gtex_junctions.py` (ebc5c52, 04197ec). recount3
+  GTEx tables in `$SCRATCH/kron-dna-build/tracks/gtex-junctions-v1/` (`raw/`, `tissues/` = per-tissue junction
+  parquet + `tissues.json`: 54 tissues, 17,510 samples; `bigwig/`, `select.tsv` 216 tracks). Muscle check on chr1:
+  99 % of usage on annotated sites of the right strand, 86 % of annotated sites have reads. Binning job 6670991 ->
+  `tracks/hg38/splice-usage-gtex-v1-bin128`. Then: check, hand over, and say that at 128-bp cells a cell carries
+  the summed usage of its sites (per-base usage needs a sparse store and loader); few-sample tissues: kidney
+  medulla 4, cervix 9-10, fallopian tube 9, bladder 21. The junction tables stay for a later pair head.
+- **Human FANTOM5 CAGE:** second binning run 6670754 (no time limit), 916 of 1,198 at 16:50; then `check_tss.py`.
