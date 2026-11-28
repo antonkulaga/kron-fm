@@ -39,6 +39,8 @@ class ContactStores:
         total = sum(n for _, n in self.chroms.values())
         self.maps = [np.memmap(Path(p) / "contacts.f16", dtype=np.float16, mode="r", shape=(total, self.diagonals))
                      for p in paths]
+        self.anchors = [np.memmap(Path(p) / "anchors.u8", dtype=np.uint8, mode="r", shape=(total,))
+                        if (Path(p) / "anchors.u8").exists() else None for p in paths]
         c = contigs.sort("offset")
         self._offset, self._start = c["offset"].to_numpy(), c["start"].to_numpy()
         self._end, self._chrom = c["end"].to_numpy(), c["chrom"].to_list()
@@ -49,15 +51,10 @@ class ContactStores:
         float32, observed / expected for the pairs (i, i + d) of the window's C cells, NaN where the store has none
         or the second cell lies outside the window. ``flip``: the window is read as its reverse complement, so the
         cells run the other way. None when the window is not inside one contig of a chromosome the stores hold."""
-        k = int(np.searchsorted(self._offset, at, side="right")) - 1
-        if k < 0 or at + take > self._offset[k] + (self._end[k] - self._start[k]) or self._chrom[k] not in self.chroms:
+        span = self._span(at, take, bin)
+        if span is None:
             return None
-        pos = int(self._start[k]) + (at - int(self._offset[k]))
-        first, n_chrom = self.chroms[self._chrom[k]]
-        cells = (pos + np.arange(take // bin, dtype=np.int64) * bin + bin // 2) // self.cell
-        lo, n = int(cells[0]), int(cells[-1] - cells[0]) + 1
-        if lo + n > n_chrom:
-            return None
+        first, lo, n, cells = span
         target = np.stack([np.asarray(m[first + lo:first + lo + n]) for m in self.maps], -1).astype(np.float32)
         i, d = np.indices((n, self.diagonals))
         target[i + d >= n] = np.nan
@@ -67,6 +64,33 @@ class ContactStores:
             target = np.where((i + d < n)[..., None], target[src, d], np.nan).astype(np.float32)
             cells = (n - 1 - cells)[::-1].copy()
         return cells, target
+
+
+    def _span(self, at: int, take: int, bin: int) -> tuple[int, int, int, np.ndarray] | None:
+        """The chromosome's first row in the stores, the window's first cell and number of cells on it, and each
+        bin's cell on the chromosome; None when the window is not inside one contig of a chromosome held."""
+        k = int(np.searchsorted(self._offset, at, side="right")) - 1
+        if k < 0 or at + take > self._offset[k] + (self._end[k] - self._start[k]) or self._chrom[k] not in self.chroms:
+            return None
+        pos = int(self._start[k]) + (at - int(self._offset[k]))
+        first, n_chrom = self.chroms[self._chrom[k]]
+        cells = (pos + np.arange(take // bin, dtype=np.int64) * bin + bin // 2) // self.cell
+        lo, n = int(cells[0]), int(cells[-1] - cells[0]) + 1
+        if lo + n > n_chrom:
+            return None
+        return first, lo, n, cells
+
+    def window_anchors(self, at: int, take: int, bin: int, flip: bool = False) -> np.ndarray | None:
+        """The anchor flags of the cells ``window`` returns for the same arguments: ``[C, tracks]`` float32, 1 for
+        an anchor cell (``anchors.u8``, as ``contact_anchors.py`` writes it for a pull-down store), all ones for a
+        store without that file, so Hi-C and pull-down stores mix; reversed with ``flip``; None when ``window`` is."""
+        span = self._span(at, take, bin)
+        if span is None:
+            return None
+        first, lo, n, _ = span
+        out = np.stack([np.ones(n, np.float32) if a is None else np.asarray(a[first + lo:first + lo + n], dtype=np.float32)
+                        for a in self.anchors], -1)
+        return out[::-1].copy() if flip else out
 
 
 def pool_cells(core: torch.Tensor, cells: torch.Tensor, n_cells: int | None = None) -> torch.Tensor:
@@ -144,9 +168,21 @@ def behind_target(target: torch.Tensor) -> torch.Tensor:
     return torch.where((j - d >= 0).unsqueeze(-1), out, torch.full_like(out, float("nan")))
 
 
-def contact_profile_loss(ahead: torch.Tensor, behind: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-    """``contact_loss`` of both readings of a ``ContactProfileHead`` against one target, their mean."""
-    return 0.5 * (contact_loss(ahead, target) + contact_loss(behind, behind_target(target)))
+def anchor_rows(target: torch.Tensor, anchors: torch.Tensor) -> torch.Tensor:
+    """``target`` ``[..., C, reach, tracks]`` with NaN on the rows of cells that are not anchors (``anchors``
+    ``[..., C, tracks]``, true or 1 for an anchor), so a loss counts only the rows read from an anchor cell."""
+    return torch.where(anchors.bool().unsqueeze(-2), target, torch.full_like(target, float("nan")))
+
+
+def contact_profile_loss(ahead: torch.Tensor, behind: torch.Tensor, target: torch.Tensor,
+                         anchors: torch.Tensor | None = None) -> torch.Tensor:
+    """``contact_loss`` of both readings of a ``ContactProfileHead`` against one target, their mean. With ``anchors``
+    (``[..., C, tracks]``, as ``contact_anchors.py`` marks them for a pull-down map) each reading counts only at the
+    anchor cells it is read from: ahead from the pair's first cell, behind from its second."""
+    back = behind_target(target)
+    if anchors is not None:
+        target, back = anchor_rows(target, anchors), anchor_rows(back, anchors)
+    return 0.5 * (contact_loss(ahead, target) + contact_loss(behind, back))
 
 
 def contact_target(observed_over_expected: torch.Tensor) -> torch.Tensor:

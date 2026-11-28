@@ -123,3 +123,20 @@ def test_a_written_file_is_read_back(tmp_path: Path) -> None:
     near = tmp_path / "near"                                           # without the check only the near blocks are read
     ph.main(tmp_path / "x.hic", near, bin=BIN, reach=1000, norm="SCALE", chroms="chr1,chr2", check=False)
     assert (near / "contacts.f16").read_bytes() == (out / "contacts.f16").read_bytes()
+
+
+def test_without_a_vector_the_raw_counts_are_kept_and_only_empty_cells_masked(tmp_path: Path) -> None:
+    rng = np.random.default_rng(1)
+    i, j = np.indices((30, 30))
+    m = np.triu(rng.poisson(100.0 / (1 + np.abs(i - j))) + 1).astype(np.int64)
+    m[7, :] = m[:, 7] = 0
+    write_hic(tmp_path / "x.hic", {"chr1": 3000}, {"chr1": m}, {"chr1": np.ones(30)})
+    out = tmp_path / "out"
+    ph.main(tmp_path / "x.hic", out, bin=BIN, reach=500, norm="NONE", chroms="chr1", check=True)
+    got = np.fromfile(out / "contacts.f16", dtype=np.float16).reshape(30, 6).astype(np.float64)
+    expected = np.fromfile(out / "expected.f32", dtype=np.float32).astype(np.float64)
+    assert np.isnan(got[7]).all() and np.isnan(got[5, 2]) and not np.isnan(got[8, 0])
+    assert np.isclose(got[10, 3] * expected[3], m[10, 13], rtol=2e-3)
+    band = np.zeros((4, 3))
+    band[1, 0], band[2, 1] = 2, 5                                     # cell 1 with itself, cells 2 and 3 together
+    assert np.array_equal(np.isnan(ph.covered(band)), [True, False, False, False])

@@ -7,7 +7,9 @@ Per chromosome the contacts between cells of ``--bin`` bases (a resolution the f
 apart, normalised with the file's own vector ``--norm`` (count / (v[i] * v[j]); a cell whose vector entry is missing
 or not positive is masked), then divided by the expected contact at that distance: the mean normalised contact over
 all unmasked pairs of cells that far apart, over the autosomes together (the sex chromosomes and chrM use the same
-curve). OUT_DIR:
+curve). ``--norm NONE`` takes the raw counts (for a file without vectors, as 4DN's PLAC-seq and HiChIP files, where
+the pull-down's coverage is the signal): only a cell with no count in the band is masked, and the check's spread of
+row sums is then that of the raw rows. OUT_DIR:
 
 - ``contacts.f16`` ``[cells, reach / bin + 1]`` float16: row i of a chromosome holds observed / expected for the
   pairs (i, i), (i, i + 1), ...; NaN where either cell is masked or the pair runs past the chromosome's end. A
@@ -103,6 +105,8 @@ class Hic:
             self.matrices[key] = c.take("qi")[0]
         self.expected = {}                                             # (norm, unit, bin) -> (values, {chrom index: factor})
         for normed in (False, True):
+            if normed and c.pos >= len(self.buf):                      # a version 8 file written without any vector
+                break                                                  # ends after the raw expected curves
             for _ in range(c.take("i")):
                 norm = c.text() if normed else "NONE"
                 unit, size = c.text(), c.take("i")
@@ -115,7 +119,7 @@ class Hic:
         if nvi is not None:
             c = Cursor(self.buf, nvi[0])
         self.norms = {}                                                # (norm, chrom index, unit, bin) -> position
-        for _ in range(c.take("i")):
+        for _ in range(c.take("i") if c.pos < len(self.buf) else 0):
             norm, i, unit, size = c.text(), c.take("i"), c.text(), c.take("i")
             self.norms[(norm, i, unit, size)] = c.take("qq" if v >= 9 else "qi")[0]
 
@@ -233,6 +237,16 @@ def normalise(counts: np.ndarray, vector: np.ndarray) -> np.ndarray:
     return out
 
 
+def covered(counts: np.ndarray) -> np.ndarray:
+    """The vector ``--norm NONE`` uses: 1 for a cell with a count in the band (as either end of a pair), NaN for
+    one without, which is masked as a cell without a vector entry is."""
+    cells, diags = counts.shape
+    seen = counts.sum(1)
+    for d in range(1, min(diags, cells)):
+        seen[d:] += counts[:cells - d, d]
+    return np.where(seen > 0, 1.0, np.nan)
+
+
 def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, norm: str = "SCALE",
          chroms: str = typer.Option("", help="comma separated; default chr1..chr22, chrX"),
          check: bool = typer.Option(False, help="read every block and compare with the file's own sums and curve")) -> None:
@@ -245,10 +259,13 @@ def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, nor
     num, den = np.zeros(diags), np.zeros(diags)
     for name in names:
         i = hic.index_of(name)
-        if (norm, i, "BP", bin) not in hic.norms:
+        if norm == "NONE":
+            vector = covered(band(hic, i, bin, diags)[0])
+        elif (norm, i, "BP", bin) not in hic.norms:
             raise typer.BadParameter(f"no {norm} vector for {name} at {bin}; the file has "
                                      f"{sorted({k[0] for k in hic.norms})}")
-        vector = hic.norm_vector(norm, i, bin)
+        else:
+            vector = hic.norm_vector(norm, i, bin)
         counts, sums[name] = band(hic, i, bin, diags, vector if check else None)
         m = normalise(counts, vector)
         maps[name] = m

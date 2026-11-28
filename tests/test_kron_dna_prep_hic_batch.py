@@ -34,3 +34,10 @@ def test_two_rows_that_give_one_store_are_refused(tmp_path):
     rows = [dict(file="A", assembly="GRCh38", biosample="MCF-7"), dict(file="B", assembly="GRCh38", biosample="MCF 7")]
     with pytest.raises(ValueError):
         batch.plan(rows, tmp_path, tmp_path, "encode")
+
+
+def test_the_command_carries_the_vector_and_a_mouse_file_its_chromosomes(tmp_path):
+    human = batch.command(Path("prep_hic.py"), dict(assembly="GRCh38"), tmp_path / "A.hic", tmp_path / "s", "KR")
+    assert human[-3:] == ["--check", "--norm", "KR"] and "--chroms" not in human
+    mouse = batch.command(Path("prep_hic.py"), dict(assembly="mm10"), tmp_path / "B.hic", tmp_path / "s", "SCALE")
+    assert mouse[-2] == "--chroms" and mouse[-1].endswith("chr19,chrX") and "SCALE" in mouse

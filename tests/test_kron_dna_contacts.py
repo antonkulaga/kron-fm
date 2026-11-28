@@ -174,3 +174,34 @@ def test_the_profile_head_reads_one_cell_only_and_is_asked_each_pair_from_both_e
     a, b = head(core, cells)
     C.contact_profile_loss(a, b, target.expand(2, -1, -1, -1)).backward()
     assert float(head.ahead.weight.grad.abs().sum()) > 0 and float(head.behind.weight.grad.abs().sum()) > 0
+
+
+def test_with_anchors_the_profile_loss_counts_only_rows_read_from_anchor_cells():
+    from kron_dna.contacts import anchor_rows, behind_target, contact_loss, contact_profile_loss
+
+    torch.manual_seed(0)
+    target = torch.rand(2, 6, 4, 1) * 3
+    ahead, behind = torch.randn(2, 6, 4, 1), torch.randn(2, 6, 4, 1)
+    anchors = torch.zeros(2, 6, 1, dtype=torch.bool)
+    anchors[:, 2] = True
+    masked = anchor_rows(target, anchors)
+    assert torch.isnan(masked[:, [0, 1, 3, 4, 5]]).all() and torch.equal(masked[:, 2], target[:, 2])
+    got = contact_profile_loss(ahead, behind, target, anchors)
+    want = 0.5 * (contact_loss(ahead[:, 2], target[:, 2]) + contact_loss(behind[:, 2], behind_target(target)[:, 2]))
+    assert torch.allclose(got, want)
+    assert not torch.allclose(got, contact_profile_loss(ahead, behind, target))
+    assert contact_profile_loss(ahead, behind, target, torch.zeros_like(anchors)).item() == 0.0
+
+
+def test_the_anchor_flags_of_a_window_follow_its_cells(tmp_path: Path) -> None:
+    a, b = store(tmp_path / "a", 1.0), store(tmp_path / "b", 2.0)
+    flags = np.zeros(50, np.uint8)
+    flags[[24, 26, 41]] = 1
+    flags.tofile(b / "anchors.u8")                                     # store a has none: all ones
+    s = C.ContactStores([a, b], CONTIGS)
+    got = s.window_anchors(99_000 + 4096, 32768, 128)                  # chrA cells 24 .. 31, as the window test
+    assert got.shape == (8, 2) and got.dtype == np.float32
+    assert got[:, 0].tolist() == [1.0] * 8 and got[:, 1].tolist() == [1, 0, 1, 0, 0, 0, 0, 0]
+    assert np.array_equal(s.window_anchors(99_000 + 4096, 32768, 128, flip=True), got[::-1])
+    assert s.window_anchors(179_000, 8192, 128)[:2, 1].tolist() == [0.0, 1.0]   # chrB: its cell 1 is row 41
+    assert s.window_anchors(90_000, 16384, 128) is None and s.window_anchors(229_000, 8192, 128) is None
