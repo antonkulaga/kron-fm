@@ -453,3 +453,10 @@ trainer once validated:
   per-base store. Not built.
 - The two checks are now `scripts/kron_dna/check_stranded_store.py` (`tss`, `splice`; the rerun gave the same numbers). Owed: human CAGE (job 6670754) then
   `check_stranded_store.py tss`; Sunday the second Hi-C list.
+
+## 28 Nov, 19:20: human FANTOM5 CAGE handed over
+
+- `tracks/hg38/cage-fantom5-v1-bin128` (1,198 channels): check r lowest 0.9975; own-strand TSS / other-strand TSS median
+  86, lowest 10.2 (CNhs13460); vs all cells median 224 (job 6671260, `check-hg38.json` in the scratch folder). Handed to
+  the trainer for the Sunday resume. Catch-up step 4 done.
+- Left: Sunday the second Hi-C list (after downloads 6668046-8).
