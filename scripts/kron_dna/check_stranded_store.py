@@ -2,6 +2,7 @@
 
     uv run python scripts/kron_dna/check_stranded_store.py tss STORE GENE_STRUCTURE_DIR OUT.json
     uv run python scripts/kron_dna/check_stranded_store.py splice STORE TISSUE_TABLES SPLICE_SITES_DIR OUT.json --name hg38
+    uv run --with pyBigWig python scripts/kron_dna/check_stranded_store.py source STORE BIGWIG_DIR OUT.json --chrom chr1
 
 ``tss`` (CAGE and other 5'-end stores): per track, the mean target in cells holding an annotated TSS of its own
 strand, of the other strand, and in all cells. ``splice`` (the store ``prep_gtex_junctions.py`` leads to): per track,
@@ -127,6 +128,52 @@ def splice(store: Path, tables: Path, labels: Path, out: Path, name: str = "hg38
     r = a("mean_own") / np.maximum(a("mean_other"), 1e-12)
     typer.echo("own-strand sites / other-strand sites: min %.1f median %.1f" % (r.min(), np.median(r)))
     typer.echo("annotated own sites with signal: min %.3f median %.3f" % (a("own_sites_with_signal").min(), np.median(a("own_sites_with_signal"))))
+
+
+@app.command()
+def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: float = 0.95, name: str = "hg38") -> None:
+    """Every cell of ``chrom`` against the bigWig read again, for the tracks whose sampled check at build time
+    (``check_pearson_cells_vs_bigwig``, a few thousand cells: for a sparse track a handful with signal) fell under
+    ``below``: Pearson and rank correlation of the cell means of log1p signal, and the share of the source's
+    signal-bearing cells that are zero in the store."""
+    import polars as pl
+    import pyBigWig
+
+    from kron_core.paths import interim_dir
+
+    meta = json.loads((store / "binned.json").read_text())
+    n, t, b = meta["cells"], meta["n_tracks"], meta["bin"]
+    lg = np.memmap(store / "log1p.f16", dtype=np.float16, mode="r", shape=(n, t))
+    idx = pl.read_parquet(interim_dir("genome", name) / "contigs.parquet").filter(pl.col("chrom") == chrom).sort("start")
+    rows = []
+    for k, tr in enumerate(meta["tracks"]):
+        r0 = tr.get("check_pearson_cells_vs_bigwig")
+        if r0 is not None and r0 == r0 and r0 >= below:
+            continue
+        bw = pyBigWig.open(str(bigwigs / f"{tr['file']}.bigWig"))
+        xs, ys = [], []
+        for s0, e0, off in zip(idx["start"], idx["end"], idx["offset"]):
+            c0, c1 = -(-off // b), (off + e0 - s0) // b               # whole cells inside the stretch
+            if c1 <= c0:
+                continue
+            a = s0 + c0 * b - off
+            raw = np.abs(np.nan_to_num(bw.values(chrom, a, a + (c1 - c0) * b, numpy=True)))
+            xs.append(np.log1p(raw).reshape(c1 - c0, b).mean(1))
+            ys.append(np.asarray(lg[c0:c1, k], dtype=np.float64))
+        bw.close()
+        x, y = np.concatenate(xs), np.concatenate(ys)
+        has = x > 0
+        rows.append(dict(id=tr["id"], sampled=r0, pearson=float(np.corrcoef(x, y)[0, 1]),
+                         spearman_signal_cells=rank_r(x[has], y[has]) if has.sum() > 2 else float("nan"),
+                         signal_cells=int(has.sum()), lost=float((y[has] == 0).mean()) if has.any() else 0.0,
+                         spurious=int(((y > 0) & ~has).sum())))
+        typer.echo(json.dumps(rows[-1]))
+    out.write_text(json.dumps(rows))
+    if rows:
+        a_ = lambda key: np.array([r[key] for r in rows], dtype=np.float64)
+        typer.echo(f"{len(rows)} tracks on {chrom}: Pearson min {np.nanmin(a_('pearson')):.4f} median "
+                   f"{np.nanmedian(a_('pearson')):.4f}; signal cells zero in the store: max {a_('lost').max():.3f}; "
+                   f"store cells with signal the source lacks: {int(a_('spurious').sum())}")
 
 
 if __name__ == "__main__":
