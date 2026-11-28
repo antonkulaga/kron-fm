@@ -380,3 +380,36 @@ trainer once validated:
 | 5 Splice junctions and usage | check recount3 junction tables (build, strand, licence) and report to Anton before building; first version Thu 3 Dec |
 
 `slurm/submit.sh cpu NAME` takes the command as words after `uv run` (not one shell string: "Failed to spawn").
+
+## 28 Nov, 14:30: CAGE from FANTOM5, more contact kinds, two model options
+
+- **Step 4, mouse: done 13:40**, handed to the trainer (644357486; joins the main run at its next restart):
+  `tracks/mm10/cage-fantom5-v1-bin128`, 598 channels (299 biosamples, `<CNhs>_P` / `_M`), split-v2 layout
+  (`--split .../tracks/mm10/split-v2/split.u8`; the genome has no `ntv3/split.u8`). Cells vs bigWig r >= 0.9999;
+  own-strand annotated TSS cells over other-strand TSS cells: median 62, lowest 23.5 (higher is better); over all
+  cells: median 281. The build's "no signal" warning on 4 channels is of its sampled cells only; totals are not 0.
+  The check script is `$SCRATCH/kron-dna-build/tracks/fantom5-cage-v1/check_tss.py STORE GENE_STRUCTURE OUT.json`
+  (not in the repo yet; move it to `scripts/kron_dna/` when the human store is checked with it).
+- **Step 4, human:** 1,198 channels; the first 3-hour job did about 520; a background waiter resubmits the same
+  command without a time limit (finished tracks are skipped). Then `check_tss.py`, then hand over.
+- **Contact data beyond Hi-C** (Anton 644351108: "we need to find more data to add contacts"; answered 644357812):
+  - ENCODE ChIA-PET `.hic` (contact matrix): 252 files; one per assembly, target and biosample = 92 files, 51 GB
+    (Pol II 42 human + 2 mouse, CTCF 42 + 3, RAD21 2, SMC1A 1), `$SCRATCH/kron-dna-build/hic/chiapet-v1/`
+    (`selection.tsv`, biosample column = `<target> <biosample>`). These files carry KR, VC, VC_SQRT and no SCALE:
+    `prep_hic_batch.py --norm KR --prefix chiapet` (07fe673). Trial K562 Pol II passed `--check`.
+  - 4DN portal: files have `open_data_url` (public S3, no account). Micro-C: 26 sets; taken the 6 deep untreated
+    ones (H1, HFFc6, H1 endoderm, WTC-11, HeLa-S3, mouse ES JM8.N4; 61 GB), `hic/microc-4dn-v1/` (`fetch.py`,
+    `selection.tsv`), to convert with `--prefix microc --norm KR`. Also there, not taken yet: PLAC-seq 36 sets,
+    HiChIP 56 (24 open), capture Hi-C 37 (HAP-1 mostly), in situ Hi-C 293 sets with `.hic` (many perturbed: filter
+    by treatment and modification before use). ENCODE has no Micro-C, HiChIP or capture Hi-C contact files.
+  - Not checked: whether KR balancing suits ChIA-PET (it may flatten anchor enrichment); depth per store; promoter
+    capture Hi-C sets (Javierre 2016, Jung 2019). The writer checks none of these feeds the CRISPRi benchmark.
+- **Model options built today** (CPU tests only; the trainer wires the flags):
+  - `slow_spread = "heads"` (1bceba3): the slow range cut into one log band per slow head, a ladder of speeds.
+    Recipe given: all core layers, `slow_heads=6`, `slow_range=[1000, 1000000]`.
+  - `contact_profile = true` (030ed6d): `ContactProfileHead`, each 5-kb cell's contacts ahead and behind from its
+    own state alone; loss `contacts.contact_profile_loss`. The trainer wired `--contact-profile-…` (644351468).
+- **Trainer's results today** (enhancer-gene AUPRC, higher is better; distance alone 0.275 / 0.077 at 10-100 /
+  100-250 kb): best recipe 0.250 / 0.047; with Hi-C contact loss 0.234 / 0.053. Anton: the contact loss goes into
+  the best recipe; main line restarted with it at 273k (12:40).
+- Lesson: a commit hash is written into a message only after the commit exists (two corrections sent today).
