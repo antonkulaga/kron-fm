@@ -39,6 +39,16 @@ app = typer.Typer(add_completion=False, no_args_is_help=True)
 JEPA_TRACE: list | None = None
 
 
+def flip_ntv3(rows: np.ndarray, swap: np.ndarray, scales: np.ndarray) -> np.ndarray:
+    """NTv3 targets ``[n, T]`` uint8 of the other strand: reversed, each stranded track's bytes moved into its
+    partner's column (``swap``) and re-encoded in that column's scale. A byte encodes log1p signal as
+    ``b / 255 * scale`` of its own column, and the two strands of a track have different scales (up to 38 % apart
+    in the hg38 store), so a plain byte swap decoded the minus strand's signal with the plus strand's scale
+    (Astra track review, 28 Nov). Signal above the destination column's range is clipped to 255."""
+    out = rows[::-1][:, swap].astype(np.float32) * (scales[swap] / scales)[None, :]
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
 def _config(d_model: int, n_heads: int, n_layers: int, ff_units: int, dropout: float, attention_every: int,
             tie_directions: bool) -> KronDNAConfig:
     return KronDNAConfig(d_model=d_model, n_heads=n_heads, n_layers=n_layers, ff_units=ff_units, dropout=dropout,
@@ -929,6 +939,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  batch_size: int = 1, steps: int = 20_000, lr: float = 3e-4, warmup: int = 500,
                  mask_prob: float = 0.15, val_chroms: str = "chr8,chr9", eval_every: int = 500,
                  d_model: int = 384, n_layers: int = 8, stem_channels: int = 96, max_hours: float = 0.0,
+                 n_heads: int = typer.Option(6, help="memory heads per KronLSTM direction in each core layer (model "
+                                             "config n_heads; d_model must divide by it)"),
                  n_down: int = typer.Option(7, help="halvings before the core: 2**n_down bases per core step"),
                  bench: bool = typer.Option(False, help="time one step and report peak memory, then stop"),
                  labels: bool = typer.Option(False, help="stage 2: also predict the genome-labels tracks (TRACKS)"),
@@ -1057,6 +1069,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                "config slow_pick)"),
                  slow_range: str = typer.Option("30000,1000000", help="with --slow-layers: the half-lives' range in bases, "
                                                 "spread log-uniformly over those heads' channels"),
+                 slow_tiers: str = typer.Option("", help="with --slow-layers: memory tiers in place of --slow-heads and "
+                                                "--slow-range, HEADS:SHORTEST:LONGEST half-lives in bases per tier, comma "
+                                                "separated (e.g. 2:30000:1000000,2:3000:30000); each tier takes heads no "
+                                                "earlier tier took (model config slow_tiers)"),
                  coarse_ratio: int = typer.Option(0, help="> 0: a block over the core states pooled by this many bins "
                                                   "(model config coarse_ratio; 16 at 128-bp bins = 2,048 bp); it "
                                                   "starts at zero, so --init from a checkpoint without it is unchanged"),
@@ -1288,6 +1304,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  ntv3_center: float = typer.Option(1.0, help="with --ntv3-dir: train the tracks only on this central "
                                                    "fraction of each window, so every supervised base has context on "
                                                    "both sides (NTv3: 0.375; 1.0: the whole window, as before)"),
+                 ntv3_train_skip: str = typer.Option("", help="with --ntv3-dir: experiment accessions (comma separated, "
+                                                     "e.g. ENCSR046BCI) whose NTv3 channels get no training loss but "
+                                                     "are still scored: the experiments another --xhead store already "
+                                                     "trains, so they do not count twice"),
                  ntv3_extra: str = typer.Option("", help="with --ntv3-dir: prepared genomes of further species "
                                                 "(comma-separated names under data/interim/genome/, each with bases.u8, "
                                                 "contigs.parquet and ntv3/ laid out like the human one). Each adds its "
@@ -1905,6 +1925,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             ntv3["is_rna"] = np.concatenate([ntv3["is_rna"], np.array(["RNA-seq" in a for a in xj["assays"]])])
             if ntv3["nzmean"] is not None:
                 ntv3["nzmean"] = np.concatenate([ntv3["nzmean"], np.array(xj["nonzero_mean"], dtype=np.float32)])
+        skip_x_ = {x_.strip() for x_ in ntv3_train_skip.split(",") if x_.strip()}
+        ntv3["train_cols"] = np.array([i_.split(":")[-1].split("_")[0] not in skip_x_ for i_ in ntv3["ids"]])
+        if skip_x_:
+            say(f"--ntv3-train-skip: {int((~ntv3['train_cols']).sum())} of {len(ntv3['ids'])} NTv3 channels train no "
+                f"loss (scored still); accessions matched: {sorted(skip_x_ & {i_.split(':')[-1].split('_')[0] for i_ in ntv3['ids']})}")
         if ntv3["extra"]:
             w_ = np.sqrt(np.array([e["train_bases"] for e in ntv3["extra"]]))
             ntv3["extra_p"] = w_ / w_.sum()
@@ -2304,7 +2329,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     else:                                                # its held-out draw / training contigs
                         sp_[:take] = 4 if force_genome is not None else 1
                 if flip_row and (xs is not None or not from_mito):        # reverse AND swap the strand partners
-                    nt[:take] = nt[:take][::-1][:, ntv3["swap"]]
+                    nt[:take] = flip_ntv3(nt[:take], ntv3["swap"], ntv3["scales"])
                     sp_[:take] = sp_[:take][::-1]
                 g_row = genomes[fg].name if fg is not None else None
                 for n_, st_ in xstores.items():           # primary rows, and further-genome rows of a species store
@@ -2400,7 +2425,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     elif mito and n_contexts < G.N_CONTEXTS_ORGANELLE:
         raise typer.BadParameter(f"--mito tags windows with genetic-code ids up to 33: --n-contexts must be at least "
                                  f"{G.N_CONTEXTS_ORGANELLE}")
-    config = G.KronGenomeConfig(d_model=d_model, n_layers=n_layers, stem_channels=stem_channels, n_down=n_down,
+    config = G.KronGenomeConfig(d_model=d_model, n_layers=n_layers, n_heads=n_heads, stem_channels=stem_channels, n_down=n_down,
                                 xheads=[[n_x, k_x] + ([x_bin[n_x]] if x_bin.get(n_x, 1) > 1 else [])
                                         for n_x, k_x in xhead_sizes.items()], xhead_hidden=xhead_hidden,
                                 xhead_kind=xhead_kind, xhead_layers=xhead_layers, xhead_bin=xhead_step_bases,
@@ -2417,7 +2442,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 contact_profile=contact_profile_weight > 0,
                                 **({"contact_reach": cstores.diagonals} if cstores is not None else {}),
                                 slow_layers=[int(v_) for v_ in slow_layers.split(",") if v_.strip()], slow_heads=slow_heads, slow_pick=slow_pick, slow_spread=slow_spread,
-                                slow_range=[int(v_) for v_ in slow_range.split(",")], coarse_ratio=coarse_ratio,
+                                slow_range=[int(v_) for v_ in slow_range.split(",")],
+                                slow_tiers=[[int(x_) for x_ in t_.split(":")] for t_ in slow_tiers.split(",") if t_.strip()], coarse_ratio=coarse_ratio,
                                 coarse_after=coarse_after, coarse_kind=coarse_kind, coarse_width=coarse_width,
                                 coarse_heads=coarse_heads,
                                 inter_levels=[int(v_) for v_ in inter_levels.split(",") if v_.strip()],
@@ -2657,7 +2683,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         say(f"initialised from {init}; new: {missing}; dropped: {unexpected}; padded: {notes or 'nothing'}")
         src_cfg_ = init_state.get("config") or {}
         slow_ = lambda c_: (sorted(int(v_) for v_ in (c_.get("slow_layers") or [])), int(c_.get("slow_heads", 2)), c_.get("slow_pick", "longest"), c_.get("slow_spread", "channels"),
-                            [int(v_) for v_ in (c_.get("slow_range") or [30_000, 1_000_000])])
+                            [int(v_) for v_ in (c_.get("slow_range") or [30_000, 1_000_000])],
+                            [[int(x_) for x_ in t_] for t_ in (c_.get("slow_tiers") or [])])
         if model.config.slow_layers and slow_(src_cfg_) != slow_(vars(model.config)):
             # the load overwrote the slow init, or the checkpoint's slow heads were set otherwise (other layers, heads
             # or range): set them again on the checkpoint's weights (the builder's apply_slow_heads, every listed layer)
@@ -2958,7 +2985,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 split_consts[d_] = (ntv3_scale.to(d_), None if ntv3_nz is None else ntv3_nz.to(d_), ntv3_rna.to(d_))
             sc_, nz_, rna_ = split_consts[d_]
             want_k = want_c[p_.rows, p_.start:p_.end].to(d_)
-            col_k = col_c[p_.rows].to(d_)
+            col_k = (col_c[p_.rows] & ntv3_train_cols).to(d_)     # --ntv3-train-skip: no loss on those
             ok_k = ok_full[p_.rows, p_.start:p_.end].to(d_)
             log1p_k = want_k.float() / 255.0 * sc_
             pred_k = p_.ntv3.float()
@@ -3176,6 +3203,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 parts_log["ntv3"] = ntv3_losses[-1]
         elif ntv3 is not None and model.last_ntv3 is not None and ntv3_batch:
             want_n, sp_n, col_n = (x.to(dev) for x in ntv3_batch[0][:3])  # [B,L,T] uint8, [B,L] split, [B,T] bool
+            if model.training:          # --ntv3-train-skip: those channels train no loss (evaluation scores them all)
+                col_n = col_n & ntv3_train_cols.to(dev)
             spc_n = ntv3_batch[0][3]                                      # per row: -1 human, else the species index
             # split.u8: 1 NTv3 train, 2 NTv3 val, 3 NTv3 test, 4 chr8/chr9 (KronGenome's held-out chromosomes)
             log1p_t = want_n.float() / 255.0 * ntv3_scale                 # the units the metric is defined in
@@ -3228,6 +3257,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             want_x = ntv3_batch[0][4][n_]
             cm_x = ntv3_batch[0][5][n_]     # [B, T] the channels each row supervises
             if model.training:
+                # no row with both supervised bases and a channel of this head (e.g. a mouse-only batch for a
+                # human-only head): no loss, so the head's weights get no gradient and AdamW leaves them, its
+                # moments and its labelled-update count alone (Astra track review, 28 Nov)
+                if not bool(((x_ok.sum(1) > 0).cpu() & cm_x.cpu().bool().any(-1)).any()):
+                    continue
                 kind_x = xstores[n_].kind
                 lo_x, hi_x = (0, 0) if split_now else model.last_x_at
                 bin_x = x_bin.get(n_, 1)
@@ -3413,6 +3447,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     ntv3_losses: list[float] = []
     codon_losses: list[float] = []   # --codon-weight: the codon head's training loss per micro-batch
     ntv3_scale = ntv3_nz = ntv3_rna = None
+    ntv3_train_cols = None if ntv3 is None else torch.from_numpy(ntv3["train_cols"])
     ntv3_stats = None
     if ntv3:
         ntv3_scale = torch.from_numpy(ntv3["scales"]).to(dev)
