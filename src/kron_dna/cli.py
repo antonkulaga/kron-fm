@@ -1096,6 +1096,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                     "model gets a contact head (config contact_tracks) on the core"),
                  contact_weight: float = typer.Option(0.0, help="weight of the contact-map loss (MSE on log1p observed "
                                                       "over expected, pairs up to the stores' reach); 0: off"),
+                 contact_anchors: bool = typer.Option(False, help="with --contact-profile-weight: count the profile loss "
+                                                       "only at each store's anchor cells (anchors.u8 of a pull-down "
+                                                       "store; a store without one counts everywhere)"),
                  contact_profile_weight: float = typer.Option(0.0, help="with --contact-stores: weight of the per-cell "
                                                               "contact profile loss (contacts.ContactProfileHead: each "
                                                               "cell's contacts read from that cell's state alone, so "
@@ -1738,7 +1741,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter("--contact-weight/--contact-profile-weight needs --contact-stores")
         cstores = CT.ContactStores([Path(p_) for p_ in contact_stores.split(",") if p_.strip()], index)
         say(f"contacts: {len(cstores.names)} maps ({', '.join(cstores.names)}), {cstores.cell:,}-base cells, "
-            f"{cstores.diagonals} diagonals, pair weight {contact_weight:g}, profile weight {contact_profile_weight:g}, "
+            f"{cstores.diagonals} diagonals, pair weight {contact_weight:g}, profile weight {contact_profile_weight:g}"
+            f"{' (anchor cells only)' if contact_anchors else ''}, "
             f"on primary rows inside one contig")
     if hole_share > 0:
         if focus_map is None:
@@ -2253,8 +2257,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                             h_[:take] = h_[:take][::-1].copy()
                 hole_rows.append(h_)
             if cstores is not None:                  # the primary genome's rows inside one contig of a held chromosome
-                con_rows.append(cstores.window(at, take, unit, flip_row)
-                                if not (from_mito or xs is not None or fg is not None) and take >= unit else None)
+                ok_ = not (from_mito or xs is not None or fg is not None) and take >= unit
+                w_ = cstores.window(at, take, unit, flip_row) if ok_ else None
+                if w_ is not None and contact_anchors:       # --contact-anchors: (cells, target, anchors [C, tracks])
+                    w_ = (*w_, cstores.window_anchors(at, take, unit, flip_row))
+                con_rows.append(w_)
             if codon_st is not None:                 # the primary genome's codons lying wholly in the row
                 ci_, cp_ = np.zeros(0, np.int64), np.zeros((0, 3), np.int64)
                 if not (from_mito or xs is not None or fg is not None) and take > 0:
@@ -3118,9 +3125,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 nb_, nc_ = ctx_core.shape[1], max(w_[1].shape[0] for _, w_ in got_)
                 cells_ = torch.full((len(got_), nb_), -1, dtype=torch.long)
                 tgt_ = torch.full((len(got_), nc_, cstores.diagonals, len(cstores.names)), float("nan"))
-                for j_, (_, (c_, t_)) in enumerate(got_):
+                anc_ = torch.zeros((len(got_), nc_, len(cstores.names))) if contact_anchors else None
+                for j_, (_, w_) in enumerate(got_):
+                    c_, t_ = w_[0], w_[1]
                     cells_[j_, :len(c_)] = torch.from_numpy(c_)
                     tgt_[j_, :t_.shape[0]] = torch.from_numpy(t_)
+                    if anc_ is not None:
+                        anc_[j_, :w_[2].shape[0]] = torch.from_numpy(w_[2])
                 core_ = ctx_core[torch.tensor([r_ for r_, _ in got_], device=ctx_core.device)]
                 tg_dev_ = tgt_.to(core_.device)
                 if contact_weight > 0:
@@ -3132,7 +3143,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         parts_log["contact"] = contact_losses[-1]
                 if contact_profile_weight > 0:
                     ahead_, behind_ = model.contact_profile_head(core_.float(), cells_.to(core_.device), nc_)
-                    loss_pf = CT.contact_profile_loss(ahead_, behind_, tg_dev_)
+                    loss_pf = CT.contact_profile_loss(ahead_, behind_, tg_dev_,
+                                                      anc_.to(core_.device) if anc_ is not None else None)
                     mlm = mlm + contact_profile_weight * loss_pf.to(mlm.device)
                     profile_losses.append(float(loss_pf.detach()))
                     if parts_log is not None:

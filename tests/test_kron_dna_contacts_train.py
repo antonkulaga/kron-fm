@@ -96,3 +96,22 @@ def test_the_profile_head_trains_beside_the_pair_head(genomes, tmp_path, monkeyp
     ck = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
     assert ck["config"]["contact_profile"] is True
     assert any(k.startswith("contact_profile_head.") for k in ck["model"])
+
+
+def test_the_profile_loss_counts_only_anchor_cells_when_asked(genomes, tmp_path, monkeypatch):
+    MGT.cpu_only(monkeypatch)
+    monkeypatch.setattr(G, "KronGenome", StubWithCore)
+    chroms = {"chr1": 6000, "chr2": 4000, "chr3": 700, "chr8": 2600, "chr9": 1900}
+    a = contact_store(tmp_path / "hic" / "a", chroms, 1.0)
+    b = contact_store(tmp_path / "hic" / "b", chroms, 2.0)
+    total = sum(-(-n // CELL) for n in chroms.values())
+    anc = np.zeros(total, dtype=np.uint8); anc[::3] = 1                 # a pull-down store: every third cell
+    anc.tofile(b / "anchors.u8")
+    out = tmp_path / "run"
+    args = SMALL + ["--steps", "4", "--eval-every", "2", "--batch-size", "2", "--contact-stores", f"{a},{b}",
+                    "--contact-profile-weight", "0.5", "--contact-anchors"]
+    res, _ = run(cli, monkeypatch, genomes["root"], out, args)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    text = MGT.flat(res.output)
+    assert "profile weight 0.5 (anchor cells only)" in text
+    assert "contact profile head: train MSE" in text
