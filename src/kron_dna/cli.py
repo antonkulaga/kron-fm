@@ -1043,11 +1043,18 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  inter_parallel: bool = typer.Option(False, help="with --inter-levels: run the blocks on a side branch "
                                                      "from the encoder level to the decoder level (model config "
                                                      "inter_parallel; the branch's added term starts at zero)"),
-                 slow_layers: str = typer.Option("", help="core layers (0-based, comma separated) whose --slow-heads longest-memory "
+                 slow_layers: str = typer.Option("", help="core layers (0-based, comma separated) whose --slow-heads (--slow-pick) "
                                                   "heads per direction start with slow memory (model config "
                                                   "slow_layers; half-lives over --slow-range). With --init from a "
                                                   "checkpoint whose slow heads differ (none, or other layers, heads or range), set again after the load"),
                  slow_heads: int = typer.Option(2, help="with --slow-layers: heads per direction and layer made slow"),
+                 slow_spread: str = typer.Option("channels", help="with --slow-layers: 'channels' (every slow head spreads "
+                                                 "the whole --slow-range over its channels) or 'heads' (the range cut "
+                                                 "into one band per slow head, a spectrum of head speeds; model config "
+                                                 "slow_spread)"),
+                 slow_pick: str = typer.Option("longest", help="with --slow-layers: which heads are made slow, those with "
+                                               "the 'longest' or the 'shortest' memory as the layer stands (model "
+                                               "config slow_pick)"),
                  slow_range: str = typer.Option("30000,1000000", help="with --slow-layers: the half-lives' range in bases, "
                                                 "spread log-uniformly over those heads' channels"),
                  coarse_ratio: int = typer.Option(0, help="> 0: a block over the core states pooled by this many bins "
@@ -1078,10 +1085,28 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                   "scored centre in all-MASK holes of --hole-len bases whose letters "
                                                   "are not scored; the track heads are scored inside them as "
                                                   "anywhere else (hide DNA, predict function). 0: off"),
-                 hole_len: int = typer.Option(2048, help="with --hole-share: the length of each hole"),
+                 hole_len: str = typer.Option("2048", help="with --hole-share: the length of each hole, LEN or LO:HI "
+                                              "(each hole's length drawn log-uniformly in [LO, HI], around its centre: "
+                                              "a promoter hidden with flanks of varying extent)"),
                  hole_peak_share: float = typer.Option(0.5, help="with --hole-share: share of holes centred (jitter "
                                                        "+-512) on distal DNase peak cells (signal>=4 of the DNase "
                                                        "store, no promoter within --hole-distal); the rest uniform"),
+                 contact_stores: str = typer.Option("", help="with --contact-weight: contact-map stores of the primary "
+                                                    "genome (prep_hic.py), comma separated, one per biosample; the "
+                                                    "model gets a contact head (config contact_tracks) on the core"),
+                 contact_weight: float = typer.Option(0.0, help="weight of the contact-map loss (MSE on log1p observed "
+                                                      "over expected, pairs up to the stores' reach); 0: off"),
+                 contact_anchors: bool = typer.Option(False, help="with --contact-profile-weight: count the profile loss "
+                                                       "only at each store's anchor cells (anchors.u8 of a pull-down "
+                                                       "store; a store without one counts everywhere)"),
+                 contact_profile_weight: float = typer.Option(0.0, help="with --contact-stores: weight of the per-cell "
+                                                              "contact profile loss (contacts.ContactProfileHead: each "
+                                                              "cell's contacts read from that cell's state alone, so "
+                                                              "only a core that carries far context meets it); 0: off"),
+                 hole_target: str = typer.Option("distal", help="with --hole-share: where the --hole-peak-share holes "
+                                                 "are centred: 'distal' DNase peaks (no promoter within --hole-distal), "
+                                                 "or 'promoter' cells, hiding the promoter so the heads must infer its "
+                                                 "activity from the rest of the window"),
                  hole_distal: int = typer.Option(32768, help="with --hole-share: a peak cell counts as distal with "
                                                  "no promoter cell within this many bases"),
                  grow_core: str = typer.Option("", help="with --init from a checkpoint with fewer core layers: 'zero' "
@@ -1707,15 +1732,41 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     hole_pk = hole_pr = None
     hole_rng = np.random.default_rng([seed, rank, 2031])   # its own stream: windows and masks as without holes
     hole_count = [0, 0]                                       # holes placed on distal peaks, uniform
+    cstores = None                                            # --contact-weight: the contact-map stores
+    contact_losses: list[float] = []
+    profile_losses: list[float] = []                          # --contact-profile-weight: the profile head's loss
+    if contact_weight > 0 or contact_profile_weight > 0:
+        from kron_dna import contacts as CT
+        if not contact_stores:
+            raise typer.BadParameter("--contact-weight/--contact-profile-weight needs --contact-stores")
+        cstores = CT.ContactStores([Path(p_) for p_ in contact_stores.split(",") if p_.strip()], index)
+        say(f"contacts: {len(cstores.names)} maps ({', '.join(cstores.names)}), {cstores.cell:,}-base cells, "
+            f"{cstores.diagonals} diagonals, pair weight {contact_weight:g}, profile weight {contact_profile_weight:g}"
+            f"{' (anchor cells only)' if contact_anchors else ''}, "
+            f"on primary rows inside one contig")
     if hole_share > 0:
         if focus_map is None:
             raise typer.BadParameter("--hole-share needs --focus-map (DNase peak and promoter columns)")
+        try:
+            hole_lo, hole_hi = (int(v_) for v_ in (hole_len.split(":") if ":" in hole_len else (hole_len, hole_len)))
+        except ValueError:
+            raise typer.BadParameter(f"--hole-len is LEN or LO:HI, got {hole_len!r}") from None
+        if not 128 <= hole_lo <= hole_hi:
+            raise typer.BadParameter("--hole-len: 128 <= LO <= HI")
+        hole_len = hole_hi                                    # the bound placement works with
+        hole_mean = hole_lo if hole_hi == hole_lo else (hole_hi - hole_lo) / math.log(hole_hi / hole_lo)
+        if hole_target not in ("distal", "promoter"):
+            raise typer.BadParameter("--hole-target is 'distal' or 'promoter'")
         if not (0 < hole_share < 1 and 0 <= hole_peak_share <= 1 and hole_len >= 128):
             raise typer.BadParameter("--hole-share in (0, 1), --hole-peak-share in [0, 1], --hole-len >= 128")
         hole_pk = fm_[:, cols_.index("signal>=4:dnase-biosamples-v1-bin128")]
         hole_pr = fm_[:, cols_.index("label:promoter")]
-        say(f"holes: {hole_share:.0%} of each primary row's scored centre in {hole_len:,}-base all-MASK holes, "
-            f"{hole_peak_share:.0%} on distal DNase peaks (no promoter within {hole_distal:,} bases); letters inside "
+        say(f"holes: {hole_share:.0%} of each primary row's scored centre in "
+            + (f"{hole_lo:,}-base" if hole_lo == hole_hi else f"{hole_lo:,}-{hole_hi:,}-base (log-uniform)")
+            + " all-MASK holes, "
+            + (f"{hole_peak_share:.0%} on distal DNase peaks (no promoter within {hole_distal:,} bases)"
+               if hole_target == "distal" else f"{hole_peak_share:.0%} on promoter cells")
+            + "; letters inside "
             f"not scored, track heads scored")
     # the model's grid (genome.grid_of): window and row lengths, packs, split halos and head spans are multiples of the
     # core's step or of the widest head bin, whichever is larger (a 32-bp core with 128-bp heads: 128)
@@ -1891,6 +1942,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         raise typer.BadParameter("--repeat-loss-weight reads repeat.u8 through --repeat-channel")
     rw_batch: list = []              # --repeat-loss-weight: the batch's repeat flags, never dropped
     hole_batch: list = []            # --hole-share: the batch's hidden bases
+    con_batch: list = []             # --contact-weight: per row, (cells, target) or None
     rw_rng = np.random.default_rng([seed, rank, 2029])   # its own stream: the masks and windows stay those of a run without it
     if repeat_loss_weight < 1.0:
         say(f"repeat loss weight {repeat_loss_weight:g}: masked bases in soft-masked repeats are kept as targets with "
@@ -2047,6 +2099,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         rep_rows = []
         rw_rows = []                                 # --repeat-loss-weight: each row's full repeat flags
         hole_rows = []                               # --hole-share: each row's hidden bases
+        con_rows = []                                # --contact-weight: each row's (cells, target) or None
         foc_rows = []                                # --focus-mask-tilt: per base weight of each row (float16)
         codon_rows = []                              # --codon-weight: each row's codons (store rows, positions)
         row_len, row_wt = [], []                     # per row: its length, and its share of one window
@@ -2174,14 +2227,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     cen_ = ntv3_center if ntv3_center < 1 else 1.0
                     lo_, hi_ = int(take * (1 - cen_) / 2), int(take * (1 + cen_) / 2) - hole_len
                     if hi_ > lo_:
-                        n_ = max(1, int(round(hole_share * (hi_ - lo_ + hole_len) / hole_len)))
+                        n_ = max(1, int(round(hole_share * (hi_ - lo_ + hole_len) / hole_mean)))
                         n_pk_ = int(round(n_ * hole_peak_share))
                         fb_, pad_ = focus_bin, -(-hole_distal // focus_bin)
                         c0_, c1_ = at // fb_, -(-(at + take) // fb_)
                         pr_ = np.asarray(hole_pr[max(0, c0_ - pad_):c1_ + pad_]) > 0
                         near_ = np.convolve(pr_.astype(np.int32), np.ones(2 * pad_ + 1, np.int32), "same") > 0
                         near_ = near_[c0_ - max(0, c0_ - pad_):][:c1_ - c0_]
-                        pk_ = (np.asarray(hole_pk[c0_:c1_]) > 0) & ~near_
+                        pk_ = ((np.asarray(hole_pk[c0_:c1_]) > 0) & ~near_ if hole_target == "distal"
+                               else np.asarray(hole_pr[c0_:c1_]) > 0)
                         cen_pos_ = np.flatnonzero(pk_) * fb_ + c0_ * fb_ - at + fb_ // 2 - hole_len // 2
                         cen_pos_ = cen_pos_[(cen_pos_ >= lo_) & (cen_pos_ <= hi_)]
                         starts_ = []
@@ -2193,10 +2247,21 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         starts_ += list(hole_rng.integers(lo_, hi_ + 1, n_u_))
                         hole_count[1] += n_u_
                         for s_ in starts_:
-                            h_[int(s_):int(s_) + hole_len] = 1
+                            if hole_lo == hole_hi:
+                                h_[int(s_):int(s_) + hole_len] = 1
+                            else:                    # a length in [LO, HI] around the placed hole's centre
+                                l_ = int(round(math.exp(hole_rng.uniform(math.log(hole_lo), math.log(hole_hi)))))
+                                a_ = max(0, int(s_) + hole_len // 2 - l_ // 2)
+                                h_[a_:a_ + l_] = 1
                         if flip_row:
                             h_[:take] = h_[:take][::-1].copy()
                 hole_rows.append(h_)
+            if cstores is not None:                  # the primary genome's rows inside one contig of a held chromosome
+                ok_ = not (from_mito or xs is not None or fg is not None) and take >= unit
+                w_ = cstores.window(at, take, unit, flip_row) if ok_ else None
+                if w_ is not None and contact_anchors:       # --contact-anchors: (cells, target, anchors [C, tracks])
+                    w_ = (*w_, cstores.window_anchors(at, take, unit, flip_row))
+                con_rows.append(w_)
             if codon_st is not None:                 # the primary genome's codons lying wholly in the row
                 ci_, cp_ = np.zeros(0, np.int64), np.zeros((0, 3), np.int64)
                 if not (from_mito or xs is not None or fg is not None) and take > 0:
@@ -2313,10 +2378,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             cod_ = [[codon_rows[i] for i in ix]] if codon_rows else []
             rw_ = [torch.from_numpy(rows(rw_rows))] if rw_rows else []
             hole_ = [torch.from_numpy(rows(hole_rows))] if hole_rows else []
+            con_ = [[con_rows[i] for i in ix]] if con_rows else []
             out = [torch.from_numpy(rows(seqs)), torch.from_numpy(rows(segs)), torch.tensor([ctxs[i] for i in ix])]
             if labels:
                 out += [torch.from_numpy(rows(x)) for x in (labs, acts, valid)]
-            return tuple(out), (epi_, nt_, rep_, foc_, cod_, rw_, hole_)
+            return tuple(out), (epi_, nt_, rep_, foc_, cod_, rw_, hole_, con_)
 
         if pack:                                     # one part per row length, the full window first
             parts = []
@@ -2325,7 +2391,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 parts.append((sum(row_wt[i] for i in ix) / batch, *stacked(ix)))
             return parts
         out, (epi_batch[:], ntv3_batch[:], rep_batch[:], foc_batch[:], codon_batch[:], rw_batch[:],
-              hole_batch[:]) = stacked(range(len(seqs)))
+              hole_batch[:], con_batch[:]) = stacked(range(len(seqs)))
         return out
 
     dev = torch.device("cuda", torch.cuda.current_device())
@@ -2347,7 +2413,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 n_ntv3=len(ntv3["ids"]) if ntv3 else 0,
                                 chunk_length_feature=chunk_length_feature,
                                 bin_convs=bin_convs, inter_width=inter_width, codon_dims=codon_dims, inter_parallel=inter_parallel,
-                                slow_layers=[int(v_) for v_ in slow_layers.split(",") if v_.strip()], slow_heads=slow_heads,
+                                contact_tracks=len(cstores.names) if cstores is not None else 0,
+                                contact_profile=contact_profile_weight > 0,
+                                **({"contact_reach": cstores.diagonals} if cstores is not None else {}),
+                                slow_layers=[int(v_) for v_ in slow_layers.split(",") if v_.strip()], slow_heads=slow_heads, slow_pick=slow_pick, slow_spread=slow_spread,
                                 slow_range=[int(v_) for v_ in slow_range.split(",")], coarse_ratio=coarse_ratio,
                                 coarse_after=coarse_after, coarse_kind=coarse_kind, coarse_width=coarse_width,
                                 coarse_heads=coarse_heads,
@@ -2587,7 +2656,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         missing, unexpected = model.load_state_dict(grown, strict=False)
         say(f"initialised from {init}; new: {missing}; dropped: {unexpected}; padded: {notes or 'nothing'}")
         src_cfg_ = init_state.get("config") or {}
-        slow_ = lambda c_: (sorted(int(v_) for v_ in (c_.get("slow_layers") or [])), int(c_.get("slow_heads", 2)),
+        slow_ = lambda c_: (sorted(int(v_) for v_ in (c_.get("slow_layers") or [])), int(c_.get("slow_heads", 2)), c_.get("slow_pick", "longest"), c_.get("slow_spread", "channels"),
                             [int(v_) for v_ in (c_.get("slow_range") or [30_000, 1_000_000])])
         if model.config.slow_layers and slow_(src_cfg_) != slow_(vars(model.config)):
             # the load overwrote the slow init, or the checkpoint's slow heads were set otherwise (other layers, heads
@@ -3050,6 +3119,36 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             codon_losses.append(float(loss_c.detach()))
             if parts_log is not None:
                 parts_log["codon"] = codon_losses[-1]
+        if cstores is not None and model.training and con_batch and ctx_core is not None:
+            got_ = [(r_, w_) for r_, w_ in enumerate(con_batch[0]) if w_ is not None]
+            if got_:                                   # rows padded: cells -1, targets NaN past each row's cells
+                nb_, nc_ = ctx_core.shape[1], max(w_[1].shape[0] for _, w_ in got_)
+                cells_ = torch.full((len(got_), nb_), -1, dtype=torch.long)
+                tgt_ = torch.full((len(got_), nc_, cstores.diagonals, len(cstores.names)), float("nan"))
+                anc_ = torch.zeros((len(got_), nc_, len(cstores.names))) if contact_anchors else None
+                for j_, (_, w_) in enumerate(got_):
+                    c_, t_ = w_[0], w_[1]
+                    cells_[j_, :len(c_)] = torch.from_numpy(c_)
+                    tgt_[j_, :t_.shape[0]] = torch.from_numpy(t_)
+                    if anc_ is not None:
+                        anc_[j_, :w_[2].shape[0]] = torch.from_numpy(w_[2])
+                core_ = ctx_core[torch.tensor([r_ for r_, _ in got_], device=ctx_core.device)]
+                tg_dev_ = tgt_.to(core_.device)
+                if contact_weight > 0:
+                    pred_ = model.contact_head(core_.float(), cells_.to(core_.device), nc_)
+                    loss_k = CT.contact_loss(pred_, tg_dev_)
+                    mlm = mlm + contact_weight * loss_k.to(mlm.device)
+                    contact_losses.append(float(loss_k.detach()))
+                    if parts_log is not None:
+                        parts_log["contact"] = contact_losses[-1]
+                if contact_profile_weight > 0:
+                    ahead_, behind_ = model.contact_profile_head(core_.float(), cells_.to(core_.device), nc_)
+                    loss_pf = CT.contact_profile_loss(ahead_, behind_, tg_dev_,
+                                                      anc_.to(core_.device) if anc_ is not None else None)
+                    mlm = mlm + contact_profile_weight * loss_pf.to(mlm.device)
+                    profile_losses.append(float(loss_pf.detach()))
+                    if parts_log is not None:
+                        parts_log["contact_profile"] = profile_losses[-1]
         if chunk_ratio and model.training and model.last_ratio_loss is not None:
             mlm = mlm + ratio_weight * model.last_ratio_loss
             chunk_rates.append(model.last_chunks)
@@ -3303,7 +3402,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             return loss_on(*parts, **kw)
         loss = track = None
         for w_, rows_, sides_ in parts:
-            epi_batch[:], ntv3_batch[:], rep_batch[:], foc_batch[:], codon_batch[:], rw_batch[:], hole_batch[:] = sides_
+            (epi_batch[:], ntv3_batch[:], rep_batch[:], foc_batch[:], codon_batch[:], rw_batch[:], hole_batch[:],
+             con_batch[:]) = sides_
             l_, t_ = loss_on(*rows_, **kw)
             loss = w_ * l_ if loss is None else loss + w_ * l_
             if t_ is not None:
@@ -3881,6 +3981,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if hole_pk is not None:       # --hole-share: holes placed since the last report
                 say(f"holes: {hole_count[0]:,} on distal DNase peaks, {hole_count[1]:,} uniform since the last report")
                 hole_count[:] = [0, 0]
+            if profile_losses:          # --contact-profile-weight: the profile head's training loss since the last report
+                say(f"contact profile head: train MSE {np.mean(profile_losses):.4f} over {len(profile_losses)} micro-batches")
+                profile_losses.clear()
+            if contact_losses:          # --contact-weight: the contact head's training loss since the last report
+                say(f"contact head: train MSE {np.mean(contact_losses):.4f} over {len(contact_losses)} micro-batches")
+                contact_losses.clear()
             if codon_losses:            # --codon-weight: the codon head's training loss since the last report
                 say(f"codon head: train 1 - cosine {np.mean(codon_losses):.4f} over {len(codon_losses)} micro-batches")
                 codon_losses.clear()
