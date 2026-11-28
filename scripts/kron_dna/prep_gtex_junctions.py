@@ -72,6 +72,11 @@ def site_counts(start: np.ndarray, end: np.ndarray, strand: np.ndarray, reads: n
     return out
 
 
+def annotated_flag(col):
+    """recount3 writes ``0`` for a junction no annotation holds, else the annotations that hold it (``gC26,...``)."""
+    return (col.cast(str) != "0").cast(int).alias("annotated")
+
+
 def read_tsv(path: Path) -> list[dict]:
     with gzip.open(path, "rt", newline="") as f:
         return list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
@@ -90,7 +95,8 @@ def tissues(raw: Path, out: Path, chunk: int = 20_000_000) -> None:
         names, col_tissue = columns_by_tissue(ids, read_tsv(raw / f"gtex.gtex.{project}.MD.gz"))
         if not names or all(slug(n) in book for n in names):
             continue
-        junc = pl.read_csv(rr, separator="\t", quote_char=None, schema_overrides={"chromosome": pl.Utf8})
+        junc = pl.read_csv(rr, separator="\t", quote_char=None, infer_schema_length=0).with_columns(
+            pl.col("start").cast(pl.Int64), pl.col("end").cast(pl.Int64), annotated_flag(pl.col("annotated")))
         reads = np.zeros((junc.height, len(names)), dtype=np.int64)
         samples = np.zeros((junc.height, len(names)), dtype=np.int32)
         with gzip.open(raw / f"gtex.junctions.{project}.ALL.MM.gz", "rb") as f:

@@ -39,3 +39,10 @@ def test_the_donor_is_the_introns_first_base_in_the_transcripts_direction():
     assert got[("acceptor", "+")][0].tolist() == [19, 24] and got[("acceptor", "+")][1].tolist() == [3.0, 4.0]
     assert got[("donor", "-")][0].tolist() == [39] and got[("acceptor", "-")][0].tolist() == [30]
     assert got[("donor", "-")][1].tolist() == [5.0]                    # the junction without a strand is left out
+
+
+def test_a_junction_is_annotated_when_any_annotation_names_it():
+    import polars as pl
+
+    got = pl.DataFrame({"annotated": ["0", "gC26,vG19", "1"]}).with_columns(gtex.annotated_flag(pl.col("annotated")))
+    assert got["annotated"].to_list() == [0, 1, 1]
