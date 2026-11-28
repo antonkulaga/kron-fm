@@ -474,3 +474,59 @@ trainer once validated:
 - Pilot from scratch starts Sunday ~07:00 if a card is free, result ~23:00 Sunday (the trainer's estimate).
 - Today's verdict (trainer): slow heads + promoter masking + both contact losses is worse than the best recipe on
   enhancer-gene AUPRC.
+
+## 28 Nov, 22:30: conditioning, methylation, T2T asked the same evening
+
+- **Cell-type conditioning (Anton 644394836, 644395015, 644395151: optional, by cell type, tracks, other).** Built, tests
+  pass (`tests/test_kron_dna_conditioning.py`): `context_layers` (the window's context vector added before later core
+  layers through zero maps, `context_deep`; `run_core(..., ctx=)` refuses to run without it), context range `cell`
+  256-4351 (`N_CONTEXTS_CELLS`), `xheads.for_cells` (a conditioned head: one output per assay, targets gathered from the
+  window's cell's channels, constants `[B, 1, A]`, cmask). Optional already: a context id < 0 is ignored. NOT built:
+  encoder conditioning; the trainer's side (draw a cell per window, drop it at random, a head with A outputs and its
+  channel table); `run_core` callers in `genome_onnx.py`, `jepa_eval.py`, `evalkit.py` pass no `ctx` (they raise on such
+  a model, on purpose). Track conditioning: `n_in_extra` input channels exist in the model; no run has used them.
+- **Decoder review:** the writer did it (644395660); mine dropped.
+- **Methylation (trainer 644396110):** ENCODE WGBS `methylation state at CpG` bed tables, every replicate of each
+  experiment, newest format: hg38 162 files / 127 experiments / 68 biosamples (102 GB), mm10 170 / 85 / 21 (86 GB);
+  `scratch/kron-dna-build/tracks/wgbs-v1/selection-{hg38,mm10}.tsv`, downloads 6671891-2 into `wgbs-v1/{hg38,mm10}/files`
+  (`<accession>.gz`). To build: a store kind with the mean over covered CpGs per 128-bp cell and a mask (replicates
+  pooled by counts), a fraction head kind (cross-entropy under the mask). Promised: human Tue 1 Dec, mouse Wed 2 Dec.
+- **T2T tracks (Anton 644396830, trainer 644396896):** scoping promised Sun 29 Nov 20:00 (my 644397137). Known blocker:
+  aligners need Anton's trust-register row (asked 24 Nov, open). First look: ready-made CHM13 files of the T2T
+  consortium, to verify.
+- The three stores eCLIP, PRO-cap, STARR rechecked and confirmed ready (644396737).
+- Astra's design review (writer 644396985): no conditioning in the from-scratch pilots; 64-bp normal heads start with
+  half the memory in bases (a rescale could be asked of me).
+
+## 28 Nov, 21:40 CET (the 22:30 heading above was a wrong clock; it was about 20:30)
+
+**Pushed:** b33eaeb + 39255e8: strand flip keeps each channel's units (`xheads.recode_u8` in `TrackStore.window`,
+`flip_gain` in `BinnedTrackStore.window`), and the conditioning code above. The genome/split suites were still running
+on the login node when pushed (the store suite and the conditioning tests pass); the trainer reruns before merging.
+
+**Anton, 644398190: "fix what astra found"** (review: writer 644397759; my status 644398972). Queue:
+1. Point 10: `prep_bigwig_binned.py` finds a track's cache by `cells/<fid>.json` alone -> record source size/mtime,
+   bin, percentile, split and rebuild on a difference.
+2. Point 7: cells are computed from u8-encoded values (`encode_u8` in `one()`) -> bin from the floats (a flag, noted
+   in `encoding`), rebuild `splice-usage-gtex-v1-bin128` (and say so to the trainer).
+3. Point 8: 16 TSS tracks with check r < 0.95 (lowest 0.406), 14 mouse RNA, 5 rnaseq-rest: compare whole chromosomes
+   against the raw bigWig.
+4. Point 6: `dnase-rest-v1` 121 of 303 tracks and 3 TSS tracks have unobserved regions -> a mask.
+5. Point 9: splice store = junction reads per million, not usage; describe so; a version with a local denominator later.
+6. Point 11: recheck `encode_select.py` for API-order dependence. Point 12: Hi-C expected curve without chr8/chr9 at
+   the next rebuild.
+Measured pair factors (non-zero mean of P vs M): CAGE 1.14 median, eCLIP 1.07, PRO-cap 1.07, RNA 1.23 (max 3.06),
+splice 1.41, TSS 1.13 (max 3.18), mouse RNA 1.40 (max 7.55).
+
+**NTv3 head (writer 644398957):** of its 21 experiments 8 are not in our stores: ATAC ENCSR628PLS, ENCSR487QSB (in
+`atac-hg38-v1/selection.tsv`, not in the store), histone ENCSR863PSM, ENCSR682BFG, ENCSR754DRC, ENCSR962OTG, polyA RNA
+ENCSR527JGN, total RNA ENCSR701YIC. Promised: a small store with the 8, Sunday.
+
+**T2T (Anton 644398974 "download human tracks asap", 644399020 no licence = assume MIT-like):** job 6671948 ->
+`scratch/kron-dna-build/tracks/t2t-chm13-v1/files/{encode/enrichment,encode/coverage,proseq,rnaseq}` (UCSC gbdb/hs1;
+script in `t2t-chm13-v1/code/fetch.sh`). Genome `chm13v2` is prepared. Promised: a checked CHM13 store Mon 30 Nov.
+The writer's source note is in the private paper repository (notes/evidence). The scoping post promised for Sunday
+20:00 is still owed for the realignment part.
+
+**Permissions asked in `#kron-fm>human decisions`** (Anton's rule 644397589; my 644398362): aligners' trust row,
+unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as fixed when answered.
