@@ -590,3 +590,12 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
   mappability variants (default, k100, k100_21mer, dual-21mer): choose one (read the writer's note). Genome `chm13v2`
   has `ntv3/split.u8` and `mappability.u8`; bigWig chromosome names match (chr1..chrY). bigWig files need
   `<id>.bigWig` names (links) and a select.tsv.
+
+## 29 Nov, 01:40 CET: methylation stores handed over
+
+- `tracks/{hg38,mm10}/methyl-wgbs-v1-bin128` (127 / 85 experiments) built (jobs 6672272-3) and checked with
+  `check_stranded_store.py methyl` (`wgbs-v1/check-{hg38,mm10}.json`): known cells median 0.555 / 0.518; mean fraction
+  0.80 / 0.79; at TSS cells 0.44 / 0.44; same-biosample r 0.80 / 0.93 vs different 0.64 / 0.80; lowest K562 0.24,
+  HepG2 0.42, GM12878 0.47, mouse liver 0.59. Handed to the trainer with the head code f30d411.
+- Open on it: three shallow human experiments (3-7 % of cells known); the lowest same-biosample pair (r 0.35) not
+  examined; a per-CpG store is not built; the Loyfer 2023 atlas as a further source.
