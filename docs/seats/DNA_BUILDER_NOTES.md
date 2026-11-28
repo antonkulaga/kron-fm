@@ -599,3 +599,12 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
   HepG2 0.42, GM12878 0.47, mouse liver 0.59. Handed to the trainer with the head code f30d411.
 - Open on it: three shallow human experiments (3-7 % of cells known); the lowest same-biosample pair (r 0.35) not
   examined; a per-CpG store is not built; the Loyfer 2023 atlas as a further source.
+
+## 29 Nov, 02:50 CET: second contact list handed over
+
+- `prep_hic_batch.py` second pass (job 6672395): 71 more stores, 0 failed; 122 ENCODE stores in all (106 hg38, 16 mm10).
+  Depth by `scratch/kron-dna-build/hic/code/depth.py` (empty pairs at 100 kb / 1 Mb over cells the balancing kept) ->
+  `hic/encode-v2/depth-all.json`; under 0.25: 84 human + 15 mouse (`stores-under-0.25.tsv`), handed to the trainer.
+  The 122 `.hic` files (3.6 TB) are deleted; `selection.tsv` and `provenance.jsonl` remain to fetch them again.
+- Not done: expected curves without chr8/chr9 (point 12, needs the `.hic` again or a recompute from the stores'
+  counts = value x expected); no map compared with a second map of its tissue.
