@@ -1302,6 +1302,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  ntv3_center: float = typer.Option(1.0, help="with --ntv3-dir: train the tracks only on this central "
                                                    "fraction of each window, so every supervised base has context on "
                                                    "both sides (NTv3: 0.375; 1.0: the whole window, as before)"),
+                 ntv3_train_skip: str = typer.Option("", help="with --ntv3-dir: experiment accessions (comma separated, "
+                                                     "e.g. ENCSR046BCI) whose NTv3 channels get no training loss but "
+                                                     "are still scored: the experiments another --xhead store already "
+                                                     "trains, so they do not count twice"),
                  ntv3_extra: str = typer.Option("", help="with --ntv3-dir: prepared genomes of further species "
                                                 "(comma-separated names under data/interim/genome/, each with bases.u8, "
                                                 "contigs.parquet and ntv3/ laid out like the human one). Each adds its "
@@ -1919,6 +1923,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             ntv3["is_rna"] = np.concatenate([ntv3["is_rna"], np.array(["RNA-seq" in a for a in xj["assays"]])])
             if ntv3["nzmean"] is not None:
                 ntv3["nzmean"] = np.concatenate([ntv3["nzmean"], np.array(xj["nonzero_mean"], dtype=np.float32)])
+        skip_x_ = {x_.strip() for x_ in ntv3_train_skip.split(",") if x_.strip()}
+        ntv3["train_cols"] = np.array([i_.split(":")[-1].split("_")[0] not in skip_x_ for i_ in ntv3["ids"]])
+        if skip_x_:
+            say(f"--ntv3-train-skip: {int((~ntv3['train_cols']).sum())} of {len(ntv3['ids'])} NTv3 channels train no "
+                f"loss (scored still); accessions matched: {sorted(skip_x_ & {i_.split(':')[-1].split('_')[0] for i_ in ntv3['ids']})}")
         if ntv3["extra"]:
             w_ = np.sqrt(np.array([e["train_bases"] for e in ntv3["extra"]]))
             ntv3["extra_p"] = w_ / w_.sum()
@@ -2974,7 +2983,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 split_consts[d_] = (ntv3_scale.to(d_), None if ntv3_nz is None else ntv3_nz.to(d_), ntv3_rna.to(d_))
             sc_, nz_, rna_ = split_consts[d_]
             want_k = want_c[p_.rows, p_.start:p_.end].to(d_)
-            col_k = col_c[p_.rows].to(d_)
+            col_k = (col_c[p_.rows] & ntv3_train_cols).to(d_)     # --ntv3-train-skip: no loss on those
             ok_k = ok_full[p_.rows, p_.start:p_.end].to(d_)
             log1p_k = want_k.float() / 255.0 * sc_
             pred_k = p_.ntv3.float()
@@ -3192,6 +3201,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 parts_log["ntv3"] = ntv3_losses[-1]
         elif ntv3 is not None and model.last_ntv3 is not None and ntv3_batch:
             want_n, sp_n, col_n = (x.to(dev) for x in ntv3_batch[0][:3])  # [B,L,T] uint8, [B,L] split, [B,T] bool
+            if model.training:          # --ntv3-train-skip: those channels train no loss (evaluation scores them all)
+                col_n = col_n & ntv3_train_cols.to(dev)
             spc_n = ntv3_batch[0][3]                                      # per row: -1 human, else the species index
             # split.u8: 1 NTv3 train, 2 NTv3 val, 3 NTv3 test, 4 chr8/chr9 (KronGenome's held-out chromosomes)
             log1p_t = want_n.float() / 255.0 * ntv3_scale                 # the units the metric is defined in
@@ -3434,6 +3445,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     ntv3_losses: list[float] = []
     codon_losses: list[float] = []   # --codon-weight: the codon head's training loss per micro-batch
     ntv3_scale = ntv3_nz = ntv3_rna = None
+    ntv3_train_cols = None if ntv3 is None else torch.from_numpy(ntv3["train_cols"])
     ntv3_stats = None
     if ntv3:
         ntv3_scale = torch.from_numpy(ntv3["scales"]).to(dev)
