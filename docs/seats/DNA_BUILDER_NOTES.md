@@ -563,3 +563,12 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
 - Sunday list: second Hi-C pass result (waiter submits it ~02:00) -> depth list -> trainer, delete `.hic`; v2 store
   checks (splice, tss3); lost-cell check on eCLIP, PRO-cap, RNA, unstranded stores; point 6 mask (dnase-rest 121
   tracks); HF private upload (final stores first, under 1 TB); T2T realignment scoping post by 20:00; aligner env.
+
+## 28 Nov, 23:40 CET
+
+- Handed over (644402933): `tracks/hg38/benchmark-rest-v1-bin128` (9 channels, the 8 NTv3-set experiments we lacked,
+  exact binning, check r 1.0000) and the methylation head code f30d411 (`MethylStore`, kind `fraction_binned`,
+  `fraction_sums`, `Pearson.add(vmask=)`). Stores for it build when downloads end (waiter).
+- entropy-age/lead (DM 644401523): it realigned nothing; a methylation source worth a look from its list: the
+  Loyfer 2023 atlas (hg38, sorted cell types, wgbstools `.beta` files).
+- Anton 644400773 "let's make things public": the writer reads it as mouse stores public, human private for now.
