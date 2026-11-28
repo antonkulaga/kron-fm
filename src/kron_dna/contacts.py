@@ -158,6 +158,45 @@ class ContactProfileHead(nn.Module):
         return self.ahead(u).reshape(shape), self.behind(u).reshape(shape)
 
 
+def grow_tracks(head: nn.Module, saved: dict, saved_names: list[str], names: list[str]) -> list[str]:
+    """Load a contact head's saved state into ``head``, which was built for the maps ``names``, when the state was
+    trained on ``saved_names`` (fewer maps, or in another order): every shared weight is taken as saved; each map's
+    output weights go to that map's new place by name; a map the state does not have starts from the mean of the
+    saved maps' output weights, the head's answer for an average map, and learns from there. A saved map that is
+    not in ``names`` is dropped. For ``ContactHead`` and ``ContactProfileHead``. Returns the maps added."""
+    if len(set(names)) != len(names) or len(set(saved_names)) != len(saved_names):
+        raise ValueError("a map is named twice")
+    if isinstance(head, ContactProfileHead):                           # rows are (distance, map), map last
+        per_map, per = ("ahead.weight", "ahead.bias", "behind.weight", "behind.bias"), head.reach
+    elif isinstance(head, ContactHead):
+        last = len(head.out) - 1
+        per_map, per = (f"out.{last}.weight", f"out.{last}.bias"), 1
+    else:
+        raise TypeError(f"not a contact head: {type(head).__name__}")
+    own = head.state_dict()
+    if set(saved) != set(own):
+        raise ValueError(f"the saved state is another head's: {sorted(set(saved) ^ set(own))[:4]}")
+    old, new = len(saved_names), len(names)
+    at = {n: k for k, n in enumerate(saved_names)}
+    src = torch.tensor([at.get(n, -1) for n in names])
+    have = src >= 0
+    out = {}
+    for key, value in saved.items():
+        if key not in per_map:
+            if value.shape != own[key].shape:
+                raise ValueError(f"{key}: saved {tuple(value.shape)}, the head has {tuple(own[key].shape)}")
+            out[key] = value
+            continue
+        if value.shape[0] != per * old or own[key].shape != (per * new, *value.shape[1:]):
+            raise ValueError(f"{key}: saved {tuple(value.shape)} is not {old} maps, or the head is not {new}")
+        v = value.reshape(per, old, *value.shape[1:])
+        grown = v.mean(1, keepdim=True).repeat(1, new, *[1] * (v.dim() - 2))
+        grown[:, have] = v[:, src[have]]
+        out[key] = grown.reshape(per * new, *value.shape[1:])
+    head.load_state_dict(out)
+    return [n for n in names if n not in at]
+
+
 def behind_target(target: torch.Tensor) -> torch.Tensor:
     """A target ``[..., C, reach, tracks]`` whose entry (i, d) is the pair (i, i + d), laid out by the pair's
     second cell: entry (j, d) is the pair (j - d, j), NaN where j - d lies before the window."""

@@ -205,3 +205,27 @@ def test_the_anchor_flags_of_a_window_follow_its_cells(tmp_path: Path) -> None:
     assert np.array_equal(s.window_anchors(99_000 + 4096, 32768, 128, flip=True), got[::-1])
     assert s.window_anchors(179_000, 8192, 128)[:2, 1].tolist() == [0.0, 1.0]   # chrB: its cell 1 is row 41
     assert s.window_anchors(90_000, 16384, 128) is None and s.window_anchors(229_000, 8192, 128) is None
+
+
+@pytest.mark.parametrize("kind", [C.ContactHead, C.ContactProfileHead])
+def test_a_contact_head_takes_more_maps_and_keeps_what_it_had_learned(kind):
+    torch.manual_seed(0)
+    old = kind(16, 8, 5, 3)
+    for p in old.parameters():                                        # away from any zero start
+        torch.nn.init.normal_(p, std=0.3)
+    core, cells = torch.randn(2, 12, 16), torch.arange(6).repeat_interleave(2).expand(2, 12)
+    new = kind(16, 8, 5, 5)
+    names = ["liver", "k562", "heart", "gm12878", "lung"]             # k562 and gm12878 moved, liver and heart added
+    added = C.grow_tracks(new, old.state_dict(), ["gm12878", "k562", "lung"], names)
+    assert added == ["liver", "heart"]
+    with torch.no_grad():
+        a, b = old(core, cells), new(core, cells)
+    for x, y in zip(a if isinstance(a, tuple) else (a,), b if isinstance(b, tuple) else (b,)):
+        assert torch.allclose(y[..., [3, 1, 4]], x, atol=1e-6)        # the maps it had answer as before
+        assert torch.allclose(y[..., 0], x.mean(-1), atol=1e-5) and torch.allclose(y[..., 2], y[..., 0])   # an average map
+    with pytest.raises(ValueError):
+        C.grow_tracks(new, old.state_dict(), ["gm12878", "k562"], names)          # the state has three maps, not two
+    with pytest.raises(ValueError):
+        C.grow_tracks(new, old.state_dict(), ["a", "a", "b"], names)
+    with pytest.raises(ValueError):
+        C.grow_tracks(kind(16, 8, 4, 5), old.state_dict(), ["gm12878", "k562", "lung"], names)   # another reach
