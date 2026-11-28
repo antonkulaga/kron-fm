@@ -26,6 +26,8 @@ class StubWithCore(MGT.StubGenome):
         self.core_proj = torch.nn.Linear(4, 16)
         tracks = int(getattr(config, "contact_tracks", 0) or 0)
         self.contact_head = (C.ContactHead(16, 8, int(config.contact_reach), tracks) if tracks else None)
+        self.contact_profile_head = (C.ContactProfileHead(16, 8, int(config.contact_reach), tracks)
+                                     if tracks and getattr(config, "contact_profile", False) else None)
 
     def forward(self, seq, segments=None, context=None):
         logits, _, _ = super().forward(seq, segments, context)
@@ -61,7 +63,7 @@ def test_the_contact_head_trains_and_reports(genomes, tmp_path, monkeypatch):
     res, _ = run(cli, monkeypatch, genomes["root"], out, args)
     assert res.exit_code == 0, res.output + repr(res.exception)
     text = MGT.flat(res.output)
-    assert "contacts: 2 maps (a, b), 256-base cells, 3 diagonals, weight 0.5" in text
+    assert "contacts: 2 maps (a, b), 256-base cells, 3 diagonals, pair weight 0.5, profile weight 0" in text
     assert "contact head: train MSE" in text
     ck = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
     assert ck["config"]["contact_tracks"] == 2 and ck["config"]["contact_reach"] == DIAGS
@@ -75,4 +77,22 @@ def test_contact_weight_needs_stores(genomes, tmp_path, monkeypatch):
     MGT.cpu_only(monkeypatch)
     res, _ = run(cli, monkeypatch, genomes["root"], tmp_path / "run",
                  SMALL + ["--steps", "1", "--contact-weight", "0.5"])
-    assert res.exit_code != 0 and "--contact-weight needs --contact-stores" in MGT.flat(res.output + repr(res.exception))
+    assert res.exit_code != 0 and "needs --contact-stores" in MGT.flat(res.output + repr(res.exception))
+
+
+def test_the_profile_head_trains_beside_the_pair_head(genomes, tmp_path, monkeypatch):
+    MGT.cpu_only(monkeypatch)
+    monkeypatch.setattr(G, "KronGenome", StubWithCore)
+    chroms = {"chr1": 6000, "chr2": 4000, "chr3": 700, "chr8": 2600, "chr9": 1900}
+    stores = [contact_store(tmp_path / "hic" / n, chroms, s) for n, s in (("a", 1.0), ("b", 2.0))]
+    out = tmp_path / "run"
+    args = SMALL + ["--steps", "4", "--eval-every", "2", "--batch-size", "2", "--contact-stores",
+                    ",".join(map(str, stores)), "--contact-weight", "0.5", "--contact-profile-weight", "0.25"]
+    res, _ = run(cli, monkeypatch, genomes["root"], out, args)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    text = MGT.flat(res.output)
+    assert "pair weight 0.5, profile weight 0.25" in text
+    assert "contact profile head: train MSE" in text and "contact head: train MSE" in text
+    ck = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert ck["config"]["contact_profile"] is True
+    assert any(k.startswith("contact_profile_head.") for k in ck["model"])

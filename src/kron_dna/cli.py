@@ -1096,6 +1096,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                     "model gets a contact head (config contact_tracks) on the core"),
                  contact_weight: float = typer.Option(0.0, help="weight of the contact-map loss (MSE on log1p observed "
                                                       "over expected, pairs up to the stores' reach); 0: off"),
+                 contact_profile_weight: float = typer.Option(0.0, help="with --contact-stores: weight of the per-cell "
+                                                              "contact profile loss (contacts.ContactProfileHead: each "
+                                                              "cell's contacts read from that cell's state alone, so "
+                                                              "only a core that carries far context meets it); 0: off"),
                  hole_target: str = typer.Option("distal", help="with --hole-share: where the --hole-peak-share holes "
                                                  "are centred: 'distal' DNase peaks (no promoter within --hole-distal), "
                                                  "or 'promoter' cells, hiding the promoter so the heads must infer its "
@@ -1727,13 +1731,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     hole_count = [0, 0]                                       # holes placed on distal peaks, uniform
     cstores = None                                            # --contact-weight: the contact-map stores
     contact_losses: list[float] = []
-    if contact_weight > 0:
+    profile_losses: list[float] = []                          # --contact-profile-weight: the profile head's loss
+    if contact_weight > 0 or contact_profile_weight > 0:
         from kron_dna import contacts as CT
         if not contact_stores:
-            raise typer.BadParameter("--contact-weight needs --contact-stores")
+            raise typer.BadParameter("--contact-weight/--contact-profile-weight needs --contact-stores")
         cstores = CT.ContactStores([Path(p_) for p_ in contact_stores.split(",") if p_.strip()], index)
         say(f"contacts: {len(cstores.names)} maps ({', '.join(cstores.names)}), {cstores.cell:,}-base cells, "
-            f"{cstores.diagonals} diagonals, weight {contact_weight:g}, on primary rows inside one contig")
+            f"{cstores.diagonals} diagonals, pair weight {contact_weight:g}, profile weight {contact_profile_weight:g}, "
+            f"on primary rows inside one contig")
     if hole_share > 0:
         if focus_map is None:
             raise typer.BadParameter("--hole-share needs --focus-map (DNase peak and promoter columns)")
@@ -2401,6 +2407,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 chunk_length_feature=chunk_length_feature,
                                 bin_convs=bin_convs, inter_width=inter_width, codon_dims=codon_dims, inter_parallel=inter_parallel,
                                 contact_tracks=len(cstores.names) if cstores is not None else 0,
+                                contact_profile=contact_profile_weight > 0,
                                 **({"contact_reach": cstores.diagonals} if cstores is not None else {}),
                                 slow_layers=[int(v_) for v_ in slow_layers.split(",") if v_.strip()], slow_heads=slow_heads, slow_pick=slow_pick, slow_spread=slow_spread,
                                 slow_range=[int(v_) for v_ in slow_range.split(",")], coarse_ratio=coarse_ratio,
@@ -3115,12 +3122,21 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     cells_[j_, :len(c_)] = torch.from_numpy(c_)
                     tgt_[j_, :t_.shape[0]] = torch.from_numpy(t_)
                 core_ = ctx_core[torch.tensor([r_ for r_, _ in got_], device=ctx_core.device)]
-                pred_ = model.contact_head(core_.float(), cells_.to(core_.device), nc_)
-                loss_k = CT.contact_loss(pred_, tgt_.to(pred_.device))
-                mlm = mlm + contact_weight * loss_k.to(mlm.device)
-                contact_losses.append(float(loss_k.detach()))
-                if parts_log is not None:
-                    parts_log["contact"] = contact_losses[-1]
+                tg_dev_ = tgt_.to(core_.device)
+                if contact_weight > 0:
+                    pred_ = model.contact_head(core_.float(), cells_.to(core_.device), nc_)
+                    loss_k = CT.contact_loss(pred_, tg_dev_)
+                    mlm = mlm + contact_weight * loss_k.to(mlm.device)
+                    contact_losses.append(float(loss_k.detach()))
+                    if parts_log is not None:
+                        parts_log["contact"] = contact_losses[-1]
+                if contact_profile_weight > 0:
+                    ahead_, behind_ = model.contact_profile_head(core_.float(), cells_.to(core_.device), nc_)
+                    loss_pf = CT.contact_profile_loss(ahead_, behind_, tg_dev_)
+                    mlm = mlm + contact_profile_weight * loss_pf.to(mlm.device)
+                    profile_losses.append(float(loss_pf.detach()))
+                    if parts_log is not None:
+                        parts_log["contact_profile"] = profile_losses[-1]
         if chunk_ratio and model.training and model.last_ratio_loss is not None:
             mlm = mlm + ratio_weight * model.last_ratio_loss
             chunk_rates.append(model.last_chunks)
@@ -3953,6 +3969,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if hole_pk is not None:       # --hole-share: holes placed since the last report
                 say(f"holes: {hole_count[0]:,} on distal DNase peaks, {hole_count[1]:,} uniform since the last report")
                 hole_count[:] = [0, 0]
+            if profile_losses:          # --contact-profile-weight: the profile head's training loss since the last report
+                say(f"contact profile head: train MSE {np.mean(profile_losses):.4f} over {len(profile_losses)} micro-batches")
+                profile_losses.clear()
             if contact_losses:          # --contact-weight: the contact head's training loss since the last report
                 say(f"contact head: train MSE {np.mean(contact_losses):.4f} over {len(contact_losses)} micro-batches")
                 contact_losses.clear()
