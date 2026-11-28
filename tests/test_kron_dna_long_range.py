@@ -76,7 +76,11 @@ def test_slow_heads_set_the_vendored_layers_decay():
 
 def test_slow_layers_reach_both_directions_and_are_refused_out_of_range(monkeypatch):
     seen = []
-    monkeypatch.setattr(G, "set_slow_heads", lambda mixer, heads, lo, hi, pick, spread: seen.append((mixer, heads, lo, hi, pick, spread)))
+    def fake(mixer, heads, lo, hi, pick, spread, skip=()):
+        seen.append((mixer, heads, lo, hi, pick, spread, skip))
+        return [len(skip) + j for j in range(heads)]
+
+    monkeypatch.setattr(G, "set_slow_heads", fake)
 
     class WithDecay(CausalMixer):
         def __init__(self, *a):
@@ -85,11 +89,34 @@ def test_slow_layers_reach_both_directions_and_are_refused_out_of_range(monkeypa
 
     monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", WithDecay)
     m = small(slow_layers=[1], slow_heads=1, slow_range=[800, 8000])
-    assert [x[1:] for x in seen] == [(1, 100.0, 1000.0, "longest", "channels")] * 2   # bases over 8-bp bins
+    assert [x[1:] for x in seen] == [(1, 100.0, 1000.0, "longest", "channels", ())] * 2   # bases over 8-bp bins
     assert {id(x[0]) for x in seen} == {id(m.core[1].forward_mixer), id(m.core[1].backward_mixer)}
     assert G.apply_slow_heads(m) == 2
     with pytest.raises(ValueError):
         small(slow_layers=[2])
+    seen.clear()                                                      # tiers: each after the other, on other heads
+    small(slow_layers=[0], slow_tiers=[[2, 8000, 80000], [1, 800, 8000]])
+    assert [x[1:] for x in seen] == [(2, 1000.0, 10000.0, "longest", "channels", ()),
+                                     (1, 100.0, 1000.0, "longest", "channels", (0, 1))] * 2
+
+
+def test_memory_tiers_take_different_heads_and_leave_the_rest():
+    mixer = kron_core.blocks.kronlstm_mixer(64, 4, 0)
+    per = mixer.dt_bias.shape[0] // mixer.A_log.shape[0]
+    with torch.no_grad():                                             # memory, longest first: heads 3, 1, 2, 0
+        for k, shift in ((3, 6.0), (1, 4.0), (2, 2.0)):
+            mixer.dt_bias[k * per:(k + 1) * per] -= shift
+    before = mixer.dt_bias.clone()
+    slow = G.set_slow_heads(mixer, 1, 234.0, 8192.0)
+    medium = G.set_slow_heads(mixer, 2, 23.0, 234.0, skip=tuple(slow))
+    assert slow == [3] and medium == [1, 2]                           # the next longest, never the slow one
+    half = math.log(2) / (mixer.A_log.exp()[:, None] * F.softplus(mixer.dt_bias.view(4, per)))
+    assert abs(float(half[3, 0]) - 234) < 0.5 and abs(float(half[3, -1]) - 8192) < 20
+    for k in medium:
+        assert abs(float(half[k, 0]) - 23) < 0.1 and abs(float(half[k, -1]) - 234) < 0.5
+    assert torch.equal(mixer.dt_bias[:per], before[:per])             # head 0 keeps the layer's own draw
+    with pytest.raises(ValueError):                                   # one head is left, two are asked
+        G.set_slow_heads(mixer, 2, 23.0, 234.0, skip=(3, 1, 2))
 
 
 @pytest.mark.parametrize("kind", ["attention", "kron"])

@@ -107,6 +107,10 @@ class KronGenomeConfig:
                                 # slow_heads = n_heads and a range from a few bins to the window gives each head its own)
     slow_range: list = field(default_factory=lambda: [30_000, 1_000_000])   # their channels' half-lives, bases,
                                 # spread log-uniformly from the first to the second
+    slow_tiers: list = field(default_factory=list)   # memory tiers in place of slow_heads and slow_range: a list of
+                                # [heads, shortest half-life, longest half-life] (bases), set in the order given, each
+                                # tier taking its heads from those no earlier tier took ([[2, 30000, 1000000],
+                                # [2, 3000, 30000]]: 2 slow heads, 2 medium, the rest as the layer draws them)
     coarse_ratio: int = 0       # > 0: a block over the core's states pooled by this many bins (64 at 32-bp bins =
                                 # 2,048 bp, 512 positions per Mb), added back through a map that starts at zero
     coarse_after: int = 5       # it runs after this many core layers
@@ -582,7 +586,7 @@ class InterKron(nn.Module):
 
 
 def set_slow_heads(mixer: nn.Module, heads: int, lo: float, hi: float, pick: str = "longest",
-                   spread: str = "channels") -> list[int]:
+                   spread: str = "channels", skip: tuple = ()) -> list[int]:
     """``heads`` heads of a KronLSTM mixer get a slow memory, until training moves it: the heads whose memory is
     longest as the layer stands (median half-life of their channels with the input term at zero; in a trained layer
     the ones that cost least to take), or with ``pick`` "shortest" the heads whose memory is shortest (the longest
@@ -596,11 +600,14 @@ def set_slow_heads(mixer: nn.Module, heads: int, lo: float, hi: float, pick: str
     ``spread`` "heads" cuts the range into ``heads`` bands of equal width in log half-life, one per slow head, each
     head's channels spread over its own band: the head whose memory is shortest as the layer stands gets the
     shortest band. With every head taken and a range from a few steps to the window, the layer starts as a spectrum
-    of head speeds (6 heads over 1 kb to 1 Mb: bands of about 1-3, 3-10, 10-32, 32-100, 100-320 kb, 320 kb-1 Mb)."""
+    of head speeds (6 heads over 1 kb to 1 Mb: bands of about 1-3, 3-10, 10-32, 32-100, 100-320 kb, 320 kb-1 Mb).
+
+    Heads in ``skip`` are never taken (the heads an earlier memory tier took, ``config.slow_tiers``)."""
     n_heads = mixer.A_log.shape[0]
     per = mixer.dt_bias.shape[0] // n_heads
-    if not 0 < heads <= n_heads:
-        raise ValueError(f"{heads} slow heads asked of a layer with {n_heads}")
+    skip = sorted({int(k) for k in skip})
+    if not 0 < heads <= n_heads - len(skip):
+        raise ValueError(f"{heads} slow heads asked of a layer with {n_heads}, {len(skip)} of them taken")
     if not 1 < lo <= hi:
         raise ValueError("slow half-lives are more than one step, lo <= hi")
     if pick not in ("longest", "shortest"):
@@ -611,7 +618,8 @@ def set_slow_heads(mixer: nn.Module, heads: int, lo: float, hi: float, pick: str
     with torch.no_grad():
         now = math.log(2.0) / (mixer.A_log.double().exp()[:, None] * F.softplus(mixer.dt_bias.double().view(n_heads, per)))
         median = now.median(1).values
-        taken = torch.argsort(median, descending=pick == "longest", stable=True)[:heads].tolist()
+        order = torch.argsort(median, descending=pick == "longest", stable=True).tolist()
+        taken = [k for k in order if k not in skip][:heads]
         rank = {k: j for j, k in enumerate(sorted(taken, key=lambda k: (float(median[k]), k)))}   # shortest first
         for k in taken:
             j = rank[k] if spread == "heads" else 0
@@ -625,8 +633,10 @@ def set_slow_heads(mixer: nn.Module, heads: int, lo: float, hi: float, pick: str
 def apply_slow_heads(model: "KronGenome") -> int:
     """``set_slow_heads`` on both directions of the core layers ``config.slow_layers``: at construction, and again
     by hand after loading a checkpoint that was trained without them (a load overwrites the init; the heads it
-    takes lose what they had learned). Returns how many mixers were set."""
+    takes lose what they had learned). With ``config.slow_tiers`` each tier is set in turn, on heads no earlier
+    tier of that mixer took, in place of ``slow_heads`` and ``slow_range``. Returns how many mixers were set."""
     c = model.config
+    tiers = [(int(h), float(lo), float(hi)) for h, lo, hi in c.slow_tiers] or [(c.slow_heads, *map(float, c.slow_range))]
     n = 0
     for i in c.slow_layers:
         if not 0 <= int(i) < len(model.core):
@@ -634,8 +644,10 @@ def apply_slow_heads(model: "KronGenome") -> int:
         block = model.core[int(i)]
         for mixer in (block.forward_mixer, block.backward_mixer):
             if mixer is not None and hasattr(mixer, "dt_bias"):
-                lo, hi = (float(b) / 2 ** c.n_down for b in c.slow_range)
-                set_slow_heads(mixer, c.slow_heads, lo, hi, c.slow_pick, c.slow_spread)
+                taken: list[int] = []
+                for heads, lo, hi in tiers:
+                    taken += set_slow_heads(mixer, heads, lo / 2 ** c.n_down, hi / 2 ** c.n_down, c.slow_pick,
+                                            c.slow_spread, tuple(taken))
                 n += 1
     return n
 
