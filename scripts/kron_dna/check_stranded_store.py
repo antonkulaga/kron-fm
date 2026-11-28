@@ -3,6 +3,7 @@
     uv run python scripts/kron_dna/check_stranded_store.py tss STORE GENE_STRUCTURE_DIR OUT.json
     uv run python scripts/kron_dna/check_stranded_store.py splice STORE TISSUE_TABLES SPLICE_SITES_DIR OUT.json --name hg38
     uv run --with pyBigWig python scripts/kron_dna/check_stranded_store.py source STORE BIGWIG_DIR OUT.json --chrom chr1
+    uv run python scripts/kron_dna/check_stranded_store.py methyl STORE GENE_STRUCTURE_DIR OUT.json
 
 ``tss`` (CAGE and other 5'-end stores): per track, the mean target in cells holding an annotated TSS of its own
 strand, of the other strand, and in all cells. ``splice`` (the store ``prep_gtex_junctions.py`` leads to): per track,
@@ -174,6 +175,47 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
         typer.echo(f"{len(rows)} tracks on {chrom}: Pearson min {np.nanmin(a_('pearson')):.4f} median "
                    f"{np.nanmedian(a_('pearson')):.4f}; signal cells zero in the store: max {a_('lost').max():.3f}; "
                    f"store cells with signal the source lacks: {int(a_('spurious').sum())}")
+
+
+@app.command()
+def methyl(store: Path, labels: Path, out: Path, sample: int = 2_000_000) -> None:
+    """A methylation store (``prep_methyl.py``) against what is known of methylation: per experiment the share of
+    known cells, the mean fraction over them and over the known cells holding an annotated TSS (promoter CpG islands
+    are unmethylated: far lower); and, over ``sample`` cells, how experiments of one biosample agree with each other
+    against experiments of different biosamples."""
+    meta = json.loads((store / "methyl.json").read_text())
+    n, t, b = meta["cells"], meta["n_tracks"], meta["bin"]
+    f = np.fromfile(store / "fraction.f16", dtype=np.float16).reshape(n, t)
+    bits = json.loads((labels / "labels.json").read_text())["bits"]
+    flags = cell_flags(np.memmap(labels / "labels.u16", dtype=np.uint16, mode="r"), n, b)
+    tss = bit(flags, bits["tss_plus"]) | bit(flags, bits["tss_minus"])
+    rows = []
+    for j, tr in enumerate(meta["tracks"]):
+        col = f[:, j].astype(np.float32)
+        known = np.isfinite(col)
+        rows.append(dict(id=tr["id"], biosample=tr["biosample"], known=float(known.mean()),
+                         mean=float(col[known].mean()), at_tss=float(col[known & tss].mean()),
+                         known_at_tss=float(known[tss].mean())))
+    pick = np.sort(np.random.default_rng(0).choice(n, size=min(sample, n), replace=False))
+    x = f[pick].astype(np.float32)
+    same, other = [], []
+    for i in range(t):
+        for j in range(i + 1, t):
+            ok = np.isfinite(x[:, i]) & np.isfinite(x[:, j])
+            if ok.sum() > 1000:
+                r = float(np.corrcoef(x[ok, i], x[ok, j])[0, 1])
+                (same if rows[i]["biosample"] == rows[j]["biosample"] else other).append(r)
+    out.write_text(json.dumps(dict(rows=rows, same=same, other=other)))
+    a_ = lambda key: np.array([r[key] for r in rows])
+    typer.echo(f"{t} experiments: known cells min {a_('known').min():.3f} median {np.median(a_('known')):.3f}; "
+               f"mean fraction min {a_('mean').min():.3f} median {np.median(a_('mean')):.3f} max {a_('mean').max():.3f}")
+    typer.echo(f"at TSS cells: median {np.median(a_('at_tss')):.3f}, highest {a_('at_tss').max():.3f} "
+               f"({rows[int(a_('at_tss').argmax())]['id']}); TSS / all, highest ratio {(a_('at_tss') / a_('mean')).max():.2f}")
+    if same and other:
+        typer.echo(f"agreement over cells: same biosample median r {np.median(same):.3f} ({len(same)} pairs, lowest "
+                   f"{min(same):.3f}), different biosamples median r {np.median(other):.3f} ({len(other)} pairs)")
+    low = sorted(rows, key=lambda r: r["mean"])[:5]
+    typer.echo("lowest mean fraction: " + "; ".join(f"{r['id']} {r['biosample']} {r['mean']:.2f}" for r in low))
 
 
 if __name__ == "__main__":
