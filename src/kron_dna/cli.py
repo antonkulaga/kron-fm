@@ -39,6 +39,9 @@ app = typer.Typer(add_completion=False, no_args_is_help=True)
 JEPA_TRACE: list | None = None
 
 
+XH_BINNED = ("tracks_binned", "fraction_binned")   # store kinds whose targets are per cell of the store's bin
+
+
 def flip_ntv3(rows: np.ndarray, swap: np.ndarray, scales: np.ndarray) -> np.ndarray:
     """NTv3 targets ``[n, T]`` uint8 of the other strand: reversed, each stranded track's bytes moved into its
     partner's column (``swap``) and re-encoded in that column's scale. A byte encodes log1p signal as
@@ -1652,7 +1655,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         except (OSError, ValueError, KeyError) as err:
             raise typer.BadParameter(f"--xhead {name_x}: {err}") from None
         xhead_sizes[name_x] = len(xstores[name_x].ids)
-        covers_ = (xstores[name_x].total_bases if xstores[name_x].kind == "tracks_binned"
+        covers_ = (xstores[name_x].total_bases if xstores[name_x].kind in XH_BINNED
                    else xstores[name_x].dense.shape[0])
         if covers_ != len(bases):
             raise typer.BadParameter(f"--xhead {name_x}: the store covers {covers_:,} bases, "
@@ -1674,7 +1677,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 st_s = XH.open_store(path_s)
             except (OSError, ValueError, KeyError) as err:
                 raise typer.BadParameter(f"--xhead-species {name_s}={g_s}: {err}") from None
-            cov_s = st_s.total_bases if st_s.kind == "tracks_binned" else st_s.dense.shape[0]
+            cov_s = st_s.total_bases if st_s.kind in XH_BINNED else st_s.dense.shape[0]
             if cov_s != g_len[g_s]:
                 raise typer.BadParameter(f"--xhead-species {name_s}={g_s}: the store covers {cov_s:,} bases, the "
                                          f"genome has {g_len[g_s]:,}")
@@ -1725,12 +1728,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter(f"--xhead-bin {name_b}: a binary head predicts per base")
         x_bin[name_b] = int(val_b)
     for n_b, st_b in xstores.items():               # a pre-binned store sets its head's bin
-        if st_b.kind == "tracks_binned":
+        if st_b.kind in XH_BINNED:
             if x_bin.get(n_b, st_b.bin) != st_b.bin:
                 raise typer.BadParameter(f"--xhead-bin {n_b}={x_bin[n_b]}: its store is binned at {st_b.bin} bases")
             x_bin[n_b] = st_b.bin
     # primary-genome windows start on the coarsest pre-binned store's grid (cells are global, a window must match)
-    x_grid = max([st_b.bin for st_b in xstores.values() if st_b.kind == "tracks_binned"], default=1)
+    x_grid = max([st_b.bin for st_b in xstores.values() if st_b.kind in XH_BINNED], default=1)
     focus_w = None                     # --focus-map: [cells, k] uint8 columns of the primary genome's 128-bp cells
     if not 0.0 <= focus_mask_tilt < 1.0:
         raise typer.BadParameter("--focus-mask-tilt must lie in [0, 1)")
@@ -3265,7 +3268,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 kind_x = xstores[n_].kind
                 lo_x, hi_x = (0, 0) if split_now else model.last_x_at
                 bin_x = x_bin.get(n_, 1)
-                cell_x = bin_x if kind_x == "tracks_binned" else 1   # a pre-binned store's targets are per cell
+                cell_x = bin_x if kind_x in XH_BINNED else 1   # a pre-binned store's targets are per cell
                 loss_x = (XH.split_head_loss(pieces, n_, want_x, x_ok, x_consts_on(n_), dev, kind_x, bin_x, cm_x)
                           if split_now else
                           XH.head_loss(model.last_x[n_], want_x[:, lo_x // cell_x:hi_x // cell_x].to(dev),
@@ -3285,7 +3288,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 pm_x = XH.positions_at(x_ok.to(dev), p_x.shape[1])          # held-out positions only, no padding
                 acc_x = (x_pearson[n_] if x_where["genome"] is None else       # a further genome scores apart
                          x_pearson_g.setdefault((n_, x_where["genome"]), xstores[n_].scorer(x_bin.get(n_, 1))))
-                acc_x.add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x])
+                acc_x.add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x],
+                          **({"vmask": want_x.to(dev)[rows_x][..., 1]} if xstores[n_].kind == "fraction_binned" else {}))
         reg_t = None                    # the anti-collapse term of this micro-batch (JEPA_TRACE)
         if target is not None and model.training and model.last_jepa is not None:
             trk_out = None              # --jepa-track-dims: {head: [B, bins, channels]} of the clean window
