@@ -1,13 +1,14 @@
 """``prep_hic.py`` over every downloaded file of a selection, one contact store per biosample.
 
-    uv run python scripts/kron_dna/prep_hic_batch.py SELECT.tsv FILES_DIR OUT_ROOT [--workers 4] [--prefix encode]
+    uv run python scripts/kron_dna/prep_hic_batch.py SELECT.tsv FILES_DIR OUT_ROOT [--workers 4] [--prefix encode] [--norm SCALE]
 
 ``SELECT.tsv`` has the columns ``file``, ``assembly`` and ``biosample`` (the Hi-C selections' layout). A file not yet
 in ``FILES_DIR`` (still downloading) is skipped, as is a biosample whose store already has its ``hic.json``, so the
 command is run again as files arrive. Stores go to ``OUT_ROOT/<genome>/<prefix>-<biosample>-5kb`` (genome: hg38 for
 GRCh38, else the assembly's name; the biosample in lower case, other characters than letters and digits as ``-``).
 A mouse file is read for chr1..chr19 and chrX. A file ``prep_hic.py`` refuses (no 5 kb level, no SCALE vector) is
-listed in ``OUT_ROOT/<genome>/<prefix>-failed.tsv`` with its last line of output, and the run goes on.
+listed in ``OUT_ROOT/<genome>/<prefix>-failed.tsv`` with its last line of output, and the run goes on. ``--norm`` names
+the normalisation vector, as in ``prep_hic.py``: ENCODE's Hi-C files carry ``SCALE``, its ChIA-PET files ``KR``.
 """
 from __future__ import annotations
 
@@ -42,7 +43,14 @@ def plan(rows: list[dict], files: Path, out: Path, prefix: str) -> list[tuple[di
     return todo
 
 
-def main(select: Path, files: Path, out: Path, workers: int = 4, prefix: str = "encode") -> None:
+def command(script: Path, row: dict, hic: Path, store: Path, norm: str) -> list[str]:
+    cmd = [sys.executable, str(script), str(hic), str(store), "--check", "--norm", norm]
+    if row["assembly"] in CHROMS:
+        cmd += ["--chroms", CHROMS[row["assembly"]]]
+    return cmd
+
+
+def main(select: Path, files: Path, out: Path, workers: int = 4, prefix: str = "encode", norm: str = "SCALE") -> None:
     rows = list(csv.DictReader(select.open(), delimiter="\t"))
     todo = plan(rows, files, out, prefix)
     typer.echo(f"{len(rows)} rows, {len(todo)} to convert")
@@ -50,10 +58,7 @@ def main(select: Path, files: Path, out: Path, workers: int = 4, prefix: str = "
 
     def one(item: tuple[dict, Path, Path]) -> tuple[dict, Path, int, str]:
         r, hic, store = item
-        cmd = [sys.executable, str(script), str(hic), str(store), "--check"]
-        if r["assembly"] in CHROMS:
-            cmd += ["--chroms", CHROMS[r["assembly"]]]
-        p = subprocess.run(cmd, capture_output=True, text=True)
+        p = subprocess.run(command(script, r, hic, store, norm), capture_output=True, text=True)
         last = (p.stdout + p.stderr).strip().splitlines()[-1:] or [""]
         return r, store, p.returncode, last[0]
 
