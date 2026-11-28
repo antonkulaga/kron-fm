@@ -115,3 +115,44 @@ def test_the_profile_loss_counts_only_anchor_cells_when_asked(genomes, tmp_path,
     text = MGT.flat(res.output)
     assert "profile weight 0.5 (anchor cells only)" in text
     assert "contact profile head: train MSE" in text
+
+
+def test_maps_added_on_resume_grow_the_heads_by_name(genomes, tmp_path, monkeypatch):
+    """A run resumed with more contact maps keeps each saved map's output weights (by name, any order) and starts
+    the new map from the saved maps' mean; the checkpoint records its map names."""
+    MGT.cpu_only(monkeypatch)
+    monkeypatch.setattr(G, "KronGenome", StubWithCore)
+    chroms = {"chr1": 6000, "chr2": 4000, "chr3": 700, "chr8": 2600, "chr9": 1900}
+    st = {n: contact_store(tmp_path / "hic" / n, chroms, s) for n, s in (("a", 1.0), ("b", 2.0), ("c", 3.0))}
+    out = tmp_path / "run"
+    base = SMALL + ["--eval-every", "2", "--batch-size", "2", "--contact-weight", "0.5", "--contact-profile-weight", "0.25"]
+    res, _ = run(cli, monkeypatch, genomes["root"], out,
+                 base + ["--steps", "2", "--contact-stores", f"{st['a']},{st['b']}"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    ck2 = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert ck2["contact_names"] == ["a", "b"]
+    res, _ = run(cli, monkeypatch, genomes["root"], out,
+                 base + ["--steps", "4", "--contact-stores", f"{st['c']},{st['b']},{st['a']}"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    text = MGT.flat(res.output)
+    assert "grown on resume from 2 to 3 maps; added ['c']" in text and "resumed at step 2" in text
+    ck4 = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert ck4["config"]["contact_tracks"] == 3 and len(ck4["contact_names"]) == 3
+
+
+def test_older_checkpoints_take_their_map_names_from_a_file(genomes, tmp_path, monkeypatch):
+    MGT.cpu_only(monkeypatch)
+    monkeypatch.setattr(G, "KronGenome", StubWithCore)
+    chroms = {"chr1": 6000, "chr2": 4000, "chr3": 700, "chr8": 2600, "chr9": 1900}
+    st = {n: contact_store(tmp_path / "hic" / n, chroms, s) for n, s in (("a", 1.0), ("b", 2.0), ("c", 3.0))}
+    out = tmp_path / "run"
+    base = SMALL + ["--eval-every", "2", "--batch-size", "2", "--contact-weight", "0.5"]
+    res, _ = run(cli, monkeypatch, genomes["root"], out, base + ["--steps", "2", "--contact-stores", f"{st['a']},{st['b']}"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    ck = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    ck.pop("contact_names"); torch.save(ck, out / "checkpoint.pt")       # as written before names were recorded
+    names = tmp_path / "names.txt"; names.write_text("a\nb\n")
+    res, _ = run(cli, monkeypatch, genomes["root"], out, base + ["--steps", "4", "--contact-stores",
+                 f"{st['a']},{st['b']},{st['c']}", "--contact-names-saved", str(names)])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "grown on resume from 2 to 3 maps; added ['c']" in MGT.flat(res.output)

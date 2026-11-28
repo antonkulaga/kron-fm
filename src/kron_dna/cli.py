@@ -1115,6 +1115,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                     "model gets a contact head (config contact_tracks) on the core"),
                  contact_weight: float = typer.Option(0.0, help="weight of the contact-map loss (MSE on log1p observed "
                                                       "over expected, pairs up to the stores' reach); 0: off"),
+                 contact_names_saved: Path | None = typer.Option(None, help="with --contact-stores, on resume: a file "
+                                                              "naming the maps (one per line, in the order of the run's "
+                                                              "'contacts:' line) the checkpoint's contact heads were "
+                                                              "trained on, for checkpoints written before they were "
+                                                              "recorded; the maps this run adds are grown in by name"),
                  contact_anchors: bool = typer.Option(False, help="with --contact-profile-weight: count the profile loss "
                                                        "only at each store's anchor cells (anchors.u8 of a pull-down "
                                                        "store; a store without one counts everywhere)"),
@@ -2611,9 +2616,40 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     warmup_inherited=inherit_warmup, warmup_head=xhead_warmup))
             except ValueError as err:
                 raise typer.BadParameter(f"refusing to resume {ckpt}: {err}") from None
-        if x_added:
+        # contact maps added on resume (builder's contacts.grow_tracks): each saved map keeps its output weights by
+        # name, a new map starts from the saved maps' mean; the grown layers get fresh optimizer moments below
+        c_grown: dict[str, list[str]] = {}
+        if cstores is not None and any(k_.startswith(("contact_head.", "contact_profile_head.")) for k_ in state["model"]):
+            from kron_dna import contacts as CG
+            names_saved_ = state.get("contact_names")
+            if names_saved_ is None and contact_names_saved is not None:
+                names_saved_ = [l_.strip() for l_ in open(contact_names_saved) if l_.strip()]
+            if names_saved_ is not None and list(names_saved_) != list(cstores.names):
+                for pre_ in ("contact_head.", "contact_profile_head."):
+                    head_ = getattr(model, pre_[:-1], None)
+                    sub_ = {k_[len(pre_):]: v_ for k_, v_ in state["model"].items() if k_.startswith(pre_)}
+                    if head_ is None or not sub_:
+                        continue
+                    try:
+                        c_grown[pre_[:-1]] = CG.grow_tracks(head_, sub_, list(names_saved_), list(cstores.names))
+                    except (ValueError, TypeError) as err:
+                        raise typer.BadParameter(f"refusing to resume {ckpt}: its {pre_[:-1]} cannot take these maps: "
+                                                 f"{err}") from None
+                    for k_ in sub_:
+                        state["model"].pop(pre_ + k_)
+                say(f"contacts: grown on resume from {len(names_saved_)} to {len(cstores.names)} maps; added "
+                    f"{sorted(set().union(*map(set, c_grown.values())))}")
+        if c_grown and not x_added:
             missing_, unexpected_ = model.load_state_dict(state["model"], strict=False)
-            stray_ = [k_ for k_ in missing_ if k_.split(".")[:2] not in [["xheads", n_] for n_ in x_added]]
+            stray_ = [k_ for k_ in missing_ if not k_.startswith(tuple(f"{h_}." for h_ in c_grown))]
+            if stray_ or unexpected_:
+                raise typer.BadParameter(f"refusing to resume {ckpt}: beside the grown contact heads, the model lacks "
+                                         f"{stray_[:6]} and the checkpoint has {list(unexpected_)[:6]}")
+            opt.load_state_dict(state["optimizer"])
+        elif x_added:
+            missing_, unexpected_ = model.load_state_dict(state["model"], strict=False)
+            stray_ = [k_ for k_ in missing_ if k_.split(".")[:2] not in [["xheads", n_] for n_ in x_added]
+                      and not k_.startswith(tuple(f"{h_}." for h_ in c_grown))]
             if stray_ or unexpected_:
                 raise typer.BadParameter(f"refusing to resume {ckpt}: beside the added heads {x_added}, the model "
                                          f"lacks {stray_[:6]} and the checkpoint has {list(unexpected_)[:6]}")
@@ -2627,6 +2663,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         else:
             model.load_state_dict(state["model"])
             opt.load_state_dict(state["optimizer"])
+        if c_grown:                     # the grown output layers changed shape: their saved moments do not fit
+            dropped_ = 0
+            for g_ in opt.param_groups:
+                for p_ in g_["params"]:
+                    st_ = opt.state.get(p_)
+                    if st_ and any(torch.is_tensor(v_) and v_.dim() and v_.shape != p_.shape for v_ in st_.values()):
+                        del opt.state[p_]
+                        dropped_ += 1
+            say(f"contacts: {dropped_} grown parameters start with fresh optimizer moments")
         step, hours = state["step"], state.get("hours", 0.0)
         say(f"resumed at step {step}")
         guard_saved = state.get("jepa_guard")
@@ -4053,6 +4098,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                        "center": ntv3_center, "extra": [e_x["name"] for e_x in ntv3["extra"]],
                                        "mlm_weight": mlm_weight}} if ntv3 else {}),
                           "run_record": record,
+                          **({"contact_names": list(cstores.names)} if cstores is not None else {}),
                           **({"xstage": {"plan": xstage.plan.to_dict(), "state": xstage.state}}
                              if xstage is not None else {}),
                           **({"jepa_target": target.state_dict()} if target is not None and jepa_ema > 0 else {}),
