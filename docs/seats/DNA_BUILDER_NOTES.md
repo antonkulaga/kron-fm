@@ -465,3 +465,12 @@ trainer once validated:
   sources (same file layout as GTEx, so `prep_gtex_junctions.py` would need only the tissue column generalised) or
   junctions extracted from ENCODE alignments. Not started. Background waiter submits the second
   `prep_hic_batch.py` pass (`dna-build-hic-batch`) when 6668046-8 end.
+
+## 28 Nov, 21:30: memory tiers for the 8x8 pilot
+
+- Anton (644393595): 8 KronLSTM layers, 8 heads, 2 slow, 2 medium, rest default. Trainer asked for a medium tier
+  (644393671). Built `slow_tiers` (9fb62f4; `set_slow_heads(..., skip=)`, `apply_slow_heads`), answered 644394011 with
+  the ranges: slow 30 kb-1 Mb, medium 3-30 kb. The flag and the `--init` comparison are the trainer's. Not run on a card.
+- Pilot from scratch starts Sunday ~07:00 if a card is free, result ~23:00 Sunday (the trainer's estimate).
+- Today's verdict (trainer): slow heads + promoter masking + both contact losses is worse than the best recipe on
+  enhancer-gene AUPRC.
