@@ -572,3 +572,7 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
 - entropy-age/lead (DM 644401523): it realigned nothing; a methylation source worth a look from its list: the
   Loyfer 2023 atlas (hg38, sorted cell types, wgbstools `.beta` files).
 - Anton 644400773 "let's make things public": the writer reads it as mouse stores public, human private for now.
+- 29 Nov, 00:20: `splice-usage-gtex-v2-bin128` checked (`gtex-junctions-v1/check-v2.json`, job 6672144): all table cells
+  present (v1 lowest 13 %), rank r 1.000, annotated own sites with signal median 82 % (v1 58 %); told the trainer it can
+  replace v1 at a restart (same ids, scales, non-zero means). The from-scratch runs (64-bp, 128-bp, control) started
+  28 Nov 21:32 on v1 stores; main line, spectrum pilot and K562 arm are paused at checkpoints.
