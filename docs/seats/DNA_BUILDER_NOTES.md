@@ -441,3 +441,15 @@ trainer once validated:
   the summed usage of its sites (per-base usage needs a sparse store and loader); few-sample tissues: kidney
   medulla 4, cervix 9-10, fallopian tube 9, bladder 21. The junction tables stay for a later pair head.
 - **Human FANTOM5 CAGE:** second binning run 6670754 (no time limit), 916 of 1,198 at 16:50; then `check_tss.py`.
+
+## 28 Nov, 18:15: splice-usage store handed over
+
+- `tracks/hg38/splice-usage-gtex-v1-bin128` (216 channels) checked over the whole genome by
+  `scratch/kron-dna-build/tracks/gtex-junctions-v1/check_store.py` (job 6671166, `check.json` beside it) and handed to
+  the trainer (644373878): store cells all in the tables; rank correlation lowest 0.990; 96-98 % of signal at annotated
+  own-strand sites; own / other strand lowest 307x.
+- Limit found: the 8-bit encoding rounds sites under ~0.01 reads per million to zero (under 0.1 % of reads; ~40 % of
+  annotated sites in deep tissues). A finer store would need a per-track scale chosen for sparse tracks, or the sparse
+  per-base store. Not built.
+- Owed: move `check_store.py` and `check_tss.py` into `scripts/kron_dna/` with tests; human CAGE (job 6670754) then
+  `check_tss.py`; Sunday the second Hi-C list.
