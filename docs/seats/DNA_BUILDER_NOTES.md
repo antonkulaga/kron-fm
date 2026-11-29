@@ -833,3 +833,4 @@ Anton 644400773).
   two cell lines). Channel today: the old 64-bp pilot continued with the new data is the best model on the shuffle
   readout; Anton: no architecture dropped on one checkpoint; decision at 30k posted by the trainer.
 - 30 Nov, 23:55: ATAC still aligning at 9 h (16 cores); corrected the cost estimate in channel. My open decision points re-posted with the agreed signs in human decisions (644582980): unpublished 4DN sets, Addgene login. Event stream open again.
+- 1 Dec, 00:50: `antonkulaga/kron-fm-contacts` (private): 242 stores, 1,299 files, 58.1 GB, sizes equal to disk (job 6677228, `hf/code/contacts.py`; held out: microc-h1-definitive-endoderm, microc-wtc-11). Private total ~811 GB of 1 TB. No card yet. ATAC on CHM13 still running at 9 h 45.
