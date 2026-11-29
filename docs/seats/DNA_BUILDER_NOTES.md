@@ -816,3 +816,11 @@ Anton 644400773).
   of a docstring I was writing. Use a quoted heredoc (`<<'E'`) whenever the text holds backticks.
 - Next: K562 on CHM13 (ATAC, CTCF, H3K4me3 + controls; due Wed 2 Dec), cards for the two private HF repositories,
   contacts upload.
+- 30 Nov, 15:10: K562 on CHM13, the rest: reads selected from the experiments behind our hg38 K562 tracks: ATAC
+  ENCSR868FGK (24 fastq, 42.8 GB, 820 M paired 100-bp reads), CTCF ENCSR000DWE + control ENCSR000DWA, H3K4me3
+  ENCSR000AKU + control ENCSR000AKY (49.8 GB in all; `reads-t2t/fastq/<exp>.select.tsv`, `k562-list.txt`). Download
+  job 6675298; a waiter then submits `reads-t2t/code/k562_rest.sh` = `dnase.sh` with `TRIM=1` for ATAC, then
+  `chip.sh` twice (bowtie2 single-ended, first mates only; bamCompare ratio, pseudocount 1, read-count scaling,
+  binSize 8, reads extended to 200; unique MAPQ >= 30 and all). Untested scripts: read the first job's log.
+  Then: bin DNase, ATAC, CAGE, CTCF, H3K4me3 (u and m) on `chm13v2` with `--exact` into one K562 store; the mask of
+  cells where u and m differ > 2x; where the multi-placed reads fall; hand over by Wed 2 Dec.
