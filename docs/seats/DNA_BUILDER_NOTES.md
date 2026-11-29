@@ -739,3 +739,4 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   methylation and v2 stores join at the next restart.
 - Running: six store checks (waiter br51mxfsa), K562 DNase trimmed rerun 6673977, the store test suite in the
   scratchpad (`suite.out`).
+- 29 Nov, 21:00: trimmed DNase rerun (6673977): fastp removed 16 % of reads as low quality, adapters on 6 %; properly paired 85.0 M vs 87.6 M untrimmed; concordant 0 times 23 % of the remaining pairs. Conclusion: the unplaced third is poor reads, not adapters; keep the untrimmed run (`ENCSR828ZUY{u,m}.bigWig`). `dnase.sh` keeps `TRIM=1` as an option (`dnase_trim.sh`). Told the trainer.
