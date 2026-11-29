@@ -741,3 +741,14 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   scratchpad (`suite.out`).
 - 29 Nov, 21:00: trimmed DNase rerun (6673977): fastp removed 16 % of reads as low quality, adapters on 6 %; properly paired 85.0 M vs 87.6 M untrimmed; concordant 0 times 23 % of the remaining pairs. Conclusion: the unplaced third is poor reads, not adapters; keep the untrimmed run (`ENCSR828ZUY{u,m}.bigWig`). `dnase.sh` keeps `TRIM=1` as an option (`dnase_trim.sh`). Told the trainer.
 - 29 Nov, 21:40: trainer (644471246): both fixes work on the card; a rebuilt store of a further genome was still refused -> `store_differences`, `rebuilt=True` allows `species.<g>.record_sha256` and `.path` (7a82a72). Runs since the restart: human RNA, RNA-rest, TSS, splice, both DNase v2, methylation both species, 116 maps; mouse RNA/DNase v2 at the next restart.
+
+## 29 Nov, 22:00 CET: point 7 closed for all bin128 stores
+
+Clean (max lost <= 0.004): hg38 chip-histone-rest (1,431), cage-fantom5 (1,198); mm10 cage-fantom5 (598),
+histone-core (532), histone-rest (201), tf (196). Full table posted in channel. Left: the two bin32 stores (rebuild
+only if used), per-base (dense) stores unchecked. Still open from the review: point 9 (splice usage with a local
+denominator), point 11 (API-order check in `encode_select.py`), point 12 (Hi-C expected curves without chr8/chr9).
+Next work: K562 on CHM13 (ATAC, CTCF, H3K4me3 + controls; `chip.sh`; store + the unique/multi difference mask) by
+Wed 2 Dec; HF private upload not started (owed since Sunday: start with the stores that are final: v2 stores,
+methylation, histone, TF, eCLIP, ATAC, CAGE, contacts; keep under 1 TB; mouse public per the writer's reading of
+Anton 644400773).
