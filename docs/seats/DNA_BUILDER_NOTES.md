@@ -752,3 +752,19 @@ Next work: K562 on CHM13 (ATAC, CTCF, H3K4me3 + controls; `chip.sh`; store + the
 Wed 2 Dec; HF private upload not started (owed since Sunday: start with the stores that are final: v2 stores,
 methylation, histone, TF, eCLIP, ATAC, CAGE, contacts; keep under 1 TB; mouse public per the writer's reading of
 Anton 644400773).
+
+## 29 Nov, 23:30 CET: Hugging Face upload started (Anton 644400120: private first, his personal account)
+
+- Repository (dataset, private): `antonkulaga/kron-fm-tracks-hg38`. Uploader `scratch/kron-dna-build/hf/code/upload.py`
+  (`uv run --with huggingface_hub`; the login already on this machine): per store a folder `<genome>/<store>/` with
+  the record json, `parts.json` and each table as parts of 1,000,000 cells read straight from the table (no copy);
+  `cells/` left out; a store with `parts.json` in the repository is skipped, so the job can be rerun.
+- Done: benchmark-rest-v1 (first trial: whole files, so its layout differs: `target.f16`, `log1p.f16`, no parts),
+  starr-wg-v1, atac-v1 (19 GB in under 3 min). Running: job 6674299, twelve stores, ~760 GB: methyl-wgbs-v1,
+  rnaseq-rest-v2, dnase-biosamples-v2, splice-usage-gtex-v2, dnase-rest-v2, rnaseq-stranded-v2, chip-histone-core-v1,
+  tss3-stranded-v2, eclip-stranded-v1, cage-fantom5-v1, chip-histone-rest-v1, chip-tf-v1.
+- Then: check the repository's file list and total size against the stores; bring benchmark-rest to the parts layout;
+  contacts (55 GB) and chm13v2 stores (9 GB) into the remaining private space (allowance 1 TB); mouse (~220 GB) as a
+  public repository with a description crediting ENCODE and FANTOM5 (CC BY 4.0): told Anton it goes next unless he
+  wants to see the description first (644480934). No reader for the parts layout exists yet (a small function in
+  `xheads`/a script to fetch and reassemble a store): write it before calling the upload usable.
