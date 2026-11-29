@@ -824,3 +824,4 @@ Anton 644400773).
   binSize 8, reads extended to 200; unique MAPQ >= 30 and all). Untested scripts: read the first job's log.
   Then: bin DNase, ATAC, CAGE, CTCF, H3K4me3 (u and m) on `chm13v2` with `--exact` into one K562 store; the mask of
   cells where u and m differ > 2x; where the multi-placed reads fall; hand over by Wed 2 Dec.
+- 30 Nov, 16:45: description pages written and uploaded for the two private repositories (`docs/data/hf-tracks-hg38.md`, `hf-tracks-chm13v2.md`; both still private). K562 ATAC + ChIP on CHM13 running (6675473). Left on HF: contacts (55 GB).
