@@ -795,3 +795,11 @@ Anton 644400773).
 - Still owed: descriptions for the hg38 and chm13v2 repositories; contact maps (55 GB; another layout: contacts.f16,
   expected.f32, chroms.parquet, hic.json, anchors: plain folder upload, own repository); copy the cards into the repo
   (`docs/`) so they are versioned.
+
+## 30 Nov, 04:20 CET: three repositories on Hugging Face, verified
+
+- Job 6674864 (54 min): `kron-fm-tracks-hg38` (private, 15 stores, benchmark-rest now in parts),
+  `kron-fm-tracks-chm13v2` (private, 2 stores), `kron-fm-tracks-mm10` (**public**, 7 stores, README = the card, also
+  kept in `docs/data/hf-tracks-mm10.md`). `verify` on all three: 0 mismatches. Told Anton with the link and the
+  offer to change the page or make it private again.
+- Owed: cards for hg38 and chm13v2; contacts repository (55 GB); no checksums compared beyond the one pulled store.
