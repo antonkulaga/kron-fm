@@ -615,3 +615,15 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
   (`tss3-stranded-v1/source-check-{v1,v2}.json`): v1 52 tracks lose > 10 % of signal cells (max 88 %), v2 none; told the
   trainer it can replace v1. Next in the same check: eCLIP, PRO-cap, RNA-seq, unstranded stores (lost cells per store),
   then decide which to rebuild with `--exact`.
+
+## 29 Nov, 07:10 CET: RNA-seq store loses weak cells too
+
+- `check_stranded_store.py source --below 2` on `rnaseq-stranded-v1-bin128`, chr1, 462 tracks
+  (`rnaseq-stranded-v1/source-check.json`): 240 tracks lose > 10 % of signal cells, median 11 %, max 73 %; Pearson
+  >= 0.895. DNase and ATAC: no loss. eCLIP, histone-core, TF: running (waiter bul47oubp prints the summary).
+- `prep_bigwig_binned.py --constants STORE` (pushed): scale and non-zero mean per track taken from an existing store
+  (by `file`), so a rebuilt store is a drop-in for a trained head.
+- Rebuild queued: job 6672852 -> `tracks/hg38/rnaseq-stranded-v2-bin128` (`--exact --constants rnaseq-stranded-v1`).
+  Then: source check on v2, tell the trainer. Also to check and likely rebuild: `rnaseq-rest-v1` (42 tracks),
+  `mm10/rna-v1` (620), `benchmark-rest-v1` is already exact, `cage-fantom5-v1` (counts, expected clean; bigWigs in
+  `fantom5-cage-v1/files-hg38`), PRO-cap is inside tss3 v2.
