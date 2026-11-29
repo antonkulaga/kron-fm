@@ -371,6 +371,10 @@ class MethylStore:
     def consts(self, device) -> tuple:
         return ()                     # a fraction needs no scale
 
+    @property
+    def swap(self) -> np.ndarray:     # methylation has no strand: every channel is its own partner
+        return np.arange(len(self.ids))
+
     def scorer(self, bin: int = 1):
         return Pearson(len(self.ids), 1)
 
@@ -420,11 +424,17 @@ def channel_keys(store) -> list:
     the RNA-seq kinds agree (biosample terms are ENCODE's ontology names, shared by human and mouse tissues)."""
     if store.kind == "binary":
         return list(store.ids)
-    rec = json.loads((Path(store.path) / ("binned.json" if store.kind == "tracks_binned" else "dense.json")).read_text())
-    keys = []
+    record = {"tracks_binned": "binned.json", "fraction_binned": "methyl.json"}.get(store.kind, "dense.json")
+    rec = json.loads((Path(store.path) / record).read_text())
+    keys, seen = [], {}
     for i, t in zip(store.ids, rec.get("tracks") or [{}] * len(store.ids)):
         assay = "RNA-seq" if "RNA-seq" in str(t.get("assay", "")) else str(t.get("assay", ""))
         strand = i[-2:] if i.endswith(("_P", "_M")) else ""
+        if store.kind == "fraction_binned":           # methylation: several experiments of one biosample are the
+            bio = str(t.get("biosample") or i)        # biosample's first, second, ... channel, in the store's order
+            seen[bio] = seen.get(bio, 0) + 1
+            keys.append(("WGBS", "", bio if seen[bio] == 1 else f"{bio}#{seen[bio]}", ""))
+            continue
         keys.append((assay, str(t.get("target") or ""), str(t.get("biosample") or i), strand))
     return keys
 
@@ -445,7 +455,7 @@ class SpeciesStores:
         if len(kinds) != 1:
             raise ValueError(f"the stores of one head must be of one kind, got {sorted(kinds)}")
         self.kind = primary.kind
-        if self.kind == "tracks_binned" and len({st.bin for _, st in self.parts}) != 1:
+        if self.kind in ("tracks_binned", "fraction_binned") and len({st.bin for _, st in self.parts}) != 1:
             raise ValueError("the pre-binned stores of one head must share a bin")
         share = share and self.kind != "tracks"
         self.primary, self.path, self.genome = primary, primary.path, primary.genome
@@ -480,7 +490,7 @@ class SpeciesStores:
             for g, st in self.parts:
                 np.add.at(pos, self.cols[g], st.positives)
             self.positives = pos
-        if self.kind == "tracks_binned":
+        if self.kind in ("tracks_binned", "fraction_binned"):
             self.bin = primary.bin
         self.identity = dict(primary.identity, species={g: dict(st.identity, path=str(st.path),
                                                                 channels=self.cols[g].tolist())
@@ -526,6 +536,8 @@ class SpeciesStores:
         out = None
         for g, st in reversed(self.parts):            # the primary written last, so its values stand on shared channels
             c = st.consts(device)
+            if not c:                                 # a kind without constants (a methylation fraction)
+                return ()
             if out is None:
                 out = [torch.zeros((len(self.ids),) + tuple(v.shape[1:]), dtype=v.dtype, device=v.device) for v in c]
             cols = torch.as_tensor(self.cols[g], device=c[0].device)
@@ -911,13 +923,24 @@ class Stage:
             if unknown:
                 raise ValueError(f"the checkpoint's stage has other heads than this run: {sorted(unknown)}")
 
-    def activate(self, name: str, identity: dict) -> None:
-        """Adopt head ``name``'s store at this step (a checkpoint boundary); a second call must give the same store."""
+    def activate(self, name: str, identity: dict, rebuilt: bool = False) -> None:
+        """Adopt head ``name``'s store at this step (a checkpoint boundary); a second call must give the same store.
+        ``rebuilt``: the store was built again (another record) with every channel id and every constant the head
+        decodes with unchanged, so the head goes on; the change is kept in the state's ``store_changes`` (head,
+        stage step, the record before and after). Anything else that differs is still refused."""
         if name not in self.state["updates"]:
             raise ValueError(f"head {name!r} is not registered: {self.plan.heads}")
         saved = self.state["stores"].get(name)
         if saved is not None and saved != identity:
-            raise ValueError(f"head {name!r} was activated on another store (ids, scales or record differ)")
+            moved = sorted(k for k in set(saved) | set(identity) if saved.get(k) != identity.get(k))
+            if not rebuilt or moved != ["record_sha256"]:
+                raise ValueError(f"head {name!r} was activated on another store ({', '.join(moved)} differ)"
+                                 + ("" if rebuilt else "; a store rebuilt with the same channels and constants is "
+                                                       "taken with rebuilt=True"))
+            self.state.setdefault("store_changes", []).append(dict(
+                head=name, stage_step=self.state["stage_step"], was=saved.get("record_sha256"),
+                now=identity.get("record_sha256")))
+            self.state["stores"][name] = identity
         if saved is None:
             self.state["stores"][name] = identity
             self.state["active"][name] = self.state["stage_step"]

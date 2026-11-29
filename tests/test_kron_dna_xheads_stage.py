@@ -469,3 +469,49 @@ def test_a_channel_counts_only_where_its_source_covered_the_window():
     assert st.covered(4000, 200).tolist() == [True, True, False]      # a window that only touches such a stretch
     with pytest.raises(ValueError):
         X.unobserved_spans([["chr9:0-10"]], contigs)
+
+
+def test_a_rebuilt_store_is_taken_only_when_asked_and_only_when_nothing_else_moved():
+    st = X.Stage(X.StagePlan(heads=["dnase"]))
+    v1 = dict(ids=["a", "b"], scales=[2.0, 3.0], nonzero_mean=[0.5, 0.7], bin=128, record_sha256="one")
+    v2 = dict(v1, record_sha256="two")
+    st.activate("dnase", v1)
+    with pytest.raises(ValueError, match="record_sha256 differ"):
+        st.activate("dnase", v2)                                      # not by accident
+    with pytest.raises(ValueError, match="scales"):
+        st.activate("dnase", dict(v2, scales=[2.0, 3.5]), rebuilt=True)   # another encoding is another store
+    st.activate("dnase", v2, rebuilt=True)
+    assert st.state["stores"]["dnase"] == v2
+    assert st.state["store_changes"] == [dict(head="dnase", stage_step=st.state["stage_step"], was="one", now="two")]
+    st.activate("dnase", v2)                                          # from then on v2 is the head's store
+    with pytest.raises(ValueError):
+        st.activate("dnase", v1)
+
+
+def test_methylation_channels_have_keys_and_two_experiments_of_a_biosample_stay_apart(tmp_path):
+    p = tmp_path / "m"
+    p.mkdir()
+    np.full((4, 3), 0.5, dtype=np.float16).tofile(p / "fraction.f16")
+    (p / "methyl.json").write_text(json.dumps(dict(
+        ids=["E1", "E2", "E3"], cells=4, bin=128, genome="toy", total_bases=512, encoding="float16 fraction",
+        tracks=[dict(id="E1", biosample="liver"), dict(id="E2", biosample="heart"), dict(id="E3", biosample="liver")])))
+    keys = X.channel_keys(X.open_store(p))
+    assert keys == [("WGBS", "", "liver", ""), ("WGBS", "", "heart", ""), ("WGBS", "", "liver#2", "")]
+
+
+def test_methylation_stores_of_two_genomes_share_a_head(tmp_path):
+    def write(name, ids, bios, genome):
+        p = tmp_path / name
+        p.mkdir()
+        np.full((8, len(ids)), 0.25 if genome == "h" else 0.75, dtype=np.float16).tofile(p / "fraction.f16")
+        (p / "methyl.json").write_text(json.dumps(dict(
+            ids=ids, cells=8, bin=128, genome=genome, total_bases=1024, encoding="float16 fraction",
+            tracks=[dict(id=i, biosample=b) for i, b in zip(ids, bios)])))
+        return X.open_store(p)
+
+    both = X.SpeciesStores(write("h", ["H1", "H2"], ["liver", "heart"], "h"), {"m": write("m", ["M1", "M2"], ["heart", "lung"], "m")})
+    assert both.kind == "fraction_binned" and both.bin == 128 and both.consts("cpu") == ()
+    assert both.ids == ["H1", "H2", "m:M2"] and both.cols["m"].tolist() == [1, 2]     # heart is one channel
+    w = both.window(0, 512, 512, genome="m")
+    assert w.shape == (4, 3, 2) and w[:, 0].sum() == 0 and np.allclose(w[:, 1:, 0], 0.75) and (w[:, 1:, 1] == 1).all()
+    assert both.mask("m").tolist() == [False, True, True] and both.swap.tolist() == [0, 1, 2]
