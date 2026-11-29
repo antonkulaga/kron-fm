@@ -740,3 +740,4 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
 - Running: six store checks (waiter br51mxfsa), K562 DNase trimmed rerun 6673977, the store test suite in the
   scratchpad (`suite.out`).
 - 29 Nov, 21:00: trimmed DNase rerun (6673977): fastp removed 16 % of reads as low quality, adapters on 6 %; properly paired 85.0 M vs 87.6 M untrimmed; concordant 0 times 23 % of the remaining pairs. Conclusion: the unplaced third is poor reads, not adapters; keep the untrimmed run (`ENCSR828ZUY{u,m}.bigWig`). `dnase.sh` keeps `TRIM=1` as an option (`dnase_trim.sh`). Told the trainer.
+- 29 Nov, 21:40: trainer (644471246): both fixes work on the card; a rebuilt store of a further genome was still refused -> `store_differences`, `rebuilt=True` allows `species.<g>.record_sha256` and `.path` (7a82a72). Runs since the restart: human RNA, RNA-rest, TSS, splice, both DNase v2, methylation both species, 116 maps; mouse RNA/DNase v2 at the next restart.
