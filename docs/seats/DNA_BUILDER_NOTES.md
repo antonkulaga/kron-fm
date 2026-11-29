@@ -667,3 +667,16 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
 - Mouse RNA v2 built (6672907), v1/v2 checks running (waiter bvgawfjfj); DNase v2 built (6673205), check 6673399;
   dnase-rest v2 building (6673206).
 - 29 Nov, 11:15: `BinnedTrackStore.covered(at, take)` + `unobserved_spans` pushed (point 6; the trainer's condition for the CHM13 stores, 644451061): per window and channel, from the stores' recorded `unobserved_contigs`; the trainer ANDs it into `cmask`. dnase-rest-v1: 121 tracks with small unplaced stretches; CHM13 tracks: chrY.
+
+## 29 Nov, 11:40 CET: T2T realignment scoped (644451481)
+
+- First round: DNase, ATAC, CAGE, CTCF, H3K4me3 in K562, GM12878, HepG2 on `chm13v2`; ~100 GB fastq per cell line
+  (ENCODE counts today: DNase 62/4/3 experiments, ATAC 64/2/2, CAGE 7/6/6, CTCF 5/4/5, H3K4me3 4/3/3; ATAC ~43 GB /
+  800 M reads; choose a DNase experiment of ordinary depth, not the 6.5 B-read one). bowtie2 (DNase, ATAC, ChIP),
+  STAR (CAGE); each track twice: unique reads, and multi-mappers placed at random. CPU estimate 100 core-h per cell
+  line, unmeasured: measure on K562 CAGE first.
+- Promised: K562 store Wed 2 Dec; GM12878, HepG2 Fri 4 Dec.
+- To do first: the aligner environment (pixi, pinned bioconda: bowtie2, STAR, samtools, deeptools or bedtools +
+  bedGraphToBigWig; lock file kept in `scratch/kron-dna-build/reads-env/`; versions researched 24 Nov in
+  `reads-env/research-2026-11-24.md`), a bowtie2 and a STAR index of chm13v2 (from `genome/chm13v2` or the NCBI
+  FASTA), then the K562 CAGE pilot.
