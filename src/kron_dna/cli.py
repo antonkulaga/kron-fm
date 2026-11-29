@@ -942,6 +942,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  batch_size: int = 1, steps: int = 20_000, lr: float = 3e-4, warmup: int = 500,
                  mask_prob: float = 0.15, val_chroms: str = "chr8,chr9", eval_every: int = 500,
                  d_model: int = 384, n_layers: int = 8, stem_channels: int = 96, max_hours: float = 0.0,
+                 weight_ema: float = typer.Option(0.0, help="> 0: keep an exponential moving average of the weights with "
+                                                "this decay per step (0.999 averages about the last 1,000 steps) and write "
+                                                "it beside each checkpoint as checkpoint-ema.pt, a model file the scorers "
+                                                "load as they load checkpoint.pt; the average smooths step-to-step jitter"),
                  n_heads: int = typer.Option(6, help="memory heads per KronLSTM direction in each core layer (model "
                                              "config n_heads; d_model must divide by it)"),
                  n_down: int = typer.Option(7, help="halvings before the core: 2**n_down bases per core step"),
@@ -3702,6 +3706,18 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     end_step = stop_step or steps                     # TR02: evaluate and save at the step the run stops at
     model.jepa_skip_cut = jepa_skip_cut
     gate_from = step                    # --jepa-gate counts from this run's first step
+    ema_w: dict[str, torch.Tensor] = {}       # --weight-ema: the averaged weights, fp32, on each parameter's card
+    if weight_ema > 0:
+        if not 0.0 < weight_ema < 1.0:
+            raise typer.BadParameter("--weight-ema is a decay in (0, 1), e.g. 0.999")
+        ema_path_ = out / "checkpoint-ema.pt"
+        ema_saved_ = torch.load(ema_path_, map_location="cpu", weights_only=False)["model"] if (resumed and ema_path_.exists()) else {}
+        for n_, p_ in model.named_parameters():
+            src_ = ema_saved_.get(n_)
+            ema_w[n_] = (src_.to(p_.device, torch.float32) if src_ is not None and src_.shape == p_.shape
+                         else p_.detach().float().clone())
+        say(f"--weight-ema {weight_ema:g}: averaging {len(ema_w)} parameters "
+            f"({'continued from ' + str(ema_path_) if ema_saved_ else 'started from the current weights'})")
     while step < end_step:
         if jepa_gate:
             done_ = step - gate_from - gate_zero
@@ -3799,6 +3815,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             x_rates = XH.set_rates(opt, xstage, sorted(x_step),               # times the group's own peak and warmup
                                    genome_lr(step, lr, warmup, steps, lr_total, cooldown_from) / lr)
         opt.step()
+        if ema_w:
+            with torch.no_grad():
+                for n_, p_ in model.named_parameters():
+                    ema_w[n_].mul_(weight_ema).add_(p_.detach().float(), alpha=1.0 - weight_ema)
         if xstage is not None:
             if xstage.stepped(sorted(x_step)) == "joint":
                 say(f"--xhead: head-only phase done after step {step + 1} ({xstage.state['updates']} labelled "
@@ -4115,6 +4135,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                           **({"genomes": [dict(name=g_.name, share=g_.share, context=g_.context,
                                                held_out=g_.val["chrom"].unique(maintain_order=True).to_list())
                                           for g_ in genomes]} if genomes else {})}, ckpt)
+            if ema_w and main:              # --weight-ema: the averaged weights as a model file of their own
+                sd_ = model.state_dict()
+                for n_, w_ in ema_w.items():
+                    if n_ in sd_:
+                        sd_[n_] = w_.to(sd_[n_].dtype).to(sd_[n_].device)
+                _save_atomic({"model": sd_, "config": config.to_dict(), "step": step, "hours": h,
+                              "weight_ema": weight_ema, "run_record": record,
+                              **({"contact_names": list(cstores.names)} if cstores is not None else {})},
+                             out / "checkpoint-ema.pt")
             if world > 1:
                 dist.barrier()
         if jepa_guard == "on" and (step % eval_every == 0 or step == steps or step == end_step or out_of_time):

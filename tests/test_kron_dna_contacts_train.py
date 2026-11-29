@@ -156,3 +156,19 @@ def test_older_checkpoints_take_their_map_names_from_a_file(genomes, tmp_path, m
                  f"{st['a']},{st['b']},{st['c']}", "--contact-names-saved", str(names)])
     assert res.exit_code == 0, res.output + repr(res.exception)
     assert "grown on resume from 2 to 3 maps; added ['c']" in MGT.flat(res.output)
+
+
+def test_weight_ema_writes_an_averaged_model_and_continues_on_resume(genomes, tmp_path, monkeypatch):
+    MGT.cpu_only(monkeypatch)
+    out = tmp_path / "run"
+    res, _ = run(cli, monkeypatch, genomes["root"], out, SMALL + ["--steps", "4", "--eval-every", "2", "--weight-ema", "0.5"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "--weight-ema 0.5: averaging" in MGT.flat(res.output)
+    ck = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    ema = torch.load(out / "checkpoint-ema.pt", map_location="cpu", weights_only=False)
+    assert ema["step"] == ck["step"] and ema["weight_ema"] == 0.5 and set(ema["model"]) == set(ck["model"])
+    moved = [k for k, v in ck["model"].items() if v.is_floating_point() and not torch.equal(v, ema["model"][k])]
+    assert moved, "the average should lag the trained weights"
+    res, _ = run(cli, monkeypatch, genomes["root"], out, SMALL + ["--steps", "6", "--eval-every", "2", "--weight-ema", "0.5"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "continued from" in MGT.flat(res.output)
