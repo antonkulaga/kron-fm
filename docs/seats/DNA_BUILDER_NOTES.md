@@ -690,3 +690,4 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   Next: K562 CAGE pilot (select fastq at ENCODE, STAR, 5' ends per strand -> bigWig), measure core-hours, correct
   the estimate in channel.
 - 29 Nov, 12:50: `tracks/mm10/rna-v2-bin128` checked (`tracks-mm10/rna-v1/source-check-{v1,v2}.json`): v1 280 of 620 tracks lose > 10 % (max 75 %), v2 none; told the trainer. Next mouse checks: dnase-v1 (expect a rebuild), histone, tf, cage-fantom5.
+- 29 Nov, 13:50: the source check counted negative values of mixed-sign files as signal (`abs`): only `dnase-rest` has such files (its 'lost' numbers of the first run are wrong; rerun 6673555-6 with the fixed check, pushed). Earlier tables stand: no other checked store has mixed-sign files. Mouse accessibility store `mm10/dnase-v1` (436 tracks, DNase + ATAC): 85 tracks lose > 10 % (max 26 %) -> rebuild job submitted to `mm10/dnase-v2-bin128`. bowtie2 index of CHM13 built (27 min).
