@@ -649,3 +649,10 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
 Corrected in channel (644446351): I had said DNase was clean from its first tracks. Not checked yet: histone-rest,
 the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse RNA v2 building (6672907).
 - 29 Nov, 09:35: `rnaseq-stranded-v2-bin128` checked (`rnaseq-stranded-v1/source-check-v2.json`): no track loses cells (v1 240 of 462), rank r 1.000, Pearson min 0.895 in both (the scale cap). Told the trainer; everything owed for its 10:00 switch is handed over.
+- 29 Nov, 10:00: T2T binning submitted. Enrichment files are continuous log2 ratios (HAP-1 H3K4me3 chr1 sample: -3.4
+  to 9.8, median 0.47, 28 % negative) -> `prep_bigwig_binned.py --log2-ratio` (`prep.bigwig.Pow2`, pushed). Jobs
+  6673312 -> `tracks/chm13v2/chip-t2t-v1-bin128` (44 tracks, ids `<target>|<cell>`, links in
+  `t2t-chm13-v1/links-chip`, `select-chip.tsv`) and 6673313 -> `tracks/chm13v2/rna-proseq-t2t-v1-bin128` (PRO-seq
+  default pos/neg as `CHM13_PROseq_P/_M`, RNA-seq default; `select-rna.tsv`). The "default" mappability variant was
+  taken without reading what k100 / 21mer mean: say so. Then: `check_stranded_store.py source --name chm13v2`, and a
+  look at signal in regions hg38 lacks (centromeres), hand over. The trainer moved its switch to the 15k restart.
