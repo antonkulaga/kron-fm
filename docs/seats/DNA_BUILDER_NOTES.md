@@ -705,3 +705,4 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
 - To do: where the 18 % multi-mappers fall (repeat.u8 / mappability.u8 of chm13v2); compare with the hg38 track of the
   same experiment at orthologous TSS (needs CHM13 gene labels: none prepared); soft-clipped 5' G not handled; then
   the first DNase sample with bowtie2 (index built) to measure the real cost; write `dnase.sh`/`chip.sh`.
+- 29 Nov, 15:40: multi-mappers of the CAGE pilot: 8.18 M extra reads, 17.9 % in annotated repeats (genome 61.7 %; unique reads 10.9 %); 100 positions hold 25.9 %; top two chr16:166,916 and 170,721 (+), ~225 k reads each, 0 unique (alpha-globin by place, unconfirmed). Suggested to the trainer: train CHM13 CAGE on the multi version, unique as a second pair. Limit for the paper: hg38 CAGE/RNA stores from ENCODE's unique-read files are blind at duplicated genes.
