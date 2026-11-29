@@ -707,3 +707,11 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   the first DNase sample with bowtie2 (index built) to measure the real cost; write `dnase.sh`/`chip.sh`.
 - 29 Nov, 15:40: multi-mappers of the CAGE pilot: 8.18 M extra reads, 17.9 % in annotated repeats (genome 61.7 %; unique reads 10.9 %); 100 positions hold 25.9 %; top two chr16:166,916 and 170,721 (+), ~225 k reads each, 0 unique (alpha-globin by place, unconfirmed). Suggested to the trainer: train CHM13 CAGE on the multi version, unique as a second pair. Limit for the paper: hg38 CAGE/RNA stores from ENCODE's unique-read files are blind at duplicated genes.
 - Trainer (644457405): CHM13 CAGE trains both versions as separate channels; **with the full K562 store, also hand over a mask of cells where the unique and multi versions differ by more than about 2x** (for separate scoring at duplicated genes).
+- 29 Nov, 16:30: first DNase sample for CHM13: K562 ENCSR828ZUY (untreated, 132 M paired 36-bp reads, 6 fastq, 4.3 GB;
+  the experiment behind our hg38 K562 DNase track, ENCSR180WMP, lists no released fastq). Download 6673827 ->
+  `reads-t2t/fastq/ENCSR828ZUY/files`; a waiter then submits `reads-t2t/code/dnase.sh` (bowtie2 --very-sensitive
+  -X 2000, fixmate, sort, markdup; bamCoverage --binSize 1 --Offset 1 CPM, twice: MAPQ >= 30 and MAPQ >= 0, excluding
+  unmapped, secondary, duplicate) -> `reads-t2t/bigwig/ENCSR828ZUY{u,m}.bigWig`. Its printed wall time is the measured
+  rate to correct the 100 core-hours estimate with. Not verified: that `--Offset 1` gives the cut site for both mates
+  in deepTools 4.1 (check a few reads against the bigWig); ENCODE's own DNase signal is a smoothed density, ours a
+  cut count per million.
