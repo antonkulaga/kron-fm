@@ -1,0 +1,40 @@
+"""hf_tracks.py: a table cut into parts straight from the file, and put back whole."""
+from __future__ import annotations
+
+import importlib.util
+import io
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+spec = importlib.util.spec_from_file_location(
+    "hf_tracks", Path(__file__).parents[1] / "scripts" / "kron_dna" / "hf_tracks.py")
+hf = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hf)
+
+
+def test_parts_cut_from_a_table_go_back_to_the_same_table(tmp_path):
+    cells, tracks = 25, 3
+    table = np.random.default_rng(0).random((cells, tracks)).astype(np.float16)
+    src = tmp_path / "store"
+    src.mkdir()
+    table.tofile(src / "target.f16")
+    plan = hf.plan_parts("target", cells, tracks, part=10)
+    assert [(p["first_cell"], p["cells"], p["bytes"]) for p in plan] == [(0, 10, 60), (10, 10, 60), (20, 5, 30)]
+    sent = tmp_path / "sent"
+    (sent / "target").mkdir(parents=True)
+    for p in plan:                                                    # as push sends them: a slice of the file
+        f = io.BufferedReader(hf.Slice(src / "target.f16", p["first_cell"] * tracks * 2,
+                                       (p["first_cell"] + p["cells"]) * tracks * 2))
+        assert f.seek(0, 2) == p["bytes"] and f.seek(0) == 0          # an uploader asks the size this way
+        (sent / p["file"]).write_bytes(f.read())
+    out = tmp_path / "back"
+    out.mkdir()
+    listing = dict(cells=cells, tracks=tracks, tables=dict(target=plan))
+    hf.assemble(listing, sent, out)
+    assert np.array_equal(np.fromfile(out / "target.f16", dtype=np.float16).reshape(cells, tracks), table)
+    (sent / plan[1]["file"]).write_bytes(b"short")                    # a damaged part is refused
+    with pytest.raises(ValueError, match="part-0001"):
+        hf.assemble(listing, sent, tmp_path / "back")
+    assert hf.tables_of(Path("methyl.json")) == ["fraction", "reads"] and hf.tables_of(Path("binned.json")) == ["target", "log1p"]
