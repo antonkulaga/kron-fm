@@ -689,3 +689,4 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   is in the genome's `assembly.json`: verify it before the first alignment). Script `reads-t2t/code/index.sh`.
   Next: K562 CAGE pilot (select fastq at ENCODE, STAR, 5' ends per strand -> bigWig), measure core-hours, correct
   the estimate in channel.
+- 29 Nov, 12:50: `tracks/mm10/rna-v2-bin128` checked (`tracks-mm10/rna-v1/source-check-{v1,v2}.json`): v1 280 of 620 tracks lose > 10 % (max 75 %), v2 none; told the trainer. Next mouse checks: dnase-v1 (expect a rebuild), histone, tf, cage-fantom5.
