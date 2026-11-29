@@ -666,3 +666,4 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   variants unread; realignment scoping post owed today 20:00 (aligner env not built yet).
 - Mouse RNA v2 built (6672907), v1/v2 checks running (waiter bvgawfjfj); DNase v2 built (6673205), check 6673399;
   dnase-rest v2 building (6673206).
+- 29 Nov, 11:15: `BinnedTrackStore.covered(at, take)` + `unobserved_spans` pushed (point 6; the trainer's condition for the CHM13 stores, 644451061): per window and channel, from the stores' recorded `unobserved_contigs`; the trainer ANDs it into `cmask`. dnase-rest-v1: 121 tracks with small unplaced stretches; CHM13 tracks: chrY.
