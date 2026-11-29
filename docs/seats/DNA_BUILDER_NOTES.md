@@ -727,3 +727,15 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   where the 23 % multi-placed pairs fall; `--Offset 1` semantics unverified. Then ATAC, CTCF, H3K4me3 (+ controls) for
   K562; a `chip.sh` (bowtie2, bamCompare ratio or bamCoverage both); bin all with `--exact` on `chm13v2`; the mask of
   cells where unique and multi differ > 2x (trainer's request).
+
+## 29 Nov, 20:00 CET: two blockers of the trainer's 15k switch fixed (644466718 -> 45139a0)
+
+- `channel_keys` read `dense.json` for a methylation store -> reads `methyl.json`; keys `("WGBS", "", biosample[#n], "")`;
+  `SpeciesStores` takes `fraction_binned` stores (bin, empty consts), `MethylStore.swap`. Real stores: 127 human keys
+  distinct; human + mouse = 200 channels, 12 shared.
+- `Stage.activate(..., rebuilt=True)`: a store with only `record_sha256` changed is taken, logged in
+  `state["store_changes"]`. All eight v1/v2 pairs differ in the record only. The flag in `cli.py` is the trainer's.
+- The three from-scratch runs resumed at 15k with 116 contact maps (`grow_tracks` worked on the card) and v1 stores;
+  methylation and v2 stores join at the next restart.
+- Running: six store checks (waiter br51mxfsa), K562 DNase trimmed rerun 6673977, the store test suite in the
+  scratchpad (`suite.out`).
