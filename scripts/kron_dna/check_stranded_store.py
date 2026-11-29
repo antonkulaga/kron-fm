@@ -153,6 +153,8 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
         if r0 is not None and r0 == r0 and r0 >= below:
             continue
         bw = pyBigWig.open(str(bigwigs / f"{tr['file']}.bigWig"))
+        head = bw.header()
+        sign = -1.0 if head["maxVal"] <= 0 and head["minVal"] < 0 else 1.0
         xs, ys = [], []
         for s0, e0, off in zip(idx["start"], idx["end"], idx["offset"]):
             c0, c1 = -(-off // b), (off + e0 - s0) // b               # whole cells inside the stretch
@@ -160,7 +162,9 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
                 continue
             a = s0 + c0 * b - off
             raw = bw.values(chrom, a, a + (c1 - c0) * b, numpy=True)
-            raw = np.nan_to_num(np.exp2(raw)) if log2_ratio else np.abs(np.nan_to_num(raw))   # as the store was built
+            # as the store was built: a ratio from its log2; a file of negative numbers turned (a minus strand);
+            # in a file of both signs the negative values are no signal
+            raw = np.nan_to_num(np.exp2(raw)) if log2_ratio else np.maximum(np.nan_to_num(raw) * sign, 0)
             xs.append(np.log1p(raw).reshape(c1 - c0, b).mean(1))
             ys.append(np.asarray(lg[c0:c1, k], dtype=np.float64))
         bw.close()
