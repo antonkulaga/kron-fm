@@ -32,6 +32,21 @@ from kron_dna import genome as G
 _FDS: dict = {}
 
 
+def unobserved_spans(named: list[list[str]], contigs) -> list[np.ndarray]:
+    """Per channel, the global base spans ``[k, 2]`` of the stretches its source did not cover, from the names a
+    store records (``chrom:start-end``, a placed stretch of the genome's layout ``contigs``: chrom, start, end,
+    offset). A stretch the layout does not hold is an error: the store is of another genome."""
+    at = {f"{r['chrom']}:{r['start']}-{r['end']}": (int(r["offset"]), int(r["offset"]) + int(r["end"]) - int(r["start"]))
+          for r in contigs.iter_rows(named=True)}
+    out = []
+    for names in named:
+        missing = [n for n in names if n not in at]
+        if missing:
+            raise ValueError(f"unobserved stretches not in the genome's layout: {missing[:3]}")
+        out.append(np.array([at[n] for n in names], dtype=np.int64).reshape(-1, 2))
+    return out
+
+
 def recode_u8(u: np.ndarray, was: np.ndarray, now: np.ndarray) -> np.ndarray:
     """Bytes ``[n, T]`` written with the log1p scales ``was`` [T], as the bytes that decode to the same signal with
     the scales ``now`` (a strand flip moves a channel's bytes into its partner's column, which is decoded with the
@@ -258,6 +273,7 @@ class BinnedTrackStore:
     swap: np.ndarray
     genome: str
     identity: dict = field(default_factory=dict)
+    gaps: list = field(default_factory=list)   # per channel [k, 2] global base spans its source did not cover
     kind = "tracks_binned"
 
     def consts(self, device) -> tuple:
@@ -283,7 +299,15 @@ class BinnedTrackStore:
                         genome=j.get("genome"), total_bases=int(j["total_bases"]),
                         record_sha256=hashlib.sha256(raw).hexdigest())
         mm = lambda n: np.memmap(path / f"{n}.f16", dtype=np.float16, mode="r", shape=(cells, len(ids)))
-        return cls(path=path, ids=ids, target=mm("target"), log1p=mm("log1p"), bin=b,
+        named = [list(t.get("unobserved_contigs") or []) for t in j.get("tracks") or [{}] * len(ids)]
+        gaps = [np.zeros((0, 2), dtype=np.int64)] * len(ids)
+        if any(named):                                # the layout is read only when a track has such a stretch
+            import polars as pl
+
+            from kron_core.paths import interim_dir
+
+            gaps = unobserved_spans(named, pl.read_parquet(interim_dir("genome", str(j.get("genome"))) / "contigs.parquet"))
+        return cls(path=path, ids=ids, target=mm("target"), log1p=mm("log1p"), bin=b, gaps=gaps,
                    scales=np.asarray(j["scales"], dtype=np.float32),
                    nonzero_mean=np.asarray(j["nonzero_mean"], dtype=np.float32),
                    is_rna=np.array(["RNA-seq" in a for a in j["assays"]], dtype=bool), swap=swap,
@@ -300,6 +324,13 @@ class BinnedTrackStore:
 
     def empty(self, width: int) -> np.ndarray:
         return np.zeros((width // self.bin, len(self.ids), 2), dtype=np.float16)
+
+    def covered(self, at: int, take: int) -> np.ndarray:
+        """``[T]`` bool: the channels whose source covers bases ``at:at + take``. A channel whose source left a
+        stretch of the window out (a chromosome its sample does not have, a contig its file does not list) reads
+        zero there, which is no measurement: such a row supervises the channel nowhere (a head's ``cmask``)."""
+        return np.array([not bool(((g[:, 0] < at + take) & (g[:, 1] > at)).any()) for g in self.gaps], dtype=bool) \
+            if self.gaps else np.ones(len(self.ids), dtype=bool)
 
     def window(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
         """``[width / bin, T, 2]`` float16 (target, log1p) of the cells in bases ``at:at + take``. The window must

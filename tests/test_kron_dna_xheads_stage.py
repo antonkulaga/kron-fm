@@ -452,3 +452,20 @@ def test_a_flipped_binned_window_is_in_its_new_channels_units(tmp_path):
     # the minus strand's cells, moved to the plus channel: signal / 1.2 became signal / 1.5, to the power 0.75
     assert np.allclose(f[:, 1, 0], back[:, 2] * (1.2 / 1.5) ** 0.75, rtol=2e-3)
     assert np.allclose(f[:, 2, 0], back[:, 1] * (1.5 / 1.2) ** 0.75, rtol=2e-3)
+
+
+def test_a_channel_counts_only_where_its_source_covered_the_window():
+    import polars as pl
+
+    contigs = pl.DataFrame(dict(chrom=["chr1", "chr1", "chrY"], start=[0, 5000, 0], end=[4096, 6024, 2048],
+                                offset=[0, 4096, 5120]))
+    gaps = X.unobserved_spans([[], ["chrY:0-2048"], ["chr1:5000-6024", "chrY:0-2048"]], contigs)
+    assert [g.tolist() for g in gaps] == [[], [[5120, 7168]], [[4096, 5120], [5120, 7168]]]
+    st = X.BinnedTrackStore(path=None, ids=["a", "b", "c"], target=None, log1p=None, bin=128, scales=None,
+                            nonzero_mean=None, is_rna=None, swap=None, genome="toy", gaps=gaps)
+    assert st.covered(0, 4096).tolist() == [True, True, True]         # chr1's first stretch: every source has it
+    assert st.covered(4096, 1024).tolist() == [True, True, False]     # the second: channel c's file left it out
+    assert st.covered(5120, 1024).tolist() == [True, False, False]    # chrY
+    assert st.covered(4000, 200).tolist() == [True, True, False]      # a window that only touches such a stretch
+    with pytest.raises(ValueError):
+        X.unobserved_spans([["chr9:0-10"]], contigs)
