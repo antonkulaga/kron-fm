@@ -692,3 +692,16 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
 - 29 Nov, 12:50: `tracks/mm10/rna-v2-bin128` checked (`tracks-mm10/rna-v1/source-check-{v1,v2}.json`): v1 280 of 620 tracks lose > 10 % (max 75 %), v2 none; told the trainer. Next mouse checks: dnase-v1 (expect a rebuild), histone, tf, cage-fantom5.
 - 29 Nov, 13:50: the source check counted negative values of mixed-sign files as signal (`abs`): only `dnase-rest` has such files (its 'lost' numbers of the first run are wrong; rerun 6673555-6 with the fixed check, pushed). Earlier tables stand: no other checked store has mixed-sign files. Mouse accessibility store `mm10/dnase-v1` (436 tracks, DNase + ATAC): 85 tracks lose > 10 % (max 26 %) -> rebuild job submitted to `mm10/dnase-v2-bin128`. bowtie2 index of CHM13 built (27 min).
 - 29 Nov, 14:30: `dnase-rest-v2-bin128` checked with the corrected check (v1 33 tracks > 10 %, 194 > 1 %; v2 none), told the trainer. STAR index built (38 min); CAGE pilot 6673599: STAR mapped 46 M 36-bp reads in 2.6 min on 16 cores; the CTSS step (awk + sort) is the slow part.
+
+## 29 Nov, 15:10 CET: CHM13 realignment pilot
+
+- K562 CAGE ENCSR000CJN (2 fastq, 45.5 M reads, in `reads-t2t/fastq/ENCSR000CJN/files`): `reads-t2t/code/cage.sh`
+  (STAR, `--outFilterMultimapNmax 50 --outSAMmultNmax 1 --outMultimapperOrder Random`; CTSS by awk from the BAM:
+  unique = MAPQ 255, multi = all primary) -> `reads-t2t/ctss/ENCSR000CJN{u,m}.ctss.bed.gz` (31.6 M / 39.8 M reads,
+  3.2 M / 3.9 M positions) -> `prep_fantom_ctss.py convert` -> `reads-t2t/bigwig` -> `tracks/chm13v2/
+  cage-k562-pilot-v1-bin128` (4 channels, `--exact`; `code/cage_store.sh`, `select-cage-pilot.tsv`).
+  69.5 % unique, 18.0 % multi, 12.5 % too short; 15 min on 16 cores (mapping 2.6 min; the awk/sort step is the rest).
+  Strongest site chr11:5,314,137 minus (globin cluster). Reported 644456... in channel as a pilot, not for training.
+- To do: where the 18 % multi-mappers fall (repeat.u8 / mappability.u8 of chm13v2); compare with the hg38 track of the
+  same experiment at orthologous TSS (needs CHM13 gene labels: none prepared); soft-clipped 5' G not handled; then
+  the first DNase sample with bowtie2 (index built) to measure the real cost; write `dnase.sh`/`chip.sh`.
