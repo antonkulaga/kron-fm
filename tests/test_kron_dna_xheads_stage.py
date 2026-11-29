@@ -482,7 +482,7 @@ def test_a_rebuilt_store_is_taken_only_when_asked_and_only_when_nothing_else_mov
         st.activate("dnase", dict(v2, scales=[2.0, 3.5]), rebuilt=True)   # another encoding is another store
     st.activate("dnase", v2, rebuilt=True)
     assert st.state["stores"]["dnase"] == v2
-    assert st.state["store_changes"] == [dict(head="dnase", stage_step=st.state["stage_step"], was="one", now="two")]
+    assert st.state["store_changes"] == [dict(head="dnase", genome=None, stage_step=st.state["stage_step"], was="one", now="two")]
     st.activate("dnase", v2)                                          # from then on v2 is the head's store
     with pytest.raises(ValueError):
         st.activate("dnase", v1)
@@ -515,3 +515,19 @@ def test_methylation_stores_of_two_genomes_share_a_head(tmp_path):
     w = both.window(0, 512, 512, genome="m")
     assert w.shape == (4, 3, 2) and w[:, 0].sum() == 0 and np.allclose(w[:, 1:, 0], 0.75) and (w[:, 1:, 1] == 1).all()
     assert both.mask("m").tolist() == [False, True, True] and both.swap.tolist() == [0, 1, 2]
+
+
+def test_a_rebuilt_store_of_a_further_genome_is_taken_the_same_way():
+    st = X.Stage(X.StagePlan(heads=["dnase"]))
+    mouse = dict(ids=["m"], scales=[1.0], record_sha256="m1", path="/x/mm10/dnase-v1", channels=[0])
+    v1 = dict(ids=["a"], scales=[2.0], record_sha256="h1", species={"mm10": mouse})
+    v2 = dict(v1, species={"mm10": dict(mouse, record_sha256="m2", path="/x/mm10/dnase-v2")})
+    st.activate("dnase", v1)
+    with pytest.raises(ValueError, match="species.mm10.path, species.mm10.record_sha256 differ"):
+        st.activate("dnase", v2)
+    with pytest.raises(ValueError, match="species.mm10.channels"):    # the mouse channels moved: another head layout
+        st.activate("dnase", dict(v2, species={"mm10": dict(v2["species"]["mm10"], channels=[1])}), rebuilt=True)
+    with pytest.raises(ValueError, match="species.rn7"):              # a genome more is not a rebuild
+        st.activate("dnase", dict(v2, species=dict(v2["species"], rn7=mouse)), rebuilt=True)
+    st.activate("dnase", dict(v2, record_sha256="h2"), rebuilt=True)  # both genomes' stores rebuilt at once
+    assert [(c["genome"], c["was"], c["now"]) for c in st.state["store_changes"]] == [(None, "h1", "h2"), ("mm10", "m1", "m2")]

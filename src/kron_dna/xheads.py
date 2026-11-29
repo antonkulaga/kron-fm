@@ -932,14 +932,17 @@ class Stage:
             raise ValueError(f"head {name!r} is not registered: {self.plan.heads}")
         saved = self.state["stores"].get(name)
         if saved is not None and saved != identity:
-            moved = sorted(k for k in set(saved) | set(identity) if saved.get(k) != identity.get(k))
-            if not rebuilt or moved != ["record_sha256"]:
+            moved = store_differences(saved, identity)
+            if not rebuilt or any(not m.endswith(("record_sha256", ".path")) for m in moved):
                 raise ValueError(f"head {name!r} was activated on another store ({', '.join(moved)} differ)"
                                  + ("" if rebuilt else "; a store rebuilt with the same channels and constants is "
                                                        "taken with rebuilt=True"))
-            self.state.setdefault("store_changes", []).append(dict(
-                head=name, stage_step=self.state["stage_step"], was=saved.get("record_sha256"),
-                now=identity.get("record_sha256")))
+            records = lambda i: {"": i.get("record_sha256"),
+                                 **{g: e.get("record_sha256") for g, e in (i.get("species") or {}).items()}}
+            was, now = records(saved), records(identity)
+            self.state.setdefault("store_changes", []).extend(
+                dict(head=name, genome=g or None, stage_step=self.state["stage_step"], was=was.get(g), now=now.get(g))
+                for g in sorted(now) if was.get(g) != now.get(g))
             self.state["stores"][name] = identity
         if saved is None:
             self.state["stores"][name] = identity
@@ -984,6 +987,19 @@ class Stage:
             s["phase"] = "joint"
             return "joint"
         return None
+
+
+def store_differences(saved: dict, now: dict) -> list[str]:
+    """The fields in which two store identities differ; a further genome's fields are named ``species.<genome>.<field>``
+    (a genome on one side only: ``species.<genome>``)."""
+    out = sorted(k for k in set(saved) | set(now) if k != "species" and saved.get(k) != now.get(k))
+    a, b = saved.get("species") or {}, now.get("species") or {}
+    for g in sorted(set(a) | set(b)):
+        if g not in a or g not in b:
+            out.append(f"species.{g}")
+            continue
+        out += [f"species.{g}.{k}" for k in sorted(set(a[g]) | set(b[g])) if a[g].get(k) != b[g].get(k)]
+    return out
 
 
 def added_heads(saved_plan: dict, plan: StagePlan) -> list[str]:
