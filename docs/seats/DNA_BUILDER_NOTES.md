@@ -832,3 +832,4 @@ Anton 644400773).
   correct it in channel with the final time** (and consider `--sensitive`, or a 200 M-read subsample, for the other
   two cell lines). Channel today: the old 64-bp pilot continued with the new data is the best model on the shuffle
   readout; Anton: no architecture dropped on one checkpoint; decision at 30k posted by the trainer.
+- 30 Nov, 23:55: ATAC still aligning at 9 h (16 cores); corrected the cost estimate in channel. My open decision points re-posted with the agreed signs in human decisions (644582980): unpublished 4DN sets, Addgene login. Event stream open again.
