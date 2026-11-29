@@ -825,3 +825,10 @@ Anton 644400773).
   Then: bin DNase, ATAC, CAGE, CTCF, H3K4me3 (u and m) on `chm13v2` with `--exact` into one K562 store; the mask of
   cells where u and m differ > 2x; where the multi-placed reads fall; hand over by Wed 2 Dec.
 - 30 Nov, 16:45: description pages written and uploaded for the two private repositories (`docs/data/hf-tracks-hg38.md`, `hf-tracks-chm13v2.md`; both still private). K562 ATAC + ChIP on CHM13 running (6675473). Left on HF: contacts (55 GB).
+- 30 Nov, 21:15: the account's event stream is throttled (85 % of the 7-day window) until its reset: watcher lines
+  do not wake this seat; a person's message does. Job ends are caught by background waiters instead (bq1aj029y for
+  6675473). K562 ATAC on CHM13: trimming 632 s, alignment still running after 6 h on 16 cores (820 M paired 100-bp
+  reads, `--very-sensitive -X 2000`): **the 90 core-hours per cell line I posted is already exceeded by ATAC alone;
+  correct it in channel with the final time** (and consider `--sensitive`, or a 200 M-read subsample, for the other
+  two cell lines). Channel today: the old 64-bp pilot continued with the new data is the best model on the shuffle
+  readout; Anton: no architecture dropped on one checkpoint; decision at 30k posted by the trainer.
