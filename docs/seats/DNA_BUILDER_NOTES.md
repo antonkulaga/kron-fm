@@ -634,3 +634,17 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
   then tell the trainer. Trainer's plan (644428179): one switch after 10:00 with RNA/TSS/splice v2, methylation, new
   contact maps; it waits for my word on `rnaseq-stranded-v2` (waiter bnnyxymyp checks it when built).
 - 29 Nov, 08:15: `rnaseq-rest-v2-bin128` checked (v1: 16 of 42 tracks lose > 10 %, max 68 %; v2 none), told the trainer. `encode-rest-hg38-v1/source-check-rna-{v1,v2}.json`.
+
+## 29 Nov, 09:00 CET: lost weak cells per store (chr1, every track, `source-check.json` in each set's scratch folder)
+
+| store | tracks | > 10 % lost | max | state |
+|---|---|---|---|---|
+| rnaseq-stranded-v1 | 462 | 240 | 0.727 | v2 building (6672852), check chained (waiter bnnyxymyp) |
+| rnaseq-rest-v1 | 42 | 16 | 0.676 | v2 checked, handed over |
+| tss3-stranded-v1 | 890 | 52 | 0.879 | v2 checked, handed over |
+| dnase-biosamples-v1 | 196 | 23 | 0.379 | v2 queued 6673205 |
+| dnase-rest-v1 | 303 | not checked | | v2 queued 6673206 |
+| eclip, atac, histone-core, chip-tf | | 0 | <= 0.003 | none |
+
+Corrected in channel (644446351): I had said DNase was clean from its first tracks. Not checked yet: histone-rest,
+the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse RNA v2 building (6672907).
