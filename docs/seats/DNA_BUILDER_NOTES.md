@@ -715,3 +715,4 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   rate to correct the 100 core-hours estimate with. Not verified: that `--Offset 1` gives the cut site for both mates
   in deepTools 4.1 (check a few reads against the bigWig); ENCODE's own DNase signal is a smoothed density, ours a
   cut count per million.
+- 29 Nov, 18:10: `mm10/dnase-v2-bin128` checked (v1 85 tracks > 10 % lost, 248 > 1 %; v2 none), told the trainer. K562 DNase on CHM13 (6673840) running. Unchecked stores: chip-histone-rest (hg38), cage-fantom5 (both), mm10 histone-core/rest and tf, the two bin32 stores.
