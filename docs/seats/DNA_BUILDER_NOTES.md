@@ -611,3 +611,7 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
 - 29 Nov, 03:10: trainer asked whether maps can be added on resume (644414806; the three from-scratch runs are pinned
   to their 46 maps). Built `contacts.grow_tracks` (9183916), answered 644415081; wiring (names in the checkpoint, fresh
   optimizer state for the grown layers) is the trainer's. Still running: `tss3-stranded-v2` rebuild (6671987).
+- 29 Nov, 06:00: `tss3-stranded-v2-bin128` (job 6671987, 3 h 42) checked on chr1, all 890 tracks, against v1
+  (`tss3-stranded-v1/source-check-{v1,v2}.json`): v1 52 tracks lose > 10 % of signal cells (max 88 %), v2 none; told the
+  trainer it can replace v1. Next in the same check: eCLIP, PRO-cap, RNA-seq, unstranded stores (lost cells per store),
+  then decide which to rebuild with `--exact`.
