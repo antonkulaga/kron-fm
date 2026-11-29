@@ -648,3 +648,4 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
 
 Corrected in channel (644446351): I had said DNase was clean from its first tracks. Not checked yet: histone-rest,
 the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse RNA v2 building (6672907).
+- 29 Nov, 09:35: `rnaseq-stranded-v2-bin128` checked (`rnaseq-stranded-v1/source-check-v2.json`): no track loses cells (v1 240 of 462), rank r 1.000, Pearson min 0.895 in both (the scale cap). Told the trainer; everything owed for its 10:00 switch is handed over.
