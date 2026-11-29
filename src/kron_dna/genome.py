@@ -19,6 +19,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from kron_core.bidirectional import BiKronLSTMBlock
+from kron_core.blocks import set_slow_heads  # noqa: F401  (lived here; apply_slow_heads calls it by this name)
 from kron_dna.contacts import ContactHead, ContactProfileHead
 
 #: Input channels: A, C, G, T, N (unknown or gap), MASK.
@@ -590,51 +591,6 @@ class InterKron(nn.Module):
         h = (torch.utils.checkpoint.checkpoint(self.block, h, cu, use_reentrant=False)
              if checkpoint and torch.is_grad_enabled() else self.block(h, cu))
         return x + self.out(h.reshape(b, n, -1).transpose(1, 2))
-
-
-def set_slow_heads(mixer: nn.Module, heads: int, lo: float, hi: float, pick: str = "longest",
-                   spread: str = "channels", skip: tuple = ()) -> list[int]:
-    """``heads`` heads of a KronLSTM mixer get a slow memory, until training moves it: the heads whose memory is
-    longest as the layer stands (median half-life of their channels with the input term at zero; in a trained layer
-    the ones that cost least to take), or with ``pick`` "shortest" the heads whose memory is shortest (the longest
-    heads of a trained layer may be the ones that carry what distal signal it has). Their rate ``A`` is 1, each head's decay channels get half-lives spread
-    log-uniformly from ``lo`` to ``hi`` steps (``dt = ln 2 / half-life``; every slow head has the whole range), and
-    the input-dependent part of those channels (the last map of ``f_proj``) is zeroed, so each channel's decay per
-    step is exactly ``2 ** (-1 / half-life)`` for every input. Returns the heads taken. The layer draws its decays
-    for token-level language: a typical channel keeps a signal for about 12 steps, and a trained model has kept that
-    (F at 128-bp bins: median half-life 0.5 to 2.7 kb per layer); nothing in a local loss asks for more.
-
-    ``spread`` "heads" cuts the range into ``heads`` bands of equal width in log half-life, one per slow head, each
-    head's channels spread over its own band: the head whose memory is shortest as the layer stands gets the
-    shortest band. With every head taken and a range from a few steps to the window, the layer starts as a spectrum
-    of head speeds (6 heads over 1 kb to 1 Mb: bands of about 1-3, 3-10, 10-32, 32-100, 100-320 kb, 320 kb-1 Mb).
-
-    Heads in ``skip`` are never taken (the heads an earlier memory tier took, ``config.slow_tiers``)."""
-    n_heads = mixer.A_log.shape[0]
-    per = mixer.dt_bias.shape[0] // n_heads
-    skip = sorted({int(k) for k in skip})
-    if not 0 < heads <= n_heads - len(skip):
-        raise ValueError(f"{heads} slow heads asked of a layer with {n_heads}, {len(skip)} of them taken")
-    if not 1 < lo <= hi:
-        raise ValueError("slow half-lives are more than one step, lo <= hi")
-    if pick not in ("longest", "shortest"):
-        raise ValueError("slow_pick is 'longest' or 'shortest'")
-    if spread not in ("channels", "heads"):
-        raise ValueError("slow_spread is 'channels' or 'heads'")
-    edges = torch.linspace(math.log10(lo), math.log10(hi), (heads if spread == "heads" else 1) + 1, dtype=torch.float64)
-    with torch.no_grad():
-        now = math.log(2.0) / (mixer.A_log.double().exp()[:, None] * F.softplus(mixer.dt_bias.double().view(n_heads, per)))
-        median = now.median(1).values
-        order = torch.argsort(median, descending=pick == "longest", stable=True).tolist()
-        taken = [k for k in order if k not in skip][:heads]
-        rank = {k: j for j, k in enumerate(sorted(taken, key=lambda k: (float(median[k]), k)))}   # shortest first
-        for k in taken:
-            j = rank[k] if spread == "heads" else 0
-            half = torch.logspace(float(edges[j]), float(edges[j + 1]), per, dtype=torch.float64)
-            mixer.A_log[k] = 0.0
-            mixer.dt_bias[k * per:(k + 1) * per] = torch.log(torch.expm1(math.log(2.0) / half)).float()   # inverse softplus
-            mixer.f_proj[-1].weight[k * per:(k + 1) * per] = 0.0
-    return taken
 
 
 def apply_slow_heads(model: "KronGenome") -> int:

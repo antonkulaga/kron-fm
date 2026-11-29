@@ -233,3 +233,17 @@ def test_what_it_refuses(cpu_mixer):
                 dict(coarse_ratio=4, coarse_kind="conv")):
         with pytest.raises(ValueError):
             small(**bad)
+
+
+def test_memory_tiers_live_in_the_core_package_for_every_model():
+    mixer = kron_core.blocks.kronlstm_mixer(64, 4, 0)
+    per = mixer.dt_bias.shape[0] // mixer.A_log.shape[0]
+    with torch.no_grad():
+        mixer.A_log.zero_()
+        mixer.dt_bias.zero_()
+        for k, shift in ((3, 6.0), (1, 4.0), (2, 2.0)):               # memory, longest first: heads 3, 1, 2, 0
+            mixer.dt_bias[k * per:(k + 1) * per] -= shift
+    assert kron_core.blocks.set_memory_tiers(mixer, [(1, 234, 8192), (2, 23, 234)]) == [[3], [1, 2]]
+    half = math.log(2) / (mixer.A_log.exp()[:, None] * F.softplus(mixer.dt_bias.view(4, per)))
+    assert abs(float(half[3, 0]) - 234) < 0.5 and abs(float(half[1, -1]) - 234) < 0.5 and abs(float(half[2, 0]) - 23) < 0.1
+    assert G.set_slow_heads is kron_core.blocks.set_slow_heads        # the genome module's name is the same function
