@@ -633,3 +633,4 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
   --constants <v1>`. Check each with `check_stranded_store.py source --below 2` (mouse: `--name mm10`), v1 beside v2,
   then tell the trainer. Trainer's plan (644428179): one switch after 10:00 with RNA/TSS/splice v2, methylation, new
   contact maps; it waits for my word on `rnaseq-stranded-v2` (waiter bnnyxymyp checks it when built).
+- 29 Nov, 08:15: `rnaseq-rest-v2-bin128` checked (v1: 16 of 42 tracks lose > 10 %, max 68 %; v2 none), told the trainer. `encode-rest-hg38-v1/source-check-rna-{v1,v2}.json`.
