@@ -132,7 +132,8 @@ def splice(store: Path, tables: Path, labels: Path, out: Path, name: str = "hg38
 
 
 @app.command()
-def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: float = 0.95, name: str = "hg38") -> None:
+def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: float = 0.95, name: str = "hg38",
+           log2_ratio: bool = False) -> None:
     """Every cell of ``chrom`` against the bigWig read again, for the tracks whose sampled check at build time
     (``check_pearson_cells_vs_bigwig``, a few thousand cells: for a sparse track a handful with signal) fell under
     ``below``: Pearson and rank correlation of the cell means of log1p signal, and the share of the source's
@@ -158,7 +159,8 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
             if c1 <= c0:
                 continue
             a = s0 + c0 * b - off
-            raw = np.abs(np.nan_to_num(bw.values(chrom, a, a + (c1 - c0) * b, numpy=True)))
+            raw = bw.values(chrom, a, a + (c1 - c0) * b, numpy=True)
+            raw = np.nan_to_num(np.exp2(raw)) if log2_ratio else np.abs(np.nan_to_num(raw))   # as the store was built
             xs.append(np.log1p(raw).reshape(c1 - c0, b).mean(1))
             ys.append(np.asarray(lg[c0:c1, k], dtype=np.float64))
         bw.close()
