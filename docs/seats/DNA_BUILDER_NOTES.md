@@ -627,3 +627,9 @@ unpublished 4DN sets, HF publishing, Addgene login by DM. Report each there as f
   Then: source check on v2, tell the trainer. Also to check and likely rebuild: `rnaseq-rest-v1` (42 tracks),
   `mm10/rna-v1` (620), `benchmark-rest-v1` is already exact, `cage-fantom5-v1` (counts, expected clean; bigWigs in
   `fantom5-cage-v1/files-hg38`), PRO-cap is inside tss3 v2.
+- 29 Nov, 07:45: two more RNA rebuilds queued without a prior check (same assay, same rounding): job 6672907 ->
+  `tracks/mm10/rna-v2-bin128` (620 tracks; select written from the store, `tracks-mm10/rna-v1/select-from-store.tsv`,
+  `--split mm10/split-v2/split.u8`), job 6672908 -> `tracks/hg38/rnaseq-rest-v2-bin128` (42). Both `--exact
+  --constants <v1>`. Check each with `check_stranded_store.py source --below 2` (mouse: `--name mm10`), v1 beside v2,
+  then tell the trainer. Trainer's plan (644428179): one switch after 10:00 with RNA/TSS/splice v2, methylation, new
+  contact maps; it waits for my word on `rnaseq-stranded-v2` (waiter bnnyxymyp checks it when built).
