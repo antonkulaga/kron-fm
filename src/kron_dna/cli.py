@@ -39,6 +39,9 @@ app = typer.Typer(add_completion=False, no_args_is_help=True)
 JEPA_TRACE: list | None = None
 
 
+XH_BINNED = ("tracks_binned", "fraction_binned")   # store kinds whose targets are per cell of the store's bin
+
+
 def flip_ntv3(rows: np.ndarray, swap: np.ndarray, scales: np.ndarray) -> np.ndarray:
     """NTv3 targets ``[n, T]`` uint8 of the other strand: reversed, each stranded track's bytes moved into its
     partner's column (``swap``) and re-encoded in that column's scale. A byte encodes log1p signal as
@@ -1112,6 +1115,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                     "model gets a contact head (config contact_tracks) on the core"),
                  contact_weight: float = typer.Option(0.0, help="weight of the contact-map loss (MSE on log1p observed "
                                                       "over expected, pairs up to the stores' reach); 0: off"),
+                 contact_names_saved: Path | None = typer.Option(None, help="with --contact-stores, on resume: a file "
+                                                              "naming the maps (one per line, in the order of the run's "
+                                                              "'contacts:' line) the checkpoint's contact heads were "
+                                                              "trained on, for checkpoints written before they were "
+                                                              "recorded; the maps this run adds are grown in by name"),
                  contact_anchors: bool = typer.Option(False, help="with --contact-profile-weight: count the profile loss "
                                                        "only at each store's anchor cells (anchors.u8 of a pull-down "
                                                        "store; a store without one counts everywhere)"),
@@ -1652,7 +1660,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         except (OSError, ValueError, KeyError) as err:
             raise typer.BadParameter(f"--xhead {name_x}: {err}") from None
         xhead_sizes[name_x] = len(xstores[name_x].ids)
-        covers_ = (xstores[name_x].total_bases if xstores[name_x].kind == "tracks_binned"
+        covers_ = (xstores[name_x].total_bases if xstores[name_x].kind in XH_BINNED
                    else xstores[name_x].dense.shape[0])
         if covers_ != len(bases):
             raise typer.BadParameter(f"--xhead {name_x}: the store covers {covers_:,} bases, "
@@ -1674,7 +1682,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 st_s = XH.open_store(path_s)
             except (OSError, ValueError, KeyError) as err:
                 raise typer.BadParameter(f"--xhead-species {name_s}={g_s}: {err}") from None
-            cov_s = st_s.total_bases if st_s.kind == "tracks_binned" else st_s.dense.shape[0]
+            cov_s = st_s.total_bases if st_s.kind in XH_BINNED else st_s.dense.shape[0]
             if cov_s != g_len[g_s]:
                 raise typer.BadParameter(f"--xhead-species {name_s}={g_s}: the store covers {cov_s:,} bases, the "
                                          f"genome has {g_len[g_s]:,}")
@@ -1725,12 +1733,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter(f"--xhead-bin {name_b}: a binary head predicts per base")
         x_bin[name_b] = int(val_b)
     for n_b, st_b in xstores.items():               # a pre-binned store sets its head's bin
-        if st_b.kind == "tracks_binned":
+        if st_b.kind in XH_BINNED:
             if x_bin.get(n_b, st_b.bin) != st_b.bin:
                 raise typer.BadParameter(f"--xhead-bin {n_b}={x_bin[n_b]}: its store is binned at {st_b.bin} bases")
             x_bin[n_b] = st_b.bin
     # primary-genome windows start on the coarsest pre-binned store's grid (cells are global, a window must match)
-    x_grid = max([st_b.bin for st_b in xstores.values() if st_b.kind == "tracks_binned"], default=1)
+    x_grid = max([st_b.bin for st_b in xstores.values() if st_b.kind in XH_BINNED], default=1)
     focus_w = None                     # --focus-map: [cells, k] uint8 columns of the primary genome's 128-bp cells
     if not 0.0 <= focus_mask_tilt < 1.0:
         raise typer.BadParameter("--focus-mask-tilt must lie in [0, 1)")
@@ -2608,9 +2616,40 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     warmup_inherited=inherit_warmup, warmup_head=xhead_warmup))
             except ValueError as err:
                 raise typer.BadParameter(f"refusing to resume {ckpt}: {err}") from None
-        if x_added:
+        # contact maps added on resume (builder's contacts.grow_tracks): each saved map keeps its output weights by
+        # name, a new map starts from the saved maps' mean; the grown layers get fresh optimizer moments below
+        c_grown: dict[str, list[str]] = {}
+        if cstores is not None and any(k_.startswith(("contact_head.", "contact_profile_head.")) for k_ in state["model"]):
+            from kron_dna import contacts as CG
+            names_saved_ = state.get("contact_names")
+            if names_saved_ is None and contact_names_saved is not None:
+                names_saved_ = [l_.strip() for l_ in open(contact_names_saved) if l_.strip()]
+            if names_saved_ is not None and list(names_saved_) != list(cstores.names):
+                for pre_ in ("contact_head.", "contact_profile_head."):
+                    head_ = getattr(model, pre_[:-1], None)
+                    sub_ = {k_[len(pre_):]: v_ for k_, v_ in state["model"].items() if k_.startswith(pre_)}
+                    if head_ is None or not sub_:
+                        continue
+                    try:
+                        c_grown[pre_[:-1]] = CG.grow_tracks(head_, sub_, list(names_saved_), list(cstores.names))
+                    except (ValueError, TypeError) as err:
+                        raise typer.BadParameter(f"refusing to resume {ckpt}: its {pre_[:-1]} cannot take these maps: "
+                                                 f"{err}") from None
+                    for k_ in sub_:
+                        state["model"].pop(pre_ + k_)
+                say(f"contacts: grown on resume from {len(names_saved_)} to {len(cstores.names)} maps; added "
+                    f"{sorted(set().union(*map(set, c_grown.values())))}")
+        if c_grown and not x_added:
             missing_, unexpected_ = model.load_state_dict(state["model"], strict=False)
-            stray_ = [k_ for k_ in missing_ if k_.split(".")[:2] not in [["xheads", n_] for n_ in x_added]]
+            stray_ = [k_ for k_ in missing_ if not k_.startswith(tuple(f"{h_}." for h_ in c_grown))]
+            if stray_ or unexpected_:
+                raise typer.BadParameter(f"refusing to resume {ckpt}: beside the grown contact heads, the model lacks "
+                                         f"{stray_[:6]} and the checkpoint has {list(unexpected_)[:6]}")
+            opt.load_state_dict(state["optimizer"])
+        elif x_added:
+            missing_, unexpected_ = model.load_state_dict(state["model"], strict=False)
+            stray_ = [k_ for k_ in missing_ if k_.split(".")[:2] not in [["xheads", n_] for n_ in x_added]
+                      and not k_.startswith(tuple(f"{h_}." for h_ in c_grown))]
             if stray_ or unexpected_:
                 raise typer.BadParameter(f"refusing to resume {ckpt}: beside the added heads {x_added}, the model "
                                          f"lacks {stray_[:6]} and the checkpoint has {list(unexpected_)[:6]}")
@@ -2624,6 +2663,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         else:
             model.load_state_dict(state["model"])
             opt.load_state_dict(state["optimizer"])
+        if c_grown:                     # the grown output layers changed shape: their saved moments do not fit
+            dropped_ = 0
+            for g_ in opt.param_groups:
+                for p_ in g_["params"]:
+                    st_ = opt.state.get(p_)
+                    if st_ and any(torch.is_tensor(v_) and v_.dim() and v_.shape != p_.shape for v_ in st_.values()):
+                        del opt.state[p_]
+                        dropped_ += 1
+            say(f"contacts: {dropped_} grown parameters start with fresh optimizer moments")
         step, hours = state["step"], state.get("hours", 0.0)
         say(f"resumed at step {step}")
         guard_saved = state.get("jepa_guard")
@@ -3265,7 +3313,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 kind_x = xstores[n_].kind
                 lo_x, hi_x = (0, 0) if split_now else model.last_x_at
                 bin_x = x_bin.get(n_, 1)
-                cell_x = bin_x if kind_x == "tracks_binned" else 1   # a pre-binned store's targets are per cell
+                cell_x = bin_x if kind_x in XH_BINNED else 1   # a pre-binned store's targets are per cell
                 loss_x = (XH.split_head_loss(pieces, n_, want_x, x_ok, x_consts_on(n_), dev, kind_x, bin_x, cm_x)
                           if split_now else
                           XH.head_loss(model.last_x[n_], want_x[:, lo_x // cell_x:hi_x // cell_x].to(dev),
@@ -3285,7 +3333,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 pm_x = XH.positions_at(x_ok.to(dev), p_x.shape[1])          # held-out positions only, no padding
                 acc_x = (x_pearson[n_] if x_where["genome"] is None else       # a further genome scores apart
                          x_pearson_g.setdefault((n_, x_where["genome"]), xstores[n_].scorer(x_bin.get(n_, 1))))
-                acc_x.add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x])
+                acc_x.add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x],
+                          **({"vmask": want_x.to(dev)[rows_x][..., 1]} if xstores[n_].kind == "fraction_binned" else {}))
         reg_t = None                    # the anti-collapse term of this micro-batch (JEPA_TRACE)
         if target is not None and model.training and model.last_jepa is not None:
             trk_out = None              # --jepa-track-dims: {head: [B, bins, channels]} of the clean window
@@ -4049,6 +4098,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                        "center": ntv3_center, "extra": [e_x["name"] for e_x in ntv3["extra"]],
                                        "mlm_weight": mlm_weight}} if ntv3 else {}),
                           "run_record": record,
+                          **({"contact_names": list(cstores.names)} if cstores is not None else {}),
                           **({"xstage": {"plan": xstage.plan.to_dict(), "state": xstage.state}}
                              if xstage is not None else {}),
                           **({"jepa_target": target.state_dict()} if target is not None and jepa_ema > 0 else {}),
