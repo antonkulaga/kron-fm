@@ -781,3 +781,17 @@ Anton 644400773).
   "best recipe" gain is not established (re-run with 500-step checkpoints waits for cards); Anton asked whether tier
   ranges are optimal (enhancer distances: median 31 kb, half within 9-83 kb): nobody tested other ranges. An arm with
   a medium tier centred there (e.g. 10-100 kb) needs no new code (`slow_tiers`).
+
+## 30 Nov, 03:20 CET: uploader in the repository, round trip checked, remaining uploads running
+
+- `scripts/kron_dna/hf_tracks.py` (`push`, `pull`, `verify`; test `tests/test_kron_dna_hf_tracks.py`), pushed.
+  Round trip on `hg38/starr-wg-v1-bin128` (job 6674863): both tables and the record byte-identical to disk, and the
+  pulled folder opens with `xheads.open_store`.
+- Job 6674864 (`hf/code/more.sh`): benchmark-rest into the parts layout (the two whole files of the first trial
+  removed after `parts.json` is there); `antonkulaga/kron-fm-tracks-chm13v2` (private: chip-t2t-v1,
+  rna-proseq-t2t-v1); `antonkulaga/kron-fm-tracks-mm10` (**public**, on Anton's word 644400773 as the writer and I
+  read it: methyl-wgbs-v1, tf-v1, histone-rest-v1, dnase-v2, histone-core-v1, cage-fantom5-v1, rna-v2) with the
+  description `hf/cards/mm10.md` as README (CC BY 4.0, credits ENCODE and FANTOM5); then `verify` on all three.
+- Still owed: descriptions for the hg38 and chm13v2 repositories; contact maps (55 GB; another layout: contacts.f16,
+  expected.f32, chroms.parquet, hic.json, anchors: plain folder upload, own repository); copy the cards into the repo
+  (`docs/`) so they are versioned.
