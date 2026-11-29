@@ -680,3 +680,4 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   bedGraphToBigWig; lock file kept in `scratch/kron-dna-build/reads-env/`; versions researched 24 Nov in
   `reads-env/research-2026-11-24.md`), a bowtie2 and a STAR index of chm13v2 (from `genome/chm13v2` or the NCBI
   FASTA), then the K562 CAGE pilot.
+- 29 Nov, 11:50: `dnase-biosamples-v2-bin128` checked (v1 23 tracks > 10 % lost, 97 > 1 %; v2 none), told the trainer; `dnase-biosamples-v1-bin32` not rebuilt (asked whether needed).
