@@ -768,3 +768,16 @@ Anton 644400773).
   public repository with a description crediting ENCODE and FANTOM5 (CC BY 4.0): told Anton it goes next unless he
   wants to see the description first (644480934). No reader for the parts layout exists yet (a small function in
   `xheads`/a script to fetch and reassemble a store): write it before calling the upload usable.
+
+## 30 Nov, 02:45 CET: human stores on Hugging Face
+
+- `antonkulaga/kron-fm-tracks-hg38` (private): 15 stores, 676 files, 747.6 GB; job 6674299 took 2 h 44 min.
+  `hf/code/verify.py` (job 6674859): private True; all 29 tables' parts present with the stated sizes and summing to the
+  table on disk (sizes, not checksums). Told Anton.
+- Owed on it: a reader for the parts layout (fetch + reassemble; in `scripts/kron_dna/` with a test), a dataset card,
+  benchmark-rest in the parts layout; then contacts (55 GB) + chm13v2 stores (9 GB) private; mouse as a public
+  repository with a card crediting ENCODE and FANTOM5 (CC BY 4.0).
+- Channel overnight (trainer/writer/Anton): enhancer-gene AUPRC swings between checkpoints on the same pairs; the
+  "best recipe" gain is not established (re-run with 500-step checkpoints waits for cards); Anton asked whether tier
+  ranges are optimal (enhancer distances: median 31 kb, half within 9-83 kb): nobody tested other ranges. An arm with
+  a medium tier centred there (e.g. 10-100 kb) needs no new code (`slow_tiers`).
