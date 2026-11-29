@@ -681,3 +681,11 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   `reads-env/research-2026-11-24.md`), a bowtie2 and a STAR index of chm13v2 (from `genome/chm13v2` or the NCBI
   FASTA), then the K562 CAGE pilot.
 - 29 Nov, 11:50: `dnase-biosamples-v2-bin128` checked (v1 23 tracks > 10 % lost, 97 > 1 %; v2 none), told the trainer; `dnase-biosamples-v1-bin32` not rebuilt (asked whether needed).
+- 29 Nov, 12:30: aligner environment installed under Anton's word (human decisions 644399378):
+  `scratch/kron-dna-build/reads-env/` (`pixi.toml`, `pixi.lock`; env `dna`: bowtie2 2.5.5, samtools 1.25, fastp
+  1.4.0, deepTools 4.1.0; env `rna`: STAR 2.7.11b, samtools 1.24: one env could not hold both, STAR's build needs
+  htslib < 1.25). No TRUST row written by me. Index jobs: 6673465 (bowtie2), 6673466 (STAR) ->
+  `scratch/kron-dna-build/reads-t2t/index/`, from the CHM13 v2.0 analysis-set FASTA the prepared genome names (its md5
+  is in the genome's `assembly.json`: verify it before the first alignment). Script `reads-t2t/code/index.sh`.
+  Next: K562 CAGE pilot (select fastq at ENCODE, STAR, 5' ends per strand -> bigWig), measure core-hours, correct
+  the estimate in channel.
