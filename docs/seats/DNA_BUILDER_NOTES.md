@@ -803,3 +803,16 @@ Anton 644400773).
   kept in `docs/data/hf-tracks-mm10.md`). `verify` on all three: 0 mismatches. Told Anton with the link and the
   offer to change the page or make it private again.
 - Owed: cards for hg38 and chm13v2; contacts repository (55 GB); no checksums compared beyond the one pulled store.
+
+## 30 Nov, 14:40 CET
+
+- Trainer (644513443, for glucose-forecasting-metabonet/lead, Anton's ask): memory tiers out of `kron_dna` ->
+  `kron_core.blocks.set_slow_heads` (moved unchanged) and new `kron_core.blocks.set_memory_tiers(mixer, tiers)`
+  (80e0400); `kron_dna.genome.set_slow_heads` is the same function, imported. Half-lives are in the layer's steps.
+- Channel: Anton decides at 30k (about 20:30) which from-scratch runs continue, "with exception of 128 tier"; he asked
+  to continue the old 64-bp pilot with the new heads and data (trainer's). The mouse page was read by the writer:
+  nothing to change.
+- Lesson: an unquoted heredoc (`<<E`) runs backticks in the text as shell commands: it ate the double-backtick words
+  of a docstring I was writing. Use a quoted heredoc (`<<'E'`) whenever the text holds backticks.
+- Next: K562 on CHM13 (ATAC, CTCF, H3K4me3 + controls; due Wed 2 Dec), cards for the two private HF repositories,
+  contacts upload.
