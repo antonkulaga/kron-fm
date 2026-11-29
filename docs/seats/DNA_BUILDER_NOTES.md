@@ -716,3 +716,14 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   in deepTools 4.1 (check a few reads against the bigWig); ENCODE's own DNase signal is a smoothed density, ours a
   cut count per million.
 - 29 Nov, 18:10: `mm10/dnase-v2-bin128` checked (v1 85 tracks > 10 % lost, 248 > 1 %; v2 none), told the trainer. K562 DNase on CHM13 (6673840) running. Unchecked stores: chip-histone-rest (hg38), cage-fantom5 (both), mm10 histone-core/rest and tf, the two bin32 stores.
+
+## 29 Nov, 19:00 CET: DNase on CHM13 measured
+
+- K562 DNase ENCSR828ZUY (job 6673840): 65.9 M pairs; concordant once 43.4 %, more than once 23.1 %, none 33.5 %;
+  36.5 M duplicate reads of 87.6 M properly paired (42 %); aligned + marked in 2,369 s, all in 2,470 s on 16 cores
+  (11 core-h). Outputs `reads-t2t/bigwig/ENCSR828ZUY{u,m}.bigWig`, BAM in `reads-t2t/aligned/ENCSR828ZUY/`.
+  Estimate per cell line ~90 core-h (ATAC ~6x DNase by reads): the 100 / 300 figure stands (644... posted).
+- Not accepted yet: 33.5 % unplaced (no adapter trimming, `--no-mixed --no-discordant`): rerun with fastp first;
+  where the 23 % multi-placed pairs fall; `--Offset 1` semantics unverified. Then ATAC, CTCF, H3K4me3 (+ controls) for
+  K562; a `chip.sh` (bowtie2, bamCompare ratio or bamCoverage both); bin all with `--exact` on `chm13v2`; the mask of
+  cells where unique and multi differ > 2x (trainer's request).
