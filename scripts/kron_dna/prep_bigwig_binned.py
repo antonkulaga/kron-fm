@@ -59,14 +59,18 @@ def one(fid: str) -> dict:
     rows, total, src, out, b = _G["rows"], _G["total"], _G["src"], _G["out"], _G["bin"]
     side = out / "cells" / f"{fid}.json"
     key = track_key(src / f"{fid}.bigWig", b, _G["percentile"], _G["split_id"], _G["exact"])
+    key["constants"] = list(_G["constants"][fid]) if fid in _G["constants"] else None
     if side.exists():
         old = json.loads(side.read_text())
         if old.get("built_from") == key:
             return old
     bw = Signed(pyBigWig.open(str(src / f"{fid}.bigWig")))      # minus-strand files may be negative
     split = _G["split"]
-    sc = scale_of(bw, rows, _G["percentile"], split)        # the shared calibration (kron_dna.prep.bigwig)
-    nz = nonzero_mean(bw, rows, sc, split)
+    if fid in _G["constants"]:                              # another store's, so a head trained on it continues
+        sc, nz = _G["constants"][fid]
+    else:
+        sc = scale_of(bw, rows, _G["percentile"], split)    # the shared calibration (kron_dna.prep.bigwig)
+        nz = nonzero_mean(bw, rows, sc, split)
     rna = _G["rna"][fid]
     cells = -(-total // b)
     s_t = np.zeros(cells, dtype=np.float64)
@@ -115,12 +119,19 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
          provenance: Path = typer.Option(None), check_cells: int = 2000,
          split: Path = typer.Option(None, help="uint8 per base of the layout, 1 = training (the non-zero mean is "
                                                 "sampled there); default: the genome's ntv3/split.u8"),
-         exact: bool = typer.Option(False, help="bin the signal as read, not its byte encoding")) -> None:
+         exact: bool = typer.Option(False, help="bin the signal as read, not its byte encoding"),
+         constants: Path = typer.Option(None, help="a store (its dense.json or binned.json) whose scale and non-zero "
+                                                    "mean each track listed there takes, by file: a rebuild that a "
+                                                    "head trained on that store can go on with")) -> None:
     import pyBigWig
 
     from kron_dna.prep.bigwig import Signed
 
     exact = exact is True                      # a caller that passes none gets the byte encoding, as before
+    fixed = {}
+    if isinstance(constants, Path):
+        j = json.loads(next(p for p in (constants / "binned.json", constants / "dense.json") if p.exists()).read_text())
+        fixed = {t["file"]: (float(sc_), float(nz_)) for t, sc_, nz_ in zip(j["tracks"], j["scales"], j["nonzero_mean"])}
     genome = interim_dir("genome", name)
     if genome.resolve() in [out.resolve(), *out.resolve().parents]:
         raise typer.BadParameter("OUT_DIR lies inside the prepared genome; choose a new path")
@@ -135,6 +146,7 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
     (out / "cells").mkdir(parents=True, exist_ok=True)
     split_path = (split or genome / "ntv3" / "split.u8").resolve()
     g = dict(rows=rows, total=total, src=bigwigs, out=out, bin=bin, percentile=scale_percentile, exact=exact,
+             constants=fixed,
              split_id=f"{split_path.name}:{split_path.stat().st_size}:{split_path.stat().st_mtime_ns}",
              split=np.memmap(split_path, dtype=np.uint8, mode="r"),
              rna={r["file"]: "RNA-seq" in r["assay"] for r in sel})
@@ -193,6 +205,8 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
                           "uint8 = log1p(signal)/log1p_scale*255, clipped") + "; cells: float16 means of the training "
                          "target and of log1p over 128 bases", exact=exact,
                 nonzero_mean_method="400 sampled 100 kb windows of the training split, before the full pass",
+                constants_from=str(constants.name) if isinstance(constants, Path) else None,
+                constants_taken=sum(f in fixed for f in files),
                 grid=f"cell k = global bases [k*{bin}, (k+1)*{bin}) of the genome's layout",
                 strand="stranded pairs by channel id (_P plus, _M minus)" if stranded else "unstranded",
                 tracks=[dict(channel=k, id=ids[k], **{c: r.get(c) for c in ("experiment", "file", "assay", "biosample",

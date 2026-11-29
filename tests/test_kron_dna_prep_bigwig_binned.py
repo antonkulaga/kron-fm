@@ -172,3 +172,12 @@ def test_weak_signal_survives_exact_binning_and_a_changed_source_is_built_again(
     os.utime(bwd / "W.bigWig", ns=(1, 1))        # whatever the clock's grain, the file's time differs
     run(tmp_path / "exact", True)
     assert not np.array_equal(read(tmp_path / "exact"), before)
+    # constants taken from another store: the same scale and non-zero mean, whatever this file would give
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "binned.json").write_text(json.dumps(dict(tracks=[dict(file="W")], scales=[2.5], nonzero_mean=[0.004])))
+    BB.main(sel, bwd, tmp_path / "fixed", name="hgt", bin=16, workers=1, scale_percentile=99.99, convert_only=False,
+            provenance=None, check_cells=200, split=None, exact=True, constants=other)
+    got = json.loads((tmp_path / "fixed" / "binned.json").read_text())
+    assert got["scales"] == [2.5] and got["nonzero_mean"] == [0.004] and got["constants_taken"] == 1
+    assert np.allclose(read(tmp_path / "fixed"), read(tmp_path / "exact"), atol=1e-6)      # log1p cells do not depend on them
