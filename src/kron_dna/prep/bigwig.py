@@ -35,6 +35,18 @@ class Signed:
         self.bw.close()
 
 
+class Pow2(Signed):
+    """A bigWig of log2 ratios (ChIP over control as the T2T consortium's enrichment tracks give it, about -4 to 10)
+    read as the ratio itself, ``2 ** value``: non-negative, 1 where ChIP equals control, as ENCODE's fold change over
+    control. A missing value stays missing."""
+
+    def __init__(self, bw) -> None:
+        self.bw, self.sign = bw, 1.0
+
+    def values(self, *a, **k):
+        return np.exp2(self.bw.values(*a, **k))
+
+
 def sample_windows(rows, rng, n, width=100_000, have=None, split=None, tries=200_000):
     """``n`` windows of ``width`` bases at random on contigs the bigWig lists; with ``split``, only windows whose bases
     are at least 90 % training split (code 1), so held-out chromosomes never calibrate an encoding."""

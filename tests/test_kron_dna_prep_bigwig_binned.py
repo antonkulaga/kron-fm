@@ -181,3 +181,14 @@ def test_weak_signal_survives_exact_binning_and_a_changed_source_is_built_again(
     got = json.loads((tmp_path / "fixed" / "binned.json").read_text())
     assert got["scales"] == [2.5] and got["nonzero_mean"] == [0.004] and got["constants_taken"] == 1
     assert np.allclose(read(tmp_path / "fixed"), read(tmp_path / "exact"), atol=1e-6)      # log1p cells do not depend on them
+
+
+def test_a_log2_ratio_file_is_read_as_the_ratio():
+    from kron_dna.prep.bigwig import Pow2
+
+    class Fake:
+        def values(self, *a, **k):
+            return np.array([-1.0, 0.0, 3.0, np.nan])
+
+    got = Pow2(Fake()).values("chr1", 0, 4)
+    assert got[:3].tolist() == [0.5, 1.0, 8.0] and np.isnan(got[3]) and Pow2(Fake()).sign == 1.0
