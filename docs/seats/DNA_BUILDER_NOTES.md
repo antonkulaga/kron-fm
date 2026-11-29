@@ -656,3 +656,13 @@ the two bin32 stores, FANTOM CAGE (both species), mouse dnase/histone/tf; mouse 
   default pos/neg as `CHM13_PROseq_P/_M`, RNA-seq default; `select-rna.tsv`). The "default" mappability variant was
   taken without reading what k100 / 21mer mean: say so. Then: `check_stranded_store.py source --name chm13v2`, and a
   look at signal in regions hg38 lacks (centromeres), hand over. The trainer moved its switch to the 15k restart.
+
+## 29 Nov, 10:45 CET: T2T stores handed over
+
+- `tracks/chm13v2/chip-t2t-v1-bin128` (44) and `rna-proseq-t2t-v1-bin128` (3) built (6673312-3), source-checked on chr1
+  (`t2t-chm13-v1/source-check-{chip,rna}.json`: Pearson >= 0.9999, nothing lost), handed over (644451036).
+- Open: in chr1 122-142 Mb every mark is below control (H3K9me3 0.54, active marks 0.20-0.25): unexplained, said so;
+  chrY unobserved for the three CHM13 tracks, stored as zero (needs the point-6 mask); the three other mappability
+  variants unread; realignment scoping post owed today 20:00 (aligner env not built yet).
+- Mouse RNA v2 built (6672907), v1/v2 checks running (waiter bvgawfjfj); DNase v2 built (6673205), check 6673399;
+  dnase-rest v2 building (6673206).
