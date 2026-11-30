@@ -913,3 +913,12 @@ Anton 644400773).
   rule; `verify` finds 0 mismatches; the data card is there too. The first push failed on a small table part the hub
   took for text; `hf_tracks.py push` now writes a large-file rule for `*.f16` and `*.u8` first (test added).
   GM12878 and HepG2 stores go up the same way after their split.
+
+## 30 Nov 10:40 (cluster clock)
+
+- Done: GM12878 (6677793, 3 h 24 min) and HepG2 (6677794, 7 h 21 min) on CHM13; split per head (6679558, 6679559);
+  handed over in 644677594. DNase places 58 % and 39 % of pairs untrimmed (K562 66 %; trimming was tested on K562
+  and did not help). Scratch copies of `cell.sh`, `dnase.sh`, `chip.sh`, `split_store.sh` now equal the repo's.
+- Running: upload of the ten stores (background task) with `verify` at its end: confirm in the channel.
+- Running: 6678045 (v3 stores). Then: constants against v2, tell the trainer, review item 14.
+- Main is merged into the branch (f187941).
