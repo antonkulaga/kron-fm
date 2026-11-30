@@ -49,6 +49,20 @@ def search(assembly: str) -> list[dict]:
     return json.loads(out)["@graph"]
 
 
+def choose(fs: list[dict], want: list[str]) -> tuple[tuple, dict] | None:
+    """Of one experiment's files, the replicate set with every wanted output type that spans the most replicates
+    (ties to the lowest accession) and its file per output type. Where the experiment holds several files of one
+    replicate set and output type (it was processed more than once), the lowest accession is taken, whatever order
+    the files come in: the answer does not follow the order of ENCODE's listing."""
+    reps = defaultdict(dict)                 # replicate set -> {output_type: file}
+    for f in sorted(fs, key=lambda f: f["accession"]):
+        reps[tuple(sorted(f.get("biological_replicates") or []))].setdefault(f["output_type"], f)
+    whole = [(r, d) for r, d in reps.items() if len(d) == len(want)]
+    if not whole:
+        return None
+    return sorted(whole, key=lambda x: (-len(x[0]), min(f["accession"] for f in x[1].values())))[0]
+
+
 def main(out: Path, assembly: str = typer.Option(...),
          assays: str = typer.Option("", help="'+'-joined assays to keep (default: all of WANT), e.g. PRO-cap+CAGE")) -> None:
     files = search(assembly)
@@ -63,13 +77,10 @@ def main(out: Path, assembly: str = typer.Option(...),
             by_exp[(a, f["dataset"])].append(f)
     rows = []
     for (assay, exp), fs in sorted(by_exp.items()):
-        reps = defaultdict(dict)                 # replicate set -> {output_type: file}
-        for f in fs:
-            reps[tuple(sorted(f.get("biological_replicates") or []))][f["output_type"]] = f
-        whole = [(r, d) for r, d in reps.items() if len(d) == len(WANT[assay])]
-        if not whole:
+        got = choose(fs, WANT[assay])
+        if got is None:
             continue
-        r, d = sorted(whole, key=lambda x: (-len(x[0]), min(f["accession"] for f in x[1].values())))[0]
+        r, d = got
         for ot in WANT[assay]:
             f = d[ot]
             rows.append(dict(experiment=exp.strip("/").split("/")[-1], file=f["accession"], assay=assay,
