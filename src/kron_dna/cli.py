@@ -2402,8 +2402,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                      st_.window(at, take, wrow, flip_row)) if read_ else st_.empty(wrow))
                     xh_m[n_].append(x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
                                     else np.zeros(len(st_.ids), dtype=bool))
-                    if n_ in xh_k:
-                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row))
+                    if n_ in xh_k:                   # a row that reads no store (a mito slice row) has no 'at'
+                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row) if read_
+                                        else np.ones((wrow // st_.bin, len(st_.ids)), dtype=bool))
                 nt_t.append(nt)
                 nt_s.append(sp_)
                 nt_c.append(cm_)
@@ -2430,8 +2431,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                      st_.window(at, take, wrow, flip_row)) if read_ else st_.empty(wrow))
                     xh_m[n_].append(x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
                                     else np.zeros(len(st_.ids), dtype=bool))
-                    if n_ in xh_k:
-                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row))
+                    if n_ in xh_k:                   # a row that reads no store (a mito slice row) has no 'at'
+                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row) if read_
+                                        else np.ones((wrow // st_.bin, len(st_.ids)), dtype=bool))
                 nt_t.append(np.zeros((wrow, 0), dtype=np.uint8))
                 nt_s.append(sp_)
                 nt_c.append(np.zeros(0, dtype=bool))
