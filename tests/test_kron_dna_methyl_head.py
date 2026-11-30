@@ -53,3 +53,25 @@ def test_the_fraction_loss_counts_known_supervised_cells_and_is_least_at_the_fra
     sc = st.scorer()
     sc.add(pred, y, vmask=want[..., 1])
     assert (sc.value() > 0.999).all() and sc.n.tolist() == known.reshape(-1, 2).sum(0).tolist()
+
+
+def test_a_read_weighted_score_counts_a_cell_by_its_reads(tmp_path):
+    frac = write(tmp_path / "m")
+    reads = np.random.default_rng(1).integers(5, 500, frac.shape).astype(np.float16)
+    reads.tofile(tmp_path / "m" / "reads.f16")
+    st = X.open_store(tmp_path / "m")
+    r = st.reads(0, 32 * 128, 32 * 128)
+    known = np.isfinite(frac)
+    assert r.shape == (32, 2) and np.array_equal(r[known], reads[known]) and not r[~known].any()
+    assert np.array_equal(st.reads(0, 32 * 128, 32 * 128, flip=True), r[::-1])
+    w = torch.as_tensor(st.window(0, 32 * 128, 32 * 128))[None]
+    pred = torch.rand(1, 32, 2, generator=torch.Generator().manual_seed(2))
+    sc = st.scorer()
+    sc.add(pred, w[..., 0].float(), vmask=w[..., 1], weight=torch.as_tensor(r)[None])
+    for k in range(2):                                   # the weighted Pearson, by hand
+        m, wt = known[:, k], reads[:, k].astype(np.float64)[known[:, k]]
+        x, y = pred[0, :, k].numpy().astype(np.float64)[m], np.asarray(frac[:, k], dtype=np.float64)[m]
+        mx, my = np.average(x, weights=wt), np.average(y, weights=wt)
+        want = np.average((x - mx) * (y - my), weights=wt) / np.sqrt(
+            np.average((x - mx) ** 2, weights=wt) * np.average((y - my) ** 2, weights=wt))
+        assert abs(sc.value()[k] - want) < 1e-6

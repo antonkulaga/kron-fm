@@ -455,6 +455,25 @@ class MethylStore:
             out[:n] = out[:n][::-1]
         return out
 
+    def reads(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        """``[width / bin, T]`` float32: the CpG reads behind each cell of :meth:`window` (0 where the fraction is
+        unknown), the weight of a read-weighted score (``Pearson.add(weight=)``): the plain score counts a cell
+        of 5 reads like one of 500."""
+        out = np.zeros((width // self.bin, len(self.ids)), dtype=np.float32)
+        n = take // self.bin
+        if not n:
+            return out
+        if at % self.bin:
+            raise ValueError(f"a window at base {at} is off the store's {self.bin}-base grid")
+        if getattr(self, "_reads", None) is None:
+            self._reads = np.memmap(self.path / "reads.f16", dtype=np.float16, mode="r", shape=self.fraction.shape)
+        c = at // self.bin
+        r = read_rows(self._reads, c, c + n).astype(np.float32)
+        out[:n] = np.where(np.isfinite(read_rows(self.fraction, c, c + n)), np.nan_to_num(r), 0.0)
+        if flip:
+            out[:n] = out[:n][::-1]
+        return out
+
     def differences(self, saved: dict) -> list[str]:
         return [f"{k}: checkpoint {saved.get(k)!r}, now {self.identity.get(k)!r}"
                 for k in ("ids", "encoding", "bin", "genome", "total_bases") if saved.get(k) != self.identity.get(k)]
@@ -847,10 +866,13 @@ class Pearson:
         self.s = [torch.zeros(n, dtype=torch.float64) for _ in range(5)]
 
     def add(self, pred_log1p: torch.Tensor, want_log1p: torch.Tensor, cmask: torch.Tensor | None = None,
-            pmask: torch.Tensor | None = None, vmask: torch.Tensor | None = None) -> None:
+            pmask: torch.Tensor | None = None, vmask: torch.Tensor | None = None,
+            weight: torch.Tensor | None = None) -> None:
         """``[B, L, T]`` each; whole bins only. ``cmask`` [B, T]: the channels each row counts for (None: all).
         ``pmask`` [B, L]: the positions that count (None: all); a bin counts only when all its positions do, so
-        padding and positions outside the held-out contigs never enter the score."""
+        padding and positions outside the held-out contigs never enter the score. ``weight`` [B, L, T], not
+        negative: how much each value counts (a methylation cell's reads, ``MethylStore.reads``), its mean over
+        the bin; the result is then the weighted Pearson."""
         b, length, t = pred_log1p.shape
         keep = length - length % self.bin
         if not keep:
@@ -862,6 +884,8 @@ class Pearson:
             w = w * pm.unsqueeze(-1).double()
         if vmask is not None:                    # [B, L, T]: the values that count (a known methylation cell)
             w = w * vmask[:, :keep].bool().cpu().reshape(b, -1, self.bin, t).all(2).double()
+        if weight is not None:
+            w = w * weight[:, :keep].double().cpu().reshape(b, -1, self.bin, t).mean(2).clamp_min(0)
         w = w.reshape(-1, t)
         x = pred_log1p[:, :keep].double().reshape(b, -1, self.bin, t).mean(2).reshape(-1, t).cpu()
         y = want_log1p[:, :keep].double().reshape(b, -1, self.bin, t).mean(2).reshape(-1, t).cpu()
