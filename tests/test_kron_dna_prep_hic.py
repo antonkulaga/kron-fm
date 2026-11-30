@@ -140,3 +140,9 @@ def test_without_a_vector_the_raw_counts_are_kept_and_only_empty_cells_masked(tm
     band = np.zeros((4, 3))
     band[1, 0], band[2, 1] = 2, 5                                     # cell 1 with itself, cells 2 and 3 together
     assert np.array_equal(np.isnan(ph.covered(band)), [True, False, False, False])
+
+
+def test_held_out_chromosomes_stay_out_of_the_expected_curve():
+    assert ph.in_curve("chr1", set()) and ph.in_curve("chr8", set())
+    assert not ph.in_curve("chr8", {"chr8", "chr9"}) and ph.in_curve("chr10", {"chr8", "chr9"})
+    assert not ph.in_curve("chrX", set())                              # never a sex chromosome

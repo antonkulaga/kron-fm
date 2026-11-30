@@ -247,14 +247,23 @@ def covered(counts: np.ndarray) -> np.ndarray:
     return np.where(seen > 0, 1.0, np.nan)
 
 
+def in_curve(name: str, without: set[str]) -> bool:
+    """Whether a chromosome's pairs go into the expected curve: an autosome that is not held out. With the test
+    chromosomes left out, the curve every map is divided by holds nothing measured on them."""
+    return name.removeprefix("chr").isdigit() and name not in without
+
+
 def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, norm: str = "SCALE",
          chroms: str = typer.Option("", help="comma separated; default chr1..chr22, chrX"),
+         expected_without: str = typer.Option("", help="comma separated chromosomes kept out of the expected curve "
+                                                        "(the held-out ones, e.g. chr8,chr9); default: none"),
          check: bool = typer.Option(False, help="read every block and compare with the file's own sums and curve")) -> None:
     hic = Hic(hic_path)
     if bin not in hic.resolutions:
         raise typer.BadParameter(f"the file holds the resolutions {hic.resolutions}")
     names = [c for c in chroms.split(",") if c] or [f"chr{k}" for k in range(1, 23)] + ["chrX"]
     diags = reach // bin + 1
+    without = {c for c in (expected_without if isinstance(expected_without, str) else "").split(",") if c}
     maps, rows, sums = {}, [], {}
     num, den = np.zeros(diags), np.zeros(diags)
     for name in names:
@@ -269,7 +278,7 @@ def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, nor
         counts, sums[name] = band(hic, i, bin, diags, vector if check else None)
         m = normalise(counts, vector)
         maps[name] = m
-        if name.removeprefix("chr").isdigit():                         # the curve comes from the autosomes
+        if in_curve(name, without):                                    # the curve comes from the autosomes
             num += np.nansum(m, 0)
             den += (~np.isnan(m)).sum(0)
         typer.echo(f"{name}: {m.shape[0]:,} cells, {int(np.isnan(m[:, 0]).sum()):,} masked, counts near the diagonal "
@@ -293,7 +302,8 @@ def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, nor
                 bin=bin, reach=reach, diagonals=diags, norm=norm, cells=offset, chroms=names,
                 values="observed / expected of normalised counts, float16; NaN = masked cell or past the end; row i, "
                        "column d = the pair (i, i + d)",
-                expected="mean normalised contact per distance over unmasked pairs of the autosomes read")
+                expected="mean normalised contact per distance over unmasked pairs of the autosomes read"
+                         + (f", without {sorted(without)}" if without else ""))
     if check:
         info["sum_read_over_file"] = {k: round(v["sum"] / v["file"], 6) for k, v in sums.items() if v["file"]}
         info["row_sum_spread"] = {k: float(f"{v['spread']:.3g}") for k, v in sums.items()}
