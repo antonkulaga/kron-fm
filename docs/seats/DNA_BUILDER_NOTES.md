@@ -922,3 +922,4 @@ Anton 644400773).
 - Running: upload of the ten stores (background task) with `verify` at its end: confirm in the channel.
 - Running: 6678045 (v3 stores). Then: constants against v2, tell the trainer, review item 14.
 - Main is merged into the branch (f187941).
+- 10:50: upload of the ten stores done, `verify` 0 mismatches, confirmed in the channel.
