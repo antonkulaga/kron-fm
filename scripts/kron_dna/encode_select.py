@@ -4,8 +4,8 @@
 
 Per assay, one output type (the human selections' choice): ChIP-seq and ATAC-seq ``fold change over control``,
 DNase-seq ``read-depth normalized signal``, RNA-seq (total and polyA plus) the two strands of ``signal of unique
-reads``. Per experiment, the file (for RNA-seq, the plus and minus pair) over the most biological replicates (the
-pooled one when there is one), ties to the lowest accession. Released files only; single-cell, single-nucleus and
+reads``. Per experiment, the file (for RNA-seq, the plus and minus pair, both of one processing run) over the most
+biological replicates (the pooled one when there is one), then ENCODE's preferred run, then the newest. Released files only; single-cell, single-nucleus and
 microRNA assays are not taken. PRO-cap, eCLIP, CAGE and RAMPAGE are stranded pairs like RNA-seq. ``--assays``
 keeps only the named ones. Columns as the human selections: i, experiment, file, assay, biosample, target,
 output_type, size, bio_reps, url, channel (the store's id: ``<experiment>_P`` / ``_M`` for a stranded pair).
@@ -38,7 +38,8 @@ WANT = {
 }
 STRAND = {"plus strand signal of unique reads": "P", "minus strand signal of unique reads": "M"}
 FIELDS = ["accession", "dataset", "assay_term_name", "output_type", "file_size", "biological_replicates",
-          "target.label", "biosample_ontology.term_name", "href", "status"]
+          "target.label", "biosample_ontology.term_name", "href", "status", "analyses.@id", "preferred_default",
+          "date_created"]
 
 
 def search(assembly: str) -> list[dict]:
@@ -49,18 +50,31 @@ def search(assembly: str) -> list[dict]:
     return json.loads(out)["@graph"]
 
 
+def analysis_of(f: dict) -> tuple:
+    return tuple(sorted(x["@id"] if isinstance(x, dict) else x for x in (f.get("analyses") or [])))
+
+
 def choose(fs: list[dict], want: list[str]) -> tuple[tuple, dict] | None:
-    """Of one experiment's files, the replicate set with every wanted output type that spans the most replicates
-    (ties to the lowest accession) and its file per output type. Where the experiment holds several files of one
-    replicate set and output type (it was processed more than once), the lowest accession is taken, whatever order
-    the files come in: the answer does not follow the order of ENCODE's listing."""
-    reps = defaultdict(dict)                 # replicate set -> {output_type: file}
+    """Of one experiment's files, one processing run's files for one replicate set, one per wanted output type.
+    An experiment processed more than once holds several files of a replicate set and output type; the files of a
+    stranded pair must come from one run (``analyses``), or the two strands differ in pipeline version. Among the
+    complete groups (run, replicate set): the most replicates, then a run with a file ENCODE marks
+    ``preferred_default``, then the newest (``date_created``), then the lowest accession. The answer does not
+    follow the order of ENCODE's listing."""
+    groups = defaultdict(dict)               # (run, replicate set) -> {output_type: file}
     for f in sorted(fs, key=lambda f: f["accession"]):
-        reps[tuple(sorted(f.get("biological_replicates") or []))].setdefault(f["output_type"], f)
-    whole = [(r, d) for r, d in reps.items() if len(d) == len(want)]
+        key = (analysis_of(f), tuple(sorted(f.get("biological_replicates") or [])))
+        groups[key].setdefault(f["output_type"], f)
+    whole = [(k[1], d) for k, d in groups.items() if len(d) == len(want)]
     if not whole:
         return None
-    return sorted(whole, key=lambda x: (-len(x[0]), min(f["accession"] for f in x[1].values())))[0]
+
+    def rank(x):
+        d = x[1].values()
+        return (-len(x[0]), -int(any(f.get("preferred_default") for f in d)),
+                tuple(-ord(c) for c in max(f.get("date_created") or "" for f in d)), min(f["accession"] for f in d))
+
+    return sorted(whole, key=rank)[0]
 
 
 def main(out: Path, assembly: str = typer.Option(...),
