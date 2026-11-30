@@ -883,3 +883,21 @@ Anton 644400773).
 - Review point 12: measured 0.5-2.4 %, `prep_hic.py --expected-without` (926f969), reported 644615966 + correction
   (stores can be rescaled in place; not done, waits for a word from writer or trainer).
 - Open: review point 9; conditioning callers.
+
+## 30 Nov 05:00 — two Astra reviews of the T2T tracks answered
+
+- Trainer's review (report `consult-astra-t2t/report.md` in the trainer's scratch): my points done: `share.json`
+  beside a further genome's store (`"share": "none"|"key"`, `"to"`), `SpeciesStores.consts(device, genome=)`. All
+  K562 CHM13 stores carry `"share": "none"` (another kind of value than hg38's); `split_store.sh` writes it.
+  Answer 644617489.
+- Writer's review (`astra-tracks-review-2.md` in the shared scratch root): answered 644617710. Done: CAGE layouts
+  confirmed single-ended and `cell.sh` refuses paired CAGE (repo copy only: the scratch copy is being run by
+  6677793/6677794, **do not edit it until they end, then copy the repo's over**); `hf_tracks.py` carries side
+  files; prep_hic refuses a zero expected (all 244 stores checked: none has one).
+- Running: 6678363 counts non-finite values in every binned store -> `tracks/finite.json` in my scratch; post the
+  counts (promised).
+- To do after 6678045 ends (it relies on the cells cache): add the RNA flag to `track_key` in
+  `prep_bigwig_binned.py` (review item 14); `samtools sort -T` into the aligned folder (temp files land in the
+  job's working directory). Left as limits: CpG strands split at cell edges; pooled duplicate marking.
+- Writer asks (644617784): a read-weighted methylation score beside the present one, loss unchanged.
+- Conditioning callers fixed (436df3f). Review point 9: local splice usage store building (6678319).
