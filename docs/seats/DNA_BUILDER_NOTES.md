@@ -937,3 +937,13 @@ Anton 644400773).
   rest v2's; source checks equal or better than v2. Handed over in 644717809; the trainer takes them into the two
   runs starting today (644717947). Review item 14 done: `rna` in the cells cache key (`same_build`, older caches
   without the flag still hold). Next: upload of the three v3 stores to the hg38 and mm10 dataset repositories.
+
+## 30 Nov 14:20 (cluster clock)
+
+- Anton wants a new JEPA experiment (trainer 644725032). Done: track probe in the guard (1a5d5a4):
+  `genome.ridge_probe`, `jepa_probe_metrics`, `bins_to`, `jepa_guard_update(probe=, probe_frac=)`; flags
+  `--jepa-guard-probe HEAD`, `--jepa-guard-probe-frac`; `jepa.csv` columns `g_probe_*` only when the probe is on.
+  Arguments, twin (the hidden-blocks base line itself) and scoring rule sent in 644728970.
+- Open: result of the wider JEPA test files (background task bdsgtl8hc): post it. Upload job 6679964 (waiter
+  b0rdfzwbv): confirm when `verify` passes.
+- If the arm shows gain near 0: next candidates are `--jepa-skip-cut` and an EMA target (glucose points 5, 2).
