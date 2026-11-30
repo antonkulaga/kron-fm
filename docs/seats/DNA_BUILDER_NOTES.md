@@ -834,3 +834,16 @@ Anton 644400773).
   readout; Anton: no architecture dropped on one checkpoint; decision at 30k posted by the trainer.
 - 30 Nov, 23:55: ATAC still aligning at 9 h (16 cores); corrected the cost estimate in channel. My open decision points re-posted with the agreed signs in human decisions (644582980): unpublished 4DN sets, Addgene login. Event stream open again.
 - 1 Dec, 00:50: `antonkulaga/kron-fm-contacts` (private): 242 stores, 1,299 files, 58.1 GB, sizes equal to disk (job 6677228, `hf/code/contacts.py`; held out: microc-h1-definitive-endoderm, microc-wtc-11). Private total ~811 GB of 1 TB. No card yet. ATAC on CHM13 still running at 9 h 45.
+
+## 30 Nov 02:30 — K562 on CHM13 handed over (644602449)
+
+- Store `chm13v2/k562-realigned-t2t-v1-bin128`: 12 tracks (DNase, ATAC, CAGE P/M, CTCF, H3K4me3; unique and
+  `multi`), `--exact`, source check clean. `multi_mask.u8` `[cells, 6]` + `multi_mask.json` in the store, by
+  `scripts/kron_dna/multi_mask.py` (e652f22). Supersedes `cage-k562-pilot-v1-bin128`.
+- Lesson: deepTools 4 writes values rounded to two decimals. Per-million cut sites of a deep library round to 0
+  (ATAC lost about half its signal in the first build). Cut-site bigWigs are now whole counts (`--normalizeUsing
+  None`; `dnase.sh` changed). ChIP over control keeps the rounding (ratios under 0.01 become 0).
+- `--Offset 1` checked against reads: the bigWig holds exactly the reads' 5' ends, both strands. No Tn5 shift.
+- Measured: K562 ATAC 10 h 27 on 16 cores; ChIP pairs 12 and 20 min; recount + store + mask 16 min.
+- Next: GM12878 and HepG2 by Fri 4 Dec (fetch lists as `k562-list.txt`; subsample ATAC to 200 M pairs if as deep).
+  Open as before: contacts card on HF; review points 9, 11, 12; conditioning callers.
