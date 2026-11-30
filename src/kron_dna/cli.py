@@ -1271,6 +1271,17 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                       "share of the running median of the minimum"),
                  jepa_guard_cap: float = typer.Option(8.0, help="with --jepa-guard on: the largest factor on the "
                                                       "--jepa-reg weight"),
+                 jepa_guard_probe: str = typer.Option("", help="with --jepa-guard: the name of a binned --xhead head; "
+                                                      "its store's measured tracks are read on the guard's windows and "
+                                                      "a ridge readout fitted from the clean core states of visible "
+                                                      "bins is scored inside the hidden blocks on the clean states, "
+                                                      "the masked states and the predictor's (jepa.csv g_probe_*: "
+                                                      "genome.jepa_probe_metrics). With --jepa-guard on the run stops "
+                                                      "(exit 42) when the clean score is below "
+                                                      "--jepa-guard-probe-frac x its running maximum at two "
+                                                      "evaluations in a row"),
+                 jepa_guard_probe_frac: float = typer.Option(0.5, help="with --jepa-guard-probe: the stop rule's share "
+                                                             "of the running maximum"),
                  start_step: int = typer.Option(0, help="with --init: continue the schedule (curriculum, LR, paired "
                                                 "evals) from this step, so the init run's own history is the control"),
                  stop_step: int = typer.Option(0, help="stop after this step (0: the end of the curriculum)"),
@@ -1522,6 +1533,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             guard_lo, guard_hi = G.parse_block_len(jepa_block_len, unit)
         except ValueError as err:
             raise typer.BadParameter(f"--jepa-block-len: {err}") from None
+    if jepa_guard_probe and jepa_guard == "off":
+        raise typer.BadParameter("--jepa-guard-probe needs --jepa-guard monitor or on")
+    if not 0.0 < jepa_guard_probe_frac < 1.0:
+        raise typer.BadParameter("--jepa-guard-probe-frac must lie in (0, 1)")
     guard = G.jepa_guard_new()          # --jepa-guard state; with off its factor stays 1 and the loss is as before
     guard_saved = None                  # the state a resumed checkpoint carries
     jnorm_saved = None                  # --jepa-loss zcos: the running target statistics a resumed checkpoint carries
@@ -3630,6 +3645,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                       "g_jepa_hidden", "g_jepa_visible", "g_copy_hidden", "g_copy_visible", "g_top1_hidden",
                       "g_top1_chance", "g_reg_weight", "g_mult", "g_hits", "g_trigger_rank", "g_trigger_std",
                       "g_ref_max_rank", "g_ref_median_std_min", "g_action", "g_windows"]
+        if jepa_guard_probe:
+            jepa_head += ["g_probe_clean", "g_probe_online", "g_probe_pred", "g_probe_gain", "g_probe_tracks",
+                          "g_trigger_probe", "g_ref_max_probe"]
     if jepa_log and not jepa_csv.exists():
         jepa_csv.write_text(",".join(jepa_head) + "\n")
     elif jepa_log:                      # a resumed run: keep its rows, widened (or kept wider) to one header
@@ -3696,7 +3714,18 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 f"not applied with --jepa-guard {jepa_guard}")
             if jepa_guard == "monitor":
                 guard.update({k_: v_ for k_, v_ in guard_saved.items() if k_ in ("max_rank", "std_mins", "evals")})
-    guard_win = []
+    guard_win, guard_trk, probe_bin = [], [], 0
+    if jepa_guard_probe:                # the measured tracks of the guard's windows come from this head's store
+        st_p = xstores.get(jepa_guard_probe)
+        st_p = st_p.store_of(None) if hasattr(st_p, "store_of") else st_p
+        if st_p is None or getattr(st_p, "kind", "") != "tracks_binned":
+            raise typer.BadParameter(f"--jepa-guard-probe {jepa_guard_probe}: not a --xhead head with a binned track "
+                                     f"store (have {sorted(n_ for n_, s_ in xstores.items())})")
+        probe_bin = int(st_p.bin)
+        n_core, n_cell = jepa_guard_window // unit, jepa_guard_window // probe_bin
+        if jepa_guard_window % probe_bin or (n_core % n_cell and n_cell % n_core):
+            raise typer.BadParameter(f"--jepa-guard-window {jepa_guard_window:,} does not hold whole {probe_bin}-base "
+                                     f"cells of {jepa_guard_probe}'s store that line up with the {unit}-base bins")
     if jepa_guard != "off" and main:
         g_rng = np.random.default_rng(20261117)
         g_src = train_idx if jepa_guard_from == "train" else val_idx
@@ -3710,6 +3739,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 break
             r_ = g_rows[int(g_rng.integers(len(g_rows)))]
             at_ = int(r_["offset"]) + int(g_rng.integers(0, int(r_["len"]) - jepa_guard_window + 1))
+            if probe_bin:                           # on the store's grid (still inside the contig or one cell before)
+                at_ = max(at_ - at_ % probe_bin, -(-int(r_["offset"]) // probe_bin) * probe_bin)
+                if at_ + jepa_guard_window > int(r_["offset"]) + int(r_["len"]):
+                    continue
             s_ = np.asarray(bases[at_:at_ + jepa_guard_window]).astype(np.int64)
             if (s_ < 4).mean() < 0.9:               # assembly gaps: no core states worth watching
                 continue
@@ -3717,6 +3750,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             hid_ = G.block_mask(np.zeros((1, jepa_guard_window // unit), dtype=np.int64), s_[None], unit, g_share,
                                 guard_lo, guard_hi, g_rng)[0]
             guard_win.append((s_, pick_, hid_))
+            if probe_bin:                           # [cells, T] log1p signal -> the core's bins
+                trk_ = st_p.window(at_, jepa_guard_window, jepa_guard_window)[..., 1].astype(np.float32)
+                guard_trk.append(G.bins_to(torch.from_numpy(trk_), jepa_guard_window // unit))
         if not guard_win:
             raise typer.BadParameter(f"--jepa-guard: no {g_word} window with at least 90% known bases")
         say(f"jepa guard ({jepa_guard}): {len(guard_win)} fixed {g_word} windows of {jepa_guard_window:,} bases "
@@ -3748,7 +3784,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 for l_, v_ in ((cl_, c_), (tg_, t_), (on_, o_), (pr_, p_)):
                     l_.append(v_.float()[0])
         hid_all = torch.from_numpy(np.stack([h_ for _, _, h_ in guard_win])).to(dev)
-        return G.jepa_guard_metrics(torch.stack(cl_), torch.stack(tg_), torch.stack(on_), torch.stack(pr_), hid_all)
+        gm = G.jepa_guard_metrics(torch.stack(cl_), torch.stack(tg_), torch.stack(on_), torch.stack(pr_), hid_all)
+        if guard_trk:
+            gm.update(G.jepa_probe_metrics(torch.stack(cl_), torch.stack(on_), torch.stack(pr_), hid_all,
+                                           torch.stack(guard_trk).to(dev)))
+        return gm
 
     # --mito-slice: a stream of its own (per card, and per start step so a resumed run does not replay its first
     # slices), the further genomes' cumulative shares for the main draw without mito, and its own row tally
@@ -3974,7 +4014,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 gm_ = guard_measure()
                 t_guard = time.time() - t_guard
                 gi_ = G.jepa_guard_update(guard, gm_["entropy_rank"], gm_["std_min"], act=jepa_guard == "on",
-                                          rank_frac=jepa_guard_rank, std_frac=jepa_guard_std, cap=jepa_guard_cap)
+                                          rank_frac=jepa_guard_rank, std_frac=jepa_guard_std, cap=jepa_guard_cap,
+                                          probe=gm_.get("probe_clean"), probe_frac=jepa_guard_probe_frac)
                 reg_now = jepa_reg_weight * guard["mult"] if jepa_reg != "none" else 0.0
                 fmt_ = lambda v_: "" if v_ is None else (f"{v_:.6g}" if isinstance(v_, float) else str(v_))  # noqa: E731
                 if jepa_log:
@@ -3986,23 +4027,38 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 "g_reg_weight": fmt_(float(reg_now)), "g_mult": fmt_(float(guard["mult"])),
                                 "g_hits": str(gi_["hits"]), "g_trigger_rank": str(int(gi_["trigger_rank"])),
                                 "g_trigger_std": str(int(gi_["trigger_std"])), "g_ref_max_rank": fmt_(gi_["ref_max_rank"]),
-                                "g_ref_median_std_min": fmt_(gi_["ref_median_std_min"]), "g_action": gi_["action"]})
+                                "g_ref_median_std_min": fmt_(gi_["ref_median_std_min"]), "g_action": gi_["action"],
+                                **({**{f"g_{k_}": fmt_(gm_[k_]) for k_ in ("probe_clean", "probe_online", "probe_pred",
+                                                                           "probe_gain", "probe_tracks")},
+                                    "g_trigger_probe": str(int(gi_["trigger_probe"])),
+                                    "g_ref_max_probe": fmt_(gi_["ref_max_probe"])} if jepa_guard_probe else {})})
                 guard_note = (f"jepa guard step {step}: entropy rank {gm_['entropy_rank']:.2f}, participation ratio "
                               f"{gm_['participation_ratio']:.2f}, dim std min {gm_['std_min']:.4f} / mean "
                               f"{gm_['std_mean']:.4f}; JEPA hidden {gm_['jepa_hidden']:.4f}, visible "
                               f"{gm_['jepa_visible']:.4f}, copy hidden {gm_['copy_hidden']:.4f}; top-1 hidden "
                               f"{gm_['top1_hidden']:.4f} (chance {gm_['top1_chance']:.4f}); --jepa-reg weight "
                               f"{reg_now:g} (x{guard['mult']:g}); {gi_['action']}; {t_guard:.1f} s")
+                if jepa_guard_probe:
+                    guard_note += (f"\njepa guard step {step}: track probe ({jepa_guard_probe}, {gm_['probe_tracks']} "
+                                   f"tracks, Pearson inside hidden blocks, higher is better): clean "
+                                   f"{gm_['probe_clean']:.4f}, masked {gm_['probe_online']:.4f}, predictor "
+                                   f"{gm_['probe_pred']:.4f}; share of the loss the predictor gives back "
+                                   f"{gm_['probe_gain']:.3f}")
                 if gi_["action"] != "ok":
                     why_ = " and ".join(w_ for w_, t_ in (
                         (f"entropy rank {gm_['entropy_rank']:.2f} < {jepa_guard_rank:g} x running max "
                          f"{gi_['ref_max_rank']}", gi_["trigger_rank"]),
                         (f"min dim std {gm_['std_min']:.4g} < {jepa_guard_std:g} x running median "
-                         f"{gi_['ref_median_std_min']}", gi_["trigger_std"])) if t_)
+                         f"{gi_['ref_median_std_min']}", gi_["trigger_std"]),
+                        (f"track probe on clean states {gm_.get('probe_clean', float('nan')):.4g} < "
+                         f"{jepa_guard_probe_frac:g} x running max {gi_['ref_max_probe']}", gi_["trigger_probe"])) if t_)
                     what_ = {"triggered": "first triggered evaluation, no action yet",
                              "raise": f"--jepa-reg weight raised to x{guard['mult']:g} ({reg_now:g})",
                              "would-raise": "would raise the --jepa-reg weight (monitor only)",
-                             "stop": f"still triggered at the cap x{jepa_guard_cap:g}: saving and stopping"}[gi_["action"]]
+                             "would-stop": "the states no longer carry the tracks: would stop (monitor only)",
+                             "stop": ("the states no longer carry the tracks: saving and stopping"
+                                      if guard.get("probe_hits", 0) >= 2 else
+                                      f"still triggered at the cap x{jepa_guard_cap:g}: saving and stopping")}[gi_["action"]]
                     guard_note += f"\nWARNING: JEPA collapse guard at step {step}: {why_} ({gi_['hits']} in a row): {what_}"
             if eval_fixed and not whole_contigs:   # --eval-fixed: the same windows and masks at every eval, the
                 # masked-base loss only (no head or track scorer sees them), to eval_fixed.csv beside metrics.csv

@@ -379,3 +379,129 @@ def test_guard_on_two_ranks_decides_on_rank_0_and_broadcasts(jgenomes, tmp_path)
            ["ok", "triggered", "raise", "raise", "raise", "stop"]
     ck = torch.load(tmp_path / "run" / "checkpoint.pt", map_location="cpu", weights_only=False)
     assert ck["step"] == 6 and ck["jepa_guard"]["mult"] == 8.0
+
+
+# --- the track probe (--jepa-guard-probe): do the states carry the measured tracks? ---
+
+def probe_case(seed=0, w=4, b=64, d=12, t=5):
+    g = torch.Generator().manual_seed(seed)
+    clean = torch.randn(w, b, d, generator=g)
+    tracks = clean @ torch.randn(d, t, generator=g) + 0.05 * torch.randn(w, b, t, generator=g)   # linear in the state
+    hidden = torch.zeros(w, b, dtype=torch.bool)
+    hidden[:, 20:36] = True
+    return clean, tracks, hidden, g
+
+
+def test_ridge_probe_reads_a_linear_signal_and_not_noise():
+    clean, tracks, hidden, g = probe_case()
+    x, y = clean.reshape(-1, 12), tracks.reshape(-1, 5)
+    assert G.ridge_probe(x[:128], y[:128], x[128:], y[128:]).min() > 0.99
+    noise = torch.randn(256, 12, generator=g)
+    assert G.ridge_probe(noise[:128], y[:128], noise[128:], y[128:]).abs().max() < 0.4
+    const = torch.cat([y[:, :1], torch.ones(256, 1)], 1)                    # a constant track has no correlation
+    assert torch.isnan(G.ridge_probe(x[:128], const[:128], x[128:], const[128:])[1])
+
+
+def test_probe_separates_clean_masked_and_predicted_states():
+    clean, tracks, hidden, g = probe_case()
+    online = torch.where(hidden[..., None], torch.randn(clean.shape, generator=g), clean)   # hiding wiped the blocks
+    m = G.jepa_probe_metrics(clean, online, clean, hidden, tracks)          # a perfect predictor
+    assert m["probe_clean"] > 0.99 and abs(m["probe_online"]) < 0.3 and m["probe_tracks"] == 5
+    assert m["probe_pred"] == pytest.approx(m["probe_clean"]) and m["probe_gain"] == pytest.approx(1.0)
+    m0 = G.jepa_probe_metrics(clean, online, online, hidden, tracks)        # a predictor that returns its input
+    assert m0["probe_gain"] == pytest.approx(0.0, abs=1e-9)
+    half = torch.where(hidden[..., None], 0.5 * clean + 0.5 * online, clean)
+    assert 0.2 < G.jepa_probe_metrics(clean, online, half, hidden, tracks)["probe_gain"] < 1.0
+    # states that say nothing of the tracks, with full rank and spread: the old measures stay healthy, the probe not
+    empty = torch.randn(clean.shape, generator=g)
+    assert G.jepa_guard_metrics(empty, empty, empty, empty, hidden)["entropy_rank"] > 0.8 * 12
+    me = G.jepa_probe_metrics(empty, empty, empty, hidden, tracks)
+    assert abs(me["probe_clean"]) < 0.3 and math.isnan(me["probe_gain"])
+
+
+def test_probe_rule_stops_at_the_second_low_evaluation_whatever_the_factor():
+    st = G.jepa_guard_new()
+    for p in (0.5, 0.6, 0.31):                                             # 0.31 >= 0.5 x 0.6: no trigger
+        r = G.jepa_guard_update(st, 100.0, 0.5, act=True, probe=p)
+        assert r["action"] == "ok" and not r["trigger_probe"]
+    assert st["max_probe"] == 0.6
+    r = G.jepa_guard_update(st, 100.0, 0.5, act=True, probe=0.29)
+    assert r["action"] == "triggered" and r["trigger_probe"] and r["ref_max_probe"] == 0.6 and not st["stopped"]
+    r = G.jepa_guard_update(st, 100.0, 0.5, act=True, probe=float("nan"))
+    assert r["action"] == "stop" and st["stopped"] and st["mult"] == 1.0 and st["max_probe"] == 0.6
+    mon = G.jepa_guard_new()
+    for p in (0.6, 0.1, 0.1):
+        last = G.jepa_guard_update(mon, 100.0, 0.5, act=False, probe=p)
+    assert last["action"] == "would-stop" and not mon["stopped"]
+    old = G.jepa_guard_new()                                                # no probe: the rule as before
+    assert "trigger_probe" in G.jepa_guard_update(old, 100.0, 0.5, act=True) and "max_probe" not in old
+
+
+def test_bins_to_repeats_or_averages():
+    x = torch.arange(8.0).reshape(4, 2)
+    assert G.bins_to(x, 4) is x and G.bins_to(x, 8)[:, 0].tolist() == [0, 0, 2, 2, 4, 4, 6, 6]
+    assert G.bins_to(x, 2).tolist() == [[1, 2], [5, 6]]
+    with pytest.raises(ValueError):
+        G.bins_to(x, 3)
+
+
+class JepaStubWithHeads(JepaStub):
+    """The JEPA stub with further heads, each a linear map of the input's embedding (as the further-heads stub)."""
+
+    def __init__(self, config):
+        super().__init__(config)
+        self.xheads = torch.nn.ModuleDict({h[0]: torch.nn.Linear(4, h[1]) for h in config.xheads})
+        self.xhead_bin = {h[0]: (h[2] if len(h) > 2 else 1) for h in config.xheads}
+        self.x_active, self.x_span, self.last_x, self.last_x_at = None, None, {}, (0, 0)
+
+    def forward(self, seq, segments=None, context=None, extra=None):
+        x, core, _ = super().forward(seq, segments, context, extra)
+        lo, hi = (0, x.shape[1]) if self.x_span is None else self.x_span
+
+        def pooled(n):
+            v, b = x[:, lo:hi], self.xhead_bin[n]
+            return v if b == 1 else v.reshape(v.shape[0], -1, b, v.shape[-1]).mean(2)
+        self.last_x = {n: m(pooled(n)) for n, m in self.xheads.items() if self.x_active is None or n in self.x_active}
+        self.last_x_at = (lo, hi)
+        return x, core, None
+
+
+def test_cli_probe_writes_its_scores_and_leaves_training_alone(jgenomes, tmp_path, monkeypatch):
+    """--jepa-guard-probe HEAD: the guard's rows carry the three probe scores read from the head's store; the
+    trained weights are those of the same run without the probe; without the guard it is refused."""
+    root = jgenomes["root"]
+    total = int(np.fromfile(jgenomes["hgj"] / "bases.u8", dtype=np.uint8).size)
+    cells, ids = -(-total // 128), ["t0", "t1", "t2"]
+    store = tmp_path / "trk-bin128"
+    store.mkdir()
+    sig = np.random.default_rng(3).random((cells, 3)).astype(np.float16)
+    sig.tofile(store / "target.f16")
+    sig.tofile(store / "log1p.f16")
+    (store / "binned.json").write_text(json.dumps(dict(
+        ids=ids, cells=cells, bin=128, total_bases=total, genome="hgj", scales=[1.0] * 3, nonzero_mean=[1.0] * 3,
+        assays=["DNase-seq"] * 3, tracks=[dict(assay="DNase-seq", biosample=f"b{i}", target="") for i in range(3)])))
+    np.ones(total, dtype=np.uint8).tofile(tmp_path / "split.u8")
+    args = SMALLJ + JEPA + ["--bert-mask", "--steps", "4", "--eval-every", "2", "--batch-size", "3",
+                            "--jepa-block-share", "0.25", "--jepa-block-len", "256:1024", "--xhead", f"trk:{store}",
+                            "--xhead-split", str(tmp_path / "split.u8"), "--jepa-guard", "monitor"] + GUARD
+    stub_jepa(monkeypatch)
+    monkeypatch.setattr(G, "KronGenome", JepaStubWithHeads)
+    from kron_dna import cli as new
+    res0, ev0 = run(new, monkeypatch, root, tmp_path / "plain", args)
+    assert res0.exit_code == 0, res0.output + repr(res0.exception)
+    res1, ev1 = run(new, monkeypatch, root, tmp_path / "probe", args + ["--jepa-guard-probe", "trk"])
+    assert res1.exit_code == 0, res1.output + repr(res1.exception)
+    a = torch.load(tmp_path / "plain" / "checkpoint.pt", map_location="cpu", weights_only=False)
+    b = torch.load(tmp_path / "probe" / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert all(torch.equal(a["model"][k], b["model"][k]) for k in a["model"])
+    rows = guard_rows(tmp_path / "probe" / "jepa.csv")
+    assert len(rows) == 2 and all(r["g_probe_tracks"] == "3" and r["g_trigger_probe"] == "0" for r in rows)
+    for r in rows:
+        assert all(-1 <= float(r[k]) <= 1 for k in ("g_probe_clean", "g_probe_online", "g_probe_pred"))
+    assert "g_probe_clean" not in guard_rows(tmp_path / "plain" / "jepa.csv")[0]
+    assert "track probe (trk, 3 tracks" in " ".join(res1.output.split())
+    assert b["jepa_guard"]["max_probe"] is not None and "max_probe" not in a["jepa_guard"]
+    bad, _ = run(new, monkeypatch, root, tmp_path / "bad", args[:-6] + ["--jepa-guard-probe", "trk"])
+    assert bad.exit_code != 0 and "needs --jepa-guard monitor or on" in " ".join((bad.output + repr(bad.exception)).split())
+    bad, _ = run(new, monkeypatch, root, tmp_path / "bad2", args + ["--jepa-guard-probe", "nope"])
+    assert bad.exit_code != 0 and "(have ['trk'])" in bad.output

@@ -1828,6 +1828,70 @@ def jepa_guard_metrics(clean: torch.Tensor, target: torch.Tensor, online: torch.
     return out
 
 
+def ridge_probe(x_fit: torch.Tensor, y_fit: torch.Tensor, x_test: torch.Tensor, y_test: torch.Tensor,
+                lam: float = 1e-2) -> torch.Tensor:
+    """Per-track Pearson of a ridge readout: fitted from states ``x_fit`` ``[N, d]`` to tracks ``y_fit`` ``[N, T]``,
+    read on ``x_test`` ``[M, d]`` against ``y_test`` ``[M, T]``. States are standardised by the fit rows' mean and
+    std; ``lam`` is the penalty as a share of the mean diagonal of the Gram matrix. A track constant on either side
+    gives nan. Returns ``[T]`` float64."""
+    xf, yf, xt, yt = (v.double() for v in (x_fit, y_fit, x_test, y_test))
+    mu, sd = xf.mean(0), xf.std(0).clamp_min(1e-8)
+    xf, xt = (xf - mu) / sd, (xt - mu) / sd
+    ym = yf.mean(0)
+    gram = xf.T @ xf
+    gram = gram + lam * gram.diagonal().mean().clamp_min(1e-12) * torch.eye(gram.shape[0], dtype=gram.dtype,
+                                                                             device=gram.device)
+    w = torch.linalg.solve(gram, xf.T @ (yf - ym))
+    p = xt @ w + ym
+    pc, yc = p - p.mean(0), yt - yt.mean(0)
+    den = pc.norm(dim=0) * yc.norm(dim=0)
+    return torch.where(den > 1e-12, (pc * yc).sum(0) / den.clamp_min(1e-12), torch.full_like(den, float("nan")))
+
+
+def jepa_probe_metrics(clean: torch.Tensor, online: torch.Tensor, pred: torch.Tensor, hidden: torch.Tensor,
+                       tracks: torch.Tensor, lam: float = 1e-2) -> dict:
+    """Whether the states carry the measured tracks (``genome-train --jepa-guard-probe``), on the guard's fixed
+    windows. ``clean``, ``online``, ``pred`` ``[W, B, d]`` as in :func:`jepa_guard_metrics`; ``hidden`` ``[W, B]``
+    bool; ``tracks`` ``[W, B, T]`` the measured signal per bin. One ridge readout (:func:`ridge_probe`) is fitted
+    from the clean states of the visible bins and read inside the hidden blocks three ways:
+
+    - ``probe_clean``: on the clean states there, what the latent carries where nothing was hidden (the ceiling;
+      the guard's stop rule watches it: rank and spread can look healthy while the states say nothing of tracks);
+    - ``probe_online``: on the masked window's states as they are (no predictor: the baseline);
+    - ``probe_pred``: on the predictor's states.
+
+    Each is the mean Pearson over the tracks that vary on both sides (``probe_tracks`` of them). ``probe_gain`` is
+    ``(pred - online) / (clean - online)``: the share of what hiding lost that the predictor gives back (nan when
+    hiding lost under 0.01)."""
+    d, t = clean.shape[-1], tracks.shape[-1]
+    vis, hid = (~hidden).reshape(-1), hidden.reshape(-1)
+    y = tracks.reshape(-1, t).float()
+    nan = float("nan")
+    if int(vis.sum()) < 2 or int(hid.sum()) < 2:
+        return dict(probe_clean=nan, probe_online=nan, probe_pred=nan, probe_gain=nan, probe_tracks=0)
+    xf = clean.reshape(-1, d).float()[vis]
+    rs = [ridge_probe(xf, y[vis], s.reshape(-1, d).float()[hid], y[hid], lam) for s in (clean, online, pred)]
+    ok = torch.isfinite(torch.stack(rs)).all(0)
+    if not bool(ok.any()):
+        return dict(probe_clean=nan, probe_online=nan, probe_pred=nan, probe_gain=nan, probe_tracks=0)
+    c, o, p_ = (float(r[ok].mean()) for r in rs)
+    return dict(probe_clean=c, probe_online=o, probe_pred=p_, probe_gain=(p_ - o) / (c - o) if c - o > 0.01 else nan,
+                probe_tracks=int(ok.sum()))
+
+
+def bins_to(x: torch.Tensor, n: int) -> torch.Tensor:
+    """``x`` ``[b, T]`` on a grid of ``b`` bins brought to ``n`` bins over the same bases: each repeated (``n`` a
+    multiple of ``b``) or averaged in groups (``b`` a multiple of ``n``)."""
+    b = x.shape[0]
+    if n == b:
+        return x
+    if n % b == 0:
+        return x.repeat_interleave(n // b, dim=0)
+    if b % n == 0:
+        return x.reshape(n, b // n, -1).mean(1)
+    raise ValueError(f"{b} bins do not divide into {n}")
+
+
 def jepa_guard_new() -> dict:
     """The state of ``genome-train --jepa-guard`` (saved in the checkpoint as ``jepa_guard``): ``mult`` the factor on
     the --jepa-reg weight, ``max_rank`` the running maximum of the entropy rank and ``std_mins`` the per-evaluation
@@ -1837,7 +1901,8 @@ def jepa_guard_new() -> dict:
 
 
 def jepa_guard_update(state: dict, rank: float, std_min: float, act: bool, rank_frac: float = 0.5,
-                      std_frac: float = 0.05, cap: float = 8.0) -> dict:
+                      std_frac: float = 0.05, cap: float = 8.0, probe: float | None = None,
+                      probe_frac: float = 0.5) -> dict:
     """One evaluation of the collapse guard (updates ``state`` in place, returns what happened).
 
     Triggered when the entropy ``rank`` is below ``rank_frac`` x its running maximum, or ``std_min`` (the smallest
@@ -1846,7 +1911,18 @@ def jepa_guard_update(state: dict, rank: float, std_min: float, act: bool, rank_
     does not lower its own bar). At the second consecutive triggered evaluation, and at each further one, ``act``
     doubles ``mult`` (at most ``cap``); a triggered evaluation with ``mult`` already at ``cap`` (and two or more in a
     row) sets ``stopped``. Without ``act`` (``--jepa-guard monitor``) the same is computed and reported, nothing
-    changes but the references. ``action``: ok, triggered, raise, stop or would-raise."""
+    changes but the references. ``action``: ok, triggered, raise, stop or would-raise.
+
+    ``probe`` (``probe_clean`` of :func:`jepa_probe_metrics`; None: not watched) has a rule of its own: below
+    ``probe_frac`` x its running maximum, or not finite, at two evaluations in a row, the states no longer carry
+    the tracks. More regulariser does not bring that back, so with ``act`` the run stops at once (``action``
+    stop), whatever ``mult`` is; without it ``would-stop``. ``trigger_probe`` and ``ref_max_probe`` report it."""
+    trig_probe, prev_probe = False, state.get("max_probe")
+    if probe is not None:
+        trig_probe = not math.isfinite(probe) or (prev_probe is not None and probe < probe_frac * prev_probe)
+        if not trig_probe:
+            state["max_probe"] = probe if prev_probe is None else max(prev_probe, probe)
+        state["probe_hits"] = state.get("probe_hits", 0) + 1 if trig_probe else 0
     prev_max = state["max_rank"]
     prev_med = float(np.median(state["std_mins"])) if state["std_mins"] else None
     bad = not (math.isfinite(rank) and math.isfinite(std_min))
@@ -1868,8 +1944,15 @@ def jepa_guard_update(state: dict, rank: float, std_min: float, act: bool, rank_
         else:
             state["stopped"] = True
             action = "stop"
+    if trig_probe:
+        if action == "ok":
+            action = "triggered"
+        if state["probe_hits"] >= 2:
+            action = "stop" if act else "would-stop"
+            state["stopped"] = state["stopped"] or act
     return dict(action=action, trigger_rank=bool(trig_rank), trigger_std=bool(trig_std), ref_max_rank=prev_max,
-                ref_median_std_min=prev_med, mult=state["mult"], hits=state["hits"])
+                ref_median_std_min=prev_med, mult=state["mult"], hits=state["hits"],
+                trigger_probe=bool(trig_probe), ref_max_probe=prev_probe)
 
 
 def poisson_multinomial_loss(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor, scale_weight: float = 0.2,
