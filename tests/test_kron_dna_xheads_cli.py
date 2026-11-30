@@ -525,3 +525,32 @@ def test_a_binned_store_with_a_multi_mask_trains_with_the_keep_mask(genomes, tmp
     upd = d.with_columns(pl.col("updates").diff().fill_null(pl.col("updates")).alias("new"))
     loss = upd.filter(pl.col("new") > 0)["train_loss"].cast(pl.Float64, strict=False)
     assert loss.len() > 0 and loss.is_finite().all()
+
+
+def test_a_binned_store_gap_takes_its_channel_out_of_the_row_mask(genomes, tmp_path, monkeypatch):
+    """A binned store whose track records an unobserved stretch covering the whole genome: training still runs and
+    that channel is never supervised (its head's cmask drops it on every row), so the head learns no false zeros."""
+    import importlib.util
+    import json
+    from pathlib import Path as P_
+    spec = importlib.util.spec_from_file_location(
+        "bin_track_store", P_(__file__).resolve().parents[1] / "scripts" / "kron_dna" / "bin_track_store.py")
+    BT = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(BT)
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    binned = tmp_path / "binned"
+    with monkeypatch.context() as mp:
+        mp.setattr(np, "memmap", MGT.REAL_MEMMAP)
+        BT.main(store, binned, bin=128, part=0, parts=1, block_cells=2048)
+    meta = json.loads((binned / "binned.json").read_text())
+    contigs = pl.read_parquet(root / "genome" / str(meta.get("genome")) / "contigs.parquet")
+    every = [f"{r['chrom']}:{r['start']}-{r['end']}" for r in contigs.iter_rows(named=True)]
+    meta["tracks"] = [dict(unobserved_contigs=every if k == 0 else []) for k in range(len(meta["ids"]))]
+    (binned / "binned.json").write_text(json.dumps(meta))
+    import kron_dna.xheads as XH_
+    monkeypatch.setenv("KRON_FM_DATA", str(root.parent))
+    st = XH_.BinnedTrackStore.open(binned)
+    assert st.covered(0, 1024).tolist()[0] is False and all(st.covered(0, 1024).tolist()[1:])
+    args = [a if a != f"dnase:{store}" else f"dnase:{binned}" for a in child]
+    res, _ = run(cli, monkeypatch, root, tmp_path / "child", args)
+    assert res.exit_code == 0, res.output + repr(res.exception)

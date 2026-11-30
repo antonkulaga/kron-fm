@@ -1742,6 +1742,16 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             out[:, cols_] = k_
         return out
 
+    def x_cover(st_, g_name, at, take):
+        """``[T]`` bool: the head's channels whose source covers bases ``at:at + take`` of the row's genome (a binned
+        store's recorded gaps, e.g. chrY in a female sample); True where the store records none (Astra, 30 Nov)."""
+        out = np.ones(len(st_.ids), dtype=bool)
+        part_ = x_parts(st_).get(g_name)
+        if part_ is not None and hasattr(part_, "covered") and any(len(g_) for g_ in getattr(part_, "gaps", ())):
+            cols_ = st_.cols[g_name] if isinstance(st_, XH.SpeciesStores) else np.arange(len(part_.ids))
+            out[cols_] = part_.covered(at, take)
+        return out
+
     def x_mask(st_, g_name):
         """The channels of head store ``st_`` a row of genome ``g_name`` supervises (None: the primary genome)."""
         if isinstance(st_, XH.SpeciesStores):
@@ -2375,7 +2385,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                              and (fg is None or n_ in x_species.get(g_row, ())))
                     xh_t[n_].append((st_.window(at, take, wrow, flip_row, genome=g_row) if fg is not None else
                                      st_.window(at, take, wrow, flip_row)) if read_ else st_.empty(wrow))
-                    xh_m[n_].append(x_mask(st_, g_row) if read_ else np.zeros(len(st_.ids), dtype=bool))
+                    xh_m[n_].append(x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
+                                    else np.zeros(len(st_.ids), dtype=bool))
                     if n_ in xh_k:
                         xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row))
                 nt_t.append(nt)
@@ -2402,7 +2413,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                              and (x_read["heads"] is None or n_ in x_read["heads"]))
                     xh_t[n_].append((st_.window(at, take, wrow, flip_row, genome=g_row) if fg is not None else
                                      st_.window(at, take, wrow, flip_row)) if read_ else st_.empty(wrow))
-                    xh_m[n_].append(x_mask(st_, g_row) if read_ else np.zeros(len(st_.ids), dtype=bool))
+                    xh_m[n_].append(x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
+                                    else np.zeros(len(st_.ids), dtype=bool))
                     if n_ in xh_k:
                         xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row))
                 nt_t.append(np.zeros((wrow, 0), dtype=np.uint8))
