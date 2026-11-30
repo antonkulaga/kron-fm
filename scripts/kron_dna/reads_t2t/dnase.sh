@@ -1,0 +1,35 @@
+#!/bin/bash
+# Paired DNase or ATAC reads -> cut-site coverage per base on CHM13, twice: from uniquely placed pairs (MAPQ >= 30)
+# and from all placed pairs (bowtie2 puts a pair with several equally good places at one of them at random).
+#   dnase.sh NAME X ENV SELECT.tsv     (SELECT: experiment, file, url, paired_end, paired_with, replicate)
+set -euo pipefail
+name=$1; X=$2; ENV=$3; sel=$4
+export PATH=$ENV/dna/bin:$PATH
+n=${SLURM_CPUS_PER_TASK:-4}
+fq=$X/fastq/$name/files; out=$X/aligned/$name; mkdir -p "$out" "$X/bigwig"
+start=$(date +%s)
+r1=$(awk -F'\t' -v d="$fq" 'NR>1 && $4==1 {printf "%s%s/%s.gz", s, d, $2; s=","}' "$sel")
+r2=$(awk -F'\t' -v d="$fq" 'NR>1 && $4==1 {printf "%s%s/%s.gz", s, d, $5; s=","}' "$sel")
+if [ "${TRIM:-0}" = 1 ]; then          # adapters off each pair first (fastp finds them from the pair's overlap)
+  tr=$X/fastq/$name/trimmed; mkdir -p "$tr"; t1=""; t2=""
+  IFS=, read -ra A <<< "$r1"; IFS=, read -ra B <<< "$r2"
+  for i in "${!A[@]}"; do
+    b=$(basename "${A[$i]}" .gz)
+    fastp -w "$n" -i "${A[$i]}" -I "${B[$i]}" -o "$tr/$b.1.fq.gz" -O "$tr/$b.2.fq.gz" -l 20 -j "$tr/$b.json" -h "$tr/$b.html" 2> "$tr/$b.log"
+    t1="$t1${t1:+,}$tr/$b.1.fq.gz"; t2="$t2${t2:+,}$tr/$b.2.fq.gz"
+  done
+  r1=$t1; r2=$t2; out=$X/aligned/${name}t; mkdir -p "$out"; name=${name}t
+  echo "trimmed in $(( $(date +%s) - start )) s"
+fi
+bowtie2 -p "$n" --very-sensitive -X 2000 --no-mixed --no-discordant -x "$X/index/bowtie2/chm13v2" -1 "$r1" -2 "$r2" 2> "$out/bowtie2.log" \
+  | samtools fixmate -m -u - - | samtools sort -@ 4 -m 2G -u - | samtools markdup -@ 4 - "$out/all.bam"
+samtools index -@ 4 "$out/all.bam"
+echo "aligned and marked in $(( $(date +%s) - start )) s"
+tail -6 "$out/bowtie2.log"
+samtools flagstat -@ 4 "$out/all.bam" | grep -E "primary$|duplicates|properly paired"
+for v in u m; do
+  q=$([ $v = u ] && echo 30 || echo 0)
+  bamCoverage -b "$out/all.bam" -o "$X/bigwig/${name}${v}.bigWig" -p "$n" --binSize 1 --Offset 1 --normalizeUsing None \
+      --minMappingQuality $q --samFlagExclude 1284
+done
+echo "wall seconds $(( $(date +%s) - start )) on $n cores"
