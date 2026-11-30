@@ -18,9 +18,31 @@ to 128-base cells, as training targets of the kron-fm DNA model (https://github.
 |---|---|---|---|
 | `chm13v2/chip-t2t-v1-bin128` | 44 | ChIP-seq over control for H3K27ac, H3K27me3, H3K36me3, H3K4me1, H3K4me3, H3K9me3 and CTCF in 14 cell lines | ENCODE reads realigned to CHM13 by the T2T consortium |
 | `chm13v2/rna-proseq-t2t-v1-bin128` | 3 | PRO-seq on both strands and RNA-seq of the CHM13 cell line | T2T consortium |
+| `chm13v2/k562-cage-realigned-t2t-v1-bin128` | 4 | K562 CAGE 5' ends, both strands, read counts (ENCSR000CJN) | ENCODE reads, realigned here |
+| `chm13v2/k562-dnase-realigned-t2t-v1-bin128` | 2 | K562 DNase cut sites, read counts (ENCSR828ZUY) | ENCODE reads, realigned here |
+| `chm13v2/k562-atac-realigned-t2t-v1-bin128` | 2 | K562 ATAC cut sites, read counts (ENCSR868FGK) | ENCODE reads, realigned here |
+| `chm13v2/k562-ctcf-realigned-t2t-v1-bin128` | 2 | K562 CTCF ChIP over control (ENCSR000DWE) | ENCODE reads, realigned here |
+| `chm13v2/k562-h3k4me3-realigned-t2t-v1-bin128` | 2 | K562 H3K4me3 ChIP over control (ENCSR000AKU) | ENCODE reads, realigned here |
 
 The ChIP source files hold the log2 ratio of ChIP over control; the store holds the ratio itself. The PRO-seq and
 RNA-seq files are the consortium's `default` alignment variant.
+
+## Realigned stores: two versions of each track, and a mask
+
+The `realigned` stores are ENCODE reads aligned to CHM13 by us (`scripts/kron_dna/reads_t2t/` in the kron-fm
+repository: bowtie2, STAR for CAGE). Each experiment is there twice. The channel named by the experiment
+(`ENCSR868FGK`) holds reads placed uniquely (MAPQ 30 or more; STAR's 255 for CAGE). The channel with `multi` in its
+id holds all reads, one that fits several places put at one of them at random. In duplicated sequence the unique
+version is empty where signal truly is and the multi version spreads it over the copies.
+
+- Cut-site and 5'-end tracks are whole read counts per base (the read's 5' end, no shift for Tn5), not per million.
+- ChIP tracks are the ratio of ChIP to control coverage in 8-base bins, reads extended to 200 bases.
+- `multi_mask.u8` is `[cells, pairs]` uint8, 1 where the two versions of a pair disagree: for counts, the larger has
+  8 reads or more in the cell and over twice the smaller; for ChIP, the larger ratio is 2 or more and over twice the
+  smaller. `multi_mask.json` names the pairs and gives each one's share of marked cells (K562: CAGE 0.06 %, DNase
+  0.44 %, H3K4me3 0.92 %, CTCF 2.14 %, ATAC 4.79 %) and its spread over chromosomes. The thresholds are our choice.
+- `share.json` says the channels are not to be tied to hg38 tracks of the same experiments: those are fold
+  enrichment or normalised signal of ENCODE's pipeline, another kind of value.
 
 ## Layout
 
