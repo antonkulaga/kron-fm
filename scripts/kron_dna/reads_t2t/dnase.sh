@@ -22,7 +22,7 @@ if [ "${TRIM:-0}" = 1 ]; then          # adapters off each pair first (fastp fin
   echo "trimmed in $(( $(date +%s) - start )) s"
 fi
 bowtie2 -p "$n" --very-sensitive -X 2000 --no-mixed --no-discordant -x "$X/index/bowtie2/chm13v2" -1 "$r1" -2 "$r2" 2> "$out/bowtie2.log" \
-  | samtools fixmate -m -u - - | samtools sort -@ 4 -m 2G -u - | samtools markdup -@ 4 - "$out/all.bam"
+  | samtools fixmate -m -u - - | samtools sort -@ 4 -m 2G -T "$out/sort" -u - | samtools markdup -@ 4 - "$out/all.bam"
 samtools index -@ 4 "$out/all.bam"
 echo "aligned and marked in $(( $(date +%s) - start )) s"
 tail -6 "$out/bowtie2.log"

@@ -14,7 +14,7 @@ for e in $chip $ctl; do
   [ -s "$out/all.bam.bai" ] && continue
   u=$(awk -F'\t' -v d="$X/fastq/$e/files" 'NR>1 && $4!=2 {printf "%s%s/%s.gz", s, d, $2; s=","}' "$X/fastq/$e.select.tsv")
   bowtie2 -p "$n" --very-sensitive -x "$X/index/bowtie2/chm13v2" -U "$u" 2> "$out/bowtie2.log" \
-    | samtools sort -@ 4 -m 2G -u - | samtools markdup -@ 4 - "$out/all.bam"
+    | samtools sort -@ 4 -m 2G -T "$out/sort" -u - | samtools markdup -@ 4 - "$out/all.bam"
   samtools index -@ 4 "$out/all.bam"
   echo "$e: $(tail -1 "$out/bowtie2.log"); aligned exactly once $(grep 'exactly 1 time' "$out/bowtie2.log" | awk '{print $2}'), more than once $(grep '>1 times' "$out/bowtie2.log" | awk '{print $2}')"
 done
