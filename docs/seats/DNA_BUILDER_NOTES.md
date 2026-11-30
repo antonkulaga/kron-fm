@@ -947,3 +947,4 @@ Anton 644400773).
 - Open: result of the wider JEPA test files (background task bdsgtl8hc): post it. Upload job 6679964 (waiter
   b0rdfzwbv): confirm when `verify` passes.
 - If the arm shows gain near 0: next candidates are `--jepa-skip-cut` and an EMA target (glucose points 5, 2).
+- 14:45: upload job 6679964 done (46 min): v3 stores and local splice store on the hg38 (private) and mm10 (public, as before) repositories, `verify` 0 mismatches, cards uploaded; confirmed in the channel.
