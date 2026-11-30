@@ -932,3 +932,4 @@ Anton 644400773).
   DNA. Answered the lead by session message (seven points with file:line) and summarised in 644-series message in
   general chat. Finding: no defect of their kind; gaps are no track probe as a stop rule (their point 4) and the
   residual predictor; a rerun candidate is step 2 (arm G) plus that probe against its twin. Not queued: Anton's call.
+- 13:00: trainer (644715882) confirms the runs as I described; a card is free for a step-2 rerun from ~21:45 on gpu12 without stopping a race line. If Anton says yes, the track probe of predicted states (guard metric and stop rule) is mine to write.
