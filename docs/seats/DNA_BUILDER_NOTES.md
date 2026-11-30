@@ -861,3 +861,10 @@ Anton 644400773).
   strand of each mixed pair by its partner of the same run, rebuild those tracks, tell the trainer first.
 - `antonkulaga/kron-fm-contacts` has its description (docs/data/hf-contacts.md, 6c16e23).
 - Open: review points 9, 12; conditioning callers.
+
+## 30 Nov 03:40 — stopped at the usage limit
+
+- Promised the trainer (reply to 644605516): split `k562-realigned-t2t-v1-bin128` into one store per head (CAGE,
+  DNase, ATAC, CTCF, H3K4me3; same ids; a mask each), and a reader for `multi_mask.u8` in the binned store. Not
+  started. Same split for GM12878 and HepG2 when jobs 6677793/6677794 end.
+- Job 6677815 fetches the 130 partner files (`select-v3*.tsv`, `swaps-v3.tsv` in the three track folders).
