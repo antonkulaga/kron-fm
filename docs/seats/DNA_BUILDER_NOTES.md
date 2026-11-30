@@ -923,3 +923,6 @@ Anton 644400773).
 - Running: 6678045 (v3 stores). Then: constants against v2, tell the trainer, review item 14.
 - Main is merged into the branch (f187941).
 - 10:50: upload of the ten stores done, `verify` 0 mismatches, confirmed in the channel.
+- 11:05: the trainer (644681078) needs one store per head and genome: job 6679711 builds
+  `chm13v2/joint-<head>-realigned-t2t-v1-bin128` over K562, GM12878, HepG2 with `reads_t2t/joint_store.sh`
+  (waiter b0e17n6ge). When done: compare each joint channel with its per-cell store, post, upload, add to the card.
