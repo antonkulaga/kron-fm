@@ -489,7 +489,13 @@ class SpeciesStores:
     ``g`` reads ``g``'s store into ``g``'s channels, zeros elsewhere; its channel mask (:meth:`mask`) is those
     channels, so the loss and the held-out score see only what the row has. Every part is of one kind; channels are
     shared only between stores whose targets are already normalised per track (pre-binned or label stores), since
-    a per-base store's bytes decode with its own track's scale."""
+    a per-base store's bytes decode with its own track's scale.
+
+    A further genome's store may say itself how it shares, in ``share.json`` beside its record: ``{"share": "none"}``
+    (every channel its own output: tracks whose values are of another kind than the primary's of the same name,
+    e.g. cut counts against fold enrichment), or ``{"share": "key"}`` (the default), each with an optional
+    ``"to": {channel id: primary channel id or null}`` that names a channel's output outright (the same experiment
+    under another biosample name) or keeps it apart (null)."""
 
     def __init__(self, primary, extra: dict, share: bool = True) -> None:
         self.parts = [(None, primary)] + list(extra.items())
@@ -506,11 +512,26 @@ class SpeciesStores:
             first.setdefault(key, k)
         self.cols = {None: np.arange(len(primary.ids))}
         self.ids = list(primary.ids)
+        at = {i: k for k, i in enumerate(primary.ids)}
         for g, st in extra.items():
             cols = np.empty(len(st.ids), dtype=np.int64)
+            own = Path(st.path) / "share.json"
+            rule = json.loads(own.read_text()) if own.exists() else {}
+            if rule.get("share", "key") not in ("key", "none"):
+                raise ValueError(f"{own}: share is 'key' or 'none', got {rule.get('share')!r}")
+            to, by_key = rule.get("to") or {}, share and rule.get("share", "key") == "key"
+            if set(to) - set(st.ids):
+                raise ValueError(f"{own}: 'to' names channels the store lacks: {sorted(set(to) - set(st.ids))}")
             taken = set()                             # a primary channel is shared with one channel of each genome:
             for k, key in enumerate(channel_keys(st)):  # a second experiment of that biosample gets its own channel
-                if share and key in first and first[key] not in taken:
+                named = to.get(st.ids[k], "") if share else ""
+                if named:                             # the store names this channel's output
+                    if named not in at or at[named] in taken:
+                        raise ValueError(f"{own}: {st.ids[k]} -> {named}: no such channel in this head's primary "
+                                         "store, or it is taken already")
+                    cols[k] = at[named]
+                    taken.add(at[named])
+                elif named is not None and by_key and key in first and first[key] not in taken:
                     cols[k] = first[key]
                     taken.add(first[key])
                 else:
@@ -573,8 +594,11 @@ class SpeciesStores:
         e = self.primary.empty(width)
         return np.zeros(e.shape[:1] + (len(self.ids),) + e.shape[2:], dtype=e.dtype)
 
-    def consts(self, device) -> tuple:
-        """Per channel, the primary store's constants where it has the channel, else the further genome's."""
+    def consts(self, device, genome: str | None = None) -> tuple:
+        """Per channel, the primary store's constants where it has the channel, else the further genome's. With
+        ``genome``: that genome's own constants on its channels, the shared ones included, which is what turns its
+        rows' predictions back into signal (a shared output is trained on each genome's own normalised target, so
+        each genome's rows decode with their own store's non-zero mean)."""
         out = None
         for g, st in reversed(self.parts):            # the primary written last, so its values stand on shared channels
             c = st.consts(device)
@@ -584,6 +608,10 @@ class SpeciesStores:
                 out = [torch.zeros((len(self.ids),) + tuple(v.shape[1:]), dtype=v.dtype, device=v.device) for v in c]
             cols = torch.as_tensor(self.cols[g], device=c[0].device)
             for o, v in zip(out, c):
+                o[cols] = v
+        if genome is not None:
+            cols = torch.as_tensor(self.cols[genome], device=out[0].device)
+            for o, v in zip(out, self.store_of(genome).consts(device)):
                 o[cols] = v
         return tuple(out)
 

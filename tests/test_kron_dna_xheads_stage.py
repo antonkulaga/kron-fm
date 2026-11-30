@@ -583,3 +583,32 @@ def test_a_kept_out_value_does_not_reach_a_binned_heads_loss():
     assert torch.allclose(got, masked, rtol=1e-5)
     with pytest.raises(ValueError):
         X.head_loss(pred, want[..., 0], ok[:, :cells], (), "binary", keep=keep)
+
+
+def binned(p, ids, assays, bios, nz, genome="toy"):
+    p.mkdir()
+    np.zeros((8, len(ids)), dtype=np.float16).tofile(p / "target.f16")
+    np.zeros((8, len(ids)), dtype=np.float16).tofile(p / "log1p.f16")
+    (p / "binned.json").write_text(json.dumps(dict(
+        ids=ids, cells=8, bin=128, total_bases=1024, genome=genome, scales=[1.0] * len(ids), nonzero_mean=nz,
+        assays=assays, tracks=[dict(assay=a, biosample=b, target="") for a, b in zip(assays, bios)])))
+    return X.BinnedTrackStore.open(p)
+
+
+def test_a_further_genomes_store_says_how_its_channels_are_shared(tmp_path):
+    a = binned(tmp_path / "a", ["h1", "h2"], ["ATAC-seq"] * 2, ["K562", "leukemia:K562"], [0.6, 0.7])
+    b = binned(tmp_path / "b", ["t1", "t2"], ["ATAC-seq"] * 2, ["K562", "K562"], [1.9, 2.1], genome="other")
+    sp = X.SpeciesStores(a, {"other": b})
+    assert sp.cols["other"].tolist() == [0, 2]                 # by key: the first shares, the second is new
+    # each genome's rows decode with their own constants on the shared output
+    assert sp.consts("cpu")[1].tolist() == pytest.approx([0.6, 0.7, 2.1])
+    assert sp.consts("cpu", genome="other")[1].tolist() == pytest.approx([1.9, 0.7, 2.1])
+    (tmp_path / "b" / "share.json").write_text(json.dumps(dict(share="none")))
+    assert X.SpeciesStores(a, {"other": b}).cols["other"].tolist() == [2, 3]       # another kind of value: apart
+    (tmp_path / "b" / "share.json").write_text(json.dumps(dict(share="none", to={"t2": "h2"})))
+    assert X.SpeciesStores(a, {"other": b}).cols["other"].tolist() == [2, 1]       # named outright
+    (tmp_path / "b" / "share.json").write_text(json.dumps(dict(to={"t1": None})))
+    assert X.SpeciesStores(a, {"other": b}).cols["other"].tolist() == [2, 0]       # kept apart; the next takes the key
+    (tmp_path / "b" / "share.json").write_text(json.dumps(dict(to={"t1": "nope"})))
+    with pytest.raises(ValueError):
+        X.SpeciesStores(a, {"other": b})

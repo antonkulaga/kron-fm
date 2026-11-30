@@ -11,4 +11,6 @@ for pair in "cage:CAGE" "dnase:DNase-seq" "atac:ATAC-seq" "ctcf:TF ChIP-seq" "h3
   out=$T/$lc-$k-realigned-t2t-v1-bin128
   uv run --with pyBigWig python scripts/kron_dna/prep.py tracks binned $s $X/bigwig $out --name chm13v2 --bin 128 --workers 4 --exact
   uv run --with pyBigWig python scripts/kron_dna/multi_mask.py $out $X/bigwig --workers 4
+  # another kind of value than the hg38 tracks of the same name: every channel is its own output of the head
+  printf '{\n "share": "none"\n}\n' > $out/share.json
 done
