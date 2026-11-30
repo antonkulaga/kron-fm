@@ -868,3 +868,18 @@ Anton 644400773).
   DNase, ATAC, CTCF, H3K4me3; same ids; a mask each), and a reader for `multi_mask.u8` in the binned store. Not
   started. Same split for GM12878 and HepG2 when jobs 6677793/6677794 end.
 - Job 6677815 fetches the 130 partner files (`select-v3*.tsv`, `swaps-v3.tsv` in the three track folders).
+
+## 30 Nov 04:30 — mask in the loss, v3 stores building, review point 12
+
+- K562 on CHM13 split per head (`chm13v2/k562-{cage,dnase,atac,ctcf,h3k4me3}-realigned-t2t-v1-bin128`, 644611487);
+  the trainer attaches them at the 08:15 restart (job of theirs), no mask yet. `reads-t2t/code/split_store.sh X
+  CELL TRACKS_DIR` does the split: run it for gm12878 and hepg2 when 6677793/6677794 end, then hand over.
+- Mask in code: `BinnedTrackStore.disagrees/keep`, `keep=` in `head_loss`, `head_loss_parts`, `split_head_loss`
+  (47f5498 and the commit after; told 644615816). Trainer wires `cli.py`.
+- Job 6678045 builds `mm10/rna-v3-bin128`, `hg38/rnaseq-stranded-v3-bin128`, `hg38/tss3-stranded-v3-bin128`
+  (`tracks/build_v3.sh`; cells hard-linked from v2, constants from v2, swapped strands get their own). Then: compare
+  the swapped tracks' constants with v2's, tell the trainer (ids unchanged; `Stage.activate` will see changed
+  scales for up to 130 tracks: decide with them).
+- Review point 12: measured 0.5-2.4 %, `prep_hic.py --expected-without` (926f969), reported 644615966 + correction
+  (stores can be rescaled in place; not done, waits for a word from writer or trainer).
+- Open: review point 9; conditioning callers.
