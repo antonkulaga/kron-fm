@@ -17,6 +17,7 @@ training targets of the kron-fm DNA model (https://github.com/antonkulaga/kron-f
 | folder | tracks | what it holds | source |
 |---|---|---|---|
 | `mm10/rna-v2-bin128` | 620 | RNA-seq signal, a plus and a minus strand track per experiment | ENCODE |
+| `mm10/rna-v3-bin128` | 620 | as v2, same channels; in 38 pairs whose two strands came from different ENCODE processing runs one strand is replaced by its partner of the same run | ENCODE |
 | `mm10/dnase-v2-bin128` | 436 | chromatin accessibility: 345 DNase-seq and 91 ATAC-seq tracks | ENCODE |
 | `mm10/histone-core-v1-bin128` | 532 | histone ChIP-seq, fold change over control | ENCODE |
 | `mm10/histone-rest-v1-bin128` | 201 | histone ChIP-seq, fold change over control | ENCODE |

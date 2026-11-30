@@ -17,8 +17,10 @@ training targets of the kron-fm DNA model (https://github.com/antonkulaga/kron-f
 | folder | tracks | what it holds | source |
 |---|---|---|---|
 | `hg38/rnaseq-stranded-v2-bin128` | 462 | RNA-seq signal, a plus and a minus strand track per experiment | ENCODE |
+| `hg38/rnaseq-stranded-v3-bin128` | 462 | as v2, same channels; in 91 pairs whose two strands came from different ENCODE processing runs one strand is replaced by its partner of the same run | ENCODE |
 | `hg38/rnaseq-rest-v2-bin128` | 42 | further RNA-seq experiments, stranded pairs | ENCODE |
 | `hg38/tss3-stranded-v2-bin128` | 890 | 5' end assays as stranded pairs: CAGE, RAMPAGE and PRO-cap | ENCODE |
+| `hg38/tss3-stranded-v3-bin128` | 890 | as v2, same channels; one strand of one such pair replaced | ENCODE |
 | `hg38/cage-fantom5-v1-bin128` | 1,198 | CAGE 5' end counts, a plus and a minus strand track per biosample | FANTOM5 |
 | `hg38/dnase-biosamples-v2-bin128` | 196 | DNase-seq, one track per biosample | ENCODE |
 | `hg38/dnase-rest-v2-bin128` | 303 | further DNase-seq experiments | ENCODE |
@@ -28,6 +30,7 @@ training targets of the kron-fm DNA model (https://github.com/antonkulaga/kron-f
 | `hg38/chip-tf-v1-bin128` | 1,643 | transcription factor ChIP-seq, fold change over control | ENCODE |
 | `hg38/eclip-stranded-v1-bin128` | 1,026 | eCLIP (RNA-binding proteins), stranded pairs | ENCODE |
 | `hg38/splice-usage-gtex-v2-bin128` | 216 | junction reads at splice donors and acceptors, per strand, in 54 tissues | GTEx via recount3 |
+| `hg38/splice-usage-local-gtex-v1-bin128` | 216 | local splice-site usage, 0 to 1: reads using a site over those using or passing over it on the same strand (sites under 10 such reads left out), per strand, in 54 tissues | GTEx junction counts from recount3 |
 | `hg38/methyl-wgbs-v1-bin128` | 127 | CpG methylation from whole-genome bisulfite sequencing | ENCODE |
 | `hg38/starr-wg-v1-bin128` | 6 | whole-genome STARR-seq, signal over the input library | ENCODE |
 | `hg38/benchmark-rest-v1-bin128` | 9 | 8 experiments of a published track benchmark set that the stores above lack | ENCODE |
