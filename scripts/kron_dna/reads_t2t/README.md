@@ -14,3 +14,13 @@ environments: `dna` with bowtie2, samtools, fastp, deepTools; `rna` with STAR).
 
 Known limits: deepTools writes values rounded to two decimals, so cut sites are written as whole counts, never
 per million; the ChIP ratio keeps that rounding. ATAC cut sites are not shifted for the Tn5 offset.
+
+What the two versions mean, and what the scripts do not do:
+
+- "Unique" is a threshold on the aligner's confidence, not a count of placements: bowtie2 MAPQ 30 or more for
+  DNase, ATAC and ChIP; STAR MAPQ 255 (one placement) for CAGE.
+- Reads of all replicates and libraries of an experiment are pooled before duplicates are marked, so two
+  independent fragments with the same ends in different libraries count once. For cut sites this removes somewhat
+  more than per-library marking would.
+- ChIP reads are aligned single-ended (the first mate of a pair) and extended to 200 bases.
+- CAGE must be single-ended; `cell.sh` stops on a paired library.

@@ -8,7 +8,8 @@ A store's tables (``target.f16`` and ``log1p.f16``; ``fraction.f16`` and ``reads
 ``[cells, tracks]`` float16, can be over 100 GB, more than one file may be in a repository. ``push`` sends each as
 parts of ``PART`` cells in row order (``<genome>/<store>/<table>/part-0000.f16`` ...), read straight from the table,
 so no copy is written; ``parts.json`` lists the parts with their cell ranges and byte sizes, and the store's record
-(``binned.json`` or ``methyl.json``) goes beside it. The per-track caches (``cells/``) are left out. A store whose
+(``binned.json`` or ``methyl.json``) goes beside it, with the store's side files when it has them (``multi_mask.u8``
+and ``multi_mask.json``, ``share.json``). The per-track caches (``cells/``) are left out. A store whose
 ``parts.json`` is in the repository already is skipped. The repository is private unless ``--public``.
 
 ``pull`` fetches one store and writes the tables back whole, checked against the sizes ``parts.json`` states: the
@@ -91,6 +92,15 @@ def assemble(parts: dict, src: Path, out: Path) -> None:
         tmp.rename(out / f"{table}.f16")
 
 
+SIDE = ("multi_mask.u8", "multi_mask.json", "share.json")
+
+
+def side_files(src: Path) -> list[Path]:
+    """What a store holds beside its record and tables and a reader needs: the mask of cells where a track's
+    unique and multi versions disagree (with its description), and how its channels are shared on a head."""
+    return [src / n for n in SIDE if (src / n).exists()]
+
+
 @app.command()
 def push(repo: str, root: Path, genome: str, stores: list[str], public: bool = False) -> None:
     from huggingface_hub import CommitOperationAdd, HfApi
@@ -119,9 +129,11 @@ def push(repo: str, root: Path, genome: str, stores: list[str], public: bool = F
                                   commit_message=f"{dst}: {table} parts {a} to {min(a + 8, len(ops)) - 1}")
             typer.echo(f"{dst}: {table} sent in {len(ops)} parts")
         listing = dict(layout="each table is [cells, tracks] float16, little-endian, rows in cell order; its parts "
-                              "concatenated in order are the table", cells=cells, tracks=t, part_cells=PART, tables=parts)
+                              "concatenated in order are the table", cells=cells, tracks=t, part_cells=PART, tables=parts,
+                       side=[p.name for p in side_files(src)])
         api.create_commit(repo, repo_type="dataset", commit_message=f"{dst}: record and parts list", operations=[
             CommitOperationAdd(f"{dst}/{record.name}", str(record)),
+            *[CommitOperationAdd(f"{dst}/{p.name}", str(p)) for p in side_files(src)],
             CommitOperationAdd(f"{dst}/parts.json", json.dumps(listing, indent=1).encode())])
         typer.echo(f"{dst}: done")
     typer.echo(f"private: {api.dataset_info(repo).private}")
@@ -133,7 +145,7 @@ def pull(repo: str, store: str, out: Path) -> None:
 
     got = Path(snapshot_download(repo, repo_type="dataset", allow_patterns=[f"{store}/*"])) / store
     out.mkdir(parents=True, exist_ok=True)
-    for record in ("binned.json", "methyl.json"):
+    for record in ("binned.json", "methyl.json") + SIDE:
         if (got / record).exists():
             shutil.copyfile(got / record, out / record)
     assemble(json.loads((got / "parts.json").read_text()), got, out)

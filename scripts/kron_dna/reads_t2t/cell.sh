@@ -5,6 +5,9 @@ set -euo pipefail
 X=$1; ENV=$2; cell=$3; dnase=$4; atac=$5; cage=$6; ctcf=$7; ctcfc=$8; k4=$9; k4c=${10}; OUT=${11}
 lc=$(echo "$cell" | tr A-Z a-z)
 while read -r e; do uv run python scripts/kron_dna/encode_fetch.py $X/fastq/$e.select.tsv $X/fastq/$e | tail -1; done < $X/fastq/$cell-list.txt
+if awk -F'\t' 'NR>1 && $4!=""' $X/fastq/$cage.select.tsv | grep -q .; then
+  echo "$cage has paired reads: cage.sh counts every read's 5' end, so the second mates would count as 5' ends" >&2; exit 2
+fi
 [ -s $X/ctss/${cage}m.ctss.bed.gz ] || bash $X/code/cage.sh $cage $X $ENV $(awk -F'\t' -v d="$X/fastq/$cage/files" 'NR>1 {printf "%s/%s.gz ", d, $2}' $X/fastq/$cage.select.tsv)
 bash $X/code/chip.sh $ctcf $ctcfc $X $ENV
 bash $X/code/chip.sh $k4 $k4c $X $ENV

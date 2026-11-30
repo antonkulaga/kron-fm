@@ -38,3 +38,10 @@ def test_parts_cut_from_a_table_go_back_to_the_same_table(tmp_path):
     with pytest.raises(ValueError, match="part-0001"):
         hf.assemble(listing, sent, tmp_path / "back")
     assert hf.tables_of(Path("methyl.json")) == ["fraction", "reads"] and hf.tables_of(Path("binned.json")) == ["target", "log1p"]
+
+
+def test_a_stores_mask_and_sharing_rule_travel_with_it(tmp_path):
+    assert hf.side_files(tmp_path) == []
+    for n in ("multi_mask.u8", "share.json", "binned.json", "target.f16"):
+        (tmp_path / n).write_bytes(b"x")
+    assert [p.name for p in hf.side_files(tmp_path)] == ["multi_mask.u8", "share.json"]
