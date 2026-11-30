@@ -975,3 +975,8 @@ Anton 644400773).
   ±0.03 swing between evaluations: no win yet, so the latent-loss-off control is not asked for. Probe gain is
   unstable now that hiding costs only 0.018. Waiting: enhancer-gene readout, first own-head line after the restart.
 - T2T arm (644809779): new CHM13 channels at 47k: ATAC 0.666, H3K4me3 0.620, DNase 0.551, CAGE 0.389, CTCF 0.384.
+- 47k own-head line (first real run of the decode path, worked): visible 0.359, hidden 0.275, hidden + predictor
+  0.282, gain 0.08; linear probe 0.370 / 0.349 / 0.373. Enhancer-gene at 45k: JEPA arm 0.241 / 0.295 against twin
+  0.221 / 0.244 (averaged weights; all pairs / chr 3,10,16). 50k and 55k decide; control (`--jepa-weight 1e-6`)
+  suggested only if both confirm (644849525 reply).
+- T2T arm at 50k: no harm on hg38 (all heads up against the old 64-bp run at 45k, with 5k more steps).
