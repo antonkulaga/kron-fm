@@ -901,3 +901,11 @@ Anton 644400773).
   job's working directory). Left as limits: CpG strands split at cell edges; pooled duplicate marking.
 - Writer asks (644617784): a read-weighted methylation score beside the present one, loss unchanged.
 - Conditioning callers fixed (436df3f). Review point 9: local splice usage store building (6678319).
+
+## 30 Nov 05:25 (cluster clock)
+
+- Done: `hg38/splice-usage-local-gtex-v1-bin128` (216 tracks, local usage 0..1, sites under 10 reads left out),
+  both checks read, handed over in 644626348 (review point 9). Suggested a short arm v2 against local.
+- Done: non-finite scan of all 41 binned stores: 0 in each; posted in the same message.
+- Running: 6677793 (GM12878), 6677794 (HepG2), 6678045 (v3 stores). Steps after each as written above.
+- Next while waiting: upload of the K562 CHM13 stores with their side files; `sources.toml`.
