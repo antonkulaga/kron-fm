@@ -531,3 +531,26 @@ def test_a_rebuilt_store_of_a_further_genome_is_taken_the_same_way():
         st.activate("dnase", dict(v2, species=dict(v2["species"], rn7=mouse)), rebuilt=True)
     st.activate("dnase", dict(v2, record_sha256="h2"), rebuilt=True)  # both genomes' stores rebuilt at once
     assert [(c["genome"], c["was"], c["now"]) for c in st.state["store_changes"]] == [(None, "h1", "h2"), ("mm10", "m1", "m2")]
+
+
+def test_a_store_marks_where_unique_and_multi_versions_disagree(tmp_path):
+    p = tmp_path / "m"
+    p.mkdir()
+    ids = ["a", "c_P", "c_M", "amulti", "cmulti_P", "cmulti_M", "lonely"]
+    np.zeros((32, 7), dtype=np.float16).tofile(p / "target.f16")
+    np.zeros((32, 7), dtype=np.float16).tofile(p / "log1p.f16")
+    (p / "binned.json").write_text(json.dumps(dict(
+        ids=ids, cells=32, bin=128, total_bases=4096, genome="toy", scales=[1.0] * 7, nonzero_mean=[1.0] * 7,
+        assays=["DNase-seq"] + ["CAGE"] * 2 + ["DNase-seq"] + ["CAGE"] * 2 + ["DNase-seq"])))
+    assert not X.BinnedTrackStore.open(p).disagrees(0, 1024, 1024).any()          # no mask file: nothing is marked
+    mask = np.zeros((32, 3), dtype=np.uint8)
+    mask[1, 0], mask[2, 1], mask[5, 2] = 1, 1, 1
+    mask.tofile(p / "multi_mask.u8")
+    (p / "multi_mask.json").write_text(json.dumps(dict(pairs=[
+        dict(unique="a", multi="amulti"), dict(unique="c_P", multi="cmulti_P"), dict(unique="c_M", multi="cmulti_M")])))
+    st = X.BinnedTrackStore.open(p)
+    d = st.disagrees(0, 1024, 2048)
+    assert d.shape == (16, 7) and d.sum() == 6 and not d[:, 6].any() and not d[8:].any()
+    assert d[1, [0, 3]].all() and d[2, [1, 4]].all() and d[5, [2, 5]].all()
+    f = st.disagrees(0, 1024, 2048, flip=True)                # rows reversed, a strand's mark on its partner's channel
+    assert f[6, [0, 3]].all() and f[5, [2, 5]].all() and f[2, [1, 4]].all() and f.sum() == 6

@@ -274,6 +274,8 @@ class BinnedTrackStore:
     genome: str
     identity: dict = field(default_factory=dict)
     gaps: list = field(default_factory=list)   # per channel [k, 2] global base spans its source did not cover
+    multi: np.ndarray | None = None   # [cells, pairs] uint8 (``multi_mask.py``): 1 = the pair's two versions disagree
+    multi_col: np.ndarray | None = None   # [T] the column of ``multi`` a channel belongs to, -1 for none
     kind = "tracks_binned"
 
     def consts(self, device) -> tuple:
@@ -307,7 +309,15 @@ class BinnedTrackStore:
             from kron_core.paths import interim_dir
 
             gaps = unobserved_spans(named, pl.read_parquet(interim_dir("genome", str(j.get("genome"))) / "contigs.parquet"))
+        multi, multi_col = None, None
+        if (path / "multi_mask.u8").exists():         # a store with a unique and a multi version of each track
+            pairs = json.loads((path / "multi_mask.json").read_text())["pairs"]
+            multi = np.memmap(path / "multi_mask.u8", dtype=np.uint8, mode="r", shape=(cells, len(pairs)))
+            multi_col = np.full(len(ids), -1, dtype=np.int64)
+            for c, pr in enumerate(pairs):
+                multi_col[[at[pr["unique"]], at[pr["multi"]]]] = c
         return cls(path=path, ids=ids, target=mm("target"), log1p=mm("log1p"), bin=b, gaps=gaps,
+                   multi=multi, multi_col=multi_col,
                    scales=np.asarray(j["scales"], dtype=np.float32),
                    nonzero_mean=np.asarray(j["nonzero_mean"], dtype=np.float32),
                    is_rna=np.array(["RNA-seq" in a for a in j["assays"]], dtype=bool), swap=swap,
@@ -331,6 +341,27 @@ class BinnedTrackStore:
         zero there, which is no measurement: such a row supervises the channel nowhere (a head's ``cmask``)."""
         return np.array([not bool(((g[:, 0] < at + take) & (g[:, 1] > at)).any()) for g in self.gaps], dtype=bool) \
             if self.gaps else np.ones(len(self.ids), dtype=bool)
+
+    def disagrees(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        """``[width / bin, T]`` bool: the cells of bases ``at:at + take`` where a channel's version from uniquely
+        placed reads and its version with multiply placed reads disagree (duplicated sequence: the unique version
+        is blind there, the multi version spreads the signal over the copies). Both channels of a pair are marked.
+        All False for a store without ``multi_mask.u8`` and for a channel without a partner. Rows and channels are
+        laid out as :meth:`window` lays them out, ``flip`` included; what a head does there is the trainer's
+        choice (leave the unique channel unsupervised, weigh the cell down, or score it apart)."""
+        out = np.zeros((width // self.bin, len(self.ids)), dtype=bool)
+        n = take // self.bin
+        if self.multi is None or not n:
+            return out
+        if at % self.bin:
+            raise ValueError(f"a window at base {at} is off the store's {self.bin}-base grid")
+        c = at // self.bin
+        rows = read_rows(self.multi, c, c + n)
+        has = self.multi_col >= 0
+        out[:len(rows), has] = rows[:, self.multi_col[has]] > 0
+        if flip:
+            out[:n] = out[:n][::-1][:, self.swap]
+        return out
 
     def window(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
         """``[width / bin, T, 2]`` float16 (target, log1p) of the cells in bases ``at:at + take``. The window must
