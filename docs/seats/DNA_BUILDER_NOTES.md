@@ -971,3 +971,7 @@ Anton 644400773).
   to jepa.csv; a resumed file is widened). `KronGenome.jepa_decode_eval` decodes the predictor in inference.
 - Tested on the stub only (no predictor decode path there); the real model's decode forward runs first on the
   trainer's card. A head wider than the store gives nan, not a crash. One more forward per guard window.
+- 45k (trainer, 644796180): JEPA arm 0.685 against twin 0.681 on held-out DNase (44k: 0.607 / 0.638), inside the
+  ±0.03 swing between evaluations: no win yet, so the latent-loss-off control is not asked for. Probe gain is
+  unstable now that hiding costs only 0.018. Waiting: enhancer-gene readout, first own-head line after the restart.
+- T2T arm (644809779): new CHM13 channels at 47k: ATAC 0.666, H3K4me3 0.620, DNase 0.551, CAGE 0.389, CTCF 0.384.
