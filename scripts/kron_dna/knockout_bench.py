@@ -109,10 +109,12 @@ class Runner:
         with torch.no_grad(), self.ac():
             x, skips = m.encode(seq[None])
             h = x.transpose(1, 2)
+            rows = None
             if m.context is not None:
-                h = h + m.context_rows(self.ctx, 1, self.dev).unsqueeze(1).to(h.dtype)
+                rows = m.context_rows(self.ctx, 1, self.dev)
+                h = h + rows.unsqueeze(1).to(h.dtype)
             cu = torch.tensor([0, h.shape[1]], dtype=torch.int32, device=self.dev)
-            return m.run_core(h, cu), skips
+            return m.run_core(h, cu, ctx=rows), skips
 
     def decode(self, core: torch.Tensor, skips) -> torch.Tensor:
         m = self.m

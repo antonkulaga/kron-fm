@@ -92,3 +92,21 @@ def test_a_conditioned_head_is_scored_on_the_channels_of_the_windows_cell():
     assert torch.isfinite(loss) and torch.allclose(loss, X.head_loss(pred2, got, ok, picked, bin=4, cmask=has))
     cells = torch.rand(2, 4, 6, 2, generator=g)                       # a pre-binned store's [B, cells, T, k]
     assert torch.equal(X.for_cells(cells, consts, channels)[0][0], cells[0, :, 4:6])
+
+
+def test_the_evaluation_paths_carry_the_deep_context(cpu_mixer):
+    """The cores built outside ``forward`` (the JEPA evaluation's, the capped one of the track evaluation) give the
+    deep maps the same context rows as ``forward`` does: they ran without them and raised."""
+    from kron_dna import evalkit, jepa_eval
+
+    seq = torch.randint(0, 4, (1, 256), generator=torch.Generator().manual_seed(4))
+    plain, deep = small(), small(context_layers=[1, 2])
+    shake(deep)
+    with torch.no_grad():
+        for p in deep.context_deep.parameters():
+            p.copy_(torch.randn(p.shape, generator=torch.Generator().manual_seed(5)) * 0.3)
+        plain.load_state_dict(deep.state_dict(), strict=False)
+        a, _ = jepa_eval.core_of(deep, seq)
+        b = evalkit.core_capped(deep, seq[0], None, 256)
+        assert torch.allclose(a, b, atol=1e-5)                        # both: nuclear context, the same deep maps
+        assert not torch.allclose(a, jepa_eval.core_of(plain, seq)[0], atol=1e-4)      # and the maps take part

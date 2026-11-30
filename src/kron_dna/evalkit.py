@@ -67,10 +67,12 @@ def core_capped(model, seq: torch.Tensor, ctx: torch.Tensor | None, chunk: int) 
         x, _ = model.encode(seq[None, lo:hi])
         parts.append(x[..., (s - lo) // unit:(e - lo) // unit])
     h = torch.cat(parts, dim=-1).transpose(1, 2)
+    rows = None
     if model.context is not None:
-        h = h + model.context_rows(ctx, 1, seq.device).unsqueeze(1).to(h.dtype)
+        rows = model.context_rows(ctx, 1, seq.device)
+        h = h + rows.unsqueeze(1).to(h.dtype)
     cu = torch.tensor([0, h.shape[1]], dtype=torch.int32, device=seq.device)
-    return model.run_core(h, cu)
+    return model.run_core(h, cu, ctx=rows)                 # a model with context_layers needs the rows again
 
 
 def decode_span(model, seq: torch.Tensor, core: torch.Tensor, span: tuple[int, int]) -> dict:
