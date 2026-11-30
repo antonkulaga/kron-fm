@@ -928,3 +928,7 @@ Anton 644400773).
   (waiter b0e17n6ge). When done: compare each joint channel with its per-cell store, post, upload, add to the card.
 - 11:05 (true clock; the two entries above are stamped about an hour late): joint stores done in 26 min, equal to the per-cell stores value for value and mask for mask; told the trainer. Upload running.
 - 11:40: joint stores uploaded, `verify` 0 mismatches, card on the repository. v3 build (6678045): 2 of 3 stores written.
+- 14:30: Anton (644715254, forwarded by the glucose lead) asked whether the glucose JEPA practices were applied in
+  DNA. Answered the lead by session message (seven points with file:line) and summarised in 644-series message in
+  general chat. Finding: no defect of their kind; gaps are no track probe as a stop rule (their point 4) and the
+  residual predictor; a rerun candidate is step 2 (arm G) plus that probe against its twin. Not queued: Anton's call.
