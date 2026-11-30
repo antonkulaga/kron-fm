@@ -909,3 +909,7 @@ Anton 644400773).
 - Done: non-finite scan of all 41 binned stores: 0 in each; posted in the same message.
 - Running: 6677793 (GM12878), 6677794 (HepG2), 6678045 (v3 stores). Steps after each as written above.
 - Next while waiting: upload of the K562 CHM13 stores with their side files; `sources.toml`.
+- 06:00: the five K562 CHM13 stores are on `antonkulaga/kron-fm-tracks-chm13v2` (private) with mask and sharing
+  rule; `verify` finds 0 mismatches; the data card is there too. The first push failed on a small table part the hub
+  took for text; `hf_tracks.py push` now writes a large-file rule for `*.f16` and `*.u8` first (test added).
+  GM12878 and HepG2 stores go up the same way after their split.

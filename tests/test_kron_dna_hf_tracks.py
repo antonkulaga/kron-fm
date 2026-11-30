@@ -45,3 +45,17 @@ def test_a_stores_mask_and_sharing_rule_travel_with_it(tmp_path):
     for n in ("multi_mask.u8", "share.json", "binned.json", "target.f16"):
         (tmp_path / n).write_bytes(b"x")
     assert [p.name for p in hf.side_files(tmp_path)] == ["multi_mask.u8", "share.json"]
+
+
+def test_tables_and_masks_are_declared_large_files_once():
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "hf_tracks_rules", Path(__file__).parents[1] / "scripts" / "kron_dna" / "hf_tracks.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    new = m.binary_rules("*.parquet filter=lfs diff=lfs merge=lfs -text\n*.f16 filter=lfs diff=lfs merge=lfs -text\n")
+    assert new.count("*.f16") == 1 and new.count("*.u8 filter=lfs") == 1 and new.startswith("*.parquet")
+    assert m.binary_rules(new) == new
+    assert m.binary_rules("").splitlines() == [f"{b} filter=lfs diff=lfs merge=lfs -text" for b in m.BINARY]

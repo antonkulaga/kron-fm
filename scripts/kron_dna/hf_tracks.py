@@ -101,6 +101,31 @@ def side_files(src: Path) -> list[Path]:
     return [src / n for n in SIDE if (src / n).exists()]
 
 
+BINARY = ("*.f16", "*.u8")
+
+
+def binary_rules(text: str) -> str:
+    """``.gitattributes`` with a large-file rule for every pattern of ``BINARY`` it lacks. Without the rule the
+    hub decides per file from a sample, takes a small part that is mostly one value for text, and then refuses the
+    commit as holding a binary file."""
+    lines = text.splitlines()
+    known = {ln.split()[0] for ln in lines if ln.split()}
+    return "\n".join(lines + [f"{b} filter=lfs diff=lfs merge=lfs -text" for b in BINARY if b not in known]) + "\n"
+
+
+def mark_binary(api, repo: str) -> None:
+    from huggingface_hub import CommitOperationAdd, hf_hub_download
+
+    try:
+        old = Path(hf_hub_download(repo, ".gitattributes", repo_type="dataset")).read_text()
+    except Exception:
+        old = ""
+    new = binary_rules(old)
+    if new != old:
+        api.create_commit(repo, repo_type="dataset", commit_message="tables and masks are large files",
+                          operations=[CommitOperationAdd(".gitattributes", new.encode())])
+
+
 @app.command()
 def push(repo: str, root: Path, genome: str, stores: list[str], public: bool = False) -> None:
     from huggingface_hub import CommitOperationAdd, HfApi
@@ -108,6 +133,7 @@ def push(repo: str, root: Path, genome: str, stores: list[str], public: bool = F
     api = HfApi()
     api.create_repo(repo, repo_type="dataset", private=not public, exist_ok=True)
     have = set(api.list_repo_files(repo, repo_type="dataset"))
+    mark_binary(api, repo)
     for s in stores:
         src, dst = root / genome / s, f"{genome}/{s}"
         if f"{dst}/parts.json" in have:
