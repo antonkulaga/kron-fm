@@ -287,6 +287,9 @@ def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, nor
     if not den.all():
         raise typer.BadParameter("no autosome among the chromosomes, or a distance with no unmasked pair: no expected curve")
     expected = num / den
+    if not (expected > 0).all():                   # all-zero pairs at a distance: every map would be divided by 0
+        raise typer.BadParameter(f"the expected contact is zero at {int((expected <= 0).sum())} distances: the map "
+                                 "is too sparse for this cell size and reach")
     out.mkdir(parents=True, exist_ok=True)
     offset = 0
     with open(out / "contacts.f16", "wb") as fh:
