@@ -33,6 +33,7 @@ to 128-base cells, as training targets of the kron-fm DNA model (https://github.
 | `chm13v2/hepg2-atac-realigned-t2t-v1-bin128` | 2 | HepG2 ATAC cut sites, read counts (ENCSR042AWH) | ENCODE reads, realigned here |
 | `chm13v2/hepg2-ctcf-realigned-t2t-v1-bin128` | 2 | HepG2 CTCF ChIP over control (ENCSR000DUG) | ENCODE reads, realigned here |
 | `chm13v2/hepg2-h3k4me3-realigned-t2t-v1-bin128` | 2 | HepG2 H3K4me3 ChIP over control (ENCSR000DUF) | ENCODE reads, realigned here |
+| `chm13v2/joint-<head>-realigned-t2t-v1-bin128`, `<head>` = `cage`, `dnase`, `atac`, `ctcf`, `h3k4me3` | 12 for CAGE, 6 each for the others | the three cell lines' channels of one kind in one store (K562, GM12878, HepG2 in that order), values and masks equal to the per-cell stores | ENCODE reads, realigned here |
 
 The ChIP source files hold the log2 ratio of ChIP over control; the store holds the ratio itself. The PRO-seq and
 RNA-seq files are the consortium's `default` alignment variant.

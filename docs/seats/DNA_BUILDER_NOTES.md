@@ -926,3 +926,4 @@ Anton 644400773).
 - 11:05: the trainer (644681078) needs one store per head and genome: job 6679711 builds
   `chm13v2/joint-<head>-realigned-t2t-v1-bin128` over K562, GM12878, HepG2 with `reads_t2t/joint_store.sh`
   (waiter b0e17n6ge). When done: compare each joint channel with its per-cell store, post, upload, add to the card.
+- 11:05 (true clock; the two entries above are stamped about an hour late): joint stores done in 26 min, equal to the per-cell stores value for value and mask for mask; told the trainer. Upload running.
