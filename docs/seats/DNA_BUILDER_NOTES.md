@@ -933,3 +933,7 @@ Anton 644400773).
   general chat. Finding: no defect of their kind; gaps are no track probe as a stop rule (their point 4) and the
   residual predictor; a rerun candidate is step 2 (arm G) plus that probe against its twin. Not queued: Anton's call.
 - 13:00: trainer (644715882) confirms the runs as I described; a card is free for a step-2 rerun from ~21:45 on gpu12 without stopping a race line. If Anton says yes, the track probe of predicted states (guard metric and stop rule) is mine to write.
+- 13:20: v3 stores done (6678045, 9 h 6 min): ids equal v2's; 38 / 91 / 1 strands replaced with own constants, the
+  rest v2's; source checks equal or better than v2. Handed over in 644717809; the trainer takes them into the two
+  runs starting today (644717947). Review item 14 done: `rna` in the cells cache key (`same_build`, older caches
+  without the flag still hold). Next: upload of the three v3 stores to the hg38 and mm10 dataset repositories.

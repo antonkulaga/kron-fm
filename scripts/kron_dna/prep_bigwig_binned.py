@@ -61,9 +61,10 @@ def one(fid: str) -> dict:
     key = track_key(src / f"{fid}.bigWig", b, _G["percentile"], _G["split_id"], _G["exact"])
     key["constants"] = list(_G["constants"][fid]) if fid in _G["constants"] else None
     key["log2_ratio"] = bool(_G["log2_ratio"])
+    key["rna"] = bool(_G["rna"][fid])
     if side.exists():
         old = json.loads(side.read_text())
-        if old.get("built_from") == key:
+        if same_build(old.get("built_from"), key):
             return old
     bw = (Pow2 if _G["log2_ratio"] else Signed)(pyBigWig.open(str(src / f"{fid}.bigWig")))   # minus-strand files may be negative
     split = _G["split"]
@@ -108,6 +109,15 @@ def track_key(source: Path, bin: int, percentile: float, split_id: str, exact: b
     st = source.stat()
     return dict(source=source.name, size=st.st_size, mtime_ns=st.st_mtime_ns, bin=bin, percentile=percentile,
                 split=split_id, exact=bool(exact))
+
+
+def same_build(old: dict | None, key: dict) -> bool:
+    """Whether cached cells built from ``old`` are those ``key`` asks for. ``rna`` (the 0.75 power of the training
+    target, set by the selection's assay) joined the key later: a cache without it was written before the flag was
+    recorded and is taken as built with the assay the selection states now."""
+    if old is None:
+        return False
+    return {"rna": key["rna"], **old} == key
 
 
 def _init(g: dict) -> None:

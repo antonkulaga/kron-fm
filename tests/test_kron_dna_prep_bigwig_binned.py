@@ -192,3 +192,15 @@ def test_a_log2_ratio_file_is_read_as_the_ratio():
 
     got = Pow2(Fake()).values("chr1", 0, 4)
     assert got[:3].tolist() == [0.5, 1.0, 8.0] and np.isnan(got[3]) and Pow2(Fake()).sign == 1.0
+
+
+def test_cache_is_stale_when_the_assay_turns_rna_but_an_older_cache_without_the_flag_holds():
+    spec = importlib.util.spec_from_file_location(
+        "pbb_key", Path(__file__).parents[1] / "scripts" / "kron_dna" / "prep_bigwig_binned.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    key = dict(source="a.bigWig", size=1, bin=128, rna=True)
+    assert m.same_build(dict(key), key)
+    assert not m.same_build(dict(key, rna=False), key)          # the selection's assay changed: rebuild
+    assert m.same_build({k: v for k, v in key.items() if k != "rna"}, key)   # written before the flag existed
+    assert not m.same_build(dict(key, bin=32), key) and not m.same_build(None, key)
