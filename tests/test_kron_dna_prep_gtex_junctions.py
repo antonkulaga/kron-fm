@@ -46,3 +46,17 @@ def test_a_junction_is_annotated_when_any_annotation_names_it():
 
     got = pl.DataFrame({"annotated": ["0", "gC26,vG19", "1"]}).with_columns(gtex.annotated_flag(pl.col("annotated")))
     assert got["annotated"].to_list() == [0, 1, 1]
+
+
+def test_local_usage_is_the_share_of_crossing_reads_that_use_the_site():
+    # plus strand: exon skipping. Introns 11-20 and 31-40 include the middle exon (90 reads each), 11-40 skips it (10)
+    start, end = np.array([11, 31, 11]), np.array([20, 40, 40])
+    strand, reads = np.array(["+", "+", "+"]), np.array([90.0, 90.0, 10.0])
+    got = gtex.local_usage(start, end, strand, reads, min_reads=10)
+    pos, val = got[("donor", "+")]
+    assert pos.tolist() == [10, 30] and np.allclose(val, [1.0, 0.9])          # the first donor is used by all 100
+    pos, val = got[("acceptor", "+")]
+    assert pos.tolist() == [19, 39] and np.allclose(val, [0.9, 1.0])          # the middle exon's acceptor: 90 of 100
+    weak = gtex.local_usage(start, end, strand, reads / 20, min_reads=10)     # 5 reads at most: no share is given
+    assert len(weak[("donor", "+")][0]) == 0
+    assert gtex.skipping(np.array([10, 20, 25, 39]), np.array([10]), np.array([39]), np.array([7.0])).tolist() == [0, 7, 7, 0]

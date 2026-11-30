@@ -18,7 +18,9 @@ A tissue already written is skipped.
 
 ``sites`` turns each tissue's junctions into four per-base tracks, as ``splice-sites-v1`` lays sites out: donor = the
 intron's first base in the transcript's direction, acceptor = its last; value = reads of all junctions using that
-base as that site, per million junction reads of the tissue. Files ``<slug>-donor_P.bigWig``, ``-donor_M``,
+base as that site, per million junction reads of the tissue; with ``--local``, the share of the reads using the
+site among those using or passing over it (0..1, sites with under ``--min-reads`` such reads left out), which does
+not follow the gene's expression. Files ``<slug>-donor_P.bigWig``, ``-donor_M``,
 ``-acceptor_P``, ``-acceptor_M`` (P plus strand, M minus), and a selection with the columns of the ENCODE ones
 (assay ``splice-donor`` / ``splice-acceptor``, biosample the tissue).
 """
@@ -69,6 +71,36 @@ def site_counts(start: np.ndarray, end: np.ndarray, strand: np.ndarray, reads: n
         for kind, pos in (("donor", first if sign == "+" else last), ("acceptor", last if sign == "+" else first)):
             u, inv = np.unique(pos, return_inverse=True)
             out[(kind, sign)] = (u, np.bincount(inv, weights=reads[m], minlength=len(u)))
+    return out
+
+
+def skipping(pos: np.ndarray, first: np.ndarray, last: np.ndarray, reads: np.ndarray) -> np.ndarray:
+    """Per position, the reads of the junctions (introns ``first``..``last``, 0-based, one strand) that pass over
+    it: the position lies strictly inside the intron, so the transcript that read came from did not use it."""
+    by_first, by_last = np.argsort(first, kind="stable"), np.argsort(last, kind="stable")
+    c_first = np.r_[0.0, np.cumsum(reads[by_first])]
+    c_last = np.r_[0.0, np.cumsum(reads[by_last])]
+    started = c_first[np.searchsorted(first[by_first], pos, side="left")]       # introns with first < pos
+    ended = c_last[np.searchsorted(last[by_last], pos, side="right")]           # introns with last <= pos
+    return started - ended
+
+
+def local_usage(start: np.ndarray, end: np.ndarray, strand: np.ndarray, reads: np.ndarray,
+                min_reads: float = 10.0) -> dict:
+    """As :func:`site_counts`, but the value of a site is the share of the transcripts crossing it that use it:
+    reads of the junctions using the base as that site, over those plus the reads of the same-strand junctions
+    that pass over it (0..1). A count per million of the tissue follows the gene's expression; this does not.
+    Sites with fewer than ``min_reads`` reads using or passing over them are left out (too few to give a share)."""
+    out = {}
+    counts = site_counts(start, end, strand, reads)
+    for sign in "+-":
+        m = strand == sign
+        first, last, r = start[m] - 1, end[m] - 1, reads[m].astype(np.float64)
+        for kind in ("donor", "acceptor"):
+            pos, own = counts[(kind, sign)]
+            total = own + skipping(pos, first, last, r)
+            ok = total >= min_reads
+            out[(kind, sign)] = (pos[ok], own[ok] / total[ok])
     return out
 
 
@@ -127,7 +159,10 @@ def tissues(raw: Path, out: Path, chunk: int = 20_000_000) -> None:
 
 
 @app.command()
-def sites(tables: Path, out: Path, select: Path, name: str = "hg38") -> None:
+def sites(tables: Path, out: Path, select: Path, name: str = "hg38",
+          local: bool = typer.Option(False, help="a site's value is its share of the reads using or passing over "
+                                                 "it (0..1), not its reads per million of the tissue"),
+          min_reads: float = 10.0) -> None:
     import polars as pl
     import pyBigWig
 
@@ -146,15 +181,18 @@ def sites(tables: Path, out: Path, select: Path, name: str = "hg38") -> None:
                  for kind in ("donor", "acceptor") for sign in "+-"}
         for (kind, sign), dst in files.items():
             rows.append([len(rows), s, dst.stem, f"splice-{kind}", book[s]["tissue"], "",
-                         f"{'plus' if sign == '+' else 'minus'} strand {kind} usage, junction reads per million",
+                         f"{'plus' if sign == '+' else 'minus'} strand {kind} usage, "
+                         + ("share of the reads using or passing over the site" if local is True
+                            else "junction reads per million"),
                          book[s]["samples"], dst.stem])
         if all(d.exists() for d in files.values()):
             continue
         got = {}
         for chrom, part in t.partition_by("chrom", as_dict=True).items():
             chrom = chrom[0] if isinstance(chrom, tuple) else chrom
-            for key, v in site_counts(part["start"].to_numpy(), part["end"].to_numpy(), part["strand"].to_numpy(),
-                                      part["reads"].to_numpy().astype(np.float64)).items():
+            a = (part["start"].to_numpy(), part["end"].to_numpy(), part["strand"].to_numpy(),
+                 part["reads"].to_numpy().astype(np.float64))
+            for key, v in (local_usage(*a, min_reads=min_reads) if local is True else site_counts(*a)).items():
                 got[(chrom, *key)] = v
         for (kind, sign), dst in files.items():
             tmp = str(dst) + ".part"
@@ -164,7 +202,7 @@ def sites(tables: Path, out: Path, select: Path, name: str = "hg38") -> None:
                 if (c, kind, sign) in got:
                     pos, val = got[(c, kind, sign)]
                     ok = pos < sizes[c]
-                    pos, val = pos[ok], val[ok] * per_million
+                    pos, val = pos[ok], val[ok] * (1.0 if local is True else per_million)
                     bw.addEntries([c] * len(pos), pos.tolist(), ends=(pos + 1).tolist(), values=val.tolist())
             bw.close()
             Path(tmp).rename(dst)
