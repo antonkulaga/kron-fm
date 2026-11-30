@@ -276,6 +276,7 @@ class BinnedTrackStore:
     gaps: list = field(default_factory=list)   # per channel [k, 2] global base spans its source did not cover
     multi: np.ndarray | None = None   # [cells, pairs] uint8 (``multi_mask.py``): 1 = the pair's two versions disagree
     multi_col: np.ndarray | None = None   # [T] the column of ``multi`` a channel belongs to, -1 for none
+    multi_unique: np.ndarray | None = None   # [T] bool: the channel is a pair's version from uniquely placed reads
     kind = "tracks_binned"
 
     def consts(self, device) -> tuple:
@@ -309,15 +310,16 @@ class BinnedTrackStore:
             from kron_core.paths import interim_dir
 
             gaps = unobserved_spans(named, pl.read_parquet(interim_dir("genome", str(j.get("genome"))) / "contigs.parquet"))
-        multi, multi_col = None, None
+        multi, multi_col, multi_unique = None, None, None
         if (path / "multi_mask.u8").exists():         # a store with a unique and a multi version of each track
             pairs = json.loads((path / "multi_mask.json").read_text())["pairs"]
             multi = np.memmap(path / "multi_mask.u8", dtype=np.uint8, mode="r", shape=(cells, len(pairs)))
-            multi_col = np.full(len(ids), -1, dtype=np.int64)
+            multi_col, multi_unique = np.full(len(ids), -1, dtype=np.int64), np.zeros(len(ids), dtype=bool)
             for c, pr in enumerate(pairs):
                 multi_col[[at[pr["unique"]], at[pr["multi"]]]] = c
+                multi_unique[at[pr["unique"]]] = True
         return cls(path=path, ids=ids, target=mm("target"), log1p=mm("log1p"), bin=b, gaps=gaps,
-                   multi=multi, multi_col=multi_col,
+                   multi=multi, multi_col=multi_col, multi_unique=multi_unique,
                    scales=np.asarray(j["scales"], dtype=np.float32),
                    nonzero_mean=np.asarray(j["nonzero_mean"], dtype=np.float32),
                    is_rna=np.array(["RNA-seq" in a for a in j["assays"]], dtype=bool), swap=swap,
@@ -361,6 +363,15 @@ class BinnedTrackStore:
         out[:len(rows), has] = rows[:, self.multi_col[has]] > 0
         if flip:
             out[:n] = out[:n][::-1][:, self.swap]
+        return out
+
+    def keep(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        """``[width / bin, T]`` bool for a head loss's ``keep``: False in the cells where a unique-reads channel
+        disagrees with its multi version (its value there is blindness, not a measurement); the multi channel and
+        every other channel stay True. All True for a store without the mask."""
+        out = np.ones((width // self.bin, len(self.ids)), dtype=bool)
+        if self.multi is not None:
+            out &= ~(self.disagrees(at, take, width, flip) & self.multi_unique[None, :])
         return out
 
     def window(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
@@ -668,9 +679,11 @@ def _bce_sum(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: t
     return (per * _values(ok.unsqueeze(-1), cmask)).sum()
 
 
-def _values(m: torch.Tensor, cmask: torch.Tensor | None) -> torch.Tensor:
-    """A position mask ``[B, L, 1]`` times the rows' channel mask ``[B, T]`` (None: every channel)."""
-    return m if cmask is None else m * cmask.to(m.dtype).unsqueeze(1)
+def _values(m: torch.Tensor, cmask: torch.Tensor | None, keep: torch.Tensor | None = None) -> torch.Tensor:
+    """A position mask ``[B, L, 1]`` times the rows' channel mask ``[B, T]`` (None: every channel) times a mask per
+    value ``keep`` ``[B, L, T]`` (None: every value)."""
+    m = m if cmask is None else m * cmask.to(m.dtype).unsqueeze(1)
+    return m if keep is None else m * keep.to(m.dtype)
 
 
 def _n_values(ok: torch.Tensor, t: int, cmask: torch.Tensor | None) -> torch.Tensor:
@@ -738,11 +751,16 @@ def for_cells(want: torch.Tensor, consts: tuple, channels: torch.Tensor) -> tupl
 
 
 def head_loss(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: tuple,
-              kind: str = "tracks", bin: int = 1, cmask: torch.Tensor | None = None) -> torch.Tensor:
+              kind: str = "tracks", bin: int = 1, cmask: torch.Tensor | None = None,
+              keep: torch.Tensor | None = None) -> torch.Tensor:
     """The head's loss on a whole window: ``pred`` [B, L, T] raw outputs, ``want`` [B, L, T] stored targets, ``ok``
     [B, L] from :func:`supervised`, ``consts`` the store's on ``pred``'s device. ``kind`` "tracks": the NTv3 head's
     Poisson-multinomial on scaled signal; "binary": weighted BCE, the mean over supervised values. ``cmask`` [B, T]:
-    the channels each row supervises (a further species' rows, ``SpeciesStores``); None: all."""
+    the channels each row supervises (a further species' rows, ``SpeciesStores``); None: all. ``keep`` [B, cells, T]
+    bool, for a pre-binned store only: the values that count (``BinnedTrackStore.keep``: a unique-reads channel
+    is left out where it disagrees with its multi version); None: all."""
+    if keep is not None and kind != "tracks_binned":
+        raise ValueError("keep is a per-cell mask of a pre-binned track store")
     if kind == "binary":
         if bin != 1:
             raise ValueError("a binary head predicts per base")
@@ -751,24 +769,29 @@ def head_loss(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: 
         tot, n = fraction_sums(pred, want, ok, bin, cmask)
         return tot / n.clamp_min(1)
     y, m = (want[..., 0].float(), pool_ok(ok, bin)) if kind == "tracks_binned" else binned_targets(want, ok, consts, bin)
-    return G.poisson_multinomial_loss(F.softplus(pred.float()), y, _values(m.unsqueeze(-1), cmask))
+    return G.poisson_multinomial_loss(F.softplus(pred.float()), y, _values(m.unsqueeze(-1), cmask, keep))
 
 
 def head_loss_parts(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: tuple, bin: int = 1,
-                    kind: str = "tracks", cmask: torch.Tensor | None = None) -> dict:
+                    kind: str = "tracks", cmask: torch.Tensor | None = None,
+                    keep: torch.Tensor | None = None) -> dict:
     """The same for one piece of a split window, on the piece's card: the sums
     :func:`kron_dna.genome.poisson_multinomial_combine` joins on the first card into :func:`head_loss`'s value."""
     y, m = (want[..., 0].float(), pool_ok(ok, bin)) if kind == "tracks_binned" else binned_targets(want, ok, consts, bin)
-    return G.poisson_multinomial_parts(F.softplus(pred.float()), y, _values(m.unsqueeze(-1), cmask))
+    return G.poisson_multinomial_parts(F.softplus(pred.float()), y, _values(m.unsqueeze(-1), cmask, keep))
 
 
 def split_head_loss(pieces: list, name: str, want: torch.Tensor, ok: torch.Tensor, consts_on, device,
-                    kind: str = "tracks", bin: int = 1, cmask: torch.Tensor | None = None) -> torch.Tensor:
+                    kind: str = "tracks", bin: int = 1, cmask: torch.Tensor | None = None,
+                    keep: torch.Tensor | None = None) -> torch.Tensor:
     """:func:`head_loss` of head ``name`` from the pieces of ``forward_split``: targets go from the host to each
     piece's card, only per-(row, track) sums cross to ``device``. ``consts_on(device)`` gives that card's constants.
     Each piece's outputs cover its ``x_at`` bases (the model's ``x_span`` within the piece); ``ok`` must be zero
     outside the span, which :func:`span_of` guarantees."""
+    if keep is not None and kind != "tracks_binned":
+        raise ValueError("keep is a per-cell mask of a pre-binned track store")
     cm = (lambda p: None) if cmask is None else (lambda p: cmask[p.rows].to(p.device))
+    kp = (lambda p: None) if keep is None else (lambda p: keep[p.rows, p.x_at[0] // bin:p.x_at[1] // bin].to(p.device))
     if kind == "fraction_binned":
         sums = [fraction_sums(p.x[name], want[p.rows, p.x_at[0] // bin:p.x_at[1] // bin].to(p.device),
                               ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), bin, cm(p)) for p in pieces]
@@ -781,7 +804,7 @@ def split_head_loss(pieces: list, name: str, want: torch.Tensor, ok: torch.Tenso
     cell = bin if kind == "tracks_binned" else 1      # a pre-binned store's targets are per cell, not per base
     parts = [(p.rows, head_loss_parts(p.x[name], want[p.rows, p.x_at[0] // cell:p.x_at[1] // cell].to(p.device),
                                       ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), consts_on(p.device), bin, kind,
-                                      cm(p)))
+                                      cm(p), kp(p)))
              for p in pieces]
     return G.poisson_multinomial_combine(parts, want.shape[0], device)
 

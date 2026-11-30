@@ -554,3 +554,32 @@ def test_a_store_marks_where_unique_and_multi_versions_disagree(tmp_path):
     assert d[1, [0, 3]].all() and d[2, [1, 4]].all() and d[5, [2, 5]].all()
     f = st.disagrees(0, 1024, 2048, flip=True)                # rows reversed, a strand's mark on its partner's channel
     assert f[6, [0, 3]].all() and f[5, [2, 5]].all() and f[2, [1, 4]].all() and f.sum() == 6
+    k = st.keep(0, 1024, 2048)                                # only the unique member of a pair is left out
+    assert (~k).sum() == 3 and not k[1, 0] and not k[2, 1] and not k[5, 2] and k[:, 3:].all()
+
+
+def test_a_kept_out_value_does_not_reach_a_binned_heads_loss():
+    from types import SimpleNamespace
+
+    torch.manual_seed(3)
+    b, cells, t, bin_ = 2, 8, 3, 128
+    pred = torch.randn(b, cells, t)
+    want = torch.rand(b, cells, t, 2)
+    ok = torch.ones(b, cells * bin_)
+    keep = torch.ones(b, cells, t, dtype=torch.bool)
+    full = X.head_loss(pred, want, ok, (), "tracks_binned", bin_)
+    assert torch.allclose(X.head_loss(pred, want, ok, (), "tracks_binned", bin_, keep=keep), full)
+    keep[0, 2:5, 1] = False
+    masked = X.head_loss(pred, want, ok, (), "tracks_binned", bin_, keep=keep)
+    assert not torch.allclose(masked, full)
+    pred2, want2 = pred.clone(), want.clone()
+    pred2[0, 2:5, 1], want2[0, 2:5, 1] = 7.0, 9.0                    # what is kept out may hold anything
+    assert torch.allclose(X.head_loss(pred2, want2, ok, (), "tracks_binned", bin_, keep=keep), masked)
+    # the same from the pieces of a split window: two halves of the cells, each with its part of keep
+    cpu = torch.device("cpu")
+    pieces = [SimpleNamespace(rows=slice(0, b), x={"h": pred[:, a // bin_:z // bin_]}, x_at=(a, z), device=cpu)
+              for a, z in ((0, 4 * bin_), (4 * bin_, 8 * bin_))]
+    got = X.split_head_loss(pieces, "h", want, ok, lambda d: (), cpu, "tracks_binned", bin_, keep=keep)
+    assert torch.allclose(got, masked, rtol=1e-5)
+    with pytest.raises(ValueError):
+        X.head_loss(pred, want[..., 0], ok[:, :cells], (), "binary", keep=keep)
