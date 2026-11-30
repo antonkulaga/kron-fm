@@ -554,3 +554,60 @@ def test_a_binned_store_gap_takes_its_channel_out_of_the_row_mask(genomes, tmp_p
     args = [a if a != f"dnase:{store}" else f"dnase:{binned}" for a in child]
     res, _ = run(cli, monkeypatch, root, tmp_path / "child", args)
     assert res.exit_code == 0, res.output + repr(res.exception)
+
+
+def test_an_init_adding_a_genome_after_a_further_one_keeps_every_old_readout_row(genomes, tmp_path, monkeypatch):
+    """The T2T arm's case (Astra's review, 30 Nov): a parent whose head already carries a further genome's channels
+    (hg38 + mm10 there; hgt + gB here) and whose stage records the primary's ids only, initialising a child that
+    appends one more genome (CHM13 there; gA here). The readout widened at init keeps the parent's rows, the further
+    genome's included, at their positions, and the new genome's rows are fresh."""
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    lab_h = splice_labels(tmp_path, genomes["hgt"], "lab_h")
+    (tmp_path / "gb").mkdir()
+    (tmp_path / "ga").mkdir()
+    gb_store = make_store(tmp_path / "gb", genomes["gB"])
+    ga_store = make_store(tmp_path / "ga", genomes["gA"])
+    base = [a if a != "splice:2" else f"splice:{lab_h}" for a in child] + ["--genome", "gB:0.3:0", "--xhead-only", "0"]
+    first = tmp_path / "first"
+    res, _ = run(cli, monkeypatch, root, first, base + ["--stop-step", "8", "--xhead-species", f"dnase=gB:{gb_store}"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    f = torch.load(first / "checkpoint.pt", map_location="cpu", weights_only=False)
+    w_parent = {k: v for k, v in f["model"].items() if k.startswith("xheads.dnase.")}
+    assert all(v.shape[0] == 6 for v in w_parent.values() if v.dim() >= 1)
+    seen = {}
+    real_expand = G.expand_state_dict
+
+    def spy(state, model, **kw):                     # the widened tensors as they go into the model, before training
+        seen.update({k: v.clone() for k, v in state.items() if k.startswith("xheads.dnase.")})
+        return real_expand(state, model, **kw)
+
+    monkeypatch.setattr(G, "expand_state_dict", spy)
+    k = base.index("--init")
+    again = base[:k + 1] + [str(first / "checkpoint.pt"), "--start-step", "8"] + base[k + 4:] + [
+        "--genome", "gA:0.3:0:a4", "--xhead-species", f"dnase=gB:{gb_store}", "--xhead-species", f"dnase=gA:{ga_store}"]
+    res, _ = run(cli, monkeypatch, root, tmp_path / "child3", again)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    text = MGT.flat(res.output)
+    assert "widened readouts (old channels kept, new rows fresh): dnase 6 -> 9" in text
+    e = torch.load(tmp_path / "child3" / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert e["xstage"]["state"]["stores"]["dnase"]["species"]["gB"]["channels"] == [3, 4, 5]
+    assert e["xstage"]["state"]["stores"]["dnase"]["species"]["gA"]["channels"] == [6, 7, 8]
+    for name, v in w_parent.items():
+        if v.dim() >= 1:
+            assert seen[name].shape[0] == 9
+            assert torch.equal(seen[name][:6], v), name           # hgt and gB rows where they were
+    # the same child with its genomes listed the other way round: gA's channels come before gB's, and gB's trained
+    # rows follow gB's channels by id (a positional copy put them on gA's)
+    seen.clear()
+    swapped = again[:-4] + ["--xhead-species", f"dnase=gA:{ga_store}", "--xhead-species", f"dnase=gB:{gb_store}"]
+    res, _ = run(cli, monkeypatch, root, tmp_path / "child3s", swapped)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "readout rows matched to the checkpoint's channels by id (the order or selection changed): dnase 6 of 9 kept" \
+        in MGT.flat(res.output)
+    e = torch.load(tmp_path / "child3s" / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert e["xstage"]["state"]["stores"]["dnase"]["species"]["gA"]["channels"] == [3, 4, 5]
+    assert e["xstage"]["state"]["stores"]["dnase"]["species"]["gB"]["channels"] == [6, 7, 8]
+    for name, v in w_parent.items():
+        if v.dim() >= 1:
+            assert torch.equal(seen[name][:3], v[:3]) and torch.equal(seen[name][6:], v[3:]), name
+            assert not torch.equal(seen[name][3:6], v[3:]), name

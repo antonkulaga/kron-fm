@@ -2744,7 +2744,20 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         # each head's channel ids in the checkpoint (its stage records the store it trained on): readout rows are
         # matched by id, not by position (review 23 Nov: a reordered or re-selected store would otherwise put an old
         # channel's weights on another channel); a checkpoint without ids keeps the positional copy
-        old_ids_ = {h_: list(st_.get("ids") or []) for h_, st_ in
+        def full_ids_(st_):
+            # the primary's ids, then each further genome's own channels named as SpeciesStores names them
+            # ("genome:id" at the column the stage recorded): without them a parent with a further genome had ids
+            # for its primary rows only, the id match was skipped, and a child listing its genomes in another order
+            # got one genome's rows on another's channels (30 Nov, the T2T arm's init test)
+            out_ = list(st_.get("ids") or [])
+            for g_, e_ in (st_.get("species") or {}).items():
+                for i_, c_ in zip(e_.get("ids") or [], e_.get("channels") or []):
+                    c_ = int(c_)
+                    if c_ >= len(st_.get("ids") or []):
+                        out_ += [None] * (c_ + 1 - len(out_)) if c_ >= len(out_) else []
+                        out_[c_] = f"{g_}:{i_}"
+            return out_ if None not in out_ else list(st_.get("ids") or [])
+        old_ids_ = {h_: full_ids_(st_) for h_, st_ in
                     (((init_state.get("xstage") or {}).get("state") or {}).get("stores") or {}).items()}
         for k_, v_ in list(init_state["model"].items()):
             w_ = own_.get(k_)
