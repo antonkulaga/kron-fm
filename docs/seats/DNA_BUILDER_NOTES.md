@@ -847,3 +847,17 @@ Anton 644400773).
 - Measured: K562 ATAC 10 h 27 on 16 cores; ChIP pairs 12 and 20 min; recount + store + mask 16 min.
 - Next: GM12878 and HepG2 by Fri 4 Dec (fetch lists as `k562-list.txt`; subsample ATAC to 200 M pairs if as deep).
   Open as before: contacts card on HF; review points 9, 11, 12; conditioning callers.
+
+## 30 Nov 03:30 — cell lines running, review point 11, contacts card
+
+- Jobs 6677793 (GM12878) and 6677794 (HepG2): `reads-t2t/code/cell.sh` fetches, aligns, bins, checks, masks; stores
+  `chm13v2/{gm12878,hepg2}-realigned-t2t-v1-bin128`. Experiments: GM12878 DNase ENCSR507IEF, ATAC ENCSR095QNB, CAGE
+  ENCSR000CKA, CTCF ENCSR000DRZ, H3K4me3 ENCSR000DRY, control ENCSR000DRV; HepG2 DNase ENCSR094FWH (first 251 M
+  pairs of 377 M), ATAC ENCSR042AWH, CAGE ENCSR000CJM, CTCF ENCSR000DUG, H3K4me3 ENCSR000DUF, control ENCSR000DUC.
+  Hand over like K562 (644602449) when they end.
+- Review point 11 fixed (1e2efd7, 4ccdf09; reported 644603783, where I wrongly wrote "e0-series commits"):
+  `encode_select.choose` picks within one processing run. Existing stores: stranded pairs from two runs: hg38
+  RNA-seq 91 of 231, mm10 RNA 38 of 310, one PRO-cap experiment. **unattended, after the cell lines:** replace one
+  strand of each mixed pair by its partner of the same run, rebuild those tracks, tell the trainer first.
+- `antonkulaga/kron-fm-contacts` has its description (docs/data/hf-contacts.md, 6c16e23).
+- Open: review points 9, 12; conditioning callers.
