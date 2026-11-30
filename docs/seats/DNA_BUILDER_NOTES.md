@@ -960,3 +960,6 @@ Anton 644400773).
   check that the CLI allows it (line ~1476 refuses predictor options when `--jepa-weight <= 0`), and give the
   trainer exact arguments.
 - Not measured: spread of the probe score over choices of the 16 windows.
+- Control without new code: the arm's arguments with `--jepa-weight 1e-6` (weight 0 is refused with the predictor
+  options, cli.py ~1476; the latent term enters as `jepa_weight * jepa_term`, so 1e-6 leaves the predictor and the
+  decode path and removes the latent loss in effect). Check the regulariser's own weight before sending.
