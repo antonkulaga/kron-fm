@@ -1720,6 +1720,28 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         held_ = float((np.asarray(x_gsplit[g_s][::1000]) == 4).mean())       # every 1,000th base: an estimate
         say(f"--xhead-genome-split {g_s}: {held_:.1%} of its bases held out")
 
+    def x_parts(st_):
+        """A head's stores by genome (None: the primary)."""
+        return dict(st_.parts) if isinstance(st_, XH.SpeciesStores) else {None: st_}
+
+    # heads whose binned stores carry a unique-against-multi mask (multi_mask.u8): their loss leaves a unique-reads
+    # channel out where it disagrees with its multi version (builder cbededa)
+    x_keep = {n_ for n_, st_ in xstores.items() if st_.kind == "tracks_binned"
+              and any(getattr(s_, "multi", None) is not None for s_ in x_parts(st_).values())}
+    if x_keep:
+        say(f"--xhead: unique-against-multi keep mask on {sorted(x_keep)}")
+
+    def x_keep_row(st_, g_name, read_, at, take, wrow, flip_row):
+        """``[cells, T]`` bool keep mask of one row of head store ``st_``: False only where a unique-reads channel of
+        the row's genome disagrees with its multi version; True for every channel of other genomes and unread rows."""
+        out = np.ones((wrow // st_.bin, len(st_.ids)), dtype=bool)
+        part_ = x_parts(st_).get(g_name)
+        if read_ and part_ is not None and getattr(part_, "multi", None) is not None:
+            k_ = part_.keep(at, take, wrow, flip_row)
+            cols_ = st_.cols[g_name] if isinstance(st_, XH.SpeciesStores) else np.arange(k_.shape[1])
+            out[:, cols_] = k_
+        return out
+
     def x_mask(st_, g_name):
         """The channels of head store ``st_`` a row of genome ``g_name`` supervises (None: the primary genome)."""
         if isinstance(st_, XH.SpeciesStores):
@@ -2136,6 +2158,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         nt_t, nt_s, nt_c, nt_x = [], [], [], []
         xh_t = {n_: [] for n_ in xstores}            # --xhead: each head's stored targets per row
         xh_m = {n_: [] for n_ in xstores}            # and the channels each row supervises
+        xh_k = {n_: [] for n_ in x_keep}             # and, for masked stores, the cells each channel supervises
         rep_rows = []
         rw_rows = []                                 # --repeat-loss-weight: each row's full repeat flags
         hole_rows = []                               # --hole-share: each row's hidden bases
@@ -2353,6 +2376,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     xh_t[n_].append((st_.window(at, take, wrow, flip_row, genome=g_row) if fg is not None else
                                      st_.window(at, take, wrow, flip_row)) if read_ else st_.empty(wrow))
                     xh_m[n_].append(x_mask(st_, g_row) if read_ else np.zeros(len(st_.ids), dtype=bool))
+                    if n_ in xh_k:
+                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row))
                 nt_t.append(nt)
                 nt_s.append(sp_)
                 nt_c.append(cm_)
@@ -2378,6 +2403,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     xh_t[n_].append((st_.window(at, take, wrow, flip_row, genome=g_row) if fg is not None else
                                      st_.window(at, take, wrow, flip_row)) if read_ else st_.empty(wrow))
                     xh_m[n_].append(x_mask(st_, g_row) if read_ else np.zeros(len(st_.ids), dtype=bool))
+                    if n_ in xh_k:
+                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row))
                 nt_t.append(np.zeros((wrow, 0), dtype=np.uint8))
                 nt_s.append(sp_)
                 nt_c.append(np.zeros(0, dtype=bool))
@@ -2412,7 +2439,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             nt_ = [(torch.from_numpy(rows(nt_t)), torch.from_numpy(rows(nt_s)),
                     torch.from_numpy(rows(nt_c)), [nt_x[i] for i in ix],
                     {n_: torch.from_numpy(rows(v_)) for n_, v_ in xh_t.items()},
-                    {n_: torch.from_numpy(rows(v_)) for n_, v_ in xh_m.items()})] if nt_t else []
+                    {n_: torch.from_numpy(rows(v_)) for n_, v_ in xh_m.items()},
+                    {n_: torch.from_numpy(rows(v_)) for n_, v_ in xh_k.items()})] if nt_t else []
             rep_ = [torch.from_numpy(rows(rep_rows))] if rep_rows else []
             foc_ = [torch.from_numpy(rows(foc_rows))] if foc_rows else []
             cod_ = [[codon_rows[i] for i in ix]] if codon_rows else []
@@ -3324,11 +3352,14 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 lo_x, hi_x = (0, 0) if split_now else model.last_x_at
                 bin_x = x_bin.get(n_, 1)
                 cell_x = bin_x if kind_x in XH_BINNED else 1   # a pre-binned store's targets are per cell
-                loss_x = (XH.split_head_loss(pieces, n_, want_x, x_ok, x_consts_on(n_), dev, kind_x, bin_x, cm_x)
+                keep_x = ntv3_batch[0][6].get(n_) if len(ntv3_batch[0]) > 6 else None
+                loss_x = (XH.split_head_loss(pieces, n_, want_x, x_ok, x_consts_on(n_), dev, kind_x, bin_x, cm_x,
+                                             keep=keep_x)
                           if split_now else
                           XH.head_loss(model.last_x[n_], want_x[:, lo_x // cell_x:hi_x // cell_x].to(dev),
                                        x_ok[:, lo_x:hi_x].to(dev), x_consts_on(n_)(dev), kind_x, bin_x,
-                                       cm_x.to(dev)))
+                                       cm_x.to(dev),
+                                       keep=None if keep_x is None else keep_x[:, lo_x // cell_x:hi_x // cell_x].to(dev)))
                 # a head's loss reaches the shared trunk ramped over its own warmup (review 23 Nov: a head added
                 # in place, or on --init with --xhead-only 0, otherwise pulls the trunk at full weight while its
                 # readout is still random); a head past its warmup counts in full, as before

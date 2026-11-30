@@ -493,3 +493,35 @@ def test_a_further_genome_split_is_checked_and_used(genomes, tmp_path, monkeypat
     for bad, why in ((f"gB={tmp_path / 'short.u8'}", "the genome has"), (f"gA={tmp_path / 'gb_split.u8'}", "for a genome of")):
         res, _ = run(cli, monkeypatch, root, tmp_path / "bad", args + ["--xhead-genome-split", bad])
         assert res.exit_code != 0 and why in MGT.flat(res.output + repr(res.exception)), bad
+
+
+def test_a_binned_store_with_a_multi_mask_trains_with_the_keep_mask(genomes, tmp_path, monkeypatch):
+    """A pre-binned store carrying multi_mask.u8 (a unique and a multi version of a track): the loss gets the keep
+    mask (said in the log), training and held-out scoring run, and the losses stay finite with every cell of the
+    unique channel left out."""
+    import importlib.util
+    import json
+    from pathlib import Path as P_
+    spec = importlib.util.spec_from_file_location(
+        "bin_track_store", P_(__file__).resolve().parents[1] / "scripts" / "kron_dna" / "bin_track_store.py")
+    BT = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(BT)
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    binned = tmp_path / "binned"
+    with monkeypatch.context() as mp:
+        mp.setattr(np, "memmap", MGT.REAL_MEMMAP)
+        BT.main(store, binned, bin=128, part=0, parts=1, block_cells=2048)
+        meta = json.loads((binned / "binned.json").read_text())
+        ids = meta["ids"]
+        np.ones((meta["cells"], 1), dtype=np.uint8).tofile(binned / "multi_mask.u8")   # every cell disagrees
+    (binned / "multi_mask.json").write_text(json.dumps(dict(pairs=[dict(unique=ids[0], multi=ids[1])])))
+    args = [a if a != f"dnase:{store}" else f"dnase:{binned}" for a in child]
+    out = tmp_path / "child"
+    res, _ = run(cli, monkeypatch, root, out, args)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "unique-against-multi keep mask on ['dnase']" in MGT.flat(res.output + (out / "train.log").read_text()
+                                                                     if (out / "train.log").exists() else res.output)
+    d = pl.read_csv(out / "xheads.csv").filter(pl.col("head") == "dnase")
+    upd = d.with_columns(pl.col("updates").diff().fill_null(pl.col("updates")).alias("new"))
+    loss = upd.filter(pl.col("new") > 0)["train_loss"].cast(pl.Float64, strict=False)
+    assert loss.len() > 0 and loss.is_finite().all()
