@@ -1726,10 +1726,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
 
     # heads whose binned stores carry a unique-against-multi mask (multi_mask.u8): their loss leaves a unique-reads
     # channel out where it disagrees with its multi version (builder cbededa)
-    x_keep = {n_ for n_, st_ in xstores.items() if st_.kind == "tracks_binned"
+    x_keep_heads = {n_ for n_, st_ in xstores.items() if st_.kind == "tracks_binned"
               and any(getattr(s_, "multi", None) is not None for s_ in x_parts(st_).values())}
-    if x_keep:
-        say(f"--xhead: unique-against-multi keep mask on {sorted(x_keep)}")
+    if x_keep_heads:
+        say(f"--xhead: unique-against-multi keep mask on {sorted(x_keep_heads)}")
 
     def x_keep_row(st_, g_name, read_, at, take, wrow, flip_row):
         """``[cells, T]`` bool keep mask of one row of head store ``st_``: False only where a unique-reads channel of
@@ -2168,7 +2168,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         nt_t, nt_s, nt_c, nt_x = [], [], [], []
         xh_t = {n_: [] for n_ in xstores}            # --xhead: each head's stored targets per row
         xh_m = {n_: [] for n_ in xstores}            # and the channels each row supervises
-        xh_k = {n_: [] for n_ in x_keep}             # and, for masked stores, the cells each channel supervises
+        xh_k = {n_: [] for n_ in x_keep_heads}             # and, for masked stores, the cells each channel supervises
         rep_rows = []
         rw_rows = []                                 # --repeat-loss-weight: each row's full repeat flags
         hole_rows = []                               # --hole-share: each row's hidden bases
