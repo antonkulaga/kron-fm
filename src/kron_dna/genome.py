@@ -880,6 +880,7 @@ class KronGenome(nn.Module):
         self.jepa_pred = make_jepa_predictor(c)
         self.jepa_tracks = make_jepa_track_readout(c)
         self.jepa_hidden, self.jepa_decode_pred = None, False
+        self.jepa_decode_eval = False       # the guard's head score: decode the predictor's states in inference too
         self.last_jepa = self.last_jepa_tracks = None
         if c.n_epigenomes:
             hid = 256
@@ -1074,6 +1075,7 @@ class KronGenome(nn.Module):
         self.jepa_pred = make_jepa_predictor(c)
         self.jepa_tracks = make_jepa_track_readout(c)
         self.jepa_hidden, self.jepa_decode_pred = None, False
+        self.jepa_decode_eval = False       # the guard's head score: decode the predictor's states in inference too
         self.last_jepa = self.last_jepa_tracks = self.last_epi = self.last_ratio_loss = self.last_chunks = None
         self.checkpoint_core = False
         if c.n_epigenomes:
@@ -1180,7 +1182,8 @@ class KronGenome(nn.Module):
         core = self.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx,
                              checkpoint=self.checkpoint_core and torch.is_grad_enabled()).reshape(b, bins, -1)
         # inside forward, so data-parallel training syncs the predictor's gradients
-        self.last_jepa = self.predict_jepa(core, cu) if self.jepa_pred is not None and self.training else None
+        self.last_jepa = (self.predict_jepa(core, cu) if self.jepa_pred is not None
+                          and (self.training or self.jepa_decode_eval) else None)
         self.last_epi = self.epigenome_logits(core) if self.config.n_epigenomes else None
         x = self.add_local(self.decode(self.core_to_decode(core).transpose(1, 2), skips), skips)
         tracks = self.tracks(x).transpose(1, 2) if self.tracks is not None else None   # [B, L, n_tracks]
@@ -1353,8 +1356,10 @@ class KronGenome(nn.Module):
 
     def core_to_decode(self, core: torch.Tensor) -> torch.Tensor:
         """The core states the decoder reads: ``core``, or with ``jepa_decode_pred`` (genome-train --jepa-decode-pred,
-        training only) the predictor's states at the hidden bins, so the decoder and the heads train on them."""
-        if not (self.training and self.jepa_decode_pred and self.last_jepa is not None and self.jepa_hidden is not None):
+        training only) the predictor's states at the hidden bins, so the decoder and the heads train on them.
+        ``jepa_decode_eval`` does the same in inference, whatever ``jepa_decode_pred`` (the guard's head score)."""
+        live = (self.training and self.jepa_decode_pred) or self.jepa_decode_eval
+        if not (live and self.last_jepa is not None and self.jepa_hidden is not None):
             return core
         return torch.where(self.jepa_hidden.unsqueeze(-1), self.last_jepa.to(core.dtype), core)
 
@@ -1562,7 +1567,8 @@ class KronGenome(nn.Module):
         cu = torch.cat([starts, torch.tensor([flat.numel()], device=dev0)]).to(torch.int32)
         core = self.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx,
                              checkpoint=self.checkpoint_core and torch.is_grad_enabled()).reshape(b, bins, -1)
-        self.last_jepa = self.predict_jepa(core, cu) if self.jepa_pred is not None and self.training else None
+        self.last_jepa = (self.predict_jepa(core, cu) if self.jepa_pred is not None
+                          and (self.training or self.jepa_decode_eval) else None)
         self.last_epi = self.epigenome_logits(core) if self.config.n_epigenomes else None
         self.last_ntv3 = None
         self.last_x = {}
@@ -1877,6 +1883,49 @@ def jepa_probe_metrics(clean: torch.Tensor, online: torch.Tensor, pred: torch.Te
     c, o, p_ = (float(r[ok].mean()) for r in rs)
     return dict(probe_clean=c, probe_online=o, probe_pred=p_, probe_gain=(p_ - o) / (c - o) if c - o > 0.01 else nan,
                 probe_tracks=int(ok.sum()))
+
+
+def track_pearson(pred: torch.Tensor, want: torch.Tensor) -> torch.Tensor:
+    """Per-track Pearson ``[T]`` (float64) of ``pred`` and ``want`` ``[N, T]``; nan where either side is constant."""
+    p, y = pred.double(), want.double()
+    p, y = p - p.mean(0), y - y.mean(0)
+    den = (p.pow(2).sum(0) * y.pow(2).sum(0)).sqrt()
+    return torch.where(den > 1e-12, (p * y).sum(0) / den.clamp_min(1e-12), torch.full_like(den, float("nan")))
+
+
+def jepa_head_metrics(clean: torch.Tensor, online: torch.Tensor, pred: torch.Tensor, hidden: torch.Tensor,
+                      tracks: torch.Tensor) -> dict:
+    """The model's own track head inside the hidden blocks of the guard's windows, read three ways through the same
+    decoder and head (``genome-train --jepa-guard-probe``): ``head_clean`` on the window with nothing hidden,
+    ``head_online`` on the masked window, ``head_pred`` on the masked window with the predictor's states decoded at
+    the hidden bins. ``clean``, ``online``, ``pred``, ``tracks`` ``[W, C, T]`` predicted and measured log1p signal
+    per cell of the head; ``hidden`` ``[W, C]`` bool, the wholly hidden cells. Each is the mean Pearson over the
+    tracks where the measured signal and the clean prediction vary (``head_tracks``; a masked or decoded
+    prediction that is constant there counts as 0); ``head_gain`` as :func:`jepa_probe_metrics`'s gain. Unlike the
+    ridge probe, all three pass the same layers, so they compare what the model predicts, not what a state shows
+    linearly."""
+    t = tracks.shape[-1]
+    hid, nan = hidden.reshape(-1), float("nan")
+    none = dict(head_clean=nan, head_online=nan, head_pred=nan, head_gain=nan, head_tracks=0)
+    if int(hid.sum()) < 2:
+        return none
+    y = tracks.reshape(-1, t)[hid]
+    rs = [track_pearson(s.reshape(-1, t)[hid], y) for s in (clean, online, pred)]
+    ok = torch.isfinite(rs[0])                # measured and clean prediction vary; a constant masked or decoded
+    if not bool(ok.any()):                    # prediction says nothing of the track: it counts as 0
+        return none
+    c, o, p_ = (float(torch.nan_to_num(r[ok], nan=0.0).mean()) for r in rs)
+    return dict(head_clean=c, head_online=o, head_pred=p_, head_gain=(p_ - o) / (c - o) if c - o > 0.01 else nan,
+                head_tracks=int(ok.sum()))
+
+
+def cells_hidden(hidden: torch.Tensor, n: int) -> torch.Tensor:
+    """``hidden`` ``[b]`` bool on a grid of ``b`` bins as ``n`` cells over the same bases: a cell counts as hidden
+    when every bin of it is (``b`` a multiple of ``n``), or as its bin (``n`` a multiple of ``b``)."""
+    b = hidden.shape[0]
+    if n >= b:
+        return hidden.repeat_interleave(n // b)
+    return hidden.reshape(n, b // n).all(1)
 
 
 def bins_to(x: torch.Tensor, n: int) -> torch.Tensor:

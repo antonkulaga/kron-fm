@@ -500,8 +500,48 @@ def test_cli_probe_writes_its_scores_and_leaves_training_alone(jgenomes, tmp_pat
         assert all(-1 <= float(r[k]) <= 1 for k in ("g_probe_clean", "g_probe_online", "g_probe_pred"))
     assert "g_probe_clean" not in guard_rows(tmp_path / "plain" / "jepa.csv")[0]
     assert "track probe (trk, 3 tracks" in " ".join(res1.output.split())
+    for r in rows:                      # the model's own head on the same windows; the stub has no decoder path
+        assert r["g_head_tracks"] == "3" and r["g_head_pred"] == r["g_head_online"]
+        assert all(-1 <= float(r[k]) <= 1 for k in ("g_head_clean", "g_head_online"))
+    assert "g_head_clean" not in guard_rows(tmp_path / "plain" / "jepa.csv")[0]
+    assert "the model's own trk head there (3 tracks" in " ".join(res1.output.split())
     assert b["jepa_guard"]["max_probe"] is not None and "max_probe" not in a["jepa_guard"]
     bad, _ = run(new, monkeypatch, root, tmp_path / "bad", args[:-6] + ["--jepa-guard-probe", "trk"])
     assert bad.exit_code != 0 and "needs --jepa-guard monitor or on" in " ".join((bad.output + repr(bad.exception)).split())
     bad, _ = run(new, monkeypatch, root, tmp_path / "bad2", args + ["--jepa-guard-probe", "nope"])
     assert bad.exit_code != 0 and "(have ['trk'])" in bad.output
+
+
+def test_head_score_reads_only_wholly_hidden_cells():
+    """jepa_head_metrics: Pearson per track inside the hidden cells; a prediction right only outside them scores 0."""
+    g = torch.Generator().manual_seed(5)
+    y = torch.randn(2, 40, 4, generator=g)
+    hid = torch.zeros(2, 40, dtype=torch.bool)
+    hid[:, 10:25] = True
+    noise = torch.randn(2, 40, 4, generator=g)
+    masked = torch.where(hid[..., None], noise, y)              # right outside the blocks, noise inside
+    half = torch.where(hid[..., None], y + noise, y)
+    m = G.jepa_head_metrics(y, masked, half, hid, y)
+    assert m["head_clean"] == pytest.approx(1.0) and abs(m["head_online"]) < 0.4 and m["head_tracks"] == 4
+    assert m["head_online"] < m["head_pred"] < m["head_clean"] and 0 < m["head_gain"] < 1
+    flat = y.clone()
+    flat[..., 0] = 3.0                                           # a constant track is left out
+    assert G.jepa_head_metrics(flat, masked, half, hid, y)["head_tracks"] == 3
+    const = torch.where(hid[..., None], torch.zeros_like(y), y)  # a constant prediction inside the blocks is 0
+    assert G.jepa_head_metrics(y, const, half, hid, y)["head_online"] == 0.0
+    assert G.jepa_head_metrics(y, masked, half, torch.zeros_like(hid), y)["head_tracks"] == 0
+    assert G.cells_hidden(torch.tensor([True, True, True, False]), 2).tolist() == [True, False]
+    assert G.cells_hidden(torch.tensor([True, False]), 4).tolist() == [True, True, False, False]
+
+
+def test_decoder_reads_the_predictor_in_inference_only_when_asked():
+    """core_to_decode: jepa_decode_eval swaps the predictor's states in at hidden bins without training mode."""
+    from types import SimpleNamespace
+    core, pred = torch.zeros(1, 4, 3), torch.ones(1, 4, 3)
+    hid = torch.tensor([[False, True, True, False]])
+    m = SimpleNamespace(training=False, jepa_decode_pred=True, jepa_decode_eval=False, last_jepa=pred, jepa_hidden=hid)
+    assert torch.equal(G.KronGenome.core_to_decode(m, core), core)
+    m.jepa_decode_pred, m.jepa_decode_eval = False, True
+    assert G.KronGenome.core_to_decode(m, core)[0, :, 0].tolist() == [0.0, 1.0, 1.0, 0.0]
+    m.jepa_hidden = None
+    assert torch.equal(G.KronGenome.core_to_decode(m, core), core)

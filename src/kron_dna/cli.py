@@ -3647,7 +3647,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                       "g_ref_max_rank", "g_ref_median_std_min", "g_action", "g_windows"]
         if jepa_guard_probe:
             jepa_head += ["g_probe_clean", "g_probe_online", "g_probe_pred", "g_probe_gain", "g_probe_tracks",
-                          "g_trigger_probe", "g_ref_max_probe"]
+                          "g_trigger_probe", "g_ref_max_probe",
+                          "g_head_clean", "g_head_online", "g_head_pred", "g_head_gain", "g_head_tracks"]
     if jepa_log and not jepa_csv.exists():
         jepa_csv.write_text(",".join(jepa_head) + "\n")
     elif jepa_log:                      # a resumed run: keep its rows, widened (or kept wider) to one header
@@ -3715,6 +3716,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if jepa_guard == "monitor":
                 guard.update({k_: v_ for k_, v_ in guard_saved.items() if k_ in ("max_rank", "std_mins", "evals")})
     guard_win, guard_trk, probe_bin = [], [], 0
+    guard_cells: list = []              # per window: (measured log1p [cells, T], the wholly hidden cells [cells])
     if jepa_guard_probe:                # the measured tracks of the guard's windows come from this head's store
         st_p = xstores.get(jepa_guard_probe)
         st_p = st_p.store_of(None) if hasattr(st_p, "store_of") else st_p
@@ -3753,6 +3755,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if probe_bin:                           # [cells, T] log1p signal -> the core's bins
                 trk_ = st_p.window(at_, jepa_guard_window, jepa_guard_window)[..., 1].astype(np.float32)
                 guard_trk.append(G.bins_to(torch.from_numpy(trk_), jepa_guard_window // unit))
+                guard_cells.append((torch.from_numpy(trk_), G.cells_hidden(torch.from_numpy(hid_), trk_.shape[0])))
         if not guard_win:
             raise typer.BadParameter(f"--jepa-guard: no {g_word} window with at least 90% known bases")
         say(f"jepa guard ({jepa_guard}): {len(guard_win)} fixed {g_word} windows of {jepa_guard_window:,} bases "
@@ -3766,28 +3769,60 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         """Collapse measures on the fixed windows (inference; the online model, its predictor and the target)."""
         tgt_ = target if target is not None and jepa_ema > 0 else None     # EMA 0: the target is the model
         cl_, tg_, on_, pr_ = [], [], [], []
-        with torch.no_grad(), autocast:
-            for s_, pick_, hid_ in guard_win:
-                x_ = torch.from_numpy(s_)[None].to(dev)
-                seg_ = torch.zeros(1, s_.shape[0] // unit, dtype=torch.long, device=dev)
-                _, c_, _ = model(x_, seg_)
-                t_ = c_ if tgt_ is None else tgt_(x_, seg_)[1]
-                xo_ = x_.masked_fill(torch.from_numpy(pick_)[None].to(dev), G.MASK_CHANNEL)
-                xo_, _, _, _ = G.hide_blocks(xo_, None, torch.from_numpy(hid_)[None].to(dev), unit)
-                _, o_, _ = model(xo_, seg_)
-                if hasattr(model, "predict_jepa"):     # the context predictor reads the hidden bins
-                    model.jepa_hidden = torch.from_numpy(hid_)[None].to(dev)
-                    p_ = model.predict_jepa(o_)
-                    model.jepa_hidden = None
-                else:
-                    p_ = model.jepa_pred(o_)
-                for l_, v_ in ((cl_, c_), (tg_, t_), (on_, o_), (pr_, p_)):
-                    l_.append(v_.float()[0])
+        hd_ = ([], [], [])                  # the probe head's predictions: clean, masked, masked + predictor decoded
+        old_ = (getattr(model, "x_active", None), getattr(model, "x_span", None))
+        if guard_trk:
+            model.x_active, model.x_span = {jepa_guard_probe}, None
+            hc_ = st_p.consts(dev)
+
+            def head_now():                 # the head's output of the last forward, as log1p signal [cells, T]
+                o_ = model.last_x[jepa_guard_probe].float()[0]
+                if o_.shape[-1] != hc_[1].shape[0]:        # a head wider than this store (further species' channels)
+                    return torch.full((o_.shape[0], hc_[1].shape[0]), float("nan"), device=o_.device)
+                return XH.signal_of(F.softplus(o_), hc_[1], hc_[2])
+        try:
+            with torch.no_grad(), autocast:
+                for s_, pick_, hid_ in guard_win:
+                    x_ = torch.from_numpy(s_)[None].to(dev)
+                    seg_ = torch.zeros(1, s_.shape[0] // unit, dtype=torch.long, device=dev)
+                    hb_ = torch.from_numpy(hid_)[None].to(dev)
+                    _, c_, _ = model(x_, seg_)
+                    if guard_trk:
+                        hd_[0].append(head_now())
+                    t_ = c_ if tgt_ is None else tgt_(x_, seg_)[1]
+                    xo_ = x_.masked_fill(torch.from_numpy(pick_)[None].to(dev), G.MASK_CHANNEL)
+                    xo_, _, _, _ = G.hide_blocks(xo_, None, hb_, unit)
+                    _, o_, _ = model(xo_, seg_)
+                    if guard_trk:
+                        hd_[1].append(head_now())
+                    if hasattr(model, "predict_jepa"):     # the context predictor reads the hidden bins
+                        model.jepa_hidden = hb_
+                        p_ = model.predict_jepa(o_)
+                        if guard_trk:                      # the same window once more, the predictor's states decoded
+                            model.jepa_decode_eval = True
+                            try:
+                                model(xo_, seg_)
+                                hd_[2].append(head_now())
+                            finally:
+                                model.jepa_decode_eval = False
+                        model.jepa_hidden = None
+                    else:
+                        p_ = model.jepa_pred(o_)
+                        if guard_trk:                      # no decoder path for this predictor: the masked score
+                            hd_[2].append(hd_[1][-1])
+                    for l_, v_ in ((cl_, c_), (tg_, t_), (on_, o_), (pr_, p_)):
+                        l_.append(v_.float()[0])
+        finally:
+            if guard_trk:
+                model.x_active, model.x_span = old_
         hid_all = torch.from_numpy(np.stack([h_ for _, _, h_ in guard_win])).to(dev)
         gm = G.jepa_guard_metrics(torch.stack(cl_), torch.stack(tg_), torch.stack(on_), torch.stack(pr_), hid_all)
         if guard_trk:
             gm.update(G.jepa_probe_metrics(torch.stack(cl_), torch.stack(on_), torch.stack(pr_), hid_all,
                                            torch.stack(guard_trk).to(dev)))
+            gm.update(G.jepa_head_metrics(*(torch.stack(h_) for h_ in hd_),
+                                          torch.stack([h_ for _, h_ in guard_cells]).to(dev),
+                                          torch.stack([t_ for t_, _ in guard_cells]).to(dev)))
         return gm
 
     # --mito-slice: a stream of its own (per card, and per start step so a resumed run does not replay its first
@@ -4031,7 +4066,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 **({**{f"g_{k_}": fmt_(gm_[k_]) for k_ in ("probe_clean", "probe_online", "probe_pred",
                                                                            "probe_gain", "probe_tracks")},
                                     "g_trigger_probe": str(int(gi_["trigger_probe"])),
-                                    "g_ref_max_probe": fmt_(gi_["ref_max_probe"])} if jepa_guard_probe else {})})
+                                    "g_ref_max_probe": fmt_(gi_["ref_max_probe"]),
+                                    **{f"g_{k_}": fmt_(gm_[k_]) for k_ in ("head_clean", "head_online", "head_pred",
+                                                                           "head_gain", "head_tracks")}}
+                                   if jepa_guard_probe else {})})
                 guard_note = (f"jepa guard step {step}: entropy rank {gm_['entropy_rank']:.2f}, participation ratio "
                               f"{gm_['participation_ratio']:.2f}, dim std min {gm_['std_min']:.4f} / mean "
                               f"{gm_['std_mean']:.4f}; JEPA hidden {gm_['jepa_hidden']:.4f}, visible "
@@ -4044,6 +4082,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                    f"{gm_['probe_clean']:.4f}, masked {gm_['probe_online']:.4f}, predictor "
                                    f"{gm_['probe_pred']:.4f}; share of the loss the predictor gives back "
                                    f"{gm_['probe_gain']:.3f}")
+                    guard_note += (f"\njepa guard step {step}: the model's own {jepa_guard_probe} head there "
+                                   f"({gm_['head_tracks']} tracks, Pearson, higher is better): DNA visible "
+                                   f"{gm_['head_clean']:.4f}, hidden {gm_['head_online']:.4f}, hidden with the "
+                                   f"predictor's states decoded {gm_['head_pred']:.4f}; share given back "
+                                   f"{gm_['head_gain']:.3f}")
                 if gi_["action"] != "ok":
                     why_ = " and ".join(w_ for w_, t_ in (
                         (f"entropy rank {gm_['entropy_rank']:.2f} < {jepa_guard_rank:g} x running max "

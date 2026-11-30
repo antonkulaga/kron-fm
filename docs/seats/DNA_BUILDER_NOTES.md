@@ -963,3 +963,11 @@ Anton 644400773).
 - Control without new code: the arm's arguments with `--jepa-weight 1e-6` (weight 0 is refused with the predictor
   options, cli.py ~1476; the latent term enters as `jepa_weight * jepa_term`, so 1e-6 leaves the predictor and the
   decode path and removes the latent loss in effect). Check the regulariser's own weight before sending.
+
+## 30 Nov, later: the model's own head in the guard (trainer's request 644792918, from Anton's 644792771)
+
+- `--jepa-guard-probe HEAD` now also scores HEAD itself inside the hidden blocks: DNA visible / hidden / hidden with
+  the predictor's states decoded (`g_head_clean, g_head_online, g_head_pred, g_head_gain, g_head_tracks`, appended
+  to jepa.csv; a resumed file is widened). `KronGenome.jepa_decode_eval` decodes the predictor in inference.
+- Tested on the stub only (no predictor decode path there); the real model's decode forward runs first on the
+  trainer's card. A head wider than the store gives nan, not a crash. One more forward per guard window.
