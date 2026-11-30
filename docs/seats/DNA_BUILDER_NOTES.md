@@ -948,3 +948,15 @@ Anton 644400773).
   b0rdfzwbv): confirm when `verify` passes.
 - If the arm shows gain near 0: next candidates are `--jepa-skip-cut` and an EMA target (glucose points 5, 2).
 - 14:45: upload job 6679964 done (46 min): v3 stores and local splice store on the hg38 (private) and mm10 (public, as before) repositories, `verify` 0 mismatches, cards uploaded; confirmed in the channel.
+
+## 30 Nov, evening: JEPA arm's first probe readings
+
+- Wider JEPA test files with the probe change: 59 passed (posted, 644787688).
+- N-T64-JEPA (trainer's job, forked from the 64-bp tiered run at 42k): probe on 303 DNase tracks, clean / masked /
+  predictor = 0.380 / 0.338 / 0.362 at 43k, 0.395 / 0.359 / 0.403 at 44k (gain 0.57, 1.22).
+- Reading: with `--jepa-decode-pred` the track loss trains the predictor, so gain above 1 can be extra supervised
+  depth, not latent prediction. Deciding comparison: held-out tracks and enhancer-gene readout at 45k against the
+  tiered run. If the arm wins, the control is the same arm with the latent loss weight 0 and the predictor kept:
+  check that the CLI allows it (line ~1476 refuses predictor options when `--jepa-weight <= 0`), and give the
+  trainer exact arguments.
+- Not measured: spread of the probe score over choices of the 16 windows.
