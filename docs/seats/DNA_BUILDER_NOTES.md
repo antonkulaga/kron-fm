@@ -1023,3 +1023,10 @@ Anton 644400773).
   glucose bench script (asked to be committed). Kernels not read yet.
 - GM12878 DNase TRIM=2 full library: 61.7 M pairs placed against 47.2 M (+31 %). First restart on v2 ChIP: CHM13
   CTCF 0.426, H3K4me3 0.635 held-out at the first evaluation, no reset needed (trainer, 645118318).
+- DNase v2 done 1 Dec evening: HepG2 244.8 M placed pairs against 98.9 M (4 h 12 min on 16 cores), GM12878 61.7 M
+  against 47.2 M, K562 none. Stores (job 6691058) `<cell>|joint-dnase-realigned-t2t-v2-bin128`; table
+  `smooth-check/table-dnase-v2.json` (ATAC same cell 0.778 -> 0.813 GM12878, 0.894 -> 0.899 HepG2; v1 x v2
+  0.97-0.995). Handed to the trainer and reported to Anton (645146955). Upload: `tracks/push_dnasev2.sh`.
+- **Next:** independent review of `reads_t2t/` (the kit's review preset), then the hg38 position-matched comparison
+  (needs a chm13-hg38 position map: chain file or lifted annotation; not prepared). Make the consortium
+  cross-check a standing step (`table_v2.py`, `table_dnase_v2.py` are in scratch, hard-wired: move to the repo).
