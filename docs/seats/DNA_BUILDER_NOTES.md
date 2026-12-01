@@ -1074,3 +1074,5 @@ Anton 644400773).
   distance / access / access x contact / ABC share: all pairs 0.276 / 0.180 / 0.234 / 0.271; chr3/10/16 0.391 /
   0.323 / 0.426 / 0.393; chr8/9 (181 pairs, 27 positive) 0.379 / 0.171 / 0.295 / 0.474. No K562 H3K27ac in the hg38
   stores, so activity is accessibility only. Ask (c) projection baseline: next, needs a trust-register row.
+- Asked Anton in human decisions (1 Dec late) for the trust row: Liftoff (default) or TOGA for ask (c). State of
+  (c): blocked on that answer; nothing installed.
