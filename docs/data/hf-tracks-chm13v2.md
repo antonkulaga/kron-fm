@@ -34,6 +34,7 @@ to 128-base cells, as training targets of the kron-fm DNA model (https://github.
 | `chm13v2/hepg2-ctcf-realigned-t2t-v1-bin128` | 2 | HepG2 CTCF ChIP over control (ENCSR000DUG) | ENCODE reads, realigned here |
 | `chm13v2/hepg2-h3k4me3-realigned-t2t-v1-bin128` | 2 | HepG2 H3K4me3 ChIP over control (ENCSR000DUF) | ENCODE reads, realigned here |
 | `chm13v2/joint-<head>-realigned-t2t-v1-bin128`, `<head>` = `cage`, `dnase`, `atac`, `ctcf`, `h3k4me3` | 12 for CAGE, 6 each for the others | the three cell lines' channels of one kind in one store (K562, GM12878, HepG2 in that order), values and masks equal to the per-cell stores | ENCODE reads, realigned here |
+| `chm13v2/<cell>-ctcf-realigned-t2t-v2-bin128`, `<cell>-h3k4me3-realigned-t2t-v2-bin128` (`<cell>` = `k562`, `gm12878`, `hepg2`), and `joint-ctcf-…-v2-bin128`, `joint-h3k4me3-…-v2-bin128` | 2 per cell line, 6 joint | the same ChIP channels over a smoothed control (version 2, see below); use these in place of version 1 | ENCODE reads, realigned here |
 
 The ChIP source files hold the log2 ratio of ChIP over control; the store holds the ratio itself. The PRO-seq and
 RNA-seq files are the consortium's `default` alignment variant.
@@ -54,6 +55,22 @@ version is empty where signal truly is and the multi version spreads it over the
   0.09 %, DNase 0.44 to 1.34 %, H3K4me3 0.52 to 0.92 %, CTCF 1.61 to 2.14 %, ATAC 0.34 to 4.79 %) and its spread over chromosomes. The thresholds are our choice.
 - `share.json` says the channels are not to be tied to hg38 tracks of the same experiments: those are fold
   enrichment or normalised signal of ENCODE's pipeline, another kind of value.
+
+## ChIP version 2: a smoothed control
+
+Version 1 divides ChIP by its control bin by bin, `(chip + 1) / (control + 1)` at 8 bases. That copies the control's
+noise into the track: where the control happens to have few reads the ratio rises. Measured on 4 million random
+128-base cells, a version 1 track correlates with its own control at -0.15 to -0.58, and two marks divided by the
+same control (GM12878, HepG2) correlate with each other at 0.37 to 0.40.
+
+Version 2 divides by a local background instead: per bin the largest of the control there, its mean over 1 kb and
+over 10 kb, and its genome mean (`chip_ratio.py`). The alignments are the same. Against the T2T consortium's own
+CHM13 ChIP tracks of the same mark in other cell lines (`chip-t2t-v1-bin128`), Pearson rises from 0.24-0.27 to
+0.34-0.39 for CTCF and from 0.30-0.39 to 0.38-0.49 for H3K4me3; the correlation with the own control is -0.19 to
++0.19; the two marks sharing a control correlate at 0.19-0.20. Remaining limits: the multi-read CTCF channels still
+follow their control slightly (-0.13 to -0.19), and agreement with an unrelated repressive mark (H3K9me3) is up to
++0.07 where version 1 had about -0.03. Values are on another scale than version 1 (non-zero means about 0.8
+against 1.2 to 1.3). Version 1 stays in the repository for the runs trained on it.
 
 ## Layout
 
