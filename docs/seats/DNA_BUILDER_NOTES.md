@@ -1030,3 +1030,25 @@ Anton 644400773).
 - **Next:** independent review of `reads_t2t/` (the kit's review preset), then the hg38 position-matched comparison
   (needs a chm13-hg38 position map: chain file or lifted annotation; not prepared). Make the consortium
   cross-check a standing step (`table_v2.py`, `table_dnase_v2.py` are in scratch, hard-wired: move to the repo).
+
+## 1 Dec, night: independent review of reads_t2t (fresh Fable agent, report in this session), its checks and fixes
+
+- Uploaded DNase v2 (job 6691193, verify 0 mismatches, card has the section).
+- Review findings and what became of each:
+  - CAGE linker (9 bases: 3 library-specific + CAGCAG, then the cap G in ~84 %): confirmed on 2 M reads
+    (`reads-t2t/review-check`, jobs 6691333, 6691384): clip 0 / 9 / 10 unique 65.4 / 74.5 / 82.6 %, too short
+    12.5 / 9.5 / 1.8 %; after clip 9 the base STAR clips is G in 98 %; strongest 400 positions clip 0 vs 9: 225 same.
+    Chosen: `CLIP5=9` (first aligned base = 5' end; clip 10 shifts reads without the G by one). Relaxed length
+    filters (0.5) give 76 % and the same positions (396/400): not used. Running: 6691386-88 -> `ctss/<exp>c{u,m}`;
+    waiter builds `<cell>|joint-cage-realigned-t2t-v2-bin128` and `smooth-check/table-cage-v2.json`.
+  - Partial outputs under final names, index.sh `||` group, folders, STAR small-genome parameters, chromosome
+    names check (`genome_names.py` + test), `--chrom` for the source check, single-ended DNase files, fetch loop
+    stdin, stale coverage: fixed (ac75dd8). Not run on a second genome yet.
+  - `--dovetail`: K562 86.8 -> 92.5 % on the trimmed sample, others unchanged; in `dnase.sh` now (2fb43a2), v2
+    stores not realigned for it.
+  - ChIP v2 where no unique read in ChIP or control (15.4 % of chr1 cells): 0.516 vs 0.678 elsewhere (v1 1.0 vs
+    0.93). Kept; **to do: say it in the card**.
+  - Not fixed: read cap in accession order (`make_selects.py`), ENCODE-only selections, pseudocount in units of the
+    smaller library, chrM in the scaling sums (unchecked), tests of `multi_mask.cell_sums` and the shell scripts.
+- **Next after CAGE v2:** hand over + upload + card (CAGE v2 section, ChIP no-data note); move the cross-check
+  tables from scratch into the repo as a pipeline step; hg38 position-matched comparison; then issue #2.
