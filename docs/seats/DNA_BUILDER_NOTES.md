@@ -1056,3 +1056,15 @@ Anton 644400773).
   74.5 / 75.0 / 76.6 %, counts +13..19 %; at 128-base cells v1 x v2 0.99 and the same agreement with promoter marks
   (H3K4me3 0.10-0.12): base-exact, equal for training. Card: CAGE v2 section and the ChIP no-data limit. Upload
   `tracks/push_cagev2.sh`. Quota at 87 % of the weekly window: after this handover hold the low-priority items.
+
+## Asked by the trainer 1 Dec evening (645189918), for Anton's benchmarking question (645189468): all unattended
+
+- (a) CRISPRi enhancer-gene pairs on chr8/chr9 (held out of training) in the columns of `cf-pairs-v1/crispri.parquet`
+  (it has none there): find why the table lacks them (built without, or the source has none) and add them as a
+  table of their own, so `egrad.py --score shuffle` reads them. State: unattended, first of the three.
+- (b) Annotation-only baseline on the same pairs: distance + DNase or H3K27ac strength at the enhancer (ABC-style),
+  as a scores parquet. State: unattended, after (a); needs K562 DNase/H3K27ac at the enhancers (hg38 stores).
+- (c) TOGA or Liftoff projection baseline for the longevity-species annotation plan. State: unattended, after (b);
+  outside code: Liftoff/TOGA need a trust-register row before install (ask Anton in human decisions when started).
+- Held under the quota (87-88 % of the weekly window): these, the hg38 position-matched comparison, the
+  cross-check tables into the repo, issue #2.
