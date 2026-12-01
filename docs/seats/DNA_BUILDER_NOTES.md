@@ -987,3 +987,19 @@ Anton 644400773).
   `--jepa-guard-dead` (default 0.02): the std rule counts only when that share of dimensions is under the rule's
   own bar; `g_std_dead` logged. The 0.02 is a judgement, not measured. A first version measured dead dimensions
   against the current median and would have silenced a full collapse; the existing forced-collapse tests caught it.
+
+## 1 Dec, afternoon: Anton's realignment questions (645051671), ChIP control artefact
+
+- Answered 645052562, 645053234. Cross-check against the consortium's own CHM13 ChIP (`chip-t2t-v1-bin128`, 2 M
+  cells): same mark agrees (CTCF 0.27, H3K4me3 0.30-0.38), repressive mark ~0, DNase~ATAC same cell 0.66-0.89.
+- Artefact: `chip.sh`'s plain ratio mirrors the control (track vs own control -0.19..-0.52 on chr20; jobs 6688849,
+  6688914; `reads-t2t/smooth-check/measure2-chr20.json`). Smoothed control: CTCF vs theirs 0.34 -> 0.45-0.49,
+  H3K4me3 0.35-0.42 -> 0.44-0.55. Variants without the raw control or with a 200-base window differ by <= 0.02.
+- Code: `chip_ratio.py` (+ tests), `chip_v2.sh`, `chip_stores_v2.sh`; `GENOME=` in all realignment scripts
+  (default chm13v2; not run on another genome yet). Scratch copies in `reads-t2t/code`.
+- Running: 6688916 (K562), 6688917 (GM12878), 6688918 (HepG2): coverage -> `reads-t2t/cov`, ratios ->
+  `reads-t2t/bigwig-v2`. **Next:** `chip_stores_v2.sh X TRACKS k562 gm12878 hepg2` (v2 stores, joint too), the
+  cross-check table genome-wide on v2, hand to the trainer, upload, data card.
+- Open weak points told to Anton: DNase placement (66/58/39 %), no hg38 position-matched comparison, no
+  independent Fable review. Trainer keeps the three Drosophila in training (645053282), scoring D. virilis on the
+  stop checkpoints first.

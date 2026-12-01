@@ -3,6 +3,7 @@
 # and from all placed pairs (bowtie2 puts a pair with several equally good places at one of them at random).
 #   dnase.sh NAME X ENV SELECT.tsv     (SELECT: experiment, file, url, paired_end, paired_with, replicate)
 set -euo pipefail
+G=${GENOME:-chm13v2}      # the prepared genome reads are placed on (one work folder X per genome)
 name=$1; X=$2; ENV=$3; sel=$4
 export PATH=$ENV/dna/bin:$PATH
 n=${SLURM_CPUS_PER_TASK:-4}
@@ -21,7 +22,7 @@ if [ "${TRIM:-0}" = 1 ]; then          # adapters off each pair first (fastp fin
   r1=$t1; r2=$t2; out=$X/aligned/${name}t; mkdir -p "$out"; name=${name}t
   echo "trimmed in $(( $(date +%s) - start )) s"
 fi
-bowtie2 -p "$n" --very-sensitive -X 2000 --no-mixed --no-discordant -x "$X/index/bowtie2/chm13v2" -1 "$r1" -2 "$r2" 2> "$out/bowtie2.log" \
+bowtie2 -p "$n" --very-sensitive -X 2000 --no-mixed --no-discordant -x "$X/index/bowtie2/$G" -1 "$r1" -2 "$r2" 2> "$out/bowtie2.log" \
   | samtools fixmate -m -u - - | samtools sort -@ 4 -m 2G -T "$out/sort" -u - | samtools markdup -@ 4 - "$out/all.bam"
 samtools index -@ 4 "$out/all.bam"
 echo "aligned and marked in $(( $(date +%s) - start )) s"

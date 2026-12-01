@@ -4,6 +4,9 @@ ENCODE reads of a cell line aligned to CHM13 v2.0, each track twice: from unique
 multiply placed reads (one of the equally good places, at random). The tools are pinned in `pixi.toml` (two
 environments: `dna` with bowtie2, samtools, fastp, deepTools; `rna` with STAR).
 
+The genome is the environment variable `GENOME` (the prepared genome's name, default `chm13v2`), one work folder
+`X` per genome: the indexes, alignments and bigWigs of a genome live under its own `X`.
+
 - `index.sh bowtie2|star X ENV FASTA_GZ`: the two indexes under `X/index/`.
 - `make_selects.py X CELL DNASE ATAC CAGE CTCF:CONTROL H3K4ME3:CONTROL [CAP_PAIRS]`: the read lists of the
   experiments and the cell line's track selection.
@@ -11,6 +14,11 @@ environments: `dna` with bowtie2, samtools, fastp, deepTools; `rna` with STAR).
   It calls `cage.sh` (STAR; 5' end counts per strand), `chip.sh` (bowtie2; ChIP over control, 8-base bins) and
   `dnase.sh` (bowtie2 on pairs; cut sites = the reads' 5' ends, whole counts; `TRIM=1` for ATAC adapters).
 - `split_store.sh X cell TRACKS_DIR`: one store per head from the cell line's selection, a mask each.
+- `chip_v2.sh CHIP CONTROL X ENV`, then `chip_stores_v2.sh X TRACKS_DIR CELL...`: ChIP over a smoothed control
+  (`chip_ratio.py`: the control replaced by the largest of itself, its 1 kb and 10 kb means and its genome mean),
+  as version 2 stores beside version 1. The plain ratio of `chip.sh` follows the control's noise (a track against
+  its own control: -0.2 to -0.5 on chr20; smoothed: about -0.1), and agrees less with independently aligned
+  tracks of the same mark (0.35 against 0.46 for CTCF).
 
 Known limits: deepTools writes values rounded to two decimals, so cut sites are written as whole counts, never
 per million; the ChIP ratio keeps that rounding. ATAC cut sites are not shifted for the Tn5 offset.
