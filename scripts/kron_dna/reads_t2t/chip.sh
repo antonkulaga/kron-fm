@@ -21,8 +21,9 @@ for e in $chip $ctl; do
 done
 for v in u m; do
   q=$([ $v = u ] && echo 30 || echo 0)
-  bamCompare -b1 "$X/aligned/$chip/all.bam" -b2 "$X/aligned/$ctl/all.bam" -o "$X/bigwig/${chip}${v}.bigWig" -p "$n" \
+  bamCompare -b1 "$X/aligned/$chip/all.bam" -b2 "$X/aligned/$ctl/all.bam" -o "$X/bigwig/${chip}${v}.bigWig.part" -of bigwig -p "$n" \
       --operation ratio --pseudocount 1 --scaleFactorsMethod readCount --binSize 8 --extendReads 200 \
       --minMappingQuality $q --samFlagExclude 1284
+  mv "$X/bigwig/${chip}${v}.bigWig.part" "$X/bigwig/${chip}${v}.bigWig"
 done
 echo "wall seconds $(( $(date +%s) - start )) on $n cores"

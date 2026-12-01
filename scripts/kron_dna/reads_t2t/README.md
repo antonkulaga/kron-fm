@@ -19,6 +19,13 @@ The genome is the environment variable `GENOME` (the prepared genome's name, def
   as version 2 stores beside version 1. The plain ratio of `chip.sh` follows the control's noise (a track against
   its own control: -0.2 to -0.5 on chr20; smoothed: about -0.1), and agrees less with independently aligned
   tracks of the same mark (0.35 against 0.46 for CTCF).
+- `genome_names.py FASTA.fai --name GENOME`: stops when the aligned FASTA lacks a chromosome of the prepared genome
+  (other names would give a store of zeros); `cell.sh` and the store scripts call it.
+
+The scripts run from the repository root. `cell.sh` calls the per-assay scripts from `X/code/` (a copy that a running
+job is not disturbed by edits to): copy `scripts/kron_dna/reads_t2t/*.sh` there before a run, and say in the run's
+notes which commit the copy was taken at. `TRACKS_DIR` is the genome's own folder (`tracks/<genome>`): the store
+names do not carry the genome.
 
 Known limits: deepTools writes values rounded to two decimals, so cut sites are written as whole counts, never
 per million; the ChIP ratio keeps that rounding. ATAC cut sites are not shifted for the Tn5 offset.
@@ -32,3 +39,8 @@ What the two versions mean, and what the scripts do not do:
   more than per-library marking would.
 - ChIP reads are aligned single-ended (the first mate of a pair) and extended to 200 bases.
 - CAGE must be single-ended; `cell.sh` stops on a paired library.
+- DNase and ATAC must be paired; `dnase.sh` stops on a selection with single-ended files.
+- `make_selects.py` reads ENCODE records only, and its read cap takes files in accession order, so a capped
+  experiment may come from fewer replicates than it has.
+- In the unique version of a cut-site track each mate is filtered by its own MAPQ, so a pair with one confident and
+  one doubtful mate gives one cut site.

@@ -9,6 +9,8 @@ export PATH=$ENV/dna/bin:$PATH
 n=${SLURM_CPUS_PER_TASK:-4}
 fq=$X/fastq/$name/files; out=$X/aligned/$name; mkdir -p "$out" "$X/bigwig"
 start=$(date +%s)
+single=$(awk -F'\t' 'NR>1 && $4==""' "$sel" | wc -l)
+[ "$single" = 0 ] || { echo "$name: $single single-ended files in $sel; this script places pairs only and would leave them out" >&2; exit 2; }
 r1=$(awk -F'\t' -v d="$fq" 'NR>1 && $4==1 {printf "%s%s/%s.gz", s, d, $2; s=","}' "$sel")
 r2=$(awk -F'\t' -v d="$fq" 'NR>1 && $4==1 {printf "%s%s/%s.gz", s, d, $5; s=","}' "$sel")
 # TRIM=1: adapters off each pair first (fastp finds them from the pair's overlap; enough for ATAC). TRIM=2: fastp
@@ -35,7 +37,8 @@ tail -6 "$out/bowtie2.log"
 samtools flagstat -@ 4 "$out/all.bam" | grep -E "primary$|duplicates|properly paired"
 for v in u m; do
   q=$([ $v = u ] && echo 30 || echo 0)
-  bamCoverage -b "$out/all.bam" -o "$X/bigwig/${name}${v}.bigWig" -p "$n" --binSize 1 --Offset 1 --normalizeUsing None \
-      --minMappingQuality $q --samFlagExclude 1284
+  bamCoverage -b "$out/all.bam" -o "$X/bigwig/${name}${v}.bigWig.part" -of bigwig -p "$n" --binSize 1 --Offset 1 \
+      --normalizeUsing None --minMappingQuality $q --samFlagExclude 1284
+  mv "$X/bigwig/${name}${v}.bigWig.part" "$X/bigwig/${name}${v}.bigWig"       # a killed job leaves no half file under the final name
 done
 echo "wall seconds $(( $(date +%s) - start )) on $n cores"

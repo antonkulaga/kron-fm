@@ -15,7 +15,7 @@ STAR --runThreadN "$n" --genomeDir "$X/index/star" --readFilesIn "$reads" --read
 ctss() {   # $1: samtools filter options; $2: output
   samtools view $1 "$out/Aligned.out.bam" | awk 'BEGIN{OFS="\t"}
     { pos=$4-1; if (and($2,16)) { len=0; c=$6; while (match(c,/^[0-9]+[MIDNSHP=X]/)) { k=substr(c,1,RLENGTH-1); o=substr(c,RLENGTH,1); if (o ~ /[MDN=X]/) len+=k; c=substr(c,RLENGTH+1) } print $3, pos+len-1, "-" } else print $3, pos, "+" }' \
-  | sort -S 4G -k1,1 -k2,2n -k3,3 | uniq -c | awk 'BEGIN{OFS="\t"}{print $2,$3,$3+1,".",$1,$4}' | gzip > "$2"
+  | sort -S 4G -k1,1 -k2,2n -k3,3 | uniq -c | awk 'BEGIN{OFS="\t"}{print $2,$3,$3+1,".",$1,$4}' | gzip > "$2.part" && mv "$2.part" "$2"
 }
 mkdir -p "$X/ctss"
 ctss "-F 0x904 -q 255" "$X/ctss/${name}u.ctss.bed.gz"

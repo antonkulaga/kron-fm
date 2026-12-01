@@ -11,7 +11,7 @@ mkdir -p "$X/cov" "$X/bigwig-v2"
 for v in u m; do
   q=$([ $v = u ] && echo 30 || echo 0)
   for e in $chip $ctl; do
-    [ -s "$X/cov/$e$v.bigWig" ] && continue
+    [ -s "$X/cov/$e$v.bigWig" ] && [ "$X/cov/$e$v.bigWig" -nt "$X/aligned/$e/all.bam" ] && continue
     bamCoverage -b "$X/aligned/$e/all.bam" -o "$X/cov/$e$v.bigWig.part" -of bigwig -p "$n" --binSize 8 --extendReads 200 \
         --normalizeUsing None --minMappingQuality $q --samFlagExclude 1284
     mv "$X/cov/$e$v.bigWig.part" "$X/cov/$e$v.bigWig"
