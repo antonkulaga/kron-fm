@@ -1076,3 +1076,6 @@ Anton 644400773).
   stores, so activity is accessibility only. Ask (c) projection baseline: next, needs a trust-register row.
 - Asked Anton in human decisions (1 Dec late) for the trust row: Liftoff (default) or TOGA for ask (c). State of
   (c): blocked on that answer; nothing installed.
+- `reads_t2t/cross_check.py` (marks, pair; tests) in the repo; `chip_stores_v2.sh` calls it given `REF=`. Tried on
+  joint CTCF v2 (1 M cells): 0.335-0.386 with CTCF, passes. Limit written in the README: v1 would have passed too;
+  the own-control correlation is not scripted. Remaining: hg38 position-matched comparison; issue #2; (c) waits.

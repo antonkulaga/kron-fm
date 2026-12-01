@@ -12,11 +12,18 @@ build() {      # build SELECT OUT
   uv run --with pyBigWig python scripts/kron_dna/check_stranded_store.py source $2 $X/bigwig-v2 $2/source-check.json --below 2 --name $G --chrom $C
   uv run --with pyBigWig python scripts/kron_dna/multi_mask.py $2 $X/bigwig-v2 --workers 6
 }
+# REF: a store of the same marks aligned by someone else (CHM13: the consortium's chip-t2t-v1-bin128). When given,
+# each store must follow its own mark there more than the other one and an unrelated one, or the script stops.
+check() {      # check STORE MARK OTHER
+  [ -z "${REF:-}" ] || uv run python scripts/kron_dna/reads_t2t/cross_check.py marks $1 $REF $1/cross-check.json --same $2 --other $3 --other H3K9me3
+}
 for k in ctcf h3k4me3; do
+  mark=$([ $k = ctcf ] && echo CTCF || echo H3K4me3); other=$([ $k = ctcf ] && echo H3K4me3 || echo CTCF)
   for lc in "$@"; do
     out=$T/$lc-$k-realigned-t2t-v2-bin128
     build $X/select-$lc-$k-v1.tsv $out
     printf '{\n "share": "none"\n}\n' > $out/share.json
+    check $out $mark $other
   done
   out=$T/joint-$k-realigned-t2t-v2-bin128
   build $X/select-joint-$k-v1.tsv $out

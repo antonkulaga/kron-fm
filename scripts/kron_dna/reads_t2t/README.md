@@ -19,6 +19,13 @@ The genome is the environment variable `GENOME` (the prepared genome's name, def
   as version 2 stores beside version 1. The plain ratio of `chip.sh` follows the control's noise (a track against
   its own control: -0.2 to -0.5 on chr20; smoothed: about -0.1), and agrees less with independently aligned
   tracks of the same mark (0.35 against 0.46 for CTCF).
+- `cross_check.py marks STORE REFERENCE_STORE OUT.json --same MARK --other MARK`: each channel against tracks of the
+  same mark that someone else aligned; exits 2 when a channel follows another mark more, or its own under 0.2.
+  `cross_check.py pair STORE OTHER OUT.json`: two versions, or two assays of a cell line, channel by channel. Run
+  one of them on every new store before it is handed over (`chip_stores_v2.sh` does, given `REF=`).
+  What it does not catch: the version 1 ChIP ratio passed this gate (0.24 to 0.27 with its own mark) while it
+  mirrored its control; that showed only in a track's correlation with its own control coverage, which is not
+  scripted yet (the measurements of 1 Dec are in the data card).
 - `genome_names.py FASTA.fai --name GENOME`: stops when the aligned FASTA lacks a chromosome of the prepared genome
   (other names would give a store of zeros); `cell.sh` and the store scripts call it.
 
