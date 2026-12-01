@@ -528,6 +528,67 @@ def rescore(out: Path, label: str, labels: list[str] = typer.Option(..., help="T
            seqs_of(info["genome"], win), isoforms_of(labels, win))
 
 
+def projection_scores(call: np.ndarray, truth: np.ndarray, ids: list[str], iso_call: dict | None = None,
+                      iso_truth: dict | None = None) -> dict:
+    """An annotation carried over from another species (``call``, labels ``[windows, WIN, channels]`` bool) against
+    the species' own (``truth``), with the measures the head is scored with: base-wise F1 per channel, Genic and
+    Subgenic F1, the CDS exon level on label runs (exact ends, and within 10 bases), and, given each side's
+    isoform exons (:func:`isoform_exons`), gffcompare's CDS-exon level (exact and within 3 bases)."""
+    per = {}
+    for c, i in enumerate(ids):
+        yc, pc = truth[..., c], call[..., c]
+        per[i] = dict(f1=f1(int((yc & pc).sum()), int((~yc & pc).sum()), int((yc & ~pc).sum())),
+                      positives=int(yc.sum()), called=int(pc.sum()))
+    out = dict(channels=per)
+    for nm, kinds in (("genic_f1", GENIC), ("subgenic_f1", SUBGENIC)):
+        cols = [c for c, i in enumerate(ids) if i.rsplit("_", 1)[0] in kinds]
+        yc, pc = truth[..., cols], call[..., cols]
+        out[nm] = f1(int((yc & pc).sum()), int((~yc & pc).sum()), int((yc & ~pc).sum()))
+    for tol, key in ((0, "cds_exon_f1"), (10, "cds_exon_f1_within10")):
+        ex = {st: exon_f1(call[..., ids.index(f"cds_{st}")], truth[..., ids.index(f"cds_{st}")], tol)
+              for st in ("plus", "minus")}
+        if tol:
+            mp, ma = (sum(v[k] for v in ex.values()) for k in ("matched_predicted", "matched_annotated"))
+            pr, rc = mp / max(sum(v["predicted"] for v in ex.values()), 1), ma / max(sum(v["annotated"] for v in ex.values()), 1)
+            out[key] = float(2 * pr * rc / max(pr + rc, 1e-12))
+        else:
+            tp = sum(v["exact"] for v in ex.values())
+            out[key] = f1(tp, sum(v["predicted"] for v in ex.values()) - tp, sum(v["annotated"] for v in ex.values()) - tp)
+            out["cds_exons"] = ex
+    if iso_call is not None and iso_truth is not None:
+        n_p, n_t = (sum(len(d[st]) for st in ("plus", "minus")) for d in (iso_call, iso_truth))
+        tp = sum(len(iso_call[st] & iso_truth[st]) for st in ("plus", "minus"))
+        hp = sum(near(iso_call[st], iso_truth[st], 3) for st in ("plus", "minus"))
+        ht = sum(near(iso_truth[st], iso_call[st], 3) for st in ("plus", "minus"))
+        pr, rc = hp / max(n_p, 1), ht / max(n_t, 1)
+        out["isoforms"] = dict(f1=f1(tp, n_p - tp, n_t - tp), predicted=n_p, annotated=n_t, exact=tp,
+                               precision=tp / max(n_p, 1), recall=tp / max(n_t, 1),
+                               f1_within3=float(2 * pr * rc / max(pr + rc, 1e-12)))
+        out["cds_exon_f1_isoforms"] = out["isoforms"]["f1"]
+        out["cds_exon_f1_isoforms_within3"] = out["isoforms"]["f1_within3"]
+    return out
+
+
+@app.command()
+def projected(out: Path, label: str, truth: Path = typer.Option(..., help="the species' own label store"),
+              projection: Path = typer.Option(..., help="the label store built from the carried-over annotation"),
+              windows_csv: Path = typer.Option(None, "--windows")) -> None:
+    """A carried-over annotation (Liftoff's, as a label store of the same genome) scored on OUT's windows like a
+    model: no card, no model. Writes OUT/LABEL.projected.json."""
+    win = pl.read_csv(windows_csv or out / "windows.csv")
+    tag = {"truth": str(truth), "projection": str(projection)}
+    lab, ids = labels_of([f"{k}={v}" for k, v in tag.items()], win)
+    iso = isoforms_of([f"{k}={v}" for k, v in tag.items()], win)
+    res = projection_scores(lab["projection"], lab["truth"], ids, iso.get("projection"), iso.get("truth"))
+    res.update(label=label, windows=win.height, truth=str(truth), projection=str(projection))
+    (out / f"{label}.projected.json").write_text(json.dumps(res, indent=1))
+    typer.echo(f"{label}: Genic F1 {res['genic_f1']:.3f}, Subgenic F1 {res['subgenic_f1']:.3f}, CDS exon F1 "
+               f"{res['cds_exon_f1']:.3f} (within 10 bases {res['cds_exon_f1_within10']:.3f})"
+               + (f"; against each isoform's exons {res['cds_exon_f1_isoforms']:.3f} (within 3 bases "
+                  f"{res['cds_exon_f1_isoforms_within3']:.3f}; {res['isoforms']['predicted']} carried over, "
+                  f"{res['isoforms']['annotated']} annotated)" if "isoforms" in res else ""))
+
+
 def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], splice: np.ndarray | None = None,
            seqs: list | None = None, iso: dict | None = None) -> None:
     """Every metric from the logits ``pred`` [windows, WIN, channels] against each annotation's labels; with the

@@ -1090,3 +1090,10 @@ Anton 644400773).
   run `liftoff -g SOURCE.gff TARGET.fa SOURCE.fa`; score projected exons/genes against the target's own annotation
   with the same exon/gene F1 the gene head is scored with (find the scorer: `genes-eval`). Anton has not yet named
   the longevity species (the writer asked him); candidates in sources.toml: nfur (killifish), naked mole-rat?
+- Projection baseline, pilot: `scripts/kron_dna/annot/liftoff.sh` (Liftoff with `-polish`), job 6694922: human
+  GENCODE basic (the annotation the model trains on for human) onto beluga (`kron-dna-build/liftoff/hg38-to-dleu`).
+  `genes_eval.py projected OUT LABEL --truth STORE --projection STORE` scores a carried-over annotation on the
+  model's windows with its measures (`projection_scores`, test). **Next when the job ends:** check the output's
+  format (GFF3 or GTF: `read_features` decides by the name `.gff`), build labels with
+  `prep_gene_structure_labels.py OUT --name dleu_asm228892v3 --gtf <projected>`, run `projected` on
+  `genes-eval/dleu_asm228892v3-v1`, set beside the head's numbers there (F-221000, A3-40000 .genes.json).

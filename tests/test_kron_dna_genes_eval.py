@@ -145,3 +145,30 @@ def test_isoform_exons_keep_each_isoforms_ends(tmp_path):
     iso = GE.isoform_exons(gtf, win)
     assert iso["plus"] == {(0, 100, 150), (0, 200, 253), (0, 200, 240)} and iso["minus"] == {(0, 300, 330)}
     assert GE.isoform_exons(gtf, pl.DataFrame(dict(chrom=["c1"], start=[100], end=[1000])))["plus"] == {(0, 100, 153), (0, 100, 140)}
+
+
+def test_a_carried_over_annotation_is_scored_like_a_models_calls():
+    """projection_scores: labels against labels. An exon carried over with one end 2 bases off counts in the base
+    F1 and within 10 bases, not as an exact exon; a missing exon costs recall; isoform exons are compared as sets."""
+    GE = load("genes_eval")
+    ids = [f"{k}_{s}" for s in ("plus", "minus") for k in ("tss", "polya", "utr5", "cds", "utr3", "ncexon", "intron")]
+    truth = np.zeros((1, 400, len(ids)), dtype=bool)
+    c = ids.index("cds_plus")
+    truth[0, 10:50, c] = truth[0, 100:160, c] = truth[0, 300:340, c] = True
+    truth[0, 50:100, ids.index("intron_plus")] = True
+    same = GE.projection_scores(truth, truth, ids)
+    assert same["cds_exon_f1"] == 1.0 and same["genic_f1"] == 1.0 and same["channels"]["cds_plus"]["f1"] == 1.0
+    call = truth.copy()
+    call[0, 100:160, c] = False
+    call[0, 102:160, c] = True                    # an end 2 bases off
+    call[0, 300:340, c] = False                   # an exon not carried over
+    got = GE.projection_scores(call, truth, ids)
+    assert got["cds_exons"]["plus"] == dict(f1=pytest.approx(0.4), predicted=2, annotated=3, exact=1)
+    assert got["cds_exon_f1"] == pytest.approx(2 * 1 / (2 * 1 + 1 + 2))
+    assert got["cds_exon_f1_within10"] == pytest.approx(2 * 1.0 * (2 / 3) / (1.0 + 2 / 3))
+    assert 0.7 < got["channels"]["cds_plus"]["f1"] < 1.0 and "isoforms" not in got
+    iso_t = {"plus": {(0, 10, 50), (0, 100, 160), (0, 300, 340)}, "minus": set()}
+    iso_c = {"plus": {(0, 10, 50), (0, 102, 160)}, "minus": set()}
+    got = GE.projection_scores(call, truth, ids, iso_c, iso_t)
+    assert got["isoforms"]["exact"] == 1 and got["cds_exon_f1_isoforms"] == pytest.approx(0.4)
+    assert got["cds_exon_f1_isoforms_within3"] == pytest.approx(0.8)
