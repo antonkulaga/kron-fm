@@ -1010,3 +1010,10 @@ Anton 644400773).
   Running: 6689029 (K562), 6689030 (GM12878), 6689031 (HepG2) -> `aligned/<exp>a`, `bigwig/<exp>a{u,m}.bigWig`.
   **Next:** selections with the `a` files, `<cell>-dnase-realigned-t2t-v2-bin128` + joint, compare v1/v2 against
   ATAC of the same cell and the consortium tracks, hand over.
+- ChIP v2 done 1 Dec ~15:30: ratios 20 min per cell line; stores (job 6689125) `<cell>|joint-{ctcf,h3k4me3}-
+  realigned-t2t-v2-bin128`; table `reads-t2t/smooth-check/table-v2.json` (same mark 0.24-0.39 -> 0.34-0.49; own
+  control -0.15..-0.58 -> -0.19..+0.19; shared-control pair 0.37-0.40 -> 0.19-0.20); all 12 kept; trainer takes
+  them at every restart (645071187), rows from v1 weights. Uploaded to the private CHM13 repository, verify 0
+  mismatches (job 6689436), card updated (`push_chipv2.sh` in scratch tracks).
+- K562 DNase TRIM=2 full library: 49.3 M of 65.9 M pairs kept, 86.6 % placed = 42.7 M against 43.8 M before: no
+  gain. HepG2 and GM12878 still aligning (6689031, 6689030); keep v2 per library only where measurably better.
