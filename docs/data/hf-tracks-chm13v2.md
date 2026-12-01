@@ -36,6 +36,7 @@ to 128-base cells, as training targets of the kron-fm DNA model (https://github.
 | `chm13v2/joint-<head>-realigned-t2t-v1-bin128`, `<head>` = `cage`, `dnase`, `atac`, `ctcf`, `h3k4me3` | 12 for CAGE, 6 each for the others | the three cell lines' channels of one kind in one store (K562, GM12878, HepG2 in that order), values and masks equal to the per-cell stores | ENCODE reads, realigned here |
 | `chm13v2/<cell>-ctcf-realigned-t2t-v2-bin128`, `<cell>-h3k4me3-realigned-t2t-v2-bin128` (`<cell>` = `k562`, `gm12878`, `hepg2`), and `joint-ctcf-…-v2-bin128`, `joint-h3k4me3-…-v2-bin128` | 2 per cell line, 6 joint | the same ChIP channels over a smoothed control (version 2, see below); use these in place of version 1 | ENCODE reads, realigned here |
 | `chm13v2/<cell>-dnase-realigned-t2t-v2-bin128` (`<cell>` = `k562`, `gm12878`, `hepg2`) and `joint-dnase-realigned-t2t-v2-bin128` | 2 per cell line, 6 joint | the same DNase channels from reads with adapters trimmed (version 2, see below); use these in place of version 1 | ENCODE reads, realigned here |
+| `chm13v2/<cell>-cage-realigned-t2t-v2-bin128` (`<cell>` = `k562`, `gm12878`, `hepg2`) and `joint-cage-realigned-t2t-v2-bin128` | 4 per cell line, 12 joint | the same CAGE channels from reads with the linker taken off (version 2, see below); use these in place of version 1 | ENCODE reads, realigned here |
 
 The ChIP source files hold the log2 ratio of ChIP over control; the store holds the ratio itself. The PRO-seq and
 RNA-seq files are the consortium's `default` alignment variant.
@@ -83,6 +84,23 @@ the adapter and the pair fails end-to-end alignment. Version 1 aligned the reads
 version 1 and 2 correlate at 0.97 to 0.995 per 128-base cell; agreement with ATAC of the same cell rises from
 0.778 to 0.813 (GM12878) and 0.894 to 0.899 (HepG2) and is unchanged for K562 (0.66). Non-zero means are 20 %
 higher for the HepG2 channels; the HepG2 mask marks 3.8 % of cells (version 1: 1.3 %).
+
+## CAGE version 2: the linker taken off
+
+ENCODE's 36-base CAGE reads start with a 9-base linker (3 library-specific bases, then CAGCAG), mostly followed by
+the G the cap adds. Version 1 left the linker to the aligner's clipping: about a third of the reads then had linker
+bases aligned by chance, so their 5' end lay up to 9 bases upstream, and 10 to 14 % were lost as too short. Version
+2 removes the 9 bases first (`cage.sh` with `CLIP5=9`); the first aligned base is the 5' end, the cap's G clipped
+where it does not match. Uniquely placed reads rise from about 65 % to 74-77 %, counts by 13 to 19 %. At 128-base
+cells the two versions correlate at 0.99 and agree equally with promoter marks, so version 2 matters for per-base
+use (the `ctss` tables and bigWigs behind the stores), not for training at this resolution.
+
+## A limit of ChIP version 2: cells without data
+
+Where neither ChIP nor control has a uniquely placed read (15 % of chr1's cells), the unique-read ChIP channel of
+version 2 reads about 0.52, against 0.68 for ordinary background: no data looks mildly depleted. Version 1 had the
+opposite bias (1.0 against 0.93). ENCODE's fold-change tracks are low in such places too. The mask does not mark
+these cells.
 
 ## Layout
 

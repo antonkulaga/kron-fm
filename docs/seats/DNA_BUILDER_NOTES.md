@@ -1052,3 +1052,7 @@ Anton 644400773).
     smaller library, chrM in the scaling sums (unchecked), tests of `multi_mask.cell_sums` and the shell scripts.
 - **Next after CAGE v2:** hand over + upload + card (CAGE v2 section, ChIP no-data note); move the cross-check
   tables from scratch into the repo as a pipeline step; hg38 position-matched comparison; then issue #2.
+- CAGE v2 done (jobs 6691386-88 ~16-19 min each; stores 6691572; table `smooth-check/table-cage-v2.json`): unique
+  74.5 / 75.0 / 76.6 %, counts +13..19 %; at 128-base cells v1 x v2 0.99 and the same agreement with promoter marks
+  (H3K4me3 0.10-0.12): base-exact, equal for training. Card: CAGE v2 section and the ChIP no-data limit. Upload
+  `tracks/push_cagev2.sh`. Quota at 87 % of the weekly window: after this handover hold the low-priority items.
