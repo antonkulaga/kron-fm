@@ -982,3 +982,8 @@ Anton 644400773).
 - T2T arm at 50k: no harm on hg38 (all heads up against the old 64-bp run at 45k, with 5k more steps).
 - 1 Dec, night summary (trainer, 644921371): the JEPA arm's enhancer-gene lead did not hold at 50k (plain 0.203 /
   0.259 against twin 0.208 / 0.264); 55k decides; the latent-loss-off control is not asked for.
+- 1 Dec: 55k: JEPA arm level with its twin (0.219 / 0.304 against 0.207 / 0.401 averaged); no control run. The
+  guard stopped the arm at 59k on one dead latent dimension while the rank rose (trainer, 644965821). Fix:
+  `--jepa-guard-dead` (default 0.02): the std rule counts only when that share of dimensions is under the rule's
+  own bar; `g_std_dead` logged. The 0.02 is a judgement, not measured. A first version measured dead dimensions
+  against the current median and would have silenced a full collapse; the existing forced-collapse tests caught it.

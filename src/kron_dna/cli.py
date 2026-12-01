@@ -1269,6 +1269,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                        "of its running maximum"),
                  jepa_guard_std: float = typer.Option(0.05, help="with --jepa-guard: per-dimension std trigger, a "
                                                       "share of the running median of the minimum"),
+                 jepa_guard_dead: float = typer.Option(0.02, help="with --jepa-guard: the std trigger counts only "
+                                                       "when at least this share of the latent dimensions stopped "
+                                                       "varying (std under the trigger's own bar); 0: one dead "
+                                                       "dimension is enough, as before"),
                  jepa_guard_cap: float = typer.Option(8.0, help="with --jepa-guard on: the largest factor on the "
                                                       "--jepa-reg weight"),
                  jepa_guard_probe: str = typer.Option("", help="with --jepa-guard: the name of a binned --xhead head; "
@@ -1526,9 +1530,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         if jepa_guard == "on" and jepa_reg == "none":
             raise typer.BadParameter("--jepa-guard on raises the --jepa-reg weight: it needs --jepa-reg sigreg or vicreg")
         if (jepa_guard_windows < 1 or jepa_guard_window <= 0 or jepa_guard_window % unit
-                or not (0 < jepa_guard_rank < 1 and 0 < jepa_guard_std < 1) or jepa_guard_cap < 2):
+                or not (0 < jepa_guard_rank < 1 and 0 < jepa_guard_std < 1) or jepa_guard_cap < 2
+                or not 0 <= jepa_guard_dead < 1):
             raise typer.BadParameter(f"--jepa-guard-windows must be >= 1, --jepa-guard-window a positive multiple of "
-                                     f"{unit}, --jepa-guard-rank and --jepa-guard-std in (0, 1), --jepa-guard-cap >= 2")
+                                     f"{unit}, --jepa-guard-rank and --jepa-guard-std in (0, 1), --jepa-guard-cap >= 2, "
+                                     f"--jepa-guard-dead in [0, 1)")
         try:
             guard_lo, guard_hi = G.parse_block_len(jepa_block_len, unit)
         except ValueError as err:
@@ -3649,6 +3655,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             jepa_head += ["g_probe_clean", "g_probe_online", "g_probe_pred", "g_probe_gain", "g_probe_tracks",
                           "g_trigger_probe", "g_ref_max_probe",
                           "g_head_clean", "g_head_online", "g_head_pred", "g_head_gain", "g_head_tracks"]
+        jepa_head += ["g_std_dead"]
     if jepa_log and not jepa_csv.exists():
         jepa_csv.write_text(",".join(jepa_head) + "\n")
     elif jepa_log:                      # a resumed run: keep its rows, widened (or kept wider) to one header
@@ -3761,7 +3768,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         say(f"jepa guard ({jepa_guard}): {len(guard_win)} fixed {g_word} windows of {jepa_guard_window:,} bases "
             f"({', '.join(sorted(set(g_src['chrom'].to_list())))[:200]}), blocks {g_share:g} of bins + {mask_prob:g} "
             f"scattered MASK; trigger: entropy rank < {jepa_guard_rank:g} x running max or min dim std < "
-            f"{jepa_guard_std:g} x running median, two evaluations in a row"
+            f"{jepa_guard_std:g} x running median"
+            + (f" with at least {jepa_guard_dead:g} of the dimensions dead" if jepa_guard_dead > 0 else "")
+            + ", two evaluations in a row"
             + (f"; then --jepa-reg weight x2 per evaluation up to x{jepa_guard_cap:g}, then stop (exit 42)"
                if jepa_guard == "on" else "; monitor only"))
 
@@ -4050,6 +4059,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 t_guard = time.time() - t_guard
                 gi_ = G.jepa_guard_update(guard, gm_["entropy_rank"], gm_["std_min"], act=jepa_guard == "on",
                                           rank_frac=jepa_guard_rank, std_frac=jepa_guard_std, cap=jepa_guard_cap,
+                                          stds=gm_.get("std_dims"), dead_min=jepa_guard_dead,
                                           probe=gm_.get("probe_clean"), probe_frac=jepa_guard_probe_frac)
                 reg_now = jepa_reg_weight * guard["mult"] if jepa_reg != "none" else 0.0
                 fmt_ = lambda v_: "" if v_ is None else (f"{v_:.6g}" if isinstance(v_, float) else str(v_))  # noqa: E731
@@ -4060,6 +4070,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                                        "jepa_visible", "copy_hidden", "copy_visible",
                                                                        "top1_hidden", "top1_chance", "windows")},
                                 "g_reg_weight": fmt_(float(reg_now)), "g_mult": fmt_(float(guard["mult"])),
+                                "g_std_dead": fmt_(gi_["dead_share"]),
                                 "g_hits": str(gi_["hits"]), "g_trigger_rank": str(int(gi_["trigger_rank"])),
                                 "g_trigger_std": str(int(gi_["trigger_std"])), "g_ref_max_rank": fmt_(gi_["ref_max_rank"]),
                                 "g_ref_median_std_min": fmt_(gi_["ref_median_std_min"]), "g_action": gi_["action"],
@@ -4072,7 +4083,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                    if jepa_guard_probe else {})})
                 guard_note = (f"jepa guard step {step}: entropy rank {gm_['entropy_rank']:.2f}, participation ratio "
                               f"{gm_['participation_ratio']:.2f}, dim std min {gm_['std_min']:.4f} / mean "
-                              f"{gm_['std_mean']:.4f}; JEPA hidden {gm_['jepa_hidden']:.4f}, visible "
+                              f"{gm_['std_mean']:.4f}, dead dims {fmt_(gi_['dead_share']) or 'n/a'}; JEPA hidden {gm_['jepa_hidden']:.4f}, visible "
                               f"{gm_['jepa_visible']:.4f}, copy hidden {gm_['copy_hidden']:.4f}; top-1 hidden "
                               f"{gm_['top1_hidden']:.4f} (chance {gm_['top1_chance']:.4f}); --jepa-reg weight "
                               f"{reg_now:g} (x{guard['mult']:g}); {gi_['action']}; {t_guard:.1f} s")

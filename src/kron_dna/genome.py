@@ -1810,7 +1810,8 @@ def jepa_guard_metrics(clean: torch.Tensor, target: torch.Tensor, online: torch.
     online model's core states of the clean windows (the states whose rank and spread are watched); ``target``: the
     JEPA target's states of the same windows; ``online``: the online model's states with 15% scattered MASK plus
     hidden blocks; ``pred``: the predictor on ``online``; ``hidden`` ``[W, B]`` bool. Returns the effective ranks
-    (:func:`core_rank` of all W*B states), per-dimension std (min, mean, median), the JEPA loss (1 - cosine) on hidden
+    (:func:`core_rank` of all W*B states), per-dimension std (min, mean, median; ``std_dims``: each dimension's),
+    the JEPA loss (1 - cosine) on hidden
     and visible bins, the copy baseline (online state vs target, 1 - cosine) on hidden and visible bins, and top-1
     retrieval of each hidden bin's prediction among the target states of its window (chance 1/B)."""
     clean, target, online, pred = (t.float() for t in (clean, target, online, pred))
@@ -1819,6 +1820,7 @@ def jepa_guard_metrics(clean: torch.Tensor, target: torch.Tensor, online: torch.
     out = core_rank(z)
     sd = z.std(0)
     out.update(std_min=float(sd.min()), std_mean=float(sd.mean()), std_median=float(sd.median()))
+    out["std_dims"] = [float(v) for v in sd]            # every dimension's std (the guard counts the dead ones)
     vis = ~hidden
 
     def mean_on(x, m):
@@ -1951,7 +1953,7 @@ def jepa_guard_new() -> dict:
 
 def jepa_guard_update(state: dict, rank: float, std_min: float, act: bool, rank_frac: float = 0.5,
                       std_frac: float = 0.05, cap: float = 8.0, probe: float | None = None,
-                      probe_frac: float = 0.5) -> dict:
+                      probe_frac: float = 0.5, stds: list | None = None, dead_min: float = 0.0) -> dict:
     """One evaluation of the collapse guard (updates ``state`` in place, returns what happened).
 
     Triggered when the entropy ``rank`` is below ``rank_frac`` x its running maximum, or ``std_min`` (the smallest
@@ -1962,10 +1964,12 @@ def jepa_guard_update(state: dict, rank: float, std_min: float, act: bool, rank_
     row) sets ``stopped``. Without ``act`` (``--jepa-guard monitor``) the same is computed and reported, nothing
     changes but the references. ``action``: ok, triggered, raise, stop or would-raise.
 
-    ``probe`` (``probe_clean`` of :func:`jepa_probe_metrics`; None: not watched) has a rule of its own: below
-    ``probe_frac`` x its running maximum, or not finite, at two evaluations in a row, the states no longer carry
-    the tracks. More regulariser does not bring that back, so with ``act`` the run stops at once (``action``
-    stop), whatever ``mult`` is; without it ``would-stop``. ``trigger_probe`` and ``ref_max_probe`` report it."""
+    ``stds`` (``std_dims`` of :func:`jepa_guard_metrics`; None: not looked at) narrows the std trigger: a small
+    minimum counts only when at least ``dead_min`` of the dimensions are dead, a dead dimension being one under the
+    trigger's own bar (``std_frac`` x the running median of the minima; a full collapse puts every dimension
+    there). One dead dimension among hundreds, while the rank grows, is not a collapse, and the regulariser raised
+    eight times did not revive it (the JEPA arm of 1 Dec, stopped at 59k on that alone). A minimum left out this
+    way does not enter the references either. ``dead_share`` reports the share (None without ``stds``)."""
     trig_probe, prev_probe = False, state.get("max_probe")
     if probe is not None:
         trig_probe = not math.isfinite(probe) or (prev_probe is not None and probe < probe_frac * prev_probe)
@@ -1976,12 +1980,18 @@ def jepa_guard_update(state: dict, rank: float, std_min: float, act: bool, rank_
     prev_med = float(np.median(state["std_mins"])) if state["std_mins"] else None
     bad = not (math.isfinite(rank) and math.isfinite(std_min))
     trig_rank = bad or (prev_max is not None and rank < rank_frac * prev_max)
-    trig_std = bad or (prev_med is not None and std_min < std_frac * prev_med)
+    low_std = prev_med is not None and std_min < std_frac * prev_med
+    dead = None
+    if stds is not None and prev_med is not None:
+        dead = float(np.mean([not (math.isfinite(v) and v >= std_frac * prev_med) for v in stds]))
+    few_dead = low_std and dead is not None and dead < dead_min
+    trig_std = bad or (low_std and not few_dead)
     trig = trig_rank or trig_std
     state["evals"] += 1
     if not trig:
         state["max_rank"] = rank if prev_max is None else max(prev_max, rank)
-        state["std_mins"].append(std_min)
+        if not few_dead:
+            state["std_mins"].append(std_min)
     state["hits"] = state["hits"] + 1 if trig else 0
     action = "triggered" if trig else "ok"
     if state["hits"] >= 2:
@@ -2001,7 +2011,7 @@ def jepa_guard_update(state: dict, rank: float, std_min: float, act: bool, rank_
             state["stopped"] = state["stopped"] or act
     return dict(action=action, trigger_rank=bool(trig_rank), trigger_std=bool(trig_std), ref_max_rank=prev_max,
                 ref_median_std_min=prev_med, mult=state["mult"], hits=state["hits"],
-                trigger_probe=bool(trig_probe), ref_max_probe=prev_probe)
+                trigger_probe=bool(trig_probe), ref_max_probe=prev_probe, dead_share=dead)
 
 
 def poisson_multinomial_loss(pred: torch.Tensor, target: torch.Tensor, mask: torch.Tensor, scale_weight: float = 0.2,

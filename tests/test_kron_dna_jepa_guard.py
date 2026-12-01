@@ -545,3 +545,25 @@ def test_decoder_reads_the_predictor_in_inference_only_when_asked():
     assert G.KronGenome.core_to_decode(m, core)[0, :, 0].tolist() == [0.0, 1.0, 1.0, 0.0]
     m.jepa_hidden = None
     assert torch.equal(G.KronGenome.core_to_decode(m, core), core)
+
+
+def test_one_dead_dimension_among_many_does_not_trigger_the_std_rule():
+    """jepa_guard_update with ``dead``: a near-zero minimum std counts only when enough dimensions are dead; without
+    ``dead`` (or with ``dead_min`` 0) one is enough, as before; the rank rule is untouched."""
+    def run(**kw):
+        st = G.jepa_guard_new()
+        G.jepa_guard_update(st, 20.0, 0.5, act=True, **kw)
+        return st, [G.jepa_guard_update(st, 25.0, 1e-6, act=True, **kw)["action"] for _ in range(5)]
+    one = [1e-6] + [0.5] * 511
+    st, acts = run(stds=one, dead_min=0.02)
+    assert acts == ["ok"] * 5 and st["mult"] == 1.0 and st["std_mins"] == [0.5] and st["max_rank"] == 25.0
+    assert run()[1] == ["triggered", "raise", "raise", "raise", "stop"]
+    assert run(stds=one, dead_min=0.0)[1][-1] == "stop"
+    assert run(stds=[1e-6] * 150 + [0.5] * 362, dead_min=0.02)[1][-1] == "stop"
+    assert run(stds=[0.0] * 512, dead_min=0.02)[1][-1] == "stop"          # a full collapse: every dimension dead
+    st = G.jepa_guard_new()
+    G.jepa_guard_update(st, 20.0, 0.5, act=True, stds=[0.5] * 512, dead_min=0.02)
+    got = G.jepa_guard_update(st, 5.0, 1e-6, act=True, stds=one, dead_min=0.02)
+    assert got["trigger_rank"] and not got["trigger_std"] and got["dead_share"] == pytest.approx(1 / 512)
+    z = torch.randn(2, 64, 100, generator=torch.Generator().manual_seed(1))
+    assert len(G.jepa_guard_metrics(z, z, z, z, torch.zeros(2, 64, dtype=torch.bool))["std_dims"]) == 100
