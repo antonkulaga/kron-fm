@@ -1017,3 +1017,9 @@ Anton 644400773).
   mismatches (job 6689436), card updated (`push_chipv2.sh` in scratch tracks).
 - K562 DNase TRIM=2 full library: 49.3 M of 65.9 M pairs kept, 86.6 % placed = 42.7 M against 43.8 M before: no
   gain. HepG2 and GM12878 still aligning (6689031, 6689030); keep v2 per library only where measurably better.
+- kron-fm issue #2 (glucose lead via the trainer, 645122621): `forward_pieces` slow with many cuts. Triage comment
+  posted. **unattended, after the realignment fixes:** chunk kernels return the state at each chunk boundary, cut
+  state = boundary + fused-recurrent correction; equality test against the piecewise result; needs a card and the
+  glucose bench script (asked to be committed). Kernels not read yet.
+- GM12878 DNase TRIM=2 full library: 61.7 M pairs placed against 47.2 M (+31 %). First restart on v2 ChIP: CHM13
+  CTCF 0.426, H3K4me3 0.635 held-out at the first evaluation, no reset needed (trainer, 645118318).
