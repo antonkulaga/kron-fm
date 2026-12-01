@@ -1079,3 +1079,14 @@ Anton 644400773).
 - `reads_t2t/cross_check.py` (marks, pair; tests) in the repo; `chip_stores_v2.sh` calls it given `REF=`. Tried on
   joint CTCF v2 (1 M cells): 0.335-0.386 with CTCF, passes. Limit written in the README: v1 would have passed too;
   the own-control correlation is not scripted. Remaining: hg38 position-matched comparison; issue #2; (c) waits.
+
+## 2 Dec: projection baseline allowed
+
+- Anton, human decisions 645241557: "I allow" (to my 645192546). Liftoff 1.6.3 + minimap2 2.24 installed as the
+  `annot` environment of `kron-dna-build/reads-env` (pixi; `pixi.toml.before-annot`, `pixi.lock.before-annot`
+  kept). Licence is GPL-3.0, not MIT as I had written: corrected to Anton under his message; run as a tool only.
+  No TRUST.md row (a pinned package of the index; the row is the person's to write). TOGA not installed.
+- **Next for (c):** pick the pair(s): a longevity species with a RefSeq annotation as truth, a relative as source;
+  run `liftoff -g SOURCE.gff TARGET.fa SOURCE.fa`; score projected exons/genes against the target's own annotation
+  with the same exon/gene F1 the gene head is scored with (find the scorer: `genes-eval`). Anton has not yet named
+  the longevity species (the writer asked him); candidates in sources.toml: nfur (killifish), naked mole-rat?
