@@ -980,3 +980,5 @@ Anton 644400773).
   0.221 / 0.244 (averaged weights; all pairs / chr 3,10,16). 50k and 55k decide; control (`--jepa-weight 1e-6`)
   suggested only if both confirm (644849525 reply).
 - T2T arm at 50k: no harm on hg38 (all heads up against the old 64-bp run at 45k, with 5k more steps).
+- 1 Dec, night summary (trainer, 644921371): the JEPA arm's enhancer-gene lead did not hold at 50k (plain 0.203 /
+  0.259 against twin 0.208 / 0.264); 55k decides; the latent-loss-off control is not asked for.
