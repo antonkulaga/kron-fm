@@ -35,6 +35,7 @@ to 128-base cells, as training targets of the kron-fm DNA model (https://github.
 | `chm13v2/hepg2-h3k4me3-realigned-t2t-v1-bin128` | 2 | HepG2 H3K4me3 ChIP over control (ENCSR000DUF) | ENCODE reads, realigned here |
 | `chm13v2/joint-<head>-realigned-t2t-v1-bin128`, `<head>` = `cage`, `dnase`, `atac`, `ctcf`, `h3k4me3` | 12 for CAGE, 6 each for the others | the three cell lines' channels of one kind in one store (K562, GM12878, HepG2 in that order), values and masks equal to the per-cell stores | ENCODE reads, realigned here |
 | `chm13v2/<cell>-ctcf-realigned-t2t-v2-bin128`, `<cell>-h3k4me3-realigned-t2t-v2-bin128` (`<cell>` = `k562`, `gm12878`, `hepg2`), and `joint-ctcf-…-v2-bin128`, `joint-h3k4me3-…-v2-bin128` | 2 per cell line, 6 joint | the same ChIP channels over a smoothed control (version 2, see below); use these in place of version 1 | ENCODE reads, realigned here |
+| `chm13v2/<cell>-dnase-realigned-t2t-v2-bin128` (`<cell>` = `k562`, `gm12878`, `hepg2`) and `joint-dnase-realigned-t2t-v2-bin128` | 2 per cell line, 6 joint | the same DNase channels from reads with adapters trimmed (version 2, see below); use these in place of version 1 | ENCODE reads, realigned here |
 
 The ChIP source files hold the log2 ratio of ChIP over control; the store holds the ratio itself. The PRO-seq and
 RNA-seq files are the consortium's `default` alignment variant.
@@ -71,6 +72,17 @@ CHM13 ChIP tracks of the same mark in other cell lines (`chip-t2t-v1-bin128`), P
 follow their control slightly (-0.13 to -0.19), and agreement with an unrelated repressive mark (H3K9me3) is up to
 +0.07 where version 1 had about -0.03. Values are on another scale than version 1 (non-zero means about 0.8
 against 1.2 to 1.3). Version 1 stays in the repository for the runs trained on it.
+
+## DNase version 2: adapters trimmed
+
+Many DNase fragments are shorter than the reads (HepG2: 76-base reads, median fragment 98), so a read runs into
+the adapter and the pair fails end-to-end alignment. Version 1 aligned the reads untrimmed and placed 39 % (HepG2),
+58 % (GM12878) and 66 % (K562) of the pairs. Version 2 trims each mate's detected adapter first (fastp
+`--detect_adapter_for_pe`): placed pairs 98.9 M -> 244.8 M (HepG2), 47.2 M -> 61.7 M (GM12878), 43.8 M -> 42.7 M
+(K562, where trimming drops as many pairs as it rescues). The tracks show the same signal with less noise:
+version 1 and 2 correlate at 0.97 to 0.995 per 128-base cell; agreement with ATAC of the same cell rises from
+0.778 to 0.813 (GM12878) and 0.894 to 0.899 (HepG2) and is unchanged for K562 (0.66). Non-zero means are 20 %
+higher for the HepG2 channels; the HepG2 mask marks 3.8 % of cells (version 1: 1.3 %).
 
 ## Layout
 
