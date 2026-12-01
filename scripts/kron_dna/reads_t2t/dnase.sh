@@ -1,7 +1,7 @@
 #!/bin/bash
 # Paired DNase or ATAC reads -> cut-site coverage per base on CHM13, twice: from uniquely placed pairs (MAPQ >= 30)
 # and from all placed pairs (bowtie2 puts a pair with several equally good places at one of them at random).
-#   dnase.sh NAME X ENV SELECT.tsv     (SELECT: experiment, file, url, paired_end, paired_with, replicate)
+#   [TRIM=1|2] dnase.sh NAME X ENV SELECT.tsv     (SELECT: experiment, file, url, paired_end, paired_with, replicate)
 set -euo pipefail
 G=${GENOME:-chm13v2}      # the prepared genome reads are placed on (one work folder X per genome)
 name=$1; X=$2; ENV=$3; sel=$4
@@ -11,15 +11,20 @@ fq=$X/fastq/$name/files; out=$X/aligned/$name; mkdir -p "$out" "$X/bigwig"
 start=$(date +%s)
 r1=$(awk -F'\t' -v d="$fq" 'NR>1 && $4==1 {printf "%s%s/%s.gz", s, d, $2; s=","}' "$sel")
 r2=$(awk -F'\t' -v d="$fq" 'NR>1 && $4==1 {printf "%s%s/%s.gz", s, d, $5; s=","}' "$sel")
-if [ "${TRIM:-0}" = 1 ]; then          # adapters off each pair first (fastp finds them from the pair's overlap)
-  tr=$X/fastq/$name/trimmed; mkdir -p "$tr"; t1=""; t2=""
+# TRIM=1: adapters off each pair first (fastp finds them from the pair's overlap; enough for ATAC). TRIM=2: fastp
+# also detects each mate's adapter from the reads (needed for DNase: fragments shorter than the reads run into the
+# adapter and the pair then fails end-to-end alignment; on 400k pairs TRIM=2 placed 99 / 81 / 87 % of the kept
+# pairs of HepG2 / GM12878 / K562 against 37 / 58 / 66 % untrimmed and 98 / 66 / 75 % with TRIM=1). Names get t or a.
+if [ "${TRIM:-0}" != 0 ]; then
+  tag=$([ "$TRIM" = 2 ] && echo a || echo t); extra=$([ "$TRIM" = 2 ] && echo --detect_adapter_for_pe || true)
+  tr=$X/fastq/$name/trimmed$([ "$TRIM" = 2 ] && echo -a || true); mkdir -p "$tr"; t1=""; t2=""
   IFS=, read -ra A <<< "$r1"; IFS=, read -ra B <<< "$r2"
   for i in "${!A[@]}"; do
     b=$(basename "${A[$i]}" .gz)
-    fastp -w "$n" -i "${A[$i]}" -I "${B[$i]}" -o "$tr/$b.1.fq.gz" -O "$tr/$b.2.fq.gz" -l 20 -j "$tr/$b.json" -h "$tr/$b.html" 2> "$tr/$b.log"
+    fastp -w "$n" $extra -i "${A[$i]}" -I "${B[$i]}" -o "$tr/$b.1.fq.gz" -O "$tr/$b.2.fq.gz" -l 20 -j "$tr/$b.json" -h "$tr/$b.html" 2> "$tr/$b.log"
     t1="$t1${t1:+,}$tr/$b.1.fq.gz"; t2="$t2${t2:+,}$tr/$b.2.fq.gz"
   done
-  r1=$t1; r2=$t2; out=$X/aligned/${name}t; mkdir -p "$out"; name=${name}t
+  r1=$t1; r2=$t2; out=$X/aligned/${name}$tag; mkdir -p "$out"; name=${name}$tag
   echo "trimmed in $(( $(date +%s) - start )) s"
 fi
 bowtie2 -p "$n" --very-sensitive -X 2000 --no-mixed --no-discordant -x "$X/index/bowtie2/$G" -1 "$r1" -2 "$r2" 2> "$out/bowtie2.log" \

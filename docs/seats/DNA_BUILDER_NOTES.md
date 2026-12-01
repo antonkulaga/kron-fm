@@ -1003,3 +1003,10 @@ Anton 644400773).
 - Open weak points told to Anton: DNase placement (66/58/39 %), no hg38 position-matched comparison, no
   independent Fable review. Trainer keeps the three Drosophila in training (645053282), scoring D. virilis on the
   stop checkpoints first.
+- DNase placement, cause found (jobs 6688919, 6688970; `reads-t2t/dnase-diag`): adapter read-through (HepG2 76-base
+  reads, fragments median 98). 400k pairs each, concordant placement untrimmed / fastp default / fastp
+  `--detect_adapter_for_pe` / local: HepG2 37 / 98 / 99 / 72 %, GM12878 58 / 66 / 81 / 66 %, K562 66 / 75 / 87 /
+  72 % (of pairs kept; K562 loses ~109k of 800k reads as adapter dimers). `dnase.sh TRIM=2` (names end in `a`).
+  Running: 6689029 (K562), 6689030 (GM12878), 6689031 (HepG2) -> `aligned/<exp>a`, `bigwig/<exp>a{u,m}.bigWig`.
+  **Next:** selections with the `a` files, `<cell>-dnase-realigned-t2t-v2-bin128` + joint, compare v1/v2 against
+  ATAC of the same cell and the consortium tracks, hand over.
