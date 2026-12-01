@@ -1068,3 +1068,9 @@ Anton 644400773).
   outside code: Liftoff/TOGA need a trust-register row before install (ask Anton in human decisions when started).
 - Held under the quota (87-88 % of the weekly window): these, the hg38 position-matched comparison, the
   cross-check tables into the repo, issue #2.
+- 1 Dec late: Anton (645191309): do not hold work for the quota below 95 % of the week. Ask (a) withdrawn (the
+  trainer's `diag/crispri_held_chr8_9.parquet` exists). Ask (b) done: `scripts/kron_dna/diag/abc_baseline.py` (+
+  tests), scores in `kron-dna-build/abc/abc_crispri.parquet` and `abc_crispri_held_chr8_9.parquet`. 10-100 kb AUPRC,
+  distance / access / access x contact / ABC share: all pairs 0.276 / 0.180 / 0.234 / 0.271; chr3/10/16 0.391 /
+  0.323 / 0.426 / 0.393; chr8/9 (181 pairs, 27 positive) 0.379 / 0.171 / 0.295 / 0.474. No K562 H3K27ac in the hg38
+  stores, so activity is accessibility only. Ask (c) projection baseline: next, needs a trust-register row.
