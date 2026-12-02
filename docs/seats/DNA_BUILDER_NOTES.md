@@ -1097,3 +1097,6 @@ Anton 644400773).
   format (GFF3 or GTF: `read_features` decides by the name `.gff`), build labels with
   `prep_gene_structure_labels.py OUT --name dleu_asm228892v3 --gtf <projected>`, run `projected` on
   `genes-eval/dleu_asm228892v3-v1`, set beside the head's numbers there (F-221000, A3-40000 .genes.json).
+- 2 Dec 00:36 CET: the account's weekly window reached 95 %, the point Anton named (645191309) for holding work.
+  Held from here: scoring the Liftoff pilot (job 6694922 keeps running on the cluster; steps are in the entry
+  above), the hg38 position-matched comparison, issue #2. A person's message is still answered.
