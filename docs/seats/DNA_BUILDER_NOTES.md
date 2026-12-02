@@ -1100,3 +1100,6 @@ Anton 644400773).
 - 2 Dec 00:36 CET: the account's weekly window reached 95 %, the point Anton named (645191309) for holding work.
   Held from here: scoring the Liftoff pilot (job 6694922 keeps running on the cluster; steps are in the entry
   above), the hg38 position-matched comparison, issue #2. A person's message is still answered.
+- Liftoff pilot ended 2 Dec 05:27 (job 6694922, 4 h 53 min on 16 cores): `liftoff/hg38-to-dleu/hg38-to-dleu
+  .liftoff.gff` and `.liftoff.gff_polished` (41,506 genes carried over; unplaced in `hg38-to-dleu.unmapped.txt`).
+  Not scored yet (held at the quota threshold). First check the file's format before building labels.
