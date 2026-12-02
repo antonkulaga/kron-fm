@@ -1103,3 +1103,15 @@ Anton 644400773).
 - Liftoff pilot ended 2 Dec 05:27 (job 6694922, 4 h 53 min on 16 cores): `liftoff/hg38-to-dleu/hg38-to-dleu
   .liftoff.gff` and `.liftoff.gff_polished` (41,506 genes carried over; unplaced in `hg38-to-dleu.unmapped.txt`).
   Not scored yet (held at the quota threshold). First check the file's format before building labels.
+
+## 3 Dec: quota reset; Liftoff pilot scored
+
+- Standing: Anton wants issues and PRs as full URLs (saved to memory).
+- Beluga, 96 windows (job 6707240, `genes-eval/dleu_asm228892v3-v1/liftoff-hg38-*.projected.json`): Liftoff
+  polished Genic 0.818, Subgenic 0.830, CDS exon 0.762, isoform exons 0.723 (plain 0.727 / 0.692); F-221000 best
+  decoder 0.734 / 0.766 / 0.682 / 0.676; A3-40000 0.722 / 0.758 / 0.635 / 0.633. Projected introns GT 87.7 %, AG
+  88.9 % (truth 97.9 / 98.8). Reported under 645191328. Label stores
+  `tracks/dleu_asm228892v3/gene-structure-liftoff-hg38-{plain,polished}`.
+- **Next:** a distant pair (kestrel `fnau_bfalnau1` or whale shark `rtyp_asm164234v2`; source human, or chicken
+  `ggal_grcg7b` for the kestrel: check which annotation file each has). Then the hg38 position-matched comparison,
+  then https://github.com/antonkulaga/kron-fm/issues/2.
