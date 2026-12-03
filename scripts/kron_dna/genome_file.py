@@ -8,7 +8,10 @@ of each group's number of genomes, and equally between a group's genomes. So a g
 gets twice the windows, not four times: mammals and fish do not crowd out amphibians and sharks, and a 20-Gb newt
 gets no more than a 1-Gb bird of its group. ``--weight GROUP=FACTOR`` multiplies a group's part. Context: one id per clade group (``CLADE_CONTEXT``), not per genome:
 the species range has 128 ids, and a species met only at inference has none of its own but does have a clade.
-Only genomes whose genome, gene labels and split exist are written; the others are listed on stderr.
+``--sequence-only`` names genomes (by manifest name or Latin binomial; ``--sequence-only-file``: one per line) that
+train on their sequence alone: no gene labels and nothing held out, for species we mean to re-annotate, whose own
+annotation would teach its gaps. Only genomes whose genome (and, unless sequence-only, gene labels and split) exist
+are written; the others are listed on stderr.
 """
 from __future__ import annotations
 
@@ -44,18 +47,38 @@ def shares(groups: dict[str, str], total: float, weight: dict[str, float] | None
     return {name: total * w[g] / norm / count[g] for name, g in groups.items()}
 
 
+def seq_only_names(tokens: list[str], latin: dict[str, str], known: dict) -> set[str]:
+    """Manifest names for tokens that are a name or a Latin binomial (a binomial matches every assembly and
+    subspecies of it); a token that matches nothing is an error. Empty lines and ``#`` comments are skipped."""
+    out = set()
+    for t in (x.split("#")[0].strip() for x in tokens):
+        if not t:
+            continue
+        hit = {t} if t in known else {n for n, l in latin.items() if l == t or l.startswith(t + " ")}
+        if not hit:
+            raise typer.BadParameter(f"--sequence-only {t!r}: no genome of the manifest has that name or species")
+        out |= hit
+    return out
+
+
 def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "sources-wide.toml",
          also: list[str] = typer.Option([], help="NAME=GROUP: a prepared genome of another manifest"),
          weight: list[str] = typer.Option([], help="GROUP=FACTOR: that clade group's windows times FACTOR against "
                                                    "the square-root rule (e.g. mammals=4)"),
+         sequence_only: list[str] = typer.Option([], help="a genome (manifest name or Latin binomial) that trains "
+                                                          "on sequence alone, nothing held out"),
+         sequence_only_file: Path = typer.Option(None, help="such genomes, one per line"),
          head: str = "genes", store: str = "gene-structure-refseq", split: str = "split-orthologs-v1/split.u8") -> None:
-    entries = {n: e["group"] for n, e in tomllib.loads(manifest.read_text())["genome"].items()
-               if e.get("role") == "train"}
+    table = {n: e for n, e in tomllib.loads(manifest.read_text())["genome"].items() if e.get("role") == "train"}
+    entries = {n: e["group"] for n, e in table.items()}
     entries.update(dict(a.split("=", 1) for a in also))
+    bare = seq_only_names(list(sequence_only) + (sequence_only_file.read_text().splitlines() if sequence_only_file
+                                                else []), {n: e.get("latin", "") for n, e in table.items()}, entries)
     ready, missing = {}, []
     for n, g in entries.items():
-        files = [interim_dir("genome", n) / "bases.u8", interim_dir("tracks", n) / store / "labels.json",
-                 interim_dir("tracks", n) / split]
+        files = [interim_dir("genome", n) / "bases.u8"]
+        if n not in bare:
+            files += [interim_dir("tracks", n) / store / "labels.json", interim_dir("tracks", n) / split]
         (ready.__setitem__(n, clade_of(g)) if all(f.exists() for f in files) else missing.append(n))
     if not ready:
         raise typer.Exit("no genome of the manifest is prepared")
@@ -63,10 +86,12 @@ def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "s
     if set(factors) - set(ready.values()):
         raise typer.BadParameter(f"--weight names no group of the prepared genomes: {sorted(set(factors) - set(ready.values()))}")
     sh = shares(ready, total, factors)
-    rows = ["genome\tshare\tcontext\thead\tstore\tsplit"]
+    rows = ["genome\tshare\tcontext\theld\thead\tstore\tsplit"]
     for n in sorted(ready, key=lambda n: (ready[n], n)):
         ctx = CLADE_CONTEXT.get(entries[n], OTHER)
-        rows.append(f"{n}\t{sh[n]:.6g}\t{ctx}\t{head}\t{store}\t{split}")
+        rows.append(f"{n}\t{sh[n]:.6g}\t{ctx}\tnone\t-\t-\t-" if n in bare
+                    else f"{n}\t{sh[n]:.6g}\t{ctx}\t-\t{head}\t{store}\t{split}")
+    typer.echo(f"sequence only: {sum(n in bare for n in ready)} of {len(ready)} genomes")
     out.write_text(f"# {len(ready)} genomes, {total:g} of all training windows; scripts/kron_dna/genome_file.py\n"
                    + "\n".join(rows) + "\n")
     per: dict[str, list] = {}

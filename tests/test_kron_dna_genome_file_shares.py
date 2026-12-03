@@ -30,3 +30,13 @@ def test_every_group_of_the_manifest_has_a_context_in_the_species_range():
     ids = {GF.CLADE_CONTEXT.get(e["group"], GF.OTHER) for e in m.values()}
     assert all(87 <= i < 192 for i in ids) and len(set(GF.CLADE_CONTEXT.values())) == len(GF.CLADE_CONTEXT)
     assert {GF.clade_of(e["group"]) for e in m.values()} <= set(GF.CLADE_CONTEXT) | {"other invertebrates"}
+
+
+def test_sequence_only_is_named_by_genome_or_by_species():
+    latin = {"hgla_x": "Heterocephalus glaber", "mluc_a": "Myotis lucifugus", "eafr_b": "Loxodonta africana africana"}
+    known = dict.fromkeys(latin, "mammals") | {"extra_y": "mammals"}
+    got = GF.seq_only_names(["Heterocephalus glaber", "extra_y", "", "# a comment", "Loxodonta africana  # elephant"],
+                            latin, known)
+    assert got == {"hgla_x", "extra_y", "eafr_b"}
+    with pytest.raises(Exception):
+        GF.seq_only_names(["Balaena mysticetus"], latin, known)
