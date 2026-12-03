@@ -1286,3 +1286,13 @@ Anton 644400773).
   **Rule: merge origin/main into dna-builder before giving the trainer a hash to train from.**
 - `species-all/genomes-final-labelled.tsv`: the alternative (long-lived keep their gene labels), ready if Anton
   picks it.
+- **First non-human track store built**: sei whale `tracks/bbor_mbalbor1hap11/liver-chip-villar2015-v1-bin128`.
+  Placed reads H3K27ac 98.8 %, H3K4me3 93.9 %; source check Pearson 1.000; own control -0.06 / -0.11 (multi -0.17);
+  at the whale's RefSeq gene starts H3K27ac 5.0x, H3K4me3 11.1x the average (first 268 Mb; scratchpad script
+  `tss_enrich.py`, not in the repository: put it into `cross_check.py` as a command if it is kept). Posted
+  645862845. Fixes: patient download, `--split`, control check on a gapped chromosome (89d5587).
+- **Twelve more Villar species submitted** (16 cores each, `villar2015/run_species.sh GENOME`): rhesus, vervet,
+  marmoset, rabbit, pig, dog, cat, opossum, Tasmanian devil, Sowerby's beaked whale, white-beaked dolphin, common
+  dolphin. Rat job 6714586 runs an older script copy and will stop at binning: rerun it afterwards. Then: per
+  species read the placed rates, control checks and gene-start enrichment; agree with the trainer how the
+  channels join the human liver channels; NMR needs its source FASTA path from the trainer.
