@@ -1210,3 +1210,12 @@ Anton 644400773).
   under 0.95). Awaiting Anton: ageing list, threshold, totals.
 - Wave 1 after 1 h 50 min: 46 of 413 built, 6 failed (HTTP 503 at start, retried in wave 2). Slower than my
   "tonight" estimate if the rate does not rise: check and tell the trainer.
+- **Wave 1 done** (2 h 40 min): 392 ok, 13 failed (5 HTTP 503 retried in wave 2; 7 removed-from-manifest names;
+  `ddam_asm3311817v2` 404 at NCBI, unchecked). Wave 2: jobs `wide2-00..11` (6713021-32) and `wide2-big` (6713033).
+  Loader check on 421 genomes (job 6713020): 10 s to open, 0.79 GB resident, 1,573 files, 0.05 s per window.
+  Table `species-all/genomes-set1.tsv` (total 0.15, mammals x4, min BUSCO 0.95: my proposal) given to the trainer
+  for the dry run. Axolotl ready (held NC_090928.1+NC_090927.1 in sources.toml).
+- Candidate table has SRA counts; 21 species with RNA + ChIP + bisulfite; proposed to Anton (645731072): tracks for
+  rat, then pig, rhesus macaque; default start with rat after the builds. The table in git was empty from 3441b66
+  to 56c1efa (copied before flush; told Anton).
+- Trainer's six-species scores (645738648): best new run mean genic F1 0.529, D 0.391, F 0.345, miniprot 0.695.
