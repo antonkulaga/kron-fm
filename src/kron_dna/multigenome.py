@@ -98,7 +98,8 @@ def parse_genome_spec(text: str) -> GenomeSpec:
     return GenomeSpec(name=name, share=share, context=context, held_out=held)
 
 
-GENOME_FILE_COLUMNS = ("genome", "share", "context", "held", "head", "store", "split", "hint")
+GENOME_FILE_COLUMNS = ("genome", "share", "context", "held", "head", "store", "split", "hint",
+                       "accession", "factor")           # the last two are for readers of the table: not used here
 
 
 def read_genome_file(path: Path, tracks: Callable[[str], Path]) -> tuple[list[str], list[str], list[str]]:

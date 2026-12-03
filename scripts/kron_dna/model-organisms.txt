@@ -1,0 +1,32 @@
+# Laboratory and model species among the wide genome set (genome_file.py --factor-list FILE=FACTOR): species with a
+# large experimental literature, so what the model learns of their genomes is most often asked of it. A judgement
+# list, written 3 Dec 2026; edit freely. Latin binomials (a subspecies or a second assembly matches too) or names.
+Rattus norvegicus          # rat
+Macaca mulatta             # rhesus macaque
+Macaca fascicularis        # crab-eating macaque
+Callithrix jacchus         # marmoset
+Sus scrofa                 # pig
+Canis lupus                # dog
+Felis catus                # cat
+Oryctolagus cuniculus      # rabbit
+Ovis aries                 # sheep
+Capra hircus               # goat
+Monodelphis domestica      # opossum
+Cricetulus griseus         # Chinese hamster
+Mesocricetus auratus       # golden hamster
+Peromyscus maniculatus     # deer mouse
+Microtus ochrogaster       # prairie vole
+Xenopus laevis             # African clawed frog
+Pleurodeles waltl          # Iberian ribbed newt
+amex_ukyamexf1             # axolotl
+Astyanax mexicanus         # cavefish
+Salmo salar                # Atlantic salmon
+Oncorhynchus mykiss        # rainbow trout
+Oreochromis niloticus      # Nile tilapia
+Ciona intestinalis         # sea squirt
+Strongylocentrotus purpuratus   # purple sea urchin
+Nematostella vectensis     # starlet sea anemone
+Aedes aegypti              # yellow fever mosquito
+Nasonia vitripennis        # jewel wasp
+Danaus plexippus           # monarch butterfly
+Magallana gigas            # Pacific oyster

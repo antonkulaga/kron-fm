@@ -40,3 +40,15 @@ def test_sequence_only_is_named_by_genome_or_by_species():
     assert got == {"hgla_x", "extra_y", "eafr_b"}
     with pytest.raises(Exception):
         GF.seq_only_names(["Balaena mysticetus"], latin, known)
+
+
+def test_a_genomes_own_factor_moves_windows_inside_and_between_groups():
+    groups = {"m0": "mammals", "m1": "mammals", "f0": "fish", "f1": "fish"}
+    even = GF.shares(groups, 0.2)
+    sh = GF.shares(groups, 0.2, factor={"m0": 3.0})
+    assert sum(sh.values()) == pytest.approx(0.2)
+    assert sh["m0"] == pytest.approx(3 * sh["m1"]) and sh["f0"] == pytest.approx(sh["f1"]) == pytest.approx(sh["m1"])
+    assert sh["m0"] > even["m0"] and sh["f0"] < even["f0"]      # the fish give windows to the favoured mammal
+    assert GF.steps("0.95=1.5, 0.97=2") == [(0.97, 2.0), (0.95, 1.5)]
+    table = GF.steps("0.97=2,0.95=1.5")
+    assert [GF.step_factor(v, table) for v in (0.99, 0.97, 0.96, 0.9, None)] == [2.0, 2.0, 1.5, 1.0, 1.0]

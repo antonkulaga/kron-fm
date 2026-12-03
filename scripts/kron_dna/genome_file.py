@@ -36,15 +36,32 @@ def clade_of(group: str) -> str:
     return group if group in CLADE_CONTEXT else "other invertebrates"
 
 
-def shares(groups: dict[str, str], total: float, weight: dict[str, float] | None = None) -> dict[str, float]:
-    """``{genome: group}`` -> ``{genome: share}``: ``total`` split between groups by sqrt(count) times the group's
-    ``weight`` (default 1), equally inside a group."""
+def shares(groups: dict[str, str], total: float, weight: dict[str, float] | None = None,
+           factor: dict[str, float] | None = None) -> dict[str, float]:
+    """``{genome: group}`` -> ``{genome: share}``. A group's part is sqrt(count) times the group's ``weight``
+    (default 1), divided equally between its genomes; each genome's part is then multiplied by its own ``factor``
+    (default 1: quality, long life, a model organism) and everything is scaled so the shares sum to ``total``.
+    So factors move windows inside a group and between groups: a group of high-factor genomes gains."""
     count: dict[str, int] = {}
     for g in groups.values():
         count[g] = count.get(g, 0) + 1
-    w = {g: math.sqrt(n) * (weight or {}).get(g, 1.0) for g, n in count.items()}
-    norm = sum(w.values())
-    return {name: total * w[g] / norm / count[g] for name, g in groups.items()}
+    raw = {name: math.sqrt(count[g]) * (weight or {}).get(g, 1.0) / count[g] * (factor or {}).get(name, 1.0)
+           for name, g in groups.items()}
+    norm = sum(raw.values())
+    return {name: total * v / norm for name, v in raw.items()}
+
+
+def steps(text: str) -> list[tuple[float, float]]:
+    """``"0.97=2,0.95=1.5"`` -> [(0.97, 2.0), (0.95, 1.5)], highest threshold first."""
+    out = [(float(a), float(b)) for a, b in (t.split("=", 1) for t in text.split(",") if t.strip())]
+    return sorted(out, reverse=True)
+
+
+def step_factor(value, table: list[tuple[float, float]]) -> float:
+    """The factor of the highest threshold ``value`` reaches; 1 below all of them or without a value."""
+    if value is None:
+        return 1.0
+    return next((f for t, f in table if float(value) >= t), 1.0)
 
 
 def seq_only_names(tokens: list[str], latin: dict[str, str], known: dict) -> set[str]:
@@ -74,6 +91,14 @@ def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "s
          hint: str = typer.Option("", help="a glob under each genome's track folder (e.g. "
                                            "'gene-structure-miniprot-*'): where exactly one store matches, it is "
                                            "written as the row's hint"),
+         factor_n50: str = typer.Option("", help="THRESHOLD=FACTOR[,...] on the manifest's n50 (contig N50, Mb): a "
+                                                 "genome reaching a threshold gets that factor, e.g. 10=2"),
+         factor_busco: str = typer.Option("", help="the same on the annotation's BUSCO completeness, e.g. "
+                                                   "0.97=2,0.95=1.5"),
+         factor_list: list[str] = typer.Option([], help="FILE=FACTOR: genomes named in FILE's first column (manifest "
+                                                        "name or Latin binomial; a header or '#' lines are skipped "
+                                                        "when they match nothing) get FACTOR; repeat for several "
+                                                        "lists (long-lived, model organisms); factors multiply"),
          head: str = "genes", store: str = "gene-structure-refseq", split: str = "split-orthologs-v1/split.u8") -> None:
     table = {n: e for n, e in tomllib.loads(manifest.read_text())["genome"].items() if e.get("role") == "train"}
     entries = {n: e["group"] for n, e in table.items()}
@@ -93,8 +118,24 @@ def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "s
     factors = {k: float(v) for k, v in (w.split("=", 1) for w in weight)}
     if set(factors) - set(ready.values()):
         raise typer.BadParameter(f"--weight names no group of the prepared genomes: {sorted(set(factors) - set(ready.values()))}")
-    sh = shares(ready, total, factors)
-    rows = ["genome\tshare\tcontext\theld\thead\tstore\tsplit" + ("\thint" if hint else "")]
+    per = {n: 1.0 for n in ready}
+    n50_t, busco_t = steps(factor_n50), steps(factor_busco)
+    for n in ready:
+        e = table.get(n, {})
+        per[n] *= step_factor(e.get("n50"), n50_t) * step_factor(e.get("busco"), busco_t)
+    latin = {n: e.get("latin", "") for n, e in table.items()}
+    for item in factor_list:
+        path_, _, f_ = item.rpartition("=")
+        names_ = set()
+        for line in Path(path_).read_text().splitlines():
+            t = line.split("\t")[0].split("#")[0].strip()
+            if t:
+                names_ |= {t} if t in ready else {n for n, l in latin.items() if l == t or l.startswith(t + " ")}
+        for n in names_ & set(ready):
+            per[n] *= float(f_)
+        typer.echo(f"{Path(path_).name}: factor {float(f_):g} for {len(names_ & set(ready))} genomes")
+    sh = shares(ready, total, factors, per)
+    rows = ["genome\tshare\tcontext\theld\thead\tstore\tsplit" + ("\thint" if hint else "") + "\taccession\tfactor"]
     hinted = 0
     for n in sorted(ready, key=lambda n: (ready[n], n)):
         ctx = CLADE_CONTEXT.get(entries[n], OTHER)
@@ -104,17 +145,18 @@ def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "s
             found = [p_ for p_ in sorted(interim_dir("tracks", n).glob(hint)) if (p_ / "labels.json").exists()]
             row += "\t" + (found[0].name if len(found) == 1 and n not in bare else "-")
             hinted += len(found) == 1 and n not in bare
-        rows.append(row)
+        acc = "_".join(str(table.get(n, {}).get("accession", "-")).split("_")[:2]) or "-"
+        rows.append(f"{row}\t{acc}\t{per[n]:g}")
     if hint:
         typer.echo(f"with a hint store: {hinted} of {len(ready)} genomes")
     typer.echo(f"sequence only: {sum(n in bare for n in ready)} of {len(ready)} genomes")
     out.write_text(f"# {len(ready)} genomes, {total:g} of all training windows; scripts/kron_dna/genome_file.py\n"
                    + "\n".join(rows) + "\n")
-    per: dict[str, list] = {}
+    by_group: dict[str, list] = {}
     for n, g in ready.items():
-        per.setdefault(g, []).append(sh[n])
-    for g, v in sorted(per.items(), key=lambda kv: -sum(kv[1])):
-        typer.echo(f"{g}: {len(v)} genomes, {sum(v):.4f} of all windows, {v[0]:.6f} each")
+        by_group.setdefault(g, []).append(sh[n])
+    for g, v in sorted(by_group.items(), key=lambda kv: -sum(kv[1])):
+        typer.echo(f"{g}: {len(v)} genomes, {sum(v):.4f} of all windows, {min(v):.6f} to {max(v):.6f} each")
     if missing:
         print(f"not prepared, left out ({len(missing)}): {' '.join(missing)}", file=sys.stderr)
 
