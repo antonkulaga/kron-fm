@@ -1324,3 +1324,21 @@ Anton 644400773).
 - Not mine to act on: the secretary's forward on pushing to main (645935672) is for leads and needs Anton's word in
   the seat's own session; my grant stays branch-only, the trainer merges.
 - Open with Anton: gene labels for long-lived species (both tables exist); the miniprot-hint pilot needs a card.
+
+### 3 Dec, midnight: Astra review of the species tracks, all 14 Villar stores
+
+- Anton (645941895, 645942358): review by Astra or Sol 6.2 now, past the quota hold. Done through the kit's
+  consensus engine: Codex gpt-6.2-astra high, 10 findings (8 hold, 2 partly); files in scratch
+  `review-species-tracks/`. Fixed (072d7e4 and after): alignment done-record (`all.bam.done` = md5 of read file
+  names and sizes), stale inputs, index tied to its FASTA (`index/bowtie2/<G>.source`), URL record per read file,
+  work-name collisions (`tags/`), `share.json` "none" and never overwritten, store refused on source check < 0.99
+  or scale fallback, gene-start check required (`GENES=none` to skip), `cross_check.py genes --above A>B`
+  (`MARK_ORDER=strict` only). Documented limits: pooled input, duplicates after pooling, memory on long chromosomes.
+  My own slip: the first refetch rule deleted read files without a URL record (one rat file; fixed).
+- **14 stores** (table posted 645952663): 13 pass every gate. **Rhesus refused**: H3K27ac only 57.0 % placed,
+  one channel +0.31 with its control: find the bad replicate (per-run alignment) and rebuild without it.
+  Seven species have a weak H3K4me3 (3.5-5.5x at gene starts vs 10-17x): rhesus, rabbit, dog, marmoset, vervet,
+  pig, cat; diagnostic (`villar2015/diag_tss.py`): top 1 % of bins 8-12x the mean vs 27-45x, so the experiments'
+  signal-to-noise. Vervet H3K4me3 placed 80.4 %, pig 86.1 %.
+- Rat rerun through the hardened driver: job 6718578 (check it ends with a store and `gene-starts.json`).
+- Still not done: tracks by eye; channel sharing with human liver (trainer); NMR FASTA; Roller 2021.

@@ -94,8 +94,8 @@ if [ "$genes" = none ]; then
   echo "GENES=none: the gene-start check was not run (say so wherever this store is handed on)"
 elif [ -s "$genes/labels.json" ]; then
   # MARK_ORDER=strict: also ask that H3K4me3 stand above H3K27ac at gene starts, which would catch the two marks
-  # swapped in a run list. Not the default: in 6 of the 14 liver stores of Villar 2015 it does not hold (rhesus
-  # 3.5 against 5.4, marmoset 4.7 against 8.5), in the other 8 it holds by a factor of two; why is not known yet.
+  # swapped in a run list. Not the default: in 7 of the 14 liver stores of Villar 2015 it does not hold (rhesus
+  # 3.5 against 5.4, marmoset 4.7 against 8.5), in the other 7 it holds, mostly by a factor of two: those 7 have a weaker H3K4me3 experiment (lower peaks against background), not a swap.
   order=""
   if [ "${MARK_ORDER:-}" = strict ] && echo " $marks " | tr '\n' ' ' | grep -q " H3K4me3 " && echo " $marks " | tr '\n' ' ' | grep -q " H3K27ac "; then
     order="--above H3K4me3>H3K27ac --above H3K4me3multi>H3K27acmulti"
