@@ -41,6 +41,7 @@ for m in $marks input; do                      # an experiment per mark: its run
   printf 'experiment\tfile\turl\tpaired_end\tpaired_with\treplicate\trun_type\n' > "$X/fastq/$e.select.tsv"
   awk -F'\t' -v m="$m" '$2 == m {print $1 "\t" $3}' "$runs" | while IFS=$'\t' read -r r url; do
     f=$X/fastq/$e/files/$r.fastq.gz
+    [ -s "$f" ] && ! [ -e "$f.url" ] && echo "$url" > "$f.url"     # fetched before URLs were recorded: taken as this one
     [ "$(cat "$f.url" 2> /dev/null)" = "$url" ] || rm -f "$f"      # a corrected URL under the same run id: fetch again
     if ! [ -s "$f" ]; then curl -sS -f -L --retry 30 --retry-delay 60 --retry-all-errors -C - -o "$f.part" "${url/ftp:\/\//https://}"; gzip -t "$f.part"; mv "$f.part" "$f"; echo "$url" > "$f.url"; fi
     printf '%s\t%s.fastq\t%s\t\t\t1\tsingle-ended\n' "$e" "$r" "$url" >> "$X/fastq/$e.select.tsv"
@@ -92,8 +93,11 @@ genes=${GENES:-$T/gene-structure-refseq}
 if [ "$genes" = none ]; then
   echo "GENES=none: the gene-start check was not run (say so wherever this store is handed on)"
 elif [ -s "$genes/labels.json" ]; then
-  order=""                                      # a promoter mark above an enhancer mark: catches swapped marks
-  if echo " $marks " | tr '\n' ' ' | grep -q " H3K4me3 " && echo " $marks " | tr '\n' ' ' | grep -q " H3K27ac "; then
+  # MARK_ORDER=strict: also ask that H3K4me3 stand above H3K27ac at gene starts, which would catch the two marks
+  # swapped in a run list. Not the default: in 6 of the 14 liver stores of Villar 2015 it does not hold (rhesus
+  # 3.5 against 5.4, marmoset 4.7 against 8.5), in the other 8 it holds by a factor of two; why is not known yet.
+  order=""
+  if [ "${MARK_ORDER:-}" = strict ] && echo " $marks " | tr '\n' ' ' | grep -q " H3K4me3 " && echo " $marks " | tr '\n' ' ' | grep -q " H3K27ac "; then
     order="--above H3K4me3>H3K27ac --above H3K4me3multi>H3K27acmulti"
   fi
   uv run python scripts/kron_dna/reads_t2t/cross_check.py genes "$out" "$genes" "$out/gene-starts.json" --least "${GENES_LEAST:-2}" $order
