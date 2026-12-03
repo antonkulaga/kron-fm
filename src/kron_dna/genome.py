@@ -155,6 +155,11 @@ class KronGenomeConfig:
                                 # the decoder states over them, so memory falls k-fold and thousands of outputs fit.
                                 # A head added to a trained model is new parameters only; the inherited heads keep
                                 # their keys, shapes and outputs
+    xhead_hints: list = field(default_factory=list)   # [head name, channels]: that head also reads a hint of this
+                                # many per-base channels (e.g. a gene annotation carried over from a relative, as the
+                                # genes head's own label channels plus one "a projection exists here" channel),
+                                # given per forward in ``x_hint``; a map that starts at zero adds it to the states
+                                # the head reads, so a checkpoint from before behaves the same until trained with it
     xhead_hidden: int = 0       # hidden width of the further heads (0: as the other MLP heads), their memory knob
     xhead_kind: str = "mlp"     # the further heads' kind: "mlp" (MLPHead, per position) or "kron" (KronHead: a
                                 # per-base readout plus bidirectional KronLSTM layers over xhead_bin-base means)
@@ -941,6 +946,15 @@ class KronGenome(nn.Module):
         else:
             raise ValueError(f"xhead_kind must be mlp or kron, got {c.xhead_kind!r}")
         self.xhead_bin = {n: b for n, _, b in rows}
+        hints = {str(h[0]): int(h[1]) for h in c.xhead_hints}
+        if set(hints) - set(names) or any(k < 1 for k in hints.values()):
+            raise ValueError(f"xhead_hints {c.xhead_hints} must name heads of xheads {names}, with channels >= 1")
+        # no bias: an all-zero hint is the same as no hint; 7 bases wide so a head sees where a hinted exon ends
+        self.xhint = nn.ModuleDict({n: nn.Conv1d(k, width, 7, padding=3, bias=False) for n, k in hints.items()})
+        for m in self.xhint.values():
+            nn.init.zeros_(m.weight)
+        # the hints of the next forward (not saved): {head: [B, channels, L] float over the whole window}, or None
+        self.x_hint: dict[str, torch.Tensor] | None = None
         self.x_active: set[str] | None = None
         self.checkpoint_xheads = False                # recompute each head's inside in backward (not saved)
         # where the per-base MLP heads run (not saved): [B, L] bool masks of the window, or None for every base. The
@@ -978,10 +992,22 @@ class KronGenome(nn.Module):
                                  f"spans must be multiples of {grid_of(self.config)})")
             if b not in pooled:
                 pooled[b] = F.avg_pool1d(x, b)
+            xin = pooled[b]
+            hint = (self.x_hint or {}).get(n) if n in self.xhint else None
+            if hint is not None:
+                if heads is not None:
+                    raise NotImplementedError("a hinted head in a split forward: the hint map is not replicated")
+                if hint.shape[1] != self.xhint[n].in_channels or hint.shape[-1] < hi:
+                    raise ValueError(f"xhead {n}: the hint is {tuple(hint.shape)}, need [B, "
+                                     f"{self.xhint[n].in_channels}, at least {hi}] over the window's bases")
+                # the map runs at single bases over the whole window (so a span's edge sees the hint beyond it),
+                # then is cut to the head's bases and averaged like the states
+                add = self.xhint[n](hint.to(x.dtype))[..., lo:hi]
+                xin = xin + (add if b == 1 else F.avg_pool1d(add, b))
             if self.checkpoint_xheads and torch.is_grad_enabled():    # keep the input and output, recompute inside
-                out[n] = torch.utils.checkpoint.checkpoint(h, pooled[b], use_reentrant=False).transpose(1, 2)
+                out[n] = torch.utils.checkpoint.checkpoint(h, xin, use_reentrant=False).transpose(1, 2)
             else:
-                out[n] = h(pooled[b]).transpose(1, 2)
+                out[n] = h(xin).transpose(1, 2)
         return out, (lo, hi)
 
     def _stem_conv(self, width: int) -> nn.Conv1d:

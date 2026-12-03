@@ -1,0 +1,82 @@
+"""A head's hint input (``xhead_hints``, ``x_hint``): a carried-over annotation given to the genes head as extra
+per-base channels through a map that starts at zero."""
+from __future__ import annotations
+
+import pytest
+import torch
+
+import kron_core.blocks
+from kron_core.testing import CausalMixer
+from kron_dna import genome as G
+
+
+@pytest.fixture
+def cpu_mixer(monkeypatch):
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", CausalMixer)
+
+
+def small(**kw) -> G.KronGenome:
+    torch.manual_seed(0)
+    return G.KronGenome(G.KronGenomeConfig(**dict(dict(d_model=32, n_heads=2, n_layers=1, ff_units=64, stem_channels=8,
+                                                       n_down=3, arch="v2", xheads=[["genes", 5], ["other", 3]]),
+                                                  **kw))).eval()
+
+
+def run(m, seq, hint=None, span=None):
+    m.x_hint, m.x_span = hint, span
+    with torch.no_grad():
+        m(seq)
+    return {k: v.clone() for k, v in m.last_x.items()}
+
+
+def test_a_hint_starts_as_nothing_and_then_moves_only_its_head_near_the_hinted_bases(cpu_mixer):
+    seq = torch.randint(0, 4, (2, 256), generator=torch.Generator().manual_seed(2))
+    plain, m = small(), small(xhead_hints=[["genes", 4]])
+    missing = m.load_state_dict(plain.state_dict(), strict=False)      # a checkpoint from before fits
+    assert missing.missing_keys == ["xhint.genes.weight"] and not missing.unexpected_keys
+    hint = torch.zeros(2, 4, 256)
+    hint[0, 1, 100:120] = 1.0
+    base = run(plain, seq)
+    start = run(m, seq, {"genes": hint})
+    assert all(torch.equal(base[k], start[k]) for k in base)           # the map is zero: the same model
+    with torch.no_grad():
+        m.xhint["genes"].weight.copy_(torch.randn(m.xhint["genes"].weight.shape,
+                                                  generator=torch.Generator().manual_seed(3)))
+    none = run(m, seq)
+    zero = run(m, seq, {"genes": torch.zeros_like(hint)})
+    assert torch.equal(none["genes"], base["genes"]) and torch.equal(zero["genes"], base["genes"])   # no bias
+    got = run(m, seq, {"genes": hint})
+    assert torch.equal(got["other"], base["other"])                    # the other head never sees it
+    moved = (got["genes"] - base["genes"]).abs().amax(-1) > 1e-6       # [B, L]
+    assert not moved[1].any()                                          # the other row's hint is zero
+    where = moved[0].nonzero().flatten()
+    assert where.min() == 97 and where.max() == 122                    # the hinted bases and 3 beside them (MLP head)
+    # the head run on a span only: the same values there, the hint read by window position
+    part = run(m, seq, {"genes": hint}, span=(96, 136))
+    assert torch.allclose(part["genes"], got["genes"][:, 96:136], atol=1e-6)
+
+
+def test_hints_must_name_a_head_and_fit_the_window(cpu_mixer):
+    with pytest.raises(ValueError):
+        small(xhead_hints=[["nope", 4]])
+    m = small(xhead_hints=[["genes", 4]])
+    seq = torch.randint(0, 4, (1, 256), generator=torch.Generator().manual_seed(2))
+    with pytest.raises(ValueError):
+        run(m, seq, {"genes": torch.zeros(1, 3, 256)})                 # wrong number of channels
+    with pytest.raises(ValueError):
+        run(m, seq, {"genes": torch.zeros(1, 4, 128)})                 # shorter than the window
+
+
+def test_a_kron_head_and_a_binned_head_take_a_hint_too(cpu_mixer):
+    seq = torch.randint(0, 4, (1, 256), generator=torch.Generator().manual_seed(2))
+    for kw in (dict(xhead_kind="kron", xhead_bin=8, xhead_width=64), dict(xheads=[["genes", 5, 8], ["other", 3]])):
+        m = small(xhead_hints=[["genes", 4]], **kw)
+        hint = torch.zeros(1, 4, 256)
+        hint[0, 0, 64:128] = 1.0
+        base = run(m, seq)
+        assert torch.equal(run(m, seq, {"genes": hint})["genes"], base["genes"])
+        with torch.no_grad():
+            m.xhint["genes"].weight.fill_(0.5)
+        got = run(m, seq, {"genes": hint})
+        assert got["genes"].shape == base["genes"].shape and not torch.allclose(got["genes"], base["genes"])
+        assert torch.equal(got["other"], base["other"])
