@@ -19,6 +19,9 @@ def test_a_group_four_times_as_large_gets_twice_the_windows():
     mam, amp = sum(v for k, v in sh.items() if k[0] == "m"), sum(v for k, v in sh.items() if k[0] == "a")
     assert mam == pytest.approx(2 * amp) and sh["m0"] == pytest.approx(sh["m15"])
     assert sh["a0"] == pytest.approx(2 * sh["m0"])             # a genome of the small group is drawn more often
+    w = GF.shares(groups, 0.12, {"mammals": 2.0})
+    assert sum(w.values()) == pytest.approx(0.12)
+    assert sum(v for k, v in w.items() if k[0] == "m") == pytest.approx(4 * sum(v for k, v in w.items() if k[0] == "a"))
 
 
 def test_every_group_of_the_manifest_has_a_context_in_the_species_range():

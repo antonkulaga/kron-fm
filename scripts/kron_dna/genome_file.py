@@ -1,12 +1,12 @@
 """The table of further genomes ``genome-train --genome-file`` reads, from a manifest of prepared genomes.
 
     uv run python scripts/kron_dna/genome_file.py OUT.tsv --total 0.10 [--manifest sources-wide.toml] \
-        [--also amex_ukyamexf1=amphibians --also cpic_asm1138683v2="turtles and crocodilians"]
+        [--weight mammals=4] [--also amex_ukyamexf1=amphibians --also cpic_asm1138683v2="turtles and crocodilians"]
 
 Shares: ``--total`` (of all training windows) is divided between the clade groups in proportion to the square root
 of each group's number of genomes, and equally between a group's genomes. So a group with four times the genomes
 gets twice the windows, not four times: mammals and fish do not crowd out amphibians and sharks, and a 20-Gb newt
-gets no more than a 1-Gb bird of its group. Context: one id per clade group (``CLADE_CONTEXT``), not per genome:
+gets no more than a 1-Gb bird of its group. ``--weight GROUP=FACTOR`` multiplies a group's part. Context: one id per clade group (``CLADE_CONTEXT``), not per genome:
 the species range has 128 ids, and a species met only at inference has none of its own but does have a clade.
 Only genomes whose genome, gene labels and split exist are written; the others are listed on stderr.
 """
@@ -33,17 +33,21 @@ def clade_of(group: str) -> str:
     return group if group in CLADE_CONTEXT else "other invertebrates"
 
 
-def shares(groups: dict[str, str], total: float) -> dict[str, float]:
-    """``{genome: group}`` -> ``{genome: share}``: ``total`` split between groups by sqrt(count), equally inside."""
+def shares(groups: dict[str, str], total: float, weight: dict[str, float] | None = None) -> dict[str, float]:
+    """``{genome: group}`` -> ``{genome: share}``: ``total`` split between groups by sqrt(count) times the group's
+    ``weight`` (default 1), equally inside a group."""
     count: dict[str, int] = {}
     for g in groups.values():
         count[g] = count.get(g, 0) + 1
-    norm = sum(math.sqrt(n) for n in count.values())
-    return {name: total * math.sqrt(count[g]) / norm / count[g] for name, g in groups.items()}
+    w = {g: math.sqrt(n) * (weight or {}).get(g, 1.0) for g, n in count.items()}
+    norm = sum(w.values())
+    return {name: total * w[g] / norm / count[g] for name, g in groups.items()}
 
 
 def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "sources-wide.toml",
          also: list[str] = typer.Option([], help="NAME=GROUP: a prepared genome of another manifest"),
+         weight: list[str] = typer.Option([], help="GROUP=FACTOR: that clade group's windows times FACTOR against "
+                                                   "the square-root rule (e.g. mammals=4)"),
          head: str = "genes", store: str = "gene-structure-refseq", split: str = "split-orthologs-v1/split.u8") -> None:
     entries = {n: e["group"] for n, e in tomllib.loads(manifest.read_text())["genome"].items()
                if e.get("role") == "train"}
@@ -55,7 +59,10 @@ def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "s
         (ready.__setitem__(n, clade_of(g)) if all(f.exists() for f in files) else missing.append(n))
     if not ready:
         raise typer.Exit("no genome of the manifest is prepared")
-    sh = shares(ready, total)
+    factors = {k: float(v) for k, v in (w.split("=", 1) for w in weight)}
+    if set(factors) - set(ready.values()):
+        raise typer.BadParameter(f"--weight names no group of the prepared genomes: {sorted(set(factors) - set(ready.values()))}")
+    sh = shares(ready, total, factors)
     rows = ["genome\tshare\tcontext\thead\tstore\tsplit"]
     for n in sorted(ready, key=lambda n: (ready[n], n)):
         ctx = CLADE_CONTEXT.get(entries[n], OTHER)
