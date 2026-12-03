@@ -35,10 +35,12 @@ The genome is the environment variable `GENOME` (the prepared genome's name, def
   on another at matching positions, through a UCSC chain file (CHM13 to hg38: `hs1ToHg38.over.chain.gz`). Cells that
   do not lie whole in one gapless block are left out and counted (CHM13 to hg38: 89.6 % of cells map). Run 3 Dec on
   the CTCF channels against ENCODE's own hg38 tracks: K562, the same experiment, 0.66 (version 1) and 0.81
-  (version 2), against 0.37 for CTCF of another cell line and 0.15 for other K562 factors. GM12878 and HepG2 had
-  only a different experiment of the same cell line on hg38: 0.33 and 0.34 (version 2), no higher than CTCF of
-  another cell line (0.35, 0.41), so the check does not show their cell-line signal; the same experiments on hg38
-  are needed to say more. Slow as written (2 h 25 min for 12 runs of 2 million cells).
+  (version 2), against 0.37 for CTCF of another cell line and 0.15 for other K562 factors. Against ENCODE's hg38 fold-change
+  tracks of the same experiments (five more, fetched for the check): all six unique-read channels 0.78 to 0.93 with
+  their own experiment in version 2 (0.64 to 0.84 in version 1), the same mark in another cell line 0.35 to 0.61,
+  the other mark 0.09 to 0.16. A different experiment of the same cell line and mark is a poor reference: GM12878
+  and HepG2 CTCF gave 0.33 and 0.34 there, no more than another cell line. Reading a store of many channels is slow
+  (2 h 25 min for 12 runs against 1,643 channels; 4 min for 20 runs against 5).
 - `genome_names.py FASTA.fai --name GENOME`: stops when the aligned FASTA lacks a chromosome of the prepared genome
   (other names would give a store of zeros); `cell.sh` and the store scripts call it.
 

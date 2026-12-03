@@ -1142,3 +1142,9 @@ Anton 644400773).
   GM12878 (0.330) and HepG2 (0.341) against a different experiment of the same cell line are not above A549 CTCF
   (0.351, 0.406): open. Next: fetch ENCODE's hg38 fold-change bigWigs of ENCSR000DRZ and ENCSR000DUG (and the
   H3K4me3 experiments) to compare like with like.
+- Like with like (job 6711315, scratch `reads-t2t/hg38-same`: ENCODE hg38 fold-change bigWigs ENCFF852CRG,
+  ENCFF841SRT, ENCFF583MDQ, ENCFF777EVS, ENCFF814IYI as a 5-channel store, not for training). Own experiment,
+  unique reads, v1 → v2: GM12878 CTCF 0.640 → 0.779, HepG2 CTCF 0.684 → 0.815, GM12878 H3K4me3 0.835 → 0.933,
+  HepG2 H3K4me3 0.815 → 0.927, K562 H3K4me3 0.785 → 0.877 (K562 CTCF 0.662 → 0.806 earlier). Same mark other cell
+  0.35–0.61, other mark 0.09–0.16. The open point on GM12878/HepG2 CTCF is closed: the earlier reference was a
+  different experiment.
