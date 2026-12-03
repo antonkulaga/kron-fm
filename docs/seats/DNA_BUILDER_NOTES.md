@@ -1271,3 +1271,12 @@ Anton 644400773).
   AnAge lifespans of the benchmark picks: shrew 3.2, quail 6, guppy 5, common lizard 11 (tungara frog, silkworm
   not in AnAge).
 - Repeat masks measured (job 6714224): soft-masked share hg38 0.52, mm10 0.45 (UCSC); NCBI rat 0.38, pig 0.39, dog 0.34, turtle 0.35, quail 0.35, zebra finch 0.22, zebrafish 0.52, salmon 0.60, silkworm 0.47, axolotl 0.50. Recommendation sent (thread 645771792): not the same channel as hg38's; a second reserved channel built from NCBI FASTAs for every genome, as its own experiment after the switch.
+- **Anton chose (645855112)**: new genomes at 0.25, graded; CHM13 0.05 → 0.10, hg38 → 0.24 (trainer's flags).
+  `species-all/genomes-final.tsv` (827 genomes; long-lived as sequence-only per the trainer's request: 154
+  sequence-only, 115 of 158 mammals keep labels) at code 2c74076; loader check job 6715372 passes (33 s, 0.79 GB).
+  Flagged to the trainer: long-lived sequence-only removes strong labels; alternative table on request. The
+  trainer waits for Anton's explicit go.
+- **Villar pilot**: sei whale aligned (H3K27ac 98.8 %, H3K4me3 93.9 %, input 99.3 % placed); binning needed
+  `--split` (the genome's split-orthologs mask; fixed 2c74076); store job 6715246. Rat job 6714586 runs an older
+  script copy: it will stop at binning; rerun `villar2015/run_species.sh rnor_grcr8` then. EBI answers 503 under
+  load: downloads now retry 30 times, resuming.
