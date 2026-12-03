@@ -80,3 +80,21 @@ def test_a_kron_head_and_a_binned_head_take_a_hint_too(cpu_mixer):
         got = run(m, seq, {"genes": hint})
         assert got["genes"].shape == base["genes"].shape and not torch.allclose(got["genes"], base["genes"])
         assert torch.equal(got["other"], base["other"])
+
+
+def test_make_hint_marks_rows_that_carry_one_and_withholds_some():
+    import numpy as np
+
+    from kron_dna import hints as H
+    a = np.zeros((64, 3), dtype=bool)
+    a[10:20, 1] = True
+    h = H.make_hint([a, None, a], 64, 3)
+    assert h.shape == (3, 4, 64) and h.dtype == torch.float32
+    assert h[0, 1, 10:20].all() and h[0, :3].sum() == 10 and h[0, 3].all()
+    assert not h[1].any() and torch.equal(h[0], h[2])
+    rng = np.random.default_rng(0)
+    kept = sum(float(H.make_hint([a], 64, 3, drop=0.5, rng=rng)[0, 3, 0]) for _ in range(400))
+    assert 160 < kept < 240                                            # about half withheld, and then all zero
+    assert not H.make_hint([a], 64, 3, drop=1.0, rng=rng).any()
+    with pytest.raises(ValueError):
+        H.make_hint([a[:32]], 64, 3)
