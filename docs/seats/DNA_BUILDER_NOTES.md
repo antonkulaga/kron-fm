@@ -1236,3 +1236,4 @@ Anton 644400773).
 - Wave 1 large genomes all built (wide-big 8 of 8). Fallow deer built (folder name fixed). Wave 2 running;
   waiter `bmyhjiknc` prints its summary. Then: regenerate the table (`genomes-set2.tsv`), loader check, tell the
   trainer; write the `held = "auto"` picks back into `sources-wide.toml` from `species-all/logs/*.log`.
+- Repeat masks (trainer 645771792): only hg38, chm13v2, nmr_t2t_hap1 have repeat.u8; every other genome feeds zeros. NCBI FASTAs are WindowMasker-masked, hg38 RepeatMasker+TRF: measure on a few genomes after wave 2 before rolling out prep_repeat.py. Training steps cannot run off an A100 (KronLSTM backward kernel needs 96 KB shared memory; no CPU path): the species switch gets its first real loop test on the twin-card run.
