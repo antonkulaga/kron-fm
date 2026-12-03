@@ -10,7 +10,7 @@ gets no more than a 1-Gb bird of its group. ``--weight GROUP=FACTOR`` multiplies
 the species range has 128 ids, and a species met only at inference has none of its own but does have a clade.
 ``--sequence-only`` names genomes (by manifest name or Latin binomial; ``--sequence-only-file``: one per line) that
 train on their sequence alone: no gene labels and nothing held out, for species we mean to re-annotate, whose own
-annotation would teach its gaps. Only genomes whose genome (and, unless sequence-only, gene labels and split) exist
+annotation would teach its gaps; ``--min-busco`` adds every genome whose annotation scores under it. Only genomes whose genome (and, unless sequence-only, gene labels and split) exist
 are written; the others are listed on stderr.
 """
 from __future__ import annotations
@@ -68,12 +68,17 @@ def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "s
          sequence_only: list[str] = typer.Option([], help="a genome (manifest name or Latin binomial) that trains "
                                                           "on sequence alone, nothing held out"),
          sequence_only_file: Path = typer.Option(None, help="such genomes, one per line"),
+         min_busco: float = typer.Option(0.0, help="genomes whose annotation's BUSCO completeness (the manifest's "
+                                                   "busco) is under this are sequence-only too; one without a "
+                                                   "value counts as under it"),
          head: str = "genes", store: str = "gene-structure-refseq", split: str = "split-orthologs-v1/split.u8") -> None:
     table = {n: e for n, e in tomllib.loads(manifest.read_text())["genome"].items() if e.get("role") == "train"}
     entries = {n: e["group"] for n, e in table.items()}
     entries.update(dict(a.split("=", 1) for a in also))
     bare = seq_only_names(list(sequence_only) + (sequence_only_file.read_text().splitlines() if sequence_only_file
                                                 else []), {n: e.get("latin", "") for n, e in table.items()}, entries)
+    if min_busco > 0:
+        bare |= {n for n, e in table.items() if float(e.get("busco", 0.0)) < min_busco}
     ready, missing = {}, []
     for n, g in entries.items():
         files = [interim_dir("genome", n) / "bases.u8"]
