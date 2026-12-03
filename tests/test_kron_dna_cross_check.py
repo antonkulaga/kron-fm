@@ -75,8 +75,8 @@ def test_control_finds_a_track_that_mirrors_its_control(tmp_path):
     pl.DataFrame(dict(chrom=["chrA", "chrT"], start=[0, 0], end=[lead * 128, n * 128 + 7],
                       offset=[0, lead * 128])).write_parquet(tmp_path / "contigs.parquet")
     assert cc.chrom_cells(pl.read_parquet(tmp_path / "contigs.parquet"), "chrT", 128) == (lead, n)
-    args = ["control", str(st), str(tmp_path / "c.bigWig"), str(tmp_path / "contigs.parquet"), str(tmp_path / "o.json"),
-            "--chrom", "chrT"]
+    args = ["control", str(st), str(tmp_path / "c.bigWig"), str(tmp_path / "o.json"), "--chrom", "chrT",
+            "--contigs", str(tmp_path / "contigs.parquet")]
     run = CliRunner()
     res = run.invoke(cc.app, args)
     assert res.exit_code == 0, res.output                    # no bar given: the numbers are the result
@@ -84,7 +84,6 @@ def test_control_finds_a_track_that_mirrors_its_control(tmp_path):
     assert got["a-multi"] < -0.9 and abs(got["b-unique"]) < 0.2
     res = run.invoke(cc.app, args + ["--most", "0.3"])
     assert res.exit_code == 2 and "a-multi" in res.output and "FAILS" in res.output
-    res = run.invoke(cc.app, args + ["--most", "0.3", "--only", "unique"])
-    assert res.exit_code == 0, res.output
-    res = run.invoke(cc.app, args + ["--most", "0.3", "--skip", "multi"])
-    assert res.exit_code == 0 and "a-multi" not in res.output
+    res = run.invoke(cc.app, args + ["--most", "0.3", "--channel", "b-unique"])
+    assert res.exit_code == 0 and "a-multi" not in res.output, res.output
+    assert run.invoke(cc.app, args + ["--channel", "b"]).exit_code != 0        # an exact id, not a part of one

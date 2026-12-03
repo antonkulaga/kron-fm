@@ -25,10 +25,12 @@ The genome is the environment variable `GENOME` (the prepared genome's name, def
   one of them on every new store before it is handed over (`chip_stores_v2.sh` does, given `REF=`).
   What it does not catch: the version 1 ChIP ratio passed this gate (0.24 to 0.27 with its own mark) while it
   mirrored its control; that shows only in a track's correlation with its own control coverage:
-  `cross_check.py control STORE CONTROL.bigWig CONTIGS.parquet OUT.json [--only|--skip multi] [--most 0.3]`
+  `cross_check.py control STORE CONTROL.bigWig OUT.json [--channel ID] [--most 0.3]`
   (needs `uv run --with pyBigWig`; on K562 CTCF it gives -0.555 for version 1 and -0.163 for version 2, multi-read
-  channel, chr1). It is not yet called by `chip_stores_v2.sh`: the control's coverage bigWig is not kept by the
-  pipeline, only made for the checks of 1 Dec.
+  channel, chr1). `chip_stores_v2.sh` runs it on every channel of a cell line's store against the control
+  `chip_v2.sh` recorded, and stops above `CONTROL_MOST` (0.3) in absolute value. Run on the existing CHM13 stores (3 Dec):
+  all 12 version 2 channels pass (-0.19 to +0.19); of the 12 version 1 channels 10 fail (-0.36 to -0.58) and the two
+  K562 H3K4me3 ones pass (-0.15, -0.16). The bar is drawn from these 12 channels of one genome.
 - `genome_names.py FASTA.fai --name GENOME`: stops when the aligned FASTA lacks a chromosome of the prepared genome
   (other names would give a store of zeros); `cell.sh` and the store scripts call it.
 

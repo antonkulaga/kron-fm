@@ -8,6 +8,7 @@ export PATH=$ENV/dna/bin:$PATH
 n=${SLURM_CPUS_PER_TASK:-4}
 start=$(date +%s)
 mkdir -p "$X/cov" "$X/bigwig-v2"
+echo "$ctl" > "$X/cov/$chip.control"        # chip_stores_v2.sh checks each channel against this control's coverage
 for v in u m; do
   q=$([ $v = u ] && echo 30 || echo 0)
   for e in $chip $ctl; do

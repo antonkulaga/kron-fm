@@ -20,8 +20,10 @@ of one store, or two assays of one cell line (DNase against ATAC). No gate: the 
 ``control``: each channel of a ChIP STORE against the coverage of its own control library (a bigWig of the control's
 reads) on one chromosome:
 
-    uv run --with pyBigWig python scripts/kron_dna/reads_t2t/cross_check.py control STORE CONTROL.bigWig CONTIGS.parquet OUT.json \
-        [--chrom chr1] [--only multi | --skip multi] [--most 0.3]
+    uv run --with pyBigWig python scripts/kron_dna/reads_t2t/cross_check.py control STORE CONTROL.bigWig OUT.json \
+        [--chrom chr1] [--channel ID] [--most 0.3] [--contigs CONTIGS.parquet]
+
+(the layout is the prepared genome's ``contigs.parquet``, found by the store's genome name unless given).
 
 A signal-over-control track that mirrors its control's noise correlates negatively with it (the 1 Dec artefact:
 -0.15 to -0.58 with a plain ratio, -0.19 to +0.19 with the smoothed background). With ``--most`` the command exits 2
@@ -131,13 +133,16 @@ def coverage_cells(values: np.ndarray, bin_: int) -> np.ndarray:
 
 
 @app.command()
-def control(store: Path, coverage: Path, contigs: Path, out: Path, chrom: str = "chr1",
-            only: str = typer.Option("", help="only channels whose id contains this"),
-            skip: str = typer.Option("", help="leave out channels whose id contains this"),
+def control(store: Path, coverage: Path, out: Path, chrom: str = "chr1",
+            contigs: Path = typer.Option(None, help="the genome's layout (default: by the store's genome name)"),
+            channel: str = typer.Option("", help="only the channel with exactly this id (default: every channel)"),
             most: float = typer.Option(None, help="exit 2 when a channel's absolute Pearson is above this")) -> None:
     import polars as pl
     import pyBigWig
     j, m = open_store(store)
+    if contigs is None:
+        from kron_core.paths import interim_dir
+        contigs = interim_dir("genome", j["genome"]) / "contigs.parquet"
     first, n = chrom_cells(pl.read_parquet(contigs), chrom, int(j["bin"]))
     bw = pyBigWig.open(str(coverage))
     if chrom not in bw.chroms():
@@ -147,7 +152,7 @@ def control(store: Path, coverage: Path, contigs: Path, out: Path, chrom: str = 
     bw.close()
     rows, bad = [], 0
     for k, i in enumerate(j["ids"]):
-        if only not in i or (skip and skip in i):
+        if channel and i != channel:
             continue
         r = pearson(np.asarray(m[first:first + n, k], dtype=np.float32), ctl)
         ok = most is None or (r == r and abs(r) <= most)
@@ -155,7 +160,7 @@ def control(store: Path, coverage: Path, contigs: Path, out: Path, chrom: str = 
         rows.append(dict(channel=i, control_pearson=r, passes=bool(ok)))
         typer.echo(f"{i}: {r:.3f} with its control on {chrom}" + ("" if ok else "  FAILS"))
     if not rows:
-        raise typer.BadParameter("--only and --skip leave no channel")
+        raise typer.BadParameter(f"the store has no channel {channel!r}")
     out.write_text(json.dumps(dict(store=store.name, control=coverage.name, chrom=chrom, cells=n, most=most,
                                    channels=rows), indent=1))
     if bad:
