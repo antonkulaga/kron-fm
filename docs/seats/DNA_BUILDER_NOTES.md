@@ -1153,3 +1153,19 @@ Anton 644400773).
   GM12878 0.803, HepG2 0.959; CAGE 0.79–0.81 own strand, 0.02–0.05 opposite strand, other cell 0.48–0.68.
   v1 ≈ v2 within 0.01 (GM12878 DNase 0.812 → 0.803 against one replicate of four). All 21 realigned channels of
   ChIP, DNase and CAGE are now cross-checked against ENCODE's hg38 processing. ATAC not yet.
+
+### 3 Dec, morning: Anton's three answers (645710796, 645712095, 645712434)
+
+- **Run names** (trainer 645714678): tiers = "64bp 9x8h, slow 2h 3-30kb + 2h 30kb-1Mb"; use the new names in posts.
+  Benchmark tables live in topic `genomic benchmarks` (trainer's standing post, with a time per measurement).
+- **Baseline 1, Liftoff + model** (`genes_eval.py combined`, 90d6dbc; job 6711562, 6711582/83): below Liftoff
+  alone everywhere. Genic F1 beluga 0.818 alone; + tiers-110000 0.801 (all), 0.809 (>= 2 kb), 0.809 (>= 10 kb);
+  kestrel 0.816; 0.761 / 0.782 / 0.787. Outside Liftoff's genes: 8.6 % (beluga), 18.7 % (kestrel) of genic bases.
+  Posted 645714656. **Owed: option 2**, the projection as an input track of the genes head (my design, then the
+  trainer runs it); number to beat = Liftoff alone.
+- **miniprot 0.18** installed (pixi env `prot`); `annot/miniprot.sh`, `miniprot_to_gtf.py` (40313be). Jobs
+  6711600 (human → whale shark), 6711609 (→ beluga), 6711610 (→ kestrel) via scratch `miniprot/code/pair.sh`; each
+  ends with a `miniprot-<name>:` score line. Post the three beside Liftoff and the models.
+- **Species**: axolotl `amex_ukyamexf1` (GCF_040938575.1, 29.1 Gb, job 6711579, 192G) and painted turtle
+  `cpic_asm1138683v2` (GCF_011386835.1, job 6711580) in `sources.toml` with `held = "auto"`: after the builds,
+  replace `auto` by the chromosomes picked, set verified, tell the trainer. Green sea turtle was already there.
