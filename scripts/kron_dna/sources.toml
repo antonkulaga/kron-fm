@@ -239,10 +239,10 @@ species = "Axolotl"
 accession = "GCF_040938575.1_UKY_AmexF1_1"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_090928.1+NC_090927.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.cpic_asm1138683v2]
 species = "Painted turtle"
