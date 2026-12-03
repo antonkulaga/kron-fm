@@ -3289,6 +3289,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             from kron_dna import hints as HN
             h_ = HN.make_hint(hint_batch[0], seq.shape[-1], hint_n, hint_drop if model.training else 0.0,
                               hint_rng, dev)
+            if blk_at is not None:      # a JEPA hidden block hides its hint too (flag and all), like its bases:
+                h_ = h_.masked_fill(blk_at.unsqueeze(1), 0.0)       # the head must not read the answer there
             model.x_hint = {hint_head: h_}
             if model.training and not clean:
                 hint_tally["rows"] += len(hint_batch[0])
