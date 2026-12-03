@@ -1280,3 +1280,9 @@ Anton 644400773).
   `--split` (the genome's split-orthologs mask; fixed 2c74076); store job 6715246. Rat job 6714586 runs an older
   script copy: it will stop at binning; rerun `villar2015/run_species.sh rnor_grcr8` then. EBI answers 503 under
   load: downloads now retry 30 times, resuming.
+- **Crash at the switch, mine** (trainer 645857616): the first run on the new genomes, started from 2c74076, died
+  before step 1 (`at` unbound for an organelle-slice row in the keep-row call): my branch lacked main's fix 6c45cc4.
+  Merged origin/main → **6fb6849** (89 trainer tests pass); the trainer relaunched on it.
+  **Rule: merge origin/main into dna-builder before giving the trainer a hash to train from.**
+- `species-all/genomes-final-labelled.tsv`: the alternative (long-lived keep their gene labels), ready if Anton
+  picks it.
