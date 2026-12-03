@@ -1219,3 +1219,20 @@ Anton 644400773).
   rat, then pig, rhesus macaque; default start with rat after the builds. The table in git was empty from 3441b66
   to 56c1efa (copied before flush; told Anton).
 - Trainer's six-species scores (645738648): best new run mean genic F1 0.529, D 0.391, F 0.345, miniprot 0.695.
+
+### 3 Dec, afternoon: option 2 wired (hints), slow start fixed
+
+- **faf18b3**: `genome-train --xhead-hint NAME=STORE`, table column `hint` (`multigenome.read_genome_hints`,
+  `genome_file.py --hint GLOB`), `--hint-drop` 0.5, `--eval-hints`; `kron_dna/hints.py`; split forward takes
+  hints (`run_xheads(..., rows=)`, `_hint_made` reset per `forward_split`; `xhint` is in the split-modules
+  test's WHOLE_BATCH). Tests: `test_kron_dna_xhead_hint.py` (7), one in `test_kron_dna_xheads_cli.py`; job 6713153
+  148 passed. Not run: real model, `--init` with the new key, resume. Hint is not hidden inside JEPA blocks.
+- **Slow start** (trainer 645763370): `--xhead-genome-split` log line read every mask whole (`[::1000]` on a
+  memmap); now from `split.json`, else 4,096 bases. The trainer re-measures the start on faf18b3.
+- **Hint stores** (scratch `miniprot/code/hint.sh`, jobs 6713087-104): `tracks/<g>/gene-structure-miniprot-<src>-to-<g4>`;
+  mouse proteins → hg38, human → mm10 and 11 vertebrates, fly → 5 insects. Never a species' own proteins.
+- **Pilot** (proposed 645760225; the trainer asks Anton for a card): branch from the 64bp 9x8h slow-heads 120k
+  checkpoint, + hints, ~10k steps; score the six benchmark species with and without hint; bar = miniprot mean 0.695.
+- Wave 1 large genomes all built (wide-big 8 of 8). Fallow deer built (folder name fixed). Wave 2 running;
+  waiter `bmyhjiknc` prints its summary. Then: regenerate the table (`genomes-set2.tsv`), loader check, tell the
+  trainer; write the `held = "auto"` picks back into `sources-wide.toml` from `species-all/logs/*.log`.
