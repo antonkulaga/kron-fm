@@ -1148,3 +1148,8 @@ Anton 644400773).
   HepG2 H3K4me3 0.815 → 0.927, K562 H3K4me3 0.785 → 0.877 (K562 CTCF 0.662 → 0.806 earlier). Same mark other cell
   0.35–0.61, other mark 0.09–0.16. The open point on GM12878/HepG2 CTCF is closed: the earlier reference was a
   different experiment.
+- DNase and CAGE through `lift_check.py` (job 6711364, scratch `reads-t2t/hg38-same2`; hg38 files ENCFF091SFL,
+  ENCFF242ZDL, ENCFF112BVY and the CAGE unique-read rep 1 pairs). v2 unique, own experiment: DNase K562 0.911,
+  GM12878 0.803, HepG2 0.959; CAGE 0.79–0.81 own strand, 0.02–0.05 opposite strand, other cell 0.48–0.68.
+  v1 ≈ v2 within 0.01 (GM12878 DNase 0.812 → 0.803 against one replicate of four). All 21 realigned channels of
+  ChIP, DNase and CAGE are now cross-checked against ENCODE's hg38 processing. ATAC not yet.

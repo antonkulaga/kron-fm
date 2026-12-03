@@ -39,7 +39,11 @@ The genome is the environment variable `GENOME` (the prepared genome's name, def
   tracks of the same experiments (five more, fetched for the check): all six unique-read channels 0.78 to 0.93 with
   their own experiment in version 2 (0.64 to 0.84 in version 1), the same mark in another cell line 0.35 to 0.61,
   the other mark 0.09 to 0.16. A different experiment of the same cell line and mark is a poor reference: GM12878
-  and HepG2 CTCF gave 0.33 and 0.34 there, no more than another cell line. Reading a store of many channels is slow
+  and HepG2 CTCF gave 0.33 and 0.34 there, no more than another cell line. DNase and CAGE the same way (version 2, unique
+  reads): DNase 0.80 to 0.96 with its own experiment (one replicate of it on hg38; ours merges all), another cell
+  line 0.38 to 0.51; CAGE 0.79 to 0.81 with its own experiment and strand, another cell line 0.48 to 0.68, the
+  opposite strand 0.02 to 0.05. Versions 1 and 2 differ by at most 0.01 there, as expected: their fixes changed
+  yield and base-exactness, not the 128-base picture. Reading a store of many channels is slow
   (2 h 25 min for 12 runs against 1,643 channels; 4 min for 20 runs against 5).
 - `genome_names.py FASTA.fai --name GENOME`: stops when the aligned FASTA lacks a chromosome of the prepared genome
   (other names would give a store of zeros); `cell.sh` and the store scripts call it.
