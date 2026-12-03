@@ -1200,3 +1200,13 @@ Anton 644400773).
   score commands; Liftoff per species once the picks stand. I wrote "killifish in training since 24 Nov": the
   trainer's posts say it entered with the 2 Dec additions; correct it in the next post.
 - Axolotl job 6711579 (185000M). Painted turtle done.
+- **New benchmark baselines** (posted in `genomic benchmarks`, 645723441 then the fair-source table): miniprot
+  genic F1 shrew 0.775 (human); lizard 0.793 (anole; human 0.722); quail 0.699 (chicken; 0.660); guppy 0.717
+  (zebrafish; 0.595); tungara frog 0.662 (Xenopus; 0.538); silkworm 0.525 (fly; 0.417). Stores
+  `tracks/<name>/gene-structure-miniprot-<src>-to-<4 letters>`; protein sets in scratch `miniprot/input`.
+  The trainer scores 8 models on the six (jobs 6711982/83). Liftoff rows not run (wait for Anton's word on the
+  picks). Anton 645725180: bold the best number per column (memory note).
+- `genome_file.py`: `--sequence-only`, `--sequence-only-file`, `--min-busco` (manifest carries `busco`; 59 of 824
+  under 0.95). Awaiting Anton: ageing list, threshold, totals.
+- Wave 1 after 1 h 50 min: 46 of 413 built, 6 failed (HTTP 503 at start, retried in wave 2). Slower than my
+  "tonight" estimate if the rate does not rise: check and tell the trainer.
