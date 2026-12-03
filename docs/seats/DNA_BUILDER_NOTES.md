@@ -1342,3 +1342,18 @@ Anton 644400773).
   signal-to-noise. Vervet H3K4me3 placed 80.4 %, pig 86.1 %.
 - Rat rerun through the hardened driver: job 6718578 (check it ends with a store and `gene-starts.json`).
 - Still not done: tracks by eye; channel sharing with human liver (trainer); NMR FASTA; Roller 2021.
+
+### 4 Dec, 00:10: Anton's ask, first task when the quota has room
+
+- Anton (645952826, 645952977, 645955683): no odd conditions in tracks (bad quality, cancer, unless the model is
+  conditioned on it); and every check a reviewer used must be a function in the repository, one screening command,
+  so a reviewer reads its verdict and does not redo the analysis. Answered with the plan (reply to 645955683).
+  **Build `track screen STORE` (one verdict file, pass/warn/fail per check):** (1) reads placed per library with a
+  floor, before the store is built; (2) replicate agreement before pooling; (3) signal-to-noise (top 1 % of bins
+  over the mean; `villar2015/diag_tss.py` in scratch has the measure); (4) mark identity against a related
+  species at orthologous gene starts; (5) the sample sheet in the store (species, tissue, sex, age, health,
+  treatment) with a fail on disease, tumour, cell line or treated samples unless declared; (6) the existing
+  `marks`/`lift_check` where a reference exists. Existing gates stay. Told him K562 and HepG2 are cancer lines
+  and many ENCODE channels are too: each is its own channel; his call whether to mark or separate them.
+- Account at 99 % of the window when this was written: nothing else started. Species tracks stay out of training
+  until the screen exists and passes. Rat rerun job 6718578 unchecked; rhesus bad replicate unidentified.
