@@ -1297,3 +1297,12 @@ Anton 644400773).
   species read the placed rates, control checks and gene-start enrichment; agree with the trainer how the
   channels join the human liver channels; NMR needs its source FASTA path from the trainer.
 - **All 831 genomes built** (wide2-big 10 of 10; no 'auto' left in sources-wide.toml). Tables `species-all/genomes-final-831.tsv` (156 sequence-only) and `genomes-final-831-labelled.tsv` (64); told the trainer.
+- **Evaluation cost with 700 genomes** (trainer 645894998): every evaluation scored 8 held-out windows per
+  genome; `--eval-file-genomes N` (1264dd1; `multigenome.eval_turn`) scores the flag genomes always and N of the
+  table's in rotation. The trainer restarted the run with 25. Not yet seen in a real evaluation.
+- **Villar**: white-beaked dolphin ran end to end untouched (placed 95-99 %, own control -0.12 to -0.29, gene
+  starts 4.9x / 10.5x). `cross_check.py genes` added and run by `species_chip.sh` (stops under 2). Tasmanian
+  devil needed a .csi index (chromosome 1 is 716 Mb): `chip.sh` fixed, job 6716792; whether deepTools reads .csi
+  is shown by that job. Opossum will fail the same way (older script copy): resubmit. Rat stops at binning:
+  resubmit. Jobs still running for the other species; their stores' checks are in each store's folder
+  (`control-check-*.json`, `gene-starts.json` once rerun with the new driver).
