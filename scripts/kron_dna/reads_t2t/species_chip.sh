@@ -21,7 +21,7 @@ for m in $marks input; do                      # an experiment per mark: its run
   printf 'experiment\tfile\turl\tpaired_end\tpaired_with\treplicate\trun_type\n' > "$X/fastq/$e.select.tsv"
   awk -F'\t' -v m="$m" '$2 == m {print $1 "\t" $3}' "$runs" | while IFS=$'\t' read -r r url; do
     f=$X/fastq/$e/files/$r.fastq.gz
-    if ! [ -s "$f" ]; then curl -sS -f -L --retry 5 --retry-delay 20 -o "$f.part" "${url/ftp:\/\//https://}"; gzip -t "$f.part"; mv "$f.part" "$f"; fi
+    if ! [ -s "$f" ]; then curl -sS -f -L --retry 30 --retry-delay 60 --retry-all-errors -C - -o "$f.part" "${url/ftp:\/\//https://}"; gzip -t "$f.part"; mv "$f.part" "$f"; fi
     printf '%s\t%s.fastq\t%s\t\t\t1\tsingle-ended\n' "$e" "$r" "$url" >> "$X/fastq/$e.select.tsv"
   done
 done
