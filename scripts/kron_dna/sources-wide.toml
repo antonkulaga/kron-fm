@@ -1130,18 +1130,6 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.bmor_asm3026992v2]
-species = "Domestic silkworm"
-latin = "Bombyx mori"
-group = "insects"
-accession = "GCF_030269925.1_ASM3026992v2"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.cvic_idcalvici11]
 species = "Urban bluebottle blowfly"
 latin = "Calliphora vicina"
@@ -5824,18 +5812,6 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.bman_asm3026744v2]
-species = "Wild silkworm"
-latin = "Bombyx mandarina"
-group = "insects"
-accession = "GCF_030267445.1_ASM3026744v2"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.bcop_bubcopv21]
 species = "Bradysia coprophila"
 latin = "Bradysia coprophila"
@@ -9618,7 +9594,7 @@ verified = false
 
 # Back in on Anton's word of 3 Dec (long-lived clades train; the gene benchmark moves to short-lived species):
 # whales and dolphins, falcons, the whale shark's order. Left out instead: shrews (Soricidae), livebearers
-# (Poeciliidae), lacertid lizards and leptodactylid frogs, the families of the new benchmark species; pheasants, horses and fruit flies stay out.
+# (Poeciliidae), lacertid lizards, leptodactylid frogs and silk moths (Bombycidae), the families of the new benchmark species; pheasants, horses and fruit flies stay out.
 
 [genome.fbia_bfalbia1pri]
 species = "Lanner falcon"

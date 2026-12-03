@@ -255,7 +255,8 @@ role = "train"
 verified = true
 
 # The gene benchmark of 3 Dec 2026 (Anton: long-lived clades train, short-lived species are held out; one mammal,
-# bird, fish, reptile, amphibian; the insect is D. virilis above). Their families stay out of training.
+# bird, fish, reptile, amphibian, insect; D. virilis above is held out as a species only, three other fruit flies
+# train). Their families stay out of training.
 
 [genome.sara_msorara2]
 species = "European shrew"
@@ -300,6 +301,16 @@ verified = false
 [genome.epus_aengput4]
 species = "Tungara frog"
 accession = "GCF_040894005.1_aEngPut4.maternal"
+annotation = true
+min_seq = 1000000
+held = ""
+orthologs = false
+role = "benchmark"
+verified = false
+
+[genome.bmor_asm3026992v2]
+species = "Silkworm"
+accession = "GCF_030269925.1_ASM3026992v2"
 annotation = true
 min_seq = 1000000
 held = ""
