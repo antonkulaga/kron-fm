@@ -116,14 +116,22 @@ def pair(store: Path, other: Path, out: Path, cells: int = 4_000_000) -> None:
     out.write_text(json.dumps(dict(store=store.name, other=other.name, cells=int(len(idx)), channels=rows), indent=1))
 
 
-def chrom_cells(contigs, chrom: str, bin_: int) -> tuple[int, int]:
-    """(first cell, number of whole cells) of a chromosome laid out as one piece from position 0."""
-    c = contigs.filter(contigs["chrom"] == chrom)
-    if len(c) != 1 or int(c["start"][0]) != 0:
-        raise typer.BadParameter(f"{chrom} is not one piece from position 0 in the layout: pick another chromosome")
-    if int(c["offset"][0]) % bin_:
-        raise typer.BadParameter(f"{chrom} does not start on the store's {bin_}-base grid")
-    return int(c["offset"][0]) // bin_, int(c["end"][0]) // bin_
+def chrom_cells(contigs, chrom: str, bin_: int) -> list[tuple[int, int, int]]:
+    """The whole cells of a chromosome's layout pieces: ``[(first store cell, cells, chromosome position of the first
+    cell's first base)]``, one per piece that holds at least one whole cell. A chromosome is one piece from position
+    0 in a gapless assembly and many in one with gaps; a cell that straddles two pieces is left out."""
+    c = contigs.filter(contigs["chrom"] == chrom).sort("start")
+    if c.is_empty():
+        raise typer.BadParameter(f"{chrom} is not in the layout")
+    out = []
+    for r in c.iter_rows(named=True):
+        first = -(-int(r["offset"]) // bin_)                               # the first cell that starts inside
+        n = (int(r["offset"]) + int(r["end"]) - int(r["start"])) // bin_ - first
+        if n > 0:
+            out.append((first, n, int(r["start"]) + first * bin_ - int(r["offset"])))
+    if not out:
+        raise typer.BadParameter(f"{chrom} holds no whole cell of {bin_} bases")
+    return out
 
 
 def coverage_cells(values: np.ndarray, bin_: int) -> np.ndarray:
@@ -143,18 +151,27 @@ def control(store: Path, coverage: Path, out: Path, chrom: str = "chr1",
     if contigs is None:
         from kron_core.paths import interim_dir
         contigs = interim_dir("genome", j["genome"]) / "contigs.parquet"
-    first, n = chrom_cells(pl.read_parquet(contigs), chrom, int(j["bin"]))
+    b_ = int(j["bin"])
+    pieces = chrom_cells(pl.read_parquet(contigs), chrom, b_)
     bw = pyBigWig.open(str(coverage))
     if chrom not in bw.chroms():
         raise typer.BadParameter(f"{coverage.name} has no {chrom}")
-    n = min(n, bw.chroms()[chrom] // int(j["bin"]))
-    ctl = coverage_cells(np.asarray(bw.values(chrom, 0, n * int(j["bin"]), numpy=True)), int(j["bin"]))
+    size = bw.chroms()[chrom]
+    cells, ctl = [], []
+    for first, n_, pos in pieces:
+        n_ = min(n_, (size - pos) // b_)
+        if n_ <= 0:
+            continue
+        ctl.append(coverage_cells(np.asarray(bw.values(chrom, pos, pos + n_ * b_, numpy=True)), b_))
+        cells.append(np.arange(first, first + n_))
     bw.close()
+    cells, ctl = np.concatenate(cells), np.concatenate(ctl)
+    n = len(cells)
     rows, bad = [], 0
     for k, i in enumerate(j["ids"]):
         if channel and i != channel:
             continue
-        r = pearson(np.asarray(m[first:first + n, k], dtype=np.float32), ctl)
+        r = pearson(np.asarray(m[cells, k], dtype=np.float32), ctl)
         ok = most is None or (r == r and abs(r) <= most)
         bad += not ok
         rows.append(dict(channel=i, control_pearson=r, passes=bool(ok)))

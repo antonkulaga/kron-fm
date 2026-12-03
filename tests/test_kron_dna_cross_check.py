@@ -74,7 +74,10 @@ def test_control_finds_a_track_that_mirrors_its_control(tmp_path):
     st = write(tmp_path / "s", x, ["a-multi", "b-unique"], ["CTCF", "CTCF"])
     pl.DataFrame(dict(chrom=["chrA", "chrT"], start=[0, 0], end=[lead * 128, n * 128 + 7],
                       offset=[0, lead * 128])).write_parquet(tmp_path / "contigs.parquet")
-    assert cc.chrom_cells(pl.read_parquet(tmp_path / "contigs.parquet"), "chrT", 128) == (lead, n)
+    assert cc.chrom_cells(pl.read_parquet(tmp_path / "contigs.parquet"), "chrT", 128) == [(lead, n, 0)]
+    # a chromosome in two pieces around a gap, the second off the grid: whole cells only, by their own positions
+    gap = pl.DataFrame(dict(chrom=["g", "g"], start=[1000, 5000], end=[1000 + 300, 5000 + 400], offset=[0, 300]))
+    assert cc.chrom_cells(gap, "g", 128) == [(0, 2, 1000), (3, 2, 5000 + 384 - 300)]
     args = ["control", str(st), str(tmp_path / "c.bigWig"), str(tmp_path / "o.json"), "--chrom", "chrT",
             "--contigs", str(tmp_path / "contigs.parquet")]
     run = CliRunner()
