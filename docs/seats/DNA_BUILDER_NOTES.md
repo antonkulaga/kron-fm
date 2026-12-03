@@ -1263,3 +1263,10 @@ Anton 644400773).
 - Repeat-mask question: job 6714224 (`species-all/lower.sh`) prints the soft-masked share of 12 FASTAs;
   waiter `b2psxph92`. Then answer the trainer (645771792 thread).
 - Giants still building in `wide2-big`; 13 manifest entries still `held = "auto"`.
+- **Grading** (Anton 645806195; trainer 645806614): `genome_file.py --factor-n50/--factor-busco/--factor-list`
+  (aec1520), `anage_longlived.py` (AnAge in scratch `anage/`; `wide-longlived.tsv`, `.names`: 94 built genomes
+  long-lived), `scripts/kron_dna/model-organisms.txt` (28). `species-all/genomes-graded.tsv`: 823 genomes, total
+  0.25, mammals x4 → mammals 0.134; top 0.0037 each, hg38 would fall to 0.29. Asked Anton for the total
+  (645807773). Counts: N50 >= 10 Mb 418; BUSCO >= 0.97 658, 0.95-0.97 102, sequence-only 61.
+  AnAge lifespans of the benchmark picks: shrew 3.2, quail 6, guppy 5, common lizard 11 (tungara frog, silkworm
+  not in AnAge).
