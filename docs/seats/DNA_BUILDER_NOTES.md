@@ -1126,3 +1126,6 @@ Anton 644400773).
   Posted as Zulip 645654333.
 - Human → whale shark (6707434) still in Liftoff after 4 h 15 min; waiter prints its scores. Post its row under
   645637943 when it ends.
+- Human → whale shark (6707434) ended: 1,285 genes placed, 77,448 unplaced; carried introns GT+GC 78 %, AG 69 %;
+  refused by the motif gate even with `--projected`, not scored (correct refusal). Posted under 645637943.
+  A protein-based projection (TOGA, miniprot) would be the fair distant baseline; needs Anton's word (outside code).
