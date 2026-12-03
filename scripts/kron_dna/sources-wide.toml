@@ -14,18 +14,6 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.epus_aengput4maternal]
-species = "Tungara frog"
-latin = "Engystomops pustulosus"
-group = "amphibians"
-accession = "GCF_040894005.1_aEngPut4.maternal"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.gser_ageoser12]
 species = "Gabon caecilian"
 latin = "Geotrypetes seraphini"
@@ -1886,30 +1874,6 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.pcre_rpodcre21]
-species = "Podarcis cretensis"
-latin = "Podarcis cretensis"
-group = "lizards and snakes"
-accession = "GCF_951804945.1_rPodCre2.1"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.praf_rpodraf1pri]
-species = "Aeolian wall lizard"
-latin = "Podarcis raffonei"
-group = "lizards and snakes"
-accession = "GCF_027172205.1_rPodRaf1.pri"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.pvit_pvizw21]
 species = "Central bearded dragon"
 latin = "Pogona vitticeps"
@@ -1939,18 +1903,6 @@ species = "Tiliqua scincoides"
 latin = "Tiliqua scincoides"
 group = "lizards and snakes"
 accession = "GCF_035046505.1_rTilSci1.hap2"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.zviv_rzooviv2hap11]
-species = "Common lizard"
-latin = "Zootoca vivipara"
-group = "lizards and snakes"
-accession = "GCF_965207765.1_rZooViv2.hap1.1"
 annotation = true
 min_seq = 1000000
 held = "auto"
@@ -4058,18 +4010,6 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.gaff_swugaff10]
-species = "Western mosquitofish"
-latin = "Gambusia affinis"
-group = "ray-finned fish"
-accession = "GCF_019740435.1_SWU_Gaff_1.0"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.gmul_ddfgirmulxy1]
 species = "Girardinichthys multiradiatus"
 latin = "Girardinichthys multiradiatus"
@@ -4778,18 +4718,6 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.xcou_xcouchianus10]
-species = "Monterrey platyfish"
-latin = "Xiphophorus couchianus"
-group = "ray-finned fish"
-accession = "GCF_001444195.1_X_couchianus-1.0"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.mhyp_smobhyp11]
 species = "Lesser devil ray"
 latin = "Mobula hypostoma"
@@ -5073,18 +5001,6 @@ species = "Riggenbach's reed frog"
 latin = "Hyperolius riggenbachi"
 group = "amphibians"
 accession = "GCF_040937935.1_aHypRig1.pri"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.lfus_alepfus1hap2]
-species = "Rufous frog"
-latin = "Leptodactylus fuscus"
-group = "amphibians"
-accession = "GCF_031893055.1_aLepFus1.hap2"
 annotation = true
 min_seq = 1000000
 held = "auto"
@@ -6652,18 +6568,6 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.lagi_rlacagi1pri]
-species = "Sand lizard"
-latin = "Lacerta agilis"
-group = "lizards and snakes"
-accession = "GCF_009819535.1_rLacAgi1.pri"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.nhel_rnathel1hap11]
 species = "Natrix helvetica"
 latin = "Natrix helvetica"
@@ -6681,126 +6585,6 @@ species = "Mainland tiger snake"
 latin = "Notechis scutatus"
 group = "lizards and snakes"
 accession = "GCF_049901735.1_rNotScu1.2"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.pboc_rpodboc1hap11]
-species = "Podarcis bocagei"
-latin = "Podarcis bocagei"
-group = "lizards and snakes"
-accession = "GCF_964188305.1_rPodBoc1.hap1.1"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.perh_rpoderh1hap12]
-species = "Podarcis erhardii"
-latin = "Podarcis erhardii"
-group = "lizards and snakes"
-accession = "GCF_964252035.2_rPodErh1.hap1.2"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.pfil_rpodfil1hap11]
-species = "Filfola wall lizard"
-latin = "Podarcis filfolensis"
-group = "lizards and snakes"
-accession = "GCF_964270895.1_rPodFil1.hap1.1"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.pgai_rpodgai1hap12]
-species = "Skyros wall lizard"
-latin = "Podarcis gaigeae"
-group = "lizards and snakes"
-accession = "GCF_964106915.1_rPodGai1.hap1.2"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.plio_rpodlio1hap11]
-species = "Columbretes wall lizard"
-latin = "Podarcis liolepis"
-group = "lizards and snakes"
-accession = "GCF_965112155.1_rPodLio1.hap1.1"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.pmel_rpodmel1hap11]
-species = "Podarcis melisellensis"
-latin = "Podarcis melisellensis"
-group = "lizards and snakes"
-accession = "GCF_964234715.1_rPodMel1.hap1.1"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.pmur_rpodmur119hap11]
-species = "Common wall lizard"
-latin = "Podarcis muralis"
-group = "lizards and snakes"
-accession = "GCF_964188315.1_rPodMur119.hap1.1"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.ppit_rpodpit1hap13]
-species = "Podarcis pityusensis"
-latin = "Podarcis pityusensis"
-group = "lizards and snakes"
-accession = "GCF_964106645.2_rPodPit1.hap1.3"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.ptil_rpodtil1hap11]
-species = "Podarcis tiliguerta"
-latin = "Podarcis tiliguerta"
-group = "lizards and snakes"
-accession = "GCF_965153285.1_rPodTil1.hap1.1"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.pvau_rpodvau1hap11]
-species = "Podarcis vaucheri"
-latin = "Podarcis vaucheri"
-group = "lizards and snakes"
-accession = "GCF_965113315.1_rPodVau1.hap1.1"
 annotation = true
 min_seq = 1000000
 held = "auto"
@@ -7216,35 +7000,11 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.sara_msorara2pri]
-species = "European shrew"
-latin = "Sorex araneus"
-group = "mammals"
-accession = "GCF_027595985.1_mSorAra2.pri"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.scit_mspecit31]
 species = "European ground squirrel"
 latin = "Spermophilus citellus"
 group = "mammals"
 accession = "GCF_964194105.1_mSpeCit3.1"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.setr_msunetr1pricur]
-species = "White-toothed pygmy shrew"
-latin = "Suncus etruscus"
-group = "mammals"
-accession = "GCF_024139225.1_mSunEtr1.pri.cur"
 annotation = true
 min_seq = 1000000
 held = "auto"
@@ -9160,18 +8920,6 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.pret_preticulatamalev]
-species = "Guppy"
-latin = "Poecilia reticulata"
-group = "ray-finned fish"
-accession = "GCF_904066995.2_P_reticulata-male-v2"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.pspa_asm1765450v1]
 species = "Mississippi paddlefish"
 latin = "Polyodon spathula"
@@ -9628,30 +9376,6 @@ orthologs = true
 role = "train"
 verified = false
 
-[genome.xhel_xiphophorushelle]
-species = "Green swordtail"
-latin = "Xiphophorus hellerii"
-group = "ray-finned fish"
-accession = "GCF_003331165.1_Xiphophorus_hellerii-4.1"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
-[genome.xmac_xmaculatus50male]
-species = "Southern platyfish"
-latin = "Xiphophorus maculatus"
-group = "ray-finned fish"
-accession = "GCF_002775205.1_X_maculatus-5.0-male"
-annotation = true
-min_seq = 1000000
-held = "auto"
-orthologs = true
-role = "train"
-verified = false
-
 [genome.xtex_rbshic50chrs]
 species = "Razorback sucker"
 latin = "Xyrauchen texanus"
@@ -9885,6 +9609,370 @@ species = "Mexican gopher tortoise"
 latin = "Gopherus flavomarginatus"
 group = "turtles and crocodilians"
 accession = "GCF_025201925.1_rGopFla2.mat.asm"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+# Back in on Anton's word of 3 Dec (long-lived clades train; the gene benchmark moves to short-lived species):
+# whales and dolphins, falcons, the whale shark's order. Left out instead: shrews (Soricidae), livebearers
+# (Poeciliidae), lacertid lizards and leptodactylid frogs, the families of the new benchmark species; pheasants, horses and fruit flies stay out.
+
+[genome.fbia_bfalbia1pri]
+species = "Lanner falcon"
+latin = "Falco biarmicus"
+group = "birds"
+accession = "GCF_023638135.1_bFalBia1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.fche_bfalche1pri]
+species = "Saker falcon"
+latin = "Falco cherrug"
+group = "birds"
+accession = "GCF_023634085.1_bFalChe1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.fper_bfalper1pri]
+species = "Peregrine falcon"
+latin = "Falco peregrinus"
+group = "birds"
+accession = "GCF_023634155.1_bFalPer1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.fpun_bfalpun11]
+species = "Falco punctatus"
+latin = "Falco punctatus"
+group = "birds"
+accession = "GCF_963210335.1_bFalPun1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.frus_bfalrus1pri]
+species = "Gyrfalcon"
+latin = "Falco rusticolus"
+group = "birds"
+accession = "GCF_015220075.1_bFalRus1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bacu_mbalacu11]
+species = "Minke whale"
+latin = "Balaenoptera acutorostrata"
+group = "mammals"
+accession = "GCF_949987535.1_mBalAcu1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bbor_mbalbor1hap11]
+species = "Sei whale"
+latin = "Balaenoptera borealis"
+group = "mammals"
+accession = "GCF_965194805.1_mBalBor1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bphy_mbalphy2hap11]
+species = "Fin whale"
+latin = "Balaenoptera physalus"
+group = "mammals"
+accession = "GCF_965194825.1_mBalPhy2.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bric_mbalric1hap2]
+species = "Rice's whale"
+latin = "Balaenoptera ricei"
+group = "mammals"
+accession = "GCF_028023285.1_mBalRic1.hap2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ddel_mdeldel12]
+species = "Saddleback dolphin"
+latin = "Delphinus delphis"
+group = "mammals"
+accession = "GCF_949987515.2_mDelDel1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.erob_mescrob2pri]
+species = "Grey whale"
+latin = "Eschrichtius robustus"
+group = "mammals"
+accession = "GCF_028021215.1_mEscRob2.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.egla_meubgla11hap2xy]
+species = "North Atlantic right whale"
+latin = "Eubalaena glacialis"
+group = "mammals"
+accession = "GCF_028564815.1_mEubGla1.1.hap2.__XY"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.gmel_mglomel12]
+species = "Long-finned pilot whale"
+latin = "Globicephala melas"
+group = "mammals"
+accession = "GCF_963455315.2_mGloMel1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ggri_mgragri1hap11]
+species = "Risso's dolphin"
+latin = "Grampus griseus"
+group = "mammals"
+accession = "GCF_964374135.1_mGraGri1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hamp_mhypamp21]
+species = "Northern bottlenose whale"
+latin = "Hyperoodon ampullatus"
+group = "mammals"
+accession = "GCF_949752795.1_mHypAmp2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.kbre_mkogbre1haplotyp]
+species = "Pygmy sperm whale"
+latin = "Kogia breviceps"
+group = "mammals"
+accession = "GCF_026419965.1_mKogBre1_haplotype_1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lalb_mlagalb11]
+species = "White-beaked dolphin"
+latin = "Lagenorhynchus albirostris"
+group = "mammals"
+accession = "GCF_949774975.1_mLagAlb1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lacu_mlagacu1hap11]
+species = "Atlantic white-sided dolphin"
+latin = "Leucopleurus acutus"
+group = "mammals"
+accession = "GCF_964270905.1_mLagAcu1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mbid_mmesbid2hap11]
+species = "Sowerby's beaked whale"
+latin = "Mesoplodon bidens"
+group = "mammals"
+accession = "GCF_964165515.1_mMesBid2.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mden_mmesden1primaryh]
+species = "Blainville's beaked whale"
+latin = "Mesoplodon densirostris"
+group = "mammals"
+accession = "GCF_025265405.1_mMesDen1_primary_haplotype"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mmir_mmesmir1hap12]
+species = "True's beaked whale"
+latin = "Mesoplodon mirus"
+group = "mammals"
+accession = "GCF_964341445.2_mMesMir1.hap1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.oorc_morcorc11]
+species = "Killer whale"
+latin = "Orcinus orca"
+group = "mammals"
+accession = "GCF_937001465.1_mOrcOrc1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ppho_mphopho11]
+species = "Harbor porpoise"
+latin = "Phocoena phocoena"
+group = "mammals"
+accession = "GCF_963924675.1_mPhoPho1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.psin_mphosin1pri]
+species = "Vaquita"
+latin = "Phocoena sinus"
+group = "mammals"
+accession = "GCF_008692025.1_mPhoSin1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pcra_mpsecra1hap1]
+species = "False killer whale"
+latin = "Pseudorca crassidens"
+group = "mammals"
+accession = "GCF_039906515.1_mPseCra1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.scoe_mstecoe11]
+species = "Striped dolphin"
+latin = "Stenella coeruleoalba"
+group = "mammals"
+accession = "GCF_951394435.1_mSteCoe1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ttru_mturtru1maty]
+species = "Common bottlenose dolphin"
+latin = "Tursiops truncatus"
+group = "mammals"
+accession = "GCF_011762595.2_mTurTru1.mat.Y"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cpun_schipun13]
+species = "Brownbanded bambooshark"
+latin = "Chiloscyllium punctatum"
+group = "sharks and rays"
+accession = "GCF_047496795.1_sChiPun1.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hoce_shemoce1patxcur]
+species = "Epaulette shark"
+latin = "Hemiscyllium ocellatum"
+group = "sharks and rays"
+accession = "GCF_020745735.1_sHemOce1.pat.X.cur."
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.stig_sstetig4hap1]
+species = "Stegostoma tigrinum"
+latin = "Stegostoma tigrinum"
+group = "sharks and rays"
+accession = "GCF_030684315.1_sSteTig4.hap1"
 annotation = true
 min_seq = 1000000
 held = "auto"
