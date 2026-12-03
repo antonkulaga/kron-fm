@@ -1237,3 +1237,9 @@ Anton 644400773).
   waiter `bmyhjiknc` prints its summary. Then: regenerate the table (`genomes-set2.tsv`), loader check, tell the
   trainer; write the `held = "auto"` picks back into `sources-wide.toml` from `species-all/logs/*.log`.
 - Repeat masks (trainer 645771792): only hg38, chm13v2, nmr_t2t_hap1 have repeat.u8; every other genome feeds zeros. NCBI FASTAs are WindowMasker-masked, hg38 RepeatMasker+TRF: measure on a few genomes after wave 2 before rolling out prep_repeat.py. Training steps cannot run off an A100 (KronLSTM backward kernel needs 96 KB shared memory; no CPU path): the species switch gets its first real loop test on the twin-card run.
+- **Wave 2 done** (2 h 20 min): 385 ok, no real failure. Whales/falcons/sharks 30 of 30 (right whale folder name
+  fixed). 818 genomes ready → `species-all/genomes-set2.tsv` (total 0.15, mammals x4, min BUSCO 0.95: 60
+  sequence-only). Loader check 818 (job 6714175): 25 s, 0.85 GB, 2,815 files, 0.06 s per window. Sent to the
+  trainer. Still building: `wide2-big` (10 giants; lungfish 96 min) and 5 retries at the end of `wide2-00`.
+  Shares today (corrected): hg38 0.54, CHM13+HPRC+apes 0.13, mouse+NMR 0.20, 16 species 0.08, organelles 0.05.
+- Hint stores: all 18 training genomes with labels built; the 818 have none (5-10 min x 16 cores each if wanted).
