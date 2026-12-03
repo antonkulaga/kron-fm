@@ -1296,3 +1296,4 @@ Anton 644400773).
   dolphin. Rat job 6714586 runs an older script copy and will stop at binning: rerun it afterwards. Then: per
   species read the placed rates, control checks and gene-start enrichment; agree with the trainer how the
   channels join the human liver channels; NMR needs its source FASTA path from the trainer.
+- **All 831 genomes built** (wide2-big 10 of 10; no 'auto' left in sources-wide.toml). Tables `species-all/genomes-final-831.tsv` (156 sequence-only) and `genomes-final-831-labelled.tsv` (64); told the trainer.
