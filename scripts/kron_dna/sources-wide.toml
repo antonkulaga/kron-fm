@@ -2446,10 +2446,10 @@ n50 = 26.2
 accession = "GCF_001704415.2_ARS1.2"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_030810.1+NC_030815.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.csum_serow2]
 species = "Sumatran serow"
@@ -2460,10 +2460,10 @@ n50 = 100.9
 accession = "GCF_032405125.1_serow.2"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_091072.1+NC_091082.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.ccan_mcascan1hap1v2]
 species = "American beaver"
@@ -2628,10 +2628,10 @@ n50 = 88
 accession = "GCF_024166365.1_mEleMax1_primary_haplotype"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_064821.1+NC_064839.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.efus_ddasmmef20220401]
 species = "Big brown bat"
@@ -2810,10 +2810,10 @@ n50 = 162.3
 accession = "GCF_049350105.2_T2T-MMU8v2.0"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_133413.1+NC_133418.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.mnem_mmacnemhap1]
 species = "Pig-tailed macaque"
@@ -5695,10 +5695,10 @@ n50 = 2.8
 accession = "GCF_048569485.1_aAnoBae1.hap1"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_134359.1+NC_134362.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.acat_asm4218655v1]
 species = "American bullfrog"
@@ -5709,10 +5709,10 @@ n50 = 3.4
 accession = "GCF_042186555.1_ASM4218655v1"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_133331.1+NC_133333.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.atru_aasctru1hap1]
 species = "Coastal tailed frog"
@@ -5737,10 +5737,10 @@ n50 = 3.8
 accession = "GCF_027579735.1_aBomBom1.pri"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_069505.1+NC_069508.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.bbuf_abufbuf11]
 species = "Common toad"
@@ -5835,10 +5835,10 @@ n50 = 7.8
 accession = "GCF_964261635.1_aLisHel1.1"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_136068.1+NC_136064.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.lvul_alisvul12]
 species = "Common newt"
@@ -5849,10 +5849,10 @@ n50 = 6.6
 accession = "GCF_964263255.1_aLisVul1.2"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_141698.1+NC_141700.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.muni_amicuni12]
 species = "Microcaecilia unicolor"
@@ -5905,10 +5905,10 @@ n50 = 6.8
 accession = "GCF_028390025.1_aPseCor3.hap2"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_086453.1+NC_086454.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.rtem_arantem11]
 species = "Common frog"
@@ -5961,10 +5961,10 @@ n50 = 8.5
 accession = "GCF_964204655.1_aTriCri1.1"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_140587.1+NC_140586.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.acau_bammcau1pri]
 species = "Ammospiza caudacuta"
@@ -11026,10 +11026,10 @@ n50 = 3.4
 accession = "GCF_036365525.1_sHetFra1.hap1"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_090372.1+NC_090373.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.hsab_shypsab1hap1]
 species = "Atlantic stingray"
@@ -11152,10 +11152,10 @@ n50 = 3.2
 accession = "GCF_047496885.1_sScyTor2.1"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_092711.1+NC_092720.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.dcor_rdercor1priv4]
 species = "Leatherback sea turtle"
