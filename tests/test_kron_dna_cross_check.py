@@ -90,3 +90,15 @@ def test_control_finds_a_track_that_mirrors_its_control(tmp_path):
     res = run.invoke(cc.app, args + ["--most", "0.3", "--channel", "b-unique"])
     assert res.exit_code == 0 and "a-multi" not in res.output, res.output
     assert run.invoke(cc.app, args + ["--channel", "b"]).exit_code != 0        # an exact id, not a part of one
+
+
+def test_a_track_higher_at_gene_starts_is_told_from_one_that_is_not():
+    rng = np.random.default_rng(0)
+    starts = np.zeros(10_000, dtype=bool)
+    starts[rng.choice(10_000, 100, replace=False)] = True
+    flat = rng.random(10_000) + 0.5
+    marked = flat + 9.0 * starts
+    r, n = cc.start_enrichment(marked, starts)
+    assert n == 100 and 8 < r < 11
+    assert 0.8 < cc.start_enrichment(flat, starts)[0] < 1.2
+    assert cc.start_enrichment(flat, np.zeros(10_000, dtype=bool))[0] != cc.start_enrichment(flat, np.zeros(10_000, dtype=bool))[0]   # nan

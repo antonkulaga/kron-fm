@@ -29,6 +29,17 @@ A signal-over-control track that mirrors its control's noise correlates negative
 -0.15 to -0.58 with a plain ratio, -0.19 to +0.19 with the smoothed background). With ``--most`` the command exits 2
 when a channel's absolute Pearson is above it; without, the number is the result.
 
+``genes``: is a store higher at the genome's own annotated gene starts?
+
+    uv run python scripts/kron_dna/reads_t2t/cross_check.py genes STORE GENE_LABELS OUT.json [--bases 268435456] \
+        [--least 2]
+
+Per channel, the mean signal of the cells that hold a transcription start (the label store's ``tss_plus`` and
+``tss_minus``) over the mean of all cells, on the first ``--bases`` of the layout. A promoter mark (H3K4me3) or an
+open-chromatin assay should stand several times above 1 (sei whale liver, Villar 2015: H3K4me3 11, H3K27ac 5); a
+track aligned to the wrong genome or with shifted coordinates stands at 1. The check for a species nobody else has
+aligned, where ``marks`` and ``lift_check`` have no reference. With ``--least`` the command exits 2 under it.
+
 None of these replaces looking at the tracks; they catch a track that follows something other than its own biology.
 """
 from __future__ import annotations
@@ -182,6 +193,39 @@ def control(store: Path, coverage: Path, out: Path, chrom: str = "chr1",
                                    channels=rows), indent=1))
     if bad:
         typer.echo(f"{bad} of {len(rows)} channels follow their control", err=True)
+        raise typer.Exit(2)
+
+
+def start_enrichment(signal: np.ndarray, starts: np.ndarray) -> tuple[float, int]:
+    """(mean of ``signal`` over the cells where ``starts`` is set, divided by its mean over all cells; cells set)."""
+    n = int(starts.sum())
+    base = float(signal.mean())
+    return (float(signal[starts].mean()) / base if n and base > 0 else float("nan")), n
+
+
+@app.command()
+def genes(store: Path, labels: Path, out: Path, bases: int = 1 << 28,
+          least: float = typer.Option(None, help="exit 2 when a channel's ratio is under this")) -> None:
+    from kron_dna import xheads as XH
+    j, m = open_store(store)
+    lab = XH.open_store(labels)
+    b_ = int(j["bin"])
+    n = min(bases, lab.dense.shape[0], m.shape[0] * b_) // b_ * b_
+    ids = list(lab.ids)
+    w = lab.window(0, n, n)[:, [ids.index("tss_plus"), ids.index("tss_minus")]]
+    starts = (w.sum(1) > 0).reshape(-1, b_).any(1)
+    x = np.expm1(np.asarray(m[: n // b_], dtype=np.float32))
+    rows, bad = [], 0
+    for k, i in enumerate(j["ids"]):
+        r, cells = start_enrichment(x[:, k], starts)
+        ok = least is None or (r == r and r >= least)
+        bad += not ok
+        rows.append(dict(channel=i, ratio=r, passes=bool(ok)))
+        typer.echo(f"{i}: {r:.1f} times the average at {cells:,} cells with a gene start" + ("" if ok else "  FAILS"))
+    out.write_text(json.dumps(dict(store=store.name, labels=labels.name, bases=int(n), least=least, channels=rows),
+                              indent=1))
+    if bad:
+        typer.echo(f"{bad} of {len(rows)} channels are not higher at gene starts", err=True)
         raise typer.Exit(2)
 
 

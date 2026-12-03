@@ -50,5 +50,13 @@ for m in $marks; do for v in u m; do
       "$out/control-check-$id.json" --chrom "$C" --channel "$id" --most "${CONTROL_MOST:-0.3}"
 done; done
 uv run python scripts/kron_dna/reads_t2t/cross_check.py pair "$out" "$out" "$out/self.json" > /dev/null   # readable end to end
+# the biological check where no one else's alignment exists: the marks stand above average at the genome's own
+# annotated gene starts (GENES: its gene label store; skipped with a line when there is none)
+genes=${GENES:-$T/gene-structure-refseq}
+if [ -s "$genes/labels.json" ]; then
+  uv run python scripts/kron_dna/reads_t2t/cross_check.py genes "$out" "$genes" "$out/gene-starts.json" --least "${GENES_LEAST:-2}"
+else
+  echo "no gene labels at $genes: the gene-start check was not run"
+fi
 for m in $marks input; do echo "${tag}_$m: $(tail -1 "$X/aligned/${tag}_$m/bowtie2.log")"; done
 echo "store $out"
