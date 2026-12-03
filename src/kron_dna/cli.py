@@ -1358,6 +1358,16 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                   "contigs joined by '+' or 'none' (default: its contigs.parquet "
                                                   "'held_out' column). Its windows train masked bases only; "
                                                   "held-out bits/base are reported per genome (see multigenome.py)"),
+                 xhead_hint: list[str] = typer.Option([], help="NAME=STORE: head NAME (of --xhead) also reads a "
+                                                      "hint beside the sequence, a carried-over annotation of "
+                                                      "the primary genome as a label store with the head's own "
+                                                      "channels (miniprot's or Liftoff's projection); further "
+                                                      "genomes name theirs in the --genome-file column 'hint'. "
+                                                      "One head only. See kron_dna.hints"),
+                 hint_drop: float = typer.Option(0.5, help="with a hint: the share of training rows whose hint is "
+                                                 "withheld, so the head still works without one"),
+                 eval_hints: bool = typer.Option(False, help="with a hint: held-out scores are read with the hint "
+                                                 "(default: without, comparable with runs that have none)"),
                  genome_file: Path | None = typer.Option(None, help="a tab-separated table of further genomes, "
                                                          "added to --genome, --xhead-species and "
                                                          "--xhead-genome-split: columns genome, share, context, held, "
@@ -1433,6 +1443,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter(str(err)) from None
         genome, xhead_species = list(genome) + more_g, list(xhead_species) + more_s
         xhead_genome_split = list(xhead_genome_split) + more_p
+        file_hints = MG.read_genome_hints(genome_file, lambda n_: interim_dir("tracks", n_))
+    else:
+        file_hints = {}
     src = interim_dir("genome", name)
     bases = np.memmap(src / "bases.u8", dtype=np.uint8, mode="r")
     if labels:
@@ -1751,8 +1764,62 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         n_g = len(next(g_ for g_ in genomes if g_.name == g_s).bases)
         if len(x_gsplit[g_s]) != n_g:
             raise typer.BadParameter(f"--xhead-genome-split {g_s}: {len(x_gsplit[g_s]):,} bases, the genome has {n_g:,}")
-        held_ = float((np.asarray(x_gsplit[g_s][::1000]) == 4).mean())       # every 1,000th base: an estimate
+        # The share is for the log only. Every 1,000th base of a mapped file touches every page of it: with
+        # hundreds of genomes that read each mask whole at every start (17 minutes for 120 of 421, 3 Dec 2026).
+        # The split's own record has the number; without one, 4,096 single bases are read instead.
+        rec_ = Path(path_s).with_suffix(".json")
+        held_ = None
+        if rec_.is_file():
+            try:
+                j_ = json.loads(rec_.read_text())
+                if int(j_.get("total_bases", -1)) == n_g:
+                    held_ = float(j_["held_out_share"])
+            except (ValueError, KeyError, TypeError):
+                held_ = None
+        if held_ is None:
+            at_ = np.linspace(0, n_g - 1, 4096).astype(np.int64)
+            held_ = float(np.mean([int(x_gsplit[g_s][i_]) == 4 for i_ in at_]))
         say(f"--xhead-genome-split {g_s}: {held_:.1%} of its bases held out")
+
+    hint_head, hint_n = None, 0                       # --xhead-hint: the head that reads a hint, its channels
+    hint_stores: dict = {}                            # genome (None: the primary) -> its hint store
+    hint_batch: list = []                             # the batch's hint rows (a window each, or None)
+    hint_tally = {"rows": 0, "with": 0, "shown": 0}   # training rows, those with a hint store, those not withheld
+    hint_rng = np.random.default_rng([seed, 2031])    # its own stream: the windows drawn stay those of a run without
+    if xhead_hint or file_hints:
+        if len(xhead_hint) > 1 or not 0.0 <= hint_drop <= 1.0:
+            raise typer.BadParameter("--xhead-hint: one head only, and --hint-drop in [0, 1]")
+        to_open = {}
+        if xhead_hint:
+            hint_head, _, path_h = xhead_hint[0].partition("=")
+            to_open[None] = path_h
+        else:
+            hint_head = "genes"
+        if hint_head not in xstores:
+            raise typer.BadParameter(f"--xhead-hint {hint_head}: not a head of --xhead with a store ({sorted(xstores)})")
+        to_open.update(file_hints)
+        want_ids = None
+        g_len_h = {None: len(bases), **{g_.name: len(g_.bases) for g_ in genomes}}
+        for g_h, path_h in to_open.items():
+            if g_h not in g_len_h or not path_h:
+                raise typer.BadParameter(f"hint for {g_h!r}: give NAME=STORE; a further genome must be a --genome")
+            try:
+                st_h = XH.open_store(path_h)
+            except (OSError, ValueError, KeyError) as err:
+                raise typer.BadParameter(f"hint store of {g_h or name}: {err}") from None
+            if st_h.kind != "binary" or st_h.dense.shape[0] != g_len_h[g_h]:
+                raise typer.BadParameter(f"hint store of {g_h or name}: it must be a label store over the genome's "
+                                         f"{g_len_h[g_h]:,} bases ({path_h})")
+            if want_ids is None:
+                want_ids = list(st_h.ids)
+            if list(st_h.ids) != want_ids:
+                raise typer.BadParameter(f"hint store of {g_h or name}: its channels differ from the other hints'")
+            hint_stores[g_h] = st_h
+        hint_n = len(want_ids)
+        say(f"--xhead-hint {hint_head}: {hint_n} channels + 1, hint stores for "
+            f"{'the primary and ' if None in hint_stores else ''}{len(hint_stores) - (None in hint_stores)} further "
+            f"genomes; {hint_drop:.0%} of training rows withheld; held-out scores "
+            f"{'with' if eval_hints else 'without'} the hint")
 
     def x_parts(st_):
         """A head's stores by genome (None: the primary)."""
@@ -2204,6 +2271,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         xh_m = {n_: [] for n_ in xstores}            # and the channels each row supervises
         xh_k = {n_: [] for n_ in x_keep_heads}             # and, for masked stores, the cells each channel supervises
         rep_rows = []
+        hint_rows = []                               # --xhead-hint: each row's hint window, or None
         rw_rows = []                                 # --repeat-loss-weight: each row's full repeat flags
         hole_rows = []                               # --hole-share: each row's hidden bases
         con_rows = []                                # --contact-weight: each row's (cells, target) or None
@@ -2455,6 +2523,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 nt_s.append(sp_)
                 nt_c.append(np.zeros(0, dtype=bool))
                 nt_x.append(-1)
+            if hint_stores:                          # the row's hint, read like its labels (strands swapped on flip)
+                hs_ = (hint_stores.get(genomes[fg].name if fg is not None else None)
+                       if xs is None and not from_mito else None)
+                hint_rows.append(hs_.window(at, take, wrow, flip_row) if hs_ is not None else None)
             seg = np.zeros(wrow // unit, dtype=np.int64)
             seg[(take + unit - 1) // unit:] = 1                           # padding is its own segment
             seqs.append(codes)
@@ -2493,10 +2565,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             rw_ = [torch.from_numpy(rows(rw_rows))] if rw_rows else []
             hole_ = [torch.from_numpy(rows(hole_rows))] if hole_rows else []
             con_ = [[con_rows[i] for i in ix]] if con_rows else []
+            hint_ = [[hint_rows[i] for i in ix]] if hint_rows else []
             out = [torch.from_numpy(rows(seqs)), torch.from_numpy(rows(segs)), torch.tensor([ctxs[i] for i in ix])]
             if labels:
                 out += [torch.from_numpy(rows(x)) for x in (labs, acts, valid)]
-            return tuple(out), (epi_, nt_, rep_, foc_, cod_, rw_, hole_, con_)
+            return tuple(out), (epi_, nt_, rep_, foc_, cod_, rw_, hole_, con_, hint_)
 
         if pack:                                     # one part per row length, the full window first
             parts = []
@@ -2505,7 +2578,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 parts.append((sum(row_wt[i] for i in ix) / batch, *stacked(ix)))
             return parts
         out, (epi_batch[:], ntv3_batch[:], rep_batch[:], foc_batch[:], codon_batch[:], rw_batch[:],
-              hole_batch[:], con_batch[:]) = stacked(range(len(seqs)))
+              hole_batch[:], con_batch[:], hint_batch[:]) = stacked(range(len(seqs)))
         return out
 
     dev = torch.device("cuda", torch.cuda.current_device())
@@ -2517,6 +2590,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     config = G.KronGenomeConfig(d_model=d_model, n_layers=n_layers, n_heads=n_heads, stem_channels=stem_channels, n_down=n_down,
                                 xheads=[[n_x, k_x] + ([x_bin[n_x]] if x_bin.get(n_x, 1) > 1 else [])
                                         for n_x, k_x in xhead_sizes.items()], xhead_hidden=xhead_hidden,
+                                xhead_hints=[[hint_head, hint_n + 1]] if hint_stores else [],
                                 xhead_kind=xhead_kind, xhead_layers=xhead_layers, xhead_bin=xhead_step_bases,
                                 xhead_width=xhead_width,
                                 n_tracks=len(G.TRACKS) if labels else 0, arch=arch, head_hidden=head_hidden,
@@ -3210,6 +3284,16 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if blk_at is not None:      # the target keeps the repeat channel; the online input loses it in blocks
                 tgt_kw = {"extra": extra_in}
                 fwd_kw = {"extra": extra_in.masked_fill(blk_at.unsqueeze(1), 0.0)}
+        model.x_hint = None             # --xhead-hint: this pass's hints, cleared after the forward below
+        if hint_stores and hint_batch and (model.training or eval_hints):
+            from kron_dna import hints as HN
+            h_ = HN.make_hint(hint_batch[0], seq.shape[-1], hint_n, hint_drop if model.training else 0.0,
+                              hint_rng, dev)
+            model.x_hint = {hint_head: h_}
+            if model.training and not clean:
+                hint_tally["rows"] += len(hint_batch[0])
+                hint_tally["with"] += sum(r_ is not None for r_ in hint_batch[0])
+                hint_tally["shown"] += int(h_[:, hint_n, 0].sum())
         skip_at = blk_at if jepa_block_heads == "exclude" else None    # [B, L] bases the other heads do not score
         x_now, x_ok = [], None          # --xhead: the heads this pass runs, and where they are supervised [B, L]
         if xstage is not None:
@@ -3266,6 +3350,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 logits, ctx_core, tracks = (train_model if model.training else model)(inputs, seg.to(dev),
                                                                                        ctx.to(dev) if ctx_on else None,
                                                                                        **fwd_kw)
+        model.x_hint = None             # no later forward (guard, probes, the next pass) reads this batch's hints
         if split_now:                   # each piece's loss on its own card; sums (not outputs) cross to the first
             mlm = split_mlm(pieces, targets, clean)
             if not clean:
@@ -3586,7 +3671,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         loss = track = None
         for w_, rows_, sides_ in parts:
             (epi_batch[:], ntv3_batch[:], rep_batch[:], foc_batch[:], codon_batch[:], rw_batch[:], hole_batch[:],
-             con_batch[:]) = sides_
+             con_batch[:], hint_batch[:]) = sides_
             l_, t_ = loss_on(*rows_, **kw)
             loss = w_ * l_ if loss is None else loss + w_ * l_
             if t_ is not None:
@@ -4259,6 +4344,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             say(f"step {step} (window {win:,} x {bat}): train {loss.item():.4f}, held-out {bits:.3f} bits/base"
                        + (f", mito {mito_bits:.3f}" if mito_bits is not None else "")
                        + "".join(f", {genomes[k].name} {b_:.3f}" for k, b_ in zip(g_eval, genome_bits))
+                       + (f", hints shown on {hint_tally['shown']} of {hint_tally['with']} rows that have one "
+                          f"({hint_tally['rows']} rows so far)" if hint_stores else "")
                        + (f", jepa {np.mean(jepa_losses):.4f} (core std {np.mean(jepa_std):.3f})" if jepa_losses else "")
                        + (f", jepa tracks {np.mean(jepa_track_losses):.4f} (covers {np.mean(jepa_track_cover):.0%} of hidden "
                           f"steps)" if jepa_track_losses else "")

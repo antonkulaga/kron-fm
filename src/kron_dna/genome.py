@@ -955,6 +955,7 @@ class KronGenome(nn.Module):
             nn.init.zeros_(m.weight)
         # the hints of the next forward (not saved): {head: [B, channels, L] float over the whole window}, or None
         self.x_hint: dict[str, torch.Tensor] | None = None
+        self._hint_made: dict = {}                    # head -> (the hint tensor, its mapped states), per forward
         self.x_active: set[str] | None = None
         self.checkpoint_xheads = False                # recompute each head's inside in backward (not saved)
         # where the per-base MLP heads run (not saved): [B, L] bool masks of the window, or None for every base. The
@@ -966,14 +967,14 @@ class KronGenome(nn.Module):
         self.last_x: dict[str, torch.Tensor] = {}     # 2**n_down at both ends); last_x_at: the bases last_x covers
         self.last_x_at: tuple[int, int] = (0, 0)
 
-    def run_xheads(self, x: torch.Tensor, heads: nn.ModuleDict | None = None, at: int = 0
-                   ) -> tuple[dict[str, torch.Tensor], tuple[int, int]]:
+    def run_xheads(self, x: torch.Tensor, heads: nn.ModuleDict | None = None, at: int = 0,
+                   rows: slice | None = None) -> tuple[dict[str, torch.Tensor], tuple[int, int]]:
         """The active further heads on decoder states ``x`` [B, C, L] that cover window bases ``at:at + L`` (``at``
         and ``L`` multiples of 2**n_down, as windows and split pieces are). Returns ``({name: [B, n / bin,
         outputs]}, (lo, hi))``: the heads run on bases ``lo:hi`` only, the part of ``x`` inside ``x_span`` (all of
         it when ``x_span`` is None), since a head is per position (or per bin) and costs memory at every base it
         runs on, while training supervises only part of a window. A binned head reads the mean state of each bin.
-        ``heads``: a split replica's copies."""
+        ``heads``: a split replica's copies; ``rows``: the batch rows ``x`` holds (a split by rows), for the hints."""
         lo, hi = at, at + x.shape[-1]
         if self.x_span is not None:
             lo, hi = max(lo, int(self.x_span[0])), min(hi, int(self.x_span[1]))
@@ -995,14 +996,20 @@ class KronGenome(nn.Module):
             xin = pooled[b]
             hint = (self.x_hint or {}).get(n) if n in self.xhint else None
             if hint is not None:
-                if heads is not None:
-                    raise NotImplementedError("a hinted head in a split forward: the hint map is not replicated")
                 if hint.shape[1] != self.xhint[n].in_channels or hint.shape[-1] < hi:
                     raise ValueError(f"xhead {n}: the hint is {tuple(hint.shape)}, need [B, "
                                      f"{self.xhint[n].in_channels}, at least {hi}] over the window's bases")
                 # the map runs at single bases over the whole window (so a span's edge sees the hint beyond it),
-                # then is cut to the head's bases and averaged like the states
-                add = self.xhint[n](hint.to(x.dtype))[..., lo:hi]
+                # then is cut to the head's bases and averaged like the states. It is not replicated in a split
+                # forward: it runs once on its own card (kept for the pieces of this forward) and each piece's
+                # cut moves to the piece's card, the gradient with it
+                kept = self._hint_made.get(n) if heads is not None else None      # forward_split empties it first
+                if kept is None or kept[0] is not hint:
+                    w = self.xhint[n].weight
+                    kept = (hint, self.xhint[n](hint.to(device=w.device, dtype=w.dtype)))
+                    if heads is not None:
+                        self._hint_made[n] = kept
+                add = (kept[1] if rows is None else kept[1][rows])[..., lo:hi].to(device=x.device, dtype=x.dtype)
                 xin = xin + (add if b == 1 else F.avg_pool1d(add, b))
             if self.checkpoint_xheads and torch.is_grad_enabled():    # keep the input and output, recompute inside
                 out[n] = torch.utils.checkpoint.checkpoint(h, xin, use_reentrant=False).transpose(1, 2)
@@ -1548,6 +1555,7 @@ class KronGenome(nn.Module):
         its device (``logits`` [b, n, 4], ``tracks``, ``ntv3`` [b, n, n_ntv3]), and ``core`` [B, bins, d_model] on
         the first device. ``last_jepa``/``last_epi`` are set as by forward; ``last_ntv3`` is None (it is in the
         pieces; :func:`gather_split` joins them). ``core_only``: stop after the core (no decoder, no heads)."""
+        self._hint_made = {}                           # a split forward maps each hint once, for its pieces
         c = self.config
         if c.arch not in ("v2", "v2l") or c.chunk_ratio:
             raise ValueError("forward_split needs arch v2 or v2l without learned chunking (v1's GroupNorm takes "
@@ -1613,7 +1621,7 @@ class KronGenome(nn.Module):
                                      tracks=r.tracks(y).transpose(1, 2) if r.tracks is not None else None,
                                      ntv3=(self._base_head(r.ntv3, y, ntv3_at, rows, start)
                                            if r.ntv3 is not None else None),
-                                     **dict(zip(("x", "x_at"), self.run_xheads(y, r.xheads, at=start)))))
+                                     **dict(zip(("x", "x_at"), self.run_xheads(y, r.xheads, at=start, rows=rows)))))
             if codon_at is not None and getattr(r, "codon_head", None) is not None:
                 rows_c, pos_c = codon_at
                 lo_r, hi_r = rows.indices(b)[:2]

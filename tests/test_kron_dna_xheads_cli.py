@@ -611,3 +611,70 @@ def test_an_init_adding_a_genome_after_a_further_one_keeps_every_old_readout_row
         if v.dim() >= 1:
             assert torch.equal(seen[name][:3], v[:3]) and torch.equal(seen[name][6:], v[3:]), name
             assert not torch.equal(seen[name][3:6], v[3:]), name
+
+
+HINTS: list = []
+
+
+class StubWithHints(StubWithHeads):
+    """Records the hint each forward was given (``x_hint``), as KronGenome would read it."""
+
+    def __init__(self, config):
+        super().__init__(config)
+        self.x_hint, self.hints_config = None, list(config.xhead_hints)
+
+    def forward(self, seq, segments=None, context=None):
+        HINTS.append((self.training, None if self.x_hint is None else
+                      {k: v.detach().cpu().clone() for k, v in self.x_hint.items()}, tuple(seq.shape)))
+        return super().forward(seq, segments, context)
+
+
+def test_a_hint_reaches_the_head_in_training_and_stays_out_of_held_out_scores(genomes, tmp_path, monkeypatch):
+    """--xhead-hint splice=STORE (the primary's) and the genome table's hint column (gB's): training forwards get
+    ``x_hint`` [rows, channels + 1, window], a row's flag set when its genome has a hint and it was not withheld;
+    held-out forwards get none unless --eval-hints; a hint of the wrong size or for no head is refused."""
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    monkeypatch.setattr(G, "KronGenome", StubWithHints)
+    lab_h = splice_labels(tmp_path, genomes["hgt"], "lab_h")
+    lab_b = splice_labels(tmp_path, genomes["gB"], "lab_b")
+    hint_h = splice_labels(tmp_path, genomes["hgt"], "hint_h")
+    hint_b = splice_labels(tmp_path, genomes["gB"], "hint_b")
+    table = tmp_path / "genomes.tsv"
+    table.write_text(f"genome\tshare\tcontext\thead\tstore\thint\ngB\t0.3\t0\tsplice\t{lab_b}\t{hint_b}\n")
+    args = [a if a != "splice:2" else f"splice:{lab_h}" for a in child] + [
+        "--xhead-only", "0", "--genome-file", str(table), "--xhead-hint", f"splice={hint_h}"]
+
+    def go(name, more):
+        HINTS.clear()
+        res, _ = run(cli, monkeypatch, root, tmp_path / name, args + more)
+        assert res.exit_code == 0, res.output + repr(res.exception)
+        return MGT.flat(res.output), list(HINTS)
+
+    text, seen = go("all", ["--hint-drop", "0"])
+    assert "--xhead-hint splice: 4 channels + 1, hint stores for the primary and 1 further genomes" in text
+    assert "hints shown on" in text
+    train = [h for tr, h, _ in seen if tr]
+    assert train and all(h is not None and set(h) == {"splice"} for h in train)
+    assert all(h is None for tr, h, _ in seen if not tr)              # held-out scores read no hint
+    for (tr, h, shape) in seen:
+        if tr:
+            x = h["splice"]
+            assert x.shape == (shape[0], 5, shape[-1]) and set(x.unique().tolist()) <= {0.0, 1.0}
+            assert x[:, 4].all()                                       # nothing withheld: every row has its hint
+            assert 0 < float(x[:, :4].mean()) < 0.1                    # the stores' sparse sites, not noise
+    _, seen = go("half", ["--hint-drop", "0.5"])
+    flags = torch.cat([h["splice"][:, 4, 0] for tr, h, _ in seen if tr])
+    assert 0 < float(flags.mean()) < 1                                 # some rows withheld, some shown
+    held = [h["splice"] for tr, h, _ in seen if tr]
+    assert all(not x[x[:, 4, 0] == 0].any() for x in held)             # a withheld row is all zero
+    _, seen = go("eval", ["--hint-drop", "0", "--eval-hints"])
+    assert any(h is not None for tr, h, _ in seen if not tr)
+    short = tmp_path / "short"
+    short.mkdir()
+    np.zeros(10, dtype=np.uint8).tofile(short / "splice.u8")
+    (short / "splice.json").write_text((hint_h / "splice.json").read_text().replace(
+        json.dumps(int(np.fromfile(genomes["hgt"] / "bases.u8", dtype=np.uint8).size)), "10"))
+    for bad, why in ((["--xhead-hint", f"nope={hint_h}"], "not a head of --xhead"),
+                     (["--xhead-hint", f"splice={short}"], "label store over the genome")):
+        res, _ = run(cli, monkeypatch, root, tmp_path / "bad", [a for a in args if a not in ("--xhead-hint", f"splice={hint_h}")] + bad)
+        assert res.exit_code != 0 and why in MGT.flat(res.output + repr(res.exception)), bad

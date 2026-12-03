@@ -11,7 +11,8 @@ from kron_core.testing import CausalMixer
 from kron_dna import genome as G
 
 #: what runs once, on the first card: the core over the whole batch and what reads its states
-WHOLE_BATCH = {"core", "core_norm", "coarse", "contact_head", "contact_profile_head", "context", "jepa_pred", "jepa_tracks", "epi_in", "epi_film", "epi_out"}
+WHOLE_BATCH = {"core", "core_norm", "coarse", "contact_head", "contact_profile_head", "context", "jepa_pred", "jepa_tracks", "epi_in", "epi_film", "epi_out",
+               "xhint"}       # a head's hint map: run once on its own card, each piece's cut moved to the piece's card
 
 
 @pytest.fixture

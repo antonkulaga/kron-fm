@@ -98,3 +98,27 @@ def test_make_hint_marks_rows_that_carry_one_and_withholds_some():
     assert not H.make_hint([a], 64, 3, drop=1.0, rng=rng).any()
     with pytest.raises(ValueError):
         H.make_hint([a[:32]], 64, 3)
+
+
+@pytest.mark.parametrize("b,by", [(2, None), (1, None), (2, "length")])
+def test_a_split_forward_reads_the_hint_as_the_whole_forward_does(cpu_mixer, monkeypatch, b, by):
+    """By rows and by length: each piece takes its own rows and bases of the hint; gradients reach the hint map."""
+    from test_kron_dna_split import forced_replicas
+    forced_replicas(monkeypatch)
+    m = small(xhead_hints=[["genes", 4]])
+    with torch.no_grad():
+        m.xhint["genes"].weight.copy_(torch.randn(m.xhint["genes"].weight.shape,
+                                                  generator=torch.Generator().manual_seed(3)) * 0.3)
+    seq = torch.randint(0, 4, (b, 512), generator=torch.Generator().manual_seed(2))
+    hint = (torch.rand(b, 4, 512, generator=torch.Generator().manual_seed(4)) > 0.7).float()
+    whole = run(m, seq, {"genes": hint})
+    plain = run(m, seq)
+    assert not torch.allclose(whole["genes"], plain["genes"])
+    m.x_hint, m.x_span = {"genes": hint}, None
+    pieces, _ = m.forward_split(seq, devices=["cpu", "cpu"], by=by)
+    got = torch.zeros_like(whole["genes"])
+    for p in pieces:
+        got[p.rows, p.x_at[0]:p.x_at[1]] = p.x["genes"]
+    assert torch.allclose(got, whole["genes"], rtol=1e-4, atol=1e-5)
+    sum(p.x["genes"].sum() for p in pieces).backward()
+    assert m.xhint["genes"].weight.grad is not None and m.xhint["genes"].weight.grad.abs().sum() > 0
