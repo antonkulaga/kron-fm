@@ -1270,3 +1270,4 @@ Anton 644400773).
   (645807773). Counts: N50 >= 10 Mb 418; BUSCO >= 0.97 658, 0.95-0.97 102, sequence-only 61.
   AnAge lifespans of the benchmark picks: shrew 3.2, quail 6, guppy 5, common lizard 11 (tungara frog, silkworm
   not in AnAge).
+- Repeat masks measured (job 6714224): soft-masked share hg38 0.52, mm10 0.45 (UCSC); NCBI rat 0.38, pig 0.39, dog 0.34, turtle 0.35, quail 0.35, zebra finch 0.22, zebrafish 0.52, salmon 0.60, silkworm 0.47, axolotl 0.50. Recommendation sent (thread 645771792): not the same channel as hg38's; a second reserved channel built from NCBI FASTAs for every genome, as its own experiment after the switch.
