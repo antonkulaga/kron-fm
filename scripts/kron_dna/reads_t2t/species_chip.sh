@@ -6,6 +6,7 @@
 # "input" for the control), fastq URL (single-ended). Runs of one mark are pooled (replicates), every mark is
 # divided by the pooled input. Writes TRACKS_DIR/STORE_NAME (channels MARK and MARKmulti) with a source check, a
 # multi-read mask and each channel's correlation with its own control (stops above CONTROL_MOST, default 0.3).
+# SPLIT: the genome's per-base split (default TRACKS_DIR/split-orthologs-v1/split.u8).
 set -euo pipefail
 X=$1; ENV=$2; G=$3; FA=$4; runs=$5; T=$6; store=$7; bio=$8
 export GENOME=$G
@@ -36,7 +37,10 @@ for m in $marks; do
   printf '%s\t%sm\t%sm\tHistone ChIP-seq\t%s\t%s\tChIP over control, with multiply placed reads\t%smulti\n' $i "$e" "$e" "$bio" "$m" "$m" >> "$sel"; i=$((i + 1))
 done
 out=$T/$store
-uv run --with pyBigWig python scripts/kron_dna/prep.py tracks binned "$sel" "$X/bigwig-v2" "$out" --name "$G" --bin 128 --workers 6 --exact
+# the genome's own per-base split (1 = training): the tracks' scale and non-zero mean are calibrated there only
+split=${SPLIT:-$T/split-orthologs-v1/split.u8}
+[ -s "$split" ] || { echo "no split at $split: give SPLIT=" >&2; exit 1; }
+uv run --with pyBigWig python scripts/kron_dna/prep.py tracks binned "$sel" "$X/bigwig-v2" "$out" --name "$G" --bin 128 --workers 6 --exact --split "$split"
 uv run --with pyBigWig python scripts/kron_dna/check_stranded_store.py source "$out" "$X/bigwig-v2" "$out/source-check.json" --below 2 --name "$G" --chrom "$C"
 uv run --with pyBigWig python scripts/kron_dna/multi_mask.py "$out" "$X/bigwig-v2" --workers 6
 printf '{\n "share": "key"\n}\n' > "$out/share.json"
