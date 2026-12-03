@@ -102,3 +102,35 @@ def test_a_track_higher_at_gene_starts_is_told_from_one_that_is_not():
     assert n == 100 and 8 < r < 11
     assert 0.8 < cc.start_enrichment(flat, starts)[0] < 1.2
     assert cc.start_enrichment(flat, np.zeros(10_000, dtype=bool))[0] != cc.start_enrichment(flat, np.zeros(10_000, dtype=bool))[0]   # nan
+
+
+def test_gene_start_order_catches_two_marks_swapped(tmp_path):
+    """genes --above A>B on a store: the promoter-like channel must stand higher at gene starts than the other."""
+    from kron_dna import xheads as XH
+    n_cells = 400
+    rng = np.random.default_rng(1)
+    starts = np.zeros(n_cells, dtype=bool)
+    starts[rng.choice(n_cells, 40, replace=False)] = True
+    flat = rng.random(n_cells) + 0.5
+    st = write(tmp_path / "s", np.log1p(np.stack([flat + 20 * starts, flat + 4 * starts], 1)), ["P", "E"], ["P", "E"])
+
+    class Labels:                                             # a label store with a gene start in the marked cells
+        ids = ["tss_plus", "tss_minus"]
+        dense = np.zeros(n_cells * 128, dtype=np.uint8)
+
+        def window(self, at, take, width):
+            w = np.zeros((width, 2), dtype=np.uint8)
+            w[np.flatnonzero(starts) * 128 + 5, 0] = 1
+            return w
+    real = XH.open_store
+    try:
+        XH.open_store = lambda p: Labels()
+        run = CliRunner()
+        ok = run.invoke(cc.app, ["genes", str(st), str(tmp_path / "labels"), str(tmp_path / "g.json"), "--least", "2", "--above", "P>E"])
+        assert ok.exit_code == 0, ok.output
+        swapped = run.invoke(cc.app, ["genes", str(st), str(tmp_path / "labels"), str(tmp_path / "g2.json"), "--above", "E>P"])
+        assert swapped.exit_code == 2 and "is not above" in swapped.output
+        got = json.loads((tmp_path / "g.json").read_text())
+        assert got["order"] == [dict(higher="P", lower="E", holds=True)]
+    finally:
+        XH.open_store = real

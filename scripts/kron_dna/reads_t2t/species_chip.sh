@@ -6,15 +6,34 @@
 # "input" for the control), fastq URL (single-ended). Runs of one mark are pooled (replicates), every mark is
 # divided by the pooled input. Writes TRACKS_DIR/STORE_NAME (channels MARK and MARKmulti) with a source check, a
 # multi-read mask and each channel's correlation with its own control (stops above CONTROL_MOST, default 0.3).
-# SPLIT: the genome's per-base split (default TRACKS_DIR/split-orthologs-v1/split.u8).
+# SPLIT: the genome's per-base split (default TRACKS_DIR/split-orthologs-v1/split.u8). GENES: its gene label store
+# for the gene-start check (default TRACKS_DIR/gene-structure-refseq; "none" to go without).
+# Limits (review by a second model, 3 Dec 2026): one pooled input serves every mark, so a mark whose matched control
+# is another donor's still gets the pool, and the own-control check cannot see that; duplicates are marked after
+# the replicates are pooled; a repressive mark fails GENES_LEAST by design (lower it for one).
 set -euo pipefail
 X=$1; ENV=$2; G=$3; FA=$4; runs=$5; T=$6; store=$7; bio=$8
 export GENOME=$G
 HERE=$X/code; [ -d "$HERE" ] || HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$X/fastq" "$X/aligned" "$X/logs"
+# names become file names and loop words: letters, digits, dot, underscore, hyphen only
+for w in "$store" "$bio" $(cut -f2 "$runs" | sort -u); do
+  case $w in *[!A-Za-z0-9._-]*|"") echo "name '$w' may hold only letters, digits, '.', '_' and '-'" >&2; exit 1;; esac
+done
+# the index belongs to one FASTA: a work folder reused with another file of the same genome name stops here
+src="$FA $(stat -c '%s %Y' "$FA")"
+if [ -s "$X/index/bowtie2/$G.source" ] && [ "$(cat "$X/index/bowtie2/$G.source")" != "$src" ]; then
+  echo "the index in $X was built from another FASTA ($(cat "$X/index/bowtie2/$G.source")): use a new work folder" >&2; exit 1
+fi
 [ -s "$X/index/bowtie2/$G.1.bt2" ] || [ -s "$X/index/bowtie2/$G.1.bt2l" ] || bash "$HERE/index.sh" bowtie2 "$X" "$ENV" "$FA"
+mkdir -p "$X/index/bowtie2"; echo "$src" > "$X/index/bowtie2/$G.source"
 C=$(uv run python scripts/kron_dna/reads_t2t/genome_names.py "$X/fasta/$G.fa.fai" --name "$G")
 tag=$(echo "$store" | tr -c 'A-Za-z0-9\n' '_')
+mkdir -p "$X/tags"                              # two store names that give one tag would share reads and alignments
+if [ -s "$X/tags/$tag" ] && [ "$(cat "$X/tags/$tag")" != "$store" ]; then
+  echo "store '$store' and '$(cat "$X/tags/$tag")' give the same work name $tag in $X" >&2; exit 1
+fi
+echo "$store" > "$X/tags/$tag"
 marks=$(awk -F'\t' '$2 != "input" {print $2}' "$runs" | sort -u)
 [ -n "$marks" ] && grep -q $'\tinput\t' "$runs" || { echo "RUNS needs at least one mark and one input run" >&2; exit 1; }
 for m in $marks input; do                      # an experiment per mark: its runs fetched, its read list written
@@ -22,7 +41,8 @@ for m in $marks input; do                      # an experiment per mark: its run
   printf 'experiment\tfile\turl\tpaired_end\tpaired_with\treplicate\trun_type\n' > "$X/fastq/$e.select.tsv"
   awk -F'\t' -v m="$m" '$2 == m {print $1 "\t" $3}' "$runs" | while IFS=$'\t' read -r r url; do
     f=$X/fastq/$e/files/$r.fastq.gz
-    if ! [ -s "$f" ]; then curl -sS -f -L --retry 30 --retry-delay 60 --retry-all-errors -C - -o "$f.part" "${url/ftp:\/\//https://}"; gzip -t "$f.part"; mv "$f.part" "$f"; fi
+    [ "$(cat "$f.url" 2> /dev/null)" = "$url" ] || rm -f "$f"      # a corrected URL under the same run id: fetch again
+    if ! [ -s "$f" ]; then curl -sS -f -L --retry 30 --retry-delay 60 --retry-all-errors -C - -o "$f.part" "${url/ftp:\/\//https://}"; gzip -t "$f.part"; mv "$f.part" "$f"; echo "$url" > "$f.url"; fi
     printf '%s\t%s.fastq\t%s\t\t\t1\tsingle-ended\n' "$e" "$r" "$url" >> "$X/fastq/$e.select.tsv"
   done
 done
@@ -43,7 +63,23 @@ split=${SPLIT:-$T/split-orthologs-v1/split.u8}
 uv run --with pyBigWig python scripts/kron_dna/prep.py tracks binned "$sel" "$X/bigwig-v2" "$out" --name "$G" --bin 128 --workers 6 --exact --split "$split"
 uv run --with pyBigWig python scripts/kron_dna/check_stranded_store.py source "$out" "$X/bigwig-v2" "$out/source-check.json" --below 2 --name "$G" --chrom "$C"
 uv run --with pyBigWig python scripts/kron_dna/multi_mask.py "$out" "$X/bigwig-v2" --workers 6
-printf '{\n "share": "key"\n}\n' > "$out/share.json"
+# every channel its own output, as the human version 2 stores: the unique and the multi channel of a mark have the
+# same key (assay, target, biosample), so sharing by key would pair them with a human channel by the store's order.
+# A hand-written share.json (a "to" map onto human channels) is kept.
+[ -s "$out/share.json" ] || printf '{\n "share": "none"\n}\n' > "$out/share.json"
+# the binning and the source check print but do not stop: stop here on a store that does not hold its source, or
+# whose scale fell back for want of a 100 kb training window (a very fragmented assembly; every ratio above 1
+# would be stored as 1)
+uv run python - "$out" <<'PY'
+import json, math, sys
+out = sys.argv[1]
+bad = [f"{t['id']}: source check Pearson {t['pearson']:.4f}" for t in json.load(open(out + "/source-check.json"))
+       if not t["pearson"] >= 0.99]
+bad += [f"{t['id']}: scale fell back to log 2 (no calibration window)" for t in json.load(open(out + "/binned.json"))["tracks"]
+        if abs(t["log1p_scale"] - math.log(2)) < 1e-6]
+if bad:
+    sys.exit("store refused: " + "; ".join(bad))
+PY
 for m in $marks; do for v in u m; do
   id=$m$([ $v = m ] && echo multi || true)
   uv run --with pyBigWig python scripts/kron_dna/reads_t2t/cross_check.py control "$out" "$X/cov/${tag}_input$v.bigWig" \
@@ -53,10 +89,16 @@ uv run python scripts/kron_dna/reads_t2t/cross_check.py pair "$out" "$out" "$out
 # the biological check where no one else's alignment exists: the marks stand above average at the genome's own
 # annotated gene starts (GENES: its gene label store; skipped with a line when there is none)
 genes=${GENES:-$T/gene-structure-refseq}
-if [ -s "$genes/labels.json" ]; then
-  uv run python scripts/kron_dna/reads_t2t/cross_check.py genes "$out" "$genes" "$out/gene-starts.json" --least "${GENES_LEAST:-2}"
+if [ "$genes" = none ]; then
+  echo "GENES=none: the gene-start check was not run (say so wherever this store is handed on)"
+elif [ -s "$genes/labels.json" ]; then
+  order=""                                      # a promoter mark above an enhancer mark: catches swapped marks
+  if echo " $marks " | tr '\n' ' ' | grep -q " H3K4me3 " && echo " $marks " | tr '\n' ' ' | grep -q " H3K27ac "; then
+    order="--above H3K4me3>H3K27ac --above H3K4me3multi>H3K27acmulti"
+  fi
+  uv run python scripts/kron_dna/reads_t2t/cross_check.py genes "$out" "$genes" "$out/gene-starts.json" --least "${GENES_LEAST:-2}" $order
 else
-  echo "no gene labels at $genes: the gene-start check was not run"
+  echo "no gene labels at $genes: give GENES=STORE, or GENES=none to go without the gene-start check" >&2; exit 1
 fi
 for m in $marks input; do echo "${tag}_$m: $(tail -1 "$X/aligned/${tag}_$m/bowtie2.log")"; done
 echo "store $out"

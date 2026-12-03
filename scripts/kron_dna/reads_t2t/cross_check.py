@@ -38,7 +38,9 @@ Per channel, the mean signal of the cells that hold a transcription start (the l
 ``tss_minus``) over the mean of all cells, on the first ``--bases`` of the layout. A promoter mark (H3K4me3) or an
 open-chromatin assay should stand several times above 1 (sei whale liver, Villar 2015: H3K4me3 11, H3K27ac 5); a
 track aligned to the wrong genome or with shifted coordinates stands at 1. The check for a species nobody else has
-aligned, where ``marks`` and ``lift_check`` have no reference. With ``--least`` the command exits 2 under it.
+aligned, where ``marks`` and ``lift_check`` have no reference. With ``--least`` the command exits 2 under it; with
+``--above A>B`` also unless channel A stands higher than channel B (H3K4me3 above H3K27ac in every species measured:
+without it two marks swapped in a run list pass every other check).
 
 None of these replaces looking at the tracks; they catch a track that follows something other than its own biology.
 """
@@ -205,7 +207,11 @@ def start_enrichment(signal: np.ndarray, starts: np.ndarray) -> tuple[float, int
 
 @app.command()
 def genes(store: Path, labels: Path, out: Path, bases: int = 1 << 28,
-          least: float = typer.Option(None, help="exit 2 when a channel's ratio is under this")) -> None:
+          least: float = typer.Option(None, help="exit 2 when a channel's ratio is under this"),
+          above: list[str] = typer.Option([], help="A>B: exit 2 unless channel A stands higher at gene starts than "
+                                                   "channel B (a promoter mark above an enhancer mark: "
+                                                   "H3K4me3>H3K27ac; it catches two marks swapped in the run list)")
+          ) -> None:
     from kron_dna import xheads as XH
     j, m = open_store(store)
     lab = XH.open_store(labels)
@@ -222,10 +228,21 @@ def genes(store: Path, labels: Path, out: Path, bases: int = 1 << 28,
         bad += not ok
         rows.append(dict(channel=i, ratio=r, passes=bool(ok)))
         typer.echo(f"{i}: {r:.1f} times the average at {cells:,} cells with a gene start" + ("" if ok else "  FAILS"))
-    out.write_text(json.dumps(dict(store=store.name, labels=labels.name, bases=int(n), least=least, channels=rows),
-                              indent=1))
+    ratio = {r_["channel"]: r_["ratio"] for r_ in rows}
+    order = []
+    for item in above:
+        hi, _, lo = item.partition(">")
+        if hi not in ratio or lo not in ratio:
+            raise typer.BadParameter(f"--above {item}: the store's channels are {sorted(ratio)}")
+        ok = ratio[hi] > ratio[lo]
+        bad += not ok
+        order.append(dict(higher=hi, lower=lo, holds=bool(ok)))
+        if not ok:
+            typer.echo(f"{hi} ({ratio[hi]:.1f}) is not above {lo} ({ratio[lo]:.1f}) at gene starts  FAILS")
+    out.write_text(json.dumps(dict(store=store.name, labels=labels.name, bases=int(n), least=least, channels=rows,
+                                   order=order), indent=1))
     if bad:
-        typer.echo(f"{bad} of {len(rows)} channels are not higher at gene starts", err=True)
+        typer.echo(f"{bad} gene-start checks failed", err=True)
         raise typer.Exit(2)
 
 
