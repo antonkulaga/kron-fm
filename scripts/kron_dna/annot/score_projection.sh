@@ -8,6 +8,6 @@ for v in plain polished; do
   src=$W/$name/$name.liftoff.gff; [ $v = polished ] && src=${src}_polished
   ln -sf "$src" "$W/$name/liftoff-$v.gtf"        # GTF content under a name the feature reader takes as GTF
   out=$T/gene-structure-liftoff-$name-$v
-  [ -s "$out/labels.json" ] || uv run python scripts/kron_dna/prep_gene_structure_labels.py "$out" --name "$g" --gtf "$W/$name/liftoff-$v.gtf"
+  [ -s "$out/labels.json" ] || uv run python scripts/kron_dna/prep_gene_structure_labels.py "$out" --name "$g" --gtf "$W/$name/liftoff-$v.gtf" --projected
   uv run python scripts/kron_dna/genes_eval.py projected "$O" "liftoff-$name-$v" --truth "$truth" --projection "$out"
 done

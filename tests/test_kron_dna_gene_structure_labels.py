@@ -5,6 +5,7 @@ GTF with shifted coordinates is refused by the motif check."""
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 import numpy as np
@@ -66,7 +67,7 @@ def run(tmp_path, monkeypatch, shift=0):
     g, gtf = build(tmp_path, shift)
     monkeypatch.setattr(GS, "interim_dir", lambda *a: g)
     out = tmp_path / "labels"
-    GS.main(out, name="toy", gtf=gtf, basic_only=False, chrom_prefix="", source="", split=None)
+    GS.main(out, name="toy", gtf=gtf, basic_only=False, chrom_prefix="", source="", split=None, projected=False)
     return out
 
 
@@ -100,6 +101,27 @@ def test_shifted_coordinates_are_refused(tmp_path, monkeypatch):
     with pytest.raises(typer.Exit):
         run(tmp_path, monkeypatch, shift=1)
     assert not (tmp_path / "labels" / "labels.u16").exists()
+
+
+def test_a_projection_is_judged_by_its_splice_motifs_only(tmp_path, monkeypatch):
+    """A carried-over annotation whose start codon fell on a diverged base is refused as an annotation and taken as
+    a projection; shifted coordinates are refused either way."""
+    def go(d, shift, projected):
+        g, gtf = build(d, shift)
+        bases = np.fromfile(g / "bases.u8", dtype=np.uint8)
+        bases[150] = CODE["C"]                                 # the plus gene's ATG becomes CTG
+        bases.tofile(g / "bases.u8")
+        monkeypatch.setattr(GS, "interim_dir", lambda *a: g)
+        GS.main(d / "labels", name="toy", gtf=gtf, basic_only=False, chrom_prefix="", source="", split=None,
+                projected=projected)
+        return d / "labels"
+    with pytest.raises(typer.Exit):
+        go(tmp_path / "a", 0, False)
+    out = go(tmp_path / "b", 0, True)
+    assert (out / "labels.u16").exists()
+    assert json.loads((out / "labels.json").read_text())["check"]["motifs"]["start_ATG"] == 0.5
+    with pytest.raises(typer.Exit):
+        go(tmp_path / "c", 1, True)
 
 
 def test_a_gff3_gives_the_same_labels(tmp_path, monkeypatch):

@@ -84,7 +84,10 @@ def main(out: Path, name: str = typer.Option(...), gtf: Path = typer.Option(...)
          source: str = typer.Option("", help="only rows of this source (column 2), e.g. WormBase's curated models in "
                                              "its full GFF3"),
          split: Path = typer.Option(None, help="uint8 per base, 1 = training: positives are also counted there for "
-                                               "the head's class weights (default: the genome's ntv3/split.u8)")) -> None:
+                                               "the head's class weights (default: the genome's ntv3/split.u8)"),
+         projected: bool = typer.Option(False, help="the annotation was carried over from another species: its "
+                                                    "start codons may land on diverged bases, so only the splice "
+                                                    "motifs decide whether offsets and strands are right")) -> None:
     src = interim_dir("genome", name)
     if src.resolve() in [out.resolve(), *out.resolve().parents]:
         raise typer.BadParameter("OUT_DIR lies inside the prepared genome; choose a new path")
@@ -170,7 +173,8 @@ def main(out: Path, name: str = typer.Option(...), gtf: Path = typer.Option(...)
         part.unlink()
         raise typer.Exit(f"only {placed:.1%} of {check['introns']:,} introns lie on the layout: chromosome names "
                          "(--chrom-prefix?) or genome wrong")
-    worst = min(check["donor_GT"] + check["donor_GC"], check["acceptor_AG"], check.get("start_ATG", 1.0))
+    worst = min(check["donor_GT"] + check["donor_GC"], check["acceptor_AG"],
+                1.0 if projected is True else check.get("start_ATG", 1.0))
     if not worst >= 0.85:                         # NaN fails too
         part.unlink()
         raise typer.Exit(f"a canonical motif share is {worst:.3f}: offsets or strands are wrong")
