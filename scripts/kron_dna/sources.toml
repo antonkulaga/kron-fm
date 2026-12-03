@@ -233,3 +233,23 @@ held = "NC_030683.2"
 orthologs = true
 role = "train"
 verified = true
+
+[genome.amex_ukyamexf1]
+species = "Axolotl"
+accession = "GCF_040938575.1_UKY_AmexF1_1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cpic_asm1138683v2]
+species = "Painted turtle"
+accession = "GCF_011386835.1_ASM1138683v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false

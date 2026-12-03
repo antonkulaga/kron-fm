@@ -17,7 +17,11 @@ samtools = "*"
 liftoff = "==1.6.3"
 minimap2 = "==2.24"
 
+[feature.prot.dependencies]
+miniprot = "==0.18"
+
 [environments]
 dna = ["dna"]
 rna = ["rna"]
 annot = ["annot"]
+prot = ["prot"]

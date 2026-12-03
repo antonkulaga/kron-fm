@@ -172,3 +172,31 @@ def test_a_carried_over_annotation_is_scored_like_a_models_calls():
     got = GE.projection_scores(call, truth, ids, iso_c, iso_t)
     assert got["isoforms"]["exact"] == 1 and got["cds_exon_f1_isoforms"] == pytest.approx(0.4)
     assert got["cds_exon_f1_isoforms_within3"] == pytest.approx(0.8)
+
+
+def test_the_model_adds_only_whole_genes_the_projection_lacks():
+    """combine: a model gene that touches a projected gene of its strand is dropped whole; one elsewhere, or on the
+    other strand over a projected gene, is added; the projection itself is never changed."""
+    GE = load("genes_eval")
+    ids = [f"{k}_{st}" for st in ("plus", "minus") for k in ("cds", "intron")]
+    proj = np.zeros((1, 400, 4), dtype=bool)
+    proj[0, 100:150, 0] = True                                # a projected plus gene: exon, intron, exon
+    proj[0, 150:200, 1] = True
+    proj[0, 200:220, 0] = True
+    call = np.zeros_like(proj)
+    call[0, 90:120, 0] = True                                 # overlaps the projected gene: dropped whole
+    call[0, 300:320, 0] = True                                # a gene of its own, in two parts 10 bases apart
+    call[0, 330:350, 1] = True
+    call[0, 120:180, 2] = True                                # minus strand, over the plus gene: kept
+    both, info = GE.combine(call, proj, ids, gap=20)
+    assert (both[0, :, 0] == (proj[0, :, 0] | (np.arange(400) >= 300) & (np.arange(400) < 320))).all()
+    assert not both[0, 90:100, 0].any()                       # not even the part outside the projected gene
+    assert both[0, 330:350, 1].all() and both[0, 150:200, 1].all() and both[0, :, 1].sum() == 70
+    assert (both[0, :, 2] == call[0, :, 2]).all()
+    assert info["plus"]["model_genes_added"] == 1 and info["plus"]["model_genes_dropped"] == 1
+    assert info["minus"]["model_genes_added"] == 1 and info["minus"]["model_genes_dropped"] == 0
+    assert (both | proj == both).all()
+    far, info = GE.combine(call, proj, ids, gap=5)            # a smaller gap: the two parts are two genes
+    assert info["plus"]["model_genes_added"] == 2
+    long, info = GE.combine(call, proj, ids, gap=20, least=55)  # the plus gene spans 50 bases, the minus one 60
+    assert info["plus"]["model_genes_added"] == 0 and info["minus"]["model_genes_added"] == 1

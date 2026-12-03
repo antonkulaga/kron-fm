@@ -589,6 +589,83 @@ def projected(out: Path, label: str, truth: Path = typer.Option(..., help="the s
                   f"{res['isoforms']['annotated']} annotated)" if "isoforms" in res else ""))
 
 
+def combine(call: np.ndarray, proj: np.ndarray, ids: list[str], gap: int = 20,
+            least: int = 0) -> tuple[np.ndarray, dict]:
+    """A carried-over annotation completed by the model: ``proj`` (labels ``[windows, WIN, channels]`` bool) is kept
+    as it is, and the model's calls ``call`` (same shape) are added only as whole genes the projection has nothing
+    for. Per strand, a model gene is a maximal run of bases with any channel of that strand called (gaps of up to
+    ``gap`` bases closed); it is added when no base of it lies in a projected gene of the same strand (any channel of
+    the projection set there), and dropped whole otherwise, so no model call ever touches a projected gene.
+    Model genes shorter than ``least`` bases (after closing gaps) are dropped too.
+    Returns (the combined labels, counts per strand)."""
+    out = proj.copy()
+    info = {}
+    for st in ("plus", "minus"):
+        cols = [c for c, i in enumerate(ids) if i.endswith("_" + st)]
+        here = proj[..., cols].any(-1)                                   # [n, WIN]: a projected gene of this strand
+        gene = call[..., cols].any(-1)
+        kept = dropped = 0
+        take = np.zeros_like(gene)
+        for w in range(gene.shape[0]):
+            g = gene[w]
+            edges = np.flatnonzero(np.diff(np.concatenate([[0], g.view(np.int8), [0]])))
+            starts, ends = edges[::2], edges[1::2]
+            if len(starts) > 1 and gap:                                  # close short gaps between runs
+                join = starts[1:] - ends[:-1] <= gap
+                starts, ends = starts[np.concatenate([[True], ~join])], ends[np.concatenate([~join, [True]])]
+            for a_, b_ in zip(starts, ends):
+                if here[w, a_:b_].any() or b_ - a_ < least:
+                    dropped += 1
+                else:
+                    kept += 1
+                    take[w, a_:b_] = True
+        for c in cols:
+            out[..., c] |= call[..., c] & take
+        info[st] = dict(model_genes_added=kept, model_genes_dropped=dropped, bases_added=int((gene & take).sum()),
+                        projected_bases=int(here.sum()))
+    return out, info
+
+
+@app.command()
+def combined(out: Path, label: str, name: str = typer.Option(..., help="the projection's label, for the file name"),
+             truth: Path = typer.Option(..., help="the species' own label store"),
+             projection: Path = typer.Option(..., help="the label store built from the carried-over annotation"),
+             gap: int = 20, least: int = 0, windows_csv: Path = typer.Option(None, "--windows")) -> None:
+    """The carried-over annotation plus the model's genes where it has none (:func:`combine`), from the saved logits
+    OUT/LABEL.genes.npy, scored like ``projected``; beside it the model alone and the projection alone through the
+    same measures, and how much of the species' own annotation lies outside every projected gene. Base-wise and
+    CDS-exon (label run) levels only: the model's calls are its raw calls (logit above 0), not a decoder's exons.
+    Writes OUT/LABEL+NAME.combined.json."""
+    win = pl.read_csv(windows_csv or out / "windows.csv")
+    lab, ids = labels_of([f"truth={truth}", f"projection={projection}"], win)
+    call = np.load(out / f"{label}.genes.npy") > 0
+    both, info = combine(call, lab["projection"], ids, gap, least)
+    res = dict(label=label, projection_label=name, windows=win.height, truth=str(truth), projection=str(projection),
+               gap=gap, least=least, merge=info,
+               combined=projection_scores(both, lab["truth"], ids),
+               model=projection_scores(call, lab["truth"], ids),
+               projection_alone=projection_scores(lab["projection"], lab["truth"], ids))
+    cols = [c for c, i in enumerate(ids) if i.rsplit("_", 1)[0] in GENIC]
+    outside = np.zeros(lab["truth"].shape[:2] + (len(cols),), dtype=bool)
+    for k, c in enumerate(cols):
+        st = ids[c].rsplit("_", 1)[1]
+        here = lab["projection"][..., [j for j, i in enumerate(ids) if i.endswith("_" + st)]].any(-1)
+        outside[..., k] = lab["truth"][..., c] & ~here
+    n_out, n_all = int(outside.sum()), int(lab["truth"][..., cols].sum())
+    got = int((outside & both[..., cols]).sum())
+    res["outside_projection"] = dict(annotated_genic_bases=n_all, of_them_outside=n_out,
+                                     share_outside=n_out / max(n_all, 1), found_by_model=got / max(n_out, 1))
+    (out / f"{label}+{name}{f'-gap{gap}-least{least}' if (gap, least) != (20, 0) else ''}.combined.json").write_text(json.dumps(res, indent=1))
+    for k in ("projection_alone", "model", "combined"):
+        r = res[k]
+        typer.echo(f"{label}+{name} {k}: Genic F1 {r['genic_f1']:.3f}, Subgenic F1 {r['subgenic_f1']:.3f}, "
+                   f"CDS exon F1 {r['cds_exon_f1']:.3f} (within 10 bases {r['cds_exon_f1_within10']:.3f})")
+    typer.echo(f"{label}+{name}: {n_out / max(n_all, 1):.1%} of the annotated genic bases lie outside every projected "
+               f"gene; the added model genes find {got / max(n_out, 1):.1%} of them; added "
+               + ", ".join(f"{info[s]['model_genes_added']} ({s})" for s in info) + ", dropped "
+               + ", ".join(f"{info[s]['model_genes_dropped']} ({s})" for s in info))
+
+
 def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], splice: np.ndarray | None = None,
            seqs: list | None = None, iso: dict | None = None) -> None:
     """Every metric from the logits ``pred`` [windows, WIN, channels] against each annotation's labels; with the
