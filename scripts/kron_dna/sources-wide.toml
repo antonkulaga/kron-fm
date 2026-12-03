@@ -4957,3 +4957,4937 @@ held = "auto"
 orthologs = true
 role = "train"
 verified = false
+
+# Added the same day on Anton's word: contig N50 from 1 Mb to under 10 Mb.
+
+[genome.abae_aanobae1hap1]
+species = "Anomaloglossus baeobatrachus"
+latin = "Anomaloglossus baeobatrachus"
+group = "amphibians"
+accession = "GCF_048569485.1_aAnoBae1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.acat_asm4218655v1]
+species = "American bullfrog"
+latin = "Aquarana catesbeiana"
+group = "amphibians"
+accession = "GCF_042186555.1_ASM4218655v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.atru_aasctru1hap1]
+species = "Coastal tailed frog"
+latin = "Ascaphus truei"
+group = "amphibians"
+accession = "GCF_040206685.1_aAscTru1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bbom_abombom1pri]
+species = "Fire-bellied toad"
+latin = "Bombina bombina"
+group = "amphibians"
+accession = "GCF_027579735.1_aBomBom1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bbuf_abufbuf11]
+species = "Common toad"
+latin = "Bufo bufo"
+group = "amphibians"
+accession = "GCF_905171765.1_aBufBuf1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bgar_asm1485885v1]
+species = "Asiatic toad"
+latin = "Bufo gargarizans"
+group = "amphibians"
+accession = "GCF_014858855.1_ASM1485885v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.csig_asm5569118v1]
+species = "Crinia signifera"
+latin = "Crinia signifera"
+group = "amphibians"
+accession = "GCF_055691185.1_ASM5569118v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.debr_adenebr1pat]
+species = "Hourglass treefrog"
+latin = "Dendropsophus ebraccatus"
+group = "amphibians"
+accession = "GCF_027789765.1_aDenEbr1.pat"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hsar_ahylsar1hap1]
+species = "Hyla sarda"
+latin = "Hyla sarda"
+group = "amphibians"
+accession = "GCF_029499605.1_aHylSar1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hrig_ahyprig1pri]
+species = "Riggenbach's reed frog"
+latin = "Hyperolius riggenbachi"
+group = "amphibians"
+accession = "GCF_040937935.1_aHypRig1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lfus_alepfus1hap2]
+species = "Rufous frog"
+latin = "Leptodactylus fuscus"
+group = "amphibians"
+accession = "GCF_031893055.1_aLepFus1.hap2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lhel_alishel11]
+species = "Palmate newt"
+latin = "Lissotriton helveticus"
+group = "amphibians"
+accession = "GCF_964261635.1_aLisHel1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lvul_alisvul12]
+species = "Common newt"
+latin = "Lissotriton vulgaris"
+group = "amphibians"
+accession = "GCF_964263255.1_aLisVul1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.muni_amicuni12]
+species = "Microcaecilia unicolor"
+latin = "Microcaecilia unicolor"
+group = "amphibians"
+accession = "GCF_901765095.2_aMicUni1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mfle_amixfle1hap1]
+species = "Fleay's barred frog"
+latin = "Mixophyes fleayi"
+group = "amphibians"
+accession = "GCF_038048845.1_aMixFle1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ples_apelles1hap11]
+species = "Pool frog"
+latin = "Pelophylax lessonae"
+group = "amphibians"
+accession = "GCF_965119305.1_aPelLes1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pcor_apsecor3hap2]
+species = "Corroboree frog"
+latin = "Pseudophryne corroboree"
+group = "amphibians"
+accession = "GCF_028390025.1_aPseCor3.hap2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.rtem_arantem11]
+species = "Common frog"
+latin = "Rana temporaria"
+group = "amphibians"
+accession = "GCF_905171775.1_aRanTem1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.rbiv_arhibiv12]
+species = "Two-lined caecilian"
+latin = "Rhinatrema bivittatum"
+group = "amphibians"
+accession = "GCF_901001135.2_aRhiBiv1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.rdar_arhidar2hap1]
+species = "Rhinoderma darwinii"
+latin = "Rhinoderma darwinii"
+group = "amphibians"
+accession = "GCF_050947455.1_aRhiDar2.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tcri_atricri11]
+species = "Warty newt"
+latin = "Triturus cristatus"
+group = "amphibians"
+accession = "GCF_964204655.1_aTriCri1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.acau_bammcau1pri]
+species = "Ammospiza caudacuta"
+latin = "Ammospiza caudacuta"
+group = "birds"
+accession = "GCF_027887145.1_bAmmCau1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aans_bansans1hap11]
+species = "Domestic goose"
+latin = "Anser anser"
+group = "birds"
+accession = "GCF_964211835.1_bAnsAns1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.abra_bansbra11]
+species = "Pink-footed goose"
+latin = "Anser brachyrhynchus"
+group = "birds"
+accession = "GCF_964034855.1_bAnsBra1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.anoc_bathnoc1hap11]
+species = "Athene noctua"
+latin = "Athene noctua"
+group = "birds"
+accession = "GCF_965140245.1_bAthNoc1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.afer_baytfer1hap11]
+species = "Common pochard"
+latin = "Aythya ferina"
+group = "birds"
+accession = "GCF_964211825.1_bAytFer1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.amar_baytmar2hap11]
+species = "Greater scaup"
+latin = "Aythya marila"
+group = "birds"
+accession = "GCF_965140915.1_bAytMar2.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bbut_bbutbut1hap11]
+species = "Common buzzard"
+latin = "Buteo buteo"
+group = "birds"
+accession = "GCF_964188355.1_bButBut1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cust_bcatust1priv2]
+species = "Swainson's thrush"
+latin = "Catharus ustulatus"
+group = "birds"
+accession = "GCF_009819885.2_bCatUst1.pri.v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.crid_bchrrid11]
+species = "Black-headed gull"
+latin = "Chroicocephalus ridibundus"
+group = "birds"
+accession = "GCF_963924245.1_bChrRid1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ccin_bcincin11]
+species = "Cinclus cinclus"
+latin = "Cinclus cinclus"
+group = "birds"
+accession = "GCF_963662255.1_bCinCin1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cmon_bcolmon1hap11]
+species = "Jackdaw"
+latin = "Coloeus monedula"
+group = "birds"
+accession = "GCF_965178545.1_bColMon1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ccor_asm73873v6]
+species = "Corvus cornix cornix"
+latin = "Corvus cornix cornix"
+group = "birds"
+accession = "GCF_000738735.6_ASM73873v6"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ccae_bcyacae1hap11]
+species = "Blue tit"
+latin = "Cyanistes caeruleus"
+group = "birds"
+accession = "GCF_971803275.1_bCyaCae1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.colo_bcygolo1priv2]
+species = "Mute swan"
+latin = "Cygnus olor"
+group = "birds"
+accession = "GCF_009769625.2_bCygOlo1.pri.v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.erub_berirub22]
+species = "European robin"
+latin = "Erithacus rubecula"
+group = "birds"
+accession = "GCF_903797595.1_bEriRub2.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.fcoe_bfricoe11]
+species = "Chaffinch"
+latin = "Fringilla coelebs"
+group = "birds"
+accession = "GCF_963513975.1_bFriCoe1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.gchl_bgalchl1hap11]
+species = "Common moorhen"
+latin = "Gallinula chloropus"
+group = "birds"
+accession = "GCF_964237585.1_bGalChl1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.halb_bhalalb11]
+species = "White-tailed eagle"
+latin = "Haliaeetus albicilla"
+group = "birds"
+accession = "GCF_947461875.1_bHalAlb1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hexo_bhelexo1hap1]
+species = "Heliangelus exortis"
+latin = "Heliangelus exortis"
+group = "birds"
+accession = "GCF_036169615.1_bHelExo1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hrus_bhirrus1priv3]
+species = "Barn swallow"
+latin = "Hirundo rustica"
+group = "birds"
+accession = "GCF_015227805.2_bHirRus1.pri.v3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.iind_umiind11]
+species = "Indicator indicator"
+latin = "Indicator indicator"
+group = "birds"
+accession = "GCF_027791375.1_UM_Iind_1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ldis_blepdis1hap2]
+species = "Cuckoo roller"
+latin = "Leptosomus discolor"
+group = "birds"
+accession = "GCF_034619465.1_bLepDis1.hap2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lcas_heho30]
+species = "Helmeted honeyeater"
+latin = "Lichenostomus cassidix"
+group = "birds"
+accession = "GCF_008360975.1_HeHo_3.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.malb_motacillaalbav10]
+species = "Motacilla alba alba"
+latin = "Motacilla alba alba"
+group = "birds"
+accession = "GCF_015832195.1_Motacilla_alba_V1.0_pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nmay_bnesmay21]
+species = "Pink pigeon"
+latin = "Nesoenas mayeri"
+group = "birds"
+accession = "GCF_963082525.1_bNesMay2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nruf_bnetruf11]
+species = "Red-crested pochard"
+latin = "Netta rufina"
+group = "birds"
+accession = "GCF_964035555.1_bNetRuf1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.omel_omel10]
+species = "Oenanthe melanoleuca"
+latin = "Oenanthe melanoleuca"
+group = "birds"
+accession = "GCF_029582105.1_OMel1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pcri_bpelcri1pri]
+species = "Dalmatian pelican"
+latin = "Pelecanus crispus"
+group = "birds"
+accession = "GCF_030463565.1_bPelCri1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.paet_bphaaeh10materna]
+species = "Phaethon aethereus"
+latin = "Phaethon aethereus"
+group = "birds"
+accession = "GCF_964289735.1_bPhaAeh10.maternal.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pleu_bplaleu2hap11]
+species = "Eurasian spoonbill"
+latin = "Platalea leucorodia"
+group = "birds"
+accession = "GCF_965183815.1_bPlaLeu2.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.patr_bpoeatr1hap1]
+species = "Black-capped chickadee"
+latin = "Poecile atricapillus"
+group = "birds"
+accession = "GCF_030490865.1_bPoeAtr1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.psub_campsub12]
+species = "Tawny-flanked prinia"
+latin = "Prinia subflava"
+group = "birds"
+accession = "GCF_021018805.1_Cam_Psub_1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pech_bpsiech31]
+species = "Mauritius parakeet"
+latin = "Psittacula echo"
+group = "birds"
+accession = "GCF_963264785.1_bPsiEch3.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sdec_bstrdea1hap11]
+species = "Eurasian collared-dove"
+latin = "Streptopelia decaocto"
+group = "birds"
+accession = "GCF_964273445.1_bStrDea1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.shab_bstrhab12pri]
+species = "Kakapo"
+latin = "Strigops habroptila"
+group = "birds"
+accession = "GCF_004027225.2_bStrHab1.2.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.satr_bsylatr1pri]
+species = "Blackcap"
+latin = "Sylvia atricapilla"
+group = "birds"
+accession = "GCF_009819655.1_bSylAtr1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.vvan_bvanvan1hap11]
+species = "Vanellus vanellus"
+latin = "Vanellus vanellus"
+group = "birds"
+accession = "GCF_965231255.1_bVanVan1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.vmac_asm2450914v1]
+species = "Pin-tailed whydah"
+latin = "Vidua macroura"
+group = "birds"
+accession = "GCF_024509145.1_ASM2450914v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.zlat_bzoslat1hap11]
+species = "Silver-eye"
+latin = "Zosterops lateralis"
+group = "birds"
+accession = "GCF_965231275.1_bZosLat1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aalb_aalbf5]
+species = "Asian tiger mosquito"
+latin = "Aedes albopictus"
+group = "insects"
+accession = "GCF_035046485.1_AalbF5"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.amer_amerm51]
+species = "Anopheles merus"
+latin = "Anopheles merus"
+group = "insects"
+accession = "GCF_017562075.2_AmerM5.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.amin_idanomini71]
+species = "Anopheles minimus"
+latin = "Anopheles minimus"
+group = "insects"
+accession = "GCF_965234385.1_idAnoMini7.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.amou_idanomoucsnf2007]
+species = "Anopheles moucheti"
+latin = "Anopheles moucheti"
+group = "insects"
+accession = "GCF_943734755.1_idAnoMoucSN_F20_07"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aory_idanooryz61]
+species = "Anopheles oryzalimnetes"
+latin = "Anopheles oryzalimnetes"
+group = "insects"
+accession = "GCF_964417245.1_idAnoOryz6.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.agra_icantgran13]
+species = "Anthonomus grandis grandis"
+latin = "Anthonomus grandis grandis"
+group = "insects"
+accession = "GCF_022605725.1_icAntGran1.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.agif_asm1490517v1]
+species = "Aphidius gifuensis"
+latin = "Aphidius gifuensis"
+group = "insects"
+accession = "GCF_014905175.1_ASM1490517v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.agos_asm2018417v2]
+species = "Cotton aphid"
+latin = "Aphis gossypii"
+group = "insects"
+accession = "GCF_020184175.1_ASM2018417v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.asub_gzasu2]
+species = "Armigeres subalbatus"
+latin = "Armigeres subalbatus"
+group = "insects"
+accession = "GCF_024139115.2_GZ_Asu_2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aros_iyathrosa11]
+species = "Coleseed sawfly"
+latin = "Athalia rosae"
+group = "insects"
+accession = "GCF_917208135.1_iyAthRosa1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bros_brsriv3]
+species = "Bacillus rossius redtenbacheri"
+latin = "Bacillus rossius redtenbacheri"
+group = "insects"
+accession = "GCF_032445375.1_Brsri_v3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bdor_asm2337382v1]
+species = "Oriental fruit fly"
+latin = "Bactrocera dorsalis"
+group = "insects"
+accession = "GCF_023373825.1_ASM2337382v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bneo_apgpcsirobneowtd]
+species = "Bactrocera neohumeralis"
+latin = "Bactrocera neohumeralis"
+group = "insects"
+accession = "GCF_024586455.1_APGP_CSIRO_Bneo_wtdbg2-racon-allhic-juicebox.fasta_v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.btab_pgibmitav3]
+species = "Bemisia tabaci"
+latin = "Bemisia tabaci"
+group = "insects"
+accession = "GCF_918797505.1_PGI_BMITA_v3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bany_ilbicanyn11]
+species = "Squinting bush brown"
+latin = "Bicyclus anynana"
+group = "insects"
+accession = "GCF_947172395.1_ilBicAnyn1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.baff_iybomaffi12]
+species = "Bombus affinis"
+latin = "Bombus affinis"
+group = "insects"
+accession = "GCF_024516045.1_iyBomAffi1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bhun_iybomhunt11]
+species = "Bombus huntii"
+latin = "Bombus huntii"
+group = "insects"
+accession = "GCF_024542735.1_iyBomHunt1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bpas_iybompasc11]
+species = "Bombus pascuorum"
+latin = "Bombus pascuorum"
+group = "insects"
+accession = "GCF_905332965.1_iyBomPasc1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bter_iybomterr12]
+species = "Buff-tailed bumblebee"
+latin = "Bombus terrestris"
+group = "insects"
+accession = "GCF_910591885.1_iyBomTerr1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bman_asm3026744v2]
+species = "Wild silkworm"
+latin = "Bombyx mandarina"
+group = "insects"
+accession = "GCF_030267445.1_ASM3026744v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bcop_bubcopv21]
+species = "Bradysia coprophila"
+latin = "Bradysia coprophila"
+group = "insects"
+accession = "GCF_014529535.2_BU_Bcop_v2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cand_iycalandrprincip]
+species = "Calliopsis andreniformis"
+latin = "Calliopsis andreniformis"
+group = "insects"
+accession = "GCF_051401765.1_iyCalAndr_principal"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cobs_cobs31]
+species = "Cardiocondyla obscurior"
+latin = "Cardiocondyla obscurior"
+group = "insects"
+accession = "GCF_019399895.1_Cobs3.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.chis_ulbchis110]
+species = "Cataglyphis hispanica"
+latin = "Cataglyphis hispanica"
+group = "insects"
+accession = "GCF_021464435.1_ULB_Chis1_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cqui_vpisucqui10pripa]
+species = "Southern house mosquito"
+latin = "Culex quinquefasciatus"
+group = "insects"
+accession = "GCF_015732765.1_VPISU_Cqui_1.0_pri_paternal"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cbre_agicsirocbrev1]
+species = "Culicoides brevitarsis"
+latin = "Culicoides brevitarsis"
+group = "insects"
+accession = "GCF_036172545.1_AGI_CSIRO_Cbre_v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.camp_ilcydampl11]
+species = "Cydia amplana"
+latin = "Cydia amplana"
+group = "insects"
+accession = "GCF_948474715.1_ilCydAmpl1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cpom_ilcydpomo1]
+species = "Codling moth"
+latin = "Cydia pomonella"
+group = "insects"
+accession = "GCF_033807575.1_ilCydPomo1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cspl_ilcydsple12]
+species = "Cydia splendana"
+latin = "Cydia splendana"
+group = "insects"
+accession = "GCF_910591565.1_ilCydSple1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dple_mexdaplex]
+species = "Monarch butterfly"
+latin = "Danaus plexippus"
+group = "insects"
+accession = "GCF_018135715.1_MEX_DaPlex"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dund_icdiaunde3]
+species = "Diabrotica undecimpunctata"
+latin = "Diabrotica undecimpunctata"
+group = "insects"
+accession = "GCF_040954645.1_icDiaUnde3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dvir_pgidiabviv3a]
+species = "Western corn rootworm"
+latin = "Diabrotica virgifera virgifera"
+group = "insects"
+accession = "GCF_917563875.1_PGI_DIABVI_V3a"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dlon_iydialong2]
+species = "Diachasmimorpha longicaudata"
+latin = "Diachasmimorpha longicaudata"
+group = "insects"
+accession = "GCF_034640455.1_iyDiaLong2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ebal_idepibalt11]
+species = "Marmalade hoverfly"
+latin = "Episyrphus balteatus"
+group = "insects"
+accession = "GCF_945859705.1_idEpiBalt1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ecor_ideupcoro11]
+species = "Eupeodes corollae"
+latin = "Eupeodes corollae"
+group = "insects"
+accession = "GCF_945859685.1_idEupCoro1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.esol_asm4086904v1]
+species = "Goldenrod gall fly"
+latin = "Eurosta solidaginis"
+group = "insects"
+accession = "GCF_040869045.1_ASM4086904v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.efor_asm4011564v1]
+species = "Euwallacea fornicatus"
+latin = "Euwallacea fornicatus"
+group = "insects"
+accession = "GCF_040115645.1_ASM4011564v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.esim_esf1311]
+species = "Euwallacea similis"
+latin = "Euwallacea similis"
+group = "insects"
+accession = "GCF_039881205.1_ESF131.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.gcor_icgnacorn11]
+species = "Gnatocerus cornutus"
+latin = "Gnatocerus cornutus"
+group = "insects"
+accession = "GCF_029298725.1_icGnaCorn1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hirr_asm5000362v1]
+species = "Horn fly"
+latin = "Haematobia irritans"
+group = "insects"
+accession = "GCF_050003625.1_ASM5000362v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hrub_iyhalrubi1princi]
+species = "Halictus rubicundus"
+latin = "Halictus rubicundus"
+group = "insects"
+accession = "GCF_050948215.1_iyHalRubi1_principal"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ityp_ujityp20]
+species = "Ips typographus"
+latin = "Ips typographus"
+group = "insects"
+accession = "GCF_016097725.1_UJ_Ityp_2.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lbal_iylasbale1]
+species = "Lasioglossum baleicum"
+latin = "Lasioglossum baleicum"
+group = "insects"
+accession = "GCF_051020765.1_iyLasBale1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lgly_legglyc11]
+species = "Leguminivora glycinivorella"
+latin = "Leguminivora glycinivorella"
+group = "insects"
+accession = "GCF_023078275.1_LegGlyc_1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lsac_izlepsacc31]
+species = "Lepisma saccharinum"
+latin = "Lepisma saccharinum"
+group = "insects"
+accession = "GCF_977018435.1_izLepSacc3.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.llon_asm2433408v1]
+species = "Lutzomyia longipalpis"
+latin = "Lutzomyia longipalpis"
+group = "insects"
+accession = "GCF_024334085.1_ASM2433408v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mgen_malgen11]
+species = "Malaya genurostris"
+latin = "Malaya genurostris"
+group = "insects"
+accession = "GCF_030247185.1_Malgen_1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mhyp_iaphhyp12]
+species = "Ringlet"
+latin = "Maniola hyperantus"
+group = "insects"
+accession = "GCF_902806685.2_iAphHyp1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mrot_iymegrotu1]
+species = "Alfalfa leafcutting bee"
+latin = "Megachile rotundata"
+group = "insects"
+accession = "GCF_050947335.1_iyMegRotu1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mgen_iymeggena1princi]
+species = "Megalopta genalis"
+latin = "Megalopta genalis"
+group = "insects"
+accession = "GCF_051020955.1_iyMegGena1_principal"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mcin_ilmelcinx11]
+species = "Glanville fritillary"
+latin = "Melitaea cinxia"
+group = "insects"
+accession = "GCF_905220565.1_ilMelCinx1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mdir_asm1992520v1]
+species = "Rose-grain aphid"
+latin = "Metopolophium dirhodum"
+group = "insects"
+accession = "GCF_019925205.1_ASM1992520v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mdem_iymicdemo21a]
+species = "Microplitis demolitor"
+latin = "Microplitis demolitor"
+group = "insects"
+accession = "GCF_026212275.2_iyMicDemo2.1a"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mmed_iymicmedi21]
+species = "Microplitis mediator"
+latin = "Microplitis mediator"
+group = "insects"
+accession = "GCF_029852145.1_iyMicMedi2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mpha_asm1337386v2]
+species = "Pharaoh ant"
+latin = "Monomorium pharaonis"
+group = "insects"
+accession = "GCF_013373865.1_ASM1337386v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nvit_nvitpsr11]
+species = "Jewel wasp"
+latin = "Nasonia vitripennis"
+group = "insects"
+accession = "GCF_009193385.2_Nvit_psr_1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nlec_iyneoleco11]
+species = "Redheaded pine sawfly"
+latin = "Neodiprion lecontei"
+group = "insects"
+accession = "GCF_021901455.1_iyNeoLeco1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.npin_iyneopine12]
+species = "White pine sawfly"
+latin = "Neodiprion pinetum"
+group = "insects"
+accession = "GCF_021155775.2_iyNeoPine1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nten_asm3618646v1]
+species = "Nesidiocoris tenuis"
+latin = "Nesidiocoris tenuis"
+group = "insects"
+accession = "GCF_036186465.1_ASM3618646v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.obir_obirv54]
+species = "Clonal raider ant"
+latin = "Ooceraea biroi"
+group = "insects"
+accession = "GCF_003672135.2_Obir_v5.4"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.obic_iosmbic21]
+species = "Osmia bicornis bicornis"
+latin = "Osmia bicornis bicornis"
+group = "insects"
+accession = "GCF_907164935.1_iOsmBic2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pmac_ilpapmach11]
+species = "Common yellow swallowtail"
+latin = "Papilio machaon"
+group = "insects"
+accession = "GCF_912999745.1_ilPapMach1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pgos_ilpecgoss11]
+species = "Pink bollworm"
+latin = "Pectinophora gossypiella"
+group = "insects"
+accession = "GCF_024362695.1_ilPecGoss1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pnap_ilpienapi12]
+species = "Pieris napi"
+latin = "Pieris napi"
+group = "insects"
+accession = "GCF_905475465.1_ilPieNapi1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pint_ilplointe32]
+species = "Indianmeal moth"
+latin = "Plodia interpunctella"
+group = "insects"
+accession = "GCF_027563975.2_ilPloInte3.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pari_iyptiariz1princi]
+species = "Ptiloglossa arizonensis"
+latin = "Ptiloglossa arizonensis"
+group = "insects"
+accession = "GCF_051014685.1_iyPtiAriz1_principal"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sinv_unilsinv30]
+species = "Red fire ant"
+latin = "Solenopsis invicta"
+group = "insects"
+accession = "GCF_016802725.1_UNIL_Sinv_3.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sfru_agiapgpcsirosfru]
+species = "Fall armyworm"
+latin = "Spodoptera frugiperda"
+group = "insects"
+accession = "GCF_023101765.2_AGI-APGP_CSIRO_Sfru_2.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.scal_idstocalc21]
+species = "Stable fly"
+latin = "Stomoxys calcitrans"
+group = "insects"
+accession = "GCF_963082655.1_idStoCalc2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tmol_ictenmoli11]
+species = "Yellow mealworm"
+latin = "Tenebrio molitor"
+group = "insects"
+accession = "GCF_963966145.1_icTenMoli1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tdom_izthedome1hap11]
+species = "Firebrat"
+latin = "Thermobia domestica"
+group = "insects"
+accession = "GCF_964235325.1_izTheDome1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tyan_asm3024719v1]
+species = "Topomyia yanbarensis"
+latin = "Topomyia yanbarensis"
+group = "insects"
+accession = "GCF_030247195.1_ASM3024719v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.trut_asm2978413v1]
+species = "Toxorhynchites rutilus septentrionalis"
+latin = "Toxorhynchites rutilus septentrionalis"
+group = "insects"
+accession = "GCF_029784135.1_ASM2978413v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.vcar_ilvancard22]
+species = "Vanessa cardui"
+latin = "Vanessa cardui"
+group = "insects"
+accession = "GCF_905220365.2_ilVanCard2.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.vcra_iyvescrab12]
+species = "European hornet"
+latin = "Vespa crabro"
+group = "insects"
+accession = "GCF_910589235.1_iyVesCrab1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.vman_asm5061345v1]
+species = "Asian giant hornet"
+latin = "Vespa mandarinia"
+group = "insects"
+accession = "GCF_050613455.1_ASM5061345v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.vvel_ivesvel21]
+species = "Vespa velutina"
+latin = "Vespa velutina"
+group = "insects"
+accession = "GCF_912470025.1_iVesVel2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.vvul_iyvesvulg11]
+species = "Vespula vulgaris"
+latin = "Vespula vulgaris"
+group = "insects"
+accession = "GCF_905475345.1_iyVesVulg1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.wsmi_asm2978416v1]
+species = "Pitcher-plant mosquito"
+latin = "Wyeomyia smithii"
+group = "insects"
+accession = "GCF_029784165.1_ASM2978416v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.xson_iyxylsono1princi]
+species = "Xylocopa sonorina"
+latin = "Xylocopa sonorina"
+group = "insects"
+accession = "GCF_050948175.1_iyXylSono1_principal"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ereg_reryreg1hap1]
+species = "Royal ground snake"
+latin = "Erythrolamprus reginae"
+group = "lizards and snakes"
+accession = "GCF_031021105.1_rEryReg1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lagi_rlacagi1pri]
+species = "Sand lizard"
+latin = "Lacerta agilis"
+group = "lizards and snakes"
+accession = "GCF_009819535.1_rLacAgi1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nhel_rnathel1hap11]
+species = "Natrix helvetica"
+latin = "Natrix helvetica"
+group = "lizards and snakes"
+accession = "GCF_964273705.1_rNatHel1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nscu_rnotscu12]
+species = "Mainland tiger snake"
+latin = "Notechis scutatus"
+group = "lizards and snakes"
+accession = "GCF_049901735.1_rNotScu1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pboc_rpodboc1hap11]
+species = "Podarcis bocagei"
+latin = "Podarcis bocagei"
+group = "lizards and snakes"
+accession = "GCF_964188305.1_rPodBoc1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.perh_rpoderh1hap12]
+species = "Podarcis erhardii"
+latin = "Podarcis erhardii"
+group = "lizards and snakes"
+accession = "GCF_964252035.2_rPodErh1.hap1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pfil_rpodfil1hap11]
+species = "Filfola wall lizard"
+latin = "Podarcis filfolensis"
+group = "lizards and snakes"
+accession = "GCF_964270895.1_rPodFil1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pgai_rpodgai1hap12]
+species = "Skyros wall lizard"
+latin = "Podarcis gaigeae"
+group = "lizards and snakes"
+accession = "GCF_964106915.1_rPodGai1.hap1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.plio_rpodlio1hap11]
+species = "Columbretes wall lizard"
+latin = "Podarcis liolepis"
+group = "lizards and snakes"
+accession = "GCF_965112155.1_rPodLio1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pmel_rpodmel1hap11]
+species = "Podarcis melisellensis"
+latin = "Podarcis melisellensis"
+group = "lizards and snakes"
+accession = "GCF_964234715.1_rPodMel1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pmur_rpodmur119hap11]
+species = "Common wall lizard"
+latin = "Podarcis muralis"
+group = "lizards and snakes"
+accession = "GCF_964188315.1_rPodMur119.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ppit_rpodpit1hap13]
+species = "Podarcis pityusensis"
+latin = "Podarcis pityusensis"
+group = "lizards and snakes"
+accession = "GCF_964106645.2_rPodPit1.hap1.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ptil_rpodtil1hap11]
+species = "Podarcis tiliguerta"
+latin = "Podarcis tiliguerta"
+group = "lizards and snakes"
+accession = "GCF_965153285.1_rPodTil1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pvau_rpodvau1hap11]
+species = "Podarcis vaucheri"
+latin = "Podarcis vaucheri"
+group = "lizards and snakes"
+accession = "GCF_965113315.1_rPodVau1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.stow_mpmstownv23]
+species = "Sphaerodactylus townsendi"
+latin = "Sphaerodactylus townsendi"
+group = "lizards and snakes"
+accession = "GCF_021028975.2_MPM_Stown_v2.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tele_rthaele1pri]
+species = "Western terrestrial garter snake"
+latin = "Thamnophis elegans"
+group = "lizards and snakes"
+accession = "GCF_009769535.1_rThaEle1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.vber_rvipber3hap11]
+species = "Adder"
+latin = "Vipera berus"
+group = "lizards and snakes"
+accession = "GCF_964194415.1_rVipBer3.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.vurs_rvipurs11]
+species = "Vipera ursinii"
+latin = "Vipera ursinii"
+group = "lizards and snakes"
+accession = "GCF_947247035.1_rVipUrs1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.arus_macorus11]
+species = "Golden spiny mouse"
+latin = "Acomys russatus"
+group = "mammals"
+accession = "GCF_903995435.1_mAcoRus1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.asyl_maposyl11]
+species = "European woodmouse"
+latin = "Apodemus sylvaticus"
+group = "mammals"
+accession = "GCF_947179515.1_mApoSyl1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aamp_marvamp12]
+species = "Eurasian water vole"
+latin = "Arvicola amphibius"
+group = "mammals"
+accession = "GCF_903992535.2_mArvAmp1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bbub_nddbsh1]
+species = "Water buffalo"
+latin = "Bubalus bubalis"
+group = "mammals"
+accession = "GCF_019923935.1_NDDB_SH_1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.clat_mcallat2hap1]
+species = "Golden-mantled ground squirrel"
+latin = "Callospermophilus lateralis"
+group = "mammals"
+accession = "GCF_048772815.1_mCalLat2.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cfer_bcgsaccfer10]
+species = "Wild Bactrian camel"
+latin = "Camelus ferus"
+group = "mammals"
+accession = "GCF_009834535.1_BCGSAC_Cfer_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cnil_meptnil11]
+species = "Northern bat"
+latin = "Cnephaeus nilssonii"
+group = "mammals"
+accession = "GCF_951640355.1_mEptNil1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cgri_crigripicrh10]
+species = "Chinese hamster"
+latin = "Cricetulus griseus"
+group = "mammals"
+accession = "GCF_003668045.3_CriGri-PICRH-1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.eeur_merieur21]
+species = "Western European hedgehog"
+latin = "Erinaceus europaeus"
+group = "mammals"
+accession = "GCF_950295315.1_mEriEur2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hgry_mhalgry1hap11]
+species = "Gray seal"
+latin = "Halichoerus grypus"
+group = "mammals"
+accession = "GCF_964656455.1_mHalGry1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lcan_mlyncan4priv2]
+species = "Canada lynx"
+latin = "Lynx canadensis"
+group = "mammals"
+accession = "GCF_007474595.2_mLynCan4.pri.v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mlag_bilbyv19chromfas]
+species = "Bilby"
+latin = "Macrotis lagotis"
+group = "mammals"
+accession = "GCF_037893015.1_bilby.v1.9.chrom.fasta"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mmar_mmarmar11]
+species = "European pine marten"
+latin = "Martes martes"
+group = "mammals"
+accession = "GCF_963455335.1_mMarMar1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mbot_mthobot2hap1]
+species = "Botta's pocket gopher"
+latin = "Megascapheus bottae"
+group = "mammals"
+accession = "GCF_031878675.1_mThoBot2.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mmin_mmicmin11]
+species = "European harvest mouse"
+latin = "Micromys minutus"
+group = "mammals"
+accession = "GCF_963924665.1_mMicMin1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mdom_mmondom1pri]
+species = "Gray short-tailed opossum"
+latin = "Monodelphis domestica"
+group = "mammals"
+accession = "GCF_027887165.2_mMonDom1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mree_mmunree11]
+species = "Reeves' muntjac"
+latin = "Muntiacus reevesi"
+group = "mammals"
+accession = "GCF_963930625.1_mMunRee1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mave_mmusave11]
+species = "Hazel dormouse"
+latin = "Muscardinus avellanarius"
+group = "mammals"
+accession = "GCF_963383645.1_mMusAve1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mniv_mmusniv2hap11]
+species = "Least weasel"
+latin = "Mustela nivalis"
+group = "mammals"
+accession = "GCF_964662115.1_mMusNiv2.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.otor_monctor11]
+species = "Southern grasshopper mouse"
+latin = "Onychomys torridus"
+group = "mammals"
+accession = "GCF_903995425.1_mOncTor1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.panu_panubis10]
+species = "Olive baboon"
+latin = "Papio anubis"
+group = "mammals"
+accession = "GCF_008728515.1_Panubis1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.plon_asm2315922v1]
+species = "Pacific pocket mouse"
+latin = "Perognathus longimembris pacificus"
+group = "mammals"
+accession = "GCF_023159225.1_ASM2315922v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pere_perereh2v1]
+species = "Cactus mouse"
+latin = "Peromyscus eremicus"
+group = "mammals"
+accession = "GCF_949786415.1_PerEre_H2_v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pleu_uciperleu21]
+species = "White-footed mouse"
+latin = "Peromyscus leucopus"
+group = "mammals"
+accession = "GCF_004664715.2_UCI_PerLeu_2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pdis_mphydis1priv3]
+species = "Pale spear-nosed bat"
+latin = "Phyllostomus discolor"
+group = "mammals"
+accession = "GCF_004126475.2_mPhyDis1.pri.v3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.paur_mpleaur11]
+species = "Brown big-eared bat"
+latin = "Plecotus auritus"
+group = "mammals"
+accession = "GCF_963455305.1_mPleAur1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.rrat_rrattuscsirov1]
+species = "Black rat"
+latin = "Rattus rattus"
+group = "mammals"
+accession = "GCF_011064425.1_Rrattus_CSIRO_v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.rhip_mrhihip2hap11]
+species = "Lesser horseshoe bat"
+latin = "Rhinolophus hipposideros"
+group = "mammals"
+accession = "GCF_964194185.1_mRhiHip2.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.rrox_asm756505v1]
+species = "Golden snub-nosed monkey"
+latin = "Rhinopithecus roxellana"
+group = "mammals"
+accession = "GCF_007565055.1_ASM756505v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.scra_asm4859323v1]
+species = "Fat-tailed dunnart"
+latin = "Sminthopsis crassicaudata"
+group = "mammals"
+accession = "GCF_048593235.1_ASM4859323v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sara_msorara2pri]
+species = "European shrew"
+latin = "Sorex araneus"
+group = "mammals"
+accession = "GCF_027595985.1_mSorAra2.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.scit_mspecit31]
+species = "European ground squirrel"
+latin = "Spermophilus citellus"
+group = "mammals"
+accession = "GCF_964194105.1_mSpeCit3.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.setr_msunetr1pricur]
+species = "White-toothed pygmy shrew"
+latin = "Suncus etruscus"
+group = "mammals"
+accession = "GCF_024139225.1_mSunEtr1.pri.cur"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.teur_mtaleur1hap11]
+species = "European mole"
+latin = "Talpa europaea"
+group = "mammals"
+accession = "GCF_964194135.1_mTalEur1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ttet_mtamtet1pri]
+species = "Southern tamandua"
+latin = "Tamandua tetradactyla"
+group = "mammals"
+accession = "GCF_023851605.1_mTamTet1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tvul_mtrivul1pri]
+species = "Common brushtail"
+latin = "Trichosurus vulpecula"
+group = "mammals"
+accession = "GCF_011100635.1_mTriVul1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aasp_kaascaspe102]
+species = "Ascidiella aspersa"
+latin = "Ascidiella aspersa"
+group = "other chordates"
+accession = "GCF_963924565.1_kaAscAspe10.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bsch_bshap1]
+species = "Botryllus schlosseri"
+latin = "Botryllus schlosseri"
+group = "other chordates"
+accession = "GCF_051294905.1_Bs_hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bflo_bbhap]
+species = "Branchiostoma floridae x Branchiostoma belcheri"
+latin = "Branchiostoma floridae x Branchiostoma belcheri"
+group = "other chordates"
+accession = "GCF_019207075.1_Bb-hap"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cint_asm1832782v2]
+species = "Vase tunicate"
+latin = "Ciona intestinalis"
+group = "other chordates"
+accession = "GCF_018327825.1_ASM1832782v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.crob_asm961781v2]
+species = "Ciona robusta"
+latin = "Ciona robusta"
+group = "other chordates"
+accession = "GCF_009617815.1_ASM961781v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.clep_kaclalepa11]
+species = "Light-bulb sea squirt"
+latin = "Clavelina lepadiformis"
+group = "other chordates"
+accession = "GCF_947623445.1_kaClaLepa1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ceum_kacoreumy41]
+species = "Corella eumyota"
+latin = "Corella eumyota"
+group = "other chordates"
+accession = "GCF_963082875.1_kaCorEumy4.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ebur_ebutestisv1]
+species = "Inshore hagfish"
+latin = "Eptatretus burgeri"
+group = "other chordates"
+accession = "GCF_056783735.1_Ebu_testis_v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ecal_ferpcal13]
+species = "Reedfish"
+latin = "Erpetoichthys calabaricus"
+group = "other chordates"
+accession = "GCF_900747795.2_fErpCal1.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lflu_kclamfluv11]
+species = "European river lamprey"
+latin = "Lampetra fluviatilis"
+group = "other chordates"
+accession = "GCF_964198595.1_kcLamFluv1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lpla_kclamplan12h2]
+species = "European brook lamprey"
+latin = "Lampetra planeri"
+group = "other chordates"
+accession = "GCF_965212315.1_kcLamPlan1.2.h2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lrei_asm1570882v1]
+species = "Far Eastern brook lamprey"
+latin = "Lethenteron reissneri"
+group = "other chordates"
+accession = "GCF_015708825.2_ASM1570882v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.odio_oki2018i6810]
+species = "Oikopleura dioica"
+latin = "Oikopleura dioica"
+group = "other chordates"
+accession = "GCF_907165135.1_OKI2018_I68_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pmar_ukypetmar22m1pri]
+species = "Sea lamprey"
+latin = "Petromyzon marinus"
+group = "other chordates"
+accession = "GCF_048934315.1_UKy_Petmar_22M1.pri1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pmam_kaphamamm4hap11]
+species = "Phallusia mammillata"
+latin = "Phallusia mammillata"
+group = "other chordates"
+accession = "GCF_965637545.1_kaPhaMamm4.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.psen_asm1683550v1]
+species = "Gray bichir"
+latin = "Polypterus senegalus"
+group = "other chordates"
+accession = "GCF_016835505.1_ASM1683550v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pann_pan10]
+species = "West African lungfish"
+latin = "Protopterus annectens"
+group = "other chordates"
+accession = "GCF_019279795.1_PAN1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aton_asm5347733v1]
+species = "Acartia tonsa"
+latin = "Acartia tonsa"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_053477335.1_ASM5347733v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aame_asm5285725v1]
+species = "Lone Star tick"
+latin = "Amblyomma americanum"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_052857255.1_ASM5285725v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.amac_asm5588380v1]
+species = "Gulf Coast tick"
+latin = "Amblyomma maculatum"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_055883805.1_ASM5588380v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.amix_asm5582458v1]
+species = "Amblyomma mixtum"
+latin = "Amblyomma mixtum"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_055824585.1_ASM5582458v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cbre_asm3271746v2]
+species = "Coenobita brevimanus"
+latin = "Coenobita brevimanus"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_032717465.1_ASM3271746v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dcar_csiroagidcarhicv]
+species = "Daphnia carinata"
+latin = "Daphnia carinata"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_022539665.2_CSIRO_AGI_Dcar_HiC_V3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dmag_asm2063170v11]
+species = "Daphnia magna"
+latin = "Daphnia magna"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_020631705.1_ASM2063170v1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dpul_asm2113471v1]
+species = "Common water flea"
+latin = "Daphnia pulex"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_021134715.1_ASM2113471v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dpul_scf013bv2]
+species = "Daphnia pulicaria"
+latin = "Daphnia pulicaria"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_021234035.1_SC_F0-13Bv2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dfar_asm2471394v1]
+species = "American house dust mite"
+latin = "Dermatophagoides farinae"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_024713945.1_ASM2471394v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lsal_uviclsal14]
+species = "Salmon louse"
+latin = "Lepeophtheirus salmonis"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_016086655.4_UVic_Lsal_1.4"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mgig_asm4854438v1]
+species = "Giant whipscorpion"
+latin = "Mastigoproctus giganteus"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_048544385.1_ASM4854438v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.oora_asm4674206v1]
+species = "Oratosquilla oratoria"
+latin = "Oratosquilla oratoria"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_046742065.1_ASM4674206v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.otur_asm3712646v1]
+species = "Ornithodoros turicata"
+latin = "Ornithodoros turicata"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_037126465.1_ASM3712646v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.porn_asm3632096v1]
+species = "Panulirus ornatus"
+latin = "Panulirus ornatus"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_036320965.1_ASM3632096v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ptri_asm1759143v1]
+species = "Swimming crab"
+latin = "Portunus trituberculatus"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_017591435.1_ASM1759143v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ttri_asm421037v1]
+species = "Chinese horseshoe crab"
+latin = "Tachypleus tridentatus"
+group = "other invertebrates (Arthropoda)"
+accession = "GCF_004210375.1_ASM421037v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.wsub_tzwatsuba11]
+species = "Watersipora subatra"
+latin = "Watersipora subatra"
+group = "other invertebrates (Bryozoa)"
+accession = "GCF_963576615.1_tzWatSuba1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.amil_amilv21]
+species = "Acropora millepora"
+latin = "Acropora millepora"
+group = "other invertebrates (Cnidaria)"
+accession = "GCF_013753865.1_Amil_v2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.amur_asm3666990v1]
+species = "Acropora muricata"
+latin = "Acropora muricata"
+group = "other invertebrates (Cnidaria)"
+accession = "GCF_036669905.1_ASM3666990v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.apal_jaacrpala13]
+species = "Acropora palmata"
+latin = "Acropora palmata"
+group = "other invertebrates (Cnidaria)"
+accession = "GCF_964030605.1_jaAcrPala1.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mfol_asm3666993v2]
+species = "Montipora foliosa"
+latin = "Montipora foliosa"
+group = "other invertebrates (Cnidaria)"
+accession = "GCF_036669935.1_ASM3666993v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nvec_janemvect11]
+species = "Starlet sea anemone"
+latin = "Nematostella vectensis"
+group = "other invertebrates (Cnidaria)"
+accession = "GCF_932526225.1_jaNemVect1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pver_asm3666991v2]
+species = "Pocillopora verrucosa"
+latin = "Pocillopora verrucosa"
+group = "other invertebrates (Cnidaria)"
+accession = "GCF_036669915.1_ASM3666991v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.plut_japorlute21]
+species = "Porites lutea"
+latin = "Porites lutea"
+group = "other invertebrates (Cnidaria)"
+accession = "GCF_958299795.1_jaPorLute2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.resc_asm5794536v1]
+species = "Rhopilema esculentum"
+latin = "Rhopilema esculentum"
+group = "other invertebrates (Cnidaria)"
+accession = "GCF_057945365.1_ASM5794536v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.spis_jastypist12]
+species = "Stylophora pistillata"
+latin = "Stylophora pistillata"
+group = "other invertebrates (Cnidaria)"
+accession = "GCF_964205215.1_jaStyPist1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bmic_mbaribmic10]
+species = "Bolinopsis microptera"
+latin = "Bolinopsis microptera"
+group = "other invertebrates (Ctenophora)"
+accession = "GCF_026151205.1_MBARI_Bmic_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.apla_cotsscs]
+species = "Crown-of-thorns starfish"
+latin = "Acanthaster planci"
+group = "other invertebrates (Echinodermata)"
+accession = "GCF_054643075.1_COTS_SCS"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.afil_afilfr2py]
+species = "Amphiura filiformis"
+latin = "Amphiura filiformis"
+group = "other invertebrates (Echinodermata)"
+accession = "GCF_039555335.1_Afil_fr2py"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aamu_asm3211899v1]
+species = "Northern Pacific seastar"
+latin = "Asterias amurensis"
+group = "other invertebrates (Echinodermata)"
+accession = "GCF_032118995.1_ASM3211899v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.arub_eastrub13]
+species = "European starfish"
+latin = "Asterias rubens"
+group = "other invertebrates (Echinodermata)"
+accession = "GCF_902459465.1_eAstRub1.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dset_eediaseto12]
+species = "Diadema setosum"
+latin = "Diadema setosum"
+group = "other invertebrates (Echinodermata)"
+accession = "GCF_964275005.2_eeDiaSeto1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lvar_lvar30]
+species = "Green sea urchin"
+latin = "Lytechinus variegatus"
+group = "other invertebrates (Echinodermata)"
+accession = "GCF_018143015.1_Lvar_3.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.gtal_keglatala11]
+species = "Glandiceps talaboti"
+latin = "Glandiceps talaboti"
+group = "other invertebrates (Hemichordata)"
+accession = "GCF_964340395.1_keGlaTala1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pfla_aspfla20210202]
+species = "Ptychodera flava"
+latin = "Ptychodera flava"
+group = "other invertebrates (Hemichordata)"
+accession = "GCF_041260155.1_AS_Pfla_20210202"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.skow_kesackowa61]
+species = "Saccoglossus kowalevskii"
+latin = "Saccoglossus kowalevskii"
+group = "other invertebrates (Hemichordata)"
+accession = "GCF_978046115.1_keSacKowa6.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.airr_ainy]
+species = "Bay scallop"
+latin = "Argopecten irradians"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_041381155.1_Ai_NY"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bare_asm4173473v1]
+species = "Babylonia areolata"
+latin = "Babylonia areolata"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_041734735.1_ASM4173473v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dlae_asm5140357v1]
+species = "Deroceras laeve"
+latin = "Deroceras laeve"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_051403575.1_ASM5140357v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dpol_umndpol10]
+species = "Dreissena polymorpha"
+latin = "Dreissena polymorpha"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_020536995.1_UMN_Dpol_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.esco_asm5391958v1]
+species = "Euprymna scolopes"
+latin = "Euprymna scolopes"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_053919585.1_ASM5391958v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mgig_xbmaggiga11]
+species = "Pacific oyster"
+latin = "Magallana gigas"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_963853765.1_xbMagGiga1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mare_asm2691426v1]
+species = "Mya arenaria"
+latin = "Mya arenaria"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_026914265.1_ASM2691426v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.medu_xbmytedul22]
+species = "Blue mussel"
+latin = "Mytilus edulis"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_963676685.1_xbMytEdul2.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mtro_pnrimtr111hap1]
+species = "Common blue mussel"
+latin = "Mytilus trossulus"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_036588685.1_PNRI_Mtr1.1.1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.oedu_xbostedul11]
+species = "European flat oyster"
+latin = "Ostrea edulis"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_947568905.1_xbOstEdul1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pmax_xpecmax11]
+species = "Pecten maximus"
+latin = "Pecten maximus"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_902652985.1_xPecMax1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pcan_asm307304v1]
+species = "Pomacea canaliculata"
+latin = "Pomacea canaliculata"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_003073045.1_ASM307304v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.scum_asm2855479v2]
+species = "Sinohyriopsis cumingii"
+latin = "Sinohyriopsis cumingii"
+group = "other invertebrates (Mollusca)"
+accession = "GCF_028554795.1_ASM2855479v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.name_necamar10]
+species = "New World hookworm"
+latin = "Necator americanus"
+group = "other invertebrates (Nematoda)"
+accession = "GCF_031761385.1_Nec_am_Ar_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.srat_srattied321]
+species = "Strongyloides ratti"
+latin = "Strongyloides ratti"
+group = "other invertebrates (Nematoda)"
+accession = "GCF_001040885.1_S_ratti_ED321"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.llon_tnlinlong12]
+species = "Lineus longissimus"
+latin = "Lineus longissimus"
+group = "other invertebrates (Nemertea)"
+accession = "GCF_910592395.1_tnLinLong1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tpol_tntubpoly12]
+species = "Tubulanus polymorphus"
+latin = "Tubulanus polymorphus"
+group = "other invertebrates (Nemertea)"
+accession = "GCF_964204645.1_tnTubPoly1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ccan_oocorcand11]
+species = "Corticium candelabrum"
+latin = "Corticium candelabrum"
+group = "other invertebrates (Porifera)"
+accession = "GCF_963422355.1_ooCorCand1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dava_oddysavar14]
+species = "Dysidea avara"
+latin = "Dysidea avara"
+group = "other invertebrates (Porifera)"
+accession = "GCF_963678975.1_odDysAvar1.4"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hpan_odhalpani11]
+species = "Halichondria panicea"
+latin = "Halichondria panicea"
+group = "other invertebrates (Porifera)"
+accession = "GCF_963675165.1_odHalPani1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.abra_fabrbra21]
+species = "Common bream"
+latin = "Abramis brama"
+group = "ray-finned fish"
+accession = "GCF_963993115.1_fAbrBra2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.apol_kaustapolychrsc]
+species = "Spiny chromis"
+latin = "Acanthochromis polyacanthus"
+group = "ray-finned fish"
+accession = "GCF_021347895.1_KAUST_Apoly_ChrSc"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.arut_facirut32materna]
+species = "Sterlet"
+latin = "Acipenser ruthenus"
+group = "ray-finned fish"
+accession = "GCF_902713425.1_fAciRut3.2_maternal_haplotype"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aalo_aalogeno11]
+species = "Allis shad"
+latin = "Alosa alosa"
+group = "ray-finned fish"
+accession = "GCF_017589495.1_AALO_Geno_1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.asap_falosap1pri]
+species = "American shad"
+latin = "Alosa sapidissima"
+group = "ray-finned fish"
+accession = "GCF_018492685.1_fAloSap1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.amar_fammmar11]
+species = "Lesser sand-eel"
+latin = "Ammodytes marinus"
+group = "ray-finned fish"
+accession = "GCF_949987685.1_fAmmMar1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ates_fanates13]
+species = "Climbing perch"
+latin = "Anabas testudineus"
+group = "ray-finned fish"
+accession = "GCF_900324465.3_fAnaTes1.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aang_fangang1pri]
+species = "European eel"
+latin = "Anguilla anguilla"
+group = "ray-finned fish"
+accession = "GCF_013347855.1_fAngAng1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.aros_asm1855537v3]
+species = "American eel"
+latin = "Anguilla rostrata"
+group = "ray-finned fish"
+accession = "GCF_018555375.3_ASM1855537v3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.afim_afimuvic2022]
+species = "Sablefish"
+latin = "Anoplopoma fimbria"
+group = "ray-finned fish"
+accession = "GCF_027596085.1_Afim_UVic_2022"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.acen_farccen1]
+species = "Flier cichlid"
+latin = "Archocentrus centrarchus"
+group = "ray-finned fish"
+accession = "GCF_007364275.1_fArcCen1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bbar_fbarbar11]
+species = "Stone loach"
+latin = "Barbatula barbatula"
+group = "ray-finned fish"
+accession = "GCF_947034865.1_fBarBar1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bspl_fbetspl54]
+species = "Siamese fighting fish"
+latin = "Betta splendens"
+group = "ray-finned fish"
+accession = "GCF_900634795.4_fBetSpl5.4"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.boce_fbleoce11]
+species = "Butterfly blenny"
+latin = "Blennius ocellaris"
+group = "ray-finned fish"
+accession = "GCF_963422515.1_fBleOce1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bant_fborant11]
+species = "Large-eye snaggletooth"
+latin = "Borostomias antarcticus"
+group = "ray-finned fish"
+accession = "GCF_949987555.1_fBorAnt1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bgau_bgaud02]
+species = "Brachyhypopomus gauderio"
+latin = "Brachyhypopomus gauderio"
+group = "ray-finned fish"
+accession = "GCF_052324685.1_BGAUD_0.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.bbra_bbrach04]
+species = "Brienomyrus brachyistius"
+latin = "Brienomyrus brachyistius"
+group = "ray-finned fish"
+accession = "GCF_023856365.1_BBRACH_0.4"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ccar_fcarcar21]
+species = "Crucian carp"
+latin = "Carassius carassius"
+group = "ray-finned fish"
+accession = "GCF_963082965.1_fCarCar2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cgib_cargib12haplc]
+species = "Silver crucian carp"
+latin = "Carassius gibelio"
+group = "ray-finned fish"
+accession = "GCF_023724105.1_carGib1.2-hapl.c"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cger_fcenger3hap1cur2]
+species = "Bight redfish"
+latin = "Centroberyx gerrardi"
+group = "ray-finned fish"
+accession = "GCF_048128805.1_fCenGer3.hap1.cur.20231027"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cstr_cstriata10]
+species = "Black sea bass"
+latin = "Centropristis striata"
+group = "ray-finned fish"
+accession = "GCF_030273125.1_C.striata_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.clab_fchelab11]
+species = "Thicklip grey mullet"
+latin = "Chelon labrosus"
+group = "ray-finned fish"
+accession = "GCF_963514085.1_fCheLab1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.csai_fcolsai11]
+species = "Pacific saury"
+latin = "Cololabis saira"
+group = "ray-finned fish"
+accession = "GCF_033807715.1_fColSai1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ccon_fconcon11]
+species = "European conger"
+latin = "Conger conger"
+group = "ray-finned fish"
+accession = "GCF_963514075.1_fConCon1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cclu_asm2061545v1]
+species = "Lake whitefish"
+latin = "Coregonus clupeaformis"
+group = "ray-finned fish"
+accession = "GCF_020615455.1_ASM2061545v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cgob_fcotgob31]
+species = "Cottoperca gobio"
+latin = "Cottoperca gobio"
+group = "ray-finned fish"
+accession = "GCF_900634415.1_fCotGob3.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.clum_fcyclum1pri]
+species = "Lumpfish"
+latin = "Cyclopterus lumpus"
+group = "ray-finned fish"
+accession = "GCF_009769545.1_fCycLum1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.daes_fdanaes41]
+species = "Danio aesculapii"
+latin = "Danio aesculapii"
+group = "ray-finned fish"
+accession = "GCF_903798145.1_fDanAes4.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dclu_fdenclu12]
+species = "Denticle herring"
+latin = "Denticeps clupeoides"
+group = "ray-finned fish"
+accession = "GCF_900700375.2_fDenClu1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.evip_fechvip81]
+species = "Lesser weever"
+latin = "Echiichthys vipera"
+group = "ray-finned fish"
+accession = "GCF_963691815.1_fEchVip8.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.eant_feleant21]
+species = "Electrona antarctica"
+latin = "Electrona antarctica"
+group = "ray-finned fish"
+accession = "GCF_951216825.1_fEleAnt2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.emac_jcemacrtcrv5]
+species = "Patagonian blennie"
+latin = "Eleginops maclovinus"
+group = "ray-finned fish"
+accession = "GCF_036324505.1_JC_Emac_rtc_rv5"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.eenc_istenencr10]
+species = "European anchovy"
+latin = "Engraulis encrasicolus"
+group = "ray-finned fish"
+accession = "GCF_034702125.1_IST_EnEncr_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.eaeq_roleaeqv11]
+species = "Snake pipefish"
+latin = "Entelurus aequoreus"
+group = "ray-finned fish"
+accession = "GCF_033978785.1_RoL_Eaeq_v1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.egur_feutgur11]
+species = "Grey gurnard"
+latin = "Eutrigla gurnardus"
+group = "ray-finned fish"
+accession = "GCF_963514095.1_fEutGur1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.gmor_gadmor30]
+species = "Atlantic cod"
+latin = "Gadus morhua"
+group = "ray-finned fish"
+accession = "GCF_902167405.1_gadMor3.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ggob_fgobgob11]
+species = "Gudgeon"
+latin = "Gobio gobio"
+group = "ray-finned fish"
+accession = "GCF_949357685.1_fGobGob1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.gnig_fgobnig11]
+species = "Black goby"
+latin = "Gobius niger"
+group = "ray-finned fish"
+accession = "GCF_951799975.1_fGobNig1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.gwil_fgouwil22]
+species = "Blunt-snouted clingfish"
+latin = "Gouania willdenowi"
+group = "ray-finned fish"
+accession = "GCF_900634775.2_fGouWil2.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.gmic_fgymmic11]
+species = "Minispotted lanternfish"
+latin = "Gymnoscopelus microlampas"
+group = "ray-finned fish"
+accession = "GCF_963454915.1_fGymMic1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hhip_fhiphip1pri]
+species = "Atlantic halibut"
+latin = "Hippoglossus hippoglossus"
+group = "ray-finned fish"
+accession = "GCF_009819705.1_fHipHip1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hste_hste12]
+species = "Pacific halibut"
+latin = "Hippoglossus stenolepis"
+group = "ray-finned fish"
+accession = "GCF_022539355.2_HSTE1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hmal_fhopmal1hap1]
+species = "Trahira"
+latin = "Hoplias malabaricus"
+group = "ray-finned fish"
+accession = "GCF_029633855.1_fHopMal1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ilum_rolilum10]
+species = "Sydney's pygmy pipehorse"
+latin = "Idiotropiscis lumnitzeri"
+group = "ray-finned fish"
+accession = "GCF_059441095.1_RoL_Ilum_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lroh_igbblroh10]
+species = "Rohu"
+latin = "Labeo rohita"
+group = "ray-finned fish"
+accession = "GCF_022985175.1_IGBB_LRoh.1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lber_flabber11]
+species = "Ballan wrasse"
+latin = "Labrus bergylta"
+group = "ray-finned fish"
+accession = "GCF_963930695.1_fLabBer1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lmix_flabmix11]
+species = "Cuckoo wrasse"
+latin = "Labrus mixtus"
+group = "ray-finned fish"
+accession = "GCF_963584025.1_fLabMix1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lcal_tlllatcalv3]
+species = "Barramundi perch"
+latin = "Lates calcarifer"
+group = "ray-finned fish"
+accession = "GCF_001640805.2_TLL_Latcal_v3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lleu_fleuleu2hap11]
+species = "Common dace"
+latin = "Leuciscus leuciscus"
+group = "ray-finned fish"
+accession = "GCF_965113295.1_fLeuLeu2.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.llim_flimlim11]
+species = "Common dab"
+latin = "Limanda limanda"
+group = "ray-finned fish"
+accession = "GCF_963576545.1_fLimLim1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.lpho_flippho22]
+species = "Shanny"
+latin = "Lipophrys pholis"
+group = "ray-finned fish"
+accession = "GCF_963383615.2_fLipPho2.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.marm_fmasarm13]
+species = "Zig-zag eel"
+latin = "Mastacembelus armatus"
+group = "ray-finned fish"
+accession = "GCF_900324485.3_fMasArm1.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mamb_asm1881202v1]
+species = "Wuchang bream"
+latin = "Megalobrama amblycephala"
+group = "ray-finned fish"
+accession = "GCF_018812025.1_ASM1881202v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mgel_fmelgel11]
+species = "Limp eelpout"
+latin = "Melanostigma gelatinosum"
+group = "ray-finned fish"
+accession = "GCF_949748355.1_fMelGel1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mboe_fmelboe1pri]
+species = "Boeseman's rainbowfish"
+latin = "Melanotaenia boesemani"
+group = "ray-finned fish"
+accession = "GCF_017639745.1_fMelBoe1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mvar_fmicvar11]
+species = "Thickback sole"
+latin = "Microchirus variegatus"
+group = "ray-finned fish"
+accession = "GCF_963457635.1_fMicVar1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nach_fnanach11]
+species = "Lantern fish"
+latin = "Nannobrachium achirus"
+group = "ray-finned fish"
+accession = "GCF_963921795.1_fNanAch1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nmul_fneomul12]
+species = "Neolamprologus multifasciatus"
+latin = "Neolamprologus multifasciatus"
+group = "ray-finned fish"
+accession = "GCF_963576455.1_fNeoMul1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.noph_rolnophv10]
+species = "Straightnose pipefish"
+latin = "Nerophis ophidion"
+group = "ray-finned fish"
+accession = "GCF_033978795.1_RoL_Noph_v1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ncel_fnotcel1pri]
+species = "New Zealand spotty"
+latin = "Notolabrus celidotus"
+group = "ray-finned fish"
+accession = "GCF_009762535.1_fNotCel1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.obon_fodobon6hap1]
+species = "Pejerrey"
+latin = "Odontesthes bonariensis"
+group = "ray-finned fish"
+accession = "GCF_027942865.1_fOdoBon6.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ocla_uvicocla10]
+species = "Westslope cutthroat trout"
+latin = "Oncorhynchus clarkii lewisi"
+group = "ray-finned fish"
+accession = "GCF_045791955.1_UVic_Ocla_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ogor_ogorevenv10]
+species = "Pink salmon"
+latin = "Oncorhynchus gorbuscha"
+group = "ray-finned fish"
+accession = "GCF_021184085.1_OgorEven_v1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.oket_oketv2]
+species = "Chum salmon"
+latin = "Oncorhynchus keta"
+group = "ray-finned fish"
+accession = "GCF_023373465.1_Oket_V2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.okis_okisv2]
+species = "Coho salmon"
+latin = "Oncorhynchus kisutch"
+group = "ray-finned fish"
+accession = "GCF_002021735.2_Okis_V2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.omas_uvicomas11]
+species = "Cherry salmon"
+latin = "Oncorhynchus masou masou"
+group = "ray-finned fish"
+accession = "GCF_036934945.1_UVic_Omas_1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.oner_oneruvic20]
+species = "Sockeye salmon"
+latin = "Oncorhynchus nerka"
+group = "ray-finned fish"
+accession = "GCF_034236695.1_Oner_Uvic_2.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.otsh_otshv20]
+species = "Chinook salmon"
+latin = "Oncorhynchus tshawytscha"
+group = "ray-finned fish"
+accession = "GCF_018296145.1_Otsh_v2.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.oaur_zzaureus]
+species = "Oreochromis aureus"
+latin = "Oreochromis aureus"
+group = "ray-finned fish"
+accession = "GCF_013358895.1_ZZ_aureus"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.onil_oniloticusumdnmb]
+species = "Nile tilapia"
+latin = "Oreochromis niloticus"
+group = "ray-finned fish"
+accession = "GCF_001858045.2_O_niloticus_UMD_NMBU"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pmaj_pmanu10]
+species = "Red seabream"
+latin = "Pagrus major"
+group = "ray-finned fish"
+accession = "GCF_040436345.1_Pma_NU_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ppag_fpagpag1hap11]
+species = "Common seabream"
+latin = "Pagrus pagrus"
+group = "ray-finned fish"
+accession = "GCF_965226575.1_fPagPag1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pran_fparran22]
+species = "Indian glassy fish"
+latin = "Parambassis ranga"
+group = "ray-finned fish"
+accession = "GCF_900634625.2_fParRan2.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pdab_pdgenome11]
+species = "Paramisgurnus dabryanus"
+latin = "Paramisgurnus dabryanus"
+group = "ray-finned fish"
+accession = "GCF_030506205.2_PD_genome_1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pfla_pfla10]
+species = "Yellow perch"
+latin = "Perca flavescens"
+group = "ray-finned fish"
+accession = "GCF_004354835.1_PFLA_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pflu_genopfluv10]
+species = "European perch"
+latin = "Perca fluviatilis"
+group = "ray-finned fish"
+accession = "GCF_010015445.1_GENO_Pfluv_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pmag_fpermag12pri]
+species = "Periophthalmus magnuspinnatus"
+latin = "Periophthalmus magnuspinnatus"
+group = "ray-finned fish"
+accession = "GCF_009829125.3_fPerMag1.2.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pgun_fphogun12]
+species = "Rock gunnel"
+latin = "Pholis gunnellus"
+group = "ray-finned fish"
+accession = "GCF_910591455.1_fPhoGun1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ppho_fphopho11]
+species = "Eurasian minnow"
+latin = "Phoxinus phoxinus"
+group = "ray-finned fish"
+accession = "GCF_949152265.1_fPhoPho1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ptae_uorptae12]
+species = "Common seadragon"
+latin = "Phyllopteryx taeniolatus"
+group = "ray-finned fish"
+accession = "GCF_024500385.1_UOR_Ptae_1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pfle_fplafle21]
+species = "European flounder"
+latin = "Platichthys flesus"
+group = "ray-finned fish"
+accession = "GCF_949316205.1_fPlaFle2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ppla_fplepla11]
+species = "European plaice"
+latin = "Pleuronectes platessa"
+group = "ray-finned fish"
+accession = "GCF_947347685.1_fPlePla1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pret_preticulatamalev]
+species = "Guppy"
+latin = "Poecilia reticulata"
+group = "ray-finned fish"
+accession = "GCF_904066995.2_P_reticulata-male-v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pspa_asm1765450v1]
+species = "Mississippi paddlefish"
+latin = "Polyodon spathula"
+group = "ray-finned fish"
+accession = "GCF_017654505.1_ASM1765450v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pbol_fprobol11]
+species = "Protomyctophum bolini"
+latin = "Protomyctophum bolini"
+group = "ray-finned fish"
+accession = "GCF_963924005.1_fProBol1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ppar_fpropar11]
+species = "Parallel lanternfish"
+latin = "Protomyctophum parallelum"
+group = "ray-finned fish"
+accession = "GCF_964188405.1_fProPar1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pswi_nwpuhadalv1]
+species = "Pseudoliparis swirei"
+latin = "Pseudoliparis swirei"
+group = "ray-finned fish"
+accession = "GCF_029220125.1_NWPU_hadal_v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ppar_asm2467924v1]
+species = "Stone moroko"
+latin = "Pseudorasbora parva"
+group = "ray-finned fish"
+accession = "GCF_024679245.1_ASM2467924v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ppun_fpunpun21]
+species = "Ninespine stickleback"
+latin = "Pungitius pungitius"
+group = "ray-finned fish"
+accession = "GCF_949316345.1_fPunPun2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ptet_asm1883169v1]
+species = "Sumatra barb"
+latin = "Puntigrus tetrazona"
+group = "ray-finned fish"
+accession = "GCF_018831695.1_ASM1883169v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.rrut_frutrut21]
+species = "Roach minnow"
+latin = "Rutilus rutilus"
+group = "ray-finned fish"
+accession = "GCF_951802725.1_fRutRut2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sfas_fsalafa11]
+species = "Jewelled blenny"
+latin = "Salarias fasciatus"
+group = "ray-finned fish"
+accession = "GCF_902148845.1_fSalaFa1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sbra_fsalbra1hap2]
+species = "Dorado"
+latin = "Salminus brasiliensis"
+group = "ray-finned fish"
+accession = "GCF_030463535.1_fSalBra1.hap2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.stru_fsaltru12]
+species = "River trout"
+latin = "Salmo trutta"
+group = "ray-finned fish"
+accession = "GCF_901001165.2_fSalTru1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.salp_slusalpinus1]
+species = "Arctic char"
+latin = "Salvelinus alpinus"
+group = "ray-finned fish"
+accession = "GCF_045679555.1_SLU_Salpinus.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sfon_asm2944872v1]
+species = "Brook trout"
+latin = "Salvelinus fontinalis"
+group = "ray-finned fish"
+accession = "GCF_029448725.1_ASM2944872v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.snam_sanama10]
+species = "Lake trout"
+latin = "Salvelinus namaycush"
+group = "ray-finned fish"
+accession = "GCF_016432855.1_SaNama_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sluc_slucfbn12]
+species = "Pikeperch"
+latin = "Sander lucioperca"
+group = "ray-finned fish"
+accession = "GCF_008315115.2_SLUC_FBN_1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.svit_sanvit1]
+species = "Walleye"
+latin = "Sander vitreus"
+group = "ray-finned fish"
+accession = "GCF_031162955.1_sanVit1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.spil_fsarpil11]
+species = "European sardine"
+latin = "Sardina pilchardus"
+group = "ray-finned fish"
+accession = "GCF_963854185.1_fSarPil1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sery_fscaery2hap12]
+species = "Rudd"
+latin = "Scardinius erythrophthalmus"
+group = "ray-finned fish"
+accession = "GCF_964197995.2_fScaEry2.hap1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sfor_fsclfor11]
+species = "Asian bonytongue"
+latin = "Scleropages formosus"
+group = "ray-finned fish"
+accession = "GCF_900964775.1_fSclFor1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sjap_fscojap1pri]
+species = "Chub mackerel"
+latin = "Scomber japonicus"
+group = "ray-finned fish"
+accession = "GCF_027409825.1_fScoJap1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ssco_fscosco11]
+species = "Atlantic mackerel"
+latin = "Scomber scombrus"
+group = "ray-finned fish"
+accession = "GCF_963691925.1_fScoSco1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sfas_fsebfas1pri]
+species = "Acadian redfish"
+latin = "Sebastes fasciatus"
+group = "ray-finned fish"
+accession = "GCF_043250625.1_fSebFas1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sari_fsilari31]
+species = "Aristotle's catfish"
+latin = "Silurus aristotelis"
+group = "ray-finned fish"
+accession = "GCF_946808225.1_fSilAri3.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ssen_ifapasosem1]
+species = "Senegalese sole"
+latin = "Solea senegalensis"
+group = "ray-finned fish"
+accession = "GCF_019176455.1_IFAPA_SoseM_1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ssol_fsolsol101]
+species = "Common sole"
+latin = "Solea solea"
+group = "ray-finned fish"
+accession = "GCF_958295425.1_fSolSol10.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sorb_fsphaor11]
+species = "Orbiculate cardinalfish"
+latin = "Sphaeramia orbicularis"
+group = "ray-finned fish"
+accession = "GCF_902148855.1_fSphaOr1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.sspr_fsprspr11]
+species = "European sprat"
+latin = "Sprattus sprattus"
+group = "ray-finned fish"
+accession = "GCF_963457725.1_fSprSpr1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.scep_fsqucep21]
+species = "European chub"
+latin = "Squalius cephalus"
+group = "ray-finned fish"
+accession = "GCF_949319135.1_fSquCep2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.smel_fsymmel21]
+species = "Corkwing wrasse"
+latin = "Symphodus melops"
+group = "ray-finned fish"
+accession = "GCF_947650265.1_fSymMel2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.styp_rolstyp10]
+species = "Broad-nosed pipefish"
+latin = "Syngnathus typhle"
+group = "ray-finned fish"
+accession = "GCF_033458585.1_RoL_Styp_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tful_hzaupfxx20]
+species = "Yellow catfish"
+latin = "Tachysurus fulvidraco"
+group = "ray-finned fish"
+accession = "GCF_022655615.1_HZAU_PFXX_2.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tfla_asm371156v2]
+species = "Sansaifugu"
+latin = "Takifugu flavidus"
+group = "ray-finned fish"
+accession = "GCF_003711565.1_ASM371156v2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tbon_ftelbon11]
+species = "Telmatherina bonti"
+latin = "Telmatherina bonti"
+group = "ray-finned fish"
+accession = "GCF_933228915.1_fTelBon1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tama_fthaama11]
+species = "Thalassophryne amazonica"
+latin = "Thalassophryne amazonica"
+group = "ray-finned fish"
+accession = "GCF_902500255.1_fThaAma1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tthy_fthuthy21]
+species = "Atlantic bluefin tuna"
+latin = "Thunnus thynnus"
+group = "ray-finned fish"
+accession = "GCF_963924715.1_fThuThy2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tjap_traja10]
+species = "Japanese jack mackerel"
+latin = "Trachurus japonicus"
+group = "ray-finned fish"
+accession = "GCF_045865225.1_Traja_1.0"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ttra_ftratra12]
+species = "Atlantic horse mackerel"
+latin = "Trachurus trachurus"
+group = "ray-finned fish"
+accession = "GCF_905171665.1_fTraTra1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.tdal_asm1584641v1]
+species = "Triplophysa dalaica"
+latin = "Triplophysa dalaica"
+group = "ray-finned fish"
+accession = "GCF_015846415.1_ASM1584641v1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.xhel_xiphophorushelle]
+species = "Green swordtail"
+latin = "Xiphophorus hellerii"
+group = "ray-finned fish"
+accession = "GCF_003331165.1_Xiphophorus_hellerii-4.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.xmac_xmaculatus50male]
+species = "Southern platyfish"
+latin = "Xiphophorus maculatus"
+group = "ray-finned fish"
+accession = "GCF_002775205.1_X_maculatus-5.0-male"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.xtex_rbshic50chrs]
+species = "Razorback sucker"
+latin = "Xyrauchen texanus"
+group = "ray-finned fish"
+accession = "GCF_025860055.1_RBS_HiC_50CHRs"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.zfab_fzeufab82]
+species = "John dory"
+latin = "Zeus faber"
+group = "ray-finned fish"
+accession = "GCF_960531495.2_fZeuFab8.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.arad_sambrad11pri]
+species = "Thorny skate"
+latin = "Amblyraja radiata"
+group = "sharks and rays"
+accession = "GCF_010909765.2_sAmbRad1.1.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.camb_scarambv2hapa]
+species = "Grey reef shark"
+latin = "Carcharhinus amblyrhynchos"
+group = "sharks and rays"
+accession = "GCF_965287045.1_sCarAmb.v2.hapA"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.ccar_scarcar2pri]
+species = "Great white shark"
+latin = "Carcharodon carcharias"
+group = "sharks and rays"
+accession = "GCF_017639515.1_sCarCar2.pri"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.cmax_scetmax3hap11]
+species = "Cetorhinus maximus"
+latin = "Cetorhinus maximus"
+group = "sharks and rays"
+accession = "GCF_964194155.1_sCetMax3.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.haka_shemaka13]
+species = "Red stingray"
+latin = "Hemitrygon akajei"
+group = "sharks and rays"
+accession = "GCF_048418815.1_sHemAka1.3"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hper_shepper1hap1]
+species = "Sharpnose sevengill shark"
+latin = "Heptranchias perlo"
+group = "sharks and rays"
+accession = "GCF_035084215.1_sHepPer1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hfra_shetfra1hap1]
+species = "Horn shark"
+latin = "Heterodontus francisci"
+group = "sharks and rays"
+accession = "GCF_036365525.1_sHetFra1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.hsab_shypsab1hap1]
+species = "Atlantic stingray"
+latin = "Hypanus sabinus"
+group = "sharks and rays"
+accession = "GCF_030144855.1_sHypSab1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.leri_lerihhj1]
+species = "Little skate"
+latin = "Leucoraja erinaceus"
+group = "sharks and rays"
+accession = "GCF_028641065.1_Leri_hhj_1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mbir_smobbir1hap1]
+species = "Giant manta"
+latin = "Mobula birostris"
+group = "sharks and rays"
+accession = "GCF_030028105.1_sMobBir1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.mast_smusast1hap11]
+species = "Starry smooth-hound"
+latin = "Mustelus asterias"
+group = "sharks and rays"
+accession = "GCF_964213995.1_sMusAst1.hap1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.nban_snarban1hap1]
+species = "Caribbean electric ray"
+latin = "Narcine bancroftii"
+group = "sharks and rays"
+accession = "GCF_036971445.1_sNarBan1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.pjap_sprijap1hap1]
+species = "Pristiophorus japonicus"
+latin = "Pristiophorus japonicus"
+group = "sharks and rays"
+accession = "GCF_044704955.1_sPriJap1.hap1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.rlon_srhilon11]
+species = "White-bellied softnose skate"
+latin = "Rhinoraja longicauda"
+group = "sharks and rays"
+accession = "GCF_053455715.1_sRhiLon1.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.scan_sscycan12]
+species = "Smaller spotted catshark"
+latin = "Scyliorhinus canicula"
+group = "sharks and rays"
+accession = "GCF_902713615.2_sScyCan1.2"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.stor_sscytor21]
+species = "Cloudy catshark"
+latin = "Scyliorhinus torazame"
+group = "sharks and rays"
+accession = "GCF_047496885.1_sScyTor2.1"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.dcor_rdercor1priv4]
+species = "Leatherback sea turtle"
+latin = "Dermochelys coriacea"
+group = "turtles and crocodilians"
+accession = "GCF_009764565.3_rDerCor1.pri.v4"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
+
+[genome.gfla_rgopfla2matasm]
+species = "Mexican gopher tortoise"
+latin = "Gopherus flavomarginatus"
+group = "turtles and crocodilians"
+accession = "GCF_025201925.1_rGopFla2.mat.asm"
+annotation = true
+min_seq = 1000000
+held = "auto"
+orthologs = true
+role = "train"
+verified = false
