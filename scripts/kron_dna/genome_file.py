@@ -71,6 +71,9 @@ def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "s
          min_busco: float = typer.Option(0.0, help="genomes whose annotation's BUSCO completeness (the manifest's "
                                                    "busco) is under this are sequence-only too; one without a "
                                                    "value counts as under it"),
+         hint: str = typer.Option("", help="a glob under each genome's track folder (e.g. "
+                                           "'gene-structure-miniprot-*'): where exactly one store matches, it is "
+                                           "written as the row's hint"),
          head: str = "genes", store: str = "gene-structure-refseq", split: str = "split-orthologs-v1/split.u8") -> None:
     table = {n: e for n, e in tomllib.loads(manifest.read_text())["genome"].items() if e.get("role") == "train"}
     entries = {n: e["group"] for n, e in table.items()}
@@ -91,11 +94,19 @@ def main(out: Path, total: float = typer.Option(...), manifest: Path = HERE / "s
     if set(factors) - set(ready.values()):
         raise typer.BadParameter(f"--weight names no group of the prepared genomes: {sorted(set(factors) - set(ready.values()))}")
     sh = shares(ready, total, factors)
-    rows = ["genome\tshare\tcontext\theld\thead\tstore\tsplit"]
+    rows = ["genome\tshare\tcontext\theld\thead\tstore\tsplit" + ("\thint" if hint else "")]
+    hinted = 0
     for n in sorted(ready, key=lambda n: (ready[n], n)):
         ctx = CLADE_CONTEXT.get(entries[n], OTHER)
-        rows.append(f"{n}\t{sh[n]:.6g}\t{ctx}\tnone\t-\t-\t-" if n in bare
-                    else f"{n}\t{sh[n]:.6g}\t{ctx}\t-\t{head}\t{store}\t{split}")
+        row = (f"{n}\t{sh[n]:.6g}\t{ctx}\tnone\t-\t-\t-" if n in bare
+               else f"{n}\t{sh[n]:.6g}\t{ctx}\t-\t{head}\t{store}\t{split}")
+        if hint:
+            found = [p_ for p_ in sorted(interim_dir("tracks", n).glob(hint)) if (p_ / "labels.json").exists()]
+            row += "\t" + (found[0].name if len(found) == 1 and n not in bare else "-")
+            hinted += len(found) == 1 and n not in bare
+        rows.append(row)
+    if hint:
+        typer.echo(f"with a hint store: {hinted} of {len(ready)} genomes")
     typer.echo(f"sequence only: {sum(n in bare for n in ready)} of {len(ready)} genomes")
     out.write_text(f"# {len(ready)} genomes, {total:g} of all training windows; scripts/kron_dna/genome_file.py\n"
                    + "\n".join(rows) + "\n")

@@ -40,3 +40,14 @@ def test_a_bad_table_is_refused(tmp_path, text):
     f.write_text(text)
     with pytest.raises(MG.GenomeSpecError):
         MG.read_genome_file(f, lambda n: Path("/T") / n)
+
+
+def test_the_hint_column_is_read_apart_and_leaves_the_rest_alone(tmp_path):
+    f = tmp_path / "g.tsv"
+    f.write_text("genome\tshare\thead\tstore\thint\naaa\t0.1\tgenes\tlab\tgene-structure-miniprot-x\nbbb\t0.1\t-\t-\t-\n"
+                 "ccc\t0.1\tgenes\tlab\t/abs/h\n")
+    genomes, species, splits = MG.read_genome_file(f, lambda n: Path("/T") / n)
+    assert len(genomes) == 3 and len(species) == 2 and splits == []
+    assert MG.read_genome_hints(f, lambda n: Path("/T") / n) == {"aaa": "/T/aaa/gene-structure-miniprot-x", "ccc": "/abs/h"}
+    f.write_text(TABLE)
+    assert MG.read_genome_hints(f, lambda n: Path("/T") / n) == {}

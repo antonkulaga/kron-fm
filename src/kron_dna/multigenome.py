@@ -98,7 +98,7 @@ def parse_genome_spec(text: str) -> GenomeSpec:
     return GenomeSpec(name=name, share=share, context=context, held_out=held)
 
 
-GENOME_FILE_COLUMNS = ("genome", "share", "context", "held", "head", "store", "split")
+GENOME_FILE_COLUMNS = ("genome", "share", "context", "held", "head", "store", "split", "hint")
 
 
 def read_genome_file(path: Path, tracks: Callable[[str], Path]) -> tuple[list[str], list[str], list[str]]:
@@ -109,7 +109,8 @@ def read_genome_file(path: Path, tracks: Callable[[str], Path]) -> tuple[list[st
     are skipped; an empty cell or ``-`` means "not given". Columns: ``genome`` (a prepared genome), ``share`` (of all
     training windows), ``context`` (id, default 0), ``held`` (held-out contigs joined by ``+``, or ``none``; default
     the genome's own column), ``head`` and ``store`` (the head that also trains on this genome and its store there,
-    several of each joined by ``,`` in the same order), ``split`` (the genome's per-base split). ``store`` and
+    several of each joined by ``,`` in the same order), ``split`` (the genome's per-base split), ``hint`` (read by
+    :func:`read_genome_hints`, ignored here). ``store`` and
     ``split`` are paths under ``tracks(genome)`` (the genome's track folder) unless absolute. A genome may be listed
     once."""
     lines = [l.rstrip("\n") for l in Path(path).read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")]
@@ -141,6 +142,24 @@ def read_genome_file(path: Path, tracks: Callable[[str], Path]) -> tuple[list[st
         if row.get("split"):
             splits.append(f"{g}={where(row['split'])}")
     return genomes, species, splits
+
+
+def read_genome_hints(path: Path, tracks: Callable[[str], Path]) -> dict[str, str]:
+    """``{genome: hint store}`` from the table's optional ``hint`` column (a carried-over annotation as a label
+    store of that genome, read by the genes head beside the sequence: ``kron_dna.hints``); a path under
+    ``tracks(genome)`` unless absolute. Genomes with an empty cell are left out."""
+    lines = [l.rstrip("\n") for l in Path(path).read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    head = [h.strip() for h in lines[0].split("\t")] if lines else []
+    if "hint" not in head:
+        return {}
+    gi, hi = head.index("genome"), head.index("hint")
+    out = {}
+    for line in lines[1:]:
+        cells = [c.strip() for c in line.split("\t")]
+        v = cells[hi] if len(cells) > hi else ""
+        if v and v != "-":
+            out[cells[gi]] = v if Path(v).is_absolute() else str(tracks(cells[gi]) / v)
+    return out
 
 
 def parse_genome_specs(texts: list[str], primary: str = "", other_share: float = 0.0) -> list[GenomeSpec]:
