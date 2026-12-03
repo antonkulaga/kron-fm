@@ -163,6 +163,17 @@ def read_genome_hints(path: Path, tracks: Callable[[str], Path]) -> dict[str, st
     return out
 
 
+def eval_turn(scored: list[int], n_always: int, per_eval: int, turn: int) -> set[int]:
+    """Which genomes' held-out windows are scored at evaluation number ``turn``: every index of ``scored`` below
+    ``n_always`` (the genomes given by flags), and ``per_eval`` of the others in rotation, so each of those is
+    scored once every ceil(len / per_eval) evaluations. ``per_eval`` 0: all of them."""
+    rest = [k for k in scored if k >= n_always]
+    if per_eval <= 0 or per_eval >= len(rest):
+        return set(scored)
+    start = (turn * per_eval) % len(rest)
+    return {k for k in scored if k < n_always} | {rest[(start + i) % len(rest)] for i in range(per_eval)}
+
+
 def parse_genome_specs(texts: list[str], primary: str = "", other_share: float = 0.0) -> list[GenomeSpec]:
     """Parse every --genome and check them together: distinct names, none the primary genome, and the further
     genomes' shares plus ``other_share`` (the --mito share) below 1 so the primary genome keeps some windows."""

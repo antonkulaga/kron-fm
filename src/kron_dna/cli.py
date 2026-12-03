@@ -1368,6 +1368,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                  "withheld, so the head still works without one"),
                  eval_hints: bool = typer.Option(False, help="with a hint: held-out scores are read with the hint "
                                                  "(default: without, comparable with runs that have none)"),
+                 eval_file_genomes: int = typer.Option(0, help="with --genome-file: how many of the table's genomes "
+                                                       "get their held-out windows scored at one evaluation, in "
+                                                       "turn (each is scored every len / N evaluations; its "
+                                                       "metrics column is empty otherwise). 0: all of them, every "
+                                                       "time, which with hundreds of genomes costs thousands of "
+                                                       "1 Mb forwards per evaluation. Genomes given by --genome "
+                                                       "are scored every time"),
                  genome_file: Path | None = typer.Option(None, help="a tab-separated table of further genomes, "
                                                          "added to --genome, --xhead-species and "
                                                          "--xhead-genome-split: columns genome, share, context, held, "
@@ -1435,6 +1442,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
 
     from kron_dna import genome as G
 
+    n_flag_genomes = len(genome)                      # those given by --genome: scored at every evaluation
     if genome_file is not None:                       # the table's rows, as if each had been given as flags
         from kron_dna import multigenome as MG
         try:
@@ -4145,7 +4153,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                                mito_table=mito_val, share=1.0), mask_gen=mask_gen)[0].item()
                                                for _ in range(8)])) / math.log(2)
                 genome_bits = []
+                turn_ = (MG.eval_turn(g_eval, n_flag_genomes, eval_file_genomes, step // max(eval_every, 1))
+                         if g_eval else set())
                 for k in g_eval:   # each further genome on its own held-out contigs, from streams of its own so the
+                    if k not in turn_:                                       # --eval-file-genomes: not its turn
+                        genome_bits.append(float("nan"))
+                        continue
                     g_rng = np.random.default_rng([seed, step, 1009, k])     # paired draws above stay bit-for-bit
                     g_mask = torch.Generator(device=dev).manual_seed(int(g_rng.integers(1 << 62)))
                     x_where["genome"] = genomes[k].name                      # its head scores go to their own rows
@@ -4340,14 +4353,19 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             tracks_note = extra
             if mito_bits is not None:
                 extra += f",{mito_bits:.4f}"
-            extra += "".join(f",{b_:.4f}" for b_ in genome_bits)
+            extra += "".join(f",{b_:.4f}" if b_ == b_ else "," for b_ in genome_bits)   # empty: not scored this time
             with metrics.open("a") as fh:
                 fh.write(f"{step},{opt.param_groups[0]['lr']:.3e},{loss.item():.4f},{bits:.4f},{h:.3f}{extra}\n")
             if guard_note:
                 say(guard_note)
             say(f"step {step} (window {win:,} x {bat}): train {loss.item():.4f}, held-out {bits:.3f} bits/base"
                        + (f", mito {mito_bits:.3f}" if mito_bits is not None else "")
-                       + "".join(f", {genomes[k].name} {b_:.3f}" for k, b_ in zip(g_eval, genome_bits))
+                       + "".join(f", {genomes[k].name} {b_:.3f}" for k, b_ in zip(g_eval, genome_bits)
+                                 if b_ == b_ and k < max(n_flag_genomes, 40))
+                       + (f", {sum(b_ == b_ for k, b_ in zip(g_eval, genome_bits) if k >= max(n_flag_genomes, 40))} "
+                          f"more genomes mean "
+                          f"{np.mean([b_ for k, b_ in zip(g_eval, genome_bits) if b_ == b_ and k >= max(n_flag_genomes, 40)]):.3f}"
+                          if any(b_ == b_ and k >= max(n_flag_genomes, 40) for k, b_ in zip(g_eval, genome_bits)) else "")
                        + (f", hints shown on {hint_tally['shown']} of {hint_tally['with']} rows that have one "
                           f"({hint_tally['rows']} rows so far)" if hint_stores else "")
                        + (f", jepa {np.mean(jepa_losses):.4f} (core std {np.mean(jepa_std):.3f})" if jepa_losses else "")

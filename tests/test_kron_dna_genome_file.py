@@ -51,3 +51,14 @@ def test_the_hint_column_is_read_apart_and_leaves_the_rest_alone(tmp_path):
     assert MG.read_genome_hints(f, lambda n: Path("/T") / n) == {"aaa": "/T/aaa/gene-structure-miniprot-x", "ccc": "/abs/h"}
     f.write_text(TABLE)
     assert MG.read_genome_hints(f, lambda n: Path("/T") / n) == {}
+
+
+def test_held_out_scoring_takes_the_tables_genomes_in_turn():
+    scored = [0, 1, 3, 4, 5, 6, 7]                     # genome 2 has no held-out set; 0 and 1 came by --genome
+    assert MG.eval_turn(scored, 2, 0, 5) == set(scored)
+    assert MG.eval_turn(scored, 2, 9, 5) == set(scored)
+    turns = [MG.eval_turn(scored, 2, 2, t) for t in range(5)]
+    assert all({0, 1} <= t and len(t) == 4 for t in turns)
+    assert turns[0] == {0, 1, 3, 4} and turns[1] == {0, 1, 5, 6} and turns[2] == {0, 1, 7, 3}
+    seen = set().union(*turns[:3]) - {0, 1}
+    assert seen == {3, 4, 5, 6, 7}                    # every genome of the table within ceil(5 / 2) evaluations
