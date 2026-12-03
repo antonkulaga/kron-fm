@@ -1306,3 +1306,21 @@ Anton 644400773).
   is shown by that job. Opossum will fail the same way (older script copy): resubmit. Rat stops at binning:
   resubmit. Jobs still running for the other species; their stores' checks are in each store's folder
   (`control-check-*.json`, `gene-starts.json` once rerun with the new driver).
+
+### 3 Dec, 22:40: holding at 95 % of the weekly window (Anton's rule); state to resume from
+
+- **Species switch works**: first evaluation of the run on the new genomes (trainer 645913324): held-out bits per
+  base equal to the control on human, CHM13 and mouse; speed unchanged; `--eval-file-genomes 25` worked. Anton:
+  move every run but the control (645913784); the trainer is doing it on `genomes-final-831.tsv`.
+- **Villar liver stores finished (10)**: sei whale, white-beaked dolphin, common dolphin, Sowerby's beaked whale,
+  cat, dog, rabbit, rat, marmoset, Tasmanian devil. All own-control checks inside 0.3 (largest: dog H3K4me3
+  +0.22, dolphin H3K27ac multi -0.29, marmoset H3K4me3 multi -0.26). Marmoset H3K4me3 placed 89.3 % (lowest).
+  Gene-start check run so far on rat (15.7x / 6.2x), sei whale (11.1x / 5.0x), white-beaked dolphin (10.5x / 4.9x).
+  **Still running**: rhesus, vervet, pig (jobs 6715888, 6715889, 6715892) and opossum (6717759, resumed with the
+  .csi fix; deepTools reads .csi, shown on the devil). Waiter `bc1d3zasn` prints one line per species at the end.
+  **To do after the hold**: `cross_check.py genes` on every store that lacks `gene-starts.json`; one table of all
+  14 species for Anton (bold best, medals); settle channel sharing with human liver tracks with the trainer;
+  naked mole-rat needs its source FASTA path; then the Roller 2021 set (4 tissues, 10 species, 1.5 TB).
+- Not mine to act on: the secretary's forward on pushing to main (645935672) is for leads and needs Anton's word in
+  the seat's own session; my grant stays branch-only, the trainer merges.
+- Open with Anton: gene labels for long-lived species (both tables exist); the miniprot-hint pilot needs a card.
