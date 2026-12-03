@@ -1115,3 +1115,14 @@ Anton 644400773).
 - **Next:** a distant pair (kestrel `fnau_bfalnau1` or whale shark `rtyp_asm164234v2`; source human, or chicken
   `ggal_grcg7b` for the kestrel: check which annotation file each has). Then the hg38 position-matched comparison,
   then https://github.com/antonkulaga/kron-fm/issues/2.
+
+### 3 Dec: Liftoff chicken → kestrel scored; `--projected`
+
+- Job 6707433 failed at the label builder's motif gate (polished start codons 83 % ATG, bar 85 %; splice motifs
+  93–94 %). `prep_gene_structure_labels.py --projected` (faf5a09) gates on splice motifs only;
+  `score_projection.sh` passes it. Rescored in job 6709189.
+- Kestrel, 96 windows, F1: polished Genic 0.816, Subgenic 0.832, CDS exon 0.824, isoform 0.809; plain 0.814 /
+  0.829 / 0.790 / 0.778. Models (trainer, Zulip 645637943): tiers-110000 0.712, F-221000 0.624, A3-40000 0.608.
+  Posted as Zulip 645654333.
+- Human → whale shark (6707434) still in Liftoff after 4 h 15 min; waiter prints its scores. Post its row under
+  645637943 when it ends.
