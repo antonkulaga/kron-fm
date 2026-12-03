@@ -1136,3 +1136,9 @@ Anton 644400773).
   (-0.36..-0.58), K562 H3K4me3 passes (-0.15, -0.16). Not yet run inside a full `chip_stores_v2.sh` build (the next
   realignment does that). Review weak points still open: read cap in accession order, ENCODE-only selections,
   pseudocount units, chrM in sums, shell-script tests, a second genome.
+- `lift_check.py` (CHM13 store against hg38 store through `hs1ToHg38.over.chain.gz`, kept in scratch
+  `reads-t2t/chain`), job 6710012, results in scratch `reads-t2t/lift-check`. K562 CTCF, same experiment on hg38:
+  v1 0.662 → v2 0.806 (unique), 0.600 → 0.720 (multi); floors 0.37 (A549 CTCF), 0.15 (K562 POLR2A/EP300).
+  GM12878 (0.330) and HepG2 (0.341) against a different experiment of the same cell line are not above A549 CTCF
+  (0.351, 0.406): open. Next: fetch ENCODE's hg38 fold-change bigWigs of ENCSR000DRZ and ENCSR000DUG (and the
+  H3K4me3 experiments) to compare like with like.

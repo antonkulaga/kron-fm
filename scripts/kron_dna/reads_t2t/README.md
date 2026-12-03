@@ -31,6 +31,14 @@ The genome is the environment variable `GENOME` (the prepared genome's name, def
   `chip_v2.sh` recorded, and stops above `CONTROL_MOST` (0.3) in absolute value. Run on the existing CHM13 stores (3 Dec):
   all 12 version 2 channels pass (-0.19 to +0.19); of the 12 version 1 channels 10 fail (-0.36 to -0.58) and the two
   K562 H3K4me3 ones pass (-0.15, -0.16). The bar is drawn from these 12 channels of one genome.
+- `lift_check.py STORE OTHER_STORE CHAIN.gz OUT.json --pair ID=OTHER_ID`: a store on one assembly against a store
+  on another at matching positions, through a UCSC chain file (CHM13 to hg38: `hs1ToHg38.over.chain.gz`). Cells that
+  do not lie whole in one gapless block are left out and counted (CHM13 to hg38: 89.6 % of cells map). Run 3 Dec on
+  the CTCF channels against ENCODE's own hg38 tracks: K562, the same experiment, 0.66 (version 1) and 0.81
+  (version 2), against 0.37 for CTCF of another cell line and 0.15 for other K562 factors. GM12878 and HepG2 had
+  only a different experiment of the same cell line on hg38: 0.33 and 0.34 (version 2), no higher than CTCF of
+  another cell line (0.35, 0.41), so the check does not show their cell-line signal; the same experiments on hg38
+  are needed to say more. Slow as written (2 h 25 min for 12 runs of 2 million cells).
 - `genome_names.py FASTA.fai --name GENOME`: stops when the aligned FASTA lacks a chromosome of the prepared genome
   (other names would give a store of zeros); `cell.sh` and the store scripts call it.
 
