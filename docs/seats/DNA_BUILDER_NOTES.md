@@ -1129,3 +1129,4 @@ Anton 644400773).
 - Human → whale shark (6707434) ended: 1,285 genes placed, 77,448 unplaced; carried introns GT+GC 78 %, AG 69 %;
   refused by the motif gate even with `--projected`, not scored (correct refusal). Posted under 645637943.
   A protein-based projection (TOGA, miniprot) would be the fair distant baseline; needs Anton's word (outside code).
+- Asked Anton for miniprot (MIT) as the distant-species baseline: human decisions, Zulip 645660778. Not installed until he answers.
