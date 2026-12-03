@@ -1358,6 +1358,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                   "contigs joined by '+' or 'none' (default: its contigs.parquet "
                                                   "'held_out' column). Its windows train masked bases only; "
                                                   "held-out bits/base are reported per genome (see multigenome.py)"),
+                 genome_file: Path | None = typer.Option(None, help="a tab-separated table of further genomes, "
+                                                         "added to --genome, --xhead-species and "
+                                                         "--xhead-genome-split: columns genome, share, context, held, "
+                                                         "head, store, split (multigenome.read_genome_file); for "
+                                                         "hundreds of genomes"),
                  soft_base_rate: float = typer.Option(0.0, help="training only: at this fraction of the positions "
                                                       "that show a base and are not masked-LM targets, feed 0.5 of "
                                                       "the base and 0.5 of one other base (drawn uniformly) through "
@@ -1420,6 +1425,14 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
 
     from kron_dna import genome as G
 
+    if genome_file is not None:                       # the table's rows, as if each had been given as flags
+        from kron_dna import multigenome as MG
+        try:
+            more_g, more_s, more_p = MG.read_genome_file(genome_file, lambda n_: interim_dir("tracks", n_))
+        except (OSError, MG.GenomeSpecError) as err:
+            raise typer.BadParameter(str(err)) from None
+        genome, xhead_species = list(genome) + more_g, list(xhead_species) + more_s
+        xhead_genome_split = list(xhead_genome_split) + more_p
     src = interim_dir("genome", name)
     bases = np.memmap(src / "bases.u8", dtype=np.uint8, mode="r")
     if labels:

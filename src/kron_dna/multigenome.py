@@ -98,6 +98,51 @@ def parse_genome_spec(text: str) -> GenomeSpec:
     return GenomeSpec(name=name, share=share, context=context, held_out=held)
 
 
+GENOME_FILE_COLUMNS = ("genome", "share", "context", "held", "head", "store", "split")
+
+
+def read_genome_file(path: Path, tracks: Callable[[str], Path]) -> tuple[list[str], list[str], list[str]]:
+    """A table of further genomes instead of one flag each: ``(--genome, --xhead-species, --xhead-genome-split)``
+    texts, to be appended to those options.
+
+    Tab-separated with a header naming at least ``genome`` and ``share``; lines starting with ``#`` and empty lines
+    are skipped; an empty cell or ``-`` means "not given". Columns: ``genome`` (a prepared genome), ``share`` (of all
+    training windows), ``context`` (id, default 0), ``held`` (held-out contigs joined by ``+``, or ``none``; default
+    the genome's own column), ``head`` and ``store`` (the head that also trains on this genome and its store there,
+    several of each joined by ``,`` in the same order), ``split`` (the genome's per-base split). ``store`` and
+    ``split`` are paths under ``tracks(genome)`` (the genome's track folder) unless absolute. A genome may be listed
+    once."""
+    lines = [l.rstrip("\n") for l in Path(path).read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    if not lines:
+        raise GenomeSpecError(f"--genome-file {path}: no rows")
+    head = [h.strip() for h in lines[0].split("\t")]
+    unknown = [h for h in head if h not in GENOME_FILE_COLUMNS]
+    if unknown or "genome" not in head or "share" not in head:
+        raise GenomeSpecError(f"--genome-file {path}: the header must name genome and share, and only columns of "
+                              f"{', '.join(GENOME_FILE_COLUMNS)} (got {head})")
+    genomes, species, splits, seen = [], [], [], set()
+    for k, line in enumerate(lines[1:], 2):
+        cells = [c.strip() for c in line.split("\t")]
+        if len(cells) > len(head):
+            raise GenomeSpecError(f"--genome-file {path}, row {k}: {len(cells)} cells under {len(head)} columns")
+        row = {h: ("" if c == "-" else c) for h, c in zip(head, cells + [""] * (len(head) - len(cells)))}
+        g = row["genome"]
+        if not g or g in seen:
+            raise GenomeSpecError(f"--genome-file {path}, row {k}: genome {g!r} is empty or listed twice")
+        seen.add(g)
+        spec = f"{g}:{row['share']}:{row.get('context') or 0}"
+        genomes.append(spec + (f":{row['held']}" if row.get("held") else ""))
+        heads = [h for h in row.get("head", "").split(",") if h]
+        stores = [s_ for s_ in row.get("store", "").split(",") if s_]
+        if len(heads) != len(stores):
+            raise GenomeSpecError(f"--genome-file {path}, row {k} ({g}): {len(heads)} heads but {len(stores)} stores")
+        where = lambda v: v if Path(v).is_absolute() else str(tracks(g) / v)      # noqa: E731
+        species += [f"{h}={g}:{where(s_)}" for h, s_ in zip(heads, stores)]
+        if row.get("split"):
+            splits.append(f"{g}={where(row['split'])}")
+    return genomes, species, splits
+
+
 def parse_genome_specs(texts: list[str], primary: str = "", other_share: float = 0.0) -> list[GenomeSpec]:
     """Parse every --genome and check them together: distinct names, none the primary genome, and the further
     genomes' shares plus ``other_share`` (the --mito share) below 1 so the primary genome keeps some windows."""
