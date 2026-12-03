@@ -1130,3 +1130,9 @@ Anton 644400773).
   refused by the motif gate even with `--projected`, not scored (correct refusal). Posted under 645637943.
   A protein-based projection (TOGA, miniprot) would be the fair distant baseline; needs Anton's word (outside code).
 - Asked Anton for miniprot (MIT) as the distant-species baseline: human decisions, Zulip 645660778. Not installed until he answers.
+- Own-control check scripted and wired (81d7af9, 9513e39): `cross_check.py control STORE CONTROL.bigWig OUT.json
+  [--channel ID] [--most 0.3]`; `chip_v2.sh` writes `cov/<chip>.control`, `chip_stores_v2.sh` stops above
+  `CONTROL_MOST`. Existing stores (jobs 6709612/13): v2 12 of 12 pass (-0.19..+0.19); v1 10 of 12 fail
+  (-0.36..-0.58), K562 H3K4me3 passes (-0.15, -0.16). Not yet run inside a full `chip_stores_v2.sh` build (the next
+  realignment does that). Review weak points still open: read cap in accession order, ENCODE-only selections,
+  pseudocount units, chrM in sums, shell-script tests, a second genome.
