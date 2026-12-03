@@ -2388,10 +2388,10 @@ busco = 0.990
 accession = "GCF_033118175.1_ASM3311817v1"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_083685.1+NC_083700.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.dnov_mdasnov11hap2]
 species = "Nine-banded armadillo"
@@ -10541,10 +10541,10 @@ busco = 0.987
 accession = "GCF_028564815.1_mEubGla1.1.hap2._XY"
 annotation = true
 min_seq = 1000000
-held = "auto"
+held = "NC_083717.1+NC_083735.1"
 orthologs = true
 role = "train"
-verified = false
+verified = true
 
 [genome.gmel_mglomel12]
 species = "Long-finned pilot whale"
