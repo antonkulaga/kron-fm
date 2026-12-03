@@ -1243,3 +1243,23 @@ Anton 644400773).
   trainer. Still building: `wide2-big` (10 giants; lungfish 96 min) and 5 retries at the end of `wide2-00`.
   Shares today (corrected): hg38 0.54, CHM13+HPRC+apes 0.13, mouse+NMR 0.20, 16 species 0.08, organelles 0.05.
 - Hint stores: all 18 training genomes with labels built; the 818 have none (5-10 min x 16 cores each if wanted).
+
+### 3 Dec, late afternoon: functional tracks for the new species (state)
+
+- **Plan posted to Anton (645799495), started as the default**: two matched multi-species histone ChIP sets.
+  Villar 2015 (Cell; E-MTAB-2633 / ERP006568): liver H3K27ac, H3K4me3, input; 20 mammals incl. naked mole-rat,
+  sei whale, Sowerby's beaked whale, white-beaked and common dolphin; 174 single-end runs, 226 GB, 4.5 bn reads.
+  Roller 2021 (Genome Biology; E-MTAB-7127 / ERP110319): H3K4me3, H3K27ac, H3K4me1 + inputs in liver, brain,
+  muscle, testis of 10 mammals; 522 runs, 1.5 TB, 50.5 bn reads. 14 of Villar's species are in the wide set
+  (not: ferret, guinea pig, tree shrew; cow and horse are benchmark species; NMR's source FASTA is not under
+  `input/genome/nmr_t2t_hap1`: ask the trainer where it is).
+- **`reads_t2t/species_chip.sh`** (X ENV GENOME FASTA_GZ RUNS.tsv TRACKS_DIR STORE BIOSAMPLE): index, fetch
+  from ENA, `chip.sh`, `chip_v2.sh`, store + source check + multi mask + own-control check. Scratch
+  `villar2015/` (SDRF, `runs-<genome>.tsv`, `run_species.sh GENOME`); work folders `reads-species/<genome>`.
+  Pilot jobs 6714275 (rat, 9 runs) and 6714276 (sei whale, 3 runs) → store
+  `tracks/<genome>/liver-chip-villar2015-v1-bin128` (channels H3K27ac, H3K27acmulti, H3K4me3, H3K4me3multi).
+  **Not yet run end to end**: read both logs; expect teething errors. Then the other 12 species, then decide the
+  channel sharing with human liver tracks with the trainer (`share.json` says "key").
+- Repeat-mask question: job 6714224 (`species-all/lower.sh`) prints the soft-masked share of 12 FASTAs;
+  waiter `b2psxph92`. Then answer the trainer (645771792 thread).
+- Giants still building in `wide2-big`; 13 manifest entries still `held = "auto"`.
