@@ -54,3 +54,37 @@ def test_pair_reads_channel_by_channel(tmp_path):
     assert res.exit_code == 0, res.output
     rows = json.loads((tmp_path / "o.json").read_text())["channels"]
     assert rows[0]["pearson"] == pytest.approx(1.0, abs=1e-3) and abs(rows[1]["pearson"]) < 0.1
+
+
+def test_control_finds_a_track_that_mirrors_its_control(tmp_path):
+    """A plain signal/control ratio over a flat signal is the control upside down; the command says so and stops."""
+    import polars as pl
+    pyBigWig = pytest.importorskip("pyBigWig")
+    rng = np.random.default_rng(0)
+    n, lead = 400, 50                                        # chrT's cells, and the cells of a chromosome before it
+    cov = np.repeat(rng.poisson(5.0, n).astype(np.float32), 128)
+    bw = pyBigWig.open(str(tmp_path / "c.bigWig"), "w")
+    bw.addHeader([("chrT", n * 128)])
+    bw.addEntries("chrT", 0, values=cov.tolist(), span=1, step=1)
+    bw.close()
+    ctl = cov.reshape(n, 128).mean(1)
+    mirror = np.log1p(6.0 / (ctl + 1))
+    clean = rng.random(n)
+    x = np.concatenate([np.zeros((lead, 2)), np.stack([mirror, clean], 1)])
+    st = write(tmp_path / "s", x, ["a-multi", "b-unique"], ["CTCF", "CTCF"])
+    pl.DataFrame(dict(chrom=["chrA", "chrT"], start=[0, 0], end=[lead * 128, n * 128 + 7],
+                      offset=[0, lead * 128])).write_parquet(tmp_path / "contigs.parquet")
+    assert cc.chrom_cells(pl.read_parquet(tmp_path / "contigs.parquet"), "chrT", 128) == (lead, n)
+    args = ["control", str(st), str(tmp_path / "c.bigWig"), str(tmp_path / "contigs.parquet"), str(tmp_path / "o.json"),
+            "--chrom", "chrT"]
+    run = CliRunner()
+    res = run.invoke(cc.app, args)
+    assert res.exit_code == 0, res.output                    # no bar given: the numbers are the result
+    got = {r["channel"]: r["control_pearson"] for r in json.loads((tmp_path / "o.json").read_text())["channels"]}
+    assert got["a-multi"] < -0.9 and abs(got["b-unique"]) < 0.2
+    res = run.invoke(cc.app, args + ["--most", "0.3"])
+    assert res.exit_code == 2 and "a-multi" in res.output and "FAILS" in res.output
+    res = run.invoke(cc.app, args + ["--most", "0.3", "--only", "unique"])
+    assert res.exit_code == 0, res.output
+    res = run.invoke(cc.app, args + ["--most", "0.3", "--skip", "multi"])
+    assert res.exit_code == 0 and "a-multi" not in res.output

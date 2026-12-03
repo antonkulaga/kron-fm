@@ -17,7 +17,17 @@ an unrelated one (H3K9me3) as ``--other``.
 ``pair``: channel by channel (same position in both stores), the Pearson between STORE and OTHER_STORE: two versions
 of one store, or two assays of one cell line (DNase against ATAC). No gate: the number is the result.
 
-Neither replaces looking at the tracks; they catch a track that follows something other than its own biology.
+``control``: each channel of a ChIP STORE against the coverage of its own control library (a bigWig of the control's
+reads) on one chromosome:
+
+    uv run --with pyBigWig python scripts/kron_dna/reads_t2t/cross_check.py control STORE CONTROL.bigWig CONTIGS.parquet OUT.json \
+        [--chrom chr1] [--only multi | --skip multi] [--most 0.3]
+
+A signal-over-control track that mirrors its control's noise correlates negatively with it (the 1 Dec artefact:
+-0.15 to -0.58 with a plain ratio, -0.19 to +0.19 with the smoothed background). With ``--most`` the command exits 2
+when a channel's absolute Pearson is above it; without, the number is the result.
+
+None of these replaces looking at the tracks; they catch a track that follows something other than its own biology.
 """
 from __future__ import annotations
 
@@ -102,6 +112,55 @@ def pair(store: Path, other: Path, out: Path, cells: int = 4_000_000) -> None:
         rows.append(dict(channel=a, other_channel=b, pearson=r))
         typer.echo(f"{a} | {b}: {r:.3f}")
     out.write_text(json.dumps(dict(store=store.name, other=other.name, cells=int(len(idx)), channels=rows), indent=1))
+
+
+def chrom_cells(contigs, chrom: str, bin_: int) -> tuple[int, int]:
+    """(first cell, number of whole cells) of a chromosome laid out as one piece from position 0."""
+    c = contigs.filter(contigs["chrom"] == chrom)
+    if len(c) != 1 or int(c["start"][0]) != 0:
+        raise typer.BadParameter(f"{chrom} is not one piece from position 0 in the layout: pick another chromosome")
+    if int(c["offset"][0]) % bin_:
+        raise typer.BadParameter(f"{chrom} does not start on the store's {bin_}-base grid")
+    return int(c["offset"][0]) // bin_, int(c["end"][0]) // bin_
+
+
+def coverage_cells(values: np.ndarray, bin_: int) -> np.ndarray:
+    """log1p of the mean coverage per cell; bases without a value count as 0."""
+    n = len(values) // bin_
+    return np.log1p(np.nan_to_num(values[:n * bin_].astype(np.float32)).reshape(n, bin_).mean(1))
+
+
+@app.command()
+def control(store: Path, coverage: Path, contigs: Path, out: Path, chrom: str = "chr1",
+            only: str = typer.Option("", help="only channels whose id contains this"),
+            skip: str = typer.Option("", help="leave out channels whose id contains this"),
+            most: float = typer.Option(None, help="exit 2 when a channel's absolute Pearson is above this")) -> None:
+    import polars as pl
+    import pyBigWig
+    j, m = open_store(store)
+    first, n = chrom_cells(pl.read_parquet(contigs), chrom, int(j["bin"]))
+    bw = pyBigWig.open(str(coverage))
+    if chrom not in bw.chroms():
+        raise typer.BadParameter(f"{coverage.name} has no {chrom}")
+    n = min(n, bw.chroms()[chrom] // int(j["bin"]))
+    ctl = coverage_cells(np.asarray(bw.values(chrom, 0, n * int(j["bin"]), numpy=True)), int(j["bin"]))
+    bw.close()
+    rows, bad = [], 0
+    for k, i in enumerate(j["ids"]):
+        if only not in i or (skip and skip in i):
+            continue
+        r = pearson(np.asarray(m[first:first + n, k], dtype=np.float32), ctl)
+        ok = most is None or (r == r and abs(r) <= most)
+        bad += not ok
+        rows.append(dict(channel=i, control_pearson=r, passes=bool(ok)))
+        typer.echo(f"{i}: {r:.3f} with its control on {chrom}" + ("" if ok else "  FAILS"))
+    if not rows:
+        raise typer.BadParameter("--only and --skip leave no channel")
+    out.write_text(json.dumps(dict(store=store.name, control=coverage.name, chrom=chrom, cells=n, most=most,
+                                   channels=rows), indent=1))
+    if bad:
+        typer.echo(f"{bad} of {len(rows)} channels follow their control", err=True)
+        raise typer.Exit(2)
 
 
 if __name__ == "__main__":
