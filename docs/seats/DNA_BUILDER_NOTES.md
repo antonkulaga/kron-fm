@@ -1169,3 +1169,34 @@ Anton 644400773).
 - **Species**: axolotl `amex_ukyamexf1` (GCF_040938575.1, 29.1 Gb, job 6711579, 192G) and painted turtle
   `cpic_asm1138683v2` (GCF_011386835.1, job 6711580) in `sources.toml` with `held = "auto"`: after the builds,
   replace `auto` by the chromosomes picked, set verified, tell the trainer. Green sea turtle was already there.
+
+### 3 Dec, late morning: wide species set, new benchmark, miniprot (state for the next session)
+
+- **miniprot baseline** (human proteins, longest per gene; posted 645718356): genic F1 beluga 0.879, kestrel 0.827,
+  whale shark 0.728; CDS exon 0.838 / 0.756 / 0.676. Beats Liftoff (0.818 / 0.816 / fails) and every model
+  (best 0.728 / 0.712 / 0.507). Stores `tracks/<g>/gene-structure-miniprot-hsa-to-{dleu,fnau,rtyp}`.
+- **Hint input** (b9532ee): `xhead_hints`, `x_hint`, zero-start 7-base map; not in the split forward. Option 2
+  (Anton 645712095) = train the genes head with a miniprot/Liftoff projection as hint. Still to design with the
+  trainer: the loader side (hint store per genome = a label store; hint dropout), projections for training genomes.
+  Runs carry `--n-in-extra 8` reserved stem channels: the other possible route.
+- **Wide set** (Anton 645715611, 645717957: all high-quality animal genomes, contig N50 >= 1 Mb, prioritise recent
+  ones and those with public RNA/ChIP/methylation data; 645718359, 645718739: long-lived clades train, benchmark =
+  short-lived mammal, bird, fish, reptile, amphibian, insect). `sources-wide.toml` (831 entries),
+  `docs/data/candidate-genomes-2026-12-03.tsv` (984 candidates). Scratch `species-all/`: `reports.jsonl`,
+  `tax.json`, `candidates.tsv`, `worker.sh`, slices. Wave 1 = jobs 6711667-79 (`wide-00..11`, `wide-big`);
+  waiter `brl1pzb5r` submits wave 2 (`wide2-*`, slice2 lists + wave-1 failures) when wave 1 ends. **Not yet
+  submitted: `slice2-back.txt` (30 whales, falcons, sharks) and `big2.txt` (10 genomes over 6 Gb, needs 185000M).**
+  Wave 1 also built 2 livebearers, the common lizard and the tungara frog under wide names: not in the manifest
+  any more, never put them in a table. `held = "auto"` everywhere: picks are in each genome's log
+  (`species-all/logs/<name>.log`, line "held out:"); write them back into the manifest when done.
+- **SRA counts** per species (RNA, ChIP, bisulfite, ATAC): background `bshqykm4u` → `species-all/sra.json`; then
+  add columns (and assembly date) to the candidate table and a per-genome weight to `genome_file.py`.
+- **For the trainer** (645716811): `--genome-file` (d85d19b), `genome_file.py` (shares: sqrt per clade, weights,
+  clade context ids 100-111), `diag/loader_check.py` (run on the full table when stores exist; they dry-run
+  genome-train on a 2080 Ti). Sampling proposal posted by them to Anton (645718648): awaiting his totals.
+- **New benchmark** (posted 645719165, awaiting Anton's word on the picks): sara_msorara2, cjap_wenbrp24,
+  pret_malev2, zviv_rzooviv2, epus_aengput4 (+ dvir_dvirrs2); jobs 6711770-74 via `genes-eval/bench_species.sh`
+  (prepare, 96 windows in `genes-eval/<name>-v1`, miniprot `hsa-to-<4 letters>`). Then: give the trainer the
+  score commands; Liftoff per species once the picks stand. I wrote "killifish in training since 24 Nov": the
+  trainer's posts say it entered with the 2 Dec additions; correct it in the next post.
+- Axolotl job 6711579 (185000M). Painted turtle done.
