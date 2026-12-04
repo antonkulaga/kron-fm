@@ -28,10 +28,16 @@ def test_placed_reads_the_aligners_last_line_and_a_log_without_one_fails():
     assert s == {"placed:H3K27ac": "fail", "placed:H3K4me3": "warn", "placed:input": "pass", "placed:cut": "fail"}
 
 
-def test_a_foreign_library_is_named_by_the_prescreen_though_the_pool_looks_fair():
-    rows = [dict(run="R1", mark="H3K27ac", placed="0.98"), dict(run="R2", mark="H3K27ac", placed="0.12"),
-            dict(run="R3", mark="input", placed="0.85")]
-    assert status(ts.check_runs(rows)) == {"run:R1": "pass", "run:R2": "fail", "run:R3": "warn"}
+def test_foreign_dna_fails_a_run_only_when_it_lands_on_the_genome():
+    rows = [dict(run="clean", mark="H3K27ac", placed="0.98", far="0.004"),
+            dict(run="mixed", mark="H3K4me3", placed="0.67", far="0.007"),     # foreign reads, none of them placed
+            dict(run="lands", mark="H3K4me3", placed="0.95", far="0.12"),      # foreign reads on conserved sequence
+            dict(run="blind", mark="H3K27ac", placed="0.33"),                  # mismatches not measured
+            dict(run="thin", mark="input", placed="0.85", far="0.01")]
+    got = ts.check_runs(rows)
+    assert status(got) == {"run:clean": "pass", "run:mixed": "warn", "run:lands": "fail", "run:blind": "fail",
+                           "run:thin": "warn"}
+    assert "do not place" in got[1]["note"] and "foreign reads land" in got[2]["note"]
 
 
 def test_source_scale_and_control_bars():
@@ -96,7 +102,7 @@ def make_store(tmp_path, control=-0.1, gene=12.0, log_rate="98.00"):
         (d / f"{run}.fastq.gz").write_bytes(b"x" * 10)
         (work / "fastq" / f"t_{m}.select.tsv").write_text(f"experiment\tfile\turl\tpaired_end\nt_{m}\t{run}.fastq\tu\t\n")
         (work / "aligned" / f"t_{m}" / "all.bam.done").write_text(ts.reads_signature([d / f"{run}.fastq.gz"]) + "\n")
-    (work / "prescreen-t.tsv").write_text("R1\tH3K4me3\t0.97\nR2\tinput\t0.99\n")
+    (work / "prescreen-t.tsv").write_text("R1\tH3K4me3\t0.97\t0.003\nR2\tinput\t0.99\t0.002\n")
     sheet = tmp_path / "samples.tsv"
     sheet.write_text("sample\tkind\thealth\ttreatment\nliver1\ttissue\thealthy\tnone\n")
     return st, work, sheet
@@ -137,3 +143,19 @@ def test_an_alignment_of_another_run_list_fails(tmp_path):
     res = CliRunner().invoke(ts.app, ["screen", str(st), str(tmp_path / "v.json"), "--work", str(work), "--tag", "t",
                                       "--samples", str(sheet)])
     assert res.exit_code == 2 and "FAIL inputs:t_H3K4me3" in res.output
+
+
+def test_a_weak_replicate_is_named_and_an_input_is_not_judged_as_a_mark():
+    starts = np.zeros(1000, dtype=bool)
+    starts[:50] = True                                                   # 5 % of cells hold a gene start
+    rng = np.random.default_rng(0)
+    even = rng.integers(0, 1000, 5000)
+    at_starts = np.concatenate([rng.integers(0, 50, 2500), rng.integers(0, 1000, 2500)])
+    assert 0.8 < ts.start_enrichment_of_reads(even, starts) < 1.2
+    assert 9 < ts.start_enrichment_of_reads(at_starts, starts) < 12
+    assert ts.start_enrichment_of_reads(np.zeros(0, dtype=np.int64), starts) != ts.start_enrichment_of_reads(np.zeros(0, dtype=np.int64), starts)
+    rows = [dict(run="A", mark="H3K4me3", enrichment=12.0), dict(run="B", mark="H3K4me3", enrichment=4.0),
+            dict(run="C", mark="H3K27ac", enrichment=5.0), dict(run="D", mark="input", enrichment=1.1),
+            dict(run="E", mark="input", enrichment=3.0), dict(run="F", mark="H3K27ac", enrichment=float("nan"))]
+    assert status(ts.check_replicates(rows)) == {"replicate:A": "pass", "replicate:B": "warn", "replicate:C": "pass",
+                                                 "replicate:D": "pass", "replicate:E": "warn", "replicate:F": "fail"}

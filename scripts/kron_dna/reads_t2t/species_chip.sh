@@ -51,6 +51,9 @@ done
 # each run's first reads alone, before the pool is aligned: a foreign or contaminated library stops the build here
 [ -s "$X/prescreen-$tag.tsv" ] || bash "$HERE/prescreen.sh" "$X" "$ENV" "$G" "$tag" "$runs"
 uv run python scripts/kron_dna/reads_t2t/track_screen.py runs "$X/prescreen-$tag.tsv" "$X/prescreen-$tag.json" --least "${PRESCREEN_LEAST:-0.8}"
+# each single library's enrichment at the genome's gene starts, for the verdict's replicate check
+gl=${GENES:-$T/gene-structure-refseq}
+[ "$gl" = none ] || ! [ -s "$gl/labels.json" ] || uv run python scripts/kron_dna/reads_t2t/track_screen.py run-starts "$X" "$tag" "$gl" "$X/run-starts-$tag.tsv" --name "$G"
 sel=$X/select-$tag.tsv
 printf 'i\texperiment\tfile\tassay\tbiosample\ttarget\toutput_type\tchannel\n' > "$sel"
 i=0

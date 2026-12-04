@@ -17,7 +17,7 @@ check               what it reads                                             ba
 ==================  ========================================================  ==========================
 placed              the aligner's log per library pool (work folder)          under 0.80 / under 0.90
 inputs              all.bam.done: the alignment was made from the listed runs  another run list / -
-runs                the placed share of each run's reads (prescreen)          under 0.80 / under 0.90
+runs                each run alone: share placed, mismatches of the placed    foreign reads land / under 0.90
 source              source-check.json: the store against its bigWigs          Pearson under 0.99 / -
 scale               binned.json: the scale did not fall back                  fallback / -
 control             control-check-*.json: a channel against its own control   above 0.30 / above 0.20
@@ -36,8 +36,10 @@ line, a diseased donor or a treated sample fails unless that condition is declar
 that reads such a channel as healthy tissue learns the wrong thing (Anton, 3 Dec 2026). Without a sheet the check
 warns: nobody recorded what the samples are.
 
-Not built yet, and named so in the record: agreement between replicates before pooling (the pipeline pools reads
-before it aligns), and a mark's identity against the same mark in a related species.
+``replicate`` (after ``run-starts``): each single library's enrichment at gene starts, from the prescreen's sampled
+reads, against the best library of its mark; a library under half of it warns.
+
+Not built yet, and named so in the record: a mark's identity against the same mark in a related species.
 """
 from __future__ import annotations
 
@@ -120,14 +122,33 @@ def check_inputs(work: Path, pools: list[str]) -> list[dict]:
     return out
 
 
-def check_runs(rows: list[dict], fail: float = 0.80, warn: float = 0.90) -> list[dict]:
-    """The prescreen: the placed share of each run's first reads (rows: run, mark, placed). The pooled share hides
-    one foreign or contaminated library among good ones; this names it."""
+def check_runs(rows: list[dict], fail: float = 0.80, warn: float = 0.90, far_most: float = 0.05) -> list[dict]:
+    """The prescreen: each run's reads alone (rows: run, mark, placed[, far]). ``placed``: the share that places on
+    the genome; ``far``: of the reads placed uniquely, the share with 3 or more mismatches.
+
+    A run of which much does not place holds foreign DNA (another animal on the same sequencing lane). That alone
+    does not spoil a track: what does not place never reaches it. It spoils it when foreign reads do land, on
+    sequence conserved between the two species, and such reads carry mismatches. So a run under ``fail`` placed
+    fails only when ``far`` is above ``far_most`` or was not measured; with few mismatches it warns, and the run
+    stays (4 Dec 2026: marmoset ERR572280 places 67 %, its unplaced reads are 40 % mouse, and 0.7 % of its placed
+    reads at gene starts have 3 or more mismatches, as in a clean library; it was also the best-enriched replicate).
+    A run whose placed reads are ``far`` fails whatever its placed share."""
     out = []
     for r in rows:
         v = float(r["placed"])
-        out.append(check(f"run:{r['run']}", graded(v, fail_under=fail, warn_under=warn), v,
-                         f"fail under {fail:g}, warn under {warn:g}", f"mark {r.get('mark', '?')}"))
+        far = float(r["far"]) if r.get("far") not in (None, "") else None
+        note = f"mark {r.get('mark', '?')}"
+        if far is not None and far > far_most:
+            st, note = "fail", note + f"; {far:.1%} of its placed reads have 3 or more mismatches: foreign reads land"
+        elif v != v or v < fail:
+            if far is None:
+                st, note = "fail", note + "; mismatches of its placed reads not measured"
+            else:
+                st, note = "warn", note + f"; foreign reads do not place ({far:.1%} of placed reads have 3 or more mismatches)"
+        else:
+            st = "warn" if v < warn else "pass"
+        out.append(check(f"run:{r['run']}", st, v, f"fail under {fail:g} unless its placed reads are the genome's own "
+                                                    f"(3+ mismatches in at most {far_most:g}), warn under {warn:g}", note))
     return out
 
 
@@ -238,7 +259,7 @@ def store_checks(store: Path, work: Path | None, tag: str, samples: list[dict] |
         out += check_inputs(work, sorted(p.parent.name for p in (work / "aligned").glob(f"{tag}_*/bowtie2.log" if tag else "*/bowtie2.log")))
         pre = work / f"prescreen-{tag}.tsv"
         if pre.exists():
-            rows = [dict(zip(("run", "mark", "placed"), l.split("\t"))) for l in pre.read_text().splitlines() if l.strip()]
+            rows = [dict(zip(("run", "mark", "placed", "far"), l.split("\t"))) for l in pre.read_text().splitlines() if l.strip()]
             out += check_runs(rows)
         else:
             out.append(check("runs", "warn", None, "a prescreen of each run", "not run: one bad library can hide in a pool"))
@@ -261,7 +282,13 @@ def store_checks(store: Path, work: Path | None, tag: str, samples: list[dict] |
     x = np.expm1(np.asarray(m, dtype=np.float32))
     out += check_signal_to_noise({i: top_share(x[:, k]) for k, i in enumerate(j["ids"])}, promoter)
     out += check_samples(samples, declared)
-    out.append(check("replicates", "warn", None, "replicates agree before pooling", "not built: reads are pooled before alignment"))
+    rep_file = (work / f"run-starts-{tag}.tsv") if work is not None else None
+    if rep_file is not None and rep_file.exists():
+        rows = [dict(run=a, mark=b, enrichment=float(e)) for a, b, _, _, e in
+                (l.split("\t") for l in rep_file.read_text().splitlines() if l.strip())]
+        out += check_replicates(rows)
+    else:
+        out.append(check("replicates", "warn", None, "each run's gene-start enrichment (run-starts)", "not run"))
     out.append(check("mark_identity", "warn", None, "the mark against a related species", "not built"))
     return out
 
@@ -291,13 +318,90 @@ def screen(store: Path, out: Path, work: Path = typer.Option(None, help="the gen
 @app.command()
 def runs(prescreen: Path, out: Path, least: float = 0.80, warn: float = 0.90) -> None:
     """The prescreen alone, before a store is built: exits 2 when a run's reads do not place on the genome."""
-    rows = [dict(zip(("run", "mark", "placed"), l.split("\t"))) for l in prescreen.read_text().splitlines() if l.strip()]
+    rows = [dict(zip(("run", "mark", "placed", "far"), l.split("\t"))) for l in prescreen.read_text().splitlines() if l.strip()]
     checks = check_runs(rows, least, warn)
     out.write_text(json.dumps(dict(verdict=verdict(checks), checks=checks), indent=1))
     for c in checks:
         typer.echo(f"{c['status'].upper():4s} {c['check']} {c['value']:.3f} {c['note']}")
     if verdict(checks) == "fail":
         raise typer.Exit(2)
+
+
+def start_enrichment_of_reads(read_cells: np.ndarray, starts: np.ndarray) -> float:
+    """The share of a library's reads that fall in cells holding a gene start, over the share of such cells among
+    all cells: 1 for reads spread evenly (an input control), several for a promoter or enhancer mark (NaN without
+    reads or without gene starts)."""
+    if len(read_cells) == 0 or not starts.any():
+        return float("nan")
+    return float(starts[read_cells].mean() / starts.mean())
+
+
+def check_replicates(rows: list[dict], weakest: float = 0.5) -> list[dict]:
+    """Do the libraries of one mark agree? Each run's gene-start enrichment (rows: run, mark, enrichment) against
+    the best run of its mark: a run under ``weakest`` of the best warns (a weak or failed replicate drags the
+    pooled track down); inputs are reported and not judged. This is replicate agreement without a second
+    alignment: it reads the prescreen's sampled reads."""
+    best: dict[str, float] = {}
+    for r in rows:
+        if r["mark"] != "input" and r["enrichment"] == r["enrichment"]:
+            best[r["mark"]] = max(best.get(r["mark"], 0.0), r["enrichment"])
+    out = []
+    for r in rows:
+        v = r["enrichment"]
+        if r["mark"] == "input":
+            out.append(check(f"replicate:{r['run']}", graded(v, warn_over=2.0), v, "an input stands near 1 (warn over 2)", "input"))
+            continue
+        ref = best.get(r["mark"], float("nan"))
+        st = "fail" if v != v else ("warn" if ref > 0 and v < weakest * ref else "pass")
+        out.append(check(f"replicate:{r['run']}", st, v, f"warn under {weakest:g} of its mark's best run ({ref:.1f})",
+                         f"mark {r['mark']}"))
+    return out
+
+
+@app.command(name="run-starts")
+def run_starts(work: Path, tag: str, labels: Path, out: Path, name: str = typer.Option(..., help="the prepared genome"),
+               bin_: int = typer.Option(128, "--bin"),
+               prescreen: Path = typer.Option(None, help="the prescreen table (default: WORK/prescreen-TAG.tsv)")) -> None:
+    """Each run's gene-start enrichment from the prescreen's sampled reads (X/prescreen/TAG-RUN.pos.gz): writes
+    OUT (run, mark, placed, reads, enrichment) and prints the replicate check."""
+    import gzip
+
+    import polars as pl
+
+    from kron_core.paths import interim_dir
+    from kron_dna import xheads as XH
+    contigs = pl.read_parquet(interim_dir("genome", name) / "contigs.parquet").sort("offset")
+    lab = XH.open_store(labels)
+    ids = list(lab.ids)
+    n = lab.dense.shape[0] // bin_ * bin_
+    starts = np.zeros(n // bin_, dtype=bool)
+    step = 1 << 26                                             # the labels in pieces: a genome's worth at once is tens of GB
+    for a in range(0, n, step):
+        b = min(n, a + step)
+        w = lab.window(a, b - a, b - a)[:, [ids.index("tss_plus"), ids.index("tss_minus")]]
+        starts[a // bin_:b // bin_] = (w.sum(1) > 0).reshape(-1, bin_).any(1)
+    by: dict[str, list] = {}
+    for r in contigs.iter_rows(named=True):
+        by.setdefault(r["chrom"], []).append((int(r["start"]), int(r["end"]), int(r["offset"])))
+    rows = []
+    for line in (prescreen or work / f"prescreen-{tag}.tsv").read_text().splitlines():
+        run, mark, placed = line.split("\t")[:3]
+        cells = []
+        with gzip.open(work / "prescreen" / f"{tag}-{run}.pos.gz", "rt") as f:
+            for l in f:
+                c, p = l.split("\t")[:2]
+                p = int(p) - 1
+                for s_, e_, off in by.get(c, ()):
+                    if s_ <= p < e_:
+                        cell = (off + p - s_) // bin_
+                        if cell < len(starts):
+                            cells.append(cell)
+                        break
+        e = start_enrichment_of_reads(np.asarray(cells, dtype=np.int64), starts)
+        rows.append(dict(run=run, mark=mark, placed=float(placed), reads=len(cells), enrichment=e))
+    out.write_text("".join(f"{r['run']}\t{r['mark']}\t{r['placed']:.4f}\t{r['reads']}\t{r['enrichment']:.3f}\n" for r in rows))
+    for c in check_replicates(rows):
+        typer.echo(f"{c['status'].upper():4s} {c['check']} {c['value']:.2f} {c['note']} ({c['bar']})")
 
 
 @app.command()
