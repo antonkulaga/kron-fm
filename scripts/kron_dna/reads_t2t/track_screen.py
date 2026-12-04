@@ -122,6 +122,21 @@ def check_inputs(work: Path, pools: list[str]) -> list[dict]:
     return out
 
 
+def own_reads_excuse(placed: list[dict], rows: list[dict], far_most: float = 0.05) -> list[dict]:
+    """A pool that fails on its placed share only warns when every run of its mark was measured and its placed
+    reads are the genome's own (``far`` at most ``far_most``): the pool's low share is then foreign DNA that does
+    not place, which :func:`check_runs` already reports run by run."""
+    out = []
+    for c in placed:
+        mark = c["check"].split(":", 1)[-1]
+        mine = [r for r in rows if r.get("mark") == mark]
+        if c["status"] == "fail" and c["value"] == c["value"] and mine and all(
+                r.get("far") not in (None, "") and float(r["far"]) <= far_most for r in mine):
+            c = dict(c, status="warn", note="foreign reads do not place: every run's placed reads are the genome's own")
+        out.append(c)
+    return out
+
+
 def check_runs(rows: list[dict], fail: float = 0.80, warn: float = 0.90, far_most: float = 0.05) -> list[dict]:
     """The prescreen: each run's reads alone (rows: run, mark, placed[, far]). ``placed``: the share that places on
     the genome; ``far``: of the reads placed uniquely, the share with 3 or more mismatches.
@@ -255,13 +270,15 @@ def store_checks(store: Path, work: Path | None, tag: str, samples: list[dict] |
     if work is not None:
         logs = {p.parent.name[len(tag) + 1:] if tag and p.parent.name.startswith(tag + "_") else p.parent.name:
                 p.read_text() for p in sorted((work / "aligned").glob(f"{tag}_*/bowtie2.log" if tag else "*/bowtie2.log"))}
-        out += check_placed(logs) if logs else [check("placed", "fail", None, "aligner logs", f"none under {work}/aligned")]
+        placed = check_placed(logs) if logs else [check("placed", "fail", None, "aligner logs", f"none under {work}/aligned")]
         out += check_inputs(work, sorted(p.parent.name for p in (work / "aligned").glob(f"{tag}_*/bowtie2.log" if tag else "*/bowtie2.log")))
         pre = work / f"prescreen-{tag}.tsv"
         if pre.exists():
             rows = [dict(zip(("run", "mark", "placed", "far"), l.split("\t"))) for l in pre.read_text().splitlines() if l.strip()]
-            out += check_runs(rows)
+            placed = own_reads_excuse(placed, rows)
+            out += placed + check_runs(rows)
         else:
+            out += placed
             out.append(check("runs", "warn", None, "a prescreen of each run", "not run: one bad library can hide in a pool"))
     else:
         out.append(check("placed", "warn", None, "the work folder", "not given: alignment was not looked at"))

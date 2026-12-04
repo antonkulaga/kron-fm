@@ -121,7 +121,8 @@ def test_screen_gives_one_verdict_and_stops_on_a_failure(tmp_path):
     bad, work2, sheet2 = make_store(tmp_path / "bad", control=-0.45, log_rate="57.00")
     res = run.invoke(ts.app, ["screen", str(bad), str(tmp_path / "b.json"), "--work", str(work2), "--tag", "t",
                               "--samples", str(sheet2)])
-    assert res.exit_code == 2 and "FAIL control:H3K4me3" in res.output and "FAIL placed:H3K4me3" in res.output
+    assert res.exit_code == 2 and "FAIL control:H3K4me3" in res.output
+    assert "WARN placed:H3K4me3" in res.output          # its runs' placed reads are the genome's own: a warning
     (st / "gene-starts.json").unlink()                                # a check that was never run is a failure
     assert run.invoke(ts.app, args).exit_code == 2
     out = run.invoke(ts.app, ["table", str(tmp_path / "v.json"), str(tmp_path / "b.json")]).output
@@ -159,3 +160,11 @@ def test_a_weak_replicate_is_named_and_an_input_is_not_judged_as_a_mark():
             dict(run="E", mark="input", enrichment=3.0), dict(run="F", mark="H3K27ac", enrichment=float("nan"))]
     assert status(ts.check_replicates(rows)) == {"replicate:A": "pass", "replicate:B": "warn", "replicate:C": "pass",
                                                  "replicate:D": "pass", "replicate:E": "warn", "replicate:F": "fail"}
+
+
+def test_a_pool_low_on_foreign_dna_only_warns_when_its_runs_are_the_genomes_own():
+    placed = ts.check_placed({"H3K27ac": LOG.format(rate="57.00"), "H3K4me3": LOG.format(rate="60.00")})
+    rows = [dict(run="a", mark="H3K27ac", placed="0.33", far="0.001"), dict(run="b", mark="H3K27ac", placed="0.95", far="0.002"),
+            dict(run="c", mark="H3K4me3", placed="0.60", far="0.20")]
+    assert status(ts.own_reads_excuse(placed, rows)) == {"placed:H3K27ac": "warn", "placed:H3K4me3": "fail"}
+    assert status(ts.own_reads_excuse(placed, [dict(run="a", mark="H3K27ac", placed="0.33")]))["placed:H3K27ac"] == "fail"
