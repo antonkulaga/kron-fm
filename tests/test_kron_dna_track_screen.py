@@ -90,6 +90,12 @@ def make_store(tmp_path, control=-0.1, gene=12.0, log_rate="98.00"):
     for m in ("H3K4me3", "input"):
         (work / "aligned" / f"t_{m}").mkdir(parents=True)
         (work / "aligned" / f"t_{m}" / "bowtie2.log").write_text(LOG.format(rate=log_rate))
+    for m, run in (("H3K4me3", "R1"), ("input", "R2")):          # the reads, their list, and chip.sh's record
+        d = work / "fastq" / f"t_{m}" / "files"
+        d.mkdir(parents=True)
+        (d / f"{run}.fastq.gz").write_bytes(b"x" * 10)
+        (work / "fastq" / f"t_{m}.select.tsv").write_text(f"experiment\tfile\turl\tpaired_end\nt_{m}\t{run}.fastq\tu\t\n")
+        (work / "aligned" / f"t_{m}" / "all.bam.done").write_text(ts.reads_signature([d / f"{run}.fastq.gz"]) + "\n")
     (work / "prescreen-t.tsv").write_text("R1\tH3K4me3\t0.97\nR2\tinput\t0.99\n")
     sheet = tmp_path / "samples.tsv"
     sheet.write_text("sample\tkind\thealth\ttreatment\nliver1\ttissue\thealthy\tnone\n")
@@ -114,3 +120,20 @@ def test_screen_gives_one_verdict_and_stops_on_a_failure(tmp_path):
     assert run.invoke(ts.app, args).exit_code == 2
     out = run.invoke(ts.app, ["table", str(tmp_path / "v.json"), str(tmp_path / "b.json")]).output
     assert "\tfail\t" in out and "control:H3K4me3 fail" in out
+
+
+def test_an_alignment_of_another_run_list_fails(tmp_path):
+    """A run dropped from the list after the alignment was made: the store still holds its reads, and says so."""
+    st, work, sheet = make_store(tmp_path / "s")
+    assert status(ts.check_inputs(work, ["t_H3K4me3", "t_input"])) == {"inputs:t_H3K4me3": "pass", "inputs:t_input": "pass"}
+    extra = work / "fastq" / "t_H3K4me3" / "files" / "R9.fastq.gz"
+    extra.write_bytes(b"y" * 5)
+    sel = work / "fastq" / "t_H3K4me3.select.tsv"
+    sel.write_text(sel.read_text() + "t_H3K4me3\tR9.fastq\tu\t\n")                 # the list grew: not what was aligned
+    got = ts.check_inputs(work, ["t_H3K4me3", "t_input"])
+    assert status(got)["inputs:t_H3K4me3"] == "fail" and "changed" in got[0]["note"]
+    (work / "aligned" / "t_input" / "all.bam.done").unlink()
+    assert status(ts.check_inputs(work, ["t_input"])) == {"inputs:t_input": "fail"}
+    res = CliRunner().invoke(ts.app, ["screen", str(st), str(tmp_path / "v.json"), "--work", str(work), "--tag", "t",
+                                      "--samples", str(sheet)])
+    assert res.exit_code == 2 and "FAIL inputs:t_H3K4me3" in res.output

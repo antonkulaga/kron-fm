@@ -21,10 +21,8 @@ for e in $chip $ctl; do
   # record beside it (written last), so a run that died partway, or reads added or replaced since, is aligned again
   # (review of 3 Dec: a BAM closed by sort and markdup after bowtie2 died looked whole to a retry).
   sig=$(for f in ${u//,/ }; do stat -c '%n %s' "$f"; done | md5sum | cut -d' ' -f1)
-  if [ -s "$out/all.bam" ] && ! [ -e "$out/all.bam.done" ] && [ -s "$out/all.bam.$ix" ] \
-     && tail -1 "$out/bowtie2.log" 2> /dev/null | grep -q "overall alignment rate"; then
-    echo "$sig" > "$out/all.bam.done"            # made before the record existed: bowtie2's last line says it ended
-  fi
+  # An alignment made before this record existed has none and is made again: taking it on trust was tried
+  # (4 Dec) and passed off alignments of a longer run list as those of a shortened one.
   if [ -s "$out/all.bam" ] && [ "$(cat "$out/all.bam.done" 2> /dev/null)" = "$sig" ]; then
     [ -s "$out/all.bam.$ix" ] || samtools index $iflag -@ 4 "$out/all.bam"
     continue

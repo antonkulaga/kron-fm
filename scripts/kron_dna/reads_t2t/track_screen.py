@@ -16,7 +16,8 @@ The checks (each a function below, each with a test):
 check               what it reads                                             bars (fail / warn)
 ==================  ========================================================  ==========================
 placed              the aligner's log per library pool (work folder)          under 0.80 / under 0.90
-runs                the placed share of each run's first reads (prescreen)    under 0.80 / under 0.90
+inputs              all.bam.done: the alignment was made from the listed runs  another run list / -
+runs                the placed share of each run's reads (prescreen)          under 0.80 / under 0.90
 source              source-check.json: the store against its bigWigs          Pearson under 0.99 / -
 scale               binned.json: the scale did not fall back                  fallback / -
 control             control-check-*.json: a channel against its own control   above 0.30 / above 0.20
@@ -85,6 +86,37 @@ def check_placed(logs: dict[str, str], fail: float = 0.80, warn: float = 0.90) -
         out.append(check(f"placed:{name}", graded(v, fail_under=fail, warn_under=warn), v,
                          f"fail under {fail:g}, warn under {warn:g}",
                          "the aligner's log has no final line" if v != v else ""))
+    return out
+
+
+def reads_signature(files: list[Path]) -> str:
+    """What chip.sh records beside an alignment: the md5 of its read files' ``name size`` lines, in list order."""
+    import hashlib
+    text = "".join(f"{f} {f.stat().st_size}\n" for f in files)
+    return hashlib.md5(text.encode()).hexdigest()
+
+
+def check_inputs(work: Path, pools: list[str]) -> list[dict]:
+    """Was each alignment made from the reads listed for it now? chip.sh writes ``all.bam.done`` last, holding the
+    signature of the read files; a pool whose list changed since (a run dropped or added) or that has no record
+    fails: its store was built from other reads than its run list says (4 Dec 2026: three stores 'rebuilt' without
+    their contaminated runs were the old alignments)."""
+    out = []
+    for e in pools:
+        sel = work / "fastq" / f"{e}.select.tsv"
+        done = work / "aligned" / e / "all.bam.done"
+        if not sel.exists() or not done.exists():
+            out.append(check(f"inputs:{e}", "fail", None, "the alignment's record of its reads",
+                             "no run list" if not sel.exists() else "no record: made before records, or not finished"))
+            continue
+        rows = [l.split("\t") for l in sel.read_text().splitlines()[1:] if l.strip()]
+        files = [work / "fastq" / e / "files" / f"{r[1]}.gz" for r in rows if len(r) < 4 or r[3] != "2"]
+        try:
+            ok = reads_signature(files) == done.read_text().strip()
+            note = "" if ok else "the run list changed since the alignment"
+        except OSError as err:
+            ok, note = False, f"a read file is missing ({err.filename})"
+        out.append(check(f"inputs:{e}", "pass" if ok else "fail", len(files), "the alignment was made from the listed runs", note))
     return out
 
 
@@ -203,6 +235,7 @@ def store_checks(store: Path, work: Path | None, tag: str, samples: list[dict] |
         logs = {p.parent.name[len(tag) + 1:] if tag and p.parent.name.startswith(tag + "_") else p.parent.name:
                 p.read_text() for p in sorted((work / "aligned").glob(f"{tag}_*/bowtie2.log" if tag else "*/bowtie2.log"))}
         out += check_placed(logs) if logs else [check("placed", "fail", None, "aligner logs", f"none under {work}/aligned")]
+        out += check_inputs(work, sorted(p.parent.name for p in (work / "aligned").glob(f"{tag}_*/bowtie2.log" if tag else "*/bowtie2.log")))
         pre = work / f"prescreen-{tag}.tsv"
         if pre.exists():
             rows = [dict(zip(("run", "mark", "placed"), l.split("\t"))) for l in pre.read_text().splitlines() if l.strip()]
