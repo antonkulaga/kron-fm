@@ -1423,3 +1423,22 @@ Anton 644400773).
   question waits for the final table.
 - After the five rebuilds: `replicates_one.sh` on each (rewrites run-starts and screen.json), final table, then
   the H3K4me3 bar question again.
+
+### 4 Dec, evening: final state of the 14 Villar liver stores (supersedes the noon entry)
+
+- Final table posted (646130664). All 14 `screen.json`: warn, 0 fail. Gene starts H3K4me3 / H3K27ac: beaked whale
+  16.9 / 5.7, rat 15.7 / 6.2, common dolphin 13.0 / 7.4, opossum 11.3 / 9.0, sei whale 11.1 / 5.0, white-beaked
+  dolphin 10.5 / 4.9, devil 7.2 / 6.2, marmoset 6.1 / 8.5, rabbit 6.0 / 6.4, cat 5.5 / 7.3, pig 5.3 / 7.0, vervet
+  5.2 / 5.3, dog 4.5 / 5.1, rhesus - / 5.7.
+- Run lists in use (`villar2015/runs-<g>.tsv`; originals in `.all.tsv`): marmoset H3K4me3 = ERR572280 only;
+  vervet without ERR572183 (H3K4me3) and ERR572220 (H3K27ac); rhesus = H3K27ac ERR572211, ERR572150, ERR572290 +
+  4 inputs, no H3K4me3; rabbit without input ERR572238; pig and the rest: all runs. Rule applied by me: a
+  replicate under half of its mark's best (per-library gene-start enrichment) is left out. Not yet an option of
+  the driver: add `REPLICATE_LEAST` to `species_chip.sh` if Anton keeps the rule.
+- Six libraries hold much foreign DNA and stay in (their placed reads are the species' own): marmoset 280, pig
+  292, vervet 265 and 230, rhesus 211 and 150.
+- `track_screen.py`: `own_reads_excuse` (a pool's low placed share warns when all its runs are the genome's own).
+- **Asked Anton**: H3K4me3 from all 13 (default) or only where 6x or more (9 species). H3K27ac from all 14.
+- Next: on his answer set the warn/fail bar; agree channel sharing with the trainer (share.json is "none" now);
+  mark-identity check (not built); naked mole-rat FASTA; Roller 2021 with the prescreen first; FANTOM and GTEx
+  sample kinds; hint pilot waits for a card.
