@@ -22,6 +22,18 @@ miniprot = "==0.18"
 
 [feature.genefind.dependencies]
 tiberius = "==2.0.9"
+# the bioconda recipe leaves out what Tiberius 2 imports: its authors' two libraries (PyPI only) and these
+rich = "*"
+pyyaml = "*"
+pydantic = "*"
+requests = "*"
+packaging = "*"
+pandas = "*"
+pip = "*"
+
+[feature.genefind.pypi-dependencies]
+bricks2marble = "==0.2.0"
+hidten = "==1.0.0"
 
 [feature.genefind.system-requirements]
 cuda = "12"
