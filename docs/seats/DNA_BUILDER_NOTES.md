@@ -1385,3 +1385,10 @@ Anton 644400773).
   (216, all tissue), the consortium's CHM13 ChIP set. Proposed to Anton: kinds in the records (done as side
   files), benchmarks per kind (trainer), tissue channels first for new species, a kind condition in the model
   only on his word.
+- **My mistake, 4 Dec**: the first 'rebuilds' of vervet, marmoset, pig (and rhesus H3K27ac) reused the old
+  alignments: the legacy-acceptance shortcut in `chip.sh` wrote `all.bam.done` for the shortened lists. Removed;
+  `track_screen.py` has `inputs` (run list against the done-record; 7 tests). For the ten untouched species the
+  records were written only after the aligned read count matched ENA's count for the listed runs (all 30 pools
+  match; `villar2015/ena-runs.tsv`). Real rebuilds: jobs 6723404 (rhesus, H3K27ac only; refused store set aside
+  as `...-bin128.refused-with-h3k4me3`), 6723405 (vervet), 6723406 (marmoset), 6723407 (pig). Told Anton.
+  After they end: read verdicts; rescreen all 14 (`screen_one.sh`) so every `screen.json` has the `inputs` check.
