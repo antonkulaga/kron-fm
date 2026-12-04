@@ -1470,3 +1470,14 @@ Anton 644400773).
   scratch `genefind/helixer` if he declines.** Needs `--batch-size 8` or so on an 11 GB card (32 runs out of
   memory, under 5 is refused). Its model overview lists as validation species beluga (our assembly), shrew,
   quail, guppy (older assemblies), and Bombyx mori as a training species.
+
+## 4 Dec, 22:30 CET: Tiberius on all nine species, posted
+
+- Table posted in `#kron-fm>genomic benchmarks` (646842938). Mean genic F1: miniprot 0.734, Tiberius 0.733, ours
+  (T64-C14) 0.586, A3 0.508, D 0.482, F 0.437. Mean CDS exon F1: Tiberius 0.875, miniprot 0.721.
+- Score files: `genes-eval/<genome>-v1/tiberius-{mammalia,vertebrates,insecta}.projected.json`.
+- Training overlap, from the configs at tag v2.0.9: beluga, common lizard, silkworm are held-out test species;
+  shrew is in the vertebrate training list (run on the mammal model, whose list is not given); peregrine falcon
+  (kestrel's congener) in vertebrate training; quail, guppy, whale shark, frog in no list.
+- Our models have no exact-exon score (per-bin tracks, no gene-model decoding): the open gap against gene finders.
+- Helixer: still nothing run; waits for Anton's row (desk issue 136). Image and models untouched in scratch.
