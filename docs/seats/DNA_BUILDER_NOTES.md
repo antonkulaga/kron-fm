@@ -1357,3 +1357,23 @@ Anton 644400773).
   and many ENCODE channels are too: each is its own channel; his call whether to mark or separate them.
 - Account at 99 % of the window when this was written: nothing else started. Species tracks stay out of training
   until the screen exists and passes. Rat rerun job 6718578 unchecked; rhesus bad replicate unidentified.
+
+### 4 Dec, morning: the screening command; contaminated libraries found
+
+- **`track_screen.py`** (f5576f9; `screen`, `runs`, `table`; 6 tests) and **`prescreen.sh`** (every 200th read of
+  each run aligned alone; the first-reads version missed everything). `species_chip.sh` runs the prescreen gate
+  before aligning and writes `screen.json` at the end (`SAMPLES=`, `DECLARE=`). Scratch `villar2015/`:
+  `samples-<genome>.tsv` (from the SDRF: adult, wild type, liver; no health field), `screen_one.sh GENOME`,
+  `unplaced.sh`, `foreign.sh`, `runs-<genome>.all.tsv` (the full lists of the four rebuilt species).
+- **Contamination** (Villar 2015): per-run placed shares in `reads-species/<g>/prescreen-<tag>.tsv`. Rhesus
+  H3K27ac ERR572211 0.51 and ERR572150 0.33 (merged-lane files; unplaced reads neither mouse nor human); vervet
+  H3K4me3 ERR572265 0.77, ERR572230 0.75; marmoset H3K4me3 ERR572280 0.67; pig H3K4me3 ERR572292 0.79. Unplaced
+  reads of ERR572280 and ERR572230: 40 % and 30 % place on mm10 at MAPQ >= 20 (mouse major satellite among them).
+  Rebuilds without runs under 0.8: jobs 6722958 (rhesus), 6723084 (vervet, 1 H3K4me3 run left), 6723085
+  (marmoset), 6723086 (pig). Ten stores have no failure (lowest run 0.84).
+- Posted to Anton (646051184) with two corrections: 'healthy by the sample sheet' was wrong (no health field);
+  the weak H3K4me3 is partly contamination, not only signal-to-noise.
+- **Next (Anton 645960956)**: fill sample kind (tissue, primary cell, cell line, cancer line, stem cell,
+  differentiated, organoid) for every human channel in training and report the counts; ENCODE has the biosample
+  type but not 'cancer': needs a list of cancer lines (Cellosaurus or ENCODE's biosample summaries). Then the two
+  checks not built: replicate agreement before pooling, mark identity against a related species.
