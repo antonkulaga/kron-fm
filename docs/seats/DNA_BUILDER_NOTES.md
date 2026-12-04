@@ -1392,3 +1392,19 @@ Anton 644400773).
   match; `villar2015/ena-runs.tsv`). Real rebuilds: jobs 6723404 (rhesus, H3K27ac only; refused store set aside
   as `...-bin128.refused-with-h3k4me3`), 6723405 (vervet), 6723406 (marmoset), 6723407 (pig). Told Anton.
   After they end: read verdicts; rescreen all 14 (`screen_one.sh`) so every `screen.json` has the `inputs` check.
+
+### 4 Dec, noon: final state of the 14 Villar liver stores
+
+- All 14 `screen.json` verdicts: warn, 0 fail, `inputs` pass (final screens jobs 6723727-40). Rebuilt for real:
+  rhesus (H3K27ac only, 2 runs: placed 88 %, own control +0.21, gene starts 4.0x), vervet (H3K4me3 from 1 run:
+  2.3x), marmoset (2 runs: 3.4x), pig (2 runs: 4.8x). Removing the contaminated runs lowered H3K4me3 (vervet 4.7
+  → 2.3, marmoset 4.7 → 3.4, pig 5.3 → 4.8): they carried much of the promoter signal (better experiments, or
+  mouse reads on conserved promoters; not resolved).
+- Gene starts, H3K4me3 / H3K27ac: beaked whale 16.9 / 5.7, rat 15.7 / 6.2, common dolphin 13.0 / 7.4, opossum
+  11.3 / 9.0, sei whale 11.1 / 5.0, white-beaked dolphin 10.5 / 4.9, devil 7.2 / 6.2, cat 5.5 / 7.3, pig 4.8 /
+  7.0, dog 4.5 / 5.1, rabbit 3.6 / 4.1, marmoset 3.4 / 8.5, vervet 2.3 / 5.1, rhesus - / 4.0.
+- **Asked Anton (646072614)**: H3K4me3 only where 7x or more (7 species; default) or also cat, pig, dog (10)?
+  H3K27ac from all 14. Then make his bar a failure for promoter marks in `track_screen.py`, split or mark the
+  stores accordingly, and agree channel sharing with the trainer before anything trains.
+- Open: replicate agreement and mark identity checks (not built); naked mole-rat FASTA; Roller 2021 (run its
+  prescreen before any alignment: same lab, same sequencing lanes); FANTOM and GTEx sample kinds.
