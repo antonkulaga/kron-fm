@@ -1408,3 +1408,18 @@ Anton 644400773).
   stores accordingly, and agree channel sharing with the trainer before anything trains.
 - Open: replicate agreement and mark identity checks (not built); naked mole-rat FASTA; Roller 2021 (run its
   prescreen before any alignment: same lab, same sequencing lanes); FANTOM and GTEx sample kinds.
+
+### 4 Dec, afternoon: replicate check reverses the removals
+
+- `track_screen.py run-starts` / `check_replicates` (f6bd1d5): per-library gene-start enrichment from the
+  prescreen's reads; `prescreen.sh` records positions and NM, and a 4th column `far` (share of uniquely placed
+  reads with 3+ mismatches); `check_runs` fails on placed share only when `far` > 0.05 or unmeasured.
+  Per-library tables: `reads-species/<g>/run-starts-all-<tag>.tsv` (every run) and `run-starts-<tag>.tsv`.
+- Findings: removed libraries were the best replicates (marmoset 280: 15.3 vs 4.7, 4.5; vervet 265/230: 8.3, 12.5
+  vs 4.4; rhesus H3K27ac 211/150: 10.8, 13.1 vs 9.4, 6.5); their placed reads at gene starts have 0.4-0.7 % with
+  3+ mismatches (`villar2015/mismatch.sh`): foreign reads do not place. Rabbit input ERR572238 reads 4.1 at gene
+  starts: removed (job 6724663). Full lists restored for vervet, marmoset, pig; rhesus = all 4 H3K27ac + inputs,
+  no H3K4me3: jobs 6724776 (rhesus), 6724777 (vervet), 6724778 (marmoset), 6724779 (pig). Told Anton; the bar
+  question waits for the final table.
+- After the five rebuilds: `replicates_one.sh` on each (rewrites run-starts and screen.json), final table, then
+  the H3K4me3 bar question again.
