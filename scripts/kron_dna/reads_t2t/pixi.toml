@@ -20,8 +20,15 @@ minimap2 = "==2.24"
 [feature.prot.dependencies]
 miniprot = "==0.18"
 
+[feature.genefind.dependencies]
+tiberius = "==2.0.9"
+
+[feature.genefind.system-requirements]
+cuda = "12"
+
 [environments]
 dna = ["dna"]
 rna = ["rna"]
 annot = ["annot"]
 prot = ["prot"]
+genefind = ["genefind"]
