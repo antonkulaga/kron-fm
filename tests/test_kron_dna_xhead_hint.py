@@ -122,3 +122,14 @@ def test_a_split_forward_reads_the_hint_as_the_whole_forward_does(cpu_mixer, mon
     assert torch.allclose(got, whole["genes"], rtol=1e-4, atol=1e-5)
     sum(p.x["genes"].sum() for p in pieces).backward()
     assert m.xhint["genes"].weight.grad is not None and m.xhint["genes"].weight.grad.abs().sum() > 0
+
+
+def test_hint_options_name_the_primary_and_further_genomes():
+    from kron_dna import hints as HN
+    assert HN.parse_options([]) == ("", {})
+    assert HN.parse_options(["genes=/a/b:c", "genes=mm10:/x/y", "genes=tgut:rel/store"]) == (
+        "genes", {None: "/a/b:c", "mm10": "/x/y", "tgut": "rel/store"})
+    assert HN.parse_options(["genes=mm10:/x"]) == ("genes", {"mm10": "/x"})        # no hint for the primary
+    for bad in (["genes"], ["genes=/a", "other=/b"], ["genes=/a", "genes=/b"], ["genes=m:/a", "genes=m:/b"]):
+        with pytest.raises(ValueError):
+            HN.parse_options(bad)

@@ -3,7 +3,7 @@ validation set: a species in no training genome, an older and a newer annotation
 
     uv run python scripts/kron_dna/splice_zeroshot.py windows OUT --name dmel_r6 [--n 96]      (the windows)
     uv run python scripts/kron_dna/genes_eval.py score OUT --name dmel_r6 --labels old=STORE --labels new=STORE \
-        LABEL=CHECKPOINT [--dtype bf16|fp16|fp32] [--shard i/n]
+        LABEL=CHECKPOINT [--dtype bf16|fp16|fp32] [--shard i/n] [--hint STORE]
     uv run python scripts/kron_dna/genes_eval.py merge OUT LABEL --shards n --labels old=STORE --labels new=STORE
     uv run python scripts/kron_dna/genes_eval.py rescore OUT LABEL --labels old=STORE ...   (from saved logits, no card)
 
@@ -372,10 +372,15 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
           dtype: str = typer.Option("bf16", help="bf16 | fp16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap: e.g. 131072 runs a 1 Mb context "
                                             "on an 11 GB card; 0: the whole window at once)"),
-          shard: str = typer.Option("", help="i/n: windows k % n == i only, written under OUT/shards/; then merge")
+          shard: str = typer.Option("", help="i/n: windows k % n == i only, written under OUT/shards/; then merge"),
+          hint: Path = typer.Option(None, help="a label store of this genome (a carried-over annotation: miniprot's, "
+                                               "Liftoff's) given to the head as its hint; the checkpoint must have "
+                                               "been trained with --xhead-hint. Without it such a checkpoint is "
+                                               "scored on the sequence alone")
           ) -> None:
     sh = EK.parse_shard(shard)
     win = pl.read_csv(windows_csv or out / "windows.csv")
+    hint_store = X.open_store(hint) if hint else None
     lab, ids = labels_of(labels, win) if sh[1] == 1 else (None, ids_of(labels))
     src = interim_dir("genome", name)
     bases = np.memmap(src / "bases.u8", dtype=np.uint8, mode="r")
@@ -390,6 +395,11 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             raise typer.BadParameter(f"{label}: no head {head!r} ({heads})")
         if chunk and not EK.capped_ok(model):
             raise typer.BadParameter(f"{label}: --chunk needs a v2/v2l core without learned chunking")
+        if hint_store is not None:
+            n_hint = dict((h[0], h[1]) for h in model.config.xhead_hints).get(head)
+            if n_hint != len(hint_store.ids) + 1:
+                raise typer.BadParameter(f"{label}: --hint has {len(hint_store.ids)} channels; the checkpoint's "
+                                         f"{head} head reads {'no hint' if n_hint is None else n_hint - 1}")
         model = model.to(dev).eval()
         sp_head = splice_head if splice_head in heads else ""
         model.x_active, model.x_span = {head, sp_head} - {""}, (flank, flank + WIN)
@@ -402,6 +412,9 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             seq = torch.from_numpy(XB.codes_of(contigs, bases, r["chrom"], r["start"] - flank, r["end"] + flank)).to(dev)
             seg = torch.zeros(1, context // unit, dtype=torch.long, device=dev)
             ctx = torch.zeros(1, dtype=torch.long, device=dev) if model.config.n_contexts > 0 else None
+            model.x_hint = None
+            if hint_store is not None:
+                model.x_hint = {head: hint_window(hint_store, int(r["bases_offset"]), flank, context, dev)}
             with torch.no_grad(), EK.autocast(dev, dtype):
                 if chunk:
                     EK.forward_capped(model, seq, ctx, (flank, flank + WIN), chunk)
@@ -411,7 +424,7 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             if sp_head:
                 sp[j] = model.last_x[sp_head][0][:, :4].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
         info = dict(label=label, checkpoint=str(where), step=int(state.get("step", -1)), genome=name, dtype=dtype,
-                    context=context, chunk=chunk,
+                    context=context, chunk=chunk, hint=str(hint) if hint else None,
                     n_windows=win.height, seconds=round(time.time() - t0, 1))
         del model
         if dev.type == "cuda":
@@ -426,6 +439,17 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             typer.echo(f"{label}: shard {EK.tag(sh)}, {len(rows)} windows in {info['seconds']:.0f} s")
             continue
         finish(out, info, pred, lab, ids, sp, seqs_of(name, win), isoforms_of(labels, win))
+
+
+def hint_window(store, offset: int, flank: int, context: int, device=None) -> torch.Tensor:
+    """``x_hint`` for one scored window: ``[1, channels + 1, context]`` with the store's rows over the window's own
+    bases (``offset`` in the genome's flat bases, ``flank`` into the context) and the flag channel set. The flanks
+    carry no hint: the head's hint map reaches 3 bases, and only the window's bases are scored."""
+    from kron_dna import hints as HN
+    n = len(store.ids)
+    row = np.zeros((context, n), dtype=np.float32)
+    row[flank:flank + WIN] = np.asarray(store.window(offset, WIN, WIN), dtype=np.float32)
+    return HN.make_hint([row], context, n, device=device)
 
 
 def ids_of(labels: list[str]) -> list[str]:

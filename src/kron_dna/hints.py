@@ -31,3 +31,23 @@ def make_hint(rows: list, length: int, channels: int, drop: float = 0.0, rng: np
         out[i, :channels] = torch.from_numpy(a.astype(np.float32).T)
         out[i, channels] = 1.0
     return out if device is None else out.to(device)
+
+
+def parse_options(items: list[str]) -> tuple[str, dict]:
+    """``--xhead-hint`` entries -> (the head, {genome or None for the primary: store}). An entry is ``NAME=STORE``
+    (the primary genome's hint) or ``NAME=GENOME:STORE`` (a further genome's, as ``--xhead-species`` names one); one
+    head only, and one store per genome."""
+    head, stores = "", {}
+    for item in items:
+        name, eq, value = item.partition("=")
+        if not eq or not name or not value:
+            raise ValueError(f"--xhead-hint {item!r}: give NAME=STORE or NAME=GENOME:STORE")
+        if head and name != head:
+            raise ValueError(f"--xhead-hint: one head only ({head!r} and {name!r})")
+        head = name
+        genome, colon, path = value.partition(":")
+        key, store = (genome, path) if colon and "/" not in genome else (None, value)
+        if key in stores:
+            raise ValueError(f"--xhead-hint: two stores for {key or 'the primary genome'}")
+        stores[key] = store
+    return head, stores

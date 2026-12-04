@@ -1361,9 +1361,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  xhead_hint: list[str] = typer.Option([], help="NAME=STORE: head NAME (of --xhead) also reads a "
                                                       "hint beside the sequence, a carried-over annotation of "
                                                       "the primary genome as a label store with the head's own "
-                                                      "channels (miniprot's or Liftoff's projection); further "
-                                                      "genomes name theirs in the --genome-file column 'hint'. "
-                                                      "One head only. See kron_dna.hints"),
+                                                      "channels (miniprot's or Liftoff's projection). "
+                                                      "NAME=GENOME:STORE (repeat): the hint of a --genome; "
+                                                      "genomes of a --genome-file name theirs in its column "
+                                                      "'hint'. One head only. See kron_dna.hints"),
                  hint_drop: float = typer.Option(0.5, help="with a hint: the share of training rows whose hint is "
                                                  "withheld, so the head still works without one"),
                  eval_hints: bool = typer.Option(False, help="with a hint: held-out scores are read with the hint "
@@ -1795,14 +1796,14 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     hint_tally = {"rows": 0, "with": 0, "shown": 0}   # training rows, those with a hint store, those not withheld
     hint_rng = np.random.default_rng([seed, 2031])    # its own stream: the windows drawn stay those of a run without
     if xhead_hint or file_hints:
-        if len(xhead_hint) > 1 or not 0.0 <= hint_drop <= 1.0:
-            raise typer.BadParameter("--xhead-hint: one head only, and --hint-drop in [0, 1]")
-        to_open = {}
-        if xhead_hint:
-            hint_head, _, path_h = xhead_hint[0].partition("=")
-            to_open[None] = path_h
-        else:
-            hint_head = "genes"
+        if not 0.0 <= hint_drop <= 1.0:
+            raise typer.BadParameter("--hint-drop must be in [0, 1]")
+        from kron_dna import hints as HN_
+        try:
+            hint_head, to_open = HN_.parse_options(xhead_hint)
+        except ValueError as err:
+            raise typer.BadParameter(str(err)) from None
+        hint_head = hint_head or "genes"
         if hint_head not in xstores:
             raise typer.BadParameter(f"--xhead-hint {hint_head}: not a head of --xhead with a store ({sorted(xstores)})")
         to_open.update(file_hints)
@@ -1810,7 +1811,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         g_len_h = {None: len(bases), **{g_.name: len(g_.bases) for g_ in genomes}}
         for g_h, path_h in to_open.items():
             if g_h not in g_len_h or not path_h:
-                raise typer.BadParameter(f"hint for {g_h!r}: give NAME=STORE; a further genome must be a --genome")
+                raise typer.BadParameter(f"hint for {g_h!r}: not a genome of this run (--genome, or a row of --genome-file)")
             try:
                 st_h = XH.open_store(path_h)
             except (OSError, ValueError, KeyError) as err:
