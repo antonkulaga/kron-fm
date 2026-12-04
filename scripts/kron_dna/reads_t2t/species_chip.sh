@@ -6,6 +6,7 @@
 # "input" for the control), fastq URL (single-ended). Runs of one mark are pooled (replicates), every mark is
 # divided by the pooled input. Writes TRACKS_DIR/STORE_NAME (channels MARK and MARKmulti) with a source check, a
 # multi-read mask and each channel's correlation with its own control (stops above CONTROL_MOST, default 0.3).
+# The last step is track_screen.py: one verdict (screen.json) over every check; the build fails when it does.
 # SPLIT: the genome's per-base split (default TRACKS_DIR/split-orthologs-v1/split.u8). GENES: its gene label store
 # for the gene-start check (default TRACKS_DIR/gene-structure-refseq; "none" to go without).
 # Limits (review by a second model, 3 Dec 2026): one pooled input serves every mark, so a mark whose matched control
@@ -47,6 +48,9 @@ for m in $marks input; do                      # an experiment per mark: its run
     printf '%s\t%s.fastq\t%s\t\t\t1\tsingle-ended\n' "$e" "$r" "$url" >> "$X/fastq/$e.select.tsv"
   done
 done
+# each run's first reads alone, before the pool is aligned: a foreign or contaminated library stops the build here
+[ -s "$X/prescreen-$tag.tsv" ] || bash "$HERE/prescreen.sh" "$X" "$ENV" "$G" "$tag" "$runs"
+uv run python scripts/kron_dna/reads_t2t/track_screen.py runs "$X/prescreen-$tag.tsv" "$X/prescreen-$tag.json" --least "${PRESCREEN_LEAST:-0.8}"
 sel=$X/select-$tag.tsv
 printf 'i\texperiment\tfile\tassay\tbiosample\ttarget\toutput_type\tchannel\n' > "$sel"
 i=0
@@ -105,4 +109,9 @@ else
   echo "no gene labels at $genes: give GENES=STORE, or GENES=none to go without the gene-start check" >&2; exit 1
 fi
 for m in $marks input; do echo "${tag}_$m: $(tail -1 "$X/aligned/${tag}_$m/bowtie2.log")"; done
+# the store's verdict, every check in one record (screen.json): what a reviewer reads. SAMPLES: the sample sheet
+# (sample, kind, health, treatment); DECLARE: conditions this store is declared to hold, comma-separated.
+decl=""; for d in $(echo "${DECLARE:-}" | tr ',' '\n' | tr ' ' '_'); do decl="$decl --declare ${d//_/ }"; done
+uv run python scripts/kron_dna/reads_t2t/track_screen.py screen "$out" "$out/screen.json" --work "$X" --tag "$tag" \
+    ${SAMPLES:+--samples "$SAMPLES"} $decl
 echo "store $out"

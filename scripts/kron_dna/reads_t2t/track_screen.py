@@ -1,0 +1,281 @@
+"""One verdict on a new track store: every quality check a reviewer has applied to realigned tracks, as functions.
+
+    uv run python scripts/kron_dna/reads_t2t/track_screen.py screen STORE OUT.json [--work X --tag TAG] \
+        [--samples SHEET.tsv] [--declare cancer --declare "cell line"] [--promoter H3K4me3]
+    uv run python scripts/kron_dna/reads_t2t/track_screen.py runs X/prescreen.tsv OUT.json [--least 0.8]
+    uv run python scripts/kron_dna/reads_t2t/track_screen.py table VERDICT.json [VERDICT.json ...]
+
+``screen`` reads what the pipeline left beside a store and in its work folder, measures the rest, and writes one
+record: a list of checks, each ``pass``, ``warn`` or ``fail`` with its value and its bar, and the store's verdict
+(the worst of them). It exits 2 on a ``fail``. A reviewer, human or model, reads this record; it is meant to make a
+second analysis of the same store unnecessary, not to replace reading the sample sheet with judgement.
+
+The checks (each a function below, each with a test):
+
+==================  ========================================================  ==========================
+check               what it reads                                             bars (fail / warn)
+==================  ========================================================  ==========================
+placed              the aligner's log per library pool (work folder)          under 0.80 / under 0.90
+runs                the placed share of each run's first reads (prescreen)    under 0.80 / under 0.90
+source              source-check.json: the store against its bigWigs          Pearson under 0.99 / -
+scale               binned.json: the scale did not fall back                  fallback / -
+control             control-check-*.json: a channel against its own control   above 0.30 / above 0.20
+gene_starts         gene-starts.json: signal at annotated gene starts         under 2 / under 6 (promoter marks)
+signal_to_noise     the store: top 1 % of cells over the mean                 - / under 15 (promoter marks)
+samples             the sample sheet: kind, health, treatment of each sample  undeclared condition / unknown
+==================  ========================================================  ==========================
+
+Where a bar comes from: the 14 liver stores of Villar 2015 and the 12 CHM13 ChIP channels (3 Dec 2026). They are
+bars for histone ChIP over an input control; another assay needs its own.
+
+``samples``: a tab-separated sheet with a header naming at least ``sample`` and ``kind`` (one of ``tissue``,
+``primary cell``, ``cell line``, ``cancer line``, ``stem cell``, ``differentiated``, ``organoid``), optionally
+``health`` (``healthy`` or a condition) and ``treatment`` (``none`` or what was done). A store built from a cancer
+line, a diseased donor or a treated sample fails unless that condition is declared with ``--declare``: a model
+that reads such a channel as healthy tissue learns the wrong thing (Anton, 3 Dec 2026). Without a sheet the check
+warns: nobody recorded what the samples are.
+
+Not built yet, and named so in the record: agreement between replicates before pooling (the pipeline pools reads
+before it aligns), and a mark's identity against the same mark in a related species.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+from pathlib import Path
+
+import numpy as np
+import typer
+
+app = typer.Typer(add_completion=False)
+ORDER = {"pass": 0, "warn": 1, "fail": 2}
+KINDS = ("tissue", "primary cell", "cell line", "cancer line", "stem cell", "differentiated", "organoid")
+#: sample kinds that are a condition of their own: they must be declared
+CONDITION_KINDS = ("cell line", "cancer line", "organoid")
+
+
+def check(name: str, status: str, value, bar: str, note: str = "") -> dict:
+    return dict(check=name, status=status, value=value, bar=bar, note=note)
+
+
+def graded(value: float, fail_under: float | None = None, warn_under: float | None = None,
+           fail_over: float | None = None, warn_over: float | None = None) -> str:
+    """``fail``, ``warn`` or ``pass`` of a number against lower and upper bars; a NaN fails."""
+    if value != value:
+        return "fail"
+    if (fail_under is not None and value < fail_under) or (fail_over is not None and value > fail_over):
+        return "fail"
+    if (warn_under is not None and value < warn_under) or (warn_over is not None and value > warn_over):
+        return "warn"
+    return "pass"
+
+
+def placed_share(log_text: str) -> float:
+    """bowtie2's ``NN.NN% overall alignment rate`` as a share; NaN when the log has no such line (it did not end)."""
+    m = re.findall(r"([0-9.]+)% overall alignment rate", log_text)
+    return float(m[-1]) / 100 if m else float("nan")
+
+
+def check_placed(logs: dict[str, str], fail: float = 0.80, warn: float = 0.90) -> list[dict]:
+    """One check per library pool from its aligner log text."""
+    out = []
+    for name, text in sorted(logs.items()):
+        v = placed_share(text)
+        out.append(check(f"placed:{name}", graded(v, fail_under=fail, warn_under=warn), v,
+                         f"fail under {fail:g}, warn under {warn:g}",
+                         "the aligner's log has no final line" if v != v else ""))
+    return out
+
+
+def check_runs(rows: list[dict], fail: float = 0.80, warn: float = 0.90) -> list[dict]:
+    """The prescreen: the placed share of each run's first reads (rows: run, mark, placed). The pooled share hides
+    one foreign or contaminated library among good ones; this names it."""
+    out = []
+    for r in rows:
+        v = float(r["placed"])
+        out.append(check(f"run:{r['run']}", graded(v, fail_under=fail, warn_under=warn), v,
+                         f"fail under {fail:g}, warn under {warn:g}", f"mark {r.get('mark', '?')}"))
+    return out
+
+
+def check_source(source: list[dict], least: float = 0.99) -> list[dict]:
+    return [check(f"source:{t['id']}", graded(float(t["pearson"]), fail_under=least), float(t["pearson"]),
+                  f"fail under {least:g}") for t in source]
+
+
+def check_scale(tracks: list[dict]) -> list[dict]:
+    """The binning's fallback scale (log 2) means no calibration window was found: every ratio above 1 is stored as
+    1 (an assembly with no 100 kb training window)."""
+    return [check(f"scale:{t['id']}", "fail" if abs(float(t["log1p_scale"]) - math.log(2)) < 1e-6 else "pass",
+                  float(t["log1p_scale"]), "fail at the fallback log 2") for t in tracks]
+
+
+def check_control(records: dict[str, float], fail: float = 0.30, warn: float = 0.20) -> list[dict]:
+    """A channel's Pearson with its own control's coverage: a ratio that mirrors its control is far from 0."""
+    return [check(f"control:{i}", graded(abs(v), fail_over=fail, warn_over=warn), v,
+                  f"fail beyond {fail:g}, warn beyond {warn:g} (absolute)") for i, v in sorted(records.items())]
+
+
+def is_promoter(channel: str, promoter: list[str]) -> bool:
+    return any(channel == p or channel == p + "multi" for p in promoter)
+
+
+def check_gene_starts(ratios: dict[str, float], promoter: list[str], fail: float = 2.0, warn: float = 6.0) -> list[dict]:
+    """Signal at annotated gene starts over the genome average. Every mark must clear ``fail``; a promoter mark
+    under ``warn`` is a weak experiment (the strong H3K4me3 stores stand at 10 to 17, the weak at 3.5 to 5.5)."""
+    out = []
+    for i, v in sorted(ratios.items()):
+        w = warn if is_promoter(i, promoter) else None
+        out.append(check(f"gene_starts:{i}", graded(v, fail_under=fail, warn_under=w), v,
+                         f"fail under {fail:g}" + (f", warn under {warn:g}" if w else "")))
+    return out
+
+
+def top_share(x: np.ndarray, top: float = 0.01) -> float:
+    """The mean of the highest ``top`` share of cells over the mean of all cells: how far peaks stand above the
+    background (NaN for a flat or empty track)."""
+    x = np.asarray(x, dtype=np.float64)
+    k = max(1, int(len(x) * top))
+    mu = x.mean() if len(x) else 0.0
+    return float(np.partition(x, -k)[-k:].mean() / mu) if mu > 0 else float("nan")
+
+
+def check_signal_to_noise(values: dict[str, float], promoter: list[str], warn: float = 15.0) -> list[dict]:
+    """Peaks over background per channel (:func:`top_share`). Only a warning, and only for promoter marks: the weak
+    H3K4me3 stores read 8 to 12, the strong 27 to 45; other marks have no bar yet."""
+    out = []
+    for i, v in sorted(values.items()):
+        w = warn if is_promoter(i, promoter) else None
+        out.append(check(f"signal_to_noise:{i}", graded(v, warn_under=w) if v == v else "fail", v,
+                         f"warn under {warn:g}" if w else "no bar for this mark"))
+    return out
+
+
+def read_samples(text: str) -> list[dict]:
+    lines = [l for l in text.splitlines() if l.strip() and not l.startswith("#")]
+    head = [h.strip().lower() for h in lines[0].split("\t")]
+    if "sample" not in head or "kind" not in head:
+        raise ValueError("the sample sheet needs the columns sample and kind")
+    return [dict(zip(head, (c.strip() for c in l.split("\t")))) for l in lines[1:]]
+
+
+def check_samples(samples: list[dict] | None, declared: list[str]) -> list[dict]:
+    """What the samples are. A condition (a cell line, a cancer line, an organoid, a named disease, a treatment) must
+    be declared for the store, or the store fails; an unknown kind fails; no sheet at all warns."""
+    if samples is None:
+        return [check("samples", "warn", None, "a sample sheet", "no sheet: nobody recorded what the samples are")]
+    said = {d.strip().lower() for d in declared}
+    out = []
+    for s in samples:
+        kind = s.get("kind", "").lower()
+        health = (s.get("health") or "").lower()
+        treat = (s.get("treatment") or "").lower()
+        found = []
+        if kind not in KINDS:
+            out.append(check(f"samples:{s['sample']}", "fail", kind, f"kind one of {', '.join(KINDS)}", "unknown kind"))
+            continue
+        if kind in CONDITION_KINDS:
+            found.append(kind)
+        if health not in ("", "healthy", "normal"):
+            found.append(health)
+        if treat not in ("", "none", "untreated"):
+            found.append(treat)
+        missing = [c for c in found if c not in said]
+        note = "" if health or kind in CONDITION_KINDS else "health not recorded"
+        status = "fail" if missing else ("warn" if note else "pass")
+        out.append(check(f"samples:{s['sample']}", status, "; ".join([kind] + found[kind in CONDITION_KINDS:]) or kind,
+                         "conditions declared with --declare",
+                         ("undeclared: " + ", ".join(missing)) if missing else note))
+    return out
+
+
+def verdict(checks: list[dict]) -> str:
+    return max((c["status"] for c in checks), key=ORDER.get, default="pass")
+
+
+def store_checks(store: Path, work: Path | None, tag: str, samples: list[dict] | None, declared: list[str],
+                 promoter: list[str], cells: int = 1 << 21) -> list[dict]:
+    """Every check of one store, from its records, its work folder and its values."""
+    j = json.loads((store / "binned.json").read_text())
+    out: list[dict] = []
+    if work is not None:
+        logs = {p.parent.name[len(tag) + 1:] if tag and p.parent.name.startswith(tag + "_") else p.parent.name:
+                p.read_text() for p in sorted((work / "aligned").glob(f"{tag}_*/bowtie2.log" if tag else "*/bowtie2.log"))}
+        out += check_placed(logs) if logs else [check("placed", "fail", None, "aligner logs", f"none under {work}/aligned")]
+        pre = work / f"prescreen-{tag}.tsv"
+        if pre.exists():
+            rows = [dict(zip(("run", "mark", "placed"), l.split("\t"))) for l in pre.read_text().splitlines() if l.strip()]
+            out += check_runs(rows)
+        else:
+            out.append(check("runs", "warn", None, "a prescreen of each run", "not run: one bad library can hide in a pool"))
+    else:
+        out.append(check("placed", "warn", None, "the work folder", "not given: alignment was not looked at"))
+    sc = store / "source-check.json"
+    out += check_source(json.loads(sc.read_text())) if sc.exists() else [check("source", "fail", None, "source-check.json", "missing")]
+    out += check_scale(j["tracks"])
+    ctl = {p.name[len("control-check-"):-len(".json")]: json.loads(p.read_text())["channels"][0]["control_pearson"]
+           for p in sorted(store.glob("control-check-*.json"))}
+    lacking = [i for i in j["ids"] if i not in ctl]
+    out += check_control(ctl)
+    out += [check(f"control:{i}", "fail", None, "its control check", "not run") for i in lacking]
+    gs = store / "gene-starts.json"
+    if gs.exists():
+        out += check_gene_starts({c["channel"]: c["ratio"] for c in json.loads(gs.read_text())["channels"]}, promoter)
+    else:
+        out.append(check("gene_starts", "fail", None, "gene-starts.json", "the gene-start check was not run"))
+    m = np.memmap(store / "log1p.f16", dtype=np.float16, mode="r").reshape(-1, len(j["ids"]))[:cells]
+    x = np.expm1(np.asarray(m, dtype=np.float32))
+    out += check_signal_to_noise({i: top_share(x[:, k]) for k, i in enumerate(j["ids"])}, promoter)
+    out += check_samples(samples, declared)
+    out.append(check("replicates", "warn", None, "replicates agree before pooling", "not built: reads are pooled before alignment"))
+    out.append(check("mark_identity", "warn", None, "the mark against a related species", "not built"))
+    return out
+
+
+@app.command()
+def screen(store: Path, out: Path, work: Path = typer.Option(None, help="the genome's work folder (aligner logs)"),
+           tag: str = typer.Option("", help="the store's work name there (species_chip.sh's tag)"),
+           samples: Path = typer.Option(None, help="the sample sheet (sample, kind[, health, treatment])"),
+           declare: list[str] = typer.Option([], help="a condition this store is declared to hold (repeatable)"),
+           promoter: list[str] = typer.Option(["H3K4me3"], help="channels that are promoter marks")) -> None:
+    sheet = read_samples(samples.read_text()) if samples else None
+    checks = store_checks(store, work, tag, sheet, declare, promoter)
+    v = verdict(checks)
+    rec = dict(store=str(store), verdict=v, counts={s: sum(c["status"] == s for c in checks) for s in ORDER},
+               declared=declare, checks=checks)
+    out.write_text(json.dumps(rec, indent=1))
+    for c in checks:
+        if c["status"] != "pass":
+            val = "" if c["value"] is None else (f" {c['value']:.3f}" if isinstance(c["value"], float) else f" {c['value']}")
+            typer.echo(f"{c['status'].upper():4s} {c['check']}{val} ({c['bar']}) {c['note']}".rstrip())
+    typer.echo(f"{store.parent.name}/{store.name}: {v.upper()} ({rec['counts']['pass']} pass, {rec['counts']['warn']} "
+               f"warn, {rec['counts']['fail']} fail)")
+    if v == "fail":
+        raise typer.Exit(2)
+
+
+@app.command()
+def runs(prescreen: Path, out: Path, least: float = 0.80, warn: float = 0.90) -> None:
+    """The prescreen alone, before a store is built: exits 2 when a run's reads do not place on the genome."""
+    rows = [dict(zip(("run", "mark", "placed"), l.split("\t"))) for l in prescreen.read_text().splitlines() if l.strip()]
+    checks = check_runs(rows, least, warn)
+    out.write_text(json.dumps(dict(verdict=verdict(checks), checks=checks), indent=1))
+    for c in checks:
+        typer.echo(f"{c['status'].upper():4s} {c['check']} {c['value']:.3f} {c['note']}")
+    if verdict(checks) == "fail":
+        raise typer.Exit(2)
+
+
+@app.command()
+def table(verdicts: list[Path]) -> None:
+    """One line per store from its verdict files: the verdict and every check that is not a pass."""
+    for p in verdicts:
+        r = json.loads(p.read_text())
+        bad = [f"{c['check']} {c['status']}" for c in r["checks"] if c["status"] != "pass"
+               and c["check"] not in ("replicates", "mark_identity")]
+        typer.echo(f"{Path(r['store']).parent.name}\t{r['verdict']}\t{'; '.join(bad)}")
+
+
+if __name__ == "__main__":
+    app()

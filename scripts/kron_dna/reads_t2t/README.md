@@ -45,6 +45,17 @@ The genome is the environment variable `GENOME` (the prepared genome's name, def
   opposite strand 0.02 to 0.05. Versions 1 and 2 differ by at most 0.01 there, as expected: their fixes changed
   yield and base-exactness, not the 128-base picture. Reading a store of many channels is slow
   (2 h 25 min for 12 runs against 1,643 channels; 4 min for 20 runs against 5).
+- `species_chip.sh X ENV GENOME FASTA_GZ RUNS.tsv TRACKS_DIR STORE BIOSAMPLE`: histone ChIP of one tissue of one
+  species from archive runs onto any prepared genome, through the same `chip.sh`, `chip_v2.sh` and store checks as
+  the human cell lines (first use: liver H3K27ac and H3K4me3 of 14 mammals, Villar 2015). `prescreen.sh` aligns
+  each run's first reads alone before the pool, so a foreign library is named and stops the build.
+- `track_screen.py screen STORE OUT.json --work X --tag TAG [--samples SHEET] [--declare CONDITION]`: one verdict
+  over every check (reads placed per pool and per run, store against source, scale, own control, gene starts,
+  peaks over background, what the samples are), pass, warn or fail each; exits 2 on a failure. It is what a
+  reviewer reads in place of analysing a store again: a check a reviewer finds missing is added there as a
+  function with a test. A cancer line, a cell line, a diseased or treated sample fails unless the store declares
+  that condition. Not built yet and said so in every record: replicate agreement before pooling, and a mark's
+  identity against a related species.
 - `genome_names.py FASTA.fai --name GENOME`: stops when the aligned FASTA lacks a chromosome of the prepared genome
   (other names would give a store of zeros); `cell.sh` and the store scripts call it.
 
