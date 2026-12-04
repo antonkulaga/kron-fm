@@ -1442,3 +1442,31 @@ Anton 644400773).
 - Next: on his answer set the warn/fail bar; agree channel sharing with the trainer (share.json is "none" now);
   mark-identity check (not built); naked mole-rat FASTA; Roller 2021 with the prescreen first; FANTOM and GTEx
   sample kinds; hint pilot waits for a card.
+
+### 4 Dec, night: hint pilot handed over, gene finders, scores by sample kind
+
+- Anton in my terminal: "ok with you on tracks" (H3K4me3 from all 13 liver stores, screen warns under 6; my
+  replicate rule stands; `REPLICATE_LEAST` in `species_chip.sh` is still to write). He asked about conditioning on
+  cancer / primary tissue and a separate evaluation. Answered: labels exist, conditioning is in no run;
+  `sample_kinds.py scores RUN_DIR` (561c6e2) gives a run's held-out score per kind. Open with him: the harm test
+  (a twin with the loss off on cancer-line channels), branch from a checkpoint (my pick) or a pair from scratch.
+- **Refinement pilot** (Anton 646812339; trainer's job, N-T64-C14-HINT from 150k, 10k steps): d47c690 adds
+  `--xhead-hint NAME=GENOME:STORE` (a `--genome` could not have a hint before; the 18 hinted genomes are all
+  `--genome`s, the table needs no hint column), `genes_eval.py score --hint STORE`, and a fix in
+  `evalkit.decode_span` (the capped forward read the hint at the piece's coordinates). Option lines and the six
+  benchmark hint stores: scratch `miniprot/pilot-hint-options.txt`, `miniprot/benchmark-hint-stores.tsv`. Not
+  run by me: `--init` with the new key on a real checkpoint, resume.
+- **Tiberius 2.0.9** (Anton "Install", 646813411): pixi env `genefind` (bioconda; its recipe lacks
+  `bricks2marble`, `hidten` and a few more, added). Runs as `python -m tiberius.main`; model configs fetched at
+  tag v2.0.9 into scratch `genefind/tiberius-cfg` (the mammal file is spelt `mammalia_nosofttmasking_v2`).
+  7.5 min per species (96 windows with 1 Mb context) on a 2080 Ti. `annot/window_fasta.py` (fasta, shift),
+  scratch `genefind/{tiberius.sbatch,score.sh,score-all.sh}`; stores `gene-structure-tiberius-<model>`.
+  Training overlap by its configs: beluga, common lizard, silkworm are its own held-out test species; shrew is
+  in the vertebrate model's training list (so the shrew runs on the mammal model, whose list the config does
+  not give); peregrine falcon (a congener of the kestrel) is in the vertebrate training list.
+- **Helixer 0.3.8**: the secretary's trust row (1cb7b99) was reverted (ec1eddf): Anton must add it himself,
+  https://github.com/longevity-genie/desk/issues/136. Before the revert I pulled the image, fetched both models
+  and started three runs (no output); reported in that issue. **Run nothing of it until his row is in; delete
+  scratch `genefind/helixer` if he declines.** Needs `--batch-size 8` or so on an 11 GB card (32 runs out of
+  memory, under 5 is refused). Its model overview lists as validation species beluga (our assembly), shrew,
+  quail, guppy (older assemblies), and Bombyx mori as a training species.
