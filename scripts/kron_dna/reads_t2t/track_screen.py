@@ -301,9 +301,9 @@ def store_checks(store: Path, work: Path | None, tag: str, samples: list[dict] |
     out += check_samples(samples, declared)
     rep_file = (work / f"run-starts-{tag}.tsv") if work is not None else None
     if rep_file is not None and rep_file.exists():
-        rows = [dict(run=a, mark=b, enrichment=float(e)) for a, b, _, _, e in
-                (l.split("\t") for l in rep_file.read_text().splitlines() if l.strip())]
-        out += check_replicates(rows)
+        gone = work / f"replicates-left-out-{tag}.tsv"
+        out += check_replicates(read_run_starts(rep_file),
+                                left_out=[l.split("\t")[0] for l in gone.read_text().splitlines()] if gone.exists() else ())
     else:
         out.append(check("replicates", "warn", None, "each run's gene-start enrichment (run-starts)", "not run"))
     out.append(check("mark_identity", "warn", None, "the mark against a related species", "not built"))
@@ -353,15 +353,30 @@ def start_enrichment_of_reads(read_cells: np.ndarray, starts: np.ndarray) -> flo
     return float(starts[read_cells].mean() / starts.mean())
 
 
-def check_replicates(rows: list[dict], weakest: float = 0.5) -> list[dict]:
-    """Do the libraries of one mark agree? Each run's gene-start enrichment (rows: run, mark, enrichment) against
-    the best run of its mark: a run under ``weakest`` of the best warns (a weak or failed replicate drags the
-    pooled track down); inputs are reported and not judged. This is replicate agreement without a second
-    alignment: it reads the prescreen's sampled reads."""
+def best_of_marks(rows: list[dict]) -> dict[str, float]:
+    """The highest gene-start enrichment among the runs of each mark (inputs and runs without a value apart)."""
     best: dict[str, float] = {}
     for r in rows:
         if r["mark"] != "input" and r["enrichment"] == r["enrichment"]:
             best[r["mark"]] = max(best.get(r["mark"], 0.0), r["enrichment"])
+    return best
+
+
+def weak_replicates(rows: list[dict], least: float = 0.5) -> list[str]:
+    """The runs to leave out of their mark's pool: those under ``least`` of the mark's best run. The best run of a
+    mark always stays; an input, or a run without a value (the check fails it), is never named here."""
+    best = best_of_marks(rows)
+    return [r["run"] for r in rows if r["mark"] in best and r["enrichment"] == r["enrichment"]
+            and r["enrichment"] < least * best[r["mark"]]]
+
+
+def check_replicates(rows: list[dict], weakest: float = 0.5, left_out: tuple[str, ...] | list[str] = ()) -> list[dict]:
+    """Do the libraries of one mark agree? Each run's gene-start enrichment (rows: run, mark, enrichment) against
+    the best run of its mark: a run under ``weakest`` of the best warns (a weak or failed replicate drags the
+    pooled track down); inputs are reported and not judged. A run in ``left_out`` is not in the pool (the driver's
+    REPLICATE_LEAST): it is reported as passing, with a note. This is replicate agreement without a second
+    alignment: it reads the prescreen's sampled reads."""
+    best = best_of_marks(rows)
     out = []
     for r in rows:
         v = r["enrichment"]
@@ -369,10 +384,29 @@ def check_replicates(rows: list[dict], weakest: float = 0.5) -> list[dict]:
             out.append(check(f"replicate:{r['run']}", graded(v, warn_over=2.0), v, "an input stands near 1 (warn over 2)", "input"))
             continue
         ref = best.get(r["mark"], float("nan"))
-        st = "fail" if v != v else ("warn" if ref > 0 and v < weakest * ref else "pass")
+        gone = r["run"] in left_out
+        st = "pass" if gone else "fail" if v != v else ("warn" if ref > 0 and v < weakest * ref else "pass")
         out.append(check(f"replicate:{r['run']}", st, v, f"warn under {weakest:g} of its mark's best run ({ref:.1f})",
-                         f"mark {r['mark']}"))
+                         f"mark {r['mark']}" + ("; left out of the pool" if gone else "")))
     return out
+
+
+def read_run_starts(path: Path) -> list[dict]:
+    return [dict(run=a, mark=b, enrichment=float(e)) for a, b, _, _, e in
+            (l.split("\t") for l in path.read_text().splitlines() if l.strip())]
+
+
+@app.command(name="weak-replicates")
+def weak_replicates_command(run_starts: Path, out: Path, least: float = 0.5) -> None:
+    """Writes OUT: the runs of RUN_STARTS (the table of run-starts) under LEAST of their mark's best run, one per
+    line as run and mark; the driver leaves them out of the pool, and the store's verdict reads OUT."""
+    rows = read_run_starts(run_starts)
+    weak = set(weak_replicates(rows, least))
+    out.write_text("".join(f"{r['run']}\t{r['mark']}\n" for r in rows if r["run"] in weak))
+    best = best_of_marks(rows)
+    for r in rows:
+        if r["run"] in weak:
+            typer.echo(f"left out: {r['run']} ({r['mark']}, {r['enrichment']:.2f} against the best {best[r['mark']]:.2f})")
 
 
 @app.command(name="run-starts")

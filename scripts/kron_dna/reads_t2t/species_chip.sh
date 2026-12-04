@@ -12,6 +12,7 @@
 # Limits (review by a second model, 3 Dec 2026): one pooled input serves every mark, so a mark whose matched control
 # is another donor's still gets the pool, and the own-control check cannot see that; duplicates are marked after
 # the replicates are pooled; a repressive mark fails GENES_LEAST by design (lower it for one).
+# REPLICATE_LEAST=0.5 leaves a weak replicate out of its mark's pool (default: every run is pooled).
 set -euo pipefail
 X=$1; ENV=$2; G=$3; FA=$4; runs=$5; T=$6; store=$7; bio=$8
 export GENOME=$G
@@ -54,6 +55,18 @@ uv run python scripts/kron_dna/reads_t2t/track_screen.py runs "$X/prescreen-$tag
 # each single library's enrichment at the genome's gene starts, for the verdict's replicate check
 gl=${GENES:-$T/gene-structure-refseq}
 [ "$gl" = none ] || ! [ -s "$gl/labels.json" ] || uv run python scripts/kron_dna/reads_t2t/track_screen.py run-starts "$X" "$tag" "$gl" "$X/run-starts-$tag.tsv" --name "$G"
+# REPLICATE_LEAST (e.g. 0.5): a run under that share of its mark's best run is left out of the pool (its row
+# leaves the mark's read list); the verdict names it. A work folder aligned with the run fails the verdict's
+# inputs check: use a new one.
+rm -f "$X/replicates-left-out-$tag.tsv"
+if [ -n "${REPLICATE_LEAST:-}" ]; then
+  [ -s "$X/run-starts-$tag.tsv" ] || { echo "REPLICATE_LEAST needs the genome's gene labels (GENES)" >&2; exit 1; }
+  uv run python scripts/kron_dna/reads_t2t/track_screen.py weak-replicates "$X/run-starts-$tag.tsv" "$X/replicates-left-out-$tag.tsv" --least "$REPLICATE_LEAST"
+  while IFS=$'\t' read -r r m; do
+    l=$X/fastq/${tag}_$m.select.tsv
+    awk -F'\t' -v f="$r.fastq" '$2 != f' "$l" > "$l.kept"; mv "$l.kept" "$l"
+  done < "$X/replicates-left-out-$tag.tsv"
+fi
 sel=$X/select-$tag.tsv
 printf 'i\texperiment\tfile\tassay\tbiosample\ttarget\toutput_type\tchannel\n' > "$sel"
 i=0

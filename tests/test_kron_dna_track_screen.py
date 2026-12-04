@@ -160,6 +160,27 @@ def test_a_weak_replicate_is_named_and_an_input_is_not_judged_as_a_mark():
             dict(run="E", mark="input", enrichment=3.0), dict(run="F", mark="H3K27ac", enrichment=float("nan"))]
     assert status(ts.check_replicates(rows)) == {"replicate:A": "pass", "replicate:B": "warn", "replicate:C": "pass",
                                                  "replicate:D": "pass", "replicate:E": "warn", "replicate:F": "fail"}
+    # the rule of the driver's REPLICATE_LEAST: only B is under half of its mark's best; the best run, an input and
+    # a run without a value are never named, and a run left out no longer warns
+    assert ts.weak_replicates(rows) == ["B"] and ts.weak_replicates(rows, 0.3) == []
+    assert ts.weak_replicates([dict(run="A", mark="H3K4me3", enrichment=0.0)]) == []
+    got = ts.check_replicates(rows, left_out=["B"])
+    assert status(got)["replicate:B"] == "pass" and "left out" in got[1]["note"]
+
+
+def test_weak_replicates_are_written_for_the_driver_and_read_by_the_verdict(tmp_path):
+    st, work, sheet = make_store(tmp_path / "s")
+    (work / "run-starts-t.tsv").write_text("R1\tH3K4me3\t0.97\t900\t12.000\nR7\tH3K4me3\t0.96\t900\t4.000\n"
+                                           "R2\tinput\t0.99\t900\t1.100\n")
+    args = ["screen", str(st), str(tmp_path / "v.json"), "--work", str(work), "--tag", "t", "--samples", str(sheet)]
+    CliRunner().invoke(ts.app, args)
+    assert status(json.loads((tmp_path / "v.json").read_text())["checks"])["replicate:R7"] == "warn"
+    res = CliRunner().invoke(ts.app, ["weak-replicates", str(work / "run-starts-t.tsv"),
+                                      str(work / "replicates-left-out-t.tsv")])
+    assert res.exit_code == 0 and "left out: R7" in res.output
+    assert (work / "replicates-left-out-t.tsv").read_text() == "R7\tH3K4me3\n"
+    CliRunner().invoke(ts.app, args)
+    assert status(json.loads((tmp_path / "v.json").read_text())["checks"])["replicate:R7"] == "pass"
 
 
 def test_a_pool_low_on_foreign_dna_only_warns_when_its_runs_are_the_genomes_own():

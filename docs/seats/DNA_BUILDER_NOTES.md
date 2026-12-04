@@ -1481,3 +1481,6 @@ Anton 644400773).
   (kestrel's congener) in vertebrate training; quail, guppy, whale shark, frog in no list.
 - Our models have no exact-exon score (per-bin tracks, no gene-model decoding): the open gap against gene finders.
 - Helixer: still nothing run; waits for Anton's row (desk issue 136). Image and models untouched in scratch.
+- `REPLICATE_LEAST` is built: `species_chip.sh` with `REPLICATE_LEAST=0.5` leaves a run under half of its mark's
+  best out of the pool (`track_screen.py weak-replicates` writes `replicates-left-out-TAG.tsv`; the verdict reads
+  it). Default unchanged (every run pooled). Tested on the functions and the command, not on a real build.
