@@ -1377,3 +1377,11 @@ Anton 644400773).
   differentiated, organoid) for every human channel in training and report the counts; ENCODE has the biosample
   type but not 'cancer': needs a list of cancer lines (Cellosaurus or ENCODE's biosample summaries). Then the two
   checks not built: replicate agreement before pooling, mark identity against a related species.
+- **Sample kinds** (Anton 645960956; posted 646051674): `scripts/kron_dna/sample_kinds.py` (fetch, annotate);
+  every binned store of hg38, chm13v2, mm10 has `sample-kinds.json` (78 stores; ENCODE table in scratch
+  `sample-kinds/encode-experiments.json`). hg38 counts: TF ChIP 870 of 1,643 cancer lines, eCLIP 1,018 of 1,026,
+  histone core 36 of 492, DNase 25 of 196, ATAC 8 of 105, RNA 54 of 462, TSS 146 of 890, PRO-cap 56 of 448;
+  CHM13 realigned: K562 and HepG2 cancer lines, GM12878 a cell line. Unknown: FANTOM CAGE (1,198), GTEx splicing
+  (216, all tissue), the consortium's CHM13 ChIP set. Proposed to Anton: kinds in the records (done as side
+  files), benchmarks per kind (trainer), tissue channels first for new species, a kind condition in the model
+  only on his word.
