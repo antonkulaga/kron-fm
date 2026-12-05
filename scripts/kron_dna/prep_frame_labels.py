@@ -75,7 +75,7 @@ def coding_segments(g: pl.DataFrame) -> pl.DataFrame:
 def paint(seg: pl.DataFrame, n: int) -> np.ndarray:
     """The label byte of each of a chromosome's ``n`` bases from its coding segments."""
     lab = np.zeros(n, dtype=np.uint8)
-    x3 = np.arange(n, dtype=np.int64) % 3
+    x3 = np.tile(np.arange(3, dtype=np.uint8), n // 3 + 1)[:n]          # each base's position modulo 3
     for strand, sname in (("+", "plus"), ("-", "minus")):
         d = seg.filter(pl.col("strand") == strand)
         if d.is_empty():
@@ -91,8 +91,8 @@ def paint(seg: pl.DataFrame, n: int) -> np.ndarray:
             diff = np.zeros(n + 1, dtype=np.int32)
             np.add.at(diff, s[m], 1)
             np.add.at(diff, e[m], -1)
-            cover = np.cumsum(diff[:-1]) > 0
-            place = (x3 + cls) % 3 if strand == "+" else (cls - x3) % 3
+            cover = np.cumsum(diff[:-1], dtype=np.int32) > 0
+            place = (x3 + np.uint8(cls)) % 3 if strand == "+" else (np.uint8(cls + 3) - x3) % 3
             for k in range(3):
                 lab[cover & (place == k)] |= np.uint8(1 << BITS[f"frame{k}_{sname}"])
     return lab
