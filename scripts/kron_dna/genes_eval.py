@@ -382,8 +382,9 @@ def hmm_exons(cds: np.ndarray, intron: np.ndarray, sites: np.ndarray, strand: st
 
     States: outside coding genes; a coding base at place 0, 1 or 2 of its codon; an intron that the coding base at
     place 0, 1 or 2 follows. A base's score: outside = not coding and not intron; coding = coding and not intron
-    (and, with ``frame`` ``[windows, L, 3]`` logits of the head's frame channels, ``frame_w`` times its place and
-    not the two others); intron = intron and not coding. Moves, with the lengths' geometric rates: outside to place
+    (and, with ``frame`` ``[windows, L, 3]`` logits of the head's frame channels, ``frame_w`` times the log share
+    of its place among the three, plus ln 3 and capped at 0: nothing when the head does not tell the places apart
+    or agrees, a cost when it names another place); intron = intron and not coding. Moves, with the lengths' geometric rates: outside to place
     0 only at ATG; place 2 to outside only after a stop codon; place 2 to place 0 only when the codon just read is
     not a stop; into an intron only where its first two bases are GT or GC, out of it only after AG, each plus
     ``site`` times the splice head's logit there (clipped to +-8). A codon split by an intron is not checked for
@@ -421,9 +422,17 @@ def hmm_exons(cds: np.ndarray, intron: np.ndarray, sites: np.ndarray, strand: st
         em[4 + k] = nc + pi
     if frame is not None:
         f = turn(frame).astype(np.float32)
-        pf, nf = _logsig(f), _logsig(-f)
+        # which of the three places, given that the base is coding: the three logits against each other (a softmax),
+        # so a shift common to them (the loss's class weight) cancels and a head that says nothing costs nothing.
+        # Read as three separate probabilities, the term was a penalty on coding states alone: with a young frame
+        # head the decoder then called almost no exon (5 Dec: exact-exon F1 0.014 against 0.479 without the head).
+        f = np.clip(f, -8, 8)
+        f = f - f.max(-1, keepdims=True)
+        rel = np.minimum(f - np.log(np.exp(f).sum(-1, keepdims=True)) + np.float32(np.log(3.0)), 0.0)
+        # capped at 0: the frame channels say which place, never whether a base is coding. Uncapped, a confident
+        # place added up to ln 3 per base to coding states and the decoder called 12 to 14 % more exons (5 Dec).
         for k in range(3):
-            em[1 + k] += frame_w * (pf[..., k] + nf[..., (k + 1) % 3] + nf[..., (k + 2) % 3])
+            em[1 + k] += frame_w * rel[..., k]
     s0, s1, s2 = seq[:, :-2], seq[:, 1:-1], seq[:, 2:]
     tri = lambda a, b, d: (s0 == a) & (s1 == b) & (s2 == d)
     is_stop = np.zeros((W, L), dtype=bool)                     # [x]: the three bases ending just before x are a stop

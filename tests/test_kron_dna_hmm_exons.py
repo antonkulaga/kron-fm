@@ -87,3 +87,14 @@ def test_frame_logits_and_an_alignment_hint_are_read():
     off[0, 100:160] = np.roll(frame[0, 100:160], 1, axis=-1)
     right = decode(weak, intron, sites, "plus", seq, frame=frame, frame_w=3.0)
     assert decode(weak, intron, sites, "plus", seq, frame=off, frame_w=3.0) != right
+
+
+def test_a_frame_head_that_says_nothing_changes_nothing():
+    """Frame logits equal on the three places, however high (the loss's class weight lifts all three alike), leave
+    the decoder where it is without them; before, they were a penalty on every coding state."""
+    seq, cds, intron, sites, frame = gene()
+    for level in (0.0, 5.0, -5.0):
+        flat = np.full_like(frame, level)
+        assert decode(cds, intron, sites, "plus", seq, frame=flat) == EXONS
+    lifted = frame + 3.0                                      # a common shift cancels
+    assert decode(cds, intron, sites, "plus", seq, frame=lifted) == EXONS
