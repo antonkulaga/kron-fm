@@ -1484,3 +1484,8 @@ Anton 644400773).
 - `REPLICATE_LEAST` is built: `species_chip.sh` with `REPLICATE_LEAST=0.5` leaves a run under half of its mark's
   best out of the pool (`track_screen.py weak-replicates` writes `replicates-left-out-TAG.tsv`; the verdict reads
   it). Default unchanged (every run pooled). Tested on the functions and the command, not on a real build.
+- 5 Dec, ~01:30 CET: Liftoff baselines for the six newer benchmark species submitted (jobs 6734158-63, 16 cores
+  each, nice 100, via scratch `liftoff/code/pair.sh`: liftoff then `score_projection.sh`): hg38-to-sara,
+  ggal-to-cjap (both reuse the earlier source files by link), drer-to-pret, acar-to-zviv, xtro-to-epus,
+  dmel-to-bmor. Human to beluga took 4 h 53 min. When done: add the Liftoff rows to the gene table in
+  `genomic benchmarks` (scores in `genes-eval/<g>-v1/liftoff-<name>-{plain,polished}.projected.json`).
