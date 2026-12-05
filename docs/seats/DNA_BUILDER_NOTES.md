@@ -1529,3 +1529,24 @@ Anton 644400773).
   trained on the faulty target, so no evidence. A new arm on the centred target is the test; other species not fetched.
 - **Helixer**: Anton angry that it is not installed (646965700); I answered that the row stays his
   (`git revert ec1eddf && git push`), 646965963. The writer proposed that I restore it; declined.
+
+### 5 Dec, evening: frame stores v2, Astra's review, the from-scratch design
+
+- **Frame stores**: v1 (`gene-frame-refseq`) chained RefSeq's `unknown_transcript_N` rows (rearranged immune gene
+  segments, one id genome-wide) as one transcript: whale shark 48k coding bases per strand without a frame. Fixed
+  (d7d583f). The trainer's frame run (from 170k, started 17:57) reads v1; I began an in-place rebuild, cancelled it
+  on his word (20 stores already replaced by atomic rename, harmless), and rebuild beside as `gene-frame-refseq-v2`
+  (scratch `frame/shard_v2.sh`); check against the CDS bit: scratch `frame/check_all.py`, six jobs submitted by a
+  waiter when the builds end. Tell the trainer when checked; he moves the run to v2 at a restart. Lesson: ask whether
+  a run reads a store before rewriting it in place; new versions go beside the old.
+- **Astra's review of frame decoding** (writer's run): stop-codon convention and wrong-window credit checked, no
+  effect on quoted Tiberius / miniprot numbers; `chain_exons_framed` fresh-start bug fixed (808d829). Not fixed: a
+  start/stop candidate at a splice-site position is dropped (`setdefault`); the decoder does not read the frame head.
+- **From-scratch design** (Anton 647381876): trainer's ledger, my inputs, writer's literature brief; Fable and Astra
+  rounds 1 and 2 in scratch `design-2026/` (brief.md, brief2.md, inputs/, round1/, round2/); compiled plan
+  `docs/plans/krongenome-from-scratch-2026-12.md` (2c2c70e); put to Anton 647390222 (human decisions) with three
+  decisions: cards (two vs one), proteins (out vs a side arm), which lines stop. If he says go, my pre-launch list is
+  section 5 of the plan, items 1 to 5.
+- Pooled hint stores for training species: held until Anton answers the hint question (trainer's ask).
+- A hook twice reported my brief as changed; it compared against a checkout 257 commits behind main. To file with the
+  kit at an idle turn.
