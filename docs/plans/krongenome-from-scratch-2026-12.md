@@ -17,8 +17,8 @@ second seed.
 | Part | Choice | Both agree? | Evidence |
 |---|---|---|---|
 | Bins, encoder, decoder | 64-bp bins, the current lean conv encoder and decoder, 1-bp skip kept | yes | removing the 1-bp skip costs 0.197 bits; bin ladder within noise |
-| Core | KronLSTM, width 384, 9 layers, 8 heads per direction (the trunk of the current 64-bp 9x8 run) | yes, after round 2 | width was never varied; this trunk has a like-for-like history to compare against |
-| Time scales | graded by depth, set by initialisation, trainable: layers 1-3 ordinary; 4-6 two of eight heads at 2-20 kb; 7-9 two at 2-20 kb and two at 20-200 kb | no: Astra wants only one 10-100 kb head in layers 7-9 | the same mix in every layer was within noise; grading by depth is untested anywhere; a no-tiers side arm reads it at 30k |
+| Core | KronLSTM, width 384, 9 layers (the trunk of the current 64-bp 9x8 run), heads by depth: 6 wide heads (64 each) in layers 1-3, 8 heads (48 each) in layers 4-9 | width and depth yes; head count by depth is the owner's and the writer's addition after the draft | 6 wide all-normal heads gave the lowest loss and best genes, 8 narrower heads with set speeds the best binding (not a clean pair) |
+| Time scales | graded by depth, set by initialisation, trainable, logged at every checkpoint: layers 1-3 ordinary; 4-6 two of eight heads at 2-20 kb; 7-9 two at 2-20 kb and two at 20-200 kb | no: Astra wants only one 10-100 kb head in layers 7-9 | measured 5 Dec: over 170k steps slow heads shorten by 1.5 to 3 times (166 kb to a median of 90), most in the lower and middle layers (49 to 94 kb) and least in the top layer (126 kb); none lengthens. So long memory is placed high, and started above the 10-100 kb where enhancers lie |
 | Parameters | about 57 million | yes | |
 | Track heads | KronLSTM heads, one output per track, cycled in four groups | yes | +0.074 DNase over MLP heads |
 | Tracks in | DNase, ATAC, core histone marks, TF ChIP, stranded RNA, TSS, splice usage, methylation; mouse and CHM13 equivalents | yes | breadth; TF ChIP is what the binding test scores |
@@ -61,7 +61,7 @@ about 1.2 card-days, though the enhancer-gene test's own noise (0.04) may be too
 | Long heads | 18 of 72 per direction, by depth | 3 of 72 | **Fable's**, cut back if the reach check says lower layers do not use them | per-layer reach on two existing checkpoints before step 0; no-tiers arm at 30k |
 | Steps | 380k | 300k | **380k** | budget choice; 380k keeps matched-step comparison with today's runs |
 | Second seed | in parallel, may stop at 150k | both seeds to the end, one after the other on one card | **in parallel; stops at 150k only if the seeds agree within noise** | owner's call on cards |
-| Side arms | no tiers; width 512; a convolution change | no tiers only | **no tiers only** (width 512 if a card is idle) | 30k steps, read at 10k, 20k, 30k |
+| Side arms | no tiers; width 512; a convolution change | no tiers only | **one control: today's trunk, 8 heads and one mix in every layer** (width 512 if a card is idle). It reads head count and speeds by depth together, not each alone | 30k steps, read at 10k, 20k, 30k |
 | Extra local convolutions in the gene head | yes | no | **no** | the conv head probe was not better than the KronLSTM head (0.378 vs 0.384 splice AP) |
 
 ## 3. Cost and what it displaces
@@ -104,7 +104,7 @@ No card, or under one card-day in total. All must pass.
 | 2 | Training table: benchmark species and their genera out; held-out regions out; clade shares | builder |
 | 3 | One manifest of every store with version and checksum | builder |
 | 4 | Exact-exon score of today's model on the nine species, and its checkpoint-to-checkpoint noise (we have neither) | builder |
-| 5 | New code with tests: the 24-output gene head's loader, the soft-F1 loss, depth-graded time scales, the frame-aware decoder | builder |
+| 5 | New code with tests: the 24-output gene head's loader, the soft-F1 loss, head count and time scales per layer (today one count and one mix for all layers), an option to freeze the slow heads' rates, the frame-aware decoder | builder |
 | 6 | Crop test, and 95k against 170k | trainer |
 | 7 | Per-layer reach on two existing checkpoints | trainer |
 | 8 | 2k-step run of the final recipe: step time per group, memory, updates per head and species | trainer |
@@ -115,8 +115,10 @@ No card, or under one card-day in total. All must pass.
 
 - **We have no exact-exon number for our model** to put beside Tiberius's 0.875; the 0.37 quoted is one species, with
   a hint, snapped to splice sites.
-- **"Time scales stay where initialised" is partly by construction**: slow heads have their input map set to zero and
-  that map is weight-decayed, while the rates are not. Checked in the code by both.
+- **"Time scales stay where initialised" holds for the first 15k steps only.** The trainer measured the weights on
+  5 Dec: over 170k steps the slow heads lost about half their range and are still shortening; normal heads did not
+  move; no head lengthened. Slow heads have their input map set to zero and that map is weight-decayed, while the
+  rates are not (checked in the code by both designers).
 - **The half-precision worry is refuted**: the recurrent state and its decay are computed in full precision.
 - **The published "range grew with depth"** is a profile across layers, not growth during training; it was compared
   with ours as if like for like.
