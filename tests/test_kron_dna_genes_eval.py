@@ -63,13 +63,13 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     SZ.windows(out, name="toy", n=2, seed=0, context=131072, chroms="", keep=None, max_n=0.0)
     labs = [f"old={tmp_path / 'old'}", f"new={tmp_path / 'new'}"]
     GE.score(out, [f"m={tmp_path / 'ck.pt'}"], name="toy", labels=labs,
-             windows_csv=None, head="genes", splice_head="splice", context=131072, device="cpu", dtype="bf16", shard="", chunk=0, hint=None, hint_skip=0.0)
+             windows_csv=None, head="genes", splice_head="splice", frame_head="frame", context=131072, device="cpu", dtype="bf16", shard="", chunk=0, hint=None, hint_skip=0.0)
     GE.score(out, [f"c={tmp_path / 'ck.pt'}"], name="toy", labels=labs,      # the memory cap: the same logits
-             windows_csv=None, head="genes", splice_head="splice", context=131072, device="cpu", dtype="bf16", shard="", chunk=16384, hint=None, hint_skip=0.0)
+             windows_csv=None, head="genes", splice_head="splice", frame_head="frame", context=131072, device="cpu", dtype="bf16", shard="", chunk=16384, hint=None, hint_skip=0.0)
     assert np.allclose(np.load(out / "c.genes.npy").astype(np.float32), np.load(out / "m.genes.npy").astype(np.float32),
                        rtol=1e-2, atol=1e-2)
     for i in (0, 1):                                    # the same in two shards, merged: the same logits and metrics
-        GE.score(out, [f"s={tmp_path / 'ck.pt'}"], name="toy", labels=labs, windows_csv=None, head="genes", splice_head="splice",
+        GE.score(out, [f"s={tmp_path / 'ck.pt'}"], name="toy", labels=labs, windows_csv=None, head="genes", splice_head="splice", frame_head="frame",
                  context=131072, device="cpu", dtype="fp32", shard=f"{i}/2", chunk=0, hint=None, hint_skip=0.0)
     assert not (out / "s.genes.json").exists()
     GE.merge(out, "s", shards=2, labels=labs, windows_csv=None)
@@ -80,7 +80,7 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     hinted.load_state_dict(model.state_dict(), strict=False)
     torch.nn.init.normal_(hinted.xhint["genes"].weight, std=0.5)
     torch.save(dict(config=cfg_h.to_dict(), model=hinted.state_dict(), step=8), tmp_path / "ckh.pt")
-    kw = dict(name="toy", labels=labs, windows_csv=None, head="genes", splice_head="splice", context=131072, device="cpu",
+    kw = dict(name="toy", labels=labs, windows_csv=None, head="genes", splice_head="splice", frame_head="frame", context=131072, device="cpu",
               dtype="fp32", shard="", hint_skip=0.0)
     GE.score(out, [f"h0={tmp_path / 'ckh.pt'}"], chunk=0, hint=None, **kw)
     GE.score(out, [f"h1={tmp_path / 'ckh.pt'}"], chunk=0, hint=tmp_path / "old", **kw)
@@ -109,6 +109,12 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     assert np.array_equal(np.load(out / "s.splice.npy"), np.load(out / "m.splice.npy"))   # the splice logits too
     assert np.load(out / "m.splice.npy").shape == (2, 131072, 4)
     assert {"cds_exon_f1_snapped", "cds_exon_f1_paired", "cds_exon_f1_chained"} <= set(r["annotations"]["new"])
+    assert "cds_exon_f1_hmm" in r["annotations"]["new"] and "cds_exon_f1_hmm_frame" not in r["annotations"]["new"]
+    # a frame head's saved logits beside the label's: rescore decodes with them too (no card)
+    np.save(out / "m.frame.npy", np.zeros((2, 131072, 6), dtype=np.float16))
+    GE.rescore(out, "m", labels=labs, windows_csv=None)
+    again = json.loads((out / "m.genes.json").read_text())["annotations"]["new"]
+    assert "cds_exon_f1_hmm_frame" in again and again["cds_exon_f1_hmm"] == r["annotations"]["new"]["cds_exon_f1_hmm"]
     # the decoders on a made-up window: an exon [100, 200) on +, acceptor at 99 and donor at 200; calls blurred
     logit = np.full((1, 400), -5.0, np.float32)
     logit[0, 90:130] = 5

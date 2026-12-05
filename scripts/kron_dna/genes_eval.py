@@ -353,6 +353,140 @@ def chain_exons_framed(logit: np.ndarray, splice: np.ndarray, strand: str, seqs:
     return out
 
 
+def _logsig(x: np.ndarray) -> np.ndarray:
+    return -np.logaddexp(0.0, -x.astype(np.float32))
+
+
+#: What the training loss's class weights add to each channel's logits (a positive weighted w moves the logit of
+#: an honest probability up by ln w): ln of the weight of the hg38 training stores (gene-structure-v1: CDS share
+#: 0.64 %, weight 12.5; intron share 37 %, weight 1.3; splice-sites-v1: 0.006 %, weight 100, the cap). The decoder
+#: takes them off before it reads a logit as a probability.
+#: The decoder's defaults keep the splice head's logits as they are (a site's score is its raw logit: true sites
+#: sit near +5, others near -11) and take 1.5 off CDS; with ``site`` 6, ``clip`` 0.5 and ``exon_cost`` 40 they were
+#: set on the shrew's windows (5 Dec, one checkpoint of the 64-bp 9x8 run): shrew is a development species for
+#: this decoder, as beluga is for the chain decoders.
+HMM_SHIFT = dict(cds=1.5, intron=0.27, site=0.0)
+HMM_CLASS_WEIGHT_SHIFT = dict(cds=2.52, intron=0.27, site=4.61)
+
+
+def hmm_exons(cds: np.ndarray, intron: np.ndarray, sites: np.ndarray, strand: str, seqs: list,
+              frame: np.ndarray | None = None, hint: np.ndarray | None = None, exon_len: float = 200.0,
+              intron_len: float = 4500.0, between: float = 10000.0, site: float = 6.0, frame_w: float = 1.0,
+              hint_w: float = 2.0, shift: dict | None = None, brk: float | None = 4.0,
+              clip: float | None = 0.5, exon_cost: float = 40.0) -> set:
+    """Coding exons by a fixed hidden Markov decoder with a reading frame (after Tiberius's layer: transitions and
+    codon rules set by hand, nothing fitted; Gabriel et al. 2024). One strand; ``cds``, ``intron`` ``[windows, L]``
+    logits of that strand's channels, ``sites`` ``[windows, L, 4]`` the splice head's logits, ``seqs`` the windows'
+    base codes, all in forward coordinates (the minus strand is turned round inside). Returns ``{(window, start,
+    end)}`` of the coding runs of the best path, stop codon included, forward coordinates, end exclusive.
+
+    States: outside coding genes; a coding base at place 0, 1 or 2 of its codon; an intron that the coding base at
+    place 0, 1 or 2 follows. A base's score: outside = not coding and not intron; coding = coding and not intron
+    (and, with ``frame`` ``[windows, L, 3]`` logits of the head's frame channels, ``frame_w`` times its place and
+    not the two others); intron = intron and not coding. Moves, with the lengths' geometric rates: outside to place
+    0 only at ATG; place 2 to outside only after a stop codon; place 2 to place 0 only when the codon just read is
+    not a stop; into an intron only where its first two bases are GT or GC, out of it only after AG, each plus
+    ``site`` times the splice head's logit there (clipped to +-8). A codon split by an intron is not checked for
+    being a stop (three bases in a row are: an exon's first two bases after AG cannot open one). A path may begin
+    and end in any state: windows cut genes. With ``brk`` a chain may also break and pick up again without its frame
+    (a coding base leaves to outside at a donor, outside enters any place at an acceptor, each at the site's score
+    less ``brk``): the network misses exons, and without this one miss puts every later exon of the gene in a frame
+    with stop codons. ``hint`` ``[windows, L]`` bool, a protein alignment's coding bases of
+    this strand: ``hint_w`` is added to coding states there (evidence as a multiplier on the decoder's
+    probabilities, not an input to the network). ``shift``: what to take off the ``cds``, ``intron`` and ``site``
+    logits first (default :data:`HMM_SHIFT`). ``clip``: the calibrated CDS and intron logits are cut to +-clip
+    before they are read as probabilities (neighbouring bases' calls are not independent evidence: unclipped, a
+    confident stretch outvotes a splice site and exon ends drift). ``exon_cost`` is taken off at every entry into
+    coding (spurious short exons between two fair sites otherwise)."""
+    W, L = cds.shape
+    don_c, acc_c = (0, 1) if strand == "plus" else (2, 3)
+    turn = (lambda a: a) if strand == "plus" else (lambda a: a[:, ::-1])
+    seq = np.stack([np.asarray(q) for q in seqs]).astype(np.int16)
+    if strand == "minus":
+        seq = np.where(seq < 4, 3 - seq, seq)[:, ::-1]
+    sh = dict(HMM_SHIFT, **(shift or {}))
+    c, i = turn(cds).astype(np.float32) - sh["cds"], turn(intron).astype(np.float32) - sh["intron"]
+    if clip is not None:                          # neighbouring bases' calls are not independent evidence: a
+        c, i = np.clip(c, -clip, clip), np.clip(i, -clip, clip)   # confident stretch must not outvote a splice site
+    pc, nc, pi, ni = _logsig(c), _logsig(-c), _logsig(i), _logsig(-i)
+    don = site * np.clip(turn(sites[..., don_c]).astype(np.float32) - sh["site"], -8, 8)
+    acc = site * np.clip(turn(sites[..., acc_c]).astype(np.float32) - sh["site"], -8, 8)
+    em = np.empty((7, W, L), dtype=np.float32)                 # 0 outside, 1-3 coding place 0-2, 4-6 intron before 0-2
+    em[0] = nc + ni
+    coding = pc + ni
+    if hint is not None:
+        coding = coding + hint_w * turn(hint).astype(np.float32)
+    for k in range(3):
+        em[1 + k] = coding
+        em[4 + k] = nc + pi
+    if frame is not None:
+        f = turn(frame).astype(np.float32)
+        pf, nf = _logsig(f), _logsig(-f)
+        for k in range(3):
+            em[1 + k] += frame_w * (pf[..., k] + nf[..., (k + 1) % 3] + nf[..., (k + 2) % 3])
+    s0, s1, s2 = seq[:, :-2], seq[:, 1:-1], seq[:, 2:]
+    tri = lambda a, b, d: (s0 == a) & (s1 == b) & (s2 == d)
+    is_stop = np.zeros((W, L), dtype=bool)                     # [x]: the three bases ending just before x are a stop
+    is_stop[:, 3:] = (tri(3, 0, 0) | tri(3, 0, 2) | tri(3, 2, 0))[:, :L - 3]
+    is_atg = np.zeros((W, L), dtype=bool)                      # [x]: ATG starts at x
+    is_atg[:, :L - 2] = tri(0, 3, 2)
+    gt = np.zeros((W, L), dtype=bool)                          # [x]: an intron may start at x (GT or GC)
+    gt[:, :L - 1] = (seq[:, :-1] == 2) & ((seq[:, 1:] == 3) | (seq[:, 1:] == 1))
+    ag = np.zeros((W, L), dtype=bool)                          # [x]: an intron may end just before x (AG)
+    ag[:, 2:] = (seq[:, :-2] == 0) & (seq[:, 1:-1] == 2)
+    NEG = np.float32(-1e9)
+    t_out, t_start = np.float32(np.log1p(-1 / between)), np.float32(np.log(1 / between))
+    t_on, t_off = np.float32(np.log1p(-2 / exon_len)), np.float32(np.log(1 / exon_len))
+    t_in, t_leave = np.float32(np.log1p(-1 / intron_len)), np.float32(np.log(1 / intron_len))
+    v = em[:, :, 0].copy()                                     # [7, W]
+    v[1:4] -= exon_cost                                        # a path that begins inside an exon pays for it too
+    back = np.zeros((L, 7, W), dtype=np.int8)
+    for x in range(1, L):
+        new = np.empty_like(v)
+        # outside: from outside, or from place 2 after a stop codon
+        a, b = v[0] + t_out, np.where(is_stop[:, x], v[3] + t_off, NEG)
+        best, arg = np.maximum(a, b), np.where(b > a, 3, 0)
+        if brk is not None:                       # or a chain breaks: any coding place leaves at a donor, frame lost
+            for k in range(3):
+                d = np.where(gt[:, x], v[1 + k] + t_off + don[:, x] - brk, NEG)
+                best, arg = np.where(d > best, d, best), np.where(d > best, 1 + k, arg)
+        new[0], back[x, 0] = best, arg
+        # coding place k: from the place before (0 from 2 only if no stop was just read), from its intron after AG,
+        # and place 0 from outside at ATG
+        for k in range(3):
+            prev = 1 + (k - 1) % 3
+            a = v[prev] + t_on
+            if k == 0:
+                a = np.where(is_stop[:, x], NEG, a)
+            b = np.where(ag[:, x], v[4 + k] + t_leave + acc[:, x - 1] - exon_cost, NEG)
+            best, arg = np.where(b > a, b, a), np.where(b > a, 4 + k, prev)
+            if k == 0:
+                d = np.where(is_atg[:, x], v[0] + t_start - exon_cost, NEG)
+                best, arg = np.where(d > best, d, best), np.where(d > best, 0, arg)
+            if brk is not None:                   # a chain picks up at an acceptor in any frame (a missed exon, a
+                d = np.where(ag[:, x], v[0] + t_start + acc[:, x - 1] - brk - exon_cost, NEG)   # gene cut by the window)
+                best, arg = np.where(d > best, d, best), np.where(d > best, 0, arg)
+            new[1 + k], back[x, 1 + k] = best, arg
+        # intron before place k: from itself, or from the coding base at place k - 1 where GT or GC begins
+        for k in range(3):
+            prev = 1 + (k - 1) % 3
+            a = v[4 + k] + t_in
+            b = np.where(gt[:, x], v[prev] + t_off + don[:, x], NEG)
+            new[4 + k], back[x, 4 + k] = np.where(b > a, b, a), np.where(b > a, prev, 4 + k)
+        v = new + em[:, :, x]
+    out = set()
+    state = v.argmax(0)
+    path = np.empty((W, L), dtype=np.int8)
+    rows = np.arange(W)
+    for x in range(L - 1, -1, -1):
+        path[:, x] = state
+        state = back[x, state, rows]
+    code = (path >= 1) & (path <= 3)
+    for w, a, b in runs(code):
+        out.add((w, a, b) if strand == "plus" else (w, L - b, L - a))
+    return out
+
+
 def seqs_of(genome: str, win: pl.DataFrame) -> list:
     """The windows' base codes (for the framed decoder)."""
     bases = np.memmap(interim_dir("genome", genome) / "bases.u8", dtype=np.uint8, mode="r")
@@ -371,6 +505,9 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
           name: str = typer.Option(...), labels: list[str] = typer.Option(..., help="TAG=STORE, one per annotation"),
           windows_csv: Path = typer.Option(None, "--windows"), head: str = "genes", context: int = 1048576,
           splice_head: str = typer.Option("splice", help="its logits are saved too, for the snapped exons ('' = no)"),
+          frame_head: str = typer.Option("frame", help="a reading-frame head (six channels, prep_frame_labels.py): its "
+                                                       "logits are saved too and the frame-aware decoder reads them "
+                                                       "('' = no; a checkpoint without the head is scored without)"),
           device: str = "cuda",
           dtype: str = typer.Option("bf16", help="bf16 | fp16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap: e.g. 131072 runs a 1 Mb context "
@@ -416,11 +553,13 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             raise typer.BadParameter("--hint-skip needs --hint")
         model = model.to(dev).eval()
         sp_head = splice_head if splice_head in heads else ""
-        model.x_active, model.x_span = {head, sp_head} - {""}, (flank, flank + WIN)
+        fr_head = frame_head if frame_head in heads else ""
+        model.x_active, model.x_span = {head, sp_head, fr_head} - {""}, (flank, flank + WIN)
         unit = 2 ** model.config.n_down
         rows = [k for k in range(win.height) if EK.mine(k, sh)]
         pred = np.zeros((len(rows), WIN, len(ids)), dtype=np.float16)
         sp = np.zeros((len(rows), WIN, 4), dtype=np.float16) if sp_head else None
+        fr = np.zeros((len(rows), WIN, 6), dtype=np.float16) if fr_head else None
         t0 = time.time()
         for j, (k, r) in enumerate((k, r) for k, r in enumerate(win.iter_rows(named=True)) if EK.mine(k, sh)):
             seq = torch.from_numpy(XB.codes_of(contigs, bases, r["chrom"], r["start"] - flank, r["end"] + flank)).to(dev)
@@ -437,6 +576,8 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             pred[j] = model.last_x[head][0][:, :len(ids)].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
             if sp_head:
                 sp[j] = model.last_x[sp_head][0][:, :4].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
+            if fr_head:
+                fr[j] = model.last_x[fr_head][0][:, :6].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
         info = dict(label=label, checkpoint=str(where), step=int(state.get("step", -1)), genome=name, dtype=dtype,
                     context=context, chunk=chunk, hint=str(hint) if hint else None,
                     hint_skip=float(model.config.xhead_hint_skip) if hint else 0.0,
@@ -450,10 +591,12 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             np.save(d / f"{EK.tag(sh)}.npy", pred)
             if sp is not None:
                 np.save(d / f"{EK.tag(sh)}.splice.npy", sp)
+            if fr is not None:
+                np.save(d / f"{EK.tag(sh)}.frame.npy", fr)
             (d / f"{EK.tag(sh)}.json").write_text(json.dumps(dict(info, rows=rows, shard=list(sh)), indent=1))
             typer.echo(f"{label}: shard {EK.tag(sh)}, {len(rows)} windows in {info['seconds']:.0f} s")
             continue
-        finish(out, info, pred, lab, ids, sp, seqs_of(name, win), isoforms_of(labels, win))
+        finish(out, info, pred, lab, ids, sp, seqs_of(name, win), isoforms_of(labels, win), frame=fr)
 
 
 def hint_window(store, offset: int, flank: int, context: int, device=None) -> torch.Tensor:
@@ -542,16 +685,20 @@ def merge(out: Path, label: str, shards: int = typer.Option(..., help="n, as in 
     pred = np.zeros((win.height, WIN, len(ids)), dtype=np.float16)
     has_sp = all((d / f"{i}-of-{shards}.splice.npy").exists() for i in range(shards))
     sp = np.zeros((win.height, WIN, 4), dtype=np.float16) if has_sp else None
+    has_fr = all((d / f"{i}-of-{shards}.frame.npy").exists() for i in range(shards))
+    fr = np.zeros((win.height, WIN, 6), dtype=np.float16) if has_fr else None
     seen = np.zeros(win.height, dtype=int)
     for i, inf in enumerate(infos):
         pred[inf["rows"]] = np.load(d / f"{i}-of-{shards}.npy")
         if has_sp:
             sp[inf["rows"]] = np.load(d / f"{i}-of-{shards}.splice.npy")
+        if has_fr:
+            fr[inf["rows"]] = np.load(d / f"{i}-of-{shards}.frame.npy")
         seen[inf["rows"]] += 1
     if not (seen == 1).all():
         raise typer.BadParameter(f"{label}: windows not covered exactly once")
     finish(out, dict(infos[0], seconds=sum(i["seconds"] for i in infos), shards=shards), pred, lab, ids, sp,
-           seqs_of(infos[0]["genome"], win), isoforms_of(labels, win))
+           seqs_of(infos[0]["genome"], win), isoforms_of(labels, win), frame=fr)
 
 
 @app.command()
@@ -562,9 +709,9 @@ def rescore(out: Path, label: str, labels: list[str] = typer.Option(..., help="T
     info = json.loads((out / f"{label}.genes.json").read_text())
     info = {k: v for k, v in info.items() if k not in ("annotations", "disagreement")}
     lab, ids = labels_of(labels, win)
-    sp = out / f"{label}.splice.npy"
+    sp, fr = out / f"{label}.splice.npy", out / f"{label}.frame.npy"
     finish(out, info, np.load(out / f"{label}.genes.npy"), lab, ids, np.load(sp) if sp.exists() else None,
-           seqs_of(info["genome"], win), isoforms_of(labels, win))
+           seqs_of(info["genome"], win), isoforms_of(labels, win), frame=np.load(fr) if fr.exists() else None)
 
 
 def projection_scores(call: np.ndarray, truth: np.ndarray, ids: list[str], iso_call: dict | None = None,
@@ -706,7 +853,7 @@ def combined(out: Path, label: str, name: str = typer.Option(..., help="the proj
 
 
 def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], splice: np.ndarray | None = None,
-           seqs: list | None = None, iso: dict | None = None) -> None:
+           seqs: list | None = None, iso: dict | None = None, frame: np.ndarray | None = None) -> None:
     """Every metric from the logits ``pred`` [windows, WIN, channels] against each annotation's labels; with the
     splice head's logits ``splice`` [windows, WIN, 4] also the snapped exons."""
     label = info["label"]
@@ -726,6 +873,14 @@ def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], s
         if seqs is not None:
             snapped["framed"] = {st: chain_exons_framed(pred[..., ids.index(f"cds_{st}")], splice, st, seqs, sm_cds[st])
                                  for st in ("plus", "minus")}
+            if all(f"intron_{st}" in ids for st in ("plus", "minus")):          # the fixed frame-aware decoder
+                snapped["hmm"] = {st: hmm_exons(pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")],
+                                                splice, st, seqs) for st in ("plus", "minus")}
+                if frame is not None:             # the same decoder reading a frame head's six channels (frame0-2
+                    np.save(out / f"{label}.frame.npy", frame)                # plus, then minus) -> exons "hmm_frame"
+                    snapped["hmm_frame"] = {st: hmm_exons(
+                        pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")], splice, st, seqs,
+                        frame=frame[..., 3 * k:3 * k + 3]) for k, st in enumerate(("plus", "minus"))}
             outer = {"plus": ("utr5_plus", "utr3_plus"), "minus": ("utr3_minus", "utr5_minus")}     # below, above an exon
             if all(c in ids for cs_ in outer.values() for c in cs_):
                 snapped["terminal"] = {st: chain_exons_framed(
