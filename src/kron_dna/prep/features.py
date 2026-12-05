@@ -8,9 +8,10 @@ from pathlib import Path
 import polars as pl
 
 
-def read_features(gtf: Path, basic_only: bool = False, source: str = "") -> pl.DataFrame:
+def read_features(gtf: Path, basic_only: bool = False, source: str = "", with_phase: bool = False) -> pl.DataFrame:
     """exon, CDS, stop_codon and start_codon rows of a GTF or GFF3 (by name or its ``##gff-version 3`` line): chrom,
-    type, start0 (0-based), end (exclusive), strand, tid (GTF transcript_id; GFF3 the row's first Parent)."""
+    type, start0 (0-based), end (exclusive), strand, tid (GTF transcript_id; GFF3 the row's first Parent).
+    ``with_phase`` adds ``phase``, the row's eighth column as 0, 1 or 2 (-1 where it is not given)."""
     opener = gzip.open if str(gtf).endswith(".gz") else open
     rows = []
     want = {"exon", "CDS", "stop_codon", "start_codon"}
@@ -31,8 +32,10 @@ def read_features(gtf: Path, basic_only: bool = False, source: str = "") -> pl.D
                 continue
             m = (parent_re if gff3 else tid_re).search(c[8])
             if m:
-                rows.append((c[0], c[2], int(c[3]) - 1, int(c[4]), c[6], m.group(1)))
-    return pl.DataFrame(rows, schema=["chrom", "type", "start0", "end", "strand", "tid"], orient="row")
+                row = (c[0], c[2], int(c[3]) - 1, int(c[4]), c[6], m.group(1))
+                rows.append(row + (int(c[7]) if c[7] in ("0", "1", "2") else -1,) if with_phase else row)
+    return pl.DataFrame(rows, schema=["chrom", "type", "start0", "end", "strand", "tid"]
+                        + (["phase"] if with_phase else []), orient="row")
 
 
 
