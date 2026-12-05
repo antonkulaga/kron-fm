@@ -119,6 +119,17 @@ class KronGenomeConfig:
                                 # [heads, shortest half-life, longest half-life] (bases), set in the order given, each
                                 # tier taking its heads from those no earlier tier took ([[2, 30000, 1000000],
                                 # [2, 3000, 30000]]: 2 slow heads, 2 medium, the rest as the layer draws them)
+    layer_heads: list = field(default_factory=list)   # memory heads per direction of each core layer, one number per
+                                # layer in place of n_heads ([6, 6, 6, 8, 8, 8, 8, 8, 8]: wide heads low, more heads
+                                # high); d_model must divide by each
+    layer_tiers: list = field(default_factory=list)   # memory tiers per core layer, in place of slow_layers and
+                                # slow_tiers: rows [layer (0-based), heads, shortest half-life, longest half-life]
+                                # (bases), set in the order given; within a layer each row takes heads no earlier row
+                                # took ([[6, 2, 20000, 100000], [6, 2, 60000, 300000]]: layer 6 gets two heads at
+                                # 20-100 kb and two at 60-300 kb; layers with no row keep their own draw)
+    slow_freeze: bool = False   # the heads a tier set keep their decays: their rate, decay bias and (zero) input map
+                                # get no gradient, so training cannot shorten them (measured 5 Dec: over 170k steps
+                                # slow heads set at 166 kb fell to a median of 90 kb)
     coarse_ratio: int = 0       # > 0: a block over the core's states pooled by this many bins (64 at 32-bp bins =
                                 # 2,048 bp, 512 positions per Mb), added back through a map that starts at zero
     coarse_after: int = 5       # it runs after this many core layers
@@ -603,26 +614,78 @@ class InterKron(nn.Module):
         return x + self.out(h.reshape(b, n, -1).transpose(1, 2))
 
 
+def freeze_heads(mixer: nn.Module, heads: Sequence[int]) -> None:
+    """The decays of ``heads`` of a KronLSTM mixer get no gradient from here on: their rate (``A_log``), their
+    channels' decay bias (``dt_bias``) and the rows of the input-dependent map that :func:`set_slow_heads` zeroed
+    (the last map of ``f_proj``; weight decay leaves a zero at zero). Called again, the heads add to those frozen."""
+    n_heads = mixer.A_log.shape[0]
+    per = mixer.dt_bias.shape[0] // n_heads
+    frozen = sorted(set(getattr(mixer, "_frozen_heads", ())) | {int(k) for k in heads})
+    for h in getattr(mixer, "_freeze_hooks", ()):
+        h.remove()
+    mixer._frozen_heads = frozen
+    if not frozen:
+        mixer._freeze_hooks = []
+        return
+    keep_head = torch.ones(n_heads)
+    keep_head[frozen] = 0.0
+    keep_chan = keep_head.repeat_interleave(per)
+
+    def masked(keep: torch.Tensor):
+        def hook(grad: torch.Tensor) -> torch.Tensor:
+            k = keep.to(device=grad.device, dtype=grad.dtype)
+            return grad * k.view(-1, *([1] * (grad.dim() - 1)))
+        return hook
+    mixer._freeze_hooks = [mixer.A_log.register_hook(masked(keep_head)), mixer.dt_bias.register_hook(masked(keep_chan)),
+                           mixer.f_proj[-1].weight.register_hook(masked(keep_chan))]
+
+
 def apply_slow_heads(model: "KronGenome") -> int:
     """``set_slow_heads`` on both directions of the core layers ``config.slow_layers``: at construction, and again
     by hand after loading a checkpoint that was trained without them (a load overwrites the init; the heads it
     takes lose what they had learned). With ``config.slow_tiers`` each tier is set in turn, on heads no earlier
-    tier of that mixer took, in place of ``slow_heads`` and ``slow_range``. Returns how many mixers were set."""
+    tier of that mixer took, in place of ``slow_heads`` and ``slow_range``. With ``config.layer_tiers`` every row
+    names its own layer, in place of all of these (a mix that changes with depth). ``config.slow_freeze`` then
+    takes the gradient from the decays of every head a tier set (:func:`freeze_heads`). Returns how many mixers
+    were set."""
     c = model.config
-    tiers = [(int(h), float(lo), float(hi)) for h, lo, hi in c.slow_tiers] or [(c.slow_heads, *map(float, c.slow_range))]
+    if c.layer_tiers and c.slow_layers:
+        raise ValueError("layer_tiers names its layers itself: leave slow_layers empty")
+    per_layer: dict[int, list] = {}
+    if c.layer_tiers:
+        for row in c.layer_tiers:
+            if len(row) != 4:
+                raise ValueError(f"layer_tiers rows are [layer, heads, shortest, longest], got {row}")
+            per_layer.setdefault(int(row[0]), []).append((int(row[1]), float(row[2]), float(row[3])))
+    else:
+        tiers = [(int(h), float(lo), float(hi)) for h, lo, hi in c.slow_tiers] or [(c.slow_heads, *map(float, c.slow_range))]
+        per_layer = {int(i): tiers for i in c.slow_layers}
     n = 0
-    for i in c.slow_layers:
-        if not 0 <= int(i) < len(model.core):
-            raise ValueError(f"slow_layers names core layer {i} of {len(model.core)}")
-        block = model.core[int(i)]
+    for i, tiers in per_layer.items():
+        if not 0 <= i < len(model.core):
+            raise ValueError(f"a memory tier names core layer {i} of {len(model.core)}")
+        block = model.core[i]
         for mixer in (block.forward_mixer, block.backward_mixer):
             if mixer is not None and hasattr(mixer, "dt_bias"):
                 taken: list[int] = []
                 for heads, lo, hi in tiers:
                     taken += set_slow_heads(mixer, heads, lo / 2 ** c.n_down, hi / 2 ** c.n_down, c.slow_pick,
                                             c.slow_spread, tuple(taken))
+                if c.slow_freeze:
+                    freeze_heads(mixer, taken)
                 n += 1
     return n
+
+
+def core_heads(c: "KronGenomeConfig") -> list[int]:
+    """Memory heads per direction of each core layer: ``layer_heads`` when given, else ``n_heads`` everywhere."""
+    if not c.layer_heads:
+        return [c.n_heads] * c.n_layers
+    heads = [int(h) for h in c.layer_heads]
+    if len(heads) != c.n_layers or any(h < 1 or c.d_model % h for h in heads):
+        raise ValueError(f"layer_heads {c.layer_heads}: one head count per core layer ({c.n_layers}), each dividing "
+                         f"d_model {c.d_model}")
+    return heads
 
 
 class CoarseBlock(nn.Module):
@@ -823,8 +886,8 @@ class KronGenome(nn.Module):
         else:            # module order kept as before, so a seed builds the same v1/v2 weights as it always did
             self.stem = self._stem_conv(widths[0])
             self.down = nn.ModuleList(block(widths[i], widths[i + 1]) for i in range(c.n_down))
-        self.core = nn.ModuleList(BiKronLSTMBlock(c.d_model, c.n_heads, c.ff_units, c.dropout, i)
-                                  for i in range(c.n_layers))
+        self.core = nn.ModuleList(BiKronLSTMBlock(c.d_model, h, c.ff_units, c.dropout, i)
+                                  for i, h in enumerate(core_heads(c)))
         self.core_norm = nn.RMSNorm(c.d_model, eps=1e-5)
         if light:
             self._init_v2l_decoder(c)

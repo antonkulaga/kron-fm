@@ -247,3 +247,68 @@ def test_memory_tiers_live_in_the_core_package_for_every_model():
     half = math.log(2) / (mixer.A_log.exp()[:, None] * F.softplus(mixer.dt_bias.view(4, per)))
     assert abs(float(half[3, 0]) - 234) < 0.5 and abs(float(half[1, -1]) - 234) < 0.5 and abs(float(half[2, 0]) - 23) < 0.1
     assert G.set_slow_heads is kron_core.blocks.set_slow_heads        # the genome module's name is the same function
+
+
+def test_heads_per_layer_and_tiers_per_layer(monkeypatch):
+    """layer_heads gives each core layer its own head count; layer_tiers names the layer of every tier, so the
+    memory mix can change with depth; both are refused when they do not fit."""
+    c = G.KronGenomeConfig(d_model=48, n_heads=6, n_layers=3)
+    assert G.core_heads(c) == [6, 6, 6]
+    assert G.core_heads(G.KronGenomeConfig(d_model=48, n_heads=6, n_layers=3, layer_heads=[6, 6, 8])) == [6, 6, 8]
+    for bad in ([6, 8], [6, 6, 5], [6, 6, 0]):                        # not one per layer; not dividing 48; none
+        with pytest.raises(ValueError):
+            G.core_heads(G.KronGenomeConfig(d_model=48, n_heads=6, n_layers=3, layer_heads=bad))
+    built = []
+    real = G.BiKronLSTMBlock
+    monkeypatch.setattr(G, "BiKronLSTMBlock", lambda d, h, *a, **k: built.append(h) or real(d, h, *a, **k))
+    small(layer_heads=[1, 2])                                         # head dimensions 32 and 16
+    assert built[:2] == [1, 2]
+
+    seen = []
+    def fake(mixer, heads, lo, hi, pick, spread, skip=()):
+        seen.append((mixer, heads, lo, hi, skip))
+        return [len(skip) + j for j in range(heads)]
+
+    monkeypatch.setattr(G, "set_slow_heads", fake)
+
+    class WithDecay(CausalMixer):
+        def __init__(self, *a):
+            super().__init__(*a)
+            self.dt_bias = torch.nn.Parameter(torch.zeros(4))
+
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", WithDecay)
+    m = small(layer_tiers=[[1, 1, 8000, 80000], [1, 1, 800, 8000], [0, 1, 80, 800]])
+    by = {id(m.core[i].forward_mixer): i for i in (0, 1)} | {id(m.core[i].backward_mixer): i for i in (0, 1)}
+    calls = sorted((by[id(x[0])], *x[1:]) for x in seen)
+    # layer 0: one tier; layer 1: two tiers, the second on a head the first did not take; bases over 8-bp bins
+    assert calls == [(0, 1, 10.0, 100.0, ())] * 2 + [(1, 1, 100.0, 1000.0, (0,))] * 2 + [(1, 1, 1000.0, 10000.0, ())] * 2
+    with pytest.raises(ValueError):
+        small(layer_tiers=[[2, 1, 800, 8000]])                        # no such layer
+    with pytest.raises(ValueError):
+        small(layer_tiers=[[0, 1, 800, 8000]], slow_layers=[0])       # two ways to say where
+    with pytest.raises(ValueError):
+        small(layer_tiers=[[0, 1, 800]])
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", CausalMixer)
+
+
+def test_frozen_heads_get_no_gradient_on_their_decays():
+    mixer = kron_core.blocks.kronlstm_mixer(64, 4, 0)                 # built on CPU; never run here
+    per = mixer.dt_bias.shape[0] // mixer.A_log.shape[0]
+    taken = G.set_slow_heads(mixer, 1, 234.0, 8192.0)
+    G.freeze_heads(mixer, taken)
+
+    def grads():
+        for p in (mixer.A_log, mixer.dt_bias, mixer.f_proj[-1].weight):
+            p.grad = None
+        (mixer.A_log.sum() + mixer.dt_bias.sum() + mixer.f_proj[-1].weight.sum()).backward()
+        return (mixer.A_log.grad, mixer.dt_bias.grad.view(4, per), mixer.f_proj[-1].weight.grad.view(4, per, -1))
+
+    k = taken[0]
+    others = [h for h in range(4) if h != k]
+    for g in grads():
+        assert float(g[k].abs().sum()) == 0.0 and all(float((g[h] == 1).float().mean()) == 1.0 for h in others)
+    G.freeze_heads(mixer, [others[0]])                                # called again: the frozen heads add up
+    for g in grads():
+        assert float(g[k].abs().sum()) == 0.0 and float(g[others[0]].abs().sum()) == 0.0
+        assert float((g[others[1]] == 1).float().mean()) == 1.0
+    assert len(mixer._freeze_hooks) == 3                              # the first set of hooks was taken off
