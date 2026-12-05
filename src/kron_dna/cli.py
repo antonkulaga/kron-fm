@@ -2148,8 +2148,21 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter("--codon-on is 'masked' or 'all'")
         if not (np.diff(codon_st["first"]) >= 0).all():
             raise typer.BadParameter(f"{codon_store}: rows are not sorted by the codon's first base")
+        # (5 Dec) the training target is centred (91e614d, codon_eval): without the training codons' mean taken out
+        # every target shares one large component that a constant output nearly meets, and the first codon arm
+        # learned nothing beyond it (head .010 against the amino acid's .153, centred readout). The mean is taken
+        # over up to 300,000 codons outside the held-out split (--xhead-split != 1 at the codon's first base).
+        tr_c_ = np.arange(n_c_)
+        if xhead_split is not None:
+            sp_c_ = np.memmap(xhead_split, dtype=np.uint8, mode="r")
+            tr_c_ = tr_c_[np.asarray(sp_c_[codon_st["first"]]) == 1]
+        tr_c_ = np.sort(np.random.default_rng(2026).choice(tr_c_, min(300_000, len(tr_c_)), replace=False))
+        codon_st["centre"] = G.protein_centre(torch.from_numpy(codon_st["feat"][tr_c_].astype(np.int64)),
+                                              torch.from_numpy(codon_st["val"][tr_c_]),
+                                              torch.from_numpy(codon_st["scale"][tr_c_]), codon_dims)
         say(f"codon head: {n_c_:,} codons of {cj_.get('transcripts', '?')} transcripts from {codon_store.name}, "
-            f"{k_c_} features each, projected to {codon_dims}; weight {codon_weight:g}, scored on {codon_on} codons")
+            f"{k_c_} features each, projected to {codon_dims}; weight {codon_weight:g}, scored on {codon_on} codons; "
+            f"target centred on {len(tr_c_):,} training codons")
     rep_rng = np.random.default_rng([seed, rank, 2027])
     if repeat_channel:
         def open_repeat(d, n_bases: int, label: str):
@@ -3382,7 +3395,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             ok_c = model.last_codon_ok
             want_c = G.protein_targets(torch.from_numpy(codon_st["feat"][codon_idx].astype(np.int64)),
                                        torch.from_numpy(codon_st["val"][codon_idx]),
-                                       torch.from_numpy(codon_st["scale"][codon_idx]), codon_dims).to(dev)
+                                       torch.from_numpy(codon_st["scale"][codon_idx]), codon_dims,
+                                       codon_st["centre"]).to(dev)
             loss_c = G.codon_loss(model.last_codon.float()[ok_c], want_c[ok_c.to(want_c.device)])
             mlm = mlm + codon_weight * loss_c
             codon_losses.append(float(loss_c.detach()))
