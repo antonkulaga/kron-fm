@@ -24,8 +24,8 @@ second seed.
 | Tracks in | DNase, ATAC, core histone marks, TF ChIP, stranded RNA, TSS, splice usage, methylation; mouse and CHM13 equivalents | yes | breadth; TF ChIP is what the binding test scores |
 | Tracks out | other histone marks, eCLIP, FANTOM CAGE, STARR, PRO-cap alone, remaining RNA | yes | not in any measured run |
 | Gene head | ONE per-base head with 24 outputs (gene structure 14, splice sites 4, reading frame 6), trained on every window that has labels, from step 0 | yes | cycling one in four skipped three quarters of gene windows |
-| Gene loss | class-weighted cross-entropy per channel plus a soft-F1 term at 0.25 | yes | Tiberius: F1-type loss worth 2 to 9 points |
-| Gene decoding | a frame-aware Viterbi decoder fitted after training on frozen outputs, reading the learned frame channels; protein alignment merged after prediction | yes | Tiberius: frame-aware classes 11.8 points; our hint input learned no more than a merge (0.666 vs 0.664) |
+| Gene loss | cross-entropy per channel plus an F1 term, as Tiberius's released code has it: per coding class with the three frames kept apart, per sequence, with a penalty for coding called where there is none | yes (the exact form from the code, read 5 Dec) | Tiberius: the F1-type loss is worth 2 to 9 points by its own ablations |
+| Gene decoding | a frame-aware hidden Markov decoder after the network with FIXED, hand-set transitions and codon rules (start, splice signals, stops), as in Tiberius's code: nothing to train, written and tested before launch with no card. It reads the learned frame channels. Protein alignment enters the decoder as multipliers on its probabilities (a Tiberius branch does this), not the network | yes on a decoder after the network; fixed-not-fitted and evidence-in-the-decoder come from the released code | Tiberius: frame-aware classes 11.8 points; our hint input learned no more than a merge (0.666 vs 0.664) |
 | Sequence loss | 15 % masked bases, repeats weighted 0.1, reverse-complement augmentation | yes | |
 | Hidden blocks | kept as they run today: 20 % of each window hidden in blocks of 1 to 8 kb, track heads scored inside them; no latent-prediction term | **no: both designers left them out; the owner and all three seats keep them** (see below) | every current run trains with them, so dropping them is the untested change |
 | Contact loss | Hi-C pair head at 0.5 | yes | head learned (0.394 vs 0.047 for distance); task effect within noise |
@@ -104,7 +104,7 @@ No card, or under one card-day in total. All must pass.
 | 2 | Training table: benchmark species and their genera out; held-out regions out; clade shares | builder |
 | 3 | One manifest of every store with version and checksum | builder |
 | 4 | Exact-exon score of today's model on the nine species, and its checkpoint-to-checkpoint noise (we have neither) | builder |
-| 5 | New code with tests: the 24-output gene head's loader, the soft-F1 loss, head count and time scales per layer (today one count and one mix for all layers), an option to freeze the slow heads' rates, the frame-aware decoder | builder |
+| 5 | New code with tests: the 24-output gene head's loader, the F1 loss term, head count and time scales per layer (today one count and one mix for all layers), an option to freeze the slow heads' rates, the frame-aware decoder | builder |
 | 6 | Crop test, and 95k against 170k | trainer |
 | 7 | Per-layer reach on two existing checkpoints | trainer |
 | 8 | 2k-step run of the final recipe: step time per group, memory, updates per head and species | trainer |
@@ -127,6 +127,18 @@ No card, or under one card-day in total. All must pass.
   settings were tuned on beluga.
 - **The six current runs have no track-correlation row** in the ledger, only the variant panel and genes.
 - **The mitochondrial slice** is about 20 % of the loss as configured, not 5 %.
+
+## 6b. From the released code of six 2026 models (writer, 5 Dec; nothing installed or run)
+
+- **Tiberius**: about 8M parameters, 10 kb training windows, 15 output states with the frame inside the state; its
+  Markov layer is fixed by hand and only the network learns, fine-tuned through it after a first stage without it.
+  Our six separate frame outputs differ from its states; the decoder tests must show whether that matters.
+- **Cerberus**: 786 kb in, 32-bp bins, 8 recurrent state-space blocks, no U-net, no attention, 138M parameters, human
+  and mouse in one model: our kind of core at larger scale.
+- **OrionGeno**: a new bar for annotation by its own table (gene F1 75.1 against 64.7 for Tiberius on 20 species),
+  about 195M parameters, 640 kb window; weak on whole transcripts (41.8; human 12.2). To add to our nine-species
+  benchmark it needs the owner's word and a trust-register row.
+- **None of the six feeds evidence into the network during training.**
 
 ## 7. Decisions for the owner
 
