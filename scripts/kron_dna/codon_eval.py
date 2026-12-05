@@ -108,11 +108,11 @@ def main() -> None:
     cand = np.flatnonzero(held)
     while done < a.windows and tries < 20 * a.windows:
         tries += 1
-        centre = int(first[rng.choice(cand)])
-        k = int(np.searchsorted(starts, centre, side="right") - 1)
+        mid = int(first[rng.choice(cand)])
+        k = int(np.searchsorted(starts, mid, side="right") - 1)
         if ends[k] - starts[k] < ctx:
             continue
-        lo = min(max(centre - ctx // 2, starts[k]), ends[k] - ctx)
+        lo = min(max(mid - ctx // 2, starts[k]), ends[k] - ctx)
         lo = starts[k] + (lo - starts[k]) // unit * unit
         i0, i1 = np.searchsorted(first, [lo - 2_000_000, lo + ctx + 2_000_000])
         rows = np.arange(i0, i1)
