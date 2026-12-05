@@ -1,0 +1,127 @@
+# KronGenome from scratch: one design, compiled from two independent designers (5 Dec 2026)
+
+Draft for the owner's decision. Nothing here is started.
+
+**How it was made.** Three inputs: the trainer's evidence ledger (every arm since November with control, numbers,
+noise and verdict), the builder's list of data and modules that exist, and the writer's literature brief (77
+sources to 2 Dec 2026, most 2026 preprints read as abstracts). Two designers, Claude Fable and GPT Astra, each
+answered the same ten-part brief without seeing the other, then read each other's answer, checked disputed facts
+in the code and revised. This file is the builder's compilation: where they agree it follows them; where they
+still disagree it says so, picks one, and names the measurement that would settle it.
+
+## 1. The design
+
+One model for tracks, variant effects and gene annotation, trained once from scratch on a frozen recipe, with a
+second seed.
+
+| Part | Choice | Both agree? | Evidence |
+|---|---|---|---|
+| Bins, encoder, decoder | 64-bp bins, the current lean conv encoder and decoder, 1-bp skip kept | yes | removing the 1-bp skip costs 0.197 bits; bin ladder within noise |
+| Core | KronLSTM, width 384, 9 layers, 8 heads per direction (the trunk of the current 64-bp 9x8 run) | yes, after round 2 | width was never varied; this trunk has a like-for-like history to compare against |
+| Time scales | graded by depth, set by initialisation, trainable: layers 1-3 ordinary; 4-6 two of eight heads at 2-20 kb; 7-9 two at 2-20 kb and two at 20-200 kb | no: Astra wants only one 10-100 kb head in layers 7-9 | the same mix in every layer was within noise; grading by depth is untested anywhere; a no-tiers side arm reads it at 30k |
+| Parameters | about 57 million | yes | |
+| Track heads | KronLSTM heads, one output per track, cycled in four groups | yes | +0.074 DNase over MLP heads |
+| Tracks in | DNase, ATAC, core histone marks, TF ChIP, stranded RNA, TSS, splice usage, methylation; mouse and CHM13 equivalents | yes | breadth; TF ChIP is what the binding test scores |
+| Tracks out | other histone marks, eCLIP, FANTOM CAGE, STARR, PRO-cap alone, remaining RNA | yes | not in any measured run |
+| Gene head | ONE per-base head with 24 outputs (gene structure 14, splice sites 4, reading frame 6), trained on every window that has labels, from step 0 | yes | cycling one in four skipped three quarters of gene windows |
+| Gene loss | class-weighted cross-entropy per channel plus a soft-F1 term at 0.25 | yes | Tiberius: F1-type loss worth 2 to 9 points |
+| Gene decoding | a frame-aware Viterbi decoder fitted after training on frozen outputs, reading the learned frame channels; protein alignment merged after prediction | yes | Tiberius: frame-aware classes 11.8 points; our hint input learned no more than a merge (0.666 vs 0.664) |
+| Sequence loss | 15 % masked bases, repeats weighted 0.1, reverse-complement augmentation | yes | |
+| Contact loss | Hi-C pair head at 0.5 | yes | head learned (0.394 vs 0.047 for distance); task effect within noise |
+| Species mix | 50 % human hg38, 10 % CHM13, 15 % mouse, 20 % other animals by clade, 5 % mitochondria; benchmark species and their genera removed from training | yes | protects human track exposure; fixes relatives of test species in training |
+| Schedule | AdamW, peak 4e-4, 2k warm-up, cosine, weight average 0.999, no curriculum | yes | |
+
+**Left out, by both designers, each on our own evidence:**
+
+- **Latent prediction (JEPA)**: never helped a task at equal everything; collapsed twice.
+- **Hidden blocks**: bases inside them are predicted at composition level; the core adds 0.005 bits.
+- **Protein-feature target in the trunk**: our one arm was on a faulty target and says nothing; the one published DNA
+  model distilled from a protein model left its DNA task flat. A bet, not a result.
+- **Alignment hint as model input**: trained hint equals a plain merge after prediction, and no gene finder feeds
+  evidence in.
+- **Conditioning on cell kind (cancer / primary / other)**: kept as labels for evaluation only in this run; it is the
+  largest possible change and has no arm of ours behind it.
+- **Fine-bin side branches, coarse blocks, learned chunking, depth growth, a new core family, a new optimiser.**
+
+## 2. What the two designers still disagree on, and what I chose
+
+| Question | Fable | Astra | Chosen | What settles it, and when |
+|---|---|---|---|---|
+| Bases per step | about 1 Mb (two 524 kb windows) | 262 kb, one window | **about 1 Mb** | score the 64-bp run near 95k against 170k: what a quarter of the data costs on this trunk. Before step 0 |
+| Window length | 524 kb, or 262 kb if a crop test allows | 262 kb | **decided by the crop test**, default 2 x 524 kb | same model scored on windows cropped to 262 kb, 524 kb, 1 Mb. Before step 0 |
+| Long heads | 18 of 72 per direction, by depth | 3 of 72 | **Fable's**, cut back if the reach check says lower layers do not use them | per-layer reach on two existing checkpoints before step 0; no-tiers arm at 30k |
+| Steps | 380k | 300k | **380k** | budget choice; 380k keeps matched-step comparison with today's runs |
+| Second seed | in parallel, may stop at 150k | both seeds to the end, one after the other on one card | **in parallel; stops at 150k only if the seeds agree within noise** | owner's call on cards |
+| Side arms | no tiers; width 512; a convolution change | no tiers only | **no tiers only** (width 512 if a card is idle) | 30k steps, read at 10k, 20k, 30k |
+| Extra local convolutions in the gene head | yes | no | **no** | the conv head probe was not better than the KronLSTM head (0.378 vs 0.384 splice AP) |
+
+## 3. Cost and what it displaces
+
+| Item | Card-days (A100) |
+|---|---|
+| Seed A, 380k steps at the measured 0.95 h per 1k | 15.0 |
+| Seed B to 150k (to the end: +9) | 5.9 |
+| No-tiers side arm, 30k | 1.2 |
+| Pre-launch timing and decoder fitting | 1.0 |
+| **Total** | **about 23** (32 if seed B runs to the end) |
+
+Two cards for 15 days and a third for two days. Lines that would stop: the 64-bp run with latent prediction (behind
+its twin), and the two runs with fine-bin side branches (lowest rows of the panel). The 64-bp 9x8 run with the frame
+head continues as the comparator for annotation.
+
+Astra's alternative fits one card (9 to 14 card-days, two full seeds, only the latent-prediction run stops) by
+training on a quarter of the bases per seed. Nothing in our evidence says a quarter is enough, and nothing says it
+is not: that is the 95k-against-170k check.
+
+## 4. How it is judged (written before launch)
+
+- **Read** at 10k / 20k / 30k for defects and the side arm; at 130k / 140k / 150k; at 360k / 370k / 380k. Always the
+  mean of three checkpoints, on the averaged weights.
+- **Primary measure**: exact coding-exon F1 over the nine benchmark species from DNA alone, against today's model
+  rescored with the same decoder. Success is a gain of at least 0.03 in both seeds. Outside bars: protein alignment
+  0.789, Tiberius 0.875.
+- **Guardrails**: tracks, binding and human-accelerated-region scores not below the named historical controls by
+  more than the measured noise (0.01 binding, 0.03 HAR).
+- **Dropped from decisions** because they separate nothing: Vex-seq, the eQTL score, the moving-window loss,
+  single-checkpoint enhancer rankings.
+
+## 5. Before step 0
+
+No card, or under one card-day in total. All must pass.
+
+| # | Check | Whose |
+|---|---|---|
+| 1 | Reading-frame stores for every training genome: frame equals the coding label per strand; no stops inside frames | builder (rebuild running 5 Dec) |
+| 2 | Training table: benchmark species and their genera out; held-out regions out; clade shares | builder |
+| 3 | One manifest of every store with version and checksum | builder |
+| 4 | Exact-exon score of today's model on the nine species, and its checkpoint-to-checkpoint noise (we have neither) | builder |
+| 5 | New code with tests: the 24-output gene head's loader, the soft-F1 loss, depth-graded time scales, the frame-aware decoder | builder |
+| 6 | Crop test, and 95k against 170k | trainer |
+| 7 | Per-layer reach on two existing checkpoints | trainer |
+| 8 | 2k-step run of the final recipe: step time per group, memory, updates per head and species | trainer |
+| 9 | Save, stop, resume gives the same stream | trainer |
+| 10 | Stop rules, margins, read checkpoints and the sealed test loci in one dated file | trainer |
+
+## 6. What the designers found wrong in our own records
+
+- **We have no exact-exon number for our model** to put beside Tiberius's 0.875; the 0.37 quoted is one species, with
+  a hint, snapped to splice sites.
+- **"Time scales stay where initialised" is partly by construction**: slow heads have their input map set to zero and
+  that map is weight-decayed, while the rates are not. Checked in the code by both.
+- **The half-precision worry is refuted**: the recurrent state and its decay are computed in full precision.
+- **The published "range grew with depth"** is a profile across layers, not growth during training; it was compared
+  with ours as if like for like.
+- **"More species helped genes"** is 0.576 against 0.568 with a noise of 0.021: not shown.
+- **The frame-aware decoder we have** reads frame from stop codons in the sequence, never from a frame head, and its
+  settings were tuned on beluga.
+- **The six current runs have no track-correlation row** in the ledger, only the variant panel and genes.
+- **The mitochondrial slice** is about 20 % of the loss as configured, not 5 %.
+
+## 7. Decisions for the owner
+
+1. **Cards**: two cards for 15 days plus a third for two (this design), or one card with a quarter of the bases per
+   seed (Astra's alternative)?
+2. **Proteins**: out of the trunk and merged after prediction (both designers), or one extra 30k side arm with the
+   corrected protein-feature target from step 0 (about 1.2 card-days, and a fetch of features for the training
+   species)?
+3. **Which lines stop**: the three named in section 3, or others?
