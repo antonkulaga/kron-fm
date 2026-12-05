@@ -614,6 +614,7 @@ def test_an_init_adding_a_genome_after_a_further_one_keeps_every_old_readout_row
 
 
 HINTS: list = []
+SKIPS: list = []                                    # xhead_hint_skip of each model the command built
 
 
 class StubWithHints(StubWithHeads):
@@ -622,6 +623,7 @@ class StubWithHints(StubWithHeads):
     def __init__(self, config):
         super().__init__(config)
         self.x_hint, self.hints_config = None, list(config.xhead_hints)
+        SKIPS.append(config.xhead_hint_skip)
 
     def forward(self, seq, segments=None, context=None):
         HINTS.append((self.training, None if self.x_hint is None else
@@ -669,6 +671,9 @@ def test_a_hint_reaches_the_head_in_training_and_stays_out_of_held_out_scores(ge
     assert all(not x[x[:, 4, 0] == 0].any() for x in held)             # a withheld row is all zero
     _, seen = go("eval", ["--hint-drop", "0", "--eval-hints"])
     assert any(h is not None for tr, h, _ in seen if not tr)
+    assert set(SKIPS) == {0.0}                                         # no --hint-skip: the hint enters the input only
+    go("skip", ["--hint-skip", "3"])
+    assert SKIPS[-1] == 3.0                                            # the model is built with the path to the outputs
     short = tmp_path / "short"
     short.mkdir()
     np.zeros(10, dtype=np.uint8).tofile(short / "splice.u8")

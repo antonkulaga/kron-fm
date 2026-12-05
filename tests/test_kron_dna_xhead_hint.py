@@ -133,3 +133,61 @@ def test_hint_options_name_the_primary_and_further_genomes():
     for bad in (["genes"], ["genes=/a", "other=/b"], ["genes=/a", "genes=/b"], ["genes=m:/a", "genes=m:/b"]):
         with pytest.raises(ValueError):
             HN.parse_options(bad)
+
+
+def test_a_hint_skip_starts_the_head_at_the_hint_plus_its_own_outputs(cpu_mixer):
+    """``xhead_hint_skip``: the head's outputs plus the value on each hinted channel; nothing without a hint, nothing
+    on the other head, and a checkpoint from before the option fits (one new key)."""
+    seq = torch.randint(0, 4, (2, 256), generator=torch.Generator().manual_seed(2))
+    hinted = small(xhead_hints=[["genes", 6]])
+    m = small(xhead_hints=[["genes", 6]], xhead_hint_skip=3.0)
+    missing = m.load_state_dict(hinted.state_dict(), strict=False)
+    assert missing.missing_keys == ["xhint_skip.genes.weight"] and not missing.unexpected_keys
+    assert not hinted.xhint_skip                                       # the option off: no such parameters
+    hint = torch.zeros(2, 6, 256)
+    hint[0, 1, 100:120] = 1.0
+    hint[0, 5] = 1.0                                                   # "this row carries a hint": no output of its own
+    base = run(hinted, seq, {"genes": hint})
+    got = run(m, seq, {"genes": hint})
+    want = base["genes"].clone()
+    want[0, 100:120, 1] += 3.0
+    assert torch.allclose(got["genes"], want, atol=1e-6) and torch.equal(got["other"], base["other"])
+    assert torch.equal(run(m, seq)["genes"], run(hinted, seq)["genes"])              # no hint: the same model
+    part = run(m, seq, {"genes": hint}, span=(96, 136))
+    assert torch.allclose(part["genes"], got["genes"][:, 96:136], atol=1e-6)
+    with pytest.raises(ValueError, match="plus one"):                  # a hint that is not the head's own channels
+        small(xhead_hints=[["genes", 4]], xhead_hint_skip=3.0)
+    m.train()
+    m.x_hint, m.x_span = {"genes": hint}, None
+    m(seq)
+    m.last_x["genes"].sum().backward()
+    assert m.xhint_skip["genes"].weight.grad.abs().sum() > 0           # it is trained
+
+
+def test_a_binned_head_takes_the_hint_skip_as_the_bin_mean(cpu_mixer):
+    seq = torch.randint(0, 4, (1, 256), generator=torch.Generator().manual_seed(2))
+    kw = dict(xheads=[["genes", 5, 8], ["other", 3]], xhead_hints=[["genes", 6]])
+    base, m = small(**kw), small(**kw, xhead_hint_skip=2.0)
+    hint = torch.zeros(1, 6, 256)
+    hint[0, 2, 100:108] = 1.0                                          # half of bin 12 (96:104), half of bin 13
+    a, b = run(base, seq, {"genes": hint}), run(m, seq, {"genes": hint})
+    d = b["genes"] - a["genes"]
+    assert torch.allclose(d[0, 12:14, 2], torch.tensor([1.0, 1.0]), atol=1e-6) and d.abs().sum().item() == pytest.approx(2.0, abs=1e-4)
+
+
+@pytest.mark.parametrize("by", ["rows", "length"])
+def test_a_split_forward_adds_the_hint_skip_as_the_whole_forward_does(cpu_mixer, monkeypatch, by):
+    from test_kron_dna_split import forced_replicas
+    forced_replicas(monkeypatch)
+    m = small(xhead_hints=[["genes", 6]], xhead_hint_skip=2.0)
+    seq = torch.randint(0, 4, (2, 512), generator=torch.Generator().manual_seed(2))
+    hint = (torch.rand(2, 6, 512, generator=torch.Generator().manual_seed(4)) > 0.7).float()
+    whole = run(m, seq, {"genes": hint})
+    m.x_hint, m.x_span = {"genes": hint}, None
+    pieces, _ = m.forward_split(seq, devices=["cpu", "cpu"], by=by)
+    got = torch.zeros_like(whole["genes"])
+    for p in pieces:
+        got[p.rows, p.x_at[0]:p.x_at[1]] = p.x["genes"]
+    assert torch.allclose(got, whole["genes"], rtol=1e-4, atol=1e-5)
+    sum(p.x["genes"].sum() for p in pieces).backward()
+    assert m.xhint_skip["genes"].weight.grad.abs().sum() > 0

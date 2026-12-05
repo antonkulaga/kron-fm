@@ -63,14 +63,14 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     SZ.windows(out, name="toy", n=2, seed=0, context=131072, chroms="", keep=None, max_n=0.0)
     labs = [f"old={tmp_path / 'old'}", f"new={tmp_path / 'new'}"]
     GE.score(out, [f"m={tmp_path / 'ck.pt'}"], name="toy", labels=labs,
-             windows_csv=None, head="genes", splice_head="splice", context=131072, device="cpu", dtype="bf16", shard="", chunk=0, hint=None)
+             windows_csv=None, head="genes", splice_head="splice", context=131072, device="cpu", dtype="bf16", shard="", chunk=0, hint=None, hint_skip=0.0)
     GE.score(out, [f"c={tmp_path / 'ck.pt'}"], name="toy", labels=labs,      # the memory cap: the same logits
-             windows_csv=None, head="genes", splice_head="splice", context=131072, device="cpu", dtype="bf16", shard="", chunk=16384, hint=None)
+             windows_csv=None, head="genes", splice_head="splice", context=131072, device="cpu", dtype="bf16", shard="", chunk=16384, hint=None, hint_skip=0.0)
     assert np.allclose(np.load(out / "c.genes.npy").astype(np.float32), np.load(out / "m.genes.npy").astype(np.float32),
                        rtol=1e-2, atol=1e-2)
     for i in (0, 1):                                    # the same in two shards, merged: the same logits and metrics
         GE.score(out, [f"s={tmp_path / 'ck.pt'}"], name="toy", labels=labs, windows_csv=None, head="genes", splice_head="splice",
-                 context=131072, device="cpu", dtype="fp32", shard=f"{i}/2", chunk=0, hint=None)
+                 context=131072, device="cpu", dtype="fp32", shard=f"{i}/2", chunk=0, hint=None, hint_skip=0.0)
     assert not (out / "s.genes.json").exists()
     GE.merge(out, "s", shards=2, labels=labs, windows_csv=None)
     assert np.array_equal(np.load(out / "s.genes.npy"), np.load(out / "m.genes.npy"))
@@ -81,7 +81,7 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     torch.nn.init.normal_(hinted.xhint["genes"].weight, std=0.5)
     torch.save(dict(config=cfg_h.to_dict(), model=hinted.state_dict(), step=8), tmp_path / "ckh.pt")
     kw = dict(name="toy", labels=labs, windows_csv=None, head="genes", splice_head="splice", context=131072, device="cpu",
-              dtype="fp32", shard="")
+              dtype="fp32", shard="", hint_skip=0.0)
     GE.score(out, [f"h0={tmp_path / 'ckh.pt'}"], chunk=0, hint=None, **kw)
     GE.score(out, [f"h1={tmp_path / 'ckh.pt'}"], chunk=0, hint=tmp_path / "old", **kw)
     GE.score(out, [f"h2={tmp_path / 'ckh.pt'}"], chunk=16384, hint=tmp_path / "old", **kw)
@@ -89,6 +89,18 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     assert np.allclose(h0, np.load(out / "m.genes.npy").astype(np.float32), atol=1e-2)     # no hint: the head alone
     assert np.abs(h1 - h0).max() > 0.05 and np.allclose(h2, h1, rtol=1e-2, atol=1e-2)
     assert json.loads((out / "h1.genes.json").read_text())["hint"] == str(tmp_path / "old")
+    # --hint-skip on a checkpoint trained without it: the hint, times the value, on top of the hinted outputs
+    kw["hint_skip"] = 3.0
+    GE.score(out, [f"h3={tmp_path / 'ckh.pt'}"], chunk=0, hint=tmp_path / "old", **kw)
+    GE.score(out, [f"h4={tmp_path / 'ckh.pt'}"], chunk=16384, hint=tmp_path / "old", **kw)
+    h3, h4 = (np.load(out / f"{t}.genes.npy").astype(np.float32) for t in ("h3", "h4"))
+    d = h3 - h1
+    assert (np.abs(d) < 0.02).mean() > 0.5 and np.abs(d - 3).min() < 0.02            # 0 off the hint, 3 on it
+    assert np.all((np.abs(d) < 0.02) | (np.abs(d - 3) < 0.02)) and np.allclose(h4, h3, rtol=1e-2, atol=1e-2)
+    assert json.loads((out / "h3.genes.json").read_text())["hint_skip"] == 3.0
+    with pytest.raises(typer.BadParameter):                                 # the path without a hint
+        GE.score(out, [f"x={tmp_path / 'ckh.pt'}"], chunk=0, hint=None, **kw)
+    kw["hint_skip"] = 0.0
     with pytest.raises(typer.BadParameter):                                 # a checkpoint without a hint input
         GE.score(out, [f"x={tmp_path / 'ck.pt'}"], chunk=0, hint=tmp_path / "old", **kw)
     rs = json.loads((out / "s.genes.json").read_text())

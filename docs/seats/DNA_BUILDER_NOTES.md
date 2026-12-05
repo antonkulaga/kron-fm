@@ -1494,3 +1494,19 @@ Anton 644400773).
   0.038 (zebrafish; plain refused), frog 0.145 / 0.169 (Xenopus; plain refused; gene ids with spaces crash Liftoff:
   scratch `liftoff/code/epus_again.sh` rewrites them), silkworm fails (fly; both refused). Polished alone:
   `liftoff/code/score_polished.sh`. Conventional baselines are complete except Helixer (trust row).
+
+## 5 Dec, morning: hint pilot read; a hint-to-output path (`--hint-skip`)
+
+- Pilot (trainer, 160k, six species, mean genic F1): with hint 0.666, without 0.553, miniprot alone 0.695, Tiberius
+  0.697; test noise SD 0.021 on the mean (0.04 frog, 0.08 silkworm). Anton asked to pick: continue or stop (trainer's
+  question in human decisions, 646914509).
+- Built `xhead_hint_skip` / `--hint-skip V` (default 0 = off): the hint also goes to the head's outputs through a
+  1x1 map without bias, V on each channel's own hint, 0 elsewhere; key `xhint_skip.<head>.weight`. Tests: whole,
+  span, binned head, split forward, CLI, scorer (`genes_eval.py score --hint-skip V` tries it untrained). Jobs
+  6739168 (82 passed; its 1 failure was the scorer test caught mid-edit) and 6739187 (7 passed).
+- Measured without a card (scratch `hintskip/add.py`: saved logits + V x hint, then `rescore`), pilot 160k:
+  with hint 0.666 -> 0.680 (V 2, 4, 8 alike); frog 0.546 -> 0.578, silkworm 0.398 -> 0.448. Without hint +
+  path (= model's calls joined with miniprot's) 0.664: the same as 10k steps of hint training reached. Still under
+  miniprot alone: on frog and silkworm the model's own calls where the hint is silent cost more than they add,
+  and a path that only adds cannot remove them. So the path is a small gain (within noise), not the fix; what a
+  longer run has to learn is to drop its own calls where the hint is silent on distant species.

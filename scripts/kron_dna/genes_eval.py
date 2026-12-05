@@ -376,7 +376,10 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
           hint: Path = typer.Option(None, help="a label store of this genome (a carried-over annotation: miniprot's, "
                                                "Liftoff's) given to the head as its hint; the checkpoint must have "
                                                "been trained with --xhead-hint. Without it such a checkpoint is "
-                                               "scored on the sequence alone")
+                                               "scored on the sequence alone"),
+          hint_skip: float = typer.Option(0.0, help="with --hint, for a checkpoint trained without --hint-skip: add "
+                                                    "the hint to the head's outputs at this value, untrained (the "
+                                                    "level a run with --hint-skip starts from)")
           ) -> None:
     sh = EK.parse_shard(shard)
     win = pl.read_csv(windows_csv or out / "windows.csv")
@@ -400,6 +403,14 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             if n_hint != len(hint_store.ids) + 1:
                 raise typer.BadParameter(f"{label}: --hint has {len(hint_store.ids)} channels; the checkpoint's "
                                          f"{head} head reads {'no hint' if n_hint is None else n_hint - 1}")
+            if hint_skip > 0 and not model.config.xhead_hint_skip:
+                with_skip = G.KronGenome(G.KronGenomeConfig(**{**model.config.to_dict(), "xhead_hint_skip": hint_skip}))
+                lacking = with_skip.load_state_dict(model.state_dict(), strict=False)
+                if lacking.unexpected_keys or any(not k.startswith("xhint_skip.") for k in lacking.missing_keys):
+                    raise RuntimeError(f"{label}: the checkpoint does not fit its own model with the path: {lacking}")
+                model = with_skip
+        elif hint_skip > 0:
+            raise typer.BadParameter("--hint-skip needs --hint")
         model = model.to(dev).eval()
         sp_head = splice_head if splice_head in heads else ""
         model.x_active, model.x_span = {head, sp_head} - {""}, (flank, flank + WIN)
@@ -425,6 +436,7 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
                 sp[j] = model.last_x[sp_head][0][:, :4].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
         info = dict(label=label, checkpoint=str(where), step=int(state.get("step", -1)), genome=name, dtype=dtype,
                     context=context, chunk=chunk, hint=str(hint) if hint else None,
+                    hint_skip=float(model.config.xhead_hint_skip) if hint else 0.0,
                     n_windows=win.height, seconds=round(time.time() - t0, 1))
         del model
         if dev.type == "cuda":

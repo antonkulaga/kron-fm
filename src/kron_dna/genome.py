@@ -160,6 +160,11 @@ class KronGenomeConfig:
                                 # genes head's own label channels plus one "a projection exists here" channel),
                                 # given per forward in ``x_hint``; a map that starts at zero adds it to the states
                                 # the head reads, so a checkpoint from before behaves the same until trained with it
+    xhead_hint_skip: float = 0.0    # > 0: a hinted head whose hint is its own output channels plus one also gets
+                                # the hint added to its outputs, through a per-channel map without bias that starts
+                                # at this value on each channel's own hint and at zero elsewhere. The head then
+                                # starts from "what the hint marks, and what the head itself finds" and learns the
+                                # corrections; a zero or absent hint changes nothing. 0: no such path (as before)
     xhead_hidden: int = 0       # hidden width of the further heads (0: as the other MLP heads), their memory knob
     xhead_kind: str = "mlp"     # the further heads' kind: "mlp" (MLPHead, per position) or "kron" (KronHead: a
                                 # per-base readout plus bidirectional KronLSTM layers over xhead_bin-base means)
@@ -953,6 +958,18 @@ class KronGenome(nn.Module):
         self.xhint = nn.ModuleDict({n: nn.Conv1d(k, width, 7, padding=3, bias=False) for n, k in hints.items()})
         for m in self.xhint.values():
             nn.init.zeros_(m.weight)
+        self.xhint_skip = nn.ModuleDict()
+        if c.xhead_hint_skip > 0:
+            outs = {n: k for n, k, _ in rows}
+            for n, k in hints.items():
+                if k != outs[n] + 1:
+                    raise ValueError(f"xhead_hint_skip: the hint of {n} has {k} channels, need its {outs[n]} outputs "
+                                     f"plus one")
+                m = nn.Conv1d(k, outs[n], 1, bias=False)
+                with torch.no_grad():
+                    m.weight.zero_()
+                    m.weight[:, :outs[n], 0] = torch.eye(outs[n]) * float(c.xhead_hint_skip)
+                self.xhint_skip[n] = m
         # the hints of the next forward (not saved): {head: [B, channels, L] float over the whole window}, or None
         self.x_hint: dict[str, torch.Tensor] | None = None
         self._hint_made: dict = {}                    # head -> (the hint tensor, its mapped states), per forward
@@ -1015,6 +1032,13 @@ class KronGenome(nn.Module):
                 out[n] = torch.utils.checkpoint.checkpoint(h, xin, use_reentrant=False).transpose(1, 2)
             else:
                 out[n] = h(xin).transpose(1, 2)
+            if hint is not None and n in self.xhint_skip:
+                # the hint straight to the outputs (xhead_hint_skip), cut and averaged like the states
+                # (its weight is this model's own in a split forward too: a copy on the piece's card, the gradient
+                # flowing back)
+                w = self.xhint_skip[n].weight.to(device=x.device, dtype=x.dtype)
+                cut = (hint if rows is None else hint[rows])[..., lo:hi].to(device=x.device, dtype=x.dtype)
+                out[n] = out[n] + F.conv1d(cut if b == 1 else F.avg_pool1d(cut, b), w).transpose(1, 2)
         return out, (lo, hi)
 
     def _stem_conv(self, width: int) -> nn.Conv1d:

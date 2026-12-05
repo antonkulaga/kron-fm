@@ -1367,6 +1367,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                       "'hint'. One head only. See kron_dna.hints"),
                  hint_drop: float = typer.Option(0.5, help="with a hint: the share of training rows whose hint is "
                                                  "withheld, so the head still works without one"),
+                 hint_skip: float = typer.Option(0.0, help="with a hint: also add it to the head's outputs, through a "
+                                                 "per-channel map that starts at this value on each channel's own "
+                                                 "hint (e.g. 3), so the head starts from what the hint marks plus "
+                                                 "what it finds itself and learns the corrections. 0: the hint "
+                                                 "enters the head's input only (as before)"),
                  eval_hints: bool = typer.Option(False, help="with a hint: held-out scores are read with the hint "
                                                  "(default: without, comparable with runs that have none)"),
                  eval_file_genomes: int = typer.Option(0, help="with --genome-file: how many of the table's genomes "
@@ -1798,6 +1803,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     if xhead_hint or file_hints:
         if not 0.0 <= hint_drop <= 1.0:
             raise typer.BadParameter("--hint-drop must be in [0, 1]")
+        if hint_skip < 0:
+            raise typer.BadParameter("--hint-skip must be 0 or more")
         from kron_dna import hints as HN_
         try:
             hint_head, to_open = HN_.parse_options(xhead_hint)
@@ -2602,6 +2609,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 xheads=[[n_x, k_x] + ([x_bin[n_x]] if x_bin.get(n_x, 1) > 1 else [])
                                         for n_x, k_x in xhead_sizes.items()], xhead_hidden=xhead_hidden,
                                 xhead_hints=[[hint_head, hint_n + 1]] if hint_stores else [],
+                                xhead_hint_skip=hint_skip if hint_stores else 0.0,
                                 xhead_kind=xhead_kind, xhead_layers=xhead_layers, xhead_bin=xhead_step_bases,
                                 xhead_width=xhead_width,
                                 n_tracks=len(G.TRACKS) if labels else 0, arch=arch, head_hidden=head_hidden,
