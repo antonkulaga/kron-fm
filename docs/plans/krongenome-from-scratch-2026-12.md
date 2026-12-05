@@ -27,6 +27,7 @@ second seed.
 | Gene loss | class-weighted cross-entropy per channel plus a soft-F1 term at 0.25 | yes | Tiberius: F1-type loss worth 2 to 9 points |
 | Gene decoding | a frame-aware Viterbi decoder fitted after training on frozen outputs, reading the learned frame channels; protein alignment merged after prediction | yes | Tiberius: frame-aware classes 11.8 points; our hint input learned no more than a merge (0.666 vs 0.664) |
 | Sequence loss | 15 % masked bases, repeats weighted 0.1, reverse-complement augmentation | yes | |
+| Hidden blocks | kept as they run today: 20 % of each window hidden in blocks of 1 to 8 kb, track heads scored inside them; no latent-prediction term | **no: both designers left them out; the owner and all three seats keep them** (see below) | every current run trains with them, so dropping them is the untested change |
 | Contact loss | Hi-C pair head at 0.5 | yes | head learned (0.394 vs 0.047 for distance); task effect within noise |
 | Species mix | 50 % human hg38, 10 % CHM13, 15 % mouse, 20 % other animals by clade, 5 % mitochondria; benchmark species and their genera removed from training | yes | protects human track exposure; fixes relatives of test species in training |
 | Schedule | AdamW, peak 4e-4, 2k warm-up, cosine, weight average 0.999, no curriculum | yes | |
@@ -34,7 +35,6 @@ second seed.
 **Left out, by both designers, each on our own evidence:**
 
 - **Latent prediction (JEPA)**: never helped a task at equal everything; collapsed twice.
-- **Hidden blocks**: bases inside them are predicted at composition level; the core adds 0.005 bits.
 - **Protein-feature target in the trunk**: our one arm was on a faulty target and says nothing; the one published DNA
   model distilled from a protein model left its DNA task flat. A bet, not a result.
 - **Alignment hint as model input**: trained hint equals a plain merge after prediction, and no gene finder feeds
@@ -42,6 +42,15 @@ second seed.
 - **Conditioning on cell kind (cancer / primary / other)**: kept as labels for evaluation only in this run; it is the
   largest possible change and has no arm of ours behind it.
 - **Fine-bin side branches, coarse blocks, learned chunking, depth growth, a new core family, a new optimiser.**
+
+**Hidden blocks: overruled after the draft (5 Dec, owner).** Both designers dropped them because the DNA letters
+inside a block are predicted no better than base composition (1.96 to 1.97 bits; the core adds 0.005). That
+argument covers the letters only. Since 29 Nov the track heads are also scored inside the blocks, and that is
+learned: DNase Pearson 0.275 inside hidden blocks against 0.359 on visible DNA, predicted from the surrounding
+DNA. The enhancer-gene score rose after they were switched on (0.308 at 30k to 0.368 at 40k on chr3/10/16; all
+pairs 0.207 to 0.219, interval -0.019 to +0.043), with no run without them beside it, so the rise cannot be told
+from the run's own climb. They stay in; a blocks-off side arm of 30k steps would give the first clean number, at
+about 1.2 card-days, though the enhancer-gene test's own noise (0.04) may be too large to read it.
 
 ## 2. What the two designers still disagree on, and what I chose
 
