@@ -1489,3 +1489,8 @@ Anton 644400773).
   ggal-to-cjap (both reuse the earlier source files by link), drer-to-pret, acar-to-zviv, xtro-to-epus,
   dmel-to-bmor. Human to beluga took 4 h 53 min. When done: add the Liftoff rows to the gene table in
   `genomic benchmarks` (scores in `genes-eval/<g>-v1/liftoff-<name>-{plain,polished}.projected.json`).
+- 5 Dec, 05:55 CET: Liftoff rows posted for all nine. Polished genic / CDS exon F1: shrew 0.694 / 0.563
+  (human, 4 h 27 min), quail 0.807 / 0.794 (chicken; first on genic), lizard 0.539 / 0.510 (anole), guppy 0.066 /
+  0.038 (zebrafish; plain refused), frog 0.145 / 0.169 (Xenopus; plain refused; gene ids with spaces crash Liftoff:
+  scratch `liftoff/code/epus_again.sh` rewrites them), silkworm fails (fly; both refused). Polished alone:
+  `liftoff/code/score_polished.sh`. Conventional baselines are complete except Helixer (trust row).
