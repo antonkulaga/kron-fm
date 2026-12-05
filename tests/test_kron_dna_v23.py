@@ -43,7 +43,8 @@ TIMING = ("sec_per_step", "peak_gib")
 
 
 def jepa_csv_rows(path: Path) -> list[dict]:
-    return [{k: v for k, v in r.items() if k not in TIMING} for r in GT.jepa_rows(path)]
+    # g_std_dead: a column the guard gained on 5 Dec (a83bb4d); the pinned older command lines do not write it
+    return [{k: v for k, v in r.items() if k not in TIMING and k != "g_std_dead"} for r in GT.jepa_rows(path)]
 
 
 def base_args(nd) -> list[str]:

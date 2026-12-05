@@ -51,7 +51,8 @@ def base_args(nd) -> list[str]:
 
 
 def jepa_csv_rows(path: Path) -> list[dict]:
-    return [{k: v for k, v in r.items() if k not in TIMING} for r in GT.jepa_rows(path)]
+    # g_std_dead: a column the guard gained on 5 Dec (a83bb4d); the pinned older command lines do not write it
+    return [{k: v for k, v in r.items() if k not in TIMING and k != "g_std_dead"} for r in GT.jepa_rows(path)]
 
 
 def mito_tables(genomes):
@@ -367,7 +368,9 @@ def test_resume_v23_checkpoint_with_slice(genomes, tmp_path, monkeypatch):
     assert ck["step"] == 6 and ck["run_record"]["resolved"]["mito_slice"]["bases"] == 4096
     rec3 = json.loads((run_dir / "run_record.step3.json").read_text())
     assert rec3["started_at_step"] == 3 and rec3["options"]["mito_slice"] == 4096
-    assert (run_dir / "jepa.csv").read_text().split("\n", 1)[0] == head0           # one header, rows appended
+    lines = (run_dir / "jepa.csv").read_text().split("\n")
+    # one header, rows appended; the resuming command line may add the guard's later column (g_std_dead, a83bb4d)
+    assert lines[0] in (head0, head0 + ",g_std_dead") and sum(l.startswith("step,") for l in lines) == 1
     m = (run_dir / "metrics.csv").read_text().strip().split("\n")
     assert [r.split(",")[0] for r in m[1:]] == ["3", "6"]
     assert all(math.isfinite(float(x)) for x in m[-1].split(",")[1:])
