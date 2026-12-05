@@ -309,7 +309,10 @@ def chain_exons_framed(logit: np.ndarray, splice: np.ndarray, strand: str, seqs:
             sc = cs[b] - cs[aa] + a_sc[j0:j1] + b_sc
             i_any = np.searchsorted(ends[3], aa, side="right") - 1
             any_node = np.asarray(node[3])[i_any]
-            any_best = np.where(any_node == 0, 0.0, np.asarray(best[3])[i_any] - brk)   # a window's first exon is free
+            any_best = np.asarray(best[3])[i_any] - brk
+            fresh = (any_node == 0) | (any_best < 0.0)    # a chain's first exon is free: the window's first, or one
+            any_best = np.where(fresh, 0.0, any_best)     # whose predecessors are worth less than the break
+            any_node = np.where(fresh, 0, any_node)
             found = []
             for f in range(3):
                 if b_fix and b % 3 != f:                  # a codon at the high end sets the frame

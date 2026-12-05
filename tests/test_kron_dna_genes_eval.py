@@ -132,6 +132,14 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     for p in (110, 111, 112):                            # TAA in each frame
         bad[0, p * 1 + (p - 110) * 3: p + (p - 110) * 3 + 3] = [3, 0, 0]
     assert GE.chain_exons_framed(lg2, two, "plus", bad, floor=100.0) == {(0, 180, 240)}
+    # two exons whose frames cannot be joined (each is open in one frame only, and not the same one): with a break
+    # that costs less than the first exon both stay; with one that costs more, the better exon stays alone (the
+    # second, 10 bases longer), not whichever came first
+    apart = seq.copy()
+    for q in (112, 116, 189, 193):                       # TAA closing frames 1 and 2 of the first, 0 and 1 of the second
+        apart[0, q:q + 3] = [3, 0, 0]
+    assert GE.chain_exons_framed(lg2, two, "plus", apart, floor=100.0) == {(0, 100, 150), (0, 180, 240)}
+    assert GE.chain_exons_framed(lg2, two, "plus", apart, floor=100.0, brk=2000.0) == {(0, 180, 240)}
     # a first coding exon: no acceptor below it, but ATG at 100 with 5' UTR called before it; the donor at 150
     one = np.full((1, 400, 4), -9.0, np.float32)
     one[0, 150, 0] = 9
