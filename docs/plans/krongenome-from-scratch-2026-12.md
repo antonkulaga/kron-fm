@@ -130,7 +130,10 @@ No card, or under one card-day in total. All must pass.
 
 1. **Cards**: two cards for 15 days plus a third for two (this design), or one card with a quarter of the bases per
    seed (Astra's alternative)?
-2. **Proteins**: out of the trunk and merged after prediction (both designers), or one extra 30k side arm with the
-   corrected protein-feature target from step 0 (about 1.2 card-days, and a fetch of features for the training
-   species)?
+2. **Proteins**: out of the trunk and merged after prediction (both designers), or one or both 30k side arms from
+   step 0, about 1.2 card-days each: (a) protein alignment as an input to the gene head, which has our own evidence
+   behind it (with the hint the model beats alignment alone and Tiberius on shrew and quail, 0.816 and 0.712, and
+   fails on frog and silkworm, 0.538 and 0.465; the pilot started at 150k and ran 10k steps, too late and too short to
+   judge); needs protein alignments for the training species, CPU only; (b) the corrected protein-feature target,
+   which has no result of ours and one flat published result; needs a fetch of features for the training species.
 3. **Which lines stop**: the three named in section 3, or others?
