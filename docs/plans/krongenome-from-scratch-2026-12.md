@@ -103,7 +103,7 @@ No card, or under one card-day in total. All must pass.
 | 1 | Reading-frame stores for every training genome: frame equals the coding label per strand; no stops inside frames | builder (rebuild running 5 Dec) |
 | 2 | Training table: benchmark species and their genera out; held-out regions out; clade shares | builder |
 | 3 | One manifest of every store with version and checksum | builder |
-| 4 | Exact-exon score of today's model on the nine species, and its checkpoint-to-checkpoint noise (we have neither) | builder |
+| 4 | Exact-exon score of today's model: exists for the six newer species (0.487, spread 0.025; section 6); to add: the three older species, and the same checkpoints under the new decoder | builder |
 | 5 | New code with tests: the 24-output gene head's loader, the F1 loss term, head count and time scales per layer (today one count and one mix for all layers), an option to freeze the slow heads' rates, the frame-aware decoder | builder |
 | 6 | Crop test, and 95k against 170k | trainer |
 | 7 | Per-layer reach on two existing checkpoints | trainer |
@@ -113,8 +113,14 @@ No card, or under one card-day in total. All must pass.
 
 ## 6. What the designers found wrong in our own records
 
-- **We have no exact-exon number for our model** to put beside Tiberius's 0.875; the 0.37 quoted is one species, with
-  a hint, snapped to splice sites.
+- **"We have no exact-exon number for our model" was wrong** (the designers', and mine in the first draft). The
+  scorer has written one for every scored checkpoint since November, from its frame-aware chain decoder (frame read
+  from stop codons in the sequence, first and last exons from start and stop codons). Mean over the six newer
+  benchmark species, CDS exon F1 with both ends exact: the 64-bp 9x8 run 0.489, 0.470, 0.522, 0.468 at 150k, 155k,
+  160k, 170k (mean 0.487, spread 0.025); its old-data control 0.507 at 150k; 64-bp 10x6 all normal 0.490 at 160k
+  and 180k; D 0.209, F 0.302, A3 0.318. On the same six species Tiberius has 0.872 and pooled protein alignment
+  0.776. So the gap to close is about 0.38, the baseline exists, and the noise of this measure is about 0.025 between
+  checkpoints: the success margin in section 4 (0.03) must be read on three-checkpoint means.
 - **"Time scales stay where initialised" holds for the first 15k steps only.** The trainer measured the weights on
   5 Dec: over 170k steps the slow heads lost about half their range and are still shortening; normal heads did not
   move; no head lengthened. Slow heads have their input map set to zero and that map is weight-decayed, while the
