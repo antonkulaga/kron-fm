@@ -10,7 +10,9 @@ stop codon included) is labelled with its place in its codon, read 5' to 3' alon
 
 The place is counted along the transcript's coding rows joined in its direction, starting from the phase column of
 its first coding row (0 where the annotation gives none: a CDS whose 5' end is incomplete starts mid-codon and says
-so there). A base takes every label any transcript gives it, so where two isoforms read a base in different frames
+so there). Rows that share a transcript id across contigs or strands are counted per contig and strand, and rows of
+RefSeq's ``unknown_transcript_N`` (gene segments joined by rearrangement, all under one id) each by their own phase.
+A base takes every label any transcript gives it, so where two isoforms read a base in different frames
 it carries both. A window read on the other strand is the reversed array with each ``_plus`` channel exchanged for
 its ``_minus`` partner, as for every label store.
 
@@ -52,11 +54,14 @@ def coding_segments(g: pl.DataFrame) -> pl.DataFrame:
     """Per transcript, its coding rows (CDS and stop codon) joined where they touch or overlap, each with ``first``:
     the codon place (0, 1, 2) of the segment's first base in the transcript's direction (its highest base on the
     minus strand). Columns chrom, strand, s, e (0-based, half-open), first."""
-    c = g.filter(pl.col("type").is_in(["CDS", "stop_codon"])).sort("tid", "start0")
+    c = g.filter(pl.col("type").is_in(["CDS", "stop_codon"])).sort("tid", "chrom", "strand", "start0")
     out = []
-    for (tid,), t in c.group_by(["tid"], maintain_order=True):
-        chrom, strand = t["chrom"][0], t["strand"][0]
+    for (tid, chrom, strand), t in c.group_by(["tid", "chrom", "strand"], maintain_order=True):
         rows = list(zip(t["start0"].to_list(), t["end"].to_list(), t["phase"].to_list(), t["type"].to_list()))
+        if tid.startswith("unknown_transcript"):          # RefSeq's GTFs give every gene segment that is joined by
+            for s, e, ph, _ in rows:                      # rearrangement (immunoglobulin, T-cell receptor) this one
+                out.append((chrom, strand, s, e, (3 - ph) % 3 if ph > 0 else 0))   # id: each row by its own phase
+            continue
         segs: list[list[int]] = []
         for s, e, _, _ in rows:
             if segs and s <= segs[-1][1]:

@@ -28,7 +28,11 @@ ROWS = [("chr1", "exon", 101, 400, "+", "t1", "."),
         ("chr1", "CDS", 1051, 1100, "-", "t2", "0"), ("chr1", "CDS", 1201, 1250, "-", "t2", "2"),
         ("chr1", "CDS", 152, 190, "+", "t3", "0"),               # an isoform of t1, one base out of its frame
         ("chr1", "CDS", 1701, 1760, "+", "t4", "."),             # behind the gap; no phase given
-        ("chrM", "CDS", 11, 40, "+", "t5", "0")]                 # a chromosome the layout lacks
+        ("chrM", "CDS", 11, 40, "+", "t5", "0"),                 # a chromosome the layout lacks
+        # RefSeq's shared id for gene segments joined by rearrangement: unrelated rows, each read by its own phase
+        ("chr1", "CDS", 2001, 2040, "+", "unknown_transcript_1", "0"),
+        ("chr1", "CDS", 2101, 2140, "+", "unknown_transcript_1", "1"),
+        ("chr1", "CDS", 2201, 2240, "-", "unknown_transcript_1", "0")]
 
 
 def build(tmp_path, alphabet="ACG"):
@@ -77,6 +81,11 @@ def test_every_coding_base_has_its_place_in_the_codon(tmp_path, monkeypatch):
     assert not place(1250, "minus") and not place(1150, "minus") and not place(1220, "plus")
     # t4 lies behind the gap: chromosome 1700..1759 is layout 1600..1659
     assert all(place(1600 + i, "plus") == {i % 3} for i in range(60)) and not place(1660, "plus")
+    # the shared id: chromosome 2000.. is layout 1900..; the second row starts one base before a codon (phase 1), and
+    # the minus row is read from its own high end, not carried on from the plus rows
+    assert all(place(1900 + i, "plus") == {i % 3} for i in range(40))
+    assert all(place(2000 + i, "plus") == {(2 + i) % 3} for i in range(40))
+    assert all(place(2139 - i, "minus") == {i % 3} for i in range(40)) and not place(2120, "plus")
     # the other strand: reversed, each _plus channel read as its _minus partner
     flip = st.window(0, 2900, 2900, flip=True)
     for k in range(3):
@@ -84,8 +93,8 @@ def test_every_coding_base_has_its_place_in_the_codon(tmp_path, monkeypatch):
         assert np.array_equal(flip[:, m], lab[::-1, p]) and np.array_equal(flip[:, p], lab[::-1, m])
     rec = json.loads((out / "labels.json").read_text())
     assert rec["check"]["codons"]["stop_codons"] == 0 and rec["check"]["codons"]["codons"] > 60
-    assert rec["transcripts"] == 5 and rec["dtype"] == "uint8"
-    assert sum(rec["check"][f"frame{k}_minus"]["sites"] for k in range(3)) == 100
+    assert rec["transcripts"] == 6 and rec["dtype"] == "uint8"
+    assert sum(rec["check"][f"frame{k}_minus"]["sites"] for k in range(3)) == 140
 
 
 def test_labels_that_read_stop_codons_at_chance_are_refused(tmp_path, monkeypatch):
