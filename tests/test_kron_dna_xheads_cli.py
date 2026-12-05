@@ -674,6 +674,11 @@ def test_a_hint_reaches_the_head_in_training_and_stays_out_of_held_out_scores(ge
     assert set(SKIPS) == {0.0}                                         # no --hint-skip: the hint enters the input only
     go("skip", ["--hint-skip", "3"])
     assert SKIPS[-1] == 3.0                                            # the model is built with the path to the outputs
+    text, _ = go("f1", ["--xhead-f1", "splice:0.5:donor"])              # an F1 term over the two donor channels
+    assert "--xhead-f1: splice gets an F1 term at 0.5 over 2 channels (donor_plus, donor_minus)" in text
+    for bad in ("splice:0.5:nope", "splice:0:donor", "nohead:0.5:donor", "splice:0.5"):
+        res, _ = run(cli, monkeypatch, root, tmp_path / "badf1", args + ["--xhead-f1", bad])
+        assert res.exit_code != 0 and "--xhead-f1" in res.output
     short = tmp_path / "short"
     short.mkdir()
     np.zeros(10, dtype=np.uint8).tofile(short / "splice.u8")

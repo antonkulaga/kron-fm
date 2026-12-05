@@ -1377,6 +1377,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                       "'hint'. One head only. See kron_dna.hints"),
                  hint_drop: float = typer.Option(0.5, help="with a hint: the share of training rows whose hint is "
                                                  "withheld, so the head still works without one"),
+                 xhead_f1: list[str] = typer.Option([], "--xhead-f1", help="an F1 term added to a binary head's loss, "
+                                                    "NAME:WEIGHT:PREFIX[+PREFIX...] (repeatable): over the channels whose "
+                                                    "name starts with a prefix, per window, one minus the soft F1 where "
+                                                    "the channel has positives and the mean called probability where it "
+                                                    "has none, times WEIGHT (genes:0.25:frame+cds; Tiberius's loss form)"),
                  hint_skip: float = typer.Option(0.0, help="with a hint: also add it to the head's outputs, through a "
                                                  "per-channel map that starts at this value on each channel's own "
                                                  "hint (e.g. 3), so the head starts from what the hint marks plus "
@@ -1890,6 +1895,16 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     except ValueError as e_:
         raise typer.BadParameter(str(e_))
     x_scale = {n_: len(x_groups) / sum(n_ in g_ for g_ in x_groups) for n_ in xhead_sizes} if x_groups else {}
+    x_f1: dict = {}                          # --xhead-f1: head -> (weight, the channels its F1 term is over)
+    for spec_ in xhead_f1:
+        f_ = spec_.split(":")
+        if len(f_) != 3 or f_[0] not in xstores or xstores[f_[0]].kind != "binary":
+            raise typer.BadParameter(f"--xhead-f1 {spec_}: NAME:WEIGHT:PREFIX[+PREFIX...] of a binary head given by --xhead")
+        at_ = [k_ for k_, i_ in enumerate(xstores[f_[0]].ids) if any(i_.startswith(p_) for p_ in f_[2].split("+") if p_)]
+        if not at_ or float(f_[1]) <= 0:
+            raise typer.BadParameter(f"--xhead-f1 {spec_}: no channel of {f_[0]} starts with {f_[2]}, or the weight is not positive")
+        x_f1[f_[0]] = (float(f_[1]), torch.as_tensor(at_, dtype=torch.long))
+        say(f"--xhead-f1: {f_[0]} gets an F1 term at {float(f_[1]):g} over {len(at_)} channels ({', '.join(xstores[f_[0]].ids[k_] for k_ in at_[:6])}{' ...' if len(at_) > 6 else ''})")
     x_bin: dict[str, int] = {}                        # head -> bases per output (1: per base)
     for spec_b in xhead_bin:
         name_b, _, val_b = spec_b.partition("=")
@@ -3539,6 +3554,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                        x_ok[:, lo_x:hi_x].to(dev), x_consts_on(n_)(dev), kind_x, bin_x,
                                        cm_x.to(dev),
                                        keep=None if keep_x is None else keep_x[:, lo_x // cell_x:hi_x // cell_x].to(dev)))
+                if n_ in x_f1:                  # --xhead-f1: the F1 term over the head's named channels
+                    w_f1, ch_f1 = x_f1[n_]
+                    loss_x = loss_x + w_f1 * (
+                        XH.split_head_f1(pieces, n_, want_x, x_ok, ch_f1, dev, cm_x) if split_now else
+                        XH.head_f1(model.last_x[n_], want_x[:, lo_x:hi_x].to(dev), x_ok[:, lo_x:hi_x].to(dev),
+                                   ch_f1.to(dev), cm_x.to(dev)))
                 # a head's loss reaches the shared trunk ramped over its own warmup (review 23 Nov: a head added
                 # in place, or on --init with --xhead-only 0, otherwise pulls the trunk at full weight while its
                 # readout is still random); a head past its warmup counts in full, as before

@@ -727,6 +727,54 @@ def _bce_sum(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: t
     return (per * _values(ok.unsqueeze(-1), cmask)).sum()
 
 
+def f1_sums(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, channels: torch.Tensor) -> torch.Tensor:
+    """Per row and per channel of ``channels`` of a binary head, over the supervised positions: the soft true
+    positives (probability times label), the predicted positives (summed probability) and the labelled positives,
+    as ``[3, B, C]``. ``pred`` [B, L, T] logits, ``want`` [B, L, T] labels, ``ok`` [B, L]. Sums over pieces of a
+    window add, so a split forward gets the same loss (:func:`split_head_f1`)."""
+    m = ok.unsqueeze(-1).float()
+    p = torch.sigmoid(pred[..., channels].float()) * m
+    y = want[..., channels].float() * m
+    return torch.stack([(p * y).sum(1), p.sum(1), y.sum(1)])
+
+
+def f1_from_sums(sums: torch.Tensor, n_ok: torch.Tensor, cmask: torch.Tensor | None = None) -> torch.Tensor:
+    """The F1 term of a binary head, in the form of Tiberius's released loss (``custom_cce_f1_loss``; Gabriel et al.
+    2024): per window and channel that has labelled positives, one minus the soft F1 of that channel over the window
+    (2 TP / (predicted + labelled)); per window and channel without any, the mean predicted probability (the false
+    positive rate), so coding called in an empty window costs too. Mean over the (row, channel) pairs that are
+    supervised: ``n_ok`` [B] supervised positions per row (rows with none count nothing), ``cmask`` [B, C] the
+    channels each row has (None: all). Tiberius sums over its three frame classes and adds the term at 2.0 to the
+    cross-entropy; here it is a mean over channels, so a weight means the same for any number of them."""
+    tp, pp, ap = sums.float()
+    has = (ap > 0).float()
+    live = (n_ok > 0).float().unsqueeze(-1).expand_as(tp)
+    if cmask is not None:
+        live = live * cmask.to(live.dtype)
+    f1 = 2 * tp / (pp + ap + 1e-6)
+    per = (1 - f1) * has + pp / n_ok.float().clamp_min(1).unsqueeze(-1) * (1 - has)
+    return (per * live).sum() / live.sum().clamp_min(1)
+
+
+def head_f1(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, channels: torch.Tensor,
+            cmask: torch.Tensor | None = None) -> torch.Tensor:
+    """:func:`f1_from_sums` of a binary head on whole windows; ``cmask`` [B, T] as :func:`head_loss` takes it."""
+    return f1_from_sums(f1_sums(pred, want, ok, channels), ok.sum(1), None if cmask is None else cmask[:, channels])
+
+
+def split_head_f1(pieces: list, name: str, want: torch.Tensor, ok: torch.Tensor, channels: torch.Tensor, device,
+                  cmask: torch.Tensor | None = None) -> torch.Tensor:
+    """:func:`head_f1` of head ``name`` from the pieces of ``forward_split``: each piece gives its rows' sums on its
+    own card, and only those cross to ``device`` (as :func:`split_head_loss`)."""
+    sums = torch.zeros(3, want.shape[0], len(channels), device=device)
+    for p in pieces:
+        part = f1_sums(p.x[name], want[p.rows, p.x_at[0]:p.x_at[1]].to(p.device),
+                       ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), channels.to(p.device)).to(device)
+        sums[:, p.rows] = sums[:, p.rows] + part          # p.rows: the piece's rows (a slice or indices); a row cut
+                                                          # along its length comes in several pieces, which add
+    return f1_from_sums(sums, ok.sum(1).to(device), None if cmask is None else cmask[:, channels.to(cmask.device)].to(device))
+
+
 def _values(m: torch.Tensor, cmask: torch.Tensor | None, keep: torch.Tensor | None = None) -> torch.Tensor:
     """A position mask ``[B, L, 1]`` times the rows' channel mask ``[B, T]`` (None: every channel) times a mask per
     value ``keep`` ``[B, L, T]`` (None: every value)."""
