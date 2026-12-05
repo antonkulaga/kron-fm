@@ -1570,3 +1570,26 @@ Anton 644400773).
 - `xhint_skip` was missing from the split-sides test list (my 5 Dec morning change); added.
 - 32 bp against 64 bp: proposed to Anton (647394067, corrected 647394084) to resume the paused plain 32-bp run on
   old data and read it at 100k / 130k against the 64-bp all-normal run before the new run's bin size is fixed.
+
+### 5 Dec, 23:15: state of the from-scratch code
+
+- **On `dna-builder` (d64decd)**: heads and tiers per layer + freeze (4190cbc); `merge_label_stores.py` and 32-bit
+  label stores (38a263f); F1 loss term `--xhead-f1` (c660a85); fixed frame-aware decoder `hmm_exons` and frame-head
+  logits in `score` / `merge` / `rescore` (`cds_exon_f1_hmm`, `cds_exon_f1_hmm_frame`); `export_cds_proteins.py` and
+  `kron_dna.prep.translate` (5ca9eee).
+- **Frame stores v2**: 858 of 858 equal the CDS label (scratch `frame/check_all.py`); trainer told (647408241).
+- **Splice-site stores** `splice-sites-refseq`: 858 built, no errors. **24-channel stores** `gene-all-refseq` (human
+  `gene-all-v1`): building, jobs 6748122-34 (scratch `frame/merge_shard.sh`); check the logs for FAILED when done.
+- **Decoder, honest state**: on shrew (t160k) exact CDS exon F1 0.50 / 0.49 (plus / minus) against the chain
+  decoder's 0.565 / 0.521; defaults (site 6, clip 0.5, exon cost 40, CDS shift 1.5, raw site logits) were set on
+  shrew: a development species now. Diagnostics in scratch `hintskip/hmm_diag.py`. The test that matters is
+  `cds_exon_f1_hmm_frame` on a frame-run checkpoint: asked of the trainer.
+- **Exact-exon baseline exists** (posted 647399559): six-species mean 0.487 for the 64-bp 9x8 run at 150k-170k
+  (spread 0.025), control 0.507, Tiberius 0.872, pooled miniprot 0.776; the three older species have no exon score
+  for these checkpoints.
+- **Mouse protein features**: job 6746222, about 5 h in all (ends about 01:40); then `mm10-codons-v1`.
+- **Left of the pre-launch list**: training table without the benchmark species' genera (needs species names per
+  genome code; the table is the trainer's `genomes-final-831.tsv`); the manifest of stores with checksums; the six
+  pinned-CLI tests (a83bb4d); alignment as a decoder hint on real data (`hint=` exists, untested on real outputs).
+- Open with Anton: cards (two or one), proteins side arms, which lines stop, 32-bp matched pair (647394067),
+  hint run, Helixer row, OrionGeno as a baseline (trust row), cancer-harm test.
