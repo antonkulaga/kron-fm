@@ -1550,3 +1550,23 @@ Anton 644400773).
 - Pooled hint stores for training species: held until Anton answers the hint question (trainer's ask).
 - A hook twice reported my brief as changed; it compared against a checkout 257 commits behind main. To file with the
   kit at an idle turn.
+
+### 5 Dec, night: building the from-scratch design's code (Anton 647396263: "can builder start building the code?")
+
+- Estimates: my own agent time, per item (memory note); given to Anton 647396429: everything by Mon 7 Dec evening.
+- **Done**: heads and memory tiers per layer + freeze (`layer_heads`, `layer_tiers`, `slow_freeze`; flags
+  `--layer-heads`, `--layer-tiers LAYER:HEADS:LO:HI`, `--slow-freeze`); 32-bit label stores and
+  `merge_label_stores.py` (one 24-channel gene store from structure + splice + frame).
+- **Running**: splice-site stores for 858 species (`splice-sites-refseq`, scratch `frame/splice_shard.sh`); frame v2
+  check starts by a waiter when the last v2 build ends; mouse protein features (scratch `esm-atlas/code/species.sh`,
+  about 5 h: the Atlas fetch reads all 65k shard footers per list, so pool species into one list).
+- **Next**: merge per species into `gene-all-refseq` (after splice + frame v2 are checked); F1 loss term in
+  Tiberius's form (clone in the trainer's scratch `design-2026/repos/`, `models.py` `custom_cce_f1_loss`); the
+  frame-aware fixed HMM decoder (`tiberius/hmm.py` as the reference; reads frame channels; alignment as multipliers);
+  exact-exon baseline on nine species with three checkpoints; training table without benchmark genera; manifest.
+- **Owed fix** (trainer 647396874): six pinned-CLI compatibility tests fail since the JEPA guard change a83bb4d
+  (`jepa.csv` gained `g_std_dead`): tests/test_kron_dna_v23.py, test_kron_dna_v24.py. Allow the new column in the
+  comparisons before that code merges to main.
+- `xhint_skip` was missing from the split-sides test list (my 5 Dec morning change); added.
+- 32 bp against 64 bp: proposed to Anton (647394067, corrected 647394084) to resume the paused plain 32-bp run on
+  old data and read it at 100k / 130k against the 64-bp all-normal run before the new run's bin size is fixed.
