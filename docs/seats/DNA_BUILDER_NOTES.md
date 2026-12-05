@@ -1510,3 +1510,22 @@ Anton 644400773).
   miniprot alone: on frog and silkworm the model's own calls where the hint is silent cost more than they add,
   and a path that only adds cannot remove them. So the path is a small gain (within noise), not the fix; what a
   longer run has to learn is to drop its own calls where the hint is silent on distant species.
+
+### 5 Dec, afternoon: protein data (Anton 646960992, "Lets implement all 3" 646961224)
+
+- **Pooled proteins for miniprot** (posted 646969278, genomic benchmarks): six vertebrates / six arthropods, converter
+  `--per-locus` (d1ef228). Mean genic F1 0.759 (single proteome 0.734, Tiberius 0.733); mean CDS exon F1 0.789
+  (0.721; Tiberius 0.875). Silkworm 0.525 → 0.716; frog unchanged. Stores `tracks/<g>/gene-structure-miniprot-
+  {vert,arth}-to-<g4>` (and `-all`, every alignment); list in scratch `miniprot/benchmark-hint-stores-pool.tsv`;
+  runner scratch `miniprot/code/pool.sh`, pools in `miniprot/input/pool`.
+- **Reading-frame labels**: `prep_frame_labels.py` (81b8f5c, 2a23b5b), six channels frame0/1/2 per strand, read by
+  the label-store loader as a binary head (`--xhead frame:DIR`), no model change. Frog 0.19 % stop codons, human
+  (GENCODE basic) 0.44 %. All 858 RefSeq species: jobs 6741783-94 (scratch `frame/shard.sh`), stores
+  `tracks/<g>/gene-frame-refseq`, human `hg38/gene-frame-v1`. To do: check the shards' logs for refusals; give the
+  trainer the head recipe; a frame-aware decoder for exact exons; frame channels in the miniprot hint.
+- **Amino-acid head**: not built; given frame and strand the amino acid follows from the DNA, so little is expected
+  beyond the frame target (my reasoning, unmeasured).
+- **ESM target**: November arm re-scored by the trainer on the centred target: 0.010 against 0.153 (amino-acid mean);
+  trained on the faulty target, so no evidence. A new arm on the centred target is the test; other species not fetched.
+- **Helixer**: Anton angry that it is not installed (646965700); I answered that the row stays his
+  (`git revert ec1eddf && git push`), 646965963. The writer proposed that I restore it; declined.
