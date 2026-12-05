@@ -174,7 +174,8 @@ class TrackStore:
 class LabelStore:
     """Per-base 0/1 labels on a prepared genome's layout, one bit of ``labels[at]`` per channel: ``splice.json`` +
     ``splice.u8`` (``scripts/kron_dna/prep_splice_labels.py``: donor and acceptor per strand), or ``labels.json`` +
-    ``labels.u8``/``labels.u16`` (its ``dtype``; ``prep_gene_structure_labels.py``). Every channel id ends in
+    ``labels.u8``/``labels.u16``/``labels.u32`` (its ``dtype``; ``prep_gene_structure_labels.py``, or several stores
+    joined by ``merge_label_stores.py``). Every channel id ends in
     ``_plus`` or ``_minus`` (or neither, unstranded); ``swap`` gives the channel a window read on the other strand uses."""
     path: Path
     ids: list[str]
@@ -193,9 +194,9 @@ class LabelStore:
         raw = (path / f"{stem}.json").read_bytes()
         j = json.loads(raw)
         dtype = np.dtype(j.get("dtype", "uint8"))
-        if dtype not in (np.dtype("uint8"), np.dtype("uint16")):
-            raise ValueError(f"{path}: label dtype {dtype} (uint8 or uint16)")
-        data = path / (f"{stem}.u8" if dtype == np.uint8 else f"{stem}.u16")
+        if dtype not in (np.dtype("uint8"), np.dtype("uint16"), np.dtype("uint32")):
+            raise ValueError(f"{path}: label dtype {dtype} (uint8, uint16 or uint32)")
+        data = path / f"{stem}.u{8 * dtype.itemsize}"
         ids = sorted(j["bits"], key=j["bits"].get)
         if len(ids) > 8 * dtype.itemsize:
             raise ValueError(f"{path}: {len(ids)} channels do not fit {dtype}")
