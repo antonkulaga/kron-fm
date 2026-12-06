@@ -1742,7 +1742,7 @@ Anton 644400773).
   bootstrap, sign on strong cells). Not yet run on a real checkpoint; `--channel` is the head's output channel of
   the shared strain track, to be read from the trainer's genome table.
 
-### 6 Dec, 17:10: joint per-base state head: labels and loss built
+### 6 Dec, 16:28: joint per-base state head: labels and loss built
 
 - **`scripts/kron_dna/prep_gene_state_labels.py`** (7bb8d4b): one transcript per locus, 15 exclusive states per
   strand, one-hot uint32 label store with `exclusive` groups in its record. `tracks/hg38/gene-state-v1` built and
@@ -1756,3 +1756,6 @@ Anton 644400773).
 - **ATAC**: DB failed a second time on the archive (503/403); `refetch_atac.sh` now resumes partial files and tries
   30 times; I had edited the script while two jobs ran it, so cancelled and resubmitted them: 6751953 (DB), 6751954
   (129), 6751955 (PK). Lesson: never edit a script a running job executes; write a new file.
+- **DBA ATAC from two lines of three**: the archive serves `SRR23104968_2.fastq.gz` as an empty folder (16:28), so
+  the strain's job runs on SRR23104979 and SRR23104980 only (job submitted 16:30); say so with the store. Retry the
+  third file later only if it matters.
