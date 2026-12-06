@@ -1651,3 +1651,29 @@ Anton 644400773).
 - Open: read the arm against the main run at matched steps (10k / 20k / 30k); exon scores of both with the frozen
   scorer 9048e95; widening the fine side branches is a separate small change if Anton asks; ONNX export of
   `head_dim` and `decoder fuse` models is untested.
+
+### 6 Dec, 11:15: stage 2, natural variants (Anton 647479886; one batch at the from-scratch run's 30k)
+
+- **Decision** (Anton, recorded by the trainer on `trainer-prereg` 31b0db5): individual and strain genomes with
+  their own tracks enter in ONE batch at the main run's 30k checkpoint; what is not built and checked by then waits
+  for a later named stage. 30k is about the evening of 8 Dec if the run does about 7 s per step (128 per head, all
+  heads every step); the trainer posts the measured time.
+- **Design note** `docs/plans/variant-genomes-2026-12.md` (19f0100); **Astra's review** scratch
+  `design-2026/round4/astra.md`: start with inbred strains, homozygous SNVs only, shared species id; the risk is
+  learning strain identity instead of local DNA; judge by direction on held-out strains and genes against a
+  random-pairing control; no 50:50 allele tracks, no per-donor channels. Told Anton (647480695).
+- **Batch being built**: nine inbred mouse strains of GSE213966 (hepatocyte RNA-seq, 27 runs single-end 100 bp,
+  PRJNA883383: 129S1, A/J, B6, CAST, DBA/2, NOD, NZO, PWK, WSB; the super-series GSE213968 also has histone ChIP and
+  methylation in the same mice). Variants: Mouse Genomes Project REL-1505 per-strain SNP VCFs (GRCm38 = mm10).
+  Scratch `variants/`: `code/fetch.sh` (job 6750972), `code/strain.sh` (genome `mm10_<strain>` by
+  `prep_variant_genome.py`, FASTA `code/export_fasta.py`, STAR index; a waiter submits each strain as its VCF lands),
+  `PRJNA883383.runs.tsv`.
+- **Code done**: `prep_variant_genome.py` (55d133d); species stores can share a channel an earlier further genome
+  brought (`share.json` "to": "<genome>:<id>", 83534a2).
+- **To do**: align each run to its strain's genome (STAR, unique reads), coverage by deepTools `bamCoverage` (dna
+  env) in CPM, pooled per strain for the training store and per replicate for the noise; `prep_bigwig_binned.py` per
+  strain genome; pick three held-out strains BEFORE looking at any score (proposal: CAST, NZO, 129S1: one distant,
+  two classical); the direction test on held-out strains and genes with a random-pairing control; writer's sourced
+  list arrives in scratch `design-2026/variant-expression-datasets-2026-12-06.md`.
+- Main run now: 128 per head, all heads every step, mouse 12 % (trainer, 10:38). Second arm: 32 bp no decoder,
+  20.3 GB, 3.6 s per step.
