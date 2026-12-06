@@ -1620,3 +1620,17 @@ Anton 644400773).
   sites and frame as hints too (the pooled stores carry intron channels; frame would need the miniprot GFF's phase
   through `prep_frame_labels.py`), and the same table on the restarted run's checkpoints.
 - The scorer has no `--hint-store` for the decoder yet: the table came from a scratch script.
+
+### 6 Dec, 07:30: sealed test
+
+- Four sealed species prepared (sources.toml role `sealed`, a29225b): talb_talbadeev40, cmil_imcbcmil10, pbiv_pbivv1,
+  pvan_asm4276789v1; genome, `gene-structure-refseq`, 96 windows each in scratch `genes-eval/<name>-v1` (script
+  `genes-eval/sealed_species.sh`). **Do not score anything on them** (model, miniprot, Tiberius) before the trainer
+  calls the from-scratch run's final read; then: the run with and without hint, old-data control, the 64-bp 9x8
+  line, D, pooled alignment (needs proteomes of other genera) and Tiberius.
+- Stop rules pre-registered by the trainer: branch `trainer-prereg`,
+  `docs/plans/krongenome-from-scratch-stop-rules-2026-12-06.md` (3de96c8). Exon number frozen at scorer 9048e95: the
+  better of `cds_exon_f1_terminal` and `cds_exon_f1_hmm_frame`, on five species (shrew out); the hint's form freezes
+  at step 0. So any change to `hmm_exons` after step 0 is reported beside, never in place.
+- Hinted decoder at 180k (restarted run): 0.632 with frame + hint, 0.626 hint alone, 0.442 frame alone, 0.470 plain
+  (sent 647445043). Protein head at 180k: 0.119 / 0.071 against the bar 0.148 (trainer).
