@@ -115,6 +115,18 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     GE.rescore(out, "m", labels=labs, windows_csv=None)
     again = json.loads((out / "m.genes.json").read_text())["annotations"]["new"]
     assert "cds_exon_f1_hmm_frame" in again and again["cds_exon_f1_hmm"] == r["annotations"]["new"]["cds_exon_f1_hmm"]
+    # a joint gene head (structure 14 + splice 4 + frame 6 as one head, no splice or frame head of its own): the
+    # scorer takes the splice and frame logits from its channels 14-17 and 18-23
+    cfg_j = G.KronGenomeConfig(**{**cfg.to_dict(), "xheads": [["genes", 24]]})
+    torch.manual_seed(1)
+    torch.save(dict(config=cfg_j.to_dict(), model=G.KronGenome(cfg_j).state_dict(), step=9), tmp_path / "ckj.pt")
+    GE.score(out, [f"j={tmp_path / 'ckj.pt'}"], name="toy", labels=labs, windows_csv=None, head="genes",
+             splice_head="splice", frame_head="frame", context=131072, device="cpu", dtype="bf16", shard="", chunk=0,
+             hint=None, hint_skip=0.0)
+    assert np.load(out / "j.genes.npy").shape == (2, 131072, 14)
+    assert np.load(out / "j.splice.npy").shape == (2, 131072, 4) and np.load(out / "j.frame.npy").shape == (2, 131072, 6)
+    assert float(np.abs(np.load(out / "j.splice.npy").astype(np.float32)).sum()) > 0
+    assert "cds_exon_f1_hmm_frame" in json.loads((out / "j.genes.json").read_text())["annotations"]["new"]
     # the decoders on a made-up window: an exon [100, 200) on +, acceptor at 99 and donor at 200; calls blurred
     logit = np.full((1, 400), -5.0, np.float32)
     logit[0, 90:130] = 5

@@ -563,12 +563,18 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
         model = model.to(dev).eval()
         sp_head = splice_head if splice_head in heads else ""
         fr_head = frame_head if frame_head in heads else ""
+        # a joint gene head (merge_label_stores.py: gene structure, then the four splice sites, then the six frame
+        # channels, as one head): its own channels serve where the model has no separate splice or frame head
+        n_out = {h[0]: int(h[1]) for h in model.config.xheads}[head]
+        joint = n_out >= len(ids) + 10
+        jsp = slice(len(ids), len(ids) + 4) if joint and not sp_head else None
+        jfr = slice(len(ids) + 4, len(ids) + 10) if joint and not fr_head else None
         model.x_active, model.x_span = {head, sp_head, fr_head} - {""}, (flank, flank + WIN)
         unit = 2 ** model.config.n_down
         rows = [k for k in range(win.height) if EK.mine(k, sh)]
         pred = np.zeros((len(rows), WIN, len(ids)), dtype=np.float16)
-        sp = np.zeros((len(rows), WIN, 4), dtype=np.float16) if sp_head else None
-        fr = np.zeros((len(rows), WIN, 6), dtype=np.float16) if fr_head else None
+        sp = np.zeros((len(rows), WIN, 4), dtype=np.float16) if sp_head or jsp else None
+        fr = np.zeros((len(rows), WIN, 6), dtype=np.float16) if fr_head or jfr else None
         t0 = time.time()
         for j, (k, r) in enumerate((k, r) for k, r in enumerate(win.iter_rows(named=True)) if EK.mine(k, sh)):
             seq = torch.from_numpy(XB.codes_of(contigs, bases, r["chrom"], r["start"] - flank, r["end"] + flank)).to(dev)
@@ -583,10 +589,10 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
                 else:
                     model(seq[None], seg, ctx)
             pred[j] = model.last_x[head][0][:, :len(ids)].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
-            if sp_head:
-                sp[j] = model.last_x[sp_head][0][:, :4].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
-            if fr_head:
-                fr[j] = model.last_x[fr_head][0][:, :6].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
+            for arr, own, cut, n_ in ((sp, sp_head, jsp, 4), (fr, fr_head, jfr, 6)):
+                if arr is not None:               # a head of its own, or the joint gene head's channels
+                    got = model.last_x[own][0][:, :n_] if own else model.last_x[head][0][:, cut]
+                    arr[j] = got.float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
         info = dict(label=label, checkpoint=str(where), step=int(state.get("step", -1)), genome=name, dtype=dtype,
                     context=context, chunk=chunk, hint=str(hint) if hint else None,
                     hint_skip=float(model.config.xhead_hint_skip) if hint else 0.0,
