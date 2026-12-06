@@ -317,3 +317,45 @@ held = ""
 orthologs = false
 role = "benchmark"
 verified = false
+
+# Sealed test species for the from-scratch run (6 Dec 2026): each genus is in no training table and none was ever
+# scored by a model of ours. Prepared like the benchmark species; scored only at the run's last checkpoint or a stop.
+[genome.talb_talbadeev40]
+species = "Barn owl"
+accession = "GCF_018691265.1_T.alba_DEE_v4.0"
+annotation = true
+min_seq = 1000000
+held = ""
+orthologs = false
+role = "sealed"
+verified = false
+
+[genome.cmil_imcbcmil10]
+species = "Elephant shark"
+accession = "GCF_018977255.1_IMCB_Cmil_1.0"
+annotation = true
+min_seq = 1000000
+held = ""
+orthologs = false
+role = "sealed"
+verified = false
+
+[genome.pbiv_pbivv1]
+species = "Burmese python"
+accession = "GCF_059951505.1_Pbiv_v1"
+annotation = true
+min_seq = 1000000
+held = ""
+orthologs = false
+role = "sealed"
+verified = false
+
+[genome.pvan_asm4276789v1]
+species = "Whiteleg shrimp"
+accession = "GCF_042767895.1_ASM4276789v1"
+annotation = true
+min_seq = 1000000
+held = ""
+orthologs = false
+role = "sealed"
+verified = false
