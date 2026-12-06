@@ -1593,3 +1593,19 @@ Anton 644400773).
   pinned-CLI tests (a83bb4d); alignment as a decoder hint on real data (`hint=` exists, untested on real outputs).
 - Open with Anton: cards (two or one), proteins side arms, which lines stop, 32-bp matched pair (647394067),
   hint run, Helixer row, OrionGeno as a baseline (trust row), cancer-harm test.
+
+### 6 Dec, 01:20: pre-launch list closed on my side
+
+- 24-channel gene stores `gene-all-refseq` (858) and `hg38/gene-all-v1` built, no failures. Manifest of the
+  trainer's store list written (`store_manifest.py`, 5f7aad4; 1,391 lines; checksum sent to the trainer).
+- Training table: five falcon genomes (genus of the kestrel) to leave out; names of all 829 genomes in scratch
+  `design-2026/table/genomes-named.tsv`. The new-species runs' kestrel scores are from models trained on Falco.
+- Decoder with the frame head (frame run at 175k, six species): 0.493 against 0.479 without and 0.520 for the chain
+  decoder; frame term fixed (9048e95: a softmax among the three places, capped at 0). Fair test: later checkpoints
+  of the trainer's restarted run (frame on v2 labels + protein head, from 175k, 5 Dec 23:14).
+- Six compatibility tests fixed (0860a19). Mouse protein features: `esm-atlas-v1/mm10-codons-v1`, 10.4M codons,
+  97 % of proteins found; fetch 5 h 10 min per list: pool species.
+- Told Anton my side is ready (647418698) and advised: do not wait for the 32-bp pair; make the new run's control arm
+  the same recipe at 32 bp (then head mix by depth has no control of its own: put that in the plan when he decides).
+- Not done: protein alignment as a decoder hint on real outputs (`hint=` in `hmm_exons`, tested on synthetic only);
+  exon scores for beluga, kestrel, whale shark at current checkpoints; UniProt per-residue features (writer's idea).
