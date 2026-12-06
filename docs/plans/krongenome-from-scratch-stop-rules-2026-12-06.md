@@ -84,5 +84,25 @@ control's by more than .025.
 - One card or two (the second seed), the protein side arm, which current runs stop.
 - Whether stop rule 2's 100k read is early enough (earlier = cheaper, noisier).
 
+## Recipe as launched (6 Dec, 08:20 CET; recorded before the first evaluation)
+
+Launched on Anton's word (6 Dec, 08:1x CET: "stop one of our worse branches to run new recipe with 96 per head in one A100
+and other goodies, if it will fail we resume old one"), on the card of the paused 32bp 10x6h + KronLSTM 2/4/8/16bp run.
+
+- 64-bp bins, 9 core layers, 8 heads per layer and direction, **96 numbers per head** (memory 768 wide inside each layer),
+  stream 384 between layers; 71.7M parameters (today's 64bp 9x8h run: 56.3M).
+- Memory by depth: layers 1-3 ordinary; 4-6 two heads at 3-30 kb; 7-9 two at 3-30 kb and two at 30-300 kb (started
+  about 1.5x above the plan's 2-20 / 20-200 kb, for the shrinking of long heads measured on 5 Dec); trainable.
+- Hidden blocks 0.2 (1-8 kb, heads scored inside), no latent loss; repeat loss 0.1; contact loss 0.5.
+- Heads: today's track heads; genes (14 channels), splice and reading frame (6) as three heads, with an F1 term (0.25)
+  on the genes head's coding channels and on the frame head; protein-feature head (64 dims, weight 0.1, centred
+  target) on human and mouse.
+- Training table: 826 genomes (the 831 of today's runs minus the five Falco genomes); mouse, CHM13 and the 16 named
+  species as today.
+- 1 Mb windows, one per step; 380k steps; one card; one seed. Memory 34 GiB of 40 at the first steps.
+- Departures from the builder's plan: 8 heads in every layer (plan: 6 low, 8 high); three gene heads (plan: one
+  24-channel head); one card and one seed (plan: two).
+- Its named opponent under stop rule 2 stays the 64bp 9x8h 4n-2m-2s line.
+
 ---
 Changes after step 0 (date, rule, why):
