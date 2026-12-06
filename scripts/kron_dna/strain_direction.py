@@ -199,7 +199,9 @@ def predict(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
 def report(out: Path, label: str, store: str = typer.Option(...), reference: str = typer.Option(...),
            strain: list[str] = typer.Option(None, help="the strains to report (default: every predicted one)"),
            control: list[str] = typer.Option(None, help="further strains whose measured difference serves as control"),
-           channel: int = 0, strong: float = 0.5, n_boot: int = 1000) -> None:
+           channel: int = 0, strong: float = 0.5, n_boot: int = 1000,
+           active: float = typer.Option(None, help="a cell counts where the reference's or the strain's track is "
+                                                   "above this (default: what the windows were frozen with)")) -> None:
     """The table (``OUT/pred/LABEL/direction.csv``) and its lines."""
     win = pl.read_csv(out / "windows.csv")
     offs = win["bases_offset"].to_numpy()
@@ -208,7 +210,9 @@ def report(out: Path, label: str, store: str = typer.Option(...), reference: str
     use = [reference] + [g for g in (strain or have) if g != reference]
     pred = {g: np.load(dst / f"{g}.npy") for g in use}
     meas = {g: window_cells(cells_of(g, store), offs, channel) for g in dict.fromkeys(use + list(control or []))}
-    res = pl.DataFrame(direction_scores(pred, meas, reference, strong=strong, n_boot=n_boot))
+    if active is None:
+        active = json.loads((out / "windows.json").read_text())["active"]
+    res = pl.DataFrame(direction_scores(pred, meas, reference, active=active, strong=strong, n_boot=n_boot))
     res.write_csv(dst / "direction.csv")
     with pl.Config(tbl_rows=-1, tbl_cols=-1, float_precision=3):
         typer.echo(str(res))
