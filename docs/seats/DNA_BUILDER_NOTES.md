@@ -1609,3 +1609,14 @@ Anton 644400773).
   the same recipe at 32 bp (then head mix by depth has no control of its own: put that in the plan when he decides).
 - Not done: protein alignment as a decoder hint on real outputs (`hint=` in `hmm_exons`, tested on synthetic only);
   exon scores for beluga, kestrel, whale shark at current checkpoints; UniProt per-residue features (writer's idea).
+
+### 6 Dec, 03:35
+
+- `--codon-species GENOME:STORE[:SPLIT]` (8700818, on the trainer's aee08b7): 24 tests passed; trainer told
+  (647425086). Mouse can join the protein head when he wires it.
+- Alignment as a decoder hint, six species, frame run at 175k (posted 647436021; scratch `hintskip/hmm_hint.py`):
+  new decoder + frame + pooled-miniprot hint 0.641 mean exact CDS exon F1 (hint alone 0.605, old chain decoder
+  0.520, alignment alone 0.776, Tiberius 0.872). Doubling `hint_w` changes nothing. Next: the alignment's splice
+  sites and frame as hints too (the pooled stores carry intron channels; frame would need the miniprot GFF's phase
+  through `prep_frame_labels.py`), and the same table on the restarted run's checkpoints.
+- The scorer has no `--hint-store` for the decoder yet: the table came from a scratch script.
