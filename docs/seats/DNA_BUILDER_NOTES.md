@@ -1778,3 +1778,13 @@ Anton 644400773).
   3d955f89.... Next: after 30k + some steps, `predict` (needs a card, `--channel` from the trainer's wiring; ask
   the trainer which card) and `report` with `--active` as frozen... note `report` uses its default active
   threshold: pass the assay's own (add an `--active` option to `report` before the first run).
+
+### 7 Dec, 00:52: exon table at 200k and the control's row
+
+- Frame + protein run, exact CDS exon F1 (six species): decoder alone 0.479 / 0.470 / 0.460 / 0.445 at 175k / 180k /
+  190k / 200k; + frame + hint 0.641 / 0.632 / 0.576 / 0.535; + hint 0.605 / 0.626 / 0.548 / 0.522.
+- Old-data control (`old6414-*`, no frame head): decoder alone 0.451 / 0.420 / 0.428 / 0.454 / 0.427 at 160k / 180k /
+  190k / 200k / 210k; + hint 0.626 / 0.596 / 0.569 / 0.584 / 0.494. So the hinted fall is in both runs: not the
+  protein head. Posted (genomic benchmarks, after 647564469).
+- Hypothesis offered, not measured: the decoder's fixed settings (fitted on 175k) fit later, more confident
+  outputs worse. Check: refit shifts and hint weight per checkpoint on shrew and quail, score the other four.
