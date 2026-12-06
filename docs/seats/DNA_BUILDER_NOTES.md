@@ -1759,3 +1759,6 @@ Anton 644400773).
 - **DBA ATAC from two lines of three**: the archive serves `SRR23104968_2.fastq.gz` as an empty folder (16:28), so
   the strain's job runs on SRR23104979 and SRR23104980 only (job submitted 16:30); say so with the store. Retry the
   third file later only if it matters.
+- **State decoder** (`genes_eval.state_exons`, 4 tests, pushed after 7bb8d4b): Viterbi over the 15 states per strand
+  with the labels' legal moves; no length terms, no in-frame stop rule yet. Not wired into `score`/`finish` (keys
+  `cds_exon_f1_state`): do it when the first checkpoint with a state head exists, or on the labels as a dry run.
