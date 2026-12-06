@@ -24,9 +24,10 @@ import torch
 
 
 class CausalMixer(torch.nn.Module):
-    def __init__(self, d_model: int, n_heads: int, layer_idx: int) -> None:
+    def __init__(self, d_model: int, n_heads: int, layer_idx: int, head_dim: int = 0) -> None:
         super().__init__()
         self.layer_idx = layer_idx
+        self.head_dim = head_dim or d_model // n_heads          # recorded only: the stand-in's width is d_model
         self.inp = torch.nn.Linear(d_model, d_model)
         self.out = torch.nn.Linear(d_model, d_model)
         # the glucose family's checkpoint fingerprint looks for A_log

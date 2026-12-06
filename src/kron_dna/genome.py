@@ -122,6 +122,9 @@ class KronGenomeConfig:
     layer_heads: list = field(default_factory=list)   # memory heads per direction of each core layer, one number per
                                 # layer in place of n_heads ([6, 6, 6, 8, 8, 8, 8, 8, 8]: wide heads low, more heads
                                 # high); d_model must divide by each
+    head_dim: int = 0           # > 0: every core head has this width whatever d_model and the head count (the
+                                # memory inside a layer is heads * head_dim wide; the stream between layers stays
+                                # d_model): more heads no longer means narrower heads. 0: d_model / heads
     layer_tiers: list = field(default_factory=list)   # memory tiers per core layer, in place of slow_layers and
                                 # slow_tiers: rows [layer (0-based), heads, shortest half-life, longest half-life]
                                 # (bases), set in the order given; within a layer each row takes heads no earlier row
@@ -682,9 +685,9 @@ def core_heads(c: "KronGenomeConfig") -> list[int]:
     if not c.layer_heads:
         return [c.n_heads] * c.n_layers
     heads = [int(h) for h in c.layer_heads]
-    if len(heads) != c.n_layers or any(h < 1 or c.d_model % h for h in heads):
+    if len(heads) != c.n_layers or any(h < 1 or (not c.head_dim and c.d_model % h) for h in heads):
         raise ValueError(f"layer_heads {c.layer_heads}: one head count per core layer ({c.n_layers}), each dividing "
-                         f"d_model {c.d_model}")
+                         f"d_model {c.d_model} (or give head_dim)")
     return heads
 
 
@@ -886,7 +889,7 @@ class KronGenome(nn.Module):
         else:            # module order kept as before, so a seed builds the same v1/v2 weights as it always did
             self.stem = self._stem_conv(widths[0])
             self.down = nn.ModuleList(block(widths[i], widths[i + 1]) for i in range(c.n_down))
-        self.core = nn.ModuleList(BiKronLSTMBlock(c.d_model, h, c.ff_units, c.dropout, i)
+        self.core = nn.ModuleList(BiKronLSTMBlock(c.d_model, h, c.ff_units, c.dropout, i, head_dim=c.head_dim)
                                   for i, h in enumerate(core_heads(c)))
         self.core_norm = nn.RMSNorm(c.d_model, eps=1e-5)
         if light:

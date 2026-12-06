@@ -33,7 +33,7 @@ class SwiGLU(nn.Module):
         return self.down(self.drop(F.silu(gate) * up))
 
 
-def kronlstm_mixer(d_model: int, n_heads: int, layer_idx: int) -> nn.Module:
+def kronlstm_mixer(d_model: int, n_heads: int, layer_idx: int, head_dim: int = 0) -> nn.Module:
     """NX-AI's KronLSTM token mixer from the vendored kernels, imported only when a model is built.
 
     It is called as ``mixer(h, attention_mask=mask)`` and returns ``(out, _, _)``. A step whose
@@ -43,7 +43,8 @@ def kronlstm_mixer(d_model: int, n_heads: int, layer_idx: int) -> nn.Module:
     """
     from kron_core.vendor.fla.layers.kronlstm import KronLSTM
 
-    head_dim = d_model // n_heads
+    head_dim = head_dim or d_model // n_heads       # head_dim > 0: a head's own width, whatever d_model: the layer
+    # projects d_model to n_heads * head_dim for its keys and values and back (its qkv_proj and o_proj)
     return KronLSTM(hidden_size=d_model, k_head_dim=head_dim, v_head_dim=head_dim,
                     num_k_heads=n_heads, num_v_heads=n_heads, layer_idx=layer_idx)
 

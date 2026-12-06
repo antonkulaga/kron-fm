@@ -312,3 +312,28 @@ def test_frozen_heads_get_no_gradient_on_their_decays():
         assert float(g[k].abs().sum()) == 0.0 and float(g[others[0]].abs().sum()) == 0.0
         assert float((g[others[1]] == 1).float().mean()) == 1.0
     assert len(mixer._freeze_hooks) == 3                              # the first set of hooks was taken off
+
+
+def test_a_fixed_head_width_frees_the_head_count_from_the_model_width(monkeypatch):
+    """head_dim: every core head has that width; the memory inside a layer is heads x head_dim wide and the stream
+    between layers stays d_model, so a head count need not divide d_model and more heads are not narrower heads."""
+    mixer = kron_core.blocks.kronlstm_mixer(48, 4, 0, head_dim=32)    # the vendored layer on CPU; never run here
+    assert mixer.hidden_size == 48 and mixer.key_dim == mixer.value_dim == 4 * 32
+    assert mixer.qkv_proj.in_features == 48 and mixer.qkv_proj.out_features == 3 * 4 * 32
+    assert mixer.o_proj.in_features == 4 * 32 and mixer.o_proj.out_features == 48
+    assert mixer.A_log.shape[0] == 4 and mixer.dt_bias.shape[0] % 4 == 0
+    assert G.set_slow_heads(mixer, 1, 234.0, 8192.0)                  # the memory tiers still find a head's channels
+    plain = kron_core.blocks.kronlstm_mixer(64, 4, 0)
+    assert plain.key_dim == 64                                        # without it: d_model / heads, as before
+    c = G.KronGenomeConfig(d_model=48, n_heads=6, n_layers=3, layer_heads=[5, 7, 8], head_dim=32)
+    assert G.core_heads(c) == [5, 7, 8]                               # no count has to divide 48 now
+    with pytest.raises(ValueError):
+        G.core_heads(G.KronGenomeConfig(d_model=48, n_heads=6, n_layers=3, layer_heads=[5, 7, 8]))
+    built = []
+    real = G.BiKronLSTMBlock
+    monkeypatch.setattr(G, "BiKronLSTMBlock", lambda *a, **k: built.append((a[1], k.get("head_dim"))) or real(*a, **k))
+    m = small(layer_heads=[1, 3], head_dim=16)                        # 3 heads of 16 in a 32-wide model
+    mx = m.core[1].forward_mixer                                      # the vendored layer, or the CPU stand-in
+    assert built[:2] == [(1, 16), (3, 16)] and getattr(mx, "k_head_dim", getattr(mx, "head_dim", None)) == 16
+    with pytest.raises(ValueError):
+        small(head_dim=8)                                             # the kernels' range is 16 to 256

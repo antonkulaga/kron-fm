@@ -26,19 +26,23 @@ class BiKronLSTMBlock(nn.Module):
     """Pre-norm residual block: RMSNorm -> forward + backward KronLSTM scans, RMSNorm -> SwiGLU."""
 
     def __init__(self, d_model: int, n_heads: int, ff_units: int, dropout: float, layer_idx: int,
-                 tie_directions: bool = False) -> None:
+                 tie_directions: bool = False, head_dim: int = 0) -> None:
+        """``head_dim`` > 0: every head has this width whatever ``d_model`` (the memory is ``n_heads * head_dim``
+        wide inside the layer, the stream between layers stays ``d_model``); 0: ``d_model / n_heads``."""
         super().__init__()
-        if d_model % n_heads:
+        if not head_dim and d_model % n_heads:
             raise ValueError(f"d_model {d_model} must be divisible by n_heads {n_heads}")
-        head_dim = d_model // n_heads
+        fixed = {"head_dim": int(head_dim)} if head_dim else {}      # a stand-in without the option still builds
+        head_dim = int(head_dim) or d_model // n_heads
         if not 16 <= head_dim <= 256:
             raise ValueError(f"KronLSTM's chunk kernels need a head dimension in [16, 256], got {head_dim}")
         self.layer_idx = layer_idx
         self.tie_directions = bool(tie_directions)
         self.mixer_norm = nn.RMSNorm(d_model, eps=1e-5)
         # looked up through the module so a test can swap in a CPU stand-in
-        self.forward_mixer = blocks.kronlstm_mixer(d_model, n_heads, layer_idx)
-        self.backward_mixer = None if self.tie_directions else blocks.kronlstm_mixer(d_model, n_heads, layer_idx)
+        self.forward_mixer = blocks.kronlstm_mixer(d_model, n_heads, layer_idx, **fixed)
+        self.backward_mixer = (None if self.tie_directions
+                               else blocks.kronlstm_mixer(d_model, n_heads, layer_idx, **fixed))
         self.mlp_norm = nn.RMSNorm(d_model, eps=1e-5)
         self.mlp = SwiGLU(d_model, ff_units, dropout)
         self.drop = nn.Dropout(dropout)
