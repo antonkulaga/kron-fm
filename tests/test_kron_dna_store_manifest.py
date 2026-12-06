@@ -47,3 +47,21 @@ def test_manifest_lists_stores_and_follows_their_records(tmp_path):
     for bad in ([], [a, a]):
         with pytest.raises(typer.BadParameter):
             SM.main(out, bad, list_file=None, root=root)
+
+
+def test_a_path_that_is_no_store_is_listed_by_names_and_sizes(tmp_path):
+    root = tmp_path / "tracks"
+    a = store(root / "toy" / "a", ["x_plus", "x_minus"], 1)
+    sp = root / "toy" / "split-v1"
+    sp.mkdir()
+    np.zeros(500, np.uint8).tofile(sp / "split.u8")
+    out = tmp_path / "m.tsv"
+    SM.main(out, [a, sp / "split.u8"], list_file=None, root=root)
+    rows = [l.split("\t") for l in out.read_text().splitlines()][1:]
+    assert [r[0] for r in rows] == ["toy/a", "toy/split-v1/split.u8"] and rows[1][1].startswith("files")
+    first = rows[1][4]
+    np.zeros(501, np.uint8).tofile(sp / "split.u8")                  # another length: another line
+    SM.main(out, [a, sp / "split.u8"], list_file=None, root=root)
+    assert [l.split("\t") for l in out.read_text().splitlines()][2][4] != first
+    with pytest.raises(typer.BadParameter):
+        SM.main(out, [root / "toy" / "nothing"], list_file=None, root=root)
