@@ -1694,3 +1694,25 @@ Anton 644400773).
   with `dnase_stores_v2.sh`-style binning on each strain genome; channel shared by `share.json` "to".
 - Also in the same hepatocyte mice, not fetched: histone ChIP (GSE213965, 117 samples) and methylation (GSE213967).
 - Unchecked: strandedness of the hepatocyte RNA libraries (assumed unstranded).
+
+### 6 Dec, 14:30: stage-2 batch running by itself; weekly quota at 85 %
+
+- **Quota**: Fable weekly window 85 % at 14:07 (54 % at 01:00); the watcher stream is throttled until it resets.
+  Work in few, large steps; at 95 % hold everything that is not the stage-2 batch (Anton's rule).
+- **30k of the main run: about 23:50 CET on 7 Dec** (4.5 s per step). Held-out strains fixed and posted before any
+  score (647500856): **CAST, NZO, 129S1** never train; test = direction of strain differences on held-out strains and
+  held-out regions against a random-pairing control.
+- **RNA** (hepatocytes, unstranded: forward share 0.52 / 0.47 on plus / minus genes): `variants/code/align.sh` per
+  strain (87 % unique), coverage CPM from MAPQ 255, bigWigs in `variants/bigwig/<TAG>.{pooled,<run>}.bigWig`;
+  stores `tracks/<genome>/strain-hep-rna-v1-bin128` by `variants/code/store_rna.sh` (reference strain `mm10_b6`, a
+  link to mm10, built first; the others with `--constants` from it and share.json to `mm10_b6:hep_rna`); a waiter
+  submits them.
+- **ATAC** (mESC, PRJNA923323): jobs 6751674-83, `variants/code/atac_strain.sh GENOME TAG VCF|- RUN RUN RUN`
+  (bowtie2 index per strain, fastp, bowtie2 very-sensitive, markdup, cut sites CPM MAPQ >= 30, pooled; store
+  `tracks/<genome>/strain-esc-atac-v1-bin128`, others wait for B6's and take its constants; share.json to
+  `mm10_b6:esc_atac`). C3H's genome `mm10_c3h` is built inside its job.
+- **Then**: check each store (cells, constants equal, correlation with B6 high but not 1, differences concentrated
+  at variant-bearing cells); write the genome-table rows for the trainer (species id = mouse's, held = mouse's split
+  `tracks/mm10/split-v2/split.u8`, six training strains x two heads); the direction test script.
+- Hinted decoder at 190k: 0.576 with frame + hint (0.632 at 180k, 0.641 at 175k) while genic F1 rose to .596; sent
+  647498944; trainer corrected its 190k claim.
