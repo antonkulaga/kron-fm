@@ -1765,3 +1765,16 @@ Anton 644400773).
 - **State stores, 6 Dec 20:19**: 858 of 858 built, no failure. Donor GT/GC median 0.995 (min 0.927), starts ATG
   median 0.997, stops median 0.998. Weakest: `rtyp_asm164234v2` (starts 0.851, stops 0.924, in-exon stops 0.0039).
   Trainer told (kron-dna topic).
+
+### 6 Dec, 23:20: stage-2 strain batch handed to the trainer
+
+- All stores exist and are checked: `strain-hep-rna-v1-bin128` (nine strains), `strain-esc-atac-v1-bin128` (ten;
+  DBA from two lines). Constants equal everywhere. Pearson with the reference: RNA 0.895 (CAST) to 0.963 (AJ), ATAC
+  (top 1 % of cells) 0.888 (CAST) to 0.956 (129). `variants/code/check_rna.py`, `check_atac.py` in scratch.
+- Handed over in the kron-dna topic (647554719 and a follow-up): genomes, roles (held out: CAST, NZO, 129S1), stores,
+  `mm10_b6` first, mouse's species id and split. The trainer wires it at the main run's 30k.
+- **Direction test windows frozen** before any model saw a strain: scratch `variants/direction-rna` (182 windows,
+  `--active 0.405`) and `variants/direction-atac` (156, `--active 0.003`), seed 0, sha256 46e572d1... and
+  3d955f89.... Next: after 30k + some steps, `predict` (needs a card, `--channel` from the trainer's wiring; ask
+  the trainer which card) and `report` with `--active` as frozen... note `report` uses its default active
+  threshold: pass the assay's own (add an `--active` option to `report` before the first run).
