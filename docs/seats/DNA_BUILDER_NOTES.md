@@ -1716,3 +1716,18 @@ Anton 644400773).
   `tracks/mm10/split-v2/split.u8`, six training strains x two heads); the direction test script.
 - Hinted decoder at 190k: 0.576 with frame + hint (0.632 at 180k, 0.641 at 175k) while genic F1 rose to .596; sent
   647498944; trainer corrected its 190k claim.
+
+### 6 Dec, 16:05: alignment first with a precision cut measured; ATAC refetch; RNA stores checked
+
+- **Alignment first, plus our confident new exons** (`hintskip/align_first2.py` in scratch; posted 647509932): with
+  the cut chosen on shrew and quail nothing is added (six species 0.776 = alignment; all our new exons 0.661). Our
+  new exons are right 23 to 35 % of the time (needed: 39 %), except guppy 65 % (0.732 to 0.758) and frog 43 %
+  (+0.008). Same at 175k, 180k, 190k. Next on the ranked list: decide per gene from the alignment's identity and
+  score (needs miniprot's scores carried into the stores), after the strain batch.
+- **ATAC**: four fastq files were proxy error pages (199 bytes); `variants/code/refetch_atac.sh` (`curl -f`, size
+  check) and jobs 6751888 to 6751890 (129, DB, PK) resubmitted 15:03; the other seven run since 13:30. No ATAC
+  store exists yet; the waiter (background) ends when 9 RNA + 10 ATAC stores exist.
+- **RNA strain stores checked** (`variants/code/check_rna.py`): constants equal in all nine; Pearson with the
+  reference on expressed cells 0.90 to 0.96; mean absolute difference larger in cells with a variant (DBA 0.188
+  against 0.124; CAST 0.238 against 0.222).
+- Trainer, 16:03: old-data control scored 0.599 genic F1 on the six species at 210k, still rising.
