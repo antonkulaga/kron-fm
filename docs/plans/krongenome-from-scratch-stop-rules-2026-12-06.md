@@ -115,3 +115,9 @@ Changes after step 0 (date, rule, why):
   named stages. Every read after 30k is reported as stage 2. Stop rule 2's 100k read therefore compares a stage-2
   model with the named opponent, which never had this data; a loss there is read with that in mind. Why: Anton (6 Dec)
   wants the new tracks added in one batch so the paper can state a schedule fixed in advance.
+- 2026-12-06, recipe, **128 per head, every head every step, mouse 0.12**, restarted from step 0 before any panel was
+  read. Anton chose a wider head (647478029: 96 to 128 per head, once it fitted with the output heads), no head rotation
+  (647478711: "rotation adds complexity"), and mouse up from 0.10 to 0.12, with human down by the same (647479108).
+  Measured at step 1,000: card peak 33.4 GiB of 40, 4.5 s per step; 30k falls about 23:50 CET on 7 Dec, 380k about
+  26 Dec (one resume past the 14-day job limit). The 32-bp arm was restarted the same day with the same three changes,
+  so the pair stays matched.
