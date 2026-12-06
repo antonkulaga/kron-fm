@@ -1,0 +1,88 @@
+# From-scratch run: stop rules, margins, read points, sealed test (6 Dec 2026)
+
+Checklist item 10 of the from-scratch plan (builder's `docs/plans/krongenome-from-scratch-2026-12.md`). Written by the
+trainer before step 0 so that no rule is chosen after seeing a result. Changes after step 0 are dated below the line,
+with the reason.
+
+## Noise used for every call (measured on today's runs)
+
+| measure | noise | source |
+|---|---|---|
+| binding, binding chr8/9 | ±.01 | panel repeats, 25 Nov |
+| HAR, HAR chr8/9 | ±.03 | panel repeats; HAR chr8/9 swings ±.05 checkpoint to checkpoint on single runs |
+| Vex-seq | ±.2 | separates nothing |
+| eQTL | – | separates no models |
+| genes, 6 short-lived species (genic F1) | ±.021 (SD) | builder, 5 Dec |
+| exact CDS exon F1 | ±.025 (spread) | builder, 5 Dec |
+| held-out loss, fixed windows | ±.003-.0045 (SD of step-to-step change) | ledger, 5 Dec |
+
+A difference counts only past noise, or as a trend of three checkpoints in one direction. A single checkpoint past
+noise is reported, never acted on. Decisions use three-checkpoint means but keep the single-checkpoint noise above (the
+cautious choice; a mean of three is tighter, but checkpoints are not independent).
+
+## Read points
+
+- Every 10k steps: held-out loss, panel, genes (6 species), exact exons, mouse columns every 20k, protein-head
+  readout every 20k.
+- **The exon number read is frozen now** (builder, 6 Dec): the better of `cds_exon_f1_terminal` and
+  `cds_exon_f1_hmm_frame`, as named today, both from the scorer at commit 9048e95 with no setting changed after step 0.
+  Both are compared on the same five species (shrew left out: the new decoder's settings were tuned there); the
+  six-species terminal number is given beside them. A decoder improved later is reported beside it, never in its
+  place.
+- Decision reads at **30k, 60k, 100k, 150k, 200k**, each on the mean of the three checkpoints ending there.
+
+## Stop rules (the run is stopped and the card returned)
+
+1. **Broken:** loss NaN, or held-out loss above its own value 3 evaluations earlier by more than .05 bits, twice in a
+   row.
+2. **No better than the trunk it replaces, at matched steps:** at the 100k read, the run is behind **one named
+   opponent**, the 64bp 9x8h 4n-2m-2s line (its plain run's checkpoints to 170k, then the frame + protein run), at the
+   same step (three-checkpoint means), past noise on at least two of: binding chr8/9, HAR chr8/9,
+   6-species genes, with no gain past noise elsewhere. Stopping then costs about 4 card-days; continuing to 380k costs
+   about 15.
+3. **The control arm** (32 bp, same recipe, 30k steps, per the builder's advice) stops at 30k to free its card, not
+   on a verdict. Its result is stated as an early comparison with the main run at 20-30k (three-checkpoint means): "no
+   early difference" or "an early difference of X", never "32 bp is worse".
+
+The other current runs are listed beside the named opponent in every read, for context only.
+
+## Success margins (what counts as the new recipe winning)
+
+- **Against today's runs at matched steps:** ahead past noise on 6-species genes or exact exons, with binding and
+  HAR within noise or ahead.
+- **Against D (released, 328k):** binding within .01 of D (.678) and HAR chr8/9 within .03 of D (.734) by 200k.
+- **Against outside tools (gene annotation):** exact exons with the alignment hint above the pooled alignment alone
+  (.776) on the six species; Tiberius (.872) is the stretch line, not a stop line. The hint's form (today the
+  alignment's coding bases only; its splice sites and frame may be added) may change until step 0, then is frozen with
+  the scorer commit.
+
+## Sealed test
+
+Today every benchmark is read at every checkpoint, so none is sealed. Four RefSeq species, picked by the builder (6
+Dec), each genus absent from the 829-genome table, the 19 launcher species and the nine benchmark species, and never
+scored by us. The builder prepares them (genome, RefSeq labels, 96 windows each, alignment hints from proteomes of other
+genera); nobody scores a model on them until the run's last checkpoint or a stop. Genes and exact exons only.
+
+| species | group | assembly |
+|---|---|---|
+| barn owl, *Tyto alba* | bird | GCF_018691265.1 |
+| elephant shark, *Callorhinchus milii* | cartilaginous fish | GCF_018977255.1 |
+| Burmese python, *Python bivittatus* | reptile | GCF_059951505.1 |
+| whiteleg shrimp, *Penaeus vannamei* | crustacean | GCF_042767895.1 |
+
+No mammal: the free-genus mammals' assemblies are in pieces shorter than one scoring window. Only genera are checked,
+not families. The chr8/chr9 variant panels stay development numbers (read every checkpoint).
+
+**Scored at the same single moment on the four sealed species:** the from-scratch run (final checkpoint) with and
+without the alignment hint, the old-data control (150k), the 64bp 9x8h 4n-2m-2s line's latest checkpoint, D, the
+pooled protein alignment alone, and Tiberius. **Margin:** the from-scratch run wins the sealed test if its mean genic F1
+is above the old-data control's by more than .021, and its exact exons (frozen metric above) are above the old-data
+control's by more than .025.
+
+## Undecided (Anton's)
+
+- One card or two (the second seed), the protein side arm, which current runs stop.
+- Whether stop rule 2's 100k read is early enough (earlier = cheaper, noisier).
+
+---
+Changes after step 0 (date, rule, why):
