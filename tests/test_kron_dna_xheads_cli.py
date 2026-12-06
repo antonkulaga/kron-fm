@@ -229,6 +229,32 @@ def test_a_label_store_trains_a_binary_head_and_reports_average_precision(genome
     assert "xheads.splice.weight" in f["model"] and "xheads.splice.weight" not in p["model"]
 
 
+def test_a_state_store_trains_with_a_softmax_over_its_exclusive_groups(genomes, tmp_path, monkeypatch):
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    total = int(np.fromfile(genomes["hgt"] / "bases.u8", dtype=np.uint8).size)
+    d = tmp_path / "labels"
+    d.mkdir()
+    rng = np.random.default_rng(4)
+    bits = {"a_plus": 0, "b_plus": 1, "a_minus": 2, "b_minus": 3}
+    lab = ((1 << rng.integers(0, 2, total)) | (4 << rng.integers(0, 2, total))).astype(np.uint8)   # one state per strand
+    lab.tofile(d / "labels.u8")
+    record = dict(genome="hgt", total_bases=total, dtype="uint8", bits=bits, definition="one state per base and strand",
+                  labels_sha256="x", check={k: dict(sites=int(((lab >> b) & 1).sum())) for k, b in bits.items()})
+    (d / "labels.json").write_text(json.dumps(record))
+    args = [a if a != "splice:2" else f"splice:{d}" for a in child]
+    res, _ = run(cli, monkeypatch, root, tmp_path / "refused", args + ["--xhead-softmax", "splice:1"])
+    assert res.exit_code != 0                                   # the store names no exclusive groups
+    (d / "labels.json").write_text(json.dumps(record | dict(exclusive=[["a_plus", "b_plus"], ["a_minus", "b_minus"]])))
+    plain, _ = run(cli, monkeypatch, root, tmp_path / "plain", args)
+    out = tmp_path / "child"
+    res, _ = run(cli, monkeypatch, root, out, args + ["--xhead-softmax", "splice:1"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "--xhead-softmax: splice gets a softmax cross-entropy at 1 over 2 groups of 2 states" in res.output
+    first = lambda o: pl.read_csv(o / "xheads.csv").filter((pl.col("head") == "splice") & (pl.col("updates") > 0)).sort("step")[
+        "train_loss"].cast(pl.Float64)[0]
+    assert np.isfinite(first(out)) and first(out) > first(tmp_path / "plain") + 0.3     # the term adds about log 2
+
+
 def test_heads_train_without_an_ntv3_head_from_the_split_alone(genomes, tmp_path, monkeypatch):
     """A run with no NTv3 head (a control arm) takes the training mask from --xhead-split."""
     root, parent0, store, child0 = setup(genomes, tmp_path, monkeypatch)

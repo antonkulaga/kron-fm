@@ -1395,6 +1395,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                     "name starts with a prefix, per window, one minus the soft F1 where "
                                                     "the channel has positives and the mean called probability where it "
                                                     "has none, times WEIGHT (genes:0.25:frame+cds; Tiberius's loss form)"),
+                 xhead_softmax: list[str] = typer.Option([], "--xhead-softmax", help="a softmax term added to a binary "
+                                                         "head's loss, NAME:WEIGHT (repeatable), for a head whose store "
+                                                         "names exclusive groups of channels (one state per base and "
+                                                         "strand, prep_gene_state_labels.py): the cross-entropy of a "
+                                                         "softmax over each group, times WEIGHT (state:1)"),
                  hint_skip: float = typer.Option(0.0, help="with a hint: also add it to the head's outputs, through a "
                                                  "per-channel map that starts at this value on each channel's own "
                                                  "hint (e.g. 3), so the head starts from what the hint marks plus "
@@ -1918,6 +1923,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter(f"--xhead-f1 {spec_}: no channel of {f_[0]} starts with {f_[2]}, or the weight is not positive")
         x_f1[f_[0]] = (float(f_[1]), torch.as_tensor(at_, dtype=torch.long))
         say(f"--xhead-f1: {f_[0]} gets an F1 term at {float(f_[1]):g} over {len(at_)} channels ({', '.join(xstores[f_[0]].ids[k_] for k_ in at_[:6])}{' ...' if len(at_) > 6 else ''})")
+    x_soft: dict = {}                        # --xhead-softmax: head -> (weight, its exclusive channel groups)
+    for spec_ in xhead_softmax:
+        f_ = spec_.split(":")
+        gr_ = XH.exclusive_groups(xstores[f_[0]]) if len(f_) == 2 and f_[0] in xstores else []
+        if not gr_ or float(f_[1]) <= 0:
+            raise typer.BadParameter(f"--xhead-softmax {spec_}: NAME:WEIGHT of a head given by --xhead whose store "
+                                     "names exclusive groups, with a positive weight")
+        x_soft[f_[0]] = (float(f_[1]), gr_)
+        say(f"--xhead-softmax: {f_[0]} gets a softmax cross-entropy at {float(f_[1]):g} over {len(gr_)} groups of {len(gr_[0])} states")
     x_bin: dict[str, int] = {}                        # head -> bases per output (1: per base)
     for spec_b in xhead_bin:
         name_b, _, val_b = spec_b.partition("=")
@@ -3612,6 +3626,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         XH.split_head_f1(pieces, n_, want_x, x_ok, ch_f1, dev, cm_x) if split_now else
                         XH.head_f1(model.last_x[n_], want_x[:, lo_x:hi_x].to(dev), x_ok[:, lo_x:hi_x].to(dev),
                                    ch_f1.to(dev), cm_x.to(dev)))
+                if n_ in x_soft:                # --xhead-softmax: one state per base within each exclusive group
+                    w_sm, gr_sm = x_soft[n_]
+                    loss_x = loss_x + w_sm * (
+                        XH.split_head_softmax(pieces, n_, want_x, x_ok, gr_sm, dev, cm_x) if split_now else
+                        XH.head_softmax(model.last_x[n_], want_x[:, lo_x:hi_x].to(dev), x_ok[:, lo_x:hi_x].to(dev),
+                                        gr_sm, cm_x.to(dev)))
                 # a head's loss reaches the shared trunk ramped over its own warmup (review 23 Nov: a head added
                 # in place, or on --init with --xhead-only 0, otherwise pulls the trunk at full weight while its
                 # readout is still random); a head past its warmup counts in full, as before

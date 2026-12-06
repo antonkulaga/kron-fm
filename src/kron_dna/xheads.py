@@ -185,6 +185,8 @@ class LabelStore:
     genome: str
     identity: dict = field(default_factory=dict)
     train_bases: int = 0              # bases of the training split the positives were counted on (0: the whole store)
+    exclusive: list = field(default_factory=list)   # groups of channels of which exactly one is set per base (a
+                                      # state store, ``prep_gene_state_labels.py``): each a list of channel indices
     kind = "binary"                   # classification: weighted BCE, average precision on the held-out chromosomes
 
     @classmethod
@@ -221,8 +223,14 @@ class LabelStore:
         identity = dict(ids=ids, encoding="one bit per channel", genome=j.get("genome"), total_bases=total,
                         definition=j.get("definition"), labels_sha256=j.get(f"{stem}_sha256"),
                         record_sha256=hashlib.sha256(raw).hexdigest())
+        exclusive = []
+        for group in j.get("exclusive") or []:
+            if any(i not in at for i in group) or len(set(group)) != len(group):
+                raise ValueError(f"{path}: exclusive group names a channel the store lacks, or one twice")
+            exclusive.append([at[i] for i in group])
         return cls(path=path, ids=ids, labels=np.memmap(data, dtype=dtype, mode="r"), swap=swap,
-                   positives=positives, genome=str(j.get("genome")), identity=identity, train_bases=train_bases)
+                   positives=positives, genome=str(j.get("genome")), identity=identity, train_bases=train_bases,
+                   exclusive=exclusive)
 
     @property
     def dense(self) -> np.ndarray:                    # for the size check a store's user makes against the genome
@@ -776,6 +784,52 @@ def split_head_f1(pieces: list, name: str, want: torch.Tensor, ok: torch.Tensor,
         sums[:, p.rows] = sums[:, p.rows] + part          # p.rows: the piece's rows (a slice or indices); a row cut
                                                           # along its length comes in several pieces, which add
     return f1_from_sums(sums, ok.sum(1).to(device), None if cmask is None else cmask[:, channels.to(cmask.device)].to(device))
+
+
+def softmax_sums(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, groups: list,
+                 cmask: torch.Tensor | None = None) -> torch.Tensor:
+    """For a head whose store has exclusive groups of channels (one state per base, ``LabelStore.exclusive``): the
+    summed cross-entropy of a softmax over each group against the labelled state, and the number of (position,
+    group) values it is summed over, as ``[2]``. ``pred`` [B, L, T] logits, ``want`` [B, L, T] labels, ``ok`` [B, L],
+    ``groups`` index tensors, ``cmask`` [B, T] the channels each row has. A position without a labelled state in a
+    group (padding) counts nothing. Sums over pieces of a window add (:func:`split_head_softmax`)."""
+    tot = pred.new_zeros((), dtype=torch.float32)
+    n = pred.new_zeros((), dtype=torch.float32)
+    for g in groups:
+        g = g.to(pred.device)
+        y = want[..., g].float()
+        m = ok.float() * (y.sum(-1) > 0).float()
+        if cmask is not None:
+            m = m * cmask[:, g].to(m.dtype).amin(1, keepdim=True)
+        tot = tot - ((y * F.log_softmax(pred[..., g].float(), dim=-1)).sum(-1) * m).sum()
+        n = n + m.sum()
+    return torch.stack([tot, n])
+
+
+def head_softmax(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, groups: list,
+                 cmask: torch.Tensor | None = None) -> torch.Tensor:
+    """The mean cross-entropy per supervised position and exclusive group (:func:`softmax_sums`)."""
+    tot, n = softmax_sums(pred, want, ok, groups, cmask)
+    return tot / n.clamp_min(1)
+
+
+def split_head_softmax(pieces: list, name: str, want: torch.Tensor, ok: torch.Tensor, groups: list, device,
+                       cmask: torch.Tensor | None = None) -> torch.Tensor:
+    """:func:`head_softmax` of head ``name`` from the pieces of ``forward_split``: only two sums per piece cross to
+    ``device`` (as :func:`split_head_loss`)."""
+    sums = torch.zeros(2, device=device)
+    for p in pieces:
+        sums = sums + softmax_sums(p.x[name], want[p.rows, p.x_at[0]:p.x_at[1]].to(p.device),
+                                   ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), groups,
+                                   None if cmask is None else cmask[p.rows].to(p.device)).to(device)
+    return sums[0] / sums[1].clamp_min(1)
+
+
+def exclusive_groups(store) -> list:
+    """A head's exclusive channel groups as index tensors, in the head's own channel order: the store's, or for
+    per-species stores the primary's (its channels come first, in its order); [] when it has none."""
+    st = getattr(store, "primary", store)
+    return [torch.as_tensor(g, dtype=torch.long) for g in getattr(st, "exclusive", None) or []]
 
 
 def _values(m: torch.Tensor, cmask: torch.Tensor | None, keep: torch.Tensor | None = None) -> torch.Tensor:
