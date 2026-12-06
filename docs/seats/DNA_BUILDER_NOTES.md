@@ -1634,3 +1634,20 @@ Anton 644400773).
   at step 0. So any change to `hmm_exons` after step 0 is reported beside, never in place.
 - Hinted decoder at 180k (restarted run): 0.632 with frame + hint, 0.626 hint alone, 0.442 frame alone, 0.470 plain
   (sent 647445043). Protein head at 180k: 0.119 / 0.071 against the bar 0.148 (trainer).
+
+### 6 Dec, 09:15: two runs from scratch
+
+(The heading "6 Dec, 07:30: sealed test" above should read 06:55.)
+
+- **Main from-scratch run** (trainer, job on the freed card since 08:20): 64 bp, 9 layers, 8 heads of 96
+  (`--head-dim 96`, e1a3596), 71.7M parameters, 34 GB; three gene heads, not the joint one; replaced the paused
+  32-bp + KronLSTM 2/4/8/16-bp run (about 107k, resumable).
+- **Second arm** (Anton 647466067; Astra round 3 in scratch `design-2026/round3/astra.md`): the same recipe with
+  `--n-down 5 --decoder fuse` (17a1237: `BaseFusion`, no decoder half). Running since about 08:45 on the card of the
+  stopped 64-bp + JEPA run (about 169k, resumable): 57.7M parameters, 24.3 GB. Step time with its 1,000-step report.
+- Plan document section 8 has both (cb41d1d). Stop rules: trainer's `trainer-prereg` branch (3de96c8).
+- Scorer reads a joint 24-channel gene head's splice and frame channels (this commit's parent); `--codon-species`
+  (8700818); sealed species prepared.
+- Open: read the arm against the main run at matched steps (10k / 20k / 30k); exon scores of both with the frozen
+  scorer 9048e95; widening the fine side branches is a separate small change if Anton asks; ONNX export of
+  `head_dim` and `decoder fuse` models is untested.
