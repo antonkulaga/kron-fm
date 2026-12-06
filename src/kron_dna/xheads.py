@@ -515,7 +515,9 @@ class SpeciesStores:
     (every channel its own output: tracks whose values are of another kind than the primary's of the same name,
     e.g. cut counts against fold enrichment), or ``{"share": "key"}`` (the default), each with an optional
     ``"to": {channel id: primary channel id or null}`` that names a channel's output outright (the same experiment
-    under another biosample name) or keeps it apart (null)."""
+    under another biosample name) or keeps it apart (null). ``to`` may also name a channel an earlier further genome
+    brought (``<genome>:<id>``, genomes in the order given): several strains of one species then train one channel
+    that the primary genome does not have."""
 
     def __init__(self, primary, extra: dict, share: bool = True) -> None:
         self.parts = [(None, primary)] + list(extra.items())
@@ -547,8 +549,8 @@ class SpeciesStores:
                 named = to.get(st.ids[k], "") if share else ""
                 if named:                             # the store names this channel's output
                     if named not in at or at[named] in taken:
-                        raise ValueError(f"{own}: {st.ids[k]} -> {named}: no such channel in this head's primary "
-                                         "store, or it is taken already")
+                        raise ValueError(f"{own}: {st.ids[k]} -> {named}: no such channel in this head (the primary "
+                                         "store's, or an earlier genome's own as <genome>:<id>), or it is taken already")
                     cols[k] = at[named]
                     taken.add(at[named])
                 elif named is not None and by_key and key in first and first[key] not in taken:
@@ -557,7 +559,8 @@ class SpeciesStores:
                 else:
                     cols[k] = len(self.ids)
                     self.ids.append(f"{g}:{st.ids[k]}")
-            self.cols[g] = cols
+                    at[self.ids[-1]] = cols[k]        # a later genome's "to" may name it: strains of one species
+            self.cols[g] = cols                       # share a channel the primary genome does not have
         # each channel's strand partner, in head columns; a channel two genomes share must have one partner
         sw = np.full(len(self.ids), -1)
         for g, st in self.parts:
