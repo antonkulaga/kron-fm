@@ -1677,3 +1677,20 @@ Anton 644400773).
   list arrives in scratch `design-2026/variant-expression-datasets-2026-12-06.md`.
 - Main run now: 128 per head, all heads every step, mouse 12 % (trainer, 10:38). Second arm: 32 bp no decoder,
   20.3 GB, 3.6 s per step.
+
+### 6 Dec, 11:35: stage-2 batch grows by ATAC
+
+- All eight strain genomes built (`interim/genome/mm10_<strain>`; REF match 100 % each; CAST 20.7M and PWK 20.3M
+  SNVs, the classical strains about 5M); STAR indexes in scratch `variants/star/<genome>/index`. A waiter submits
+  `variants/code/align.sh` per strain when its three hepatocyte RNA runs are down (strain map `variants/strains.txt`).
+- Writer's sourced list: trainer's scratch `design-2026/variant-expression-datasets-2026-12-06.md`. Its advice:
+  accessibility carries to unseen loci better than expression (Variformer 2026, Rastogi 2024, SAGE-net 2025), so
+  ATAC first. Added to the batch: **PRJNA923323, mouse embryonic stem cells, ATAC-seq, ten inbred strains x three
+  lines, paired-end, 157 GB** (the nine above plus C3H/HeJ; run-to-strain in `variants/PRJNA923323.runs.tsv`,
+  column experiment_title); download job 6751032 (`variants/code/fetch_atac.sh`, also C3H's VCF). The same project has
+  RNA-seq of the same lines (155 GB), not fetched.
+- To do for ATAC: C3H strain genome; per strain a bowtie2 index (reuse `reads_t2t/index.sh` / `dnase.sh` with
+  GENOME=<strain genome>, the strain FASTA pre-placed at X/fasta/<genome>.fa, TRIM=1), cut-site coverage, stores
+  with `dnase_stores_v2.sh`-style binning on each strain genome; channel shared by `share.json` "to".
+- Also in the same hepatocyte mice, not fetched: histone ChIP (GSE213965, 117 samples) and methylation (GSE213967).
+- Unchecked: strandedness of the hepatocyte RNA libraries (assumed unstranded).
