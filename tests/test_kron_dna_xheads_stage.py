@@ -612,3 +612,22 @@ def test_a_further_genomes_store_says_how_its_channels_are_shared(tmp_path):
     (tmp_path / "b" / "share.json").write_text(json.dumps(dict(to={"t1": "nope"})))
     with pytest.raises(ValueError):
         X.SpeciesStores(a, {"other": b})
+
+
+def test_strains_of_one_species_share_a_channel_the_primary_genome_lacks(tmp_path):
+    """Two further genomes (strains of one species) with a channel the primary has no match for: the first brings it
+    as its own, the second names it (``to``: ``<first genome>:<id>``) and trains the same output; without the name
+    each strain gets a channel of its own, and naming a later genome's channel is refused."""
+    a = binned(tmp_path / "a", ["h1"], ["ATAC-seq"], ["K562"], [0.6])
+    s1 = binned(tmp_path / "s1", ["liver_rna"], ["RNA-seq"], ["hepatocyte"], [1.0], genome="strain1")
+    s2 = binned(tmp_path / "s2", ["liver_rna"], ["RNA-seq"], ["hepatocyte"], [1.2], genome="strain2")
+    apart = X.SpeciesStores(a, {"strain1": s1, "strain2": s2})
+    assert apart.ids == ["h1", "strain1:liver_rna", "strain2:liver_rna"]
+    (tmp_path / "s2" / "share.json").write_text(json.dumps(dict(to={"liver_rna": "strain1:liver_rna"})))
+    both = X.SpeciesStores(a, {"strain1": s1, "strain2": s2})
+    assert both.ids == ["h1", "strain1:liver_rna"]
+    assert both.cols["strain1"].tolist() == [1] and both.cols["strain2"].tolist() == [1]
+    assert both.mask("strain2").tolist() == [False, True] and both.mask("strain1").tolist() == [False, True]
+    assert both.consts("cpu", genome="strain2")[1].tolist() == pytest.approx([0.6, 1.2])   # its own constants there
+    with pytest.raises(ValueError):                           # the order matters: strain2 comes after strain1
+        X.SpeciesStores(a, {"strain2": s2, "strain1": s1})
