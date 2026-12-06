@@ -1101,6 +1101,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                 "per codon from the decoder (model config codon_dims). 0: none"),
                  codon_store: Path = typer.Option(None, help="with --codon-weight: the primary genome's codon store "
                                                   "(pos.i64, feat.u16, val.u8, scale.f32, codons.json)"),
+                 codon_species: list[str] = typer.Option([], "--codon-species", help="with --codon-weight: a further "
+                                                         "genome's codon store, GENOME:STORE[:SPLIT] (repeatable; "
+                                                         "GENOME as --genome or the genome table names it): its codons "
+                                                         "are scored on that genome's training rows, the target "
+                                                         "centred on its own codons (those where SPLIT, a uint8 per "
+                                                         "base, is 1; without SPLIT all of them)"),
                  codon_weight: float = typer.Option(0.0, help="weight of the codon head's loss (1 - cosine) on "
                                                     "primary-genome training rows. 0: the head is not trained"),
                  span_mask: str = typer.Option("", help="training: contiguous all-MASK spans on top of the scattered "
@@ -2167,35 +2173,54 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             + f"; scattered rate {mask_prob if span_scatter < 0 else span_scatter:g} (evaluation {mask_prob:g})")
     codon_batch: list = []           # --codon-weight: per row of the batch, (store rows [k], in-row positions [k, 3])
     codon_st = None
+    codon_sp: dict = {}              # --codon-species: genome name -> its codon store
     if codon_weight > 0:
         if codon_store is None or codon_dims <= 0:
             raise typer.BadParameter("--codon-weight needs --codon-store and --codon-dims")
-        cj_ = json.loads((codon_store / "codons.json").read_text())
-        n_c_, k_c_ = int(cj_["codons"]), int(cj_["features_per_codon"])
-        pos_c_ = np.fromfile(codon_store / "pos.i64", dtype=np.int64).reshape(n_c_, 3)
-        codon_st = dict(pos=pos_c_, first=pos_c_.min(1), last=pos_c_.max(1),
-                        feat=np.memmap(codon_store / "feat.u16", dtype=np.uint16, mode="r").reshape(n_c_, k_c_),
-                        val=np.memmap(codon_store / "val.u8", dtype=np.uint8, mode="r").reshape(n_c_, k_c_),
-                        scale=np.memmap(codon_store / "scale.f32", dtype=np.float32, mode="r"))
         if codon_on not in ("masked", "all"):
             raise typer.BadParameter("--codon-on is 'masked' or 'all'")
-        if not (np.diff(codon_st["first"]) >= 0).all():
-            raise typer.BadParameter(f"{codon_store}: rows are not sorted by the codon's first base")
-        # (5 Dec) the training target is centred (91e614d, codon_eval): without the training codons' mean taken out
-        # every target shares one large component that a constant output nearly meets, and the first codon arm
-        # learned nothing beyond it (head .010 against the amino acid's .153, centred readout). The mean is taken
-        # over up to 300,000 codons outside the held-out split (--xhead-split != 1 at the codon's first base).
-        tr_c_ = np.arange(n_c_)
-        if xhead_split is not None:
-            sp_c_ = np.memmap(xhead_split, dtype=np.uint8, mode="r")
-            tr_c_ = tr_c_[np.asarray(sp_c_[codon_st["first"]]) == 1]
-        tr_c_ = np.sort(np.random.default_rng(2026).choice(tr_c_, min(300_000, len(tr_c_)), replace=False))
-        codon_st["centre"] = G.protein_centre(torch.from_numpy(codon_st["feat"][tr_c_].astype(np.int64)),
-                                              torch.from_numpy(codon_st["val"][tr_c_]),
-                                              torch.from_numpy(codon_st["scale"][tr_c_]), codon_dims)
-        say(f"codon head: {n_c_:,} codons of {cj_.get('transcripts', '?')} transcripts from {codon_store.name}, "
-            f"{k_c_} features each, projected to {codon_dims}; weight {codon_weight:g}, scored on {codon_on} codons; "
-            f"target centred on {len(tr_c_):,} training codons")
+
+        def open_codons(path_, split_):
+            """One codon store: its arrays, and the centre of its targets over up to 300,000 codons of its
+            training split (5 Dec: the target is centred, 91e614d; without the training codons' mean taken out
+            every target shares one large component that a constant output nearly meets, and the first codon arm
+            learned nothing beyond it: head .010 against the amino acid's .153, centred readout)."""
+            cj_ = json.loads((path_ / "codons.json").read_text())
+            n_, k_ = int(cj_["codons"]), int(cj_["features_per_codon"])
+            pos_ = np.fromfile(path_ / "pos.i64", dtype=np.int64).reshape(n_, 3)
+            st_ = dict(pos=pos_, first=pos_.min(1), last=pos_.max(1),
+                       feat=np.memmap(path_ / "feat.u16", dtype=np.uint16, mode="r").reshape(n_, k_),
+                       val=np.memmap(path_ / "val.u8", dtype=np.uint8, mode="r").reshape(n_, k_),
+                       scale=np.memmap(path_ / "scale.f32", dtype=np.float32, mode="r"))
+            if not (np.diff(st_["first"]) >= 0).all():
+                raise typer.BadParameter(f"{path_}: rows are not sorted by the codon's first base")
+            tr_ = np.arange(n_)
+            if split_ is not None:
+                sp_ = np.memmap(split_, dtype=np.uint8, mode="r")
+                if int(st_["last"].max()) >= len(sp_):
+                    raise typer.BadParameter(f"{path_}: a codon lies past the end of {split_}")
+                tr_ = tr_[np.asarray(sp_[st_["first"]]) == 1]
+            if not len(tr_):
+                raise typer.BadParameter(f"{path_}: no codon in the training split {split_}")
+            tr_ = np.sort(np.random.default_rng(2026).choice(tr_, min(300_000, len(tr_)), replace=False))
+            st_["centre"] = G.protein_centre(torch.from_numpy(st_["feat"][tr_].astype(np.int64)),
+                                             torch.from_numpy(st_["val"][tr_]),
+                                             torch.from_numpy(st_["scale"][tr_]), codon_dims)
+            say(f"codon head: {n_:,} codons of {cj_.get('transcripts', '?')} transcripts from {path_.name}, "
+                f"{k_} features each, projected to {codon_dims}; target centred on {len(tr_):,} training codons")
+            return st_
+
+        codon_st = open_codons(codon_store, xhead_split)
+        say(f"codon head: weight {codon_weight:g}, scored on {codon_on} codons")
+        for spec_ in codon_species:                  # --codon-species: further genomes' stores, by genome name
+            f_ = spec_.split(":")
+            if len(f_) not in (2, 3) or not f_[0] or f_[0] in codon_sp:
+                raise typer.BadParameter(f"--codon-species {spec_}: GENOME:STORE[:SPLIT], each genome once")
+            if f_[0] not in {g_.name for g_ in genomes}:
+                raise typer.BadParameter(f"--codon-species {spec_}: {f_[0]} is not one of this run's further genomes")
+            codon_sp[f_[0]] = open_codons(Path(f_[1]), Path(f_[2]) if len(f_) == 3 else None)
+    elif codon_species:
+        raise typer.BadParameter("--codon-species needs --codon-weight")
     rep_rng = np.random.default_rng([seed, rank, 2027])
     if repeat_channel:
         def open_repeat(d, n_bases: int, label: str):
@@ -2491,15 +2516,18 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 if w_ is not None and contact_anchors:       # --contact-anchors: (cells, target, anchors [C, tracks])
                     w_ = (*w_, cstores.window_anchors(at, take, unit, flip_row))
                 con_rows.append(w_)
-            if codon_st is not None:                 # the primary genome's codons lying wholly in the row
-                ci_, cp_ = np.zeros(0, np.int64), np.zeros((0, 3), np.int64)
-                if not (from_mito or xs is not None or fg is not None) and take > 0:
-                    a_, b_ = np.searchsorted(codon_st["first"], [at, at + take])
-                    ci_ = a_ + np.flatnonzero(codon_st["last"][a_:b_] < at + take)
-                    cp_ = codon_st["pos"][ci_] - at
+            if codon_st is not None:                 # the row's genome's codons lying wholly in the row: the
+                ci_, cp_ = np.zeros(0, np.int64), np.zeros((0, 3), np.int64)     # primary's, or a --codon-species one's
+                cs_ = None
+                if not (from_mito or xs is not None) and take > 0:
+                    cs_ = codon_st if fg is None else codon_sp.get(genomes[fg].name)
+                if cs_ is not None:
+                    a_, b_ = np.searchsorted(cs_["first"], [at, at + take])
+                    ci_ = a_ + np.flatnonzero(cs_["last"][a_:b_] < at + take)
+                    cp_ = cs_["pos"][ci_] - at
                     if flip_row:                     # reverse-complemented row: same column (reading) order
                         cp_ = take - 1 - cp_
-                codon_rows.append((ci_, cp_))
+                codon_rows.append((ci_, cp_, cs_))
             if epigenome_weight > 0:
                 if from_mito or xs is not None or fg is not None:         # no human Regulatory Build there
                     epi_t.append(np.zeros((wrow // epi_unit, n_epi), dtype=bool))
@@ -3393,13 +3421,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         codon_idx = None                # --codon-weight: the store rows of this batch's codons, in codon_at's order
         if codon_st is not None and model.training and codon_batch:
             r_l, p_l, i_l = [], [], []
+            codon_src = []                           # per row with codons: (its store, its rows of that store)
             tg_ = targets.cpu().numpy() if (codon_on == "masked" and targets is not None) else None
-            for r_, (ci_, cp_) in enumerate(codon_batch[0]):
+            for r_, (ci_, cp_, cs_) in enumerate(codon_batch[0]):
                 if len(ci_) and tg_ is not None:                     # --codon-on masked: a masked base in the codon
                     keep_ = (tg_[r_][np.clip(cp_, 0, tg_.shape[1] - 1)] != -100).any(1)
                     ci_, cp_ = ci_[keep_], cp_[keep_]
                 if len(ci_):
                     r_l.append(np.full(len(ci_), r_, np.int64)), p_l.append(cp_), i_l.append(ci_)
+                    codon_src.append((cs_, ci_))
             if i_l:
                 codon_idx = np.concatenate(i_l)
                 model.codon_at = (torch.from_numpy(np.concatenate(r_l)), torch.from_numpy(np.concatenate(p_l)))
@@ -3431,10 +3461,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 mlm = mlm * mlm_weight
         if codon_idx is not None and model.last_codon is not None:
             ok_c = model.last_codon_ok
-            want_c = G.protein_targets(torch.from_numpy(codon_st["feat"][codon_idx].astype(np.int64)),
-                                       torch.from_numpy(codon_st["val"][codon_idx]),
-                                       torch.from_numpy(codon_st["scale"][codon_idx]), codon_dims,
-                                       codon_st["centre"]).to(dev)
+            want_c = torch.cat([G.protein_targets(torch.from_numpy(cs_["feat"][ci_].astype(np.int64)),
+                                                  torch.from_numpy(cs_["val"][ci_]),
+                                                  torch.from_numpy(cs_["scale"][ci_]), codon_dims, cs_["centre"])
+                                for cs_, ci_ in codon_src]).to(dev)       # each row's store and its own centre
             loss_c = G.codon_loss(model.last_codon.float()[ok_c], want_c[ok_c.to(want_c.device)])
             mlm = mlm + codon_weight * loss_c
             codon_losses.append(float(loss_c.detach()))
