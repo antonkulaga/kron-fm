@@ -496,6 +496,68 @@ def hmm_exons(cds: np.ndarray, intron: np.ndarray, sites: np.ndarray, strand: st
     return out
 
 
+STATE_NAMES = (["intergenic"] + [f"intron{k}" for k in range(3)] + [f"exon{k}" for k in range(3)] + ["start"]
+               + [f"donor{k}" for k in range(3)] + [f"acceptor{k}" for k in range(3)] + ["stop"])   # as the label
+                                                                                # script names them, in its order
+
+
+def state_moves() -> np.ndarray:
+    """``[15, 4]`` the states a state may follow in a transcript's direction (padded with -1), from the labels'
+    definition (``prep_gene_state_labels.py``): the codon place advances by one per coding base, a donor at place k
+    is followed by intronJ with J = k + 1 (the place of the next coding base), an intron ends at acceptorJ (or, for
+    a one-base coding row, at donorJ, or at the stop), a stop sits at place 2 and leads back to intergenic."""
+    at = {n: k for k, n in enumerate(STATE_NAMES)}
+    prev: dict[str, list] = {"intergenic": ["intergenic", "stop"], "start": ["intergenic"],
+                             "stop": ["exon1", "acceptor1", "intron2"]}
+    for k in range(3):
+        before = [f"exon{(k - 1) % 3}", f"acceptor{(k - 1) % 3}"] + (["start"] if k == 1 else [])
+        prev[f"exon{k}"] = before
+        prev[f"donor{k}"] = before + [f"intron{k}"]
+        prev[f"intron{k}"] = [f"intron{k}", f"donor{(k - 1) % 3}"] + (["start"] if k == 1 else [])
+        prev[f"acceptor{k}"] = [f"intron{k}"]
+    out = np.full((len(STATE_NAMES), 4), -1, dtype=np.int64)
+    for n, ps in prev.items():
+        out[at[n], :len(ps)] = [at[q] for q in ps]
+    return out
+
+
+def state_paths(logit: np.ndarray) -> np.ndarray:
+    """``[W, L, 15]`` logits of one strand's states, read 5' to 3' -> ``[W, L]`` the best legal path (Viterbi over
+    the log-softmax, :func:`state_moves`; a window may begin and end in any state, since it cuts genes)."""
+    W, L, S = logit.shape
+    x = torch.log_softmax(torch.as_tensor(np.ascontiguousarray(logit), dtype=torch.float32), dim=-1).numpy()
+    moves = state_moves()
+    legal = np.where(moves >= 0, 0.0, -np.inf).astype(np.float32)        # [S, 4]
+    idx = np.maximum(moves, 0)
+    back = np.zeros((L, W, S), dtype=np.uint8)
+    score = x[:, 0].copy()
+    for t in range(1, L):
+        cand = score[:, idx] + legal                                     # [W, S, 4]
+        k = cand.argmax(-1)
+        back[t] = k
+        score = np.take_along_axis(cand, k[..., None], -1)[..., 0] + x[:, t]
+    path = np.zeros((W, L), dtype=np.uint8)
+    state = score.argmax(-1)
+    rows = np.arange(W)
+    for t in range(L - 1, -1, -1):
+        path[:, t] = state
+        if t:
+            state = idx[state, back[t, rows, state]]
+    return path
+
+
+def state_exons(logit: np.ndarray, strand: str) -> set:
+    """Coding exons {(window, start, end)} from a state head's ``[W, L, 15]`` logits of ``strand`` (window
+    coordinates; the minus strand is read from its own 5' end): the runs of coding states on the best legal path."""
+    lg = logit if strand == "plus" else logit[:, ::-1]
+    path = state_paths(lg)
+    L = path.shape[1]
+    out = set()
+    for w, a, b in runs(path >= 4):
+        out.add((w, a, b) if strand == "plus" else (w, L - b, L - a))
+    return out
+
+
 def seqs_of(genome: str, win: pl.DataFrame) -> list:
     """The windows' base codes (for the framed decoder)."""
     bases = np.memmap(interim_dir("genome", genome) / "bases.u8", dtype=np.uint8, mode="r")
