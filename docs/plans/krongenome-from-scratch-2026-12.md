@@ -157,3 +157,38 @@ No card, or under one card-day in total. All must pass.
    judge); needs protein alignments for the training species, CPU only; (b) the corrected protein-feature target,
    which has no result of ours and one flat published result; needs a fetch of features for the training species.
 3. **Which lines stop**: the three named in section 3, or others?
+
+## 8. As launched, and a second arm (6 Dec)
+
+**The run as launched** (trainer, 6 Dec 08:20 CET, on the owner's word; the card of the paused 32-bp run with
+KronLSTM at 2/4/8/16 bp): 64-bp bins, 9 layers, **8 heads of 96 in every layer** (`--head-dim 96`, the 384 stream
+between layers kept; 71.7M parameters, 34 of 40 GB), long memory by depth (layers 4-6 two heads at 3-30 kb; 7-9 two
+at 3-30 kb and two at 30-300 kb), hidden blocks, no latent loss, reading-frame head on the fixed labels, protein
+head on human and mouse, the F1 term on coding and frame channels, the five falcon genomes out. It differs from
+sections 1 to 3 in three places: head width 96 (the owner's idea: narrow heads may be what held the long-memory
+heads back), 8 heads in every layer instead of 6 low and 8 high, and genes, splice and frame as three heads instead
+of one joint head. The stop rules are the trainer's pre-registered file (branch `trainer-prereg`, 3de96c8).
+
+**A second arm, proposed** (the owner, 6 Dec: "talk with astra about your idea ... test it in parallel"; Astra's
+answer the same morning): the same recipe with two changes, **32-bp bins and no decoder half** (`--n-down 5
+--decoder fuse`). Astra's verdict: run it, but keep a single-base path, since the letters need one (0.197 bits
+without the 1-bp shortcut) and nobody has shown that splice ends can be read from 32-bp states. As built
+(`BaseFusion`): each base's features are the stem's 1-bp features plus its bin's core state plus a learned term
+for its place in the bin, in the shape the decoder gave, so every head reads it unchanged.
+
+| | Main run | Second arm |
+|---|---|---|
+| Bins | 64 bp | 32 bp |
+| Decoder half | convolutional U-Net | none; single-base features from the stem and the bin's state |
+| Core, heads, memory by depth, losses, data | as launched | the same |
+
+- **Cost, estimated, not measured**: Astra's arithmetic from the ledger gives 19 to 34 GB and about 4.2 s per step
+  (30k steps in 1.5 card-days, 380k in about 18). A 50-step trial on the card decides; above 36 GB the arm stops.
+  My build keeps single-base features for the whole window, which Astra's estimate did not assume, so the memory
+  may sit at the upper end.
+- **What it can say**: whether 32 bp without a decoder matches or beats the main run at matched steps on exact
+  exons with tracks, binding and HAR inside their margins. With the head width equal in both, the arm does not test
+  width; it cannot separate 32 bp from the missing decoder.
+- **Read as**: "drop the decoder next time" on a gain of 0.03 in exact-exon F1 held at 150k, or on level scores with
+  at least 15 % less memory or card time; "the decoder earns its memory" on a reproducible loss of 0.03 or a
+  breached guardrail.
