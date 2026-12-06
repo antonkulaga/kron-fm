@@ -1,0 +1,65 @@
+"""The strain direction test's arithmetic: a model that predicts each strain's own difference scores above the
+control of other strains' differences; one that predicts nothing strain-specific does not."""
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+spec = importlib.util.spec_from_file_location("sd", Path(__file__).parents[1] / "scripts/kron_dna/strain_direction.py")
+SD = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(SD)
+
+
+def world(seed=0, n=24, cells=64):
+    rng = np.random.default_rng(seed)
+    ref = rng.uniform(1.0, 3.0, size=(n, cells)).astype(np.float32)
+    shared = rng.normal(0, 0.3, size=(n, cells)).astype(np.float32)         # what every strain differs by alike
+    own = {g: rng.normal(0, 0.6, size=(n, cells)).astype(np.float32) for g in ("a", "b", "c")}
+    meas = {"ref": ref} | {g: ref + shared + own[g] for g in own}
+    return ref, shared, own, meas
+
+
+def test_a_model_that_knows_the_strain_is_above_control():
+    ref, shared, own, meas = world()
+    pred = {"ref": ref, "a": ref + own["a"], "b": ref + own["b"]}
+    rows = {r["strain"]: r for r in SD.direction_scores(pred, meas, "ref", n_boot=200)}
+    for g in ("a", "b"):
+        assert rows[g]["pearson_matched"] > 0.8
+        assert abs(rows[g]["pearson_other_strains"]) < 0.15
+        assert rows[g]["ci_low"] > 0.5
+        assert rows[g]["sign_right"] > 0.9
+
+
+def test_a_model_that_only_knows_the_shared_part_is_not():
+    ref, shared, own, meas = world(1)
+    pred = {"ref": ref, "a": ref + shared, "b": ref + shared}
+    rows = {r["strain"]: r for r in SD.direction_scores(pred, meas, "ref", n_boot=200)}
+    for g in ("a", "b"):
+        assert rows[g]["pearson_matched"] > 0.3                      # it does correlate with the measured difference
+        assert rows[g]["ci_low"] < 0 < rows[g]["ci_high"] or abs(rows[g]["matched_minus_control"]) < 0.05
+
+
+def test_cells_that_are_silent_in_both_do_not_count():
+    ref, shared, own, meas = world(2)
+    meas = {g: np.where(np.arange(64) < 32, 0.0, v).astype(np.float32) for g, v in meas.items()}
+    pred = {"ref": ref, "a": ref + own["a"]}
+    row = SD.direction_scores(pred, meas, "ref", n_boot=0)[0]
+    assert row["active_cells"] == 24 * 32
+
+
+def test_windows_are_on_the_grid_held_out_and_disjoint():
+    contigs = pl.DataFrame(dict(chrom=["c1", "c2"], start=[100, 0], end=[100 + 5 * SD.WIN + 77, 3 * SD.WIN],
+                                offset=[0, 5 * SD.WIN + 77]))
+    total = 8 * SD.WIN + 77
+    split = np.ones(total, dtype=np.uint8)
+    split[SD.WIN:4 * SD.WIN] = 4
+    split[5 * SD.WIN + 77:] = 4
+    ref = np.ones(total // SD.BIN + 1, dtype=np.float32)
+    win = SD.draw_windows(contigs, split, ref, n=4, seed=0, held_code=4, active=0.4, min_active=8)
+    assert win.height == 4 and win["bases_offset"].n_unique() == 4
+    for r in win.iter_rows(named=True):
+        assert r["bases_offset"] % SD.BIN == 0
+        assert (split[r["bases_offset"]:r["bases_offset"] + SD.WIN] == 4).all()
+    silent = SD.draw_windows(contigs, split, ref * 0, n=4, seed=0, held_code=4, active=0.4, min_active=8, tries=2000)
+    assert silent.height == 0
