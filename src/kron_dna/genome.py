@@ -122,6 +122,10 @@ class KronGenomeConfig:
     layer_heads: list = field(default_factory=list)   # memory heads per direction of each core layer, one number per
                                 # layer in place of n_heads ([6, 6, 6, 8, 8, 8, 8, 8, 8]: wide heads low, more heads
                                 # high); d_model must divide by each
+    decoder: str = "unet"       # "unet": the convolutional decoder, up through every level with the encoder's skips;
+                                # "fuse": no decoder half (arch v2 only): each base's features are the stem's 1-bp
+                                # features plus its bin's core state plus a learned term for its place in the bin
+                                # (BaseFusion); what reads the decoder's output reads this, unchanged
     head_dim: int = 0           # > 0: every core head has this width whatever d_model and the head count (the
                                 # memory inside a layer is heads * head_dim wide; the stream between layers stays
                                 # d_model): more heads no longer means narrower heads. 0: d_model / heads
@@ -691,6 +695,28 @@ def core_heads(c: "KronGenomeConfig") -> list[int]:
     return heads
 
 
+class BaseFusion(nn.Module):
+    """Single-base features without a decoder half: ``GELU(skip(stem[i]) + core(state of i's bin) + place[i mod
+    bin])``, ``[B, width, L]``. ``stem`` is the encoder's finest skip (1 bp), so a base keeps its own letters'
+    local features (the masked-base loss lives on them: taking the 1-bp skip out of the U-Net cost 0.197 bits,
+    taking out the whole core 0.017); the core state is the same for the ``bin`` bases of a bin, and the place term
+    lets a base know where in its bin it sits. Both maps are 1x1, the core's is applied before it is repeated."""
+
+    def __init__(self, d_model: int, width: int, bin: int) -> None:
+        super().__init__()
+        self.bin = int(bin)
+        self.skip = nn.Conv1d(width, width, 1)
+        self.core = nn.Conv1d(d_model, width, 1, bias=False)
+        self.place = nn.Parameter(torch.zeros(width, self.bin))
+
+    def forward(self, x: torch.Tensor, stem: torch.Tensor) -> torch.Tensor:
+        if stem.shape[-1] != x.shape[-1] * self.bin:
+            raise ValueError(f"BaseFusion: {x.shape[-1]} bins of {self.bin} bases against {stem.shape[-1]} bases")
+        up = torch.repeat_interleave(self.core(x), self.bin, dim=-1)
+        place = self.place.to(up.dtype).repeat(1, x.shape[-1])
+        return F.gelu(self.skip(stem).to(up.dtype) + up + place)
+
+
 class CoarseBlock(nn.Module):
     """One block over the core's states pooled to coarse positions (``ratio`` bins each, by mean), its output
     repeated back to the bins and added through a map that starts at zero. ``kind`` "attention": pre-norm
@@ -892,12 +918,18 @@ class KronGenome(nn.Module):
         self.core = nn.ModuleList(BiKronLSTMBlock(c.d_model, h, c.ff_units, c.dropout, i, head_dim=c.head_dim)
                                   for i, h in enumerate(core_heads(c)))
         self.core_norm = nn.RMSNorm(c.d_model, eps=1e-5)
+        if c.decoder not in ("unet", "fuse"):
+            raise ValueError("decoder is 'unet' or 'fuse'")
+        fuse = c.decoder == "fuse"
+        if fuse and (c.arch != "v2" or c.inter_levels or c.bin_convs or c.chunk_ratio):
+            raise ValueError("decoder 'fuse' needs arch v2 without inter_levels, bin_convs or learned chunking")
+        self.fuse = BaseFusion(c.d_model, widths[0], 2 ** c.n_down) if fuse else None
         if light:
             self._init_v2l_decoder(c)
-        else:
+        elif not fuse:
             self.up = nn.ModuleList(block(widths[i + 1], widths[i]) for i in reversed(range(c.n_down)))
         if v2:   # NTv3's decoder: upsample, block, add a 1x1-projected skip times a learned scale, a second block
-            if not light:
+            if not light and not fuse:
                 self.skip_proj = nn.ModuleList(nn.Conv1d(widths[i], widths[i], 1) for i in reversed(range(c.n_down)))
                 self.skip_scale = nn.Parameter(torch.ones(c.n_down))
                 self.up2 = nn.ModuleList(block(widths[i], widths[i]) for i in reversed(range(c.n_down)))
@@ -1513,6 +1545,8 @@ class KronGenome(nn.Module):
 
     def decode(self, x: torch.Tensor, skips: list[torch.Tensor]) -> torch.Tensor:
         """``[B, d_model, bins]`` -> ``[B, stem_channels, L]`` through the decoder and the encoder's skips."""
+        if getattr(self, "fuse", None) is not None:                  # no decoder half: the stem's 1-bp features and
+            return self.fuse(x, skips[0])                            # each base's bin state (config decoder "fuse")
         if getattr(self, "bin_skip", None) is not None:              # the bin-level skip around the core
             skips, bottom = skips[:-1], skips[-1]
             x = x + self.bin_skip(bottom).to(x.dtype)
@@ -1600,7 +1634,8 @@ class KronGenome(nn.Module):
     #: what a piece of a split window runs on its own device (see :meth:`forward_split`)
     SPLIT_LOCAL = ("stem", "stem_res", "down", "up", "up2", "skip_proj", "head", "tracks", "ntv3", "xheads",
                    "local_in", "local_core", "local_out",     # the local track runs on each piece's card too
-                   "inter", "bin_pre", "bin_post", "bin_skip", "codon_head")   # and the conv tower's additions
+                   "inter", "bin_pre", "bin_post", "bin_skip", "codon_head",   # and the conv tower's additions
+                   "fuse")                                     # decoder "fuse": in place of up, up2 and skip_proj
 
     def split_replica(self, device, force: bool = False) -> "KronGenome":
         """A shallow copy of this model for :meth:`forward_split` whose conv path and per-base heads read

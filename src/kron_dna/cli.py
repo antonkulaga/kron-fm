@@ -1083,6 +1083,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  layer_heads: str = typer.Option("", help="memory heads per direction of each core layer, comma separated, "
                                                  "one per layer, in place of --n-heads (e.g. 6,6,6,8,8,8,8,8,8; model "
                                                  "config layer_heads)"),
+                 decoder: str = typer.Option("unet", help="'unet': the convolutional decoder; 'fuse': no decoder half "
+                                             "(arch v2): a base's features are the stem's 1-bp features plus its bin's "
+                                             "core state (model config decoder)"),
                  head_dim: int = typer.Option(0, help="> 0: every core head has this width whatever --d-model and the "
                                               "head count (the memory inside a layer is heads x head-dim wide, the "
                                               "stream between layers stays d-model); 0: d-model / heads (model config "
@@ -2698,7 +2701,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 slow_tiers=[[int(x_) for x_ in t_.split(":")] for t_ in slow_tiers.split(",") if t_.strip()], coarse_ratio=coarse_ratio,
                                 layer_heads=[int(v_) for v_ in layer_heads.split(",") if v_.strip()],
                                 layer_tiers=[[int(x_) for x_ in t_.split(":")] for t_ in layer_tiers.split(",") if t_.strip()],
-                                slow_freeze=slow_freeze, head_dim=head_dim,
+                                slow_freeze=slow_freeze, head_dim=head_dim, decoder=decoder,
                                 coarse_after=coarse_after, coarse_kind=coarse_kind, coarse_width=coarse_width,
                                 coarse_heads=coarse_heads,
                                 inter_levels=[int(v_) for v_ in inter_levels.split(",") if v_.strip()],
@@ -2725,7 +2728,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             f"piece with a halo of {split_halo or G.split_halo(config):,} bases, core on {dev}; "
             f"held-out evaluation unsplit on {dev}")
     if compile_convs:
-        for blocks in [model.down, model.up] + ([model.up2] if arch in ("v2", "v2l") else []):
+        for blocks in ([model.down] + ([model.up] + ([model.up2] if arch in ("v2", "v2l") else [])
+                                        if getattr(model, "fuse", None) is None else [])):     # decoder "fuse": none
             for i in range(len(blocks)):
                 blocks[i].compile(dynamic=True)                # in place: state-dict keys unchanged
     pos_weight = None
