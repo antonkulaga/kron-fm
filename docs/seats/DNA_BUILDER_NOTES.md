@@ -1762,3 +1762,6 @@ Anton 644400773).
 - **State decoder** (`genes_eval.state_exons`, 4 tests, pushed after 7bb8d4b): Viterbi over the 15 states per strand
   with the labels' legal moves; no length terms, no in-frame stop rule yet. Not wired into `score`/`finish` (keys
   `cds_exon_f1_state`): do it when the first checkpoint with a state head exists, or on the labels as a dry run.
+- **State stores, 6 Dec 20:19**: 858 of 858 built, no failure. Donor GT/GC median 0.995 (min 0.927), starts ATG
+  median 0.997, stops median 0.998. Weakest: `rtyp_asm164234v2` (starts 0.851, stops 0.924, in-exon stops 0.0039).
+  Trainer told (kron-dna topic).
