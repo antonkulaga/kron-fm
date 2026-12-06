@@ -1731,3 +1731,13 @@ Anton 644400773).
   reference on expressed cells 0.90 to 0.96; mean absolute difference larger in cells with a variant (DBA 0.188
   against 0.124; CAST 0.238 against 0.222).
 - Trainer, 16:03: old-data control scored 0.599 genic F1 on the six species at 210k, still rising.
+- **Per-gene choice by the alignment's identity** (`hintskip/align_gene.py`, posted 647512446): ours inside genes
+  aligned below 40 % identity, alignment elsewhere: six species 0.782 (175k), 0.780 (190k) against 0.776; inside the
+  noise. Inside genes aligned above 80 % the alignment has 0.81 to 0.95, we 0.44 to 0.73: the gap is our own exon
+  exactness, not the combination. 4 to 20 % of true exons lie outside every aligned gene (our precision there 4 to
+  26 %). Next for genes: the joint per-base state head's labels (60k resume).
+- **`scripts/kron_dna/strain_direction.py`** (018d809, 4 tests): `windows` (frozen, in the reference's held-out
+  regions, no model), `predict` (per genome, the head's log1p per cell; the trainer's card), `report` (matched
+  Pearson of predicted against measured strain difference, control = other strains' measured differences, window
+  bootstrap, sign on strong cells). Not yet run on a real checkpoint; `--channel` is the head's output channel of
+  the shared strain track, to be read from the trainer's genome table.
