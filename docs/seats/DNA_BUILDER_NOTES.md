@@ -1741,3 +1741,18 @@ Anton 644400773).
   Pearson of predicted against measured strain difference, control = other strains' measured differences, window
   bootstrap, sign on strong cells). Not yet run on a real checkpoint; `--channel` is the head's output channel of
   the shared strain track, to be read from the trainer's genome table.
+
+### 6 Dec, 17:10: joint per-base state head: labels and loss built
+
+- **`scripts/kron_dna/prep_gene_state_labels.py`** (7bb8d4b): one transcript per locus, 15 exclusive states per
+  strand, one-hot uint32 label store with `exclusive` groups in its record. `tracks/hg38/gene-state-v1` built and
+  checked (19,723 loci; donors 99.9 %, starts 99.1 %, stops 99.4 %). 858 species: jobs 6751979 to 6751986
+  (`state/shard.sh K 8` in scratch) write `tracks/<genome>/gene-state-refseq-v1`; check all when done (count of
+  `labels.json`, the `reading` shares per species, FAILED lines in the logs).
+- **`--xhead-softmax NAME:WEIGHT`** (same commit): `xheads.softmax_sums/head_softmax/split_head_softmax`,
+  `LabelStore.exclusive`, `xheads.exclusive_groups`. Not recorded in the run record (as `--xhead-f1`).
+- **To do before the 60k resume**: decoder over the state head in `genes_eval.py`; merge origin/main and give the
+  trainer the hash; ONNX export of the new options still untested.
+- **ATAC**: DB failed a second time on the archive (503/403); `refetch_atac.sh` now resumes partial files and tries
+  30 times; I had edited the script while two jobs ran it, so cancelled and resubmitted them: 6751953 (DB), 6751954
+  (129), 6751955 (PK). Lesson: never edit a script a running job executes; write a new file.
