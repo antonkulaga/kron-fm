@@ -106,3 +106,11 @@ and other goodies, if it will fail we resume old one"), on the card of the pause
 
 ---
 Changes after step 0 (date, rule, why):
+
+- 2026-12-06, new rule, **stage 2 at 100k, one batch.** All new training data (individual genomes with their own
+  tracks, natural variants with expression effects, from high-quality genomes only, reviewed by Astra) enters
+  together at step 100,000, resumed from the 100k checkpoint, which is kept. Stop rule 2's 100k read is made on the
+  stage-1 checkpoints, before the switch. Data not built and checked by 100k waits for a later named stage or stays
+  out; nothing enters between named stages. Every read after 100k is reported as stage 2. Why: Anton (6 Dec) wants
+  the new tracks added in one batch so the paper can state a schedule fixed in advance; the writer proposed 100k and
+  Anton agreed.
