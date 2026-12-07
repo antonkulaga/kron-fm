@@ -1834,7 +1834,7 @@ Anton 644400773).
   in the 128 store's order: check ids equal, then 4-cell means against the 128 cells, then source and strand checks.
 - **To do**: CAGE at 32 bp (built through `prep_fantom_ctss.py`, hg38 1,198 and mm10 598 channels); old
   `dnase-biosamples-v1-bin32` (68 GB) and `tss3-stranded-v1-bin32` (609 GB) are superseded once v2 is checked (ask
-  before deleting). Whether a 64-bp head can read a 32-bp store by pairing cells: I claimed it to Anton following the
-  trainer; verify in the code (`x_bin` against a store's bin) before the switch.
+  before deleting). A head does NOT pair cells: the store sets the head bin, fixed for life (config.xheads), so
+  the 32-bp stores enter as new heads through --init; corrected in general chat.
 - **State head wired into `genes_eval.py`** (score/merge/rescore/finish, key `cds_exon_f1_state`), uncommitted
   until job kron-ge-test passes.
