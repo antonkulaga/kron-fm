@@ -1852,3 +1852,13 @@ Anton 644400773).
   (647684731, read by trainer and writer as "batch"): data enters when built and checked.
 - Trainer 647685574: whatever is checked by 22:30 goes into the 64-bp run's 30k restart; rows as store-path swaps
   for the existing `--xhead` / `--xhead-species` lines only. Init tests pass (pushed).
+- **11:36 mouse reference decided by Anton** (647688778, 647690019): "I prefer to go with ensembl unless there are clear
+  hints that we should not. In case of mouse your idea of doing like humans by having both t2t and mm39 is good".
+  So: mm39 = mouse's main genome (tracks lifted from mm10 by the official chain, labels from Ensembl's mm39
+  annotation, protein targets, split redone), T2T (GCA_964188535.1, writer's pick, accepted) beside it with
+  realigned tracks, DNase/ATAC first. My estimate posted 647688928 (reply): 40 to 80 thousand core-hours for all
+  reads; measured rates: ATAC 35 to 44 core-hours per run, RNA 8 min on 16 cores per three runs. Not started.
+  Tonight's strain batch stays on mm10, labelled; next strain batch on mm39.
+- State head wired into `genes_eval.py` and committed (14 tests passed, 38 min on CPU).
+- My part of the mistake analysis and rules 8 to 11 posted (reply to 647686725); I said I commit the agreed
+  rules into `docs/seats/DNA_BUILDER.md` (skill change-priming) once the outside reviews are in.
