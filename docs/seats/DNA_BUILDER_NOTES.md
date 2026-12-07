@@ -1896,3 +1896,12 @@ Anton 644400773).
   with `prep_bigwig_binned.py --chain` (sharp ones at 32 bp), codon store for mm39, then tell the trainer.
 - Not looked at yet (neither review covered them): methylation stores at 128 bp, the contact head on 32-bp states,
   base fusion with per-base heads in the 32-bp arm. And: held-out Pearson at the head's own cell.
+- **14:13 Anton 647736482**: one-off scripts used more than twice become tested, reviewed, reusable code. Split
+  agreed with the trainer (647736679 and my reply): mine = store tools (`store_check.py` from `bin32/check32.py`,
+  `variants/code/check_*.py`; rebuild from a record; `prep/lift.py`), the gene decoders' studies (`hintskip/*.py`
+  into one module with controls built in), `probe.py` and `diag/ablate.py` onto the trainer's adapter
+  (`src/kron_dna/analysis/`, he defines it first). Inventory of my scratch scripts owed tonight, into his list.
+  About 3 h of my work, after tonight's switch and mm39; store check first.
+- Own-cell held-out score pushed (918c8c4, `xheads_fine.csv`); not in tonight's run code.
+- mm39 store jobs 6756446 to 6756451 (`mm39/lift_store.sh`): dnase, tf, cage at 32 bp; rna v3, histone core/rest at
+  128 bp, names `<x>-from-mm10-...`; split `mm39/split-from-mm10-v2` (held 16.2 %, unmapped 0.16 %).
