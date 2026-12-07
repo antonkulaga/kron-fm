@@ -139,13 +139,26 @@ def alt_of(seq: np.ndarray, pair: Pair, lo: int) -> np.ndarray | None:
     return new[:len(seq)]
 
 
+READOUTS = ("log128", "bench")
+EPS = 1.0                               # variant_bench's pseudocount: log2((alt + 1) / (ref + 1))
+
+
 def pair_loss(model, pairs: list[Pair], contigs: pl.DataFrame, read, consts: dict, signal_of, window: int,
-              temp: float, dev: torch.device, autocast) -> tuple[torch.Tensor | None, dict]:
+              temp: float, dev: torch.device, autocast, readout: str = "log128", flank: int = 192
+              ) -> tuple[torch.Tensor | None, dict]:
     """The sign loss over ``pairs`` (grouped by head, one forward of 2 x n windows per head), with gradients.
     ``consts[head]``: the head's store constants (nonzero_mean, is_rna as ``signal_of`` takes them), or None for a
     binary head (then the raw logit is the signal). Returns (mean loss or None, stats); ``stats["heads"]`` names the
     heads that took a term, which the trainer counts as labelled in this step (else a head trained by pairs alone
-    keeps a learning rate of zero)."""
+    keeps a learning rate of zero).
+
+    ``readout`` is what the change is read from. "log128": the head's log1p-space signal, the mean over the rows
+    of the 128 bases at ``read_pos``. "bench": as ``scripts/kron_dna/variant_bench.py`` scores a variant, so the
+    loss trains the number the benchmark ranks: linear signal summed over the rows within ``flank`` bases of
+    ``read_pos`` in units of 128-bp cells, then ``log2((alt + 1) / (ref + 1))`` per channel, the mean over the
+    row's channels (a binary head: the largest logit over those rows, alt minus ref)."""
+    if readout not in READOUTS:
+        raise ValueError(f"readout is one of {READOUTS}, got {readout!r}")
     unit = 2 ** model.config.n_down
     by_head: dict[str, list] = {}
     for p in pairs:
@@ -165,8 +178,9 @@ def pair_loss(model, pairs: list[Pair], contigs: pl.DataFrame, read, consts: dic
     model.jepa_hidden, model.jepa_decode_pred = None, False
     try:
         for head, items in by_head.items():
-            span_lo = min(((it[3] - BIN) // BIN) * BIN for it in items)
-            span_hi = max(((it[3] + 2 * BIN) // BIN) * BIN for it in items)
+            reach = flank if readout == "bench" else 0
+            span_lo = min(((it[3] - reach - BIN) // BIN) * BIN for it in items)
+            span_hi = max(((it[3] + reach + 2 * BIN) // BIN) * BIN for it in items)
             span_lo, span_hi = max(span_lo, 0), min(span_hi, window)
             seqs = torch.from_numpy(np.stack([s for it in items for s in (it[1], it[2])])).to(dev)
             seg = torch.zeros(len(seqs), window // unit, dtype=torch.long, device=dev)
@@ -179,9 +193,26 @@ def pair_loss(model, pairs: list[Pair], contigs: pl.DataFrame, read, consts: dic
             sig = raw if c is None else signal_of(F.softplus(raw), c[0], c[1])
             res = (span_hi - span_lo) // sig.shape[1]
             for j, (p, _, _, rel) in enumerate(items):
+                ch = torch.from_numpy(p.channels).to(dev)
+                if readout == "bench":
+                    a, b = max((rel - flank - span_lo) // res, 0), (rel + flank - span_lo) // res + 1
+                    r_, a_ = sig[2 * j, a:b][:, ch], sig[2 * j + 1, a:b][:, ch]
+                    if c is None:
+                        change = (a_.max(0).values - r_.max(0).values).mean()
+                    else:
+                        lin = lambda v: torch.expm1(v).clamp_min(0).sum(0) * (res / BIN)   # noqa: E731
+                        change = (torch.log2(lin(a_) + EPS) - torch.log2(lin(r_) + EPS)).mean()
+                    delta = change / temp
+                    used.add(head)
+                    if p.sign == 0:
+                        terms.append(p.weight * delta.pow(2) / 2)
+                    else:
+                        terms.append(p.weight * F.softplus(-p.sign * delta))
+                        agree += int(float(delta.detach()) * p.sign > 0)
+                        n += 1
+                    continue
                 a = max((rel - span_lo) // res, 0)
                 b = max(a + 1, (rel + BIN - span_lo) // res)
-                ch = torch.from_numpy(p.channels).to(dev)
                 # the mean over the rows of the 128-base read: one row of a 128-bp head as it was, and the same
                 # scale (so the same --cf-temp) for a head on a finer store, whose read is several rows
                 r_ = sig[2 * j, a:b][:, ch].mean()

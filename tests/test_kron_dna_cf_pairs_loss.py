@@ -201,3 +201,44 @@ def test_masked_base_loss_without_a_target_is_zero_not_nan():
     some[0, 1], some[1, 4] = 2, 0
     want = torch.nn.functional.cross_entropy(logits.reshape(-1, 4), some.reshape(-1), ignore_index=-100)
     assert torch.allclose(G.masked_base_loss(logits, some), want)
+
+
+class _Peak(_Flat):
+    """Rows of 128 bases whose alternative rises by ``step`` in the row at the read position and falls by twice
+    that in the rows either side: the change at the read position and the change over a flank have opposite signs."""
+
+    def forward(self, seqs, seg, ctx):
+        lo, hi = self.x_span
+        rows = torch.arange(lo, hi, 128)
+        shape = torch.where(rows == self.at, 1.0, torch.where((rows - self.at).abs() == 128, -2.0, 0.0))
+        alt = (torch.arange(len(seqs)) % 2).float().view(-1, 1, 1)
+        self.last_x = {h: self.w * (2 + self.step * alt * shape.view(1, -1, 1)).expand(len(seqs), len(rows), 2)
+                       for h in self.x_active}
+
+
+def test_bench_readout_is_the_benchmarks_score():
+    """--cf-readout bench: linear signal summed over the rows within the flank, log2((alt + 1) / (ref + 1)), which
+    is what variant_bench ranks; on a change that rises at the read position and falls beside it the two readouts
+    disagree in direction, and each loss follows its own."""
+    rng = np.random.default_rng(0)
+    genome = rng.integers(0, 4, 20000).astype(np.uint8)
+    contigs = pl.DataFrame({"chrom": ["c1"], "start": [0], "end": [20000], "offset": [0]})
+    ref = LETTERS[int(genome[5000])]
+    p = pair(chrom="c1", pos=5000, ref=ref, alt="A" if ref != "A" else "C", read_pos=5056, head="h",
+             channels=np.array([0, 1]), sign=1.0)
+    lo = max(((5000 + 5056) // 2 // 128) * 128 - 1024, 0)
+    m = _Peak(128, 0.3)
+    m.at = ((5056 - lo) // 128) * 128
+    args = ([p], contigs, lambda a, b: genome[a:b], {"h": (0, 0)}, lambda v, a, b: v, 2048, 0.1, torch.device("cpu"),
+            torch.autocast("cpu", enabled=False))
+    _, at_read = CF.pair_loss(m, *args)
+    loss, bench = CF.pair_loss(m, *args, readout="bench", flank=192)
+    assert at_read["agree"] == 1.0 and bench["agree"] == 0.0 and bench["heads"] == ["h"]
+    sp = lambda v: math.log1p(math.exp(v))                                   # noqa: E731
+    rows = range((5056 - lo - 192) // 128, (5056 - lo + 192) // 128 + 1)
+    shape = {m.at // 128: 1.0, m.at // 128 - 1: -2.0, m.at // 128 + 1: -2.0}
+    lin = lambda step: sum(math.expm1(sp(2 + step * shape.get(r, 0.0))) for r in rows)   # noqa: E731
+    change = math.log2(lin(0.3) + 1) - math.log2(lin(0.0) + 1)
+    assert change < 0 and float(loss) == pytest.approx(math.log1p(math.exp(-change / 0.1)), rel=1e-4)
+    with pytest.raises(ValueError, match="readout"):
+        CF.pair_loss(m, *args, readout="linear")

@@ -1267,6 +1267,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  cf_batch: int = typer.Option(4, help="with --cf-pairs: pairs per step (each two windows)"),
                  cf_every: int = typer.Option(1, help="with --cf-pairs: the pair loss on every Nth step"),
                  cf_window: int = typer.Option(131072, help="with --cf-pairs: bases read around each pair"),
+                 cf_readout: str = typer.Option("log128", help="with --cf-pairs: what the change is read from. "
+                                                "log128: log1p-space signal over the 128 bases at the read position; "
+                                                "bench: as variant_bench scores it (linear signal summed within "
+                                                "--cf-flank, log2((alt + 1) / (ref + 1)))"),
+                 cf_flank: int = typer.Option(192, help="with --cf-readout bench: bases either side of the read "
+                                              "position (variant_bench's --flank)"),
                  cf_temp: float = typer.Option(0.1, help="with --cf-pairs: the change (log1p units) per unit of the "
                                                 "logistic sign loss"),
                  jepa_edits: float = typer.Option(0.0, help="with --jepa-block-share, self-made counterfactuals "
@@ -1568,6 +1574,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                                       or jepa_edit_window <= 0)):
         raise typer.BadParameter(f"--jepa-edits needs --jepa-block-share > 0 and --jepa-edit-window a positive "
                                  f"multiple of {unit}; --jepa-edit-every >= 1")
+    if cf_readout not in ("log128", "bench") or cf_flank < 0:
+        raise typer.BadParameter("--cf-readout is log128 or bench, --cf-flank >= 0")
     if cf_weight < 0 or cf_batch < 1 or cf_every < 1 or cf_temp <= 0 or (cf_weight > 0 and not cf_pairs):
         raise typer.BadParameter("--cf-weight >= 0 (and > 0 needs --cf-pairs), --cf-batch and --cf-every >= 1, "
                                  "--cf-temp > 0")
@@ -3114,7 +3122,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         cf_consts = {n_: (None if st_.kind == "binary" else tuple(st_.consts(dev))[1:]) for n_, st_ in xstores.items()}
         cf_contigs = index.select("chrom", "start", "end", "offset")
         record["cf_pairs"] = dict(paths=[str(p_) for p_ in cf_pairs], weight=cf_weight, batch=cf_batch,
-                                  every=cf_every, window=cf_window, temp=cf_temp, **cf.counts)
+                                  every=cf_every, window=cf_window, temp=cf_temp, readout=cf_readout,
+                                  flank=cf_flank, **cf.counts)
         say(f"--cf-pairs: {cf.counts['pairs']:,} train pairs ({cf.counts['by_table']}), weight {cf_weight:g}, "
             f"{cf_batch} per {'step' if cf_every == 1 else f'{cf_every} steps'}, window {cf_window:,}")
 
@@ -4182,7 +4191,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         if cf is not None and step % cf_every == 0:   # --cf-pairs: the sign loss, its own backward
             cf_loss, cf_st = CF.pair_loss(model, cf.sample(cf_rng, cf_batch), cf_contigs,
                                           lambda a_, b_: XH.read_rows(bases, a_, b_), cf_consts, XH.signal_of,
-                                          cf_window, cf_temp, dev, autocast)
+                                          cf_window, cf_temp, dev, autocast, cf_readout, cf_flank)
             if cf_loss is not None:
                 (cf_weight * cf_loss).backward()
                 x_step.update(cf_st["heads"])       # labelled in this step: set_rates gives them their rate
