@@ -2203,7 +2203,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 sp_ = np.memmap(split_, dtype=np.uint8, mode="r")
                 if int(st_["last"].max()) >= len(sp_):
                     raise typer.BadParameter(f"{path_}: a codon lies past the end of {split_}")
-                tr_ = tr_[np.asarray(sp_[st_["first"]]) == 1]
+                st_["train"] = np.asarray(sp_[st_["first"]]) == 1    # only these codons are trained on (7 Dec: the
+                tr_ = tr_[st_["train"]]                              # loader took every codon of a row, so codons the
+                                                                     # readout counts as held out were trained on)
             if not len(tr_):
                 raise typer.BadParameter(f"{path_}: no codon in the training split {split_}")
             tr_ = np.sort(np.random.default_rng(2026).choice(tr_, min(300_000, len(tr_)), replace=False))
@@ -2211,7 +2213,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                              torch.from_numpy(st_["val"][tr_]),
                                              torch.from_numpy(st_["scale"][tr_]), codon_dims)
             say(f"codon head: {n_:,} codons of {cj_.get('transcripts', '?')} transcripts from {path_.name}, "
-                f"{k_} features each, projected to {codon_dims}; target centred on {len(tr_):,} training codons")
+                f"{k_} features each, projected to {codon_dims}; target centred on {len(tr_):,} training codons; "
+                + (f"trains on the {int(st_['train'].sum()):,} codons of the training split" if "train" in st_
+                   else "no split given: trains on every codon"))
             return st_
 
         codon_st = open_codons(codon_store, xhead_split)
@@ -2528,6 +2532,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 if cs_ is not None:
                     a_, b_ = np.searchsorted(cs_["first"], [at, at + take])
                     ci_ = a_ + np.flatnonzero(cs_["last"][a_:b_] < at + take)
+                    if "train" in cs_:               # the training split's codons only
+                        ci_ = ci_[cs_["train"][ci_]]
                     cp_ = cs_["pos"][ci_] - at
                     if flip_row:                     # reverse-complemented row: same column (reading) order
                         cp_ = take - 1 - cp_
