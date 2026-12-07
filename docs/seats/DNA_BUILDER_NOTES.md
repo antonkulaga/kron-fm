@@ -1862,3 +1862,23 @@ Anton 644400773).
 - State head wired into `genes_eval.py` and committed (14 tests passed, 38 min on CPU).
 - My part of the mistake analysis and rules 8 to 11 posted (reply to 647686725); I said I commit the agreed
   rules into `docs/seats/DNA_BUILDER.md` (skill change-priming) once the outside reviews are in.
+
+### 7 Dec, 11:47: legacy review in; what it changed today
+
+- Report: scratch `legacy-review/report.md` (Astra 6.2 + Sol 6.2 through the consensus engine, each finding checked
+  against the code). Table posted to Anton in general chat (13 items, most harmful first); consequences for
+  tonight sent to the trainer (kron-dna topic), who took all points (647692664).
+- **One bin per head across genomes** (`SpeciesStores`): so also building at 32 bp CHM13's joint CAGE / DNase / ATAC /
+  CTCF (jobs 6755307 to 6755310, `bin32/from_store.sh`: selection from the old store's record) and all ten strains'
+  `strain-esc-atac-v1-bin32` (done; three checked: ids, constants equal, 4-cell means r = 1.0000).
+- **Fixed and pushed (3590ea4)**: codon loader trains on split-code-1 codons only; `codon_eval.py --held-chroms`;
+  `variant_bench.py` readout scaled to 128-bp cells. Trainer rescoring the protein head on chr8/chr9 and
+  withdrew "passed its bar". The run's code (77f08c5) has none of this; offered a second commit on that branch.
+- **Still mine from the review**: held-out Pearson at the head's own cell beside the 128-bp one (`scorer`); look at
+  methylation stores, contact head at 32-bp states, base fusion in the 32-bp arm (not covered by either review);
+  `store_manifest` bin column; a refusal when a store's cells are coarser than the core without a named exception.
+- **Tonight's rows** (by 22:30): per head all paths or none: dnase196b (hg38, mm10, 7 strains), dnase303r (hg38,
+  chm13v2), atac105 (hg38, chm13v2), tss890 (hg38), cage1198 (hg38, mm10, chm13v2), chiptf (hg38, mm10, chm13v2);
+  plus RNA v3 path swaps (hg38 `rnaseq-stranded-v3-bin128`, mm10 `rna-v3-bin128`). Test on 77f08c5 before sending.
+  Records of the stores started before 11:40 say "over 128 bases": correct the string after they finish.
+- mm39: genome prepared (156 contigs, 2,649.8 Mb, chr8+chr9 held), labels job running; lift code pushed (4e1545d).
