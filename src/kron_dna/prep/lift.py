@@ -1,0 +1,114 @@
+"""Signal carried from one assembly to another through a UCSC chain file, for the track stores: a bigWig on the old
+assembly read as if it were on the new one.
+
+``ChainMap(path)`` reads a ``<old>To<New>.over.chain[.gz]`` (old assembly = the chain's target, new = its query,
+as UCSC's liftOver files are written) into, per chromosome of the NEW assembly, sorted disjoint pieces
+``[q0, q1) <- old chromosome, [t0, t1), reversed or not``. Where two chains claim the same new bases the earlier
+chain in the file keeps them (UCSC writes chains best score first). ``Lifted(bw, chain_map)`` wraps a bigWig reader
+(``kron_dna.prep.bigwig.Signed``): ``chroms()`` are the new assembly's, ``values(chrom, a, b)`` the old signal at
+the mapped bases, NaN where the new assembly has no counterpart, reversed inside inverted pieces.
+
+What it does not do: a stranded track's signal inside an inverted piece stays in its own file (the strand is not
+exchanged), and reads that the old assembly placed wrongly stay where they were. ``inverted_bases`` says how much
+of the new assembly sits in inverted pieces, so a store's record can state it.
+"""
+from __future__ import annotations
+
+import gzip
+from pathlib import Path
+
+import numpy as np
+
+
+class ChainMap:
+    def __init__(self, path: str | Path) -> None:
+        raw: dict[str, list] = {}
+        self.sizes: dict[str, int] = {}
+        opener = gzip.open if str(path).endswith(".gz") else open
+        order = 0
+        with opener(path, "rt") as f:
+            head = None
+            for line in f:
+                p = line.split()
+                if not p:
+                    continue
+                if p[0] == "chain":
+                    t_name, t_strand, t0 = p[2], p[4], int(p[5])
+                    q_name, q_size, q_rev, q0 = p[7], int(p[8]), p[9] == "-", int(p[10])
+                    if t_strand != "+":
+                        raise ValueError(f"{path}: a chain with its target on the minus strand")
+                    self.sizes[q_name] = q_size
+                    head = (t_name, q_name, q_size, q_rev)
+                    continue
+                size = int(p[0])
+                t_name, q_name, q_size, q_rev = head
+                qa, qb = (q_size - q0 - size, q_size - q0) if q_rev else (q0, q0 + size)
+                raw.setdefault(q_name, []).append((order, qa, qb, t_name, t0, q_rev))
+                order += 1
+                if len(p) == 3:
+                    t0 += size + int(p[1])
+                    q0 += size + int(p[2])
+        self.names: list[str] = sorted({b[3] for bl in raw.values() for b in bl})
+        at = {n: k for k, n in enumerate(self.names)}
+        self.pieces: dict[str, tuple] = {}
+        self.inverted_bases = 0
+        self.covered_bases = 0
+        for q_name, bl in raw.items():
+            taken = np.zeros(self.sizes[q_name], dtype=bool)
+            out = []
+            for _, qa, qb, t_name, t0, rev in bl:                    # file order: the best chain first
+                free = ~taken[qa:qb]
+                if not free.any():
+                    continue
+                d = np.diff(np.concatenate([[0], free.astype(np.int8), [0]]))
+                for x, y in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):   # the still free runs of the block
+                    ta = t0 + (qb - qa - y) if rev else t0 + x
+                    out.append((qa + x, qa + y, at[t_name], ta, rev))
+                    self.inverted_bases += (y - x) if rev else 0
+                    self.covered_bases += y - x
+                taken[qa:qb] = True
+            out.sort()
+            self.pieces[q_name] = tuple(np.array(c) for c in zip(*out)) if out else None
+
+    def within(self, chrom: str, a: int, b: int):
+        """The pieces meeting ``[a, b)`` of a new chromosome, cut to it: (q0, q1, old chromosome, t0, t1, reversed)."""
+        p = self.pieces.get(chrom)
+        if p is None:
+            return
+        q0, q1, tn, t0, rev = p
+        for i in range(int(np.searchsorted(q1, a, side="right")), int(np.searchsorted(q0, b, side="left"))):
+            x, y = max(int(q0[i]), a), min(int(q1[i]), b)
+            if y <= x:
+                continue
+            n = int(q1[i] - q0[i])
+            if rev[i]:
+                ta = int(t0[i]) + (n - (y - int(q0[i])))
+            else:
+                ta = int(t0[i]) + (x - int(q0[i]))
+            yield x, y, self.names[int(tn[i])], ta, ta + (y - x), bool(rev[i])
+
+
+class Lifted:
+    """A bigWig reader on the old assembly, read in the new assembly's coordinates (see the module text)."""
+
+    def __init__(self, bw, chain_map: ChainMap) -> None:
+        self.bw, self.map, self.sign = bw, chain_map, getattr(bw, "sign", 1.0)
+        self.old = bw.chroms()
+
+    def chroms(self, *a):
+        return dict(self.map.sizes) if not a else self.map.sizes.get(a[0])
+
+    def header(self):
+        return self.bw.header()
+
+    def close(self) -> None:
+        self.bw.close()
+
+    def values(self, chrom: str, a: int, b: int, numpy: bool = True):
+        out = np.full(b - a, np.nan, dtype=np.float32)
+        for x, y, t_name, ta, tb, rev in self.map.within(chrom, a, b):
+            if t_name not in self.old or tb > self.old[t_name]:
+                continue
+            v = np.asarray(self.bw.values(t_name, ta, tb, numpy=True), dtype=np.float32)
+            out[x - a:y - a] = v[::-1] if rev else v
+        return out

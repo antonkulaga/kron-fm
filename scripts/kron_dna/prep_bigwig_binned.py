@@ -67,6 +67,10 @@ def one(fid: str) -> dict:
         if same_build(old.get("built_from"), key):
             return old
     bw = (Pow2 if _G["log2_ratio"] else Signed)(pyBigWig.open(str(src / f"{fid}.bigWig")))   # minus-strand files may be negative
+    if _G.get("chain") is not None:                         # the file is on another assembly: read through the chain
+        from kron_dna.prep.lift import Lifted
+        bw = Lifted(bw, _G["chain"])
+    key["chain"] = _G.get("chain_id")
     split = _G["split"]
     if fid in _G["constants"]:                              # another store's, so a head trained on it continues
         sc, nz = _G["constants"][fid]
@@ -134,7 +138,11 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
          log2_ratio: bool = typer.Option(False, help="the files hold log2 ratios (ChIP over control): bin 2 ** value"),
          constants: Path = typer.Option(None, help="a store (its dense.json or binned.json) whose scale and non-zero "
                                                     "mean each track listed there takes, by file: a rebuild that a "
-                                                    "head trained on that store can go on with")) -> None:
+                                                    "head trained on that store can go on with"),
+         chain: Path = typer.Option(None, help="the bigWigs are on another assembly: a UCSC <old>To<New>.over.chain "
+                                               "from theirs to this genome's; the signal is carried over base by "
+                                               "base (kron_dna.prep.lift), bases without a counterpart stay empty")
+         ) -> None:
     import pyBigWig
 
     from kron_dna.prep.bigwig import Pow2, Signed
@@ -163,6 +171,13 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
              split_id=f"{split_path.name}:{split_path.stat().st_size}:{split_path.stat().st_mtime_ns}",
              split=np.memmap(split_path, dtype=np.uint8, mode="r"),
              rna={r["file"]: "RNA-seq" in r["assay"] for r in sel})
+    cmap = None
+    if isinstance(chain, Path):
+        from kron_dna.prep.lift import ChainMap, Lifted
+        cmap = ChainMap(chain)
+        g.update(chain=cmap, chain_id=f"{chain.name}:{chain.stat().st_size}")
+        typer.echo(f"--chain {chain.name}: {cmap.covered_bases:,} bases of this genome have a counterpart, "
+                   f"{cmap.inverted_bases:,} of them in inverted pieces")
     infos = {}
     with Pool(workers, initializer=_init, initargs=(g,)) as p:
         for info in p.imap_unordered(one, files):
@@ -191,6 +206,8 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
     pear = np.zeros(t)
     for k, fid in enumerate(files):
         bw = (Pow2 if log2_ratio else Signed)(pyBigWig.open(str(bigwigs / f"{fid}.bigWig")))
+        if cmap is not None:
+            bw = Lifted(bw, cmap)
         xs, ys = [], []
         for _ in range(check_cells // 50):
             c, s, e, off = pick[int(rng.integers(0, len(pick)))]
@@ -216,7 +233,12 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
                 assays=[r["assay"] for r in sel], scale_percentile=scale_percentile,
                 encoding=("signal as read, clipped at the scale" if exact else
                           "uint8 = log1p(signal)/log1p_scale*255, clipped") + "; cells: float16 means of the training "
-                         "target and of log1p over 128 bases", exact=exact,
+                         f"target and of log1p over {bin} bases", exact=exact,
+                **({"carried_over": dict(chain=chain.name, covered_bases=int(cmap.covered_bases),
+                                         inverted_bases=int(cmap.inverted_bases),
+                                         note="signal of another assembly's files read through the chain; bases "
+                                              "without a counterpart are empty; strands are not exchanged inside "
+                                              "inverted pieces")} if cmap is not None else {}),
                 nonzero_mean_method="400 sampled 100 kb windows of the training split, before the full pass",
                 log2_ratio=log2_ratio,
                 constants_from=str(constants.name) if isinstance(constants, Path) else None,
