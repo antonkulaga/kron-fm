@@ -1813,3 +1813,8 @@ Anton 644400773).
 - Not checked: the full launcher; the head growing by one output at the switch (`--init` or resume path) is the
   trainer's; if it refuses, fixing that is essential work.
 - For the direction test I need the two channel indices from the run's log.
+- **08:07 blocker found and fixed for the switch**: the run's code worktree (`run-e1a3596`) lacks 83534a2, so
+  the strain stores' `share.json` raise at start-up (tried on that code, read-only). Branch `run-e1a3596-strains`
+  (77f08c5 = e1a3596 + cherry-pick of 83534a2) pushed; my worktree `.worktrees/run-strains`; 71 tests passed from it.
+  Trainer told (reply to 647630192, marked urgent): point CODE at 77f08c5. Remove my worktree once the switch ran.
+- Lesson: before handing rows for a run, check them against the run's own code checkout, not my branch.
