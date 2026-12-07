@@ -1844,3 +1844,11 @@ Anton 644400773).
   **Before sending rows**: (1) `bin32/check32.py FINE COARSE` per store; (2) a command-line test that `--init` from
   a checkpoint whose head was at bin 128 loads that head's weights into the same head on a 32-bp store (KronHead
   step is max(1, xhead_bin // bin) = 1 at both, so shapes match; not yet run); (3) CAGE jobs 6755049, 6755050.
+- **11:22 Anton's ask 647685380: a review of what is legacy** (models, data, scripts), with Astra / Sol 6.2. Brief:
+  scratch `legacy-review/brief.md` (the writer's 14 leads from 647685626, recipe F's output, the main run's launcher
+  lines with paths removed). Running through the kit's consensus engine (codex gpt-6.2-astra high + gpt-6.2-sol
+  high), in the background. Then: check each finding against the code, post ONE table in general chat (item,
+  verdict, evidence, fix, restart or new run), most harmful first. Anton also dropped the one-batch rule
+  (647684731, read by trainer and writer as "batch"): data enters when built and checked.
+- Trainer 647685574: whatever is checked by 22:30 goes into the 64-bp run's 30k restart; rows as store-path swaps
+  for the existing `--xhead` / `--xhead-species` lines only. Init tests pass (pushed).
