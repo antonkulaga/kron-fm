@@ -1788,3 +1788,16 @@ Anton 644400773).
   protein head. Posted (genomic benchmarks, after 647564469).
 - Hypothesis offered, not measured: the decoder's fixed settings (fitted on 175k) fit later, more confident
   outputs worse. Check: refit shifts and hint weight per checkpoint on shrew and quail, score the other four.
+
+### 7 Dec, 01:37: decoder refit: it wins by turning the model down (correction posted); quota 95 %
+
+- `hintskip/refit.py`, `refit2.py` (scratch): settings chosen on shrew and quail, other four scored. Best is always
+  the smallest temperature tried (0.2), coding shift irrelevant above 2.5, hint weight irrelevant: hinted 0.757 /
+  0.727 / 0.757 / 0.740 (control 160k, 210k; frame + protein 180k, 200k) against alignment 0.765; the same settings
+  without the hint call nothing. So the refit converges on the alignment; my first post read it as a gain of ours
+  and the trainer relayed it to Anton as good news; corrected in the topic (after 647568018).
+- Lesson: a refit that lands on the grid's edge is not a result; run the control that removes the other input
+  (here: the hint) before posting.
+- **Quota**: weekly window 95 % at 01:21 on 7 Dec. Holding everything non-essential. Essential and pending: the
+  direction test after the trainer wires the strains at 30k (needs a card and the channel index); wiring the state
+  decoder into the scorer and the merge with main before the 60k resume.
