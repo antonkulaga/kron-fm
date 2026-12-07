@@ -1424,6 +1424,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                  "enters the head's input only (as before)"),
                  eval_hints: bool = typer.Option(False, help="with a hint: held-out scores are read with the hint "
                                                  "(default: without, comparable with runs that have none)"),
+                 genome_file_share_schedule: str = typer.Option("", help="with --genome-file: STEP:SHARE,... the "
+                                                "share of all training windows the table's genomes have together, "
+                                                "linear between the steps named and the last share from then on "
+                                                "(0:0.05,10000:0.05,30000:0.25: 5 % for 10k steps, 25 % from 30k). "
+                                                "The table's own shares give the proportions among its genomes; "
+                                                "genomes given by --genome keep theirs. Empty: the table's shares"),
                  eval_file_genomes: int = typer.Option(0, help="with --genome-file: how many of the table's genomes "
                                                        "get their held-out windows scored at one evaluation, in "
                                                        "turn (each is scored every len / N evaluations; its "
@@ -1708,6 +1714,21 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         raise typer.BadParameter(str(err)) from None
     genome_total = float(sum(g_.share for g_ in genomes))
     genome_cum = MG.cumulative_shares(genomes)
+    share_plan = None                   # --genome-file-share-schedule: [(step, the table's genomes' total share)]
+    if genome_file_share_schedule:
+        try:
+            if genome_file is None or len(genomes) <= n_flag_genomes:
+                raise MG.GenomeSpecError("--genome-file-share-schedule needs the genomes of a --genome-file")
+            share_plan = MG.parse_share_schedule(genome_file_share_schedule)
+            fixed_ = float(sum(g_.share for g_ in genomes[:n_flag_genomes])) + (mito_share if mito else 0.0)
+            if max(v_ for _, v_ in share_plan) + fixed_ >= 1.0:
+                raise MG.GenomeSpecError(f"--genome-file-share-schedule: its largest share plus the other sources' "
+                                         f"{fixed_:g} leaves the primary genome no window")
+        except MG.GenomeSpecError as err:
+            raise typer.BadParameter(str(err)) from None
+        say(f"--genome-file-share-schedule: the table's {len(genomes) - n_flag_genomes} genomes take "
+            + ", ".join(f"{v_:g} of the windows at step {s_:,}" for s_, v_ in share_plan)
+            + f" (linear between; the table itself says {sum(g_.share for g_ in genomes[n_flag_genomes:]):g})")
     mito_codes = {int(c_) for c_ in mito_idx["code"].unique().to_list()} if mito else set()
     for g_ in genomes:
         longest_ = int(g_.train["len"].max())
@@ -3167,6 +3188,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     if step > 0:
         rng = np.random.default_rng([seed, rank, step])
         rep_rng = np.random.default_rng([seed, rank, 2027, step])
+    if share_plan is not None:
+        record["genome_file_share_schedule"] = [list(p_) for p_ in share_plan]
     record["rng"] = dict(init="torch.manual_seed(seed) before the model is built",
                          masks="torch.manual_seed(SeedSequence([seed, rank, 2035, start step]))",
                          windows="np.random.default_rng([seed, rank]) from step 0, else [seed, rank, start step]",
@@ -4148,6 +4171,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         say(f"--weight-ema {weight_ema:g}: averaging {len(ema_w)} parameters "
             f"({'continued from ' + str(ema_path_) if ema_saved_ else 'started from the current weights'})")
     while step < end_step:
+        if share_plan is not None:      # this step's shares: sample() and the mito draws read these three
+            sh_ = MG.scheduled_shares([g_.share for g_ in genomes], n_flag_genomes, MG.share_at(share_plan, step))
+            genome_cum, genome_total = np.cumsum(sh_), float(sh_.sum())
+            if mito_slice:
+                cum_main = genome_cum / (1.0 - mito_share)
         if jepa_gate:
             done_ = step - gate_from - gate_zero
             model.jepa_gate = 0.0 if done_ < 0 else (1.0 if done_ >= gate_ramp else done_ / max(gate_ramp, 1))

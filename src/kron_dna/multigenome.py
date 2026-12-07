@@ -272,6 +272,42 @@ def cumulative_shares(genomes: list[FurtherGenome]) -> np.ndarray:
     return np.cumsum([g.share for g in genomes]) if genomes else np.zeros(0)
 
 
+def parse_share_schedule(text: str) -> list[tuple[int, float]]:
+    """``--genome-file-share-schedule STEP:SHARE,...`` -> [(step, share), ...]: the share of all training windows
+    that the genomes of --genome-file have together at each step named, steps rising from 0."""
+    out = []
+    for part in text.split(","):
+        try:
+            step, share = part.split(":")
+            out.append((int(step), float(share)))
+        except ValueError:
+            raise GenomeSpecError(f"--genome-file-share-schedule: STEP:SHARE pairs, got {part.strip()!r}") from None
+    if not out or out[0][0] != 0 or any(b[0] <= a[0] for a, b in zip(out, out[1:])):
+        raise GenomeSpecError("--genome-file-share-schedule: steps start at 0 and rise")
+    if any(not 0.0 <= s < 1.0 for _, s in out):
+        raise GenomeSpecError("--genome-file-share-schedule: every share is in [0, 1)")
+    return out
+
+
+def share_at(schedule: list[tuple[int, float]], step: int) -> float:
+    """The scheduled share at ``step``: linear between the steps named, the last share from the last step on. It
+    depends on the step alone, so a resumed run continues the ramp where it was."""
+    for (s0, v0), (s1, v1) in zip(schedule, schedule[1:]):
+        if step < s1:
+            return v0 + (v1 - v0) * (step - s0) / (s1 - s0)
+    return schedule[-1][1]
+
+
+def scheduled_shares(shares: list[float], n_fixed: int, total: float) -> np.ndarray:
+    """Each genome's share with the genomes after the first ``n_fixed`` (the table's) scaled to ``total`` together:
+    the table keeps its proportions, the genomes given by flag keep their shares."""
+    out = np.asarray(shares, dtype=np.float64).copy()
+    table = out[n_fixed:].sum()
+    if table > 0:
+        out[n_fixed:] *= total / table
+    return out
+
+
 def pick_genome(u: float, cum: np.ndarray) -> int | None:
     """The further genome a uniform draw ``u`` lands in (genome k owns [cum[k-1], cum[k])), else None (the window
     goes on to the --mito / --ntv3-extra / primary draws). One uniform draw decides, so no second one is spent."""
