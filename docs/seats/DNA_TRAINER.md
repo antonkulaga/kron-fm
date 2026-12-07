@@ -36,6 +36,16 @@ trainer before it lands), the cluster account and the shares (the organisation's
 - Every job is named `dna-<what>`, the corpus prepares too (`dna-prep-human`, never `prep-human`): the submit
   script makes them `kron-dna-<what>`. A prepare named `prep-*` becomes `kron-prep-*`, a name the data loop uses
   too, and the seat would miss its own job. The clone's untracked environment sets `JOB_PREFIX=kron-dna-`.
+- **Before a new run or a recipe change, every inherited setting is re-checked against the design being launched**,
+  with its reason written in the launcher: each label store's bin size against the run's bins (sharp tracks finer
+  than 128 bp once the core is at 64 or 32), each genome's assembly (mouse mm10 against mm39), each store's build
+  date and loss. A published model's choice (Enformer, Borzoi) is never a reason on its own; our design and our
+  measurements are. Why: Anton, 2026-12-07 ("it is stupid how you make decisions ... years behind us"), after weeks
+  of 64- and 32-bp runs trained on 128-bp stores and mouse on mm10, which no seat had raised. Agreed: nothing checks
+  it.
+- **A launcher with new stores or flags is started once for a few steps on the run's own code before it is armed**
+  (a watcher or a switch at a step). Why: 2026-12-07, the stage-2 switch was armed on code that could not read the
+  strains' shared channel; the builder caught it by hand. Agreed: nothing checks it.
 
 ## On the desk, the work going on under the default
 
