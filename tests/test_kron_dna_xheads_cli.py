@@ -392,6 +392,74 @@ def test_a_pre_binned_store_trains_its_head_on_cells_with_windows_on_the_grid(ge
     assert res.exit_code != 0 and "binned at 128" in MGT.flat(res.output + repr(res.exception))
 
 
+def test_an_init_moves_a_binned_head_to_a_finer_store_with_its_weights(genomes, tmp_path, monkeypatch):
+    """A head trained on a 128-bp store goes on, through --init, on a 32-bp store of the same tracks: the same head
+    name, its bin now 32, and every one of its weights taken from the checkpoint (none starts fresh)."""
+    import importlib.util
+    from pathlib import Path as P_
+    spec = importlib.util.spec_from_file_location(
+        "bin_track_store", P_(__file__).resolve().parents[1] / "scripts" / "kron_dna" / "bin_track_store.py")
+    BT = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(BT)
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    coarse, fine = tmp_path / "bin128", tmp_path / "bin32"
+    with monkeypatch.context() as mp:
+        mp.setattr(np, "memmap", MGT.REAL_MEMMAP)
+        BT.main(store, coarse, bin=128, part=0, parts=1, block_cells=2048)
+        BT.main(store, fine, bin=32, part=0, parts=1, block_cells=2048)
+    first = tmp_path / "first"
+    res, _ = run(cli, monkeypatch, root, first, [a if a != f"dnase:{store}" else f"dnase:{coarse}" for a in child])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    was = torch.load(first / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert was["config"]["xheads"][0] == ["dnase", 3, 128]
+    args = [f"dnase:{fine}" if a == f"dnase:{store}" else str(first / "checkpoint.pt") if a == str(parent / "checkpoint.pt")
+            else a for a in child]
+    out = tmp_path / "second"
+    res, _ = run(cli, monkeypatch, root, out, args)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    now = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert now["config"]["xheads"][0] == ["dnase", 3, 32]
+    said = MGT.flat(res.output)
+    new = said.split("initialised from", 1)[1].split("dropped:", 1)[0]
+    assert "xheads.dnase" not in new, new                      # no weight of the head starts fresh
+    keys = [k for k in was["model"] if k.startswith("xheads.dnase.")]
+    assert keys and all(now["model"][k].shape == was["model"][k].shape for k in keys)
+    d = pl.read_csv(out / "xheads.csv").filter(pl.col("head") == "dnase")
+    assert (d["heldout_n"].cast(pl.Int64, strict=False) > 0).any()
+
+
+@pytest.mark.parametrize("kind", ["mlp", "kron"])
+def test_a_heads_weights_have_one_shape_at_128_and_at_32_bases(kind, monkeypatch):
+    """The real model: a head at bin 128 and the same head at bin 32 hold tensors of the same names and shapes, and
+    the finer head runs with the coarser one's weights (four times the cells)."""
+    import kron_core.blocks
+    from kron_core.testing import CausalMixer
+    from test_kron_dna_split import small
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", CausalMixer)      # the recurrent kernel needs a card
+    base = small("v2").config.to_dict()
+    made = {}
+    for b in (128, 32):
+        torch.manual_seed(0)
+        made[b] = G.KronGenome(G.KronGenomeConfig(**{**base, "xheads": [["dnase", 3, b]], "xhead_kind": kind,
+                                                     "xhead_bin": 32, "xhead_width": 64}))
+    a, f = ({k: v for k, v in made[b].state_dict().items() if k.startswith("xheads.")} for b in (128, 32))
+    assert a and a.keys() == f.keys() and all(a[k].shape == f[k].shape for k in a)
+    made[32].load_state_dict(made[128].state_dict())
+    L = 1024
+    seq = torch.randint(0, 4, (1, L))
+    seg = torch.zeros(1, L // 2 ** made[32].config.n_down, dtype=torch.long)
+    ctx = torch.zeros(1, dtype=torch.long) if made[32].config.n_contexts > 0 else None
+    outs = {}
+    for b in (128, 32):
+        m = made[b].eval()
+        m.x_active, m.x_span = {"dnase"}, (0, L)
+        with torch.no_grad():
+            m(seq, seg, ctx)
+        outs[b] = m.last_x["dnase"][0]
+    assert outs[128].shape == (L // 128, 3) and outs[32].shape == (L // 32, 3)
+    assert torch.isfinite(outs[32]).all()
+
+
 def splice_labels(tmp_path, primary, name="labels"):
     total = int(np.fromfile(primary / "bases.u8", dtype=np.uint8).size)
     d = tmp_path / name
