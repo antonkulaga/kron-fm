@@ -426,6 +426,12 @@ def test_an_init_moves_a_binned_head_to_a_finer_store_with_its_weights(genomes, 
     assert keys and all(now["model"][k].shape == was["model"][k].shape for k in keys)
     d = pl.read_csv(out / "xheads.csv").filter(pl.col("head") == "dnase")
     assert (d["heldout_n"].cast(pl.Int64, strict=False) > 0).any()
+    # the finer store is also scored at its own cells, in a file of its own; the 128-bp store has none
+    fine = pl.read_csv(out / "xheads_fine.csv").filter(pl.col("head") == "dnase")
+    assert set(fine["cell_bp"].to_list()) == {32} and (fine["heldout_n"] > 0).any()
+    both = fine.join(d.select("step", n128=pl.col("heldout_n").cast(pl.Int64, strict=False)), on="step").filter(pl.col("n128") > 0)
+    assert both.height > 0 and (both["heldout_n"] == 4 * both["n128"]).all()      # four cells per 128 bases
+    assert not (first / "xheads_fine.csv").exists()
 
 
 @pytest.mark.parametrize("kind", ["mlp", "kron"])

@@ -3056,6 +3056,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     x_pearson: dict = {n_: (xstores[n_].scorer(x_bin.get(n_, 1)) if n_ in xstores else XH.Pearson(k_))
                        for n_, k_ in xhead_sizes.items()}
     x_consts: dict = {}
+    # a track head on a store finer than 128 bp: its held-out Pearson also at the store's own cells, beside the
+    # 128-bp one (7 Dec review: the 128-bp score averages a 32-bp head in fours, so finer targets cannot show in it)
+    x_fine_bin = {n_: int(st_.bin) for n_, st_ in xstores.items()
+                  if st_.kind == "tracks_binned" and int(getattr(st_, "bin", 128)) < 128}
+    x_pearson_fine: dict = {n_: XH.Pearson(xhead_sizes[n_], 1) for n_ in x_fine_bin}
 
     cf = None                           # --cf-pairs: the training rows, their stream, their log
     if cf_weight > 0:
@@ -3654,6 +3659,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                          x_pearson_g.setdefault((n_, x_where["genome"]), xstores[n_].scorer(x_bin.get(n_, 1))))
                 acc_x.add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x],
                           **({"vmask": want_x.to(dev)[rows_x][..., 1]} if xstores[n_].kind == "fraction_binned" else {}))
+                if n_ in x_pearson_fine and x_where["genome"] is None:       # the same rows at the store's own cells
+                    x_pearson_fine[n_].add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x])
         reg_t = None                    # the anti-collapse term of this micro-batch (JEPA_TRACE)
         if target is not None and model.training and model.last_jepa is not None:
             trk_out = None              # --jepa-track-dims: {head: [B, bins, channels]} of the clean window
@@ -4445,6 +4452,20 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     x_pearson[n_] = (xstores[n_].scorer(x_bin.get(n_, 1)) if n_ in xstores
                                      else XH.Pearson(xhead_sizes[n_]))
                     x_losses[n_].clear()
+                    if n_ in x_pearson_fine:
+                        r_f = x_pearson_fine[n_].value()
+                        ok_f = r_f[~np.isnan(r_f)]
+                        mean_f = float(ok_f.mean()) if len(ok_f) else float("nan")
+                        say(f"--xhead {n_}: chr8/chr9 Pearson(log1p, {x_fine_bin[n_]} bp, the store's cells) mean "
+                            f"{mean_f:.4f} over {len(ok_f)} of {len(r_f)} channels, n {XH.scored_n(x_pearson_fine[n_]):,}")
+                        f_csv = out / "xheads_fine.csv"
+                        if main:
+                            if not f_csv.exists():
+                                f_csv.write_text("step,head,cell_bp,heldout_metric,heldout_mean,heldout_n,heldout_per_channel\n")
+                            with f_csv.open("a") as fh:
+                                fh.write(f"{step},{n_},{x_fine_bin[n_]},Pearson,{mean_f:.5f},"
+                                         f"{XH.scored_n(x_pearson_fine[n_])}," + " ".join(f"{v_:.5f}" for v_ in r_f) + "\n")
+                        x_pearson_fine[n_] = XH.Pearson(xhead_sizes[n_], 1)
                 if x_pearson_g:     # further genomes' held-out head scores, each on its own contigs
                     g_csv = out / "xheads_genomes.csv"
                     if main and not g_csv.exists():
