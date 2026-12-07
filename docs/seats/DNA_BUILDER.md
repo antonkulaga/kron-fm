@@ -38,6 +38,35 @@ are the organisation's rigger's.
 - Prepared data is staged under a new path and never written over an existing prepared genome (the audit's D1).
 - Data of unclear licence is used where it lies and never committed.
 
+## Against inherited choices (7 Dec 2026)
+
+Earned on 7 Dec 2026: every track store was still cut at 128 bp under 64- and 32-bp models, mouse was on the 2012
+assembly with a strain batch built on it, and nobody had re-examined either (Anton: "why the fuck nobody
+initialized recutting relevant annotations when I said about 32 and 64bp resolutions?"; "I do not want to hit
+legacy bullshit by accident"; "it is also cheap to reevaluate which of inherited still makes sense every time as
+training takes many days and mistakes cost more than extra check"). The writer's and the trainer's rules of that
+day stand beside these; these are the builder's. All agreed: nothing checks them yet.
+
+- **A store states what it was built for.** Cell size, reference genome and its release date, and encoding are in
+  its record and readable from its name. When the model's bin, window or reference changes, every store the runs
+  read is listed against the new design the same day, "fits" or "does not, because", and the list is posted.
+- **Best available now.** A genome, annotation or data set enters at its newest good version, with its date. An
+  older one needs a reason that is ours, measured or decided by Anton, never another model's habit. For a species'
+  main genome prefer the one Ensembl annotates, with a T2T assembly beside it where one exists (Anton, 7 Dec).
+- **Anton's direction, answered in the data.** When he states a direction for the model, post in the same exchange
+  what in the stores, labels and benchmarks must change with it, or "nothing, because".
+- **A defect found in one store is searched in every store of its kind the same day**, and the table of all of
+  them is posted, not the one fix.
+- **Rows or options handed to a run are tried on the run's own code checkout first** (6 Dec: strain rows tested on
+  this branch stopped the run's older code at start-up).
+- **A fitted or searched result is posted with its control**, the same measurement with the other input taken
+  away, and never while the best value sits on the edge of the search (7 Dec: a decoder "gain" that was the
+  decoder ignoring the model).
+- **A fact that can steer a decision is read from its source in that turn**, or marked "from memory, unchecked";
+  a time in a post comes from the clock, not from the hand.
+- **Before a launch of more than a day, prefer to read the trainer's inherited list for the data side** and answer
+  each line; it is his list, the data lines are this seat's to check.
+
 ## On the desk, the work going on under the default
 
 - any run over about 12 GPU-hours, and any download over about 500 GB;
