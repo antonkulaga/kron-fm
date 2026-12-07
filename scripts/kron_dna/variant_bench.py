@@ -183,7 +183,10 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             res = (span[1] - span[0]) // sig.shape[1]         # bases per row of the head's output
             for j, (k, _, _, _, rel, fl) in enumerate(pend):
                 a, b = max((rel - fl - span[0]) // res, 0), (rel + fl - span[0]) // res + 1
-                pool = (lambda v: v.max(0)) if binary else (lambda v: v.sum(0))
+                # a track head's signal summed over the flank, in units of 128-bp cells whatever the head's own cell
+                # (7 Dec: a head at 32 bp gives four rows where one was, and the plain sum of rows was four times
+                # larger, which moves log2((alt + EPS) / (ref + EPS)); at 128 bp the factor is 1, as before)
+                pool = (lambda v: v.max(0)) if binary else (lambda v: v.sum(0) * (res / BIN))
                 ref_out[k], alt_out[k] = pool(sig[n_seq * j, a:b]), pool(sig[n_seq * j + n_seq - 1, a:b])
                 done[k] = True
             pend.clear()

@@ -62,6 +62,17 @@ def test_each_genomes_rows_are_scored_on_its_own_codons(genomes, tmp_path, monke
                      (["--codon-species", "gB"], "GENOME:STORE")):
         res, _ = run(cli, monkeypatch, genomes["root"], tmp_path / "bad", args + bad)
         assert res.exit_code != 0 and why in flat(res.output), res.output
+    # a further genome's store with its split: only the training split's codons are trained on
+    total = int(np.fromfile(genomes["gB"] / "bases.u8", dtype=np.uint8).size)
+    half = np.ones(total, dtype=np.uint8)
+    half[total // 2:] = 4
+    half.tofile(tmp_path / "gB-split.u8")
+    pos = np.fromfile(other / "pos.i64", dtype=np.int64).reshape(-1, 3)
+    n_train = int((pos.min(1) < total // 2).sum())
+    assert 0 < n_train < len(pos)
+    res, _ = run(cli, monkeypatch, genomes["root"], tmp_path / "half", args + ["--codon-species", f"gB:{other}:{tmp_path / 'gB-split.u8'}"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert f"trains on the {n_train:,} codons of the training split" in flat(res.output)
     k = args.index("--codon-weight")
     off = args[:k] + args[k + 2:]                                     # the flag and its value, nothing else
     res, _ = run(cli, monkeypatch, genomes["root"], tmp_path / "off", off + ["--codon-species", f"gB:{other}"])
