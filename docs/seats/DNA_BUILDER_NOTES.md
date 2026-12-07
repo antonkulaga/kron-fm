@@ -1905,3 +1905,12 @@ Anton 644400773).
 - Own-cell held-out score pushed (918c8c4, `xheads_fine.csv`); not in tonight's run code.
 - mm39 store jobs 6756446 to 6756451 (`mm39/lift_store.sh`): dnase, tf, cage at 32 bp; rna v3, histone core/rest at
   128 bp, names `<x>-from-mm10-...`; split `mm39/split-from-mm10-v2` (held 16.2 %, unmapped 0.16 %).
+
+## Frozen-core decoder test (7 Dec, 15:35 CET)
+
+- Anton's go (Zulip 647763221); the trainer runs it, I gave the code: f3e4f6d (`--freeze-core`, `--init-fresh`, fused
+  layer with a recurrent block in the tower), merged with main as c7ed3c4. Tests: `tests/test_kron_dna_freeze_core.py`.
+- Open: try both loads on the real checkpoint of the 32bp 10x6h + KronLSTM 8bp run once the trainer sends its path;
+  not tested on several cards or in fp16. The fused layer still refuses `bin_convs` and `inter_parallel`.
+- The message correcting the hash to c7ed3c4 may not have been sent (timeout); f3e4f6d has the same code.
+- mm39 stores done: tf (32 bp), histone-rest (128 bp); dnase, cage, rna, histone-core still building at 16:1x.
