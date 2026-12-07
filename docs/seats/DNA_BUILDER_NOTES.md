@@ -1914,3 +1914,29 @@ Anton 644400773).
   not tested on several cards or in fp16. The fused layer still refuses `bin_convs` and `inter_parallel`.
 - The message correcting the hash to c7ed3c4 may not have been sent (timeout); f3e4f6d has the same code.
 - mm39 stores done: tf (32 bp), histone-rest (128 bp); dnase, cage, rna, histone-core still building at 16:1x.
+
+## State on 7 Dec 2026, 23:47 CET
+
+- **Upstream pull requests (Anton's word, 7 Dec).** Open at NX-AI/KronLSTM: pull 1 (plain-PyTorch layer), 2
+  (bidirectional layer), 3 (memory half-life per head), from the fork branches `kronlstm-plain`,
+  `kronlstm-bidirectional`, `kronlstm-memory-half-life`. The lock for fla-org is written on the local branch
+  `fix/serialize-autotune` of the scratch clone (`upstream-pr/fla` in the builder's scratch), with its description
+  in `upstream-pr/work/pr-B-fla.md`; it is not pushed. It goes out when the library's before-and-after run ends
+  clean; fla-org forbids assistant attribution in commits and text. Pull 1 still lacks the library's own KronLSTM
+  test result: the unchanged code already fails at least 12 fp32 kernel tests with 128-wide heads on a 2080 Ti, so
+  the branch has to match that count. Upstream commits use the GitHub no-reply address.
+- **Email to the KronLSTM authors:** drafted in `#kron-fm>general chat`, not sent; the Gmail connector's session
+  was expired, so no Gmail draft exists.
+- **Fixes after the outside review (1764872, 0d732e9):** pair loss takes the mean over its 128-base read; a head
+  trained by pairs alone is counted as labelled; the masked-base loss is zero, not NaN, without a target;
+  `--cf-readout bench --cf-flank` trains the benchmark's own number. Not measured: how often the two readouts
+  disagree on real pairs.
+- **Species-table share schedule (e8677c6):** `--genome-file-share-schedule STEP:SHARE,...`. Not tested: several
+  cards, a resume inside a ramp.
+- **Pair set for the new from-scratch run:** the ±1 kb filter against the binding and HAR benchmark loci empties
+  both tables; the choice is with Anton in `human decisions` (default: keep cf-pairs-v1, read binding and HAR on
+  chr8/9 and chr3/10/16).
+- **Promised dates:** mm39 stores compared with mm10 and handed over 8 Dec by 15:00; mm39 codon store by 18:00;
+  T2T mouse sequence 8 Dec evening; T2T mouse tracks: a date after the first alignment batch on 9 Dec.
+- **chiptf at 32 bp:** checked, rows sent to the trainer (hg38, mm10, chm13v2).
+- **To file at idle (kit):** the auto-mode check refused `uv run --with pypdf` for reading a paper's first page.
