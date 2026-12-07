@@ -579,6 +579,10 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
           frame_head: str = typer.Option("frame", help="a reading-frame head (six channels, prep_frame_labels.py): its "
                                                        "logits are saved too and the frame-aware decoder reads them "
                                                        "('' = no; a checkpoint without the head is scored without)"),
+          state_head: str = typer.Option("state", help="a state head (thirty channels, prep_gene_state_labels.py): "
+                                                       "its logits are saved too and its own decoder gives the "
+                                                       "exons 'state' ('' = no; a checkpoint without it is scored "
+                                                       "without)"),
           device: str = "cuda",
           dtype: str = typer.Option("bf16", help="bf16 | fp16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap: e.g. 131072 runs a 1 Mb context "
@@ -625,18 +629,20 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
         model = model.to(dev).eval()
         sp_head = splice_head if splice_head in heads else ""
         fr_head = frame_head if frame_head in heads else ""
+        st_head = state_head if state_head in heads else ""
         # a joint gene head (merge_label_stores.py: gene structure, then the four splice sites, then the six frame
         # channels, as one head): its own channels serve where the model has no separate splice or frame head
         n_out = {h[0]: int(h[1]) for h in model.config.xheads}[head]
         joint = n_out >= len(ids) + 10
         jsp = slice(len(ids), len(ids) + 4) if joint and not sp_head else None
         jfr = slice(len(ids) + 4, len(ids) + 10) if joint and not fr_head else None
-        model.x_active, model.x_span = {head, sp_head, fr_head} - {""}, (flank, flank + WIN)
+        model.x_active, model.x_span = {head, sp_head, fr_head, st_head} - {""}, (flank, flank + WIN)
         unit = 2 ** model.config.n_down
         rows = [k for k in range(win.height) if EK.mine(k, sh)]
         pred = np.zeros((len(rows), WIN, len(ids)), dtype=np.float16)
         sp = np.zeros((len(rows), WIN, 4), dtype=np.float16) if sp_head or jsp else None
         fr = np.zeros((len(rows), WIN, 6), dtype=np.float16) if fr_head or jfr else None
+        stt = np.zeros((len(rows), WIN, 2 * len(STATE_NAMES)), dtype=np.float16) if st_head else None
         t0 = time.time()
         for j, (k, r) in enumerate((k, r) for k, r in enumerate(win.iter_rows(named=True)) if EK.mine(k, sh)):
             seq = torch.from_numpy(XB.codes_of(contigs, bases, r["chrom"], r["start"] - flank, r["end"] + flank)).to(dev)
@@ -655,6 +661,8 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
                 if arr is not None:               # a head of its own, or the joint gene head's channels
                     got = model.last_x[own][0][:, :n_] if own else model.last_x[head][0][:, cut]
                     arr[j] = got.float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
+            if stt is not None:
+                stt[j] = model.last_x[st_head][0][:, :stt.shape[-1]].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
         info = dict(label=label, checkpoint=str(where), step=int(state.get("step", -1)), genome=name, dtype=dtype,
                     context=context, chunk=chunk, hint=str(hint) if hint else None,
                     hint_skip=float(model.config.xhead_hint_skip) if hint else 0.0,
@@ -670,10 +678,12 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
                 np.save(d / f"{EK.tag(sh)}.splice.npy", sp)
             if fr is not None:
                 np.save(d / f"{EK.tag(sh)}.frame.npy", fr)
+            if stt is not None:
+                np.save(d / f"{EK.tag(sh)}.state.npy", stt)
             (d / f"{EK.tag(sh)}.json").write_text(json.dumps(dict(info, rows=rows, shard=list(sh)), indent=1))
             typer.echo(f"{label}: shard {EK.tag(sh)}, {len(rows)} windows in {info['seconds']:.0f} s")
             continue
-        finish(out, info, pred, lab, ids, sp, seqs_of(name, win), isoforms_of(labels, win), frame=fr)
+        finish(out, info, pred, lab, ids, sp, seqs_of(name, win), isoforms_of(labels, win), frame=fr, state=stt)
 
 
 def hint_window(store, offset: int, flank: int, context: int, device=None) -> torch.Tensor:
@@ -764,6 +774,8 @@ def merge(out: Path, label: str, shards: int = typer.Option(..., help="n, as in 
     sp = np.zeros((win.height, WIN, 4), dtype=np.float16) if has_sp else None
     has_fr = all((d / f"{i}-of-{shards}.frame.npy").exists() for i in range(shards))
     fr = np.zeros((win.height, WIN, 6), dtype=np.float16) if has_fr else None
+    has_st = all((d / f"{i}-of-{shards}.state.npy").exists() for i in range(shards))
+    stt = np.zeros((win.height, WIN, 2 * len(STATE_NAMES)), dtype=np.float16) if has_st else None
     seen = np.zeros(win.height, dtype=int)
     for i, inf in enumerate(infos):
         pred[inf["rows"]] = np.load(d / f"{i}-of-{shards}.npy")
@@ -771,11 +783,13 @@ def merge(out: Path, label: str, shards: int = typer.Option(..., help="n, as in 
             sp[inf["rows"]] = np.load(d / f"{i}-of-{shards}.splice.npy")
         if has_fr:
             fr[inf["rows"]] = np.load(d / f"{i}-of-{shards}.frame.npy")
+        if has_st:
+            stt[inf["rows"]] = np.load(d / f"{i}-of-{shards}.state.npy")
         seen[inf["rows"]] += 1
     if not (seen == 1).all():
         raise typer.BadParameter(f"{label}: windows not covered exactly once")
     finish(out, dict(infos[0], seconds=sum(i["seconds"] for i in infos), shards=shards), pred, lab, ids, sp,
-           seqs_of(infos[0]["genome"], win), isoforms_of(labels, win), frame=fr)
+           seqs_of(infos[0]["genome"], win), isoforms_of(labels, win), frame=fr, state=stt)
 
 
 @app.command()
@@ -786,9 +800,10 @@ def rescore(out: Path, label: str, labels: list[str] = typer.Option(..., help="T
     info = json.loads((out / f"{label}.genes.json").read_text())
     info = {k: v for k, v in info.items() if k not in ("annotations", "disagreement")}
     lab, ids = labels_of(labels, win)
-    sp, fr = out / f"{label}.splice.npy", out / f"{label}.frame.npy"
+    sp, fr, stt = out / f"{label}.splice.npy", out / f"{label}.frame.npy", out / f"{label}.state.npy"
     finish(out, info, np.load(out / f"{label}.genes.npy"), lab, ids, np.load(sp) if sp.exists() else None,
-           seqs_of(info["genome"], win), isoforms_of(labels, win), frame=np.load(fr) if fr.exists() else None)
+           seqs_of(info["genome"], win), isoforms_of(labels, win), frame=np.load(fr) if fr.exists() else None,
+           state=np.load(stt) if stt.exists() else None)
 
 
 def projection_scores(call: np.ndarray, truth: np.ndarray, ids: list[str], iso_call: dict | None = None,
@@ -930,9 +945,11 @@ def combined(out: Path, label: str, name: str = typer.Option(..., help="the proj
 
 
 def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], splice: np.ndarray | None = None,
-           seqs: list | None = None, iso: dict | None = None, frame: np.ndarray | None = None) -> None:
+           seqs: list | None = None, iso: dict | None = None, frame: np.ndarray | None = None,
+           state: np.ndarray | None = None) -> None:
     """Every metric from the logits ``pred`` [windows, WIN, channels] against each annotation's labels; with the
-    splice head's logits ``splice`` [windows, WIN, 4] also the snapped exons."""
+    splice head's logits ``splice`` [windows, WIN, 4] also the snapped exons; with a state head's logits ``state``
+    [windows, WIN, 30] (plus states, then minus) also its own decoder's exons, "state"."""
     label = info["label"]
     for k in ("rows", "shard"):
         info.pop(k, None)
@@ -963,6 +980,11 @@ def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], s
                 snapped["terminal"] = {st: chain_exons_framed(
                     pred[..., ids.index(f"cds_{st}")], splice, st, seqs, sm_cds[st],
                     utr=tuple(pred[..., ids.index(c)] for c in outer[st])) for st in ("plus", "minus")}
+    if state is not None:                             # the state head read by its own grammar (state_exons)
+        np.save(out / f"{label}.state.npy", state)
+        n_st = len(STATE_NAMES)
+        snapped = dict(snapped or {}, state={st: state_exons(state[..., k * n_st:(k + 1) * n_st].astype(np.float32), st)
+                                             for k, st in enumerate(("plus", "minus"))})
     res = dict(info, annotations={})
     for t, y in lab.items():
         per = {}

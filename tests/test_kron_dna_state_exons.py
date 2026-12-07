@@ -62,3 +62,28 @@ def test_windows_are_decoded_independently():
     empty[..., 0] = 8.0
     both = np.concatenate([empty, lg["plus"]])
     assert GE.state_exons(both, "plus") == {(1, a, b) for _, a, b in EXONS["plus"]}
+
+
+def test_finish_scores_a_state_heads_exons(tmp_path):
+    """Logits that are the labels' own states give exact exons 1.0 under the key cds_exon_f1_state, and the state
+    logits are saved for a later rescore."""
+    import json
+    L = GE.WIN
+    plus, minus = GS.paint(CHAINS, L)
+    state = np.concatenate([(np.eye(15, dtype=np.float32)[a] * 2 - 1) * 8.0 for a in (plus, minus)], -1)[None].astype(np.float16)
+    ids = ["cds_plus", "cds_minus", "intron_plus", "intron_minus"]
+    y = np.stack([plus >= 4, minus >= 4, (plus >= 1) & (plus <= 3), (minus >= 1) & (minus <= 3)], -1)[None]
+    pred = np.where(y, 5.0, -5.0).astype(np.float16)
+    GE.finish(tmp_path, dict(label="m", genome="toy"), pred, {"ann": y}, ids, state=state)
+    assert (tmp_path / "m.state.npy").exists()
+    text = json.dumps(json.loads((tmp_path / "m.genes.json").read_text()))
+    res = json.loads(text)
+    found = []
+    def walk(d):
+        if isinstance(d, dict):
+            for k, v in d.items():
+                if k == "cds_exon_f1_state":
+                    found.append(v)
+                walk(v)
+    walk(res)
+    assert found == [1.0]
