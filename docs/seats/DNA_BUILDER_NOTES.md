@@ -1821,3 +1821,20 @@ Anton 644400773).
 - **08:08 trainer confirmed** (647630935): the switch runs from his own worktree of 77f08c5; a new watcher waits for
   the 30k checkpoint (about 23:50 on 7 Dec). After it ran: get the two channel indices from the run's log, run the
   direction test, remove `.worktrees/run-strains`.
+
+### 7 Dec, 11:15: sharp tracks at 32-bp cells (Anton, angry that nobody recut them); quota reset
+
+- Weekly quota reset (5 % at 10:47, another account active). Hold lifted.
+- Anton 647682995: "why the fuck nobody initialized recutting relevant annotations when I said about 32 and 64bp
+  resolutions?" Owned it (reply after 647682995); cost note 647683024.
+- **Builds running** (`bin32/one.sh` in scratch: `prep.py tracks binned ... --bin 32 --exact --constants <128 store>`),
+  jobs 6755042 to 6755048: hg38 `dnase-biosamples-v2-bin32`, `dnase-rest-v2-bin32`, `atac-v2-bin32`,
+  `tss3-stranded-v2-bin32`, `chip-tf-v2-bin32`; mm10 `dnase-v2-bin32`, `tf-v2-bin32`. Select files: each store's
+  `select.tsv` (dnase-rest: `dnase.tsv`; mouse dnase: `select-from-store.tsv`); not yet verified that ids come out
+  in the 128 store's order: check ids equal, then 4-cell means against the 128 cells, then source and strand checks.
+- **To do**: CAGE at 32 bp (built through `prep_fantom_ctss.py`, hg38 1,198 and mm10 598 channels); old
+  `dnase-biosamples-v1-bin32` (68 GB) and `tss3-stranded-v1-bin32` (609 GB) are superseded once v2 is checked (ask
+  before deleting). Whether a 64-bp head can read a 32-bp store by pairing cells: I claimed it to Anton following the
+  trainer; verify in the code (`x_bin` against a store's bin) before the switch.
+- **State head wired into `genes_eval.py`** (score/merge/rescore/finish, key `cds_exon_f1_state`), uncommitted
+  until job kron-ge-test passes.
