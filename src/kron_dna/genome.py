@@ -621,6 +621,15 @@ class InterKron(nn.Module):
         return x + self.out(h.reshape(b, n, -1).transpose(1, 2))
 
 
+def masked_base_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+    """The mean cross-entropy over the masked bases (targets other than -100), and a zero tied to the logits when a
+    batch has none: ``F.cross_entropy``'s own mean over no target is NaN, which one batch of N only, or one whose
+    masked bases all fell inside hidden blocks, would put into every weight."""
+    total = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), targets.reshape(-1), ignore_index=-100,
+                            reduction="sum")
+    return total / (targets != -100).sum().clamp(min=1)
+
+
 def freeze_heads(mixer: nn.Module, heads: Sequence[int]) -> None:
     """The decays of ``heads`` of a KronLSTM mixer get no gradient from here on: their rate (``A_log``), their
     channels' decay bias (``dt_bias``) and the rows of the input-dependent map that :func:`set_slow_heads` zeroed

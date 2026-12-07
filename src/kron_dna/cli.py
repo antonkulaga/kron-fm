@@ -3341,7 +3341,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         tot_ = sum(F.cross_entropy(p_.logits.float().reshape(-1, 4),
                                    targets[p_.rows, p_.start:p_.end].to(p_.device).reshape(-1),
                                    ignore_index=-100, reduction="sum").to(dev) for p_ in pieces)
-        return tot_ / count_                                              # loss_on applies --mlm-weight
+        return tot_ / count_.clamp(min=1)       # no target in the window: zero, not 0/0; loss_on applies --mlm-weight
 
     split_consts: dict = {}
 
@@ -3528,7 +3528,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         elif clean:
             mlm = logits.float().sum() * 0.0                             # no masked base to score
         else:
-            mlm = F.cross_entropy(logits.float().reshape(-1, 4), targets.reshape(-1), ignore_index=-100)
+            mlm = G.masked_base_loss(logits, targets)
             if parts_log is not None:
                 parts_log["mlm"] = float(mlm.detach())
             if model.training and mlm_weight != 1.0:
@@ -4185,6 +4185,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                           cf_window, cf_temp, dev, autocast)
             if cf_loss is not None:
                 (cf_weight * cf_loss).backward()
+                x_step.update(cf_st["heads"])       # labelled in this step: set_rates gives them their rate
                 if main:
                     with open(out / "cf.csv", "a") as fh_:
                         if fh_.tell() == 0:

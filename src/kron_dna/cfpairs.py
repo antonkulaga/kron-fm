@@ -143,7 +143,9 @@ def pair_loss(model, pairs: list[Pair], contigs: pl.DataFrame, read, consts: dic
               temp: float, dev: torch.device, autocast) -> tuple[torch.Tensor | None, dict]:
     """The sign loss over ``pairs`` (grouped by head, one forward of 2 x n windows per head), with gradients.
     ``consts[head]``: the head's store constants (nonzero_mean, is_rna as ``signal_of`` takes them), or None for a
-    binary head (then the raw logit is the signal). Returns (mean loss or None, stats)."""
+    binary head (then the raw logit is the signal). Returns (mean loss or None, stats); ``stats["heads"]`` names the
+    heads that took a term, which the trainer counts as labelled in this step (else a head trained by pairs alone
+    keeps a learning rate of zero)."""
     unit = 2 ** model.config.n_down
     by_head: dict[str, list] = {}
     for p in pairs:
@@ -155,7 +157,7 @@ def pair_loss(model, pairs: list[Pair], contigs: pl.DataFrame, read, consts: dic
             continue
         rel = p.read_pos - lo
         by_head.setdefault(p.head, []).append((p, ref, alt, rel))
-    terms, agree, n = [], 0, 0
+    terms, agree, n, used = [], 0, 0, set()
     old_active, old_span = model.x_active, model.x_span
     # the pair windows are not the training batch: no hidden blocks (the batch's mask has another shape) and the
     # decoder reads the core as it is
@@ -180,9 +182,12 @@ def pair_loss(model, pairs: list[Pair], contigs: pl.DataFrame, read, consts: dic
                 a = max((rel - span_lo) // res, 0)
                 b = max(a + 1, (rel + BIN - span_lo) // res)
                 ch = torch.from_numpy(p.channels).to(dev)
-                r_ = sig[2 * j, a:b][:, ch].sum(0).mean()
-                a_ = sig[2 * j + 1, a:b][:, ch].sum(0).mean()
+                # the mean over the rows of the 128-base read: one row of a 128-bp head as it was, and the same
+                # scale (so the same --cf-temp) for a head on a finer store, whose read is several rows
+                r_ = sig[2 * j, a:b][:, ch].mean()
+                a_ = sig[2 * j + 1, a:b][:, ch].mean()
                 delta = (a_ - r_) / temp
+                used.add(head)
                 if p.sign == 0:
                     terms.append(p.weight * delta.pow(2) / 2)
                 else:
@@ -193,6 +198,7 @@ def pair_loss(model, pairs: list[Pair], contigs: pl.DataFrame, read, consts: dic
         model.x_active, model.x_span = old_active, old_span
         model.jepa_hidden, model.jepa_decode_pred = old_hidden, old_dec
     if not terms:
-        return None, dict(pairs=0, signed=0, agree=float("nan"))
+        return None, dict(pairs=0, signed=0, agree=float("nan"), heads=[])
     loss = torch.stack(terms).mean()
-    return loss, dict(pairs=len(terms), signed=n, agree=agree / n if n else float("nan"), loss=float(loss.detach()))
+    return loss, dict(pairs=len(terms), signed=n, agree=agree / n if n else float("nan"), loss=float(loss.detach()),
+                      heads=sorted(used))

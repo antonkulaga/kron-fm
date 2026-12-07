@@ -146,3 +146,58 @@ def test_pair_loss_ignores_the_training_batch_hidden_mask(monkeypatch):
     assert loss is not None and torch.isfinite(loss) and st["pairs"] == 1
     loss.backward()
     assert m.jepa_hidden is stale and m.jepa_decode_pred is True
+
+
+class _Flat(torch.nn.Module):
+    """A stand-in whose head predicts one value per row at ``res`` bases a row: 1 on every reference window's rows,
+    1 + ``step`` on every alternative's, whatever the resolution."""
+
+    def __init__(self, res: int, step: float) -> None:
+        super().__init__()
+        self.config = type("C", (), dict(n_down=5, n_contexts=0))()
+        self.res, self.step = res, step
+        self.w = torch.nn.Parameter(torch.ones(()))
+        self.x_active, self.x_span, self.last_x = None, None, {}
+
+    def forward(self, seqs, seg, ctx):
+        lo, hi = self.x_span
+        alt = (torch.arange(len(seqs)) % 2).float().view(-1, 1, 1)
+        self.last_x = {h: self.w * (1 + self.step * alt).expand(len(seqs), (hi - lo) // self.res, 2)
+                       for h in self.x_active}
+
+
+@pytest.mark.parametrize("sign", [1.0, 0.0])
+def test_pair_loss_has_one_scale_at_every_head_resolution(sign):
+    """A head on a 32-bp store reads four rows where a 128-bp head reads one: for the same predicted change per
+    base the loss is the same (the mean over the read, not the sum, which was four times the change at 32 bp), and
+    the stats name the head that took the term."""
+    rng = np.random.default_rng(0)
+    genome = rng.integers(0, 4, 20000).astype(np.uint8)
+    contigs = pl.DataFrame({"chrom": ["c1"], "start": [0], "end": [20000], "offset": [0]})
+    ref = LETTERS[int(genome[5000])]
+    p = pair(chrom="c1", pos=5000, ref=ref, alt="A" if ref != "A" else "C", read_pos=5100, head="h",
+             channels=np.array([0, 1]), sign=sign)
+    got = {}
+    for res in (128, 32):
+        loss, st = CF.pair_loss(_Flat(res, 0.05), [p], contigs, lambda a, b: genome[a:b], {"h": None}, None, 2048,
+                                0.1, torch.device("cpu"), torch.autocast("cpu", enabled=False))
+        got[res] = float(loss)
+        assert st["heads"] == ["h"] and st["pairs"] == 1
+    assert got[32] == pytest.approx(got[128], rel=1e-4)         # float32 rounding; the sum was 4 to 16 times off
+    want = 0.5 ** 2 / 2 if sign == 0 else math.log1p(math.exp(-0.5))        # a change of .05 at --cf-temp .1
+    assert got[128] == pytest.approx(want, rel=1e-4)
+
+
+def test_masked_base_loss_without_a_target_is_zero_not_nan():
+    from kron_dna import genome as G
+    logits = torch.randn(2, 6, 4, requires_grad=True)
+    none = torch.full((2, 6), -100)
+    loss = G.masked_base_loss(logits, none)
+    assert float(loss) == 0.0
+    loss.backward()
+    assert torch.isfinite(logits.grad).all() and not logits.grad.abs().sum()
+    assert torch.isnan(torch.nn.functional.cross_entropy(logits.reshape(-1, 4), none.reshape(-1), ignore_index=-100))
+    some = none.clone()
+    some[0, 1], some[1, 4] = 2, 0
+    want = torch.nn.functional.cross_entropy(logits.reshape(-1, 4), some.reshape(-1), ignore_index=-100)
+    assert torch.allclose(G.masked_base_loss(logits, some), want)
