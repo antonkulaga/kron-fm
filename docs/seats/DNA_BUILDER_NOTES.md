@@ -1882,3 +1882,17 @@ Anton 644400773).
   plus RNA v3 path swaps (hg38 `rnaseq-stranded-v3-bin128`, mm10 `rna-v3-bin128`). Test on 77f08c5 before sending.
   Records of the stores started before 11:40 say "over 128 bases": correct the string after they finish.
 - mm39: genome prepared (156 contigs, 2,649.8 Mb, chr8+chr9 held), labels job running; lift code pushed (4e1545d).
+- **11:54 state**: priming changed (15561c7, "Against inherited choices"). Run code branch `run-e1a3596-strains` now
+  5fd6201 (= e1a3596 + strain channel + codon/variant fixes), 64 tests from it; trainer's switch uses his worktree
+  of it. 128-to-32 init tests pass on that code too. First rows sent (kron-dna topic): `atac105` ready; RNA v3
+  ready but its constants differ from v2 on the 91 + 38 replaced channels (expected), `--xhead-rebuilt` untested.
+  `bin32/rows_check.py [head]` (run with PYTHONPATH of `.worktrees/run-strains/src`) tries each head's swap;
+  waiter bx9fclzxf runs `bin32/check_all.sh` when the remaining eight builds end. Then send the other heads' rows.
+- Anton 647693513: "act on those problems" + make the bin a setting (16 bp). Plan posted (reply): one finest store
+  read at any coarser cell by averaging; lengths in bases; a start-up check of resolved settings; a test building
+  the model at 16/32/64/128. Part 1 (store reading + start-up check) tomorrow morning; 16-bp stores after tonight.
+- mm39: genome + structure, frame, state labels built (GENCODE M39 = Ensembl 116; donors GT/GC 0.999, starts ATG
+  0.989); job 6755446 redoes splice labels and carries the split from mm10. Next: every mm10 track store onto mm39
+  with `prep_bigwig_binned.py --chain` (sharp ones at 32 bp), codon store for mm39, then tell the trainer.
+- Not looked at yet (neither review covered them): methylation stores at 128 bp, the contact head on 32-bp states,
+  base fusion with per-base heads in the 32-bp arm. And: held-out Pearson at the head's own cell.
