@@ -126,3 +126,7 @@ Changes after step 0 (date, rule, why):
   read (60k, 100k, 150k) after the whole batch is built and checked. The checkpoint before the switch is kept; reads after it
   are reported as stage 3. Why: Anton (7 Dec) pointed out that the track labels stayed at 128 bp while the model moved
   to 64 and 32, discarding resolution the binding and variant benchmarks test.
+- 2026-12-07, rule dropped, **one batch per named stage.** Anton (7 Dec, 647684731): "ignore one branch rule, as we failed
+  to make things clean anyways". New data now enters when built and checked, not only at a decision read; each switch is
+  dated in the run record and every read after it says which data were in. Stage 2 (mouse strains) stays at 30k as built;
+  the 32-bp sharp tracks (stage 3) enter when ready.
