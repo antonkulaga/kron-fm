@@ -1818,3 +1818,6 @@ Anton 644400773).
   (77f08c5 = e1a3596 + cherry-pick of 83534a2) pushed; my worktree `.worktrees/run-strains`; 71 tests passed from it.
   Trainer told (reply to 647630192, marked urgent): point CODE at 77f08c5. Remove my worktree once the switch ran.
 - Lesson: before handing rows for a run, check them against the run's own code checkout, not my branch.
+- **08:08 trainer confirmed** (647630935): the switch runs from his own worktree of 77f08c5; a new watcher waits for
+  the 30k checkpoint (about 23:50 on 7 Dec). After it ran: get the two channel indices from the run's log, run the
+  direction test, remove `.worktrees/run-strains`.
