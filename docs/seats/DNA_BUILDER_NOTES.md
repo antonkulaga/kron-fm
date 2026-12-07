@@ -1801,3 +1801,15 @@ Anton 644400773).
 - **Quota**: weekly window 95 % at 01:21 on 7 Dec. Holding everything non-essential. Essential and pending: the
   direction test after the trainer wires the strains at 30k (needs a card and the channel index); wiring the state
   decoder into the scorer and the merge with main before the 60k resume.
+
+### 7 Dec, 08:04: launcher rows for the 30k switch sent to the trainer
+
+- Reply 647629949 (kron-dna topic) to the trainer's ask 647629497: mouse reference to 0.06; `STRAINS` at the very
+  end of ARGS: `mm10_b6` 0.010, aj/dba2/nod/pwk/wsb 0.009 each, c3h 0.005 (ATAC only); context 70, held
+  chr8+chr9, split = mouse's split-v2; `hep_rna` on `rna462b`, `esc_atac` on `dnase196b`.
+- Dry check with the real stores (human v2 + mouse v2 + strains through `SpeciesStores`): one new channel per head
+  (`mm10_b6:hep_rna` at 1036, `mm10_b6:esc_atac` at 609 in that check; later in the real run if CHM13 appends),
+  every strain on it, old order kept. Strain genome folders hold the same two files the run reads from mouse.
+- Not checked: the full launcher; the head growing by one output at the switch (`--init` or resume path) is the
+  trainer's; if it refuses, fixing that is essential work.
+- For the direction test I need the two channel indices from the run's log.
