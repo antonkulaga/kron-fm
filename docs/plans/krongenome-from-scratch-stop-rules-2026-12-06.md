@@ -121,3 +121,8 @@ Changes after step 0 (date, rule, why):
   Measured at step 1,000: card peak 33.4 GiB of 40, 4.5 s per step; 30k falls about 23:50 CET on 7 Dec, 380k about
   26 Dec (one resume past the 14-day job limit). The 32-bp arm was restarted the same day with the same three changes,
   so the pair stays matched.
+- 2026-12-07, new rule, **stage 3: sharp tracks at 32 bp.** DNase, ATAC, TF ChIP, CAGE/TSS and PRO-cap, rebuilt from their reads at
+  32-bp bins (the 64-bp run reads them by pairing bins), replace their 128-bp stores in one batch, at the first decision
+  read (60k, 100k, 150k) after the whole batch is built and checked. The checkpoint before the switch is kept; reads after it
+  are reported as stage 3. Why: Anton (7 Dec) pointed out that the track labels stayed at 128 bp while the model moved
+  to 64 and 32, discarding resolution the binding and variant benchmarks test.
