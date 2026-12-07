@@ -62,7 +62,7 @@ def test_fusion_adds_the_bin_state_and_the_place_and_cuts_cleanly():
 
 
 def test_refused_where_it_cannot_work():
-    for bad in (dict(decoder="none"), dict(decoder="fuse", arch="v1"), dict(decoder="fuse", inter_levels=[1], local_span=8),
+    for bad in (dict(decoder="none"), dict(decoder="fuse", arch="v1"), dict(decoder="fuse", inter_levels=[1], local_span=8, inter_parallel=True),
                 dict(decoder="fuse", bin_convs=1)):
         with pytest.raises(ValueError):
             small(**bad)

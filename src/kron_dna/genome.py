@@ -921,8 +921,10 @@ class KronGenome(nn.Module):
         if c.decoder not in ("unet", "fuse"):
             raise ValueError("decoder is 'unet' or 'fuse'")
         fuse = c.decoder == "fuse"
-        if fuse and (c.arch != "v2" or c.inter_levels or c.bin_convs or c.chunk_ratio):
-            raise ValueError("decoder 'fuse' needs arch v2 without inter_levels, bin_convs or learned chunking")
+        if fuse and (c.arch != "v2" or (c.inter_levels and c.inter_parallel) or c.bin_convs or c.chunk_ratio):
+            raise ValueError("decoder 'fuse' needs arch v2 without inter_parallel, bin_convs or learned chunking "
+                             "(inter_levels inside the tower are fine: the encoder's block stays, the decoder's "
+                             "has no place and is not built)")
         self.fuse = BaseFusion(c.d_model, widths[0], 2 ** c.n_down) if fuse else None
         if light:
             self._init_v2l_decoder(c)
@@ -954,7 +956,8 @@ class KronGenome(nn.Module):
             if any(c.local_span % 2 ** v for v in levels):
                 raise ValueError("local_span (the restart span) must be a multiple of every inter level's step")
         self.inter = nn.ModuleDict({f"{side}{v}": InterKron(widths[v], c.inter_width, k * len(levels) + j)
-                                    for k, side in enumerate(("enc", "dec")) for j, v in enumerate(levels)})
+                                    for k, side in enumerate(("enc",) if fuse else ("enc", "dec"))
+                                    for j, v in enumerate(levels)})
         if c.bin_convs and (c.arch not in ("v2", "v2l") or c.chunk_ratio):
             raise ValueError("bin_convs needs arch v2 or v2l without learned chunking")
         self.bin_pre = nn.ModuleList(BinConv(c.d_model, d) for d in bin_dilations(c.bin_convs))
@@ -1543,6 +1546,19 @@ class KronGenome(nn.Module):
                 h = coarse(h[0], cu, local=self.coarse_local).unsqueeze(0)
         return self.core_norm(h)
 
+    def train(self, mode: bool = True) -> "KronGenome":
+        """As ``nn.Module.train``; after :func:`freeze_core` the frozen part stays in inference mode (no dropout)."""
+        super().train(mode)
+        if mode and getattr(self, "core_frozen", False):
+            for name, m in self.named_children():
+                if name == "inter":                        # the encoder's blocks are frozen, the decoder's train
+                    for side, block in m.named_children():
+                        if not reads_core(f"inter.{side}."):
+                            block.eval()
+                elif not reads_core(name + "."):
+                    m.eval()
+        return self
+
     def decode(self, x: torch.Tensor, skips: list[torch.Tensor]) -> torch.Tensor:
         """``[B, d_model, bins]`` -> ``[B, stem_channels, L]`` through the decoder and the encoder's skips."""
         if getattr(self, "fuse", None) is not None:                  # no decoder half: the stem's 1-bp features and
@@ -1764,6 +1780,59 @@ class KronGenome(nn.Module):
 
     def n_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters())
+
+
+#: what turns the core's states into single-base features: the up path with the encoder's skips, or the fused layer
+DECODER = ("up", "up2", "skip_proj", "skip_scale", "fuse", "bin_post", "bin_skip",
+           "local_in", "local_core", "local_out", "local_gate")
+#: the heads that read those features (the contact, JEPA and epigenome heads read the core itself: not here)
+BASE_HEADS = ("head", "tracks", "ntv3", "xheads", "xhint", "xhint_skip", "codon_head")
+
+
+def in_decoder(name: str) -> bool:
+    """Whether the parameter or state-dict key ``name`` belongs to the decoder or the fused layer."""
+    return name.split(".")[0] in DECODER or name.startswith("inter.dec")
+
+
+def reads_core(name: str) -> bool:
+    """Whether ``name`` is downstream of the core's output on the way to a per-base output: the decoder (or fused
+    layer) and the heads that read it. Everything else (stem, down path, core, its norm, context rows, and the
+    heads on the core itself) is what :func:`freeze_core` freezes."""
+    return in_decoder(name) or name.split(".")[0] in BASE_HEADS
+
+
+def freeze_core(model: KronGenome) -> tuple[int, int]:
+    """genome-train --freeze-core: no gradient to anything that is not the decoder (or fused layer) or a head
+    reading it, and that part in inference mode from the next ``train()`` on. With no input that needs a gradient
+    the frozen part keeps no activations for backward. Returns (frozen, trained) parameter counts."""
+    frozen = trained = 0
+    for n, p in model.named_parameters():
+        on = reads_core(n)
+        p.requires_grad_(on)
+        trained, frozen = trained + p.numel() * on, frozen + p.numel() * (not on)
+    if not trained:
+        raise ValueError("freeze_core: this model has no decoder, fused layer or per-base head to train")
+    model.core_frozen = True
+    model.train(model.training)
+    return frozen, trained
+
+
+def fresh_keys(spec: str, keys) -> tuple[set, list[str]]:
+    """genome-train --init-fresh: the state-dict ``keys`` the comma-separated ``spec`` names, and the names that
+    match none. ``decoder``: the up path or the fused layer; ``heads``: every head that reads it; anything else: a
+    key prefix on whole name parts (``xheads.genes`` names that head, not ``xheads.genes2``)."""
+    keys, out, stray = list(keys), set(), []
+    for tok in (t.strip() for t in spec.split(",") if t.strip()):
+        if tok == "decoder":
+            hit = {k for k in keys if in_decoder(k)}
+        elif tok == "heads":
+            hit = {k for k in keys if k.split(".")[0] in BASE_HEADS}
+        else:
+            hit = {k for k in keys if k == tok or k.startswith(tok + ".")}
+        out |= hit
+        if not hit:
+            stray.append(tok)
+    return out, stray
 
 
 def expand_state_dict(state: dict, model: KronGenome, new_contexts: str = "zero") -> tuple[dict, list[str]]:

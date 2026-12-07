@@ -1210,6 +1210,17 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                 "ZERO steps from this run's start, then rises linearly to 1 over "
                                                 "RAMP steps (the predictor itself trains throughout): a handover from "
                                                 "a predictor fitted on detached states. Empty: off"),
+                 freeze_core: bool = typer.Option(False, help="train only the decoder (or the fused layer of "
+                                                  "--decoder fuse) and the heads that read it: the stem, the down "
+                                                  "path, the core and its norm take no gradient and run in inference "
+                                                  "mode (no dropout), as do the heads on the core itself (contacts, "
+                                                  "JEPA). Recorded; a resume must give it again"),
+                 init_fresh: str = typer.Option("", help="with --init: parts of the checkpoint that are NOT loaded, "
+                                                "so they keep this model's fresh initialisation; comma separated: "
+                                                "'decoder' (the up path or the fused layer), 'heads' (every head "
+                                                "that reads it: base, tracks, NTv3, --xhead, codon), or a state "
+                                                "prefix such as xheads.genes. A core into another readout: "
+                                                "--decoder fuse --init-fresh decoder,heads"),
                  freeze_core_gain: bool = typer.Option(False, help="keep the core's final RMSNorm gain "
                                                        "(core_norm.weight) at its starting values: no gradient, so "
                                                        "AdamW does not move it"),
@@ -2833,9 +2844,17 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                       held_out_chroms_requested=sorted(held), window_shares=shares_, config=config.to_dict(),
                       n_parameters=model.n_parameters(), torch=torch.__version__,
                       **({"mito_slice": slice_rec} if slice_rec else {})))
+    if freeze_core:
+        record["freeze_core"] = True
+    if init_fresh and init is None:
+        raise typer.BadParameter("--init-fresh names parts of the --init checkpoint; give --init")
     step, hours = 0, 0.0
     if ckpt.exists() and not bench:
         state = torch.load(ckpt, map_location="cpu")
+        if bool((state.get("run_record") or {}).get("freeze_core")) != freeze_core:
+            raise typer.BadParameter(f"refusing to resume {ckpt}: it was trained "
+                                     + ("with" if not freeze_core else "without") + " --freeze-core, this run asks "
+                                     "the opposite; start a new run directory with --init")
         kind_saved = (state.get("config") or {}).get("xhead_kind", "mlp")
         rows_saved = {str(h[0]): (int(h[1]), int(h[2]) if len(h) > 2 else 1)
                       for h in (state.get("config") or {}).get("xheads", [])}
@@ -2954,6 +2973,19 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         # reserved room (stem input channels, context rows) is zero-padded explicitly, function-preserving; new
         # heads stay missing (strict=False) as before, and any other shape mismatch still raises
         init_state = torch.load(init, map_location="cpu")
+        fresh_parts: dict = {}
+        if init_fresh:                 # --init-fresh: these parts keep this model's fresh start
+            drop_, stray_ = G.fresh_keys(init_fresh, init_state["model"])
+            own_drop_, own_stray_ = G.fresh_keys(init_fresh, model.state_dict())
+            neither_ = sorted(set(stray_) & set(own_stray_))
+            if neither_:
+                raise typer.BadParameter(f"--init-fresh {neither_}: no such part in the checkpoint or in this model")
+            init_state["model"] = {k_: v_ for k_, v_ in init_state["model"].items() if k_ not in drop_}
+            for k_ in sorted(drop_ | own_drop_):
+                fresh_parts.setdefault(".".join(k_.split(".")[:2 if k_.startswith(("xheads.", "inter.")) else 1]),
+                                       [0, 0])[k_ in own_drop_] += 1
+            say("--init-fresh: not loaded, fresh in this model (tensors dropped from the checkpoint / fresh here): "
+                + ", ".join(f"{n_} {a_}/{b_}" for n_, (a_, b_) in fresh_parts.items()))
         kind_init = (init_state.get("config") or {}).get("xhead_kind", "mlp")
         if kind_init != config.xhead_kind:            # another kind of head: none of its weights is this run's
             dropped_x = [k_ for k_ in init_state["model"] if k_.startswith("xheads.")]
@@ -3044,8 +3076,17 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         record["init_from"] = dict(path=str(init), step=init_state.get("step"), new_contexts=new_contexts,
                                    padded=notes, commit=(init_state.get("run_record") or {}).get("source", {})
                                    .get("commit"))
+        if fresh_parts:
+            record["init_from"]["fresh"] = sorted(fresh_parts)
         del init_state
         step = start_step
+    if freeze_core:                    # after the load, before the optimizer's first step
+        try:
+            frozen_, trained_ = G.freeze_core(model)
+        except ValueError as err:
+            raise typer.BadParameter(f"--freeze-core: {err}") from None
+        say(f"--freeze-core: {frozen_:,} parameters frozen and in inference mode (stem, down path, core and what "
+            f"reads the core itself), {trained_:,} train (decoder or fused layer, and the heads that read it)")
     # --xhead: the stage (head-only, then joint; a rate per group), continued from the checkpoint on a resume
     xstage = None
     x_step: set = set()                               # heads with supervised positions in the current step
