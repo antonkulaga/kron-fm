@@ -63,6 +63,9 @@ def main() -> None:
     ap.add_argument("--name", default="hg38"), ap.add_argument("--mask-share", type=float, default=0.15)
     ap.add_argument("--seed", type=int, default=0), ap.add_argument("--train-sample", type=int, default=300_000)
     ap.add_argument("--centre", action="store_true")
+    ap.add_argument("--held-chroms", default="", help="'+'-joined chromosomes: only held-out codons on these count "
+                    "(chr8+chr9: the chromosomes no training window is drawn from; without it every codon outside "
+                    "the training split counts, also in regions that windows are drawn from)")
     a = ap.parse_args()
     genome = interim_dir("genome", a.name)
     info = json.loads((a.store / "codons.json").read_text())
@@ -78,6 +81,12 @@ def main() -> None:
     split = np.memmap(genome / "ntv3" / "split.u8", dtype=np.uint8, mode="r")
     first = np.asarray(pos[:, 0])
     held = np.asarray(split[first]) != 1
+    if a.held_chroms:
+        on = np.zeros(len(first), dtype=bool)
+        for r in contigs.filter(pl.col("chrom").is_in(a.held_chroms.split("+"))).iter_rows(named=True):
+            on |= (first >= r["offset"]) & (first < r["offset"] + r["end"] - r["start"])
+        print(f"--held-chroms {a.held_chroms}: {int((held & on).sum()):,} of {int(held.sum()):,} held-out codons kept", flush=True)
+        held &= on
     rng = np.random.default_rng(a.seed)
     dev = torch.device("cuda")
     torch.cuda.init()
