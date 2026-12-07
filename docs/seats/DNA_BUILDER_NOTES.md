@@ -1838,3 +1838,9 @@ Anton 644400773).
   the 32-bp stores enter as new heads through --init; corrected in general chat.
 - **State head wired into `genes_eval.py`** (score/merge/rescore/finish, key `cds_exon_f1_state`), uncommitted
   until job kron-ge-test passes.
+- **11:17 Anton asked (647684486) whether the new runs can switch to 32 bp now**: answered yes, tonight at 30k with
+  the strains, with the caveat that heads keep weights but read finer means (dip and recovery expected, not
+  measured). Promised the trainer rows this evening, tested against the run's code (77f08c5).
+  **Before sending rows**: (1) `bin32/check32.py FINE COARSE` per store; (2) a command-line test that `--init` from
+  a checkpoint whose head was at bin 128 loads that head's weights into the same head on a 32-bp store (KronHead
+  step is max(1, xhead_bin // bin) = 1 at both, so shapes match; not yet run); (3) CAGE jobs 6755049, 6755050.
