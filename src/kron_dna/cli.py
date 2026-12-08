@@ -3057,12 +3057,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 hit_ = [(j_, at_[i_]) for j_, i_ in enumerate(ids_new) if i_ in at_]
                 if hit_:
                     jj_, ii_ = zip(*hit_)
-                    new_[list(jj_)] = v_[list(ii_)]
+                    new_[list(jj_)] = v_[list(ii_)].to(new_.device, new_.dtype)   # the checkpoint loads on CPU
                 init_state["model"][k_] = new_
                 moved_[h_] = (len(hit_), len(ids_new))
             elif w_.shape[0] > v_.shape[0]:
                 new_ = w_.clone()
-                new_[:v_.shape[0]] = v_
+                new_[:v_.shape[0]] = v_.to(new_.device, new_.dtype)
                 init_state["model"][k_] = new_
                 widened_[h_] = (int(v_.shape[0]), int(w_.shape[0]))
         if widened_:
