@@ -180,6 +180,7 @@ At matched 20k, the 8 Dec main run (`N-SCRATCH32F-H50-C15`) against the 6 Dec st
 - DNase (mean Pearson, same windows) not lower than either by more than .02;
 - held-out bits below the matched 32bp run's.
 If all hold, both stage-2 runs stop (checkpoints kept) and their two cards go to new experiments. Binding, HAR and
-MFASS are reported but do not decide (they do not see the core; rule of 8 Dec above). At 10k the main run already
-met all three (splice .274/.191 vs .191/.187 and .156/.160; DNase .577/.531 vs .537/.529 and .548/.540; bits 1.776 vs
-1.800).
+MFASS are reported but do not decide (they do not see the core; rule of 8 Dec above). At 10k the main run met two of
+the three: on chr9 splice sites it led the 6 Dec 64bp run by only .004 (.191 vs .187), short of the .02 margin
+(corrected 8 Dec 23:5x; first written as "met all three"). Splice chr8 .274 vs .191/.156; DNase .577/.531 vs
+.537/.529 and .548/.540; bits 1.776 vs 1.800.
