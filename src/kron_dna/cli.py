@@ -39,7 +39,7 @@ app = typer.Typer(add_completion=False, no_args_is_help=True)
 JEPA_TRACE: list | None = None
 
 
-XH_BINNED = ("tracks_binned", "fraction_binned")   # store kinds whose targets are per cell of the store's bin
+XH_BINNED = ("tracks_binned", "fraction_binned", "value_binned")   # store kinds whose targets are per cell of the store's bin (xheads.BINNED)
 
 
 def flip_ntv3(rows: np.ndarray, swap: np.ndarray, scales: np.ndarray) -> np.ndarray:
@@ -3731,7 +3731,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 acc_x = (x_pearson[n_] if x_where["genome"] is None else       # a further genome scores apart
                          x_pearson_g.setdefault((n_, x_where["genome"]), xstores[n_].scorer(x_bin.get(n_, 1))))
                 acc_x.add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x],
-                          **({"vmask": want_x.to(dev)[rows_x][..., 1]} if xstores[n_].kind == "fraction_binned" else {}))
+                          **({"vmask": want_x.to(dev)[rows_x][..., 1]} if xstores[n_].kind in XH.MASKED else {}))
                 if n_ in x_pearson_fine and x_where["genome"] is None:       # the same rows at the store's own cells
                     x_pearson_fine[n_].add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x])
         reg_t = None                    # the anti-collapse term of this micro-batch (JEPA_TRACE)

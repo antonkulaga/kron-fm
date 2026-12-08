@@ -488,12 +488,55 @@ class MethylStore:
                 for k in ("ids", "encoding", "bin", "genome", "total_bases") if saved.get(k) != self.identity.get(k)]
 
 
+@dataclass
+class ValueStore(MethylStore):
+    """A store of one measured number per cell and channel, known on few cells: reporter activity of the elements a
+    massively parallel reporter assay tested, as ``scripts/kron_dna/prep_reporter_store.py`` writes it
+    (``values.json`` + ``values.f16``, NaN where nothing was measured). Kind ``value_binned``: a head predicts the
+    number itself per cell and channel, which may be negative (log2 of RNA over DNA), trained with a Huber loss on
+    the known cells (:func:`head_loss`) and scored by Pearson of predicted against measured over them. The layout
+    and the window are :class:`MethylStore`'s."""
+    kind = "value_binned"
+
+    @classmethod
+    def open(cls, path: str | Path) -> "ValueStore":
+        path = Path(path)
+        raw = (path / "values.json").read_bytes()
+        j = json.loads(raw)
+        ids, cells, b = list(j["ids"]), int(j["cells"]), int(j["bin"])
+        identity = dict(ids=ids, encoding=j["encoding"], bin=b, genome=j.get("genome"),
+                        total_bases=int(j["total_bases"]), record_sha256=hashlib.sha256(raw).hexdigest())
+        return cls(path=path, ids=ids, bin=b, genome=str(j.get("genome")), identity=identity,
+                   fraction=np.memmap(path / "values.f16", dtype=np.float16, mode="r", shape=(cells, len(ids))))
+
+    def reads(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        raise ValueError("a value store has no read counts")
+
+
+#: store kinds whose targets are per cell of the store's bin; and those of them that carry (value, known) per cell
+BINNED = ("tracks_binned", "fraction_binned", "value_binned")
+MASKED = ("fraction_binned", "value_binned")
+HUBER = 1.0                              # value_binned: the residual (in the store's units) where the loss turns linear
+
+
+def value_sums(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, bin: int,
+               cmask: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+    """A value head's summed Huber loss and the number of values it is summed over: ``pred`` [B, cells, T] the
+    predicted numbers, ``want`` [B, cells, T, 2] (value, known), ``ok`` [B, L] per base. A cell counts where all its
+    bases are supervised and its value is known."""
+    m = _values(pool_ok(ok, bin).unsqueeze(-1), cmask) * want[..., 1].float()
+    per = F.huber_loss(pred.float(), want[..., 0].float(), reduction="none", delta=HUBER)
+    return (per * m).sum(), m.sum()
+
+
 def channel_keys(store) -> list:
     """What makes two stores' channels the same output: for a label store its channel id (the same definition in
     every genome); for a track store (assay, target, biosample, strand) from its record, the assay folded so that
     the RNA-seq kinds agree (biosample terms are ENCODE's ontology names, shared by human and mouse tissues)."""
     if store.kind == "binary":
         return list(store.ids)
+    if store.kind == "value_binned":                  # an assay's cell lines: the channel id says it all
+        return [("reporter", "", i, "") for i in store.ids]
     record = {"tracks_binned": "binned.json", "fraction_binned": "methyl.json"}.get(store.kind, "dense.json")
     rec = json.loads((Path(store.path) / record).read_text())
     keys, seen = [], {}
@@ -533,7 +576,7 @@ class SpeciesStores:
         if len(kinds) != 1:
             raise ValueError(f"the stores of one head must be of one kind, got {sorted(kinds)}")
         self.kind = primary.kind
-        if self.kind in ("tracks_binned", "fraction_binned") and len({st.bin for _, st in self.parts}) != 1:
+        if self.kind in BINNED and len({st.bin for _, st in self.parts}) != 1:
             raise ValueError("the pre-binned stores of one head must share a bin")
         share = share and self.kind != "tracks"
         self.primary, self.path, self.genome = primary, primary.path, primary.genome
@@ -584,7 +627,7 @@ class SpeciesStores:
             for g, st in self.parts:
                 np.add.at(pos, self.cols[g], st.positives)
             self.positives = pos
-        if self.kind in ("tracks_binned", "fraction_binned"):
+        if self.kind in BINNED:
             self.bin = primary.bin
         self.identity = dict(primary.identity, species={g: dict(st.identity, path=str(st.path),
                                                                 channels=self.cols[g].tolist())
@@ -691,6 +734,8 @@ def open_store(path: str | Path):
         return BinnedTrackStore.open(path)
     if (path / "methyl.json").exists():
         return MethylStore.open(path)
+    if (path / "values.json").exists():
+        return ValueStore.open(path)
     if (path / "dense.json").exists():
         return TrackStore.open(path)
     if (path / "splice.json").exists() or (path / "labels.json").exists():
@@ -918,8 +963,8 @@ def head_loss(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: 
         if bin != 1:
             raise ValueError("a binary head predicts per base")
         return _bce_sum(pred, want, ok, consts, cmask) / _n_values(ok, pred.shape[-1], cmask)
-    if kind == "fraction_binned":
-        tot, n = fraction_sums(pred, want, ok, bin, cmask)
+    if kind in MASKED:
+        tot, n = (value_sums if kind == "value_binned" else fraction_sums)(pred, want, ok, bin, cmask)
         return tot / n.clamp_min(1)
     y, m = (want[..., 0].float(), pool_ok(ok, bin)) if kind == "tracks_binned" else binned_targets(want, ok, consts, bin)
     return G.poisson_multinomial_loss(F.softplus(pred.float()), y, _values(m.unsqueeze(-1), cmask, keep))
@@ -945,8 +990,9 @@ def split_head_loss(pieces: list, name: str, want: torch.Tensor, ok: torch.Tenso
         raise ValueError("keep is a per-cell mask of a pre-binned track store")
     cm = (lambda p: None) if cmask is None else (lambda p: cmask[p.rows].to(p.device))
     kp = (lambda p: None) if keep is None else (lambda p: keep[p.rows, p.x_at[0] // bin:p.x_at[1] // bin].to(p.device))
-    if kind == "fraction_binned":
-        sums = [fraction_sums(p.x[name], want[p.rows, p.x_at[0] // bin:p.x_at[1] // bin].to(p.device),
+    if kind in MASKED:
+        sums_of = value_sums if kind == "value_binned" else fraction_sums
+        sums = [sums_of(p.x[name], want[p.rows, p.x_at[0] // bin:p.x_at[1] // bin].to(p.device),
                               ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), bin, cm(p)) for p in pieces]
         return sum(t.to(device) for t, _ in sums) / sum(n.to(device) for _, n in sums).clamp_min(1)
     if kind == "binary":
@@ -1092,6 +1138,8 @@ def eval_pair(store, pred: torch.Tensor, want: torch.Tensor, consts: tuple, bin:
         return pred.float(), want
     if store.kind == "fraction_binned":               # score with ``vmask=want[..., 1]``: the known cells only
         return torch.sigmoid(pred.float()), want[..., 0].float()
+    if store.kind == "value_binned":                  # the same: the known cells only
+        return pred.float(), want[..., 0].float()
     if store.kind == "tracks_binned":                 # the cell means of log1p signal, stored
         return signal_of(F.softplus(pred.float()), consts[1], consts[2]), want[..., 1].float()
     # a binned head's prediction is its bin's mean; the target side is the bin's mean of log1p signal
