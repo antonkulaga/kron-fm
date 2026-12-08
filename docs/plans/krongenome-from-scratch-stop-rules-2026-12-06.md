@@ -130,3 +130,19 @@ Changes after step 0 (date, rule, why):
   to make things clean anyways". New data now enters when built and checked, not only at a decision read; each switch is
   dated in the run record and every read after it says which data were in. Stage 2 (mouse strains) stays at 30k as built;
   the 32-bp sharp tracks (stage 3) enter when ready.
+
+## Second run: 8-bp core on 524 kb windows (written 8 Dec 2026, before its step 0)
+
+Anton's go 647962797 (8 Dec): job 6762907, `N-SCRATCH8-524-C15`, launcher `denovo/scratch8-524.sbatch`, code e8677c6.
+It is the main run of 8 Dec (`N-SCRATCH32F-H50-C15`, 32-bp core, 1 Mb windows) with two changes: core at 8 bp
+(`--n-down 3`) and 524 kb windows, one per step. Its control is that main run, at the same step.
+
+- **Common evaluation.** Held-out bits are read on each run's own window (524 kb against 1 Mb), so they are compared
+  only within a run. The decision reads per-head held-out scores and the benchmarks on one shared setting: the panel's
+  fixed 131 kb scoring context and the same chr8/9 loci for both runs.
+- **Pass at 20k** (Astra's rule, consult-astra-fine-core): reading-frame AP on chr8/9 at least .03 above the control at
+  20k, with TF ChIP, splice usage and RNA each no more than .01 lower. DNase checked at 15k (no more than .01 lower).
+- **On pass:** splice variants (MFASS) compared at 30k; the run continues and the two-stage 8/16-bp core is written.
+- **On fail at 20k:** the run stops (checkpoints kept) and its card returns; the two-stage core is not written on
+  this evidence alone.
+- **Cost recorded:** time per step against the control, measured at 1k and 10k.
