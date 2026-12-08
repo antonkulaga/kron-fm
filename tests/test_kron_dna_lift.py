@@ -91,3 +91,19 @@ def test_a_split_follows_its_bases_to_the_new_layout(tmp_path):
     # old 220..259 lies in the inverted piece: new position = 250 + (299 - old)
     assert new(250 + 299 - 259) == 4 and new(250 + 299 - 220) == 4 and new(250 + 299 - 219) == 1 and new(250 + 299 - 260) == 1
     assert new(399) == 0
+
+
+def test_single_old_bases_go_where_the_lifted_reader_reads_them(tmp_path):
+    """to_new is the inverse of Lifted.values: every new base that reads old base t is where to_new sends t."""
+    p = tmp_path / "c.chain"
+    p.write_text(CHAIN)
+    m = ChainMap(p)
+    x = Lifted(FakeBigWig(), m).values("chrN", 0, 400)
+    names, idx, new = m.to_new("chrA", np.arange(300))
+    assert names == ["chrN"] and (idx == 0).all()
+    assert np.array_equal(x[new], np.arange(300))                       # straight, shifted and inverted pieces
+    assert new[0] == 0 and new[100] == 150 and new[299] == 250 and new[200] == 349
+    names, idx, new = m.to_new("chrB", np.array([0, 19, 20, 39, 40]))
+    assert idx.tolist() == [-1, -1, 0, 0, -1] and new[2:4].tolist() == [100, 119]   # [0,20) lost to the better chain
+    _, idx, _ = m.to_new("chrQ", np.array([5]))
+    assert idx.tolist() == [-1]

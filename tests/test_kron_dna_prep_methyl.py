@@ -26,3 +26,20 @@ def test_cpgs_are_pooled_by_reads_and_an_uncovered_cell_is_unknown():
     methyl.add_table(reads, meth, layout, chrom, pos, cov, pct, 8)     # a second replicate adds its reads
     frac = methyl.fraction(meth, reads, 5)
     assert np.allclose(frac[[0, 7]], [0.25, 0.5]) and np.isnan(frac[[1, 2, 3]]).all()   # cell 2: 4 reads, under 5
+
+
+def test_cpgs_of_another_assembly_go_where_the_chain_sends_them(tmp_path):
+    """--chain: an old CpG lands at its new position (shifted, inverted), one with no counterpart is dropped, and the
+    pooled cells equal those of a table written on the new assembly directly."""
+    from kron_dna.prep.lift import ChainMap
+    from test_kron_dna_lift import CHAIN
+    (tmp_path / "c.chain").write_text(CHAIN)
+    ch = ChainMap(tmp_path / "c.chain")
+    c, p = methyl.lifted(ch, np.array(["chrA", "chrA", "chrA", "chrB", "chrZ"]), np.array([5, 120, 290, 30, 1]))
+    assert c.tolist() == ["chrN", "chrN", "chrN", "chrN", ""] and p[:4].tolist() == [5, 170, 259, 110]
+    layout = {"chrN": (np.array([0]), np.array([400]), np.array([0]))}
+    cov, pct = np.array([4.0, 6.0, 8.0, 10.0, 3.0]), np.array([100.0, 50.0, 0.0, 25.0, 100.0])
+    r1, m1, r2, m2 = (np.zeros(4) for _ in range(4))
+    assert methyl.add_table(r1, m1, layout, c, p, cov, pct, 128) == 4
+    methyl.add_table(r2, m2, layout, np.array(["chrN"] * 4), np.array([5, 170, 259, 110]), cov[:4], pct[:4], 128)
+    assert r1.tolist() == r2.tolist() == [4.0 + 10.0, 6.0, 8.0, 0]   # new 5, 110 | 170 | 259 and m1.tolist() == m2.tolist()

@@ -87,6 +87,36 @@ class ChainMap:
                 ta = int(t0[i]) + (x - int(q0[i]))
             yield x, y, self.names[int(tn[i])], ta, ta + (y - x), bool(rev[i])
 
+    def to_new(self, old_chrom: str, pos: np.ndarray) -> tuple[list[str], np.ndarray, np.ndarray]:
+        """Single old bases (0-based positions on ``old_chrom``) carried to the new assembly: the new chromosome names,
+        per position the index into them (-1: no counterpart) and the new position. An old base that two pieces
+        claim (a duplication in the new assembly) goes to the piece of the lowest old start."""
+        if not hasattr(self, "_by_old"):
+            names = sorted(self.pieces)
+            rows: dict[str, list] = {}
+            for qi, q in enumerate(names):
+                p = self.pieces[q]
+                if p is None:
+                    continue
+                for qa, qb, tn, ta, rev in zip(*p):
+                    rows.setdefault(self.names[int(tn)], []).append((int(ta), int(ta + qb - qa), qi, int(qa), bool(rev)))
+            self._by_old = (names, {k: tuple(np.array(c) for c in zip(*sorted(v))) for k, v in rows.items()})
+        names, by = self._by_old
+        pos = np.asarray(pos, dtype=np.int64)
+        idx, new = np.full(len(pos), -1, dtype=np.int64), np.full(len(pos), -1, dtype=np.int64)
+        if old_chrom not in by:
+            return names, idx, new
+        t0, t1, qi, q0, rev = by[old_chrom]
+        k = np.searchsorted(t0, pos, side="right") - 1
+        j = np.maximum(k, 0)
+        # pieces of one old chromosome may nest when bases are claimed twice; the nearest start is the one tried
+        hit = (k >= 0) & (pos < t1[j])
+        off = pos - t0[j]
+        n = t1[j] - t0[j]
+        idx[hit] = qi[j][hit]
+        new[hit] = np.where(rev[j], q0[j] + n - 1 - off, q0[j] + off)[hit]
+        return names, idx, new
+
 
 class Lifted:
     """A bigWig reader on the old assembly, read in the new assembly's coordinates (see the module text)."""

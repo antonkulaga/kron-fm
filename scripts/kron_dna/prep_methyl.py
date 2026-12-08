@@ -14,6 +14,10 @@ CpGs of the cell (both strands, all replicates), ``methylated`` = those that rea
 methylated / reads where reads >= ``--min-reads``, NaN elsewhere. ``OUT_DIR/fraction.f16`` and ``reads.f16`` are
 ``[cells, experiments]`` float16 (reads clipped at 60,000), ``methyl.json`` describes them (ids = experiments). Each
 experiment's columns are kept in ``OUT_DIR/cells/`` and used again only when built from the same files and settings.
+
+``--chain OLD_TO_NEW.over.chain`` reads tables of another assembly: each CpG goes to the base the chain maps it to on
+``--name`` (``lift.ChainMap.to_new``), and one without a counterpart is dropped. Inside an inverted piece the CpG's
+cytosine lands one base off its partner; at cells of 128 bases that moves a read into the next cell rarely.
 """
 from __future__ import annotations
 
@@ -59,6 +63,20 @@ def add_table(reads: np.ndarray, meth: np.ndarray, layout: dict, chrom: np.ndarr
     return used
 
 
+def lifted(chain, chrom: np.ndarray, pos: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """CpG positions of the old assembly on the new one through ``chain`` (a ``lift.ChainMap``): the new chromosome
+    and position of each; positions without a counterpart get chromosome "" (in no layout)."""
+    out_c = np.full(len(chrom), "", dtype=object)
+    out_p = np.zeros(len(pos), dtype=np.int64)
+    for name in np.unique(chrom):
+        at = np.flatnonzero(chrom == name)
+        names, idx, new = chain.to_new(str(name), pos[at])
+        ok = idx >= 0
+        out_c[at[ok]] = np.asarray(names, dtype=object)[idx[ok]]
+        out_p[at[ok]] = new[ok]
+    return out_c, out_p
+
+
 def fraction(meth: np.ndarray, reads: np.ndarray, min_reads: int) -> np.ndarray:
     """methylated / reads where a cell has at least ``min_reads`` reads, NaN elsewhere."""
     out = np.full(len(reads), np.nan, dtype=np.float32)
@@ -67,8 +85,9 @@ def fraction(meth: np.ndarray, reads: np.ndarray, min_reads: int) -> np.ndarray:
     return out
 
 
-def source_key(files: list[Path], bin: int, min_reads: int) -> dict:
-    return dict(files=[[f.name, f.stat().st_size, f.stat().st_mtime_ns] for f in files], bin=bin, min_reads=min_reads)
+def source_key(files: list[Path], bin: int, min_reads: int, chain_id: str | None = None) -> dict:
+    key = dict(files=[[f.name, f.stat().st_size, f.stat().st_mtime_ns] for f in files], bin=bin, min_reads=min_reads)
+    return {**key, "chain": chain_id} if chain_id else key
 
 
 def one(exp: str) -> dict:
@@ -76,7 +95,7 @@ def one(exp: str) -> dict:
 
     files, out, b, layout, cells = _G["files"][exp], _G["out"], _G["bin"], _G["layout"], _G["cells"]
     side = out / "cells" / f"{exp}.json"
-    key = source_key(files, b, _G["min_reads"])
+    key = source_key(files, b, _G["min_reads"], _G.get("chain_id"))
     if side.exists():
         old = json.loads(side.read_text())
         if old.get("built_from") == key:
@@ -88,8 +107,10 @@ def one(exp: str) -> dict:
         c = t.columns                                   # by place: polars has named them from 0 and from 1
         t = t.select(pl.col(c[0]).alias("chrom"), pl.col(c[1]).cast(pl.Int64).alias("start"),
                      pl.col(c[9]).cast(pl.Float64).alias("cov"), pl.col(c[10]).cast(pl.Float64).alias("pct"))
-        used += add_table(reads, meth, layout, t["chrom"].to_numpy(), t["start"].to_numpy(), t["cov"].to_numpy(),
-                          t["pct"].to_numpy(), b)
+        chrom, pos = t["chrom"].to_numpy(), t["start"].to_numpy()
+        if _G.get("chain") is not None:
+            chrom, pos = lifted(_G["chain"], chrom, pos)
+        used += add_table(reads, meth, layout, chrom, pos, t["cov"].to_numpy(), t["pct"].to_numpy(), b)
     frac = fraction(meth, reads, _G["min_reads"])
     has = np.isfinite(frac)
     for name, arr in (("fraction", frac), ("reads", np.minimum(reads, 60000.0))):
@@ -110,7 +131,8 @@ def _init(g: dict) -> None:
 
 
 def main(select: Path, files: Path, out: Path, name: str = "hg38", bin: int = 128, min_reads: int = 5,
-         workers: int = 4) -> None:
+         workers: int = 4, chain: Path = typer.Option(None, help="the tables are on another assembly: a UCSC "
+                                                         "<old>To<New>.over.chain carrying them to --name")) -> None:
     import polars as pl
 
     from kron_core.paths import interim_dir
@@ -129,6 +151,9 @@ def main(select: Path, files: Path, out: Path, name: str = "hg38", bin: int = 12
     ids = sorted(by)
     (out / "cells").mkdir(parents=True, exist_ok=True)
     g = dict(files=dict(by), out=out, bin=bin, layout=layout, cells=cells, min_reads=min_reads)
+    if chain is not None:
+        from kron_dna.prep.lift import ChainMap
+        g.update(chain=ChainMap(chain), chain_id=f"{chain.name}:{chain.stat().st_size}")
     infos = {}
     # spawned, not forked: this process has used polars, whose thread pool a forked worker would wait on forever
     with get_context("spawn").Pool(workers, initializer=_init, initargs=(g,)) as p:
@@ -154,6 +179,8 @@ def main(select: Path, files: Path, out: Path, name: str = "hg38", bin: int = 12
         grid=f"cell k = global bases [k*{bin}, (k+1)*{bin}) of the genome's layout",
         tracks=[dict(channel=k, id=e, biosample=bio[e], **{c: infos[e][c] for c in
                      ("files", "cpg_lines", "covered_cells", "mean_fraction", "median_reads")}) for k, e in enumerate(ids)]),
+        **({"carried_over": dict(chain=chain.name, note="CpGs of another assembly's tables placed through the chain; "
+                                                     "those without a counterpart dropped")} if chain is not None else {}),
         indent=1))
     cov = np.array([infos[e]["covered_cells"] for e in ids])
     typer.echo(f"wrote {out / 'methyl.json'}: {len(ids)} experiments, {cells:,} cells; covered cells min {cov.min():.3f} "
