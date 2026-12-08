@@ -1940,3 +1940,26 @@ Anton 644400773).
   T2T mouse sequence 8 Dec evening; T2T mouse tracks: a date after the first alignment batch on 9 Dec.
 - **chiptf at 32 bp:** checked, rows sent to the trainer (hg38, mm10, chm13v2).
 - **To file at idle (kit):** the auto-mode check refused `uv run --with pypdf` for reading a paper's first page.
+
+## State on 8 Dec 2026, 13:46 CET
+
+- **Upstream pull requests: all four open.** NX-AI/KronLSTM pulls 1, 2, 3 have no comments or checks. The lock is
+  https://github.com/fla-org/flash-linear-attention/pull/2021; its review bot waits for the author on
+  `autotune-lock-launch-overhead`, answered with measurements (tiny kernel 19 to 20 µs with one thread, 31 to 39
+  with two or four; none on a 4M-element kernel) and an offer of a narrower lock. A human review is still needed
+  there. Anton sent the thank-you email himself. The pair-set question to Anton was withdrawn (the board reads
+  chr8/9 only).
+- **8-bp stores built and checked against 32 bp (r >= 0.9999):** hg38 atac-v2, dnase-biosamples-v2, dnase-rest-v2;
+  mm10 dnase-v2, cage-fantom5-v2; chm13v2 joint atac, dnase, cage; ten strain ATAC stores. hg38 TSS
+  (`kron-bin8-tss890`) and CAGE (`kron-bin8-cage1198`) still build; when done: check, run `rows_check8.py` on
+  the run's code checkout, send the rows. Then PRO-cap, then 1-bp stores (ATAC about 10 h and 1.5 TB; the model
+  refuses n_down=0, so no 1-bp run yet).
+- **Reporter-activity head (2c9d9ea, dfffd83):** `xheads.ValueStore` (values.json, kind `value_binned`, Huber on
+  known cells), `prep_reporter_store.py`, store `hg38/reporter-lentimpra-v1-bin32` (chr3/10/16 left out),
+  `variant_bench` reads the head as its own number. The trainer runs the clean test (frozen 210k core, 5k steps).
+  Not tested: several cards in a real run, ONNX export. Tewhey MPRA and STARR-seq not ordered.
+- **mm39 stores:** all six compared with mm10 and handed to the trainer (648133038). CAGE (median r 0.945) and RNA
+  (0.959) sit lowest; not looked into. Owed 9 Dec: mm39 codon/protein store, T2T mouse sequence.
+- **Encoder-only training** would need a new `--train-only PARTS`; not built, waits for Anton after the 8-bp
+  run's 10k.
+- **To file at idle (kit):** the auto-mode refusal of `uv run --with pypdf`.
