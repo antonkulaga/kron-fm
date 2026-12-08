@@ -146,3 +146,7 @@ It is the main run of 8 Dec (`N-SCRATCH32F-H50-C15`, 32-bp core, 1 Mb windows) w
 - **On fail at 20k:** the run stops (checkpoints kept) and its card returns; the two-stage core is not written on
   this evidence alone.
 - **Cost recorded:** time per step against the control, measured at 1k and 10k.
+- **Amended 8 Dec, 02:40 CET, before any result (two launch failures):** the run also differs from its control in
+  the track heads' KronLSTM step (8 bases against 32; the code refuses a step longer than the core bin) and in the
+  pair loss (2 pairs per step against 4; 4 ran out of memory at step 6). The stop rule reads reading frame, which
+  neither should move much; binding, HAR and MFASS between the two runs are not a clean comparison.
