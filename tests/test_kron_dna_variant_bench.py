@@ -235,3 +235,49 @@ def test_exp_starr_additive_fit():
     p, e = p[keep], e[keep]
     mu, fa, fb, r2 = m.additive(p, e, 2.0 + a[p] + b[e], 30, 40)
     assert abs(mu - 2.0) < 1e-3 and np.allclose(fa, a, atol=1e-3) and np.allclose(fb, b, atol=1e-3) and r2 > 0.999
+
+
+def test_a_reporter_head_is_read_as_its_own_number(genomes, tmp_path, monkeypatch, device):
+    """A value store's head (reporter activity): the score keeps the head's raw output, signed, as the mean over the
+    flank's cells, with no softplus and no count scaling."""
+    import torch
+    from typer.testing import CliRunner
+
+    from kron_dna import genome as G
+    from test_kron_dna_split import small
+
+    if device.type != "cpu":
+        pytest.skip("the end-to-end run is the CPU one, with the stand-in for the KronLSTM layer")
+    root, hgt = genomes["root"], genomes["hgt"]
+    monkeypatch.setattr(VB, "interim_dir", lambda *parts: root.joinpath(*parts))
+    c = pl.read_parquet(hgt / "contigs.parquet")
+    total = int((c["end"] - c["start"]).sum())
+    store = tmp_path / "reporter"
+    store.mkdir()
+    np.full((-(-total // 4), 2), np.nan, dtype=np.float16).tofile(store / "values.f16")
+    (store / "values.json").write_text(json.dumps(dict(ids=["HepG2", "WTC11"], cells=-(-total // 4), bin=4, genome="hgt",
+                                                       total_bases=total, encoding="float16 activity")))
+    bases = np.fromfile(hgt / "bases.u8", dtype=np.uint8)
+    rows = []
+    for chrom, pos in [("chr1", 1500), ("chr1", 3100), ("chr8", 1200)]:
+        r = c.filter(pl.col("chrom") == chrom).row(0, named=True)
+        b = int(bases[r["offset"] + pos - r["start"]])
+        if b < 4:
+            rows.append(dict(chrom=chrom, pos=pos, ref="ACGT"[b], alt="ACGT"[(b + 1) % 4]))
+    pl.DataFrame(rows).write_parquet(tmp_path / "v.parquet")
+    cfg = G.KronGenomeConfig(**{**small("v2").config.to_dict(), "xheads": [["reporter", 2]], "xhead_kind": "kron",
+                                "xhead_bin": 4, "xhead_width": 64})
+    torch.manual_seed(0)
+    model = G.KronGenome(cfg)
+    torch.save({"model": model.state_dict(), "config": cfg.to_dict(), "step": 7}, tmp_path / "ck.pt")
+    out = tmp_path / "bench"
+    res = CliRunner().invoke(VB.app, [str(x) for x in (
+        "score", out, f"m={tmp_path / 'ck.pt'}", "--variants", tmp_path / "v.parquet", "--head", "reporter", "--store",
+        store, "--name", "hgt", "--context", 768, "--edge", 64, "--flank", 32, "--device", "cpu", "--dtype", "fp32")])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    d = out / "pred" / "m"
+    info = json.loads((d / "index.json").read_text())
+    ref, alt = np.load(d / "ref.npy"), np.load(d / "alt.npy")
+    assert info["kind"] == "value_binned" and info["ids"] == ["HepG2", "WTC11"] and ref.shape == (len(rows), 2)
+    assert (ref < 0).any() or (alt < 0).any()            # raw outputs of an untrained head: not forced positive
+    assert not np.allclose(ref, alt) and np.abs(ref).max() < 50

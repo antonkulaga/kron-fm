@@ -147,7 +147,8 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
         if chunk and not EK.capped_ok(model):
             raise typer.BadParameter(f"{label}: --chunk needs a v2/v2l core without learned chunking")
         unit = 2 ** model.config.n_down
-        consts = None if binary else store.consts(dev)
+        value = store.kind == "value_binned"            # a reporter head: the predicted activity itself, signed
+        consts = None if binary or value else store.consts(dev)
         n_ch = len(store.ids)
 
         def signal(seqs: torch.Tensor, span: tuple[int, int]) -> np.ndarray:
@@ -162,7 +163,7 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
                     model(seqs, torch.zeros(len(seqs), seqs.shape[1] // unit, dtype=torch.long, device=dev), ctx)
                     raw = model.last_x[head]
             raw = raw.float()[..., :n_ch]
-            if binary:
+            if binary or value:
                 return raw.cpu().numpy()
             p_log = X.signal_of(torch.nn.functional.softplus(raw), consts[1], consts[2])   # as xheads.eval_pair
             return torch.expm1(p_log.float()).clamp_min(0).cpu().numpy()
@@ -186,7 +187,9 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
                 # a track head's signal summed over the flank, in units of 128-bp cells whatever the head's own cell
                 # (7 Dec: a head at 32 bp gives four rows where one was, and the plain sum of rows was four times
                 # larger, which moves log2((alt + EPS) / (ref + EPS)); at 128 bp the factor is 1, as before)
-                pool = (lambda v: v.max(0)) if binary else (lambda v: v.sum(0) * (res / BIN))
+                # a value head: the mean over the flank's cells (an activity, not a count: nothing to sum)
+                pool = ((lambda v: v.max(0)) if binary else (lambda v: v.mean(0)) if value
+                        else (lambda v: v.sum(0) * (res / BIN)))
                 ref_out[k], alt_out[k] = pool(sig[n_seq * j, a:b]), pool(sig[n_seq * j + n_seq - 1, a:b])
                 done[k] = True
             pend.clear()
@@ -415,10 +418,15 @@ def report_hsub(out: Path, variants: Path = typer.Option(None, help="prep_hsub_m
         info = json.loads((d / "index.json").read_text())
         t = pl.read_parquet(variants or Path(info["variants"])).filter("confident")
         sites = pl.read_parquet(d / "sites.parquet").with_row_index("at")
-        delta = np.log2((np.load(d / "alt.npy") + EPS) / (np.load(d / "ref.npy") + EPS))
+        if info.get("kind") == "value_binned":        # a reporter head predicts log2 activity: the change is a difference
+            delta = np.load(d / "alt.npy") - np.load(d / "ref.npy")
+        else:
+            delta = np.log2((np.load(d / "alt.npy") + EPS) / (np.load(d / "ref.npy") + EPS))
         t = t.join(sites.select("chrom", "pos", "ref", "alt", "at", centre="read"), on=["chrom", "pos", "ref", "alt", "centre"])
         meta = Path(info["store"]) / "binned.json"
         tracks = json.loads(meta.read_text())["tracks"] if meta.exists() else []
+        if info.get("kind") == "value_binned":        # its channels are cell lines, named by their ids
+            tracks = [dict(biosample=i) for i in info["ids"]]
         own = [k for k, tr in enumerate(tracks) if re.search(cells, str(tr.get("biosample", "")))]
         rows = t["at"].to_numpy()
         t = t.with_columns(pred_all=pl.Series(delta[rows].mean(1).astype(np.float64)),
