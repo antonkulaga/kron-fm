@@ -150,3 +150,24 @@ It is the main run of 8 Dec (`N-SCRATCH32F-H50-C15`, 32-bp core, 1 Mb windows) w
   the track heads' KronLSTM step (8 bases against 32; the code refuses a step longer than the core bin) and in the
   pair loss (2 pairs per step against 4; 4 ran out of memory at step 6). The stop rule reads reading frame, which
   neither should move much; binding, HAR and MFASS between the two runs are not a clean comparison.
+
+## Rule for every test that decides (8 Dec 2026, after the core switch-off; Anton 648082364)
+
+No benchmark decides a model or architecture question until it has passed a sensitivity check: the same checkpoint
+scored with the part in question switched off (`diag/head_rank_cut.py` rank 0 for the core mixers,
+`diag/ablate_parts.py core` for the whole core, `ablate_parts.py skips` for the decoder's skip connections). A test
+that stays within its noise when the part is off cannot judge that part. Each rule below names the part its tests see.
+
+What the check found (frame + protein 210k unless named; higher is better):
+
+| test | as trained | core mixers off | whole core off | skips off | sees the core? |
+|---|---|---|---|---|---|
+| binding chr8/9 | .665 | .663 | – | – | no (also 30k, F, old64) |
+| HAR chr8/9 | .731 | .711 | .728 | .353 | no; carried by convolutions via skips |
+| MFASS | .380 | .405 | – | – | no |
+| DNase tracks, chr8 / chr9 | .702 / .682 | .644 / .632 | – | – | yes |
+| splice sites, chr8 / chr9 | .484 / .404 | .395 / .314 | – | – | yes |
+
+So core decisions (window, memory speeds, head width, the 8-bp core) are read on held-out bits, genes and the track
+heads; binding, HAR and MFASS stay on the board as local variant tests. The 8-bp run's rule (reading frame and track
+heads) stands; its MFASS follow-up is a local test only.
