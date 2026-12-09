@@ -10,8 +10,16 @@ site inside its contig, and up to ``per_window`` sites of that window, as evenly
 allows (rare alleles are most of the sites; a draw over sites would be the rarest class alone). :func:`allele_loss`
 masks those sites in the reference bases and returns the cross-entropy of the alternative allele at them.
 
-What this is not: the carrier's own haplotype. The other variants of the window stay at the reference, so linkage
-between neighbouring alleles is not shown to the model.
+Without genotypes this is not the carrier's own haplotype: the other variants of the window stay at the reference,
+so linkage between neighbouring alleles is not shown to the model.
+
+A store built with genotypes (``prep_allele_sites.py part --genotypes``) also holds ``carriers.bits``: per site one
+bit per haplotype of the panel (``np.packbits`` rows, two haplotypes per person in the VCF's sample order), set
+where that haplotype carries the alternative. Then :meth:`AlleleSites.apply` writes one haplotype's alleles into a
+window of reference bases (substitutions move no coordinate, so the window keeps its tracks and labels), and
+:meth:`AlleleSites.sample_haplotype` draws a window with a haplotype that carries the anchor's allele and masks as
+many sites the haplotype carries as sites it does not: :func:`allele_loss` then asks for that person's base at each,
+the alternative or the reference, with the person's neighbouring alleles in the input.
 """
 from __future__ import annotations
 
@@ -48,11 +56,71 @@ class AlleleSites:
         self.alt = np.fromfile(Path(path) / "alt.u8", dtype=np.uint8)[keep]
         self.ref = np.fromfile(Path(path) / "ref.u8", dtype=np.uint8)[keep]
         self.stratum = np.fromfile(Path(path) / "stratum.u8", dtype=np.uint8)[keep]
+        self.rows = keep                                    # each kept site's row of the store
+        self.n_hap, self.carriers = 0, None
+        if (Path(path) / "carriers.bits").exists():
+            self.n_hap = int(self.meta["haplotypes"])
+            self.carriers = np.memmap(Path(path) / "carriers.bits", dtype=np.uint8, mode="r",
+                                      shape=(n, -(-self.n_hap // 8)))
         self.window, self.unit = window, unit
         self.by_stratum = [np.flatnonzero(self.stratum == s) for s in range(int(self.stratum.max()) + 1)] if len(keep) else []
         self.by_stratum = [b for b in self.by_stratum if len(b)]
         self.counts = dict(sites=int(len(keep)), dropped=int(n - len(keep)),
                            by_stratum=[int(len(b)) for b in self.by_stratum])
+
+    def carried(self, a: int, b: int, hap: int) -> np.ndarray:
+        """Whether haplotype ``hap`` carries the alternative at each of the kept sites ``a:b`` (bool)."""
+        if self.carriers is None:
+            raise ValueError("this allele-site store has no genotypes (prep_allele_sites.py part --genotypes)")
+        if b <= a:
+            return np.zeros(0, dtype=bool)
+        col = np.asarray(self.carriers[self.rows[a:b], hap >> 3])
+        return ((col >> (7 - (hap & 7))) & 1).astype(bool)
+
+    def carriers_of(self, site: int) -> np.ndarray:
+        """The haplotypes that carry the alternative at kept site ``site``."""
+        return np.flatnonzero(np.unpackbits(np.asarray(self.carriers[self.rows[site]]))[:self.n_hap])
+
+    def apply(self, codes: np.ndarray, at: int, hap: int) -> int:
+        """Haplotype ``hap``'s alleles written into ``codes``, the reference bases of layout offsets ``at:at +
+        len(codes)``, in place; a site whose reference base is not what ``codes`` holds is left. Returns the
+        number of bases changed."""
+        a, b = (int(v) for v in np.searchsorted(self.offset, [at, at + len(codes)]))
+        idx = np.arange(a, b)[self.carried(a, b, hap)]
+        pos = self.offset[idx] - at
+        ok = codes[pos] == self.ref[idx]
+        codes[pos[ok]] = self.alt[idx[ok]]
+        return int(ok.sum())
+
+    def sample_haplotype(self, rng: np.random.Generator, per_window: int) -> tuple[int, np.ndarray, int]:
+        """One draw with a haplotype: (the window's first layout offset, the indices of the sites chosen in it, the
+        haplotype). The anchor is drawn as in :meth:`sample`, the haplotype among those that carry its allele; of
+        the window's sites up to ``per_window // 2`` that the haplotype carries are chosen (the anchor first) and
+        as many that it does not, so the person's base is the alternative at half of them."""
+        anchor = int(rng.choice(self.by_stratum[int(rng.integers(0, len(self.by_stratum)))]))
+        lo = self._window(rng, anchor)
+        who = self.carriers_of(anchor)
+        hap = int(rng.choice(who)) if len(who) else int(rng.integers(0, self.n_hap))
+        a, b = (int(v) for v in np.searchsorted(self.offset, [lo, lo + self.window]))
+        inside, c = np.arange(a, b), self.carried(a, b, hap)
+        half = max(per_window // 2, 1)
+        car = inside[c & (inside != anchor)]
+        car = rng.permutation(car)[:half - 1] if a <= anchor < b and c[anchor - a] else rng.permutation(car)[:half]
+        if a <= anchor < b and c[anchor - a]:
+            car = np.concatenate([[anchor], car])
+        non = rng.permutation(inside[~c])[:max(len(car), 1)]
+        return lo, np.sort(np.concatenate([car, non]).astype(np.int64)), hap
+
+    def _window(self, rng: np.random.Generator, anchor: int) -> int:
+        """The first layout offset of a window around kept site ``anchor``, inside its contig, on the unit grid."""
+        at = int(self.offset[anchor])
+        k = int(np.searchsorted(self.c_off, at, side="right")) - 1
+        lo_c, hi_c = int(self.c_off[k]), int(self.c_off[k] + self.c_len[k])
+        lo = at - int(rng.integers(0, self.window))
+        lo = lo_c + ((min(max(lo, lo_c), hi_c - self.window) - lo_c) // self.unit) * self.unit
+        if at >= lo + self.window and lo + self.unit + self.window <= hi_c:
+            lo += self.unit                             # rounding down to the unit had moved the window off the site
+        return lo
 
     def sample(self, rng: np.random.Generator, per_window: int) -> tuple[int, np.ndarray]:
         """One draw: (the window's first layout offset, the indices of the sites chosen in it)."""
@@ -94,20 +162,35 @@ def allele_loss(model, sites: AlleleSites, draws: list, read, dev: torch.device,
     :meth:`AlleleSites.sample`), with gradients; ``read(a, b)``: bases.u8 rows a:b. A site whose reference base is
     not the prepared genome's base is left out (counted). Returns (mean loss or None, stats: sites, the mean
     probability of the alternative and of the reference allele, the share of sites where the alternative is the
-    more probable of the two, and that share per stratum)."""
-    seqs, where, target, refs, strata, bad = [], [], [], [], [], 0
-    for lo, idx in draws:
+    more probable of the two, and that share per stratum).
+
+    A draw of :meth:`AlleleSites.sample_haplotype` (with a haplotype): the window's bases are that haplotype's,
+    and the target at a masked site is the haplotype's own base, the alternative where it carries it and the
+    reference where it does not. The stats then read "alt" as the person's base and "ref" as the other of the two
+    alleles, and ``carried`` is the share of masked sites where the person's base is the alternative."""
+    seqs, where, target, refs, strata, bad, n_car = [], [], [], [], [], 0, 0
+    for draw in draws:
+        lo, idx = draw[0], draw[1]
         seq = np.asarray(read(lo, lo + sites.window)).astype(np.int64)
         at = sites.offset[idx] - lo
         ok = seq[at] == sites.ref[idx]
         bad += int((~ok).sum())
         at, idx = at[ok], idx[ok]
+        mine, other = sites.alt[idx].astype(np.int64), sites.ref[idx].astype(np.int64)
+        if len(draw) > 2:                               # the haplotype's bases around the sites, its own at them
+            a = int(np.searchsorted(sites.offset, lo))
+            car = sites.carried(a, int(np.searchsorted(sites.offset, lo + sites.window)), draw[2])[idx - a]
+            sites.apply(seq, lo, draw[2])
+            mine, other = np.where(car, mine, other), np.where(car, other, mine)
+            n_car += int(car.sum())
+        else:
+            n_car += len(idx)
         w = np.zeros(sites.window, dtype=bool)
         w[at] = True
         t = np.full(sites.window, -100, dtype=np.int64)
-        t[at] = sites.alt[idx]
+        t[at] = mine
         r = np.zeros(sites.window, dtype=np.int64)
-        r[at] = sites.ref[idx]
+        r[at] = other
         s = np.zeros(sites.window, dtype=np.int64)
         s[at] = sites.stratum[idx]
         seq[at] = MASK
@@ -141,5 +224,5 @@ def allele_loss(model, sites: AlleleSites, draws: list, read, dev: torch.device,
         st = torch.from_numpy(np.stack(strata)).to(dev)[where_t]
         wins = (p_alt > p_ref).float()
         per = {int(s): float(wins[st == s].mean()) for s in st.unique().tolist()}
-    return loss, dict(sites=int(len(alt)), ref_mismatch=bad, p_alt=float(p_alt.mean()), p_ref=float(p_ref.mean()),
+    return loss, dict(sites=int(len(alt)), ref_mismatch=bad, carried=n_car / max(int(len(alt)), 1), p_alt=float(p_alt.mean()), p_ref=float(p_ref.mean()),
                       alt_over_ref=float(wins.mean()), alt_over_ref_by_stratum=per)

@@ -175,3 +175,160 @@ def test_the_base_head_is_refitted_on_alleles_through_genome_train(genomes, tmp_
 
 
 from test_kron_dna_multigenome import genomes  # noqa: E402,F401  (a fixture)
+
+
+def hap_store(tmp_path, monkeypatch, genome_dir, name, per_chrom=300, people=5, seed=0, leave_out=""):
+    """A store with genotypes on the test genome: random substitutions, each carried by random haplotypes of
+    ``people`` people (one haploid sample among them). Returns (path, contigs, bases, {offset: carriers bool})."""
+    monkeypatch.setattr(kron_core.paths, "interim_dir", lambda *parts: genome_dir.parents[1].joinpath(*parts))
+    idx = pl.read_parquet(genome_dir / "contigs.parquet")
+    bases = np.fromfile(genome_dir / "bases.u8", dtype=np.uint8)
+    rng = np.random.default_rng(seed)
+    names = [f"S{k}" for k in range(people)]
+    truth, parts = {}, []
+    for ci, (chrom,) in enumerate(idx.select("chrom").unique(maintain_order=True).iter_rows()):
+        lines = [b"##x\n", ("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(names) + "\n").encode()]
+        haploid = ci % 2 == 1                                 # every second chromosome: the last sample is haploid
+        for r in idx.filter(pl.col("chrom") == chrom).iter_rows(named=True):
+            n = r["end"] - r["start"]
+            for p in np.sort(rng.choice(n, min(per_chrom, n // 4), replace=False)):
+                ref = int(bases[r["offset"] + p])
+                if ref > 3:
+                    continue
+                alt = int((ref + 1 + rng.integers(0, 3)) % 4)
+                carry = rng.random(2 * people) < rng.choice([0.1, 0.5])
+                if haploid:
+                    carry[-1] = carry[-2]
+                if not carry.any():
+                    carry[int(rng.integers(0, 2 * people - 2))] = True
+                calls = [f"{int(carry[2 * k])}|{int(carry[2 * k + 1])}" for k in range(people)]
+                if haploid:
+                    calls[-1] = str(int(carry[-1]))
+                ac = int(carry.sum()) - (int(carry[-1]) if haploid else 0)
+                lines.append((f"{chrom}\t{r['start'] + p + 1}\t.\t{LETTER[ref]}\t{LETTER[alt]}\t.\tPASS\t"
+                              f"AC={ac};AN={2 * people - haploid}\tGT\t" + "\t".join(calls) + "\n").encode())
+                truth[int(r["offset"] + p)] = carry.copy()
+        v = tmp_path / f"{chrom}.vcf.gz"
+        with gzip.open(v, "wb") as f:
+            f.writelines(lines)
+        PA.part(v, tmp_path / f"{chrom}.parquet", name=name, chrom_prefix="", genotypes=True)
+        parts.append(tmp_path / f"{chrom}.parquet")
+    PA.join(tmp_path / "haps", parts[::-1], name=name, strata="0.15,0.3,0.5", leave_out=leave_out)   # parts in any order
+    return tmp_path / "haps", idx.select("chrom", "start", "end", "offset"), bases, truth
+
+
+def test_a_phased_panel_keeps_each_sites_carriers(genomes, tmp_path, monkeypatch):
+    path, contigs, bases, truth = hap_store(tmp_path, monkeypatch, genomes["hgt"], "hgt")
+    meta = json.loads((path / "sites.json").read_text())
+    off = np.fromfile(path / "offset.i64", dtype=np.int64)
+    bits = np.fromfile(path / "carriers.bits", dtype=np.uint8).reshape(len(off), -1)
+    assert meta["haplotypes"] == 10 and meta["samples"] == 5 and bits.shape[1] == 2 and (np.diff(off) > 0).all()
+    assert (path / "samples.txt").read_text().split() == [f"S{k}" for k in range(5)]
+    got = np.unpackbits(bits, axis=1)[:, :10].astype(bool)
+    assert all(np.array_equal(got[k], truth[int(o)]) for k, o in enumerate(off))     # a haploid call fills both copies
+    assert all(p_["carriers_equal_ac"] in (1.0, None) or p_["carriers_equal_ac"] < 1 for p_ in meta["parts"])
+    assert any(p_["carriers_equal_ac"] == 1.0 for p_ in meta["parts"]) and "samples" not in meta["parts"][0]
+    s = AL.AlleleSites(path, contigs, {"chr8", "chr9"}, 1024, 16)
+    assert s.n_hap == 10 and len(s.rows) == s.counts["sites"] < len(off)             # held-out sites are not read
+    for hap in (0, 3, 9):
+        want = np.array([truth[int(o)][hap] for o in s.offset])
+        assert np.array_equal(s.carried(0, len(s.offset), hap), want)
+        lo = int(s.offset[len(s.offset) // 2]) - 100
+        codes = bases[lo:lo + 600].astype(np.int64)
+        n = s.apply(codes, lo, hap)
+        a, b = np.searchsorted(s.offset, [lo, lo + 600])
+        mine = np.arange(a, b)[want[a:b]]
+        assert n == len(mine) > 0
+        changed = np.flatnonzero(codes != bases[lo:lo + 600])
+        assert np.array_equal(changed, s.offset[mine] - lo) and np.array_equal(codes[changed], s.alt[mine])
+    assert np.array_equal(s.carriers_of(5), np.flatnonzero(truth[int(s.offset[5])]))
+    with pytest.raises(ValueError, match="unphased"):
+        PA.genotype_records([b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\n",
+                             b"1\t10\t.\tA\tG\t.\tPASS\tAC=1;AN=2\tGT\t0/1\n"])
+    plain = AL.AlleleSites(store_from(tmp_path, monkeypatch, genomes["hgt"], "hgt", 100)[0], contigs, set(), 1024, 16)
+    with pytest.raises(ValueError, match="no genotypes"):
+        plain.carried(0, 3, 0)
+
+
+def test_a_haplotype_draw_asks_for_the_persons_base(genomes, tmp_path, monkeypatch):
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", CausalMixer)
+    path, contigs, bases, truth = hap_store(tmp_path, monkeypatch, genomes["hgt"], "hgt")
+    s = AL.AlleleSites(path, contigs, {"chr8", "chr9"}, 1024, 8)
+    rng = np.random.default_rng(0)
+    draws = [s.sample_haplotype(rng, 16) for _ in range(6)]
+    for lo, pick, hap in draws:
+        car = np.array([truth[int(o)][hap] for o in s.offset[pick]])
+        assert 0 < len(pick) <= 16 and len(set(pick.tolist())) == len(pick) and 0 <= hap < 10
+        assert (s.offset[pick] >= lo).all() and (s.offset[pick] < lo + 1024).all()
+        assert car.sum() >= 1 and abs(int(car.sum()) - int((~car).sum())) <= max(1, int(car.sum()) - int((~car).sum()))
+        assert car.sum() <= 8 and (~car).sum() <= max(car.sum(), 1)
+    torch.manual_seed(0)
+    m = G.KronGenome(G.KronGenomeConfig(d_model=32, n_heads=2, n_layers=2, ff_units=64, stem_channels=8, n_down=3,
+                                        arch="v2", dropout=0.0))
+    seen = {}
+    real = m.forward
+
+    def spy(x, *a, **k):
+        seen["x"], seen["at"] = x.clone(), m.head_at.clone()
+        return real(x, *a, **k)
+
+    m.forward = spy
+    import contextlib
+    import torch.nn.functional as F
+    caught = {}
+    real_ce = F.cross_entropy
+    monkeypatch.setattr(AL.F, "cross_entropy", lambda lg, tg: caught.setdefault("t", tg.clone()) is None or real_ce(lg, tg))
+    loss, st = AL.allele_loss(m, s, draws, lambda a, b: bases[a:b], torch.device("cpu"), contextlib.nullcontext())
+    n = sum(len(d[1]) for d in draws)
+    assert st["sites"] == n and st["ref_mismatch"] == 0 and loss.requires_grad and 0.3 < st["carried"] <= 0.75
+    want_t = []
+    for row, (lo, pick, hap) in enumerate(draws):
+        x = seen["x"][row].numpy()
+        person = bases[lo:lo + 1024].astype(np.int64)
+        s.apply(person, lo, hap)                               # the window is the person's, masked at the chosen sites
+        at = s.offset[pick] - lo
+        rest = np.ones(1024, dtype=bool)
+        rest[at] = False
+        assert np.array_equal(x[rest], person[rest]) and (x[at] == AL.MASK).all()
+        assert (person != bases[lo:lo + 1024]).sum() >= 1
+        want_t.append(person[at])                              # the target: the person's own base at each
+    assert np.array_equal(caught["t"].numpy(), np.concatenate(want_t))
+
+
+def test_haplotype_windows_train_through_genome_train(genomes, tmp_path, monkeypatch):
+    """--haplotypes on the main draw with --allele-sites --allele-haplotypes, everything trainable: the run trains,
+    counts the rows that carried a haplotype and the bases changed, and records both options; a store without
+    genotypes is refused."""
+    from test_kron_dna_split import make_recipe_data, real_model_cpu, recipe
+    from test_kron_dna_multigenome import run
+    path, _, _, _ = hap_store(tmp_path, monkeypatch, genomes["hgt"], "hgt")
+    nd = make_recipe_data(genomes)
+    real_model_cpu(monkeypatch)
+    from kron_dna import cli
+    args = recipe(nd, "v2") + ["--tokens-per-step", "4096", "--eval-every", "3", "--curriculum", "2048:6"]
+    extra = ["--haplotypes", f"{path}:0.9", "--allele-sites", str(path), "--allele-window", "2048",
+             "--allele-per-window", "32", "--allele-haplotypes"]
+    out = tmp_path / "haprun"
+    res, _ = run(cli, monkeypatch, genomes["root"], out, args + extra)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "--haplotypes: 0.9 of the primary genome's training windows" in " ".join(res.output.split())
+    ck = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert ck["run_record"]["haplotypes"]["haplotypes"] == 10 and ck["run_record"]["allele_sites"]["haplotypes"] is True
+    rows = pl.read_csv(out / "haplotypes.csv")
+    assert rows.height == 2 and rows["rows_with_a_haplotype"][-1] > 0 and rows["bases_changed"][-1] > 0
+    al = pl.read_csv(out / "alleles.csv")
+    assert al.height == 6 and (al["sites"] > 0).all() and al["loss"].is_finite().all()
+
+
+def test_a_store_without_genotypes_is_refused_for_haplotypes(genomes, tmp_path, monkeypatch):
+    from test_kron_dna_split import make_recipe_data, real_model_cpu, recipe
+    from test_kron_dna_multigenome import flat, run
+    plain = store_from(tmp_path, monkeypatch, genomes["hgt"], "hgt", 400)[0]
+    nd = make_recipe_data(genomes)
+    real_model_cpu(monkeypatch)
+    from kron_dna import cli
+    args = recipe(nd, "v2") + ["--tokens-per-step", "4096", "--eval-every", "3", "--curriculum", "2048:2"]
+    for k, bad in enumerate((["--haplotypes", f"{plain}:0.5"],
+                             ["--allele-sites", str(plain), "--allele-window", "2048", "--allele-haplotypes"])):
+        res, _ = run(cli, monkeypatch, genomes["root"], tmp_path / f"bad{k}", args + bad)
+        assert res.exit_code != 0 and "genotypes" in flat(res.output + repr(res.exception)), flat(res.output)[-600:]

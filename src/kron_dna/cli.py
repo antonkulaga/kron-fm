@@ -1297,6 +1297,16 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  allele_every: int = typer.Option(1, help="with --allele-sites: the allele loss on every Nth step"),
                  allele_window: int = typer.Option(131072, help="with --allele-sites: bases per window"),
                  allele_per_window: int = typer.Option(512, help="with --allele-sites: masked sites per window at most"),
+                 allele_haplotypes: bool = typer.Option(False, help="with --allele-sites, for a store with genotypes "
+                                                        "(prep_allele_sites.py part --genotypes): each window holds "
+                                                        "one haplotype's alleles, and the target at a masked site is "
+                                                        "that haplotype's base, the alternative at half of them and "
+                                                        "the reference at the others"),
+                 haplotypes: str = typer.Option("", help="STORE:SHARE, an allele-site store with genotypes: SHARE of "
+                                                "the primary genome's training windows carry one random haplotype's "
+                                                "single-base alleles in place of the reference's (coordinates, tracks "
+                                                "and labels are unchanged; held-out and left-out chromosomes stay "
+                                                "the reference). The masked-base targets there are the person's bases"),
                  allele_only: bool = typer.Option(False, help="with --allele-sites: the main draw's loss is computed "
                                                   "and logged but takes no backward, so the allele loss alone "
                                                   "trains (a refit of the base head with --train-only head)"),
@@ -2418,7 +2428,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
 
     def sample(table, window=window, batch=None, gen=None, flip=False, mito_table=None, share=0.0, annot=0.0,
                extra=0.0, extra_force=None, genomes=(), force_genome=None, rep=False, pack=None, cum=None,
-               tally_to=None):
+               tally_to=None, haps=False):
         """``batch`` windows: (seqs, segments, contexts[, labels, activity, valid]). With ``mito_table``, each row comes
         from it with probability ``share``; a circular genome is read across its origin when the window is shorter.
         Context 0 is nuclear; an organelle sequence's context is its genetic code table (1..33). With ``genomes``
@@ -2531,6 +2541,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 at, take = on_grid(at, take, c_off, c_len)
                 codes = np.full(wrow, 4, dtype=np.int64)
                 codes[:take] = XH.read_rows(bases, at, at + take)
+                if haps and hp is not None and hp_rng.random() < hp_share:   # --haplotypes: one person's alleles
+                    part_ = codes[:take].copy()
+                    hp_tally["bases"] += hp.apply(part_, at, int(hp_rng.integers(0, hp.n_hap)))
+                    codes[:take] = part_
+                    hp_tally["rows"] += 1
                 ctxs.append(0)                                            # nuclear (context 0)
                 rsrc, rsel = rep_main, slice(at, at + take)
             else:
@@ -2542,6 +2557,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 at, take = on_grid(at, take, r["offset"], r["len"])
                 codes = np.full(wrow, 4, dtype=np.int64)
                 codes[:take] = XH.read_rows(bases, at, at + take)
+                if haps and hp is not None and hp_rng.random() < hp_share:   # --haplotypes: one person's alleles
+                    part_ = codes[:take].copy()
+                    hp_tally["bases"] += hp.apply(part_, at, int(hp_rng.integers(0, hp.n_hap)))
+                    codes[:take] = part_
+                    hp_tally["rows"] += 1
                 ctxs.append(0)                                            # nuclear (context 0)
                 rsrc, rsel = rep_main, slice(at, at + take)
             flip_row = flip and gen.random() < 0.5
@@ -3221,15 +3241,35 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         if not al.counts["sites"]:
             raise typer.BadParameter("--allele-sites: no site outside the held-out chromosomes")
         al_rng = np.random.default_rng([seed, rank, 2063, step])
+        if allele_haplotypes and al.carriers is None:
+            raise typer.BadParameter("--allele-haplotypes: the store has no genotypes (carriers.bits)")
         record["allele_sites"] = dict(path=str(allele_sites), weight=allele_weight, batch=allele_batch,
                                       every=allele_every, window=allele_window, per_window=allele_per_window,
-                                      only=allele_only, **al.counts)
+                                      only=allele_only, haplotypes=allele_haplotypes, **al.counts)
         say(f"--allele-sites: {al.counts['sites']:,} sites by frequency class {al.counts['by_stratum']}, weight "
             f"{allele_weight:g}, {allele_batch} windows of {allele_window:,} per "
             f"{'step' if allele_every == 1 else f'{allele_every} steps'}, at most {allele_per_window} sites each"
             + (", the main draw takes no backward" if allele_only else ""))
-    elif allele_only:
-        raise typer.BadParameter("--allele-only needs --allele-sites")
+    elif allele_only or allele_haplotypes:
+        raise typer.BadParameter("--allele-only and --allele-haplotypes need --allele-sites")
+    hp, hp_share, hp_tally = None, 0.0, {"rows": 0, "bases": 0}     # --haplotypes: a person's alleles in the main draw
+    hp_rng = np.random.default_rng([seed, rank, 2069, step])        # its own stream: the windows drawn stay the same
+    if haplotypes:
+        from kron_dna import alleles as AL
+        hp_path, _, hp_s = haplotypes.rpartition(":")
+        try:
+            hp_share = float(hp_s)
+            hp = AL.AlleleSites(Path(hp_path), index.select("chrom", "start", "end", "offset"),
+                                set(val_chroms.split(",")), unit, unit,
+                                G.layout_fingerprint(index["chrom"], index["start"], index["end"], index["offset"]))
+        except (ValueError, OSError) as err:
+            raise typer.BadParameter(f"--haplotypes STORE:SHARE: {err}") from None
+        if hp.carriers is None or not 0.0 < hp_share <= 1.0 or not hp.counts["sites"]:
+            raise typer.BadParameter("--haplotypes: a store with genotypes (carriers.bits) and sites outside the "
+                                     "held-out chromosomes, and a share in (0, 1]")
+        record["haplotypes"] = dict(path=hp_path, share=hp_share, haplotypes=hp.n_hap, sites=hp.counts["sites"])
+        say(f"--haplotypes: {hp_share:g} of the primary genome's training windows carry one of {hp.n_hap:,} "
+            f"haplotypes' alleles ({hp.counts['sites']:,} sites)")
 
     def x_consts_on(name_):
         """Head ``name_``'s constants (scales, non-zero means, RNA flags) per card, moved once."""
@@ -4277,7 +4317,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if whole_contigs:
                 loss, track = contig_loss(*sample_contig(train_idx, longest=bench))
             else:
-                loss, track = loss_parts(sample(train_idx, window=win, batch=bat, flip=rc,
+                loss, track = loss_parts(sample(train_idx, window=win, batch=bat, flip=rc, haps=True,
                                                 mito_table=mito_train if mito and not mito_slice else None,
                                                 share=mito_share / (1.0 - genome_total),   # absolute (x / 1.0 == x)
                                                 annot=annot_oversample,
@@ -4313,8 +4353,14 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                             fh_.write("step,pairs,signed,agree,loss\n")
                         fh_.write(f"{step + 1},{cf_st['pairs']},{cf_st['signed']},{cf_st['agree']:.4f},"
                                   f"{cf_st['loss']:.5f}\n")
+        if hp is not None and main and (step + 1) % max(min(100, eval_every), 1) == 0:   # --haplotypes: what the main draw carried so far
+            with open(out / "haplotypes.csv", "a") as fh_:
+                if fh_.tell() == 0:
+                    fh_.write("step,rows_with_a_haplotype,bases_changed\n")
+                fh_.write(f"{step + 1},{hp_tally['rows']},{hp_tally['bases']}\n")
         if al is not None and step % allele_every == 0:   # --allele-sites: its own windows and backward
-            al_loss, al_st = AL.allele_loss(model, al, [al.sample(al_rng, allele_per_window) for _ in range(allele_batch)],
+            al_loss, al_st = AL.allele_loss(model, al, [(al.sample_haplotype if allele_haplotypes else al.sample)(
+                                                al_rng, allele_per_window) for _ in range(allele_batch)],
                                             lambda a_, b_: XH.read_rows(bases, a_, b_), dev, autocast)
             if al_loss is not None:
                 back(allele_weight * al_loss)
