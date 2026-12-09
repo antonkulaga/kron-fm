@@ -332,3 +332,20 @@ def test_a_store_without_genotypes_is_refused_for_haplotypes(genomes, tmp_path, 
                              ["--allele-sites", str(plain), "--allele-window", "2048", "--allele-haplotypes"])):
         res, _ = run(cli, monkeypatch, genomes["root"], tmp_path / f"bad{k}", args + bad)
         assert res.exit_code != 0 and "genotypes" in flat(res.output + repr(res.exception)), flat(res.output)[-600:]
+
+
+def test_mixed_haploid_calls_parse_the_same_on_every_path():
+    """Fixed-width diploid, mixed haploid and diploid, and calls with further FORMAT fields give the same carriers
+    and the same count of missing calls."""
+    head = b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS1\tS2\tS3\n"
+    row = lambda fmt, calls: (f"1\t10\t.\tA\tG\t.\tPASS\tAC=3;AN=5\t{fmt}\t" + "\t".join(calls) + "\n").encode()
+    mixed = PA.genotype_records([head, row("GT", ["0|1", "1", ".|1"])])
+    slow = PA.genotype_records([head, row("GT:DP", ["0|1:7", "1:3", ".|1:2"])])
+    assert np.unpackbits(mixed[2], axis=1)[0, :6].tolist() == [0, 1, 1, 1, 0, 1]
+    assert np.array_equal(mixed[2], slow[2]) and mixed[4] == slow[4] == 1
+    wide = PA.genotype_records([head, row("GT", ["0|1", "1|1", ".|1"])])
+    assert np.array_equal(wide[2], mixed[2]) and wide[4] == 1
+    with pytest.raises(ValueError, match="unphased"):
+        PA.genotype_records([head, row("GT", ["0|1", "1", "0/1"])])
+    with pytest.raises(ValueError, match="calls for 3 samples"):
+        PA.genotype_records([head, row("GT", ["0|1", "1"])])

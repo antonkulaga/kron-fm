@@ -106,11 +106,24 @@ def genotype_records(lines, prefix: str = ""):
                     raise ValueError(f"{p[0].decode()}:{p[1].decode()}: an unphased call (needs a phased panel)")
                 missing += int((g[:, [0, 2]] == ord(".")).sum())
                 carry = (g[:, [0, 2]] == one).reshape(-1)
+                continue_slow = False
             else:
+                raw = np.frombuffer(tail, dtype=np.uint8)
+                tabs = np.flatnonzero(raw == 9)
+                if len(tabs) != n - 1:
+                    raise ValueError(f"{p[0].decode()}:{p[1].decode()}: {len(tabs) + 1} calls for {n} samples")
+                lo, hi = np.concatenate([[0], tabs + 1]), np.concatenate([tabs, [len(raw)]])
+                wide = hi - lo == 3
+                continue_slow = not (p[8] == b"GT" and (wide | (hi - lo == 1)).all())
+                if not continue_slow:                             # "a|b" and haploid "a" calls mixed (chrX, chrY)
+                    if not (raw[lo[wide] + 1] == ord("|")).all():
+                        raise ValueError(f"{p[0].decode()}:{p[1].decode()}: an unphased call (needs a phased panel)")
+                    first, last = raw[lo], raw[hi - 1]
+                    missing += int((first == ord(".")).sum() + (last[wide] == ord(".")).sum())
+                    carry = np.stack([first == one, last == one], 1).reshape(-1)   # haploid: both copies alike
+            if continue_slow:                                     # further FORMAT fields: call by call
                 carry = np.zeros(2 * n, dtype=bool)
                 calls = tail.split(b"\t")
-                if len(calls) != n:
-                    raise ValueError(f"{p[0].decode()}:{p[1].decode()}: {len(calls)} calls for {n} samples")
                 for k, call in enumerate(calls):
                     gt = call.split(b":", 1)[0]
                     if b"/" in gt:
