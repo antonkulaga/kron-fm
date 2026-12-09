@@ -2029,3 +2029,17 @@ Built today on requests from Anton's threads (trainer runs them):
   1000 Genomes panel: scratch `kron-dna-build/kg1000/parts-gt` (jobs kron-hap-part-*, ids in part_gt.jobs).
   Owed: join into `interim/variants/haplotypes-1000g-hc-v1` (leave out chr3,chr10,chr16), check, hash and path to
   the trainer; then indels (version 2), then further panels as VCF.gz (trainer verifies sizes and terms).
+
+## State on 9 Dec 2026, 20:11 CET
+
+- **Handed to the trainer today:** the haplotype store `interim/variants/haplotypes-1000g-hc-v1` (53.9 M sites, 6,404
+  haplotypes, checked; flags `--haplotypes STORE:SHARE`, `--allele-sites STORE --allele-haplotypes`), code at 2810412;
+  all five 32-bp stores (two RNA, two methylation, eCLIP); `xhead_bench.py score --dnase-head ''` (95911f2) for a
+  checkpoint without a DNase head.
+- **Carrier parts:** a chromosome of the size of chr1/chr2 needs about 50 GB (ask 96G); chrX's mixed haploid calls now
+  take the array path (minutes, not hours).
+- **The trainer's test of the haplotype windows:** frame + protein 210k, whole model, 5k steps with and without; reads:
+  within-missense ClinVar on absent and unseen variants, held-out reference bits, near-splice beside SpliceAI.
+- **Open with me:** haplotype version 2 (indels, about 3 h of work); ONNX export untested for `xheads_core`; the
+  author-address ask (human decisions) unanswered; older items as in the earlier states.
+- **GitHub token of the account was invalid from about 17:30 CET**; a push waits for Anton's login.
