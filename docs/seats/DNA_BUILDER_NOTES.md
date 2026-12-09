@@ -2006,3 +2006,26 @@ Anton 644400773).
 - **1000 Genomes allele sites:** job 6779353 still running (join left); owed: counts and path to the trainer.
 - **Author address ask** (648341959) has no answer yet; default is to ask writer and trainer to set the no-reply
   address in their clones.
+
+## State on 9 Dec 2026, 14:26 CET
+
+Built today on requests from Anton's threads (trainer runs them):
+
+- **32-bp stores for "32bp, 8 Dec"** (trainer wants them at its 20k restart, ~02:00 CET 10 Dec): hg38 rnaseq-rest-v2-bin32 and
+  methyl-wgbs-v1-bin32, mm39 methyl-wgbs-from-mm10-v1-bin32 checked and sent; rnaseq-stranded-v3-bin32 built (check
+  job kron-bin32-ck-rna462), eclip-stranded-v1-bin32 building (kron-bin32-eclip1026). Scripts in scratch
+  `kron-dna-build/bin32/` (from_store_bin.sh, methyl_bin.sh, check_one.sh, methyl_ck.sh). Owed: the two rows once checked.
+- **T2T mouse stores**: all six built and checked against mm10, table sent to the trainer. Open: CAGE's 18 channels
+  without signal in the build's own sample (not compared with mm10's), methylation and gene labels not built there.
+- **HAR on CHM13**: `scripts/kron_dna/lift_variants.py` (82b6050), lifted table beside the hg38 one
+  (variants-chm13v2.parquet); `variant_bench.py score --context-id`. Trainer scored it: results carry over.
+- **Decoder-path test** (Anton's go): `xheads_core` / `--xhead-core` (e82faf4): named heads read the core through
+  their own fusion (`xfuse`). Trainer's run 6785870, both arms in one run. Not covered: ONNX export, learned chunking.
+- **Allele refit**: my consequence-class baseline showed the coding gain is the genetic code (within missense
+  .52 -> .56, not significant). The read that counts from now on: within-missense ClinVar on absent-and-unseen variants.
+- **Haplotype windows** (Anton: use the open sets): `prep_allele_sites.py part --genotypes` keeps each site's
+  carriers (carriers.bits), `genome-train --haplotypes STORE:SHARE` writes a random haplotype's substitutions into
+  the main draw's hg38 windows, `--allele-haplotypes` makes the allele loss ask for the person's base. Parts of the
+  1000 Genomes panel: scratch `kron-dna-build/kg1000/parts-gt` (jobs kron-hap-part-*, ids in part_gt.jobs).
+  Owed: join into `interim/variants/haplotypes-1000g-hc-v1` (leave out chr3,chr10,chr16), check, hash and path to
+  the trainer; then indels (version 2), then further panels as VCF.gz (trainer verifies sizes and terms).
