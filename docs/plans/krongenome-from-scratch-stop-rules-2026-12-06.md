@@ -184,3 +184,13 @@ MFASS are reported but do not decide (they do not see the core; rule of 8 Dec ab
 the three: on chr9 splice sites it led the 6 Dec 64bp run by only .004 (.191 vs .187), short of the .02 margin
 (corrected 8 Dec 23:5x; first written as "met all three"). Splice chr8 .274 vs .191/.156; DNase .577/.531 vs
 .537/.529 and .548/.540; bits 1.776 vs 1.800.
+
+## Correction (9 Dec 2026, 07:3x): the reporter head's HAR gain, measured cleanly
+
+The 8 Dec figure "a lentiMPRA reporter head lifts HAR on held-out chr8/9 from .731 to .873" came from a test in which
+the decoder was refitted with the head (`--freeze-core`) and the store kept lentiMPRA elements that overlap HAR
+fragments. Measured cleanly (210k model, `--train-only xheads.reporter`, store `reporter-lentimpra-v2-nohar-bin32`
+without elements within 1 kb of any HAR fragment), HAR direction AUROC: chr8/9 .800 [.718-.879], chr3/10/16 .717
+[.656-.773], all differential fragments .693 [.665-.721], against the DNase head's .731 / .749 / .668. The readout
+alone gives a small, uncertain gain; most of the .873 came from the decoder refit and the overlap. The head's effect
+inside training is read on the 8 Dec runs at 20k.
