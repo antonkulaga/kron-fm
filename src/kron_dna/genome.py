@@ -183,6 +183,10 @@ class KronGenomeConfig:
                                 # genes head's own label channels plus one "a projection exists here" channel),
                                 # given per forward in ``x_hint``; a map that starts at zero adds it to the states
                                 # the head reads, so a checkpoint from before behaves the same until trained with it
+    xheads_core: list = field(default_factory=list)   # names of further heads that read the core directly: the
+                                # stem's 1-bp features plus the bin's core state (a BaseFusion of their own,
+                                # ``xfuse``), not the decoder's output. With decoder "unet" only; the other heads
+                                # and the decoder are as before. [] : every head reads the decoder (as before)
     xhead_hint_skip: float = 0.0    # > 0: a hinted head whose hint is its own output channels plus one also gets
                                 # the hint added to its outputs, through a per-channel map without bias that starts
                                 # at this value on each channel's own hint and at zero elsewhere. The head then
@@ -1149,6 +1153,14 @@ class KronGenome(nn.Module):
         self.xhint = nn.ModuleDict({n: nn.Conv1d(k, width, 7, padding=3, bias=False) for n, k in hints.items()})
         for m in self.xhint.values():
             nn.init.zeros_(m.weight)
+        core_names = [str(n) for n in c.xheads_core]
+        if set(core_names) - set(names):
+            raise ValueError(f"xheads_core {core_names} must name heads of xheads {names}")
+        if core_names and (c.decoder != "unet" or c.arch not in ("v2", "v2l") or c.chunk_ratio):
+            raise ValueError("xheads_core needs arch v2 or v2l with decoder 'unet' and no learned chunking (with "
+                             "decoder 'fuse' every head reads the core already)")
+        self.xfuse = BaseFusion(c.d_model, width, 2 ** c.n_down) if core_names else None
+        self.xhead_core = set(core_names)
         self.xhint_skip = nn.ModuleDict()
         if c.xhead_hint_skip > 0:
             outs = {n: k for n, k, _ in rows}
@@ -1177,20 +1189,34 @@ class KronGenome(nn.Module):
         if c.stem_memory:                             # built last: a seed draws every other weight as without it
             self.stem_mem = stem_memory(c.stem_memory, self.stem.out_channels, c.stem_memory_k)
 
+    def core_features(self, core_bins: torch.Tensor, stem: torch.Tensor, fuse: nn.Module | None = None
+                      ) -> torch.Tensor | None:
+        """What the heads of ``xheads_core`` read: ``xfuse`` of core states ``[B, d_model, bins]`` and the stem's
+        1-bp features of the same bases (the encoder's finest skip); None for a model without such heads, or when
+        none of them is active. ``fuse``: a split replica's copy."""
+        if self.xfuse is None or (self.x_active is not None and not (self.xhead_core & set(self.x_active))):
+            return None
+        return (self.xfuse if fuse is None else fuse)(core_bins, stem)
+
     def run_xheads(self, x: torch.Tensor, heads: nn.ModuleDict | None = None, at: int = 0,
-                   rows: slice | None = None) -> tuple[dict[str, torch.Tensor], tuple[int, int]]:
+                   rows: slice | None = None, x_core: torch.Tensor | None = None
+                   ) -> tuple[dict[str, torch.Tensor], tuple[int, int]]:
         """The active further heads on decoder states ``x`` [B, C, L] that cover window bases ``at:at + L`` (``at``
         and ``L`` multiples of 2**n_down, as windows and split pieces are). Returns ``({name: [B, n / bin,
         outputs]}, (lo, hi))``: the heads run on bases ``lo:hi`` only, the part of ``x`` inside ``x_span`` (all of
         it when ``x_span`` is None), since a head is per position (or per bin) and costs memory at every base it
         runs on, while training supervises only part of a window. A binned head reads the mean state of each bin.
-        ``heads``: a split replica's copies; ``rows``: the batch rows ``x`` holds (a split by rows), for the hints."""
+        ``heads``: a split replica's copies; ``rows``: the batch rows ``x`` holds (a split by rows), for the hints.
+        ``x_core``: :meth:`core_features` over the same bases as ``x``, read by the heads of ``xheads_core`` in
+        place of ``x``; an active head of those without it is an error (a forward path that does not give it)."""
         lo, hi = at, at + x.shape[-1]
         if self.x_span is not None:
             lo, hi = max(lo, int(self.x_span[0])), min(hi, int(self.x_span[1]))
             hi = max(hi, lo)
             x = x[..., lo - at:hi - at]
+            x_core = None if x_core is None else x_core[..., lo - at:hi - at]
         out, pooled = {}, {1: x}
+        pooled_core = {1: x_core}
         for n, h in (self.xheads if heads is None else heads).items():
             if self.x_active is not None and n not in self.x_active:
                 continue
@@ -1201,9 +1227,17 @@ class KronGenome(nn.Module):
             if (lo % b) or ((hi - lo) % b):               # a cut bin would be averaged over fewer bases, or dropped
                 raise ValueError(f"xhead {n}: bases {lo}:{hi} are not whole bins of {b} (windows, split pieces and "
                                  f"spans must be multiples of {grid_of(self.config)})")
-            if b not in pooled:
-                pooled[b] = F.avg_pool1d(x, b)
-            xin = pooled[b]
+            if n in self.xhead_core:
+                if x_core is None:
+                    raise ValueError(f"xhead {n} reads the core (xheads_core), which this forward path does not "
+                                     "give it: use forward, forward_split or evalkit.decode_span")
+                if b not in pooled_core:
+                    pooled_core[b] = F.avg_pool1d(x_core, b)
+                xin = pooled_core[b]
+            else:
+                if b not in pooled:
+                    pooled[b] = F.avg_pool1d(x, b)
+                xin = pooled[b]
             hint = (self.x_hint or {}).get(n) if n in self.xhint else None
             if hint is not None:
                 if hint.shape[1] != self.xhint[n].in_channels or hint.shape[-1] < hi:
@@ -1441,10 +1475,11 @@ class KronGenome(nn.Module):
         self.last_jepa = (self.predict_jepa(core, cu) if self.jepa_pred is not None
                           and (self.training or self.jepa_decode_eval) else None)
         self.last_epi = self.epigenome_logits(core) if self.config.n_epigenomes else None
-        x = self.add_local(self.decode(self.core_to_decode(core).transpose(1, 2), skips), skips)
+        core_dec = self.core_to_decode(core).transpose(1, 2)
+        x = self.add_local(self.decode(core_dec, skips), skips)
         tracks = self.tracks(x).transpose(1, 2) if self.tracks is not None else None   # [B, L, n_tracks]
         self.last_ntv3 = self._base_head(self.ntv3, x, ntv3_at) if self.ntv3 is not None else None
-        self.last_x, self.last_x_at = self.run_xheads(x)
+        self.last_x, self.last_x_at = self.run_xheads(x, x_core=self.core_features(core_dec, skips[0]))
         if codon_at is not None and getattr(self, "codon_head", None) is not None:
             rows_c, pos_c = (t.to(x.device) for t in codon_at)
             self.last_codon = self.codon_head(x, rows_c, pos_c)
@@ -1751,7 +1786,8 @@ class KronGenome(nn.Module):
     SPLIT_LOCAL = ("stem", "stem_res", "down", "up", "up2", "skip_proj", "head", "tracks", "ntv3", "xheads",
                    "local_in", "local_core", "local_out",     # the local track runs on each piece's card too
                    "inter", "bin_pre", "bin_post", "bin_skip", "codon_head",   # and the conv tower's additions
-                   "fuse")                                     # decoder "fuse": in place of up, up2 and skip_proj
+                   "fuse",                                    # decoder "fuse": in place of up, up2 and skip_proj
+                   "xfuse")                                    # xheads_core: the core-reading heads' own fusion
 
     def split_replica(self, device, force: bool = False) -> "KronGenome":
         """A shallow copy of this model for :meth:`forward_split` whose conv path and per-base heads read
@@ -1855,14 +1891,18 @@ class KronGenome(nn.Module):
         for k, (_, rows, start, end, lo, hi) in enumerate(plan):
             d, r = devices[k], reps[devices[k]]
             skips = enc[k][0]
-            y = r.add_local(r.decode(core_dec[rows, lo // step:hi // step].transpose(1, 2).to(d), skips), skips)
+            bins_k = core_dec[rows, lo // step:hi // step].transpose(1, 2).to(d)
+            y = r.add_local(r.decode(bins_k, skips), skips)
             y = y[:, :, start - lo:end - lo]                          # heads are per position: crop first
+            y_core = self.core_features(bins_k, skips[0], getattr(r, "xfuse", None))
+            y_core = None if y_core is None else y_core[:, :, start - lo:end - lo]
             pieces.append(SplitPiece(rows=rows, start=start, end=end, device=d,
                                      logits=self._base_head(r.head, y, head_at, rows, start),
                                      tracks=r.tracks(y).transpose(1, 2) if r.tracks is not None else None,
                                      ntv3=(self._base_head(r.ntv3, y, ntv3_at, rows, start)
                                            if r.ntv3 is not None else None),
-                                     **dict(zip(("x", "x_at"), self.run_xheads(y, r.xheads, at=start, rows=rows)))))
+                                     **dict(zip(("x", "x_at"), self.run_xheads(y, r.xheads, at=start, rows=rows,
+                                                                                     x_core=y_core)))))
             if codon_at is not None and getattr(r, "codon_head", None) is not None:
                 rows_c, pos_c = codon_at
                 lo_r, hi_r = rows.indices(b)[:2]
@@ -1883,7 +1923,7 @@ class KronGenome(nn.Module):
 
 
 #: what turns the core's states into single-base features: the up path with the encoder's skips, or the fused layer
-DECODER = ("up", "up2", "skip_proj", "skip_scale", "fuse", "bin_post", "bin_skip",
+DECODER = ("up", "up2", "skip_proj", "skip_scale", "fuse", "xfuse", "bin_post", "bin_skip",
            "local_in", "local_core", "local_out", "local_gate")
 #: the heads that read those features (the contact, JEPA and epigenome heads read the core itself: not here)
 BASE_HEADS = ("head", "tracks", "ntv3", "xheads", "xhint", "xhint_skip", "codon_head")

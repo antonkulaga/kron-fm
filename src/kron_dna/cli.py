@@ -1442,6 +1442,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                          "names exclusive groups of channels (one state per base and "
                                                          "strand, prep_gene_state_labels.py): the cross-entropy of a "
                                                          "softmax over each group, times WEIGHT (state:1)"),
+                 xhead_core: str = typer.Option("", "--xhead-core", help="names of --xhead heads (comma separated) "
+                                                "that read the core directly: the stem's 1-bp features plus the "
+                                                "bin's core state through a fusion layer of their own (parameters "
+                                                "'xfuse'), not the decoder's output. For a model with the "
+                                                "convolutional decoder; the other heads are as before (model "
+                                                "config xheads_core)"),
                  hint_skip: float = typer.Option(0.0, help="with a hint: also add it to the head's outputs, through a "
                                                  "per-channel map that starts at this value on each channel's own "
                                                  "hint (e.g. 3), so the head starts from what the hint marks plus "
@@ -2768,6 +2774,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                         for n_x, k_x in xhead_sizes.items()], xhead_hidden=xhead_hidden,
                                 xhead_hints=[[hint_head, hint_n + 1]] if hint_stores else [],
                                 xhead_hint_skip=hint_skip if hint_stores else 0.0,
+                                xheads_core=[t_.strip() for t_ in xhead_core.split(",") if t_.strip()],
                                 xhead_kind=xhead_kind, xhead_layers=xhead_layers, xhead_bin=xhead_step_bases,
                                 xhead_width=xhead_width,
                                 n_tracks=len(G.TRACKS) if labels else 0, arch=arch, head_hidden=head_hidden,
@@ -3127,7 +3134,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             say(f"--grow-core {grow_core}: {n_old_} -> {len(model.core)} core layers: "
                 + ", ".join(grow_core_fn(model, n_old_, grow_core)))
         if xhead:
-            other_ = [k_ for k_ in missing if not k_.startswith("xheads.")]
+            other_ = [k_ for k_ in missing if not k_.startswith(("xheads.", "xfuse."))]
             say("--xhead: " + ("the new parameters are the heads' only" if not other_ else
                                f"WARNING: beside the heads, {len(other_)} parameters start untrained: {other_[:8]}"))
         old_rows = int(init_state["model"]["context.weight"].shape[0]) if "context.weight" in init_state["model"] else 0

@@ -84,13 +84,15 @@ def decode_span(model, seq: torch.Tensor, core: torch.Tensor, span: tuple[int, i
     unit, L, halo = 2 ** c.n_down, seq.shape[-1], G.split_halo(c)
     lo, hi = G.piece_bounds(c, span[0], span[1], L, halo)       # the local track and the in-tower blocks restart
     _, skips = model.encode(seq[None, lo:hi])
-    x = model.add_local(model.decode(core[:, lo // unit:hi // unit].transpose(1, 2), skips), skips)
+    bins = core[:, lo // unit:hi // unit].transpose(1, 2)
+    x = model.add_local(model.decode(bins, skips), skips)
+    x_core = model.core_features(bins, skips[0]) if getattr(model, "xfuse", None) is not None else None
     keep, keep_hint = model.x_span, getattr(model, "x_hint", None)
     model.x_span = (span[0] - lo, span[1] - lo)
     if keep_hint:                                               # a hint is in window bases: cut it to the piece
         model.x_hint = {n: h[..., lo:hi] for n, h in keep_hint.items()}
     try:
-        last, at = model.run_xheads(x)
+        last, at = model.run_xheads(x, x_core=x_core)
     finally:
         model.x_span, model.x_hint = keep, keep_hint
     model.last_x, model.last_x_at = last, (at[0] + lo, at[1] + lo)
