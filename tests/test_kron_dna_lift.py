@@ -107,3 +107,35 @@ def test_single_old_bases_go_where_the_lifted_reader_reads_them(tmp_path):
     assert idx.tolist() == [-1, -1, 0, 0, -1] and new[2:4].tolist() == [100, 119]   # [0,20) lost to the better chain
     _, idx, _ = m.to_new("chrQ", np.array([5]))
     assert idx.tolist() == [-1]
+
+
+def test_paf_to_chain_gives_the_map_the_alignment_states(tmp_path):
+    from kron_dna.prep.lift import paf_to_chain
+
+    # the same three alignments as CHAIN, as minimap2 would write them (old = target, new = query), the weak one
+    # first in the file, plus a secondary and a low-quality one that must be left out
+    paf = [
+        "chrN\t400\t80\t120\t+\tchrB\t50\t0\t40\t40\t40\t60\ttp:A:P\tcg:Z:40M",
+        "chrN\t400\t0\t250\t+\tchrA\t300\t0\t200\t200\t250\t60\ttp:A:P\tcg:Z:100M50I100M",
+        "chrN\t400\t250\t350\t-\tchrA\t300\t200\t300\t100\t100\t60\ttp:A:P\tcg:Z:100M",
+        "chrN\t400\t0\t100\t+\tchrB\t50\t0\t50\t50\t50\t60\ttp:A:S\tcg:Z:50M",
+        "chrN\t400\t300\t400\t+\tchrB\t50\t0\t50\t50\t50\t0\ttp:A:P\tcg:Z:50M",
+    ]
+    text, counts = paf_to_chain(paf, min_block=10)
+    assert counts["kept"] == 3 and counts["secondary"] == 1 and counts["low_mapq"] == 1
+    a, b = tmp_path / "paf.chain", tmp_path / "ref.chain"
+    a.write_text(text), b.write_text(CHAIN)
+    got, want = ChainMap(a), ChainMap(b)
+    assert got.sizes == want.sizes and got.covered_bases == want.covered_bases
+    assert got.inverted_bases == want.inverted_bases == 100
+    for x in (0, 99, 100, 119, 120, 149, 150, 249, 250, 349, 350):
+        assert list(got.within("chrN", x, x + 1)) == list(want.within("chrN", x, x + 1)), x
+
+
+def test_paf_to_chain_keeps_a_deletion_and_drops_short_alignments():
+    from kron_dna.prep.lift import paf_to_chain
+
+    text, counts = paf_to_chain(["q\t100\t10\t70\t+\tt\t200\t20\t90\t60\t70\t60\ttp:A:P\tcg:Z:30M10D30M",
+                                 "q\t100\t0\t5\t+\tt\t200\t0\t5\t5\t5\t60\ttp:A:P\tcg:Z:5M"], min_block=10)
+    assert counts == dict(kept=1, low_mapq=0, short=1, secondary=0, no_cigar=0)
+    assert text == "chain 60 t 200 + 20 90 q 100 + 10 70 1\n30 10 0\n30\n\n"

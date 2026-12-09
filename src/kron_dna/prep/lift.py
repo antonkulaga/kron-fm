@@ -118,6 +118,53 @@ class ChainMap:
         return names, idx, new
 
 
+def paf_to_chain(lines, min_mapq: int = 5, min_block: int = 1000, primary_only: bool = True):
+    """minimap2 PAF lines (``-c``: a ``cg:Z:`` CIGAR; the OLD assembly as the target, the NEW as the query) as chain
+    text of the form :class:`ChainMap` reads, the longest alignment first so that it keeps bases two alignments
+    claim. Returns (the chain text, counts). An alignment below ``min_mapq``, shorter on the target than
+    ``min_block``, or (``primary_only``) not minimap2's primary one (``tp:A:P``) is left out."""
+    import re
+
+    kept, left = [], dict(low_mapq=0, short=0, secondary=0, no_cigar=0)
+    for line in lines:
+        p = line.rstrip("\n").split("\t")
+        if len(p) < 12:
+            continue
+        tags = {t[:2]: t[5:] for t in p[12:]}
+        if primary_only and tags.get("tp", "P") != "P":
+            left["secondary"] += 1
+        elif int(p[11]) < min_mapq:
+            left["low_mapq"] += 1
+        elif int(p[8]) - int(p[7]) < min_block:
+            left["short"] += 1
+        elif "cg" not in tags:
+            left["no_cigar"] += 1
+        else:
+            kept.append((int(p[9]), p, tags["cg"]))
+    kept.sort(key=lambda k: -k[0])
+    out = []
+    for n, (match, p, cg) in enumerate(kept, 1):
+        q_name, q_size, q0, q1, strand = p[0], int(p[1]), int(p[2]), int(p[3]), p[4]
+        t_name, t_size, t0, t1 = p[5], int(p[6]), int(p[7]), int(p[8])
+        qa, qb = (q0, q1) if strand == "+" else (q_size - q1, q_size - q0)
+        rows, size, dt, dq = [], 0, 0, 0
+        for num, op in re.findall(r"(\d+)([MIDN=X])", cg):
+            num = int(num)
+            if op in "M=X":
+                if dt or dq:
+                    rows.append(f"{size} {dt} {dq}")
+                    size, dt, dq = 0, 0, 0
+                size += num
+            elif op in "DN":
+                dt += num
+            else:
+                dq += num
+        rows.append(str(size))
+        out.append(f"chain {match} {t_name} {t_size} + {t0} {t1} {q_name} {q_size} {strand} {qa} {qb} {n}\n"
+                   + "\n".join(rows) + "\n")
+    return "\n".join(out) + ("\n" if out else ""), dict(kept=len(kept), **left)
+
+
 class Lifted:
     """A bigWig reader on the old assembly, read in the new assembly's coordinates (see the module text)."""
 
