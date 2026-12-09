@@ -125,3 +125,21 @@ def test_targets_score_and_report_run_end_to_end(genomes, tmp_path, monkeypatch,
     assert r.height == 2 * (3 + 4) and set(r["source"]) == {"tiny", "noisy"}
     assert r.filter(pl.col("task") == "splice")["value"].is_between(0, 1).all()
     assert pl.read_csv(bench / "pairs.csv").height == 1 and (bench / "chart_2windows.png").exists()
+    # a checkpoint without a DNase head: refused by default, scored for splice sites alone with --dnase-head ''
+    cfg2 = G.KronGenomeConfig(**{**cfg.to_dict(), "xheads": [["splice_c", 4]]})
+    torch.save({"model": G.KronGenome(cfg2).state_dict(), "config": cfg2.to_dict(), "step": 7}, tmp_path / "ck2.pt")
+    args = ("score", bench, f"spliceonly={tmp_path / 'ck2.pt'}", "--context", 768, "--device", "cpu", "--name", "hgt",
+            "--splice-head", "splice_c")
+    res = run(*args)
+    assert res.exit_code != 0 and "wanted dnase and splice_c" in res.output
+    res = run(*args, "--dnase-head", "")
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    s = bench / "pred" / "spliceonly"
+    assert np.isnan(np.load(s / "dnase_128.npy")).all() and np.isfinite(np.load(s / "splice.npy")).all()
+    assert json.loads((s / "index.json").read_text())["dnase_head"] is None
+    res = run("report", bench, "--n-boot", 20, "--n-boot-ap", 5, "--min-shared", 2)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    r = pl.read_csv(bench / "results.csv").filter(pl.col("source") == "spliceonly")
+    assert r.filter(pl.col("task") == "dnase")["value"].is_nan().all()      # polars reads the csv's NaN as NaN
+    assert r.filter(pl.col("task") == "splice")["value"].is_between(0, 1).all()
+    assert pl.read_csv(bench / "pairs.csv").height == 3

@@ -116,7 +116,9 @@ def codes_of(contigs: pl.DataFrame, bases: np.ndarray, chrom: str, lo: int, hi: 
 @app.command()
 def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT (a file or run dir)"),
           context: int = typer.Option(1048576, help="bases given to the model, centred on each window"),
-          dnase_head: str = "dnase", splice_head: str = "splice", name: str = "hg38", device: str = "cuda",
+          dnase_head: str = typer.Option("dnase", help="'' for a checkpoint without a DNase head: its DNase "
+                                                  "predictions are written as NaN and the report gives splice only"),
+          splice_head: str = "splice", name: str = "hg38", device: str = "cuda",
           limit: int = typer.Option(0, help="the first N windows only (a smoke run; the label gets a suffix)"),
           dtype: str = typer.Option("bf16", help="bf16 | fp16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap: e.g. 131072 runs a 1 Mb context "
@@ -148,22 +150,25 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
             raise typer.BadParameter(f"{out} exists; choose another label")
         model, state = G.load_checkpoint(where)
         heads = [h[0] for h in model.config.xheads]
-        if dnase_head not in heads or splice_head not in heads:
-            raise typer.BadParameter(f"{label}: heads {heads}, wanted {dnase_head} and {splice_head}")
+        wanted = [h for h in (dnase_head, splice_head) if h]
+        if any(h not in heads for h in wanted):
+            raise typer.BadParameter(f"{label}: heads {heads}, wanted {' and '.join(wanted)}")
         rec = ((state.get("run_record") or {}).get("xheads") or {}).get("stores") or {}
         for h, st in ((dnase_head, meta["dnase_identity"]), (splice_head, meta["splice_identity"])):
+            if not h:
+                continue
             got = rec.get(h, {})
             if got.get("ids") is not None and list(got["ids"]) != list(st["ids"]):
                 raise typer.BadParameter(f"{label}: head {h} was trained on channels {got['ids']}, the targets are {st['ids']}")
         if chunk and not EK.capped_ok(model):
             raise typer.BadParameter(f"{label}: --chunk needs a v2/v2l core without learned chunking")
         model = model.to(dev).eval()
-        model.x_active = {dnase_head, splice_head}
+        model.x_active = set(wanted)
         model.x_span = (flank, flank + WIN)                           # the heads run on the window only, as in training
         consts = ds.consts(dev)
         unit = 2 ** model.config.n_down
         rows = [k for k in range(win.height) if EK.mine(k, sh)]
-        d128 = np.zeros((len(rows), WIN // BIN, len(ds.ids)), dtype=np.float32)
+        d128 = np.full((len(rows), WIN // BIN, len(ds.ids)), 0.0 if dnase_head else np.nan, dtype=np.float32)
         sp = np.zeros((len(rows), WIN, 4), dtype=np.float16)
         t0 = time.time()
         mine = (r for k_, r in enumerate(win.iter_rows(named=True)) if EK.mine(k_, sh))
@@ -177,10 +182,11 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
                 else:
                     model(seq[None], seg, ctx)
             assert model.last_x_at == (flank, flank + WIN), model.last_x_at
-            pd = model.last_x[dnase_head][0].float()[:, :len(ds.ids)]  # [WIN, 13]: the primary channels come first
-                                                                          # (a head with --xhead-species has more)
-            p_log, _ = X.eval_pair(ds, pd, torch.zeros_like(pd), consts)
-            d128[k] = log1p_bins(p_log.cpu().numpy())
+            if dnase_head:
+                pd = model.last_x[dnase_head][0].float()[:, :len(ds.ids)]  # [WIN, 13]: the primary channels come
+                                                                              # first (--xhead-species adds more)
+                p_log, _ = X.eval_pair(ds, pd, torch.zeros_like(pd), consts)
+                d128[k] = log1p_bins(p_log.cpu().numpy())
             sp[k] = model.last_x[splice_head][0][:, :4].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
             if k % 16 == 0:
                 typer.echo(f"{label}: window {k + 1}/{len(rows)}, {time.time() - t0:.0f} s")
@@ -188,7 +194,7 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
         np.save(out / "dnase_128.npy", d128)
         np.save(out / "splice.npy", sp)
         (out / "index.json").write_text(json.dumps(dict(
-            label=label, source=str(where), kind="KronGenome", step=int(state.get("step", -1)), context=context,
+            label=label, source=str(where), kind="KronGenome", dnase_head=dnase_head or None, splice_head=splice_head, step=int(state.get("step", -1)), context=context,
             windows=rows, dtype=dtype, chunk=chunk, shard=list(sh) if sh[1] > 1 else None, xhead_kind=model.config.xhead_kind,
             xhead_layers=model.config.xhead_layers, n_layers=model.config.n_layers,
             commit=((state.get("run_record") or {}).get("source") or {}).get("commit"),
