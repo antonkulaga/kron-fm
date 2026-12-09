@@ -126,6 +126,11 @@ class KronGenomeConfig:
                                 # "fuse": no decoder half (arch v2 only): each base's features are the stem's 1-bp
                                 # features plus its bin's core state plus a learned term for its place in the bin
                                 # (BaseFusion); what reads the decoder's output reads this, unchanged
+    stem_memory: str = ""       # what is added to the stem's output at single bases, through a gain that starts at
+                                # zero (a model with it starts as the model without): "kmer", an exact table of every
+                                # 1- to stem_memory_k-mer around the base (KmerMemory, after Gengram); "conv", a
+                                # convolution stack of about the same size on the same bases (ConvMemory: the control)
+    stem_memory_k: int = 6
     head_dim: int = 0           # > 0: every core head has this width whatever d_model and the head count (the
                                 # memory inside a layer is heads * head_dim wide; the stream between layers stays
                                 # d_model): more heads no longer means narrower heads. 0: d_model / heads
@@ -433,6 +438,82 @@ def grid_of(config: KronGenomeConfig) -> int:
 def one_hot(seq: torch.Tensor) -> torch.Tensor:
     """``[B, L]`` base indices (0..4 for A, C, G, T, N; 5 for a masked base) -> ``[B, 6, L]`` float."""
     return F.one_hot(seq.long(), N_IN).transpose(1, 2).float()
+
+
+def hard_codes(seq: torch.Tensor) -> torch.Tensor:
+    """``[B, L]`` base codes of a stem input: integer codes as they are; of float channel weights ``[B, 6, L]`` the
+    channel that holds (nearly) all of a base's weight, and 4 (unknown) where no channel does."""
+    if not seq.is_floating_point():
+        return seq.long()
+    top, at = seq.max(1)
+    return torch.where(top >= 0.999, at, torch.full_like(at, 4))
+
+
+class KmerMemory(nn.Module):
+    """A table of every k-mer, k = 1..``kmax`` (4 + 16 + ... + 4**kmax rows: 5,460 at 6), read at each base for the
+    k bases around it and added to the stem's features through a per-position gate and a per-channel gain that
+    starts at zero. A k-mer that holds N or a masked base reads a zero row. After Gengram (EMNLP 2026), with an
+    exact table in place of its hashed one: at 6 bases nothing needs hashing."""
+
+    def __init__(self, width: int, kmax: int = 6) -> None:
+        super().__init__()
+        self.kmax = kmax
+        self.tables = nn.ModuleList(nn.Embedding(4 ** k + 1, width, padding_idx=4 ** k) for k in range(1, kmax + 1))
+        for t in self.tables:
+            nn.init.normal_(t.weight, std=0.02)
+            with torch.no_grad():
+                t.weight[t.padding_idx].zero_()
+        self.gate = nn.Conv1d(2 * width, width, 1)
+        self.gain = nn.Parameter(torch.zeros(width))
+
+    def index(self, codes: torch.Tensor, k: int) -> torch.Tensor:
+        """``[B, L]`` row of the k-mer at bases ``i - (k - 1) // 2 .. i + k // 2`` of each base i (the first base the
+        most significant digit); the zero row where one of them is not A, C, G or T or lies outside the window."""
+        left = (k - 1) // 2
+        c = F.pad(codes, (left, k - 1 - left), value=4).unfold(1, k, 1)                 # [B, L, k]
+        pw = 4 ** torch.arange(k - 1, -1, -1, device=codes.device)
+        idx = (c.clamp(max=3) * pw).sum(-1)
+        return torch.where((c > 3).any(-1), torch.full_like(idx, 4 ** k), idx)
+
+    def read(self, codes: torch.Tensor) -> torch.Tensor:
+        m = self.tables[0](self.index(codes, 1))
+        for k in range(2, self.kmax + 1):
+            m = m + self.tables[k - 1](self.index(codes, k))
+        return m.transpose(1, 2)                                                        # [B, width, L]
+
+    def forward(self, h: torch.Tensor, seq: torch.Tensor) -> torch.Tensor:
+        m = self.read(hard_codes(seq)).to(h.dtype)
+        return h + self.gain.to(h.dtype)[None, :, None] * torch.sigmoid(self.gate(torch.cat([h, m], 1))) * m
+
+
+class ConvMemory(nn.Module):
+    """The control of :class:`KmerMemory`: a convolution stack on the same bases with about as many parameters
+    (a k=7 convolution over the base channels, then ``layers`` k=15 convolutions), added through the same kind of
+    gain that starts at zero. ``layers`` is chosen so the sizes match (:func:`stem_memory`)."""
+
+    def __init__(self, width: int, layers: int) -> None:
+        super().__init__()
+        self.first = nn.Conv1d(N_IN, width, 7, padding=3)
+        self.rest = nn.ModuleList(nn.Conv1d(width, width, 15, padding=7) for _ in range(layers))
+        self.gain = nn.Parameter(torch.zeros(width))
+
+    def forward(self, h: torch.Tensor, seq: torch.Tensor) -> torch.Tensor:
+        m = self.first(base_channels(seq).to(h.dtype))
+        for conv in self.rest:
+            m = conv(F.gelu(m))
+        return h + self.gain.to(h.dtype)[None, :, None] * m
+
+
+def stem_memory(kind: str, width: int, kmax: int) -> nn.Module:
+    """The module ``config.stem_memory`` names; the convolution arm gets the number of k=15 layers whose size is
+    nearest the k-mer table's."""
+    if kind == "kmer":
+        return KmerMemory(width, kmax)
+    if kind == "conv":
+        want = sum(p.numel() for p in KmerMemory(width, kmax).parameters())
+        per = width * width * 15 + width
+        return ConvMemory(width, max(1, round((want - (N_IN * width * 7 + 2 * width)) / per)))
+    raise ValueError(f"stem_memory is '', 'kmer' or 'conv', got {kind!r}")
 
 
 def base_channels(seq: torch.Tensor) -> torch.Tensor:
@@ -1093,6 +1174,8 @@ class KronGenome(nn.Module):
         self.x_span: tuple[int, int] | None = None    # window bases the heads run on (not saved; a multiple of
         self.last_x: dict[str, torch.Tensor] = {}     # 2**n_down at both ends); last_x_at: the bases last_x covers
         self.last_x_at: tuple[int, int] = (0, 0)
+        if c.stem_memory:                             # built last: a seed draws every other weight as without it
+            self.stem_mem = stem_memory(c.stem_memory, self.stem.out_channels, c.stem_memory_k)
 
     def run_xheads(self, x: torch.Tensor, heads: nn.ModuleDict | None = None, at: int = 0,
                    rows: slice | None = None) -> tuple[dict[str, torch.Tensor], tuple[int, int]]:
@@ -1164,6 +1247,12 @@ class KronGenome(nn.Module):
         return stem
 
     def _stem_in(self, seq: torch.Tensor, extra: torch.Tensor | None) -> torch.Tensor:
+        """:meth:`_stem_conv_in`, plus the stem memory where the model has one."""
+        x = self._stem_conv_in(seq, extra)
+        mem = getattr(self, "stem_mem", None)
+        return x if mem is None else mem(x, seq)
+
+    def _stem_conv_in(self, seq: torch.Tensor, extra: torch.Tensor | None) -> torch.Tensor:
         """The stem applied to bases (integer codes or float channel weights) and the optional reserved channels
         ``extra`` ``[B, n_in_extra, L]``. Without ``extra`` only the base columns of the weight are used, which is
         the same convolution as a model built without reserved channels (bit for bit), not a sum with zeros."""

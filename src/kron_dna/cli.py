@@ -1059,6 +1059,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                   "that get a bidirectional KronLSTM block in encoder and decoder "
                                                   "(model config inter_levels; the KI arm). Empty: none"),
                  inter_width: int = typer.Option(128, help="with --inter-levels: the width of those blocks"),
+                 stem_memory: str = typer.Option("", help="added to the stem's output at single bases through a gain "
+                                                 "that starts at zero: 'kmer' (an exact table of every 1- to "
+                                                 "--stem-memory-k-mer around the base) or 'conv' (a convolution "
+                                                 "stack of about the same size: the control). With --init the rest "
+                                                 "loads and this part starts fresh; its state prefix is stem_mem"),
+                 stem_memory_k: int = typer.Option(6, help="with --stem-memory: the longest k-mer of the table"),
                  inter_parallel: bool = typer.Option(False, help="with --inter-levels: run the blocks on a side branch "
                                                      "from the encoder level to the decoder level (model config "
                                                      "inter_parallel; the branch's added term starts at zero)"),
@@ -2772,6 +2778,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 n_ntv3=len(ntv3["ids"]) if ntv3 else 0,
                                 chunk_length_feature=chunk_length_feature,
                                 bin_convs=bin_convs, inter_width=inter_width, codon_dims=codon_dims, inter_parallel=inter_parallel,
+                                stem_memory=stem_memory, stem_memory_k=stem_memory_k,
                                 contact_tracks=len(cstores.names) if cstores is not None else 0,
                                 contact_profile=contact_profile_weight > 0,
                                 **({"contact_reach": cstores.diagonals} if cstores is not None else {}),
