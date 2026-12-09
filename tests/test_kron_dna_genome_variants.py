@@ -122,3 +122,46 @@ def test_rc_scoring_equals_scoring_the_reversed_genome():
     d1 = GV.track_deltas(model, bases, g, ref, alt, off, length, n, torch.device("cuda"), rc=True)   # one window: same bases
     d2 = GV.track_deltas(model, flipped, gf, reff, altf, off, length, n, torch.device("cuda"))
     assert np.allclose(d1, d2, atol=1e-4)
+
+
+def test_codons_at_finds_the_codon_of_a_base():
+    pos = np.array([[10, 11, 12], [13, 14, 40], [52, 51, 50], [12, 13, 14]])     # split by an intron; minus strand; a
+    got = GV.codons_at(pos, np.array([9, 10, 12, 40, 51, 14, 99]))                # second reading frame on 12-14
+    assert got.tolist() == [-1, 0, 0, 1, 2, 1, -1]
+
+
+def test_codon_deltas_read_the_codon_head_on_both_alleles(monkeypatch):
+    import kron_core.blocks
+    from kron_core.testing import CausalMixer
+
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", CausalMixer)
+    torch.manual_seed(0)
+    c = G.KronGenomeConfig(d_model=32, n_heads=2, n_layers=1, ff_units=64, stem_channels=8, n_down=3, dropout=0.0,
+                           codon_dims=6)
+    model = G.KronGenome(c).eval()
+    dev = torch.device("cpu")
+    bases = np.random.default_rng(0).integers(0, 4, 500).astype(np.uint8)
+    pos = np.array([[100, 101, 102], [205, 204, 203], [300, 301, 480]])          # the last: split by a long intron
+    g = np.array([101, 203, 300, 50])                                            # 50: in no codon
+    ref = bases[g].astype(np.int64)
+    alt = (ref + 1) % 4
+    off, length = np.zeros(4, np.int64), np.full(4, 500)
+    cos0, norm0, row0 = GV.codon_deltas(model, bases, pos, g, ref, ref, off, length, 128, dev, batch_size=2)
+    assert row0.tolist() == [0, 1, -1, -1] and np.abs(cos0).max() < 1e-6 and np.abs(norm0).max() < 1e-5
+    cos, norm, row = GV.codon_deltas(model, bases, pos, g, ref, alt, off, length, 128, dev, batch_size=2)
+    assert row.tolist() == [0, 1, -1, -1] and (norm[:2] > 0).all() and (cos[2:] == 0).all() and (norm[2:] == 0).all()
+    one, _, _ = GV.codon_deltas(model, bases, pos, g[:1], ref[:1], alt[:1], off[:1], length[:1], 128, dev, batch_size=1)
+    assert abs(float(one[0]) - float(cos[0])) < 1e-5                             # not a matter of the batch
+    # by hand for the minus-strand codon: the head at its bases in reading order, on the two windows
+    start = 203 - 64
+    w = bases[start:start + 128].astype(np.int64)
+    m = w.copy()
+    m[203 - start] = alt[1]
+    seg = torch.zeros(2, 128 // 8, dtype=torch.long)
+    model.codon_at = (torch.arange(2), torch.tensor([[205 - start, 204 - start, 203 - start]] * 2))
+    with torch.no_grad():
+        model(torch.from_numpy(np.stack([w, m])), seg)
+    f = model.last_codon
+    assert abs(float((f[1] - f[0]).norm()) - float(norm[1])) < 1e-5
+    whole, _, row_w = GV.codon_deltas(model, bases, pos, g, ref, alt, off, length, 496, dev)   # the split codon fits now
+    assert row_w.tolist() == [0, 1, 2, -1] and whole[2] != 0

@@ -164,6 +164,55 @@ def track_deltas(model: G.KronGenome, bases: np.ndarray, g: np.ndarray, ref: np.
     return out
 
 
+def codons_at(codon_pos: np.ndarray, g: np.ndarray) -> np.ndarray:
+    """For each layout offset of ``g`` the row of ``codon_pos`` (``[n, 3]`` layout offsets of each codon's bases, in
+    reading order) that holds it, -1 where none does; of several codons on one base (overlapping reading frames),
+    the lowest row."""
+    flat = codon_pos.reshape(-1)
+    order = np.argsort(flat, kind="stable")
+    k = np.searchsorted(flat[order], g)
+    hit = (k < len(flat)) & (flat[order[np.minimum(k, len(flat) - 1)]] == g)
+    return np.where(hit, order[np.minimum(k, len(flat) - 1)] // 3, -1)
+
+
+def codon_deltas(model: G.KronGenome, bases: np.ndarray, codon_pos: np.ndarray, g: np.ndarray, ref: np.ndarray,
+                 alt: np.ndarray, c_off: np.ndarray, c_len: np.ndarray, window: int, device: torch.device,
+                 batch_size: int = 8) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The codon head read at each variant's codon on the reference and on the alternative window (two unmasked
+    passes over ``window`` bases centred on the variant, as :func:`track_deltas`): (cosine distance ``1 - cos`` of the
+    two predicted protein-feature vectors, the norm of their difference, the codon's row). A variant in no codon of
+    ``codon_pos``, or whose codon does not lie whole in its window (split by a long intron), gets 0, 0 and -1."""
+    unit = 2 ** model.config.n_down
+    row = codons_at(codon_pos, g)
+    local = g - c_off
+    start = np.clip(local - window // 2, 0, np.maximum(c_len - window, 0))
+    take = np.minimum(c_len, window)
+    rel = codon_pos[np.maximum(row, 0)] - (c_off + start)[:, None]                       # [n, 3] window positions
+    row = np.where((row >= 0) & (rel >= 0).all(1) & (rel < take[:, None]).all(1), row, -1)
+    cos, norm = np.zeros(len(g), dtype=np.float32), np.zeros(len(g), dtype=np.float32)
+    todo = np.flatnonzero(row >= 0)
+    autocast = torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda")
+    for b0 in range(0, len(todo), batch_size):
+        idx = todo[b0:b0 + batch_size]
+        seqs, segs = [], []
+        for i in idx:
+            codes = np.full(window, 4, dtype=np.int64)
+            codes[:take[i]] = bases[c_off[i] + start[i]:c_off[i] + start[i] + take[i]]
+            seg = np.zeros(window // unit, dtype=np.int64)
+            seg[(take[i] + unit - 1) // unit:] = 1
+            mutant = codes.copy()
+            mutant[local[i] - start[i]] = alt[i]
+            seqs += [codes, mutant]
+            segs += [seg, seg]
+        model.codon_at = (torch.arange(2 * len(idx)), torch.from_numpy(np.repeat(rel[idx], 2, axis=0)))
+        with torch.no_grad(), autocast:
+            model(torch.from_numpy(np.stack(seqs)).to(device), torch.from_numpy(np.stack(segs)).to(device))
+        f = model.last_codon.float().reshape(len(idx), 2, -1)
+        cos[idx] = (1 - torch.nn.functional.cosine_similarity(f[:, 0], f[:, 1], dim=1)).cpu().numpy()
+        norm[idx] = (f[:, 1] - f[:, 0]).norm(dim=1).cpu().numpy()
+    return cos, norm, row
+
+
 def place(variants: pl.DataFrame, index: pl.DataFrame, bases: np.ndarray, labels: np.ndarray,
           held_chroms: set[str], near: int = 10) -> tuple[pl.DataFrame, dict[str, int]]:
     """``read_clinvar`` rows on the contig layout: adds ``g``, ``c_off``, ``c_len``, base codes ``ref_code`` and

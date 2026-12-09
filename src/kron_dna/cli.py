@@ -4841,6 +4841,12 @@ def genome_clinvar(runs: list[Path] = typer.Option([], "--run", help="genome-tra
                    batch_size: int = 2, device: str = "cuda", seed: int = 0, n_boot: int = 1000,
                    rc_average: bool = typer.Option(False, help="also score the reverse-complement strand and add "
                                                    "strand-averaged scores (<run>@rc-avg...) and the strand agreement"),
+                   codon_store: Path | None = typer.Option(None, help="with a codon head: also read it at each "
+                                                           "variant's codon, reference against alternative "
+                                                           "(<run>:codon-delta, the cosine distance of the two "
+                                                           "predicted protein-feature vectors; 0 outside the "
+                                                           "store's codons), in --codon-window bases"),
+                   codon_window: int = typer.Option(1 << 14, help="bases per pass of the codon read"),
                    out: Path | None = typer.Option(None, help="JSON summary (default: data/output/eval/clinvar/"
                                                    "genome.json; the scores go beside it as .parquet)")) -> None:
     """Zero-shot ClinVar for KronGenome by region (coding, splice site, near one, UTR exon, regulatory element,
@@ -4871,6 +4877,7 @@ def genome_clinvar(runs: list[Path] = typer.Option([], "--run", help="genome-tra
     g, c_off, c_len = (table[c].to_numpy() for c in ("g", "c_off", "c_len"))
     t_start, t_len = GV.tile_of(g, c_off, c_len, window)
     scores = {"distance to splice site": GV.splice_distance(labels, g)}   # lower = closer = more damaging
+    extra: dict = {}                            # further per-variant columns of the scores table
     keys = run_keys(runs)                       # checked before any scoring (audit 2026-11-18, EV-03)
     for run, key in zip(runs, keys):
         ckpt = run / "checkpoint.pt" if run.is_dir() else run
@@ -4902,6 +4909,19 @@ def genome_clinvar(runs: list[Path] = typer.Option([], "--run", help="genome-tra
                 typer.echo(f"{key}: splice delta, strand agreement (Pearson) "
                            f"{np.corrcoef(d[:, splice].max(1), d2[:, splice].max(1))[0, 1]:.3f}")
             typer.echo(f"{key}: track deltas in {delta_window:,}-base windows, {time.time() - t0:.0f} s")
+        if codon_store is not None:
+            if model.codon_head is None:
+                raise typer.BadParameter(f"{key}: --codon-store needs a model with a codon head")
+            t0 = time.time()
+            cj_ = json.loads((codon_store / "codons.json").read_text())
+            cpos_ = np.fromfile(codon_store / "pos.i64", dtype=np.int64).reshape(int(cj_["codons"]), 3)
+            cos_, norm_, crow_ = GV.codon_deltas(model, bases, cpos_, g, table["ref_code"].to_numpy(),
+                                                 table["alt_code"].to_numpy(), c_off, c_len, codon_window, dev, delta_batch)
+            scores[f"{key}:codon-delta"] = -cos_                       # lower = more damaging, as the marginal
+            scores[f"{key}:codon-delta-norm"] = -norm_
+            extra["codon_row"] = crow_
+            typer.echo(f"{key}: codon head read at {int((crow_ >= 0).sum()):,} of {len(g):,} variants, "
+                       f"{time.time() - t0:.0f} s")
         del model
     rows = GV.summarize(table, scores, n_boot)
     out = out or output_dir("eval", "clinvar") / "genome.json"
@@ -4910,7 +4930,7 @@ def genome_clinvar(runs: list[Path] = typer.Option([], "--run", help="genome-tra
                                "runs": [str(r) for r in runs], "rows": rows},
                               indent=2) + "\n")
     table.select("id", "chrom", "pos", "ref", "alt", "region", "held_out", "label").with_columns(
-        **{k: pl.Series(v) for k, v in scores.items()}).write_parquet(out.with_suffix(".parquet"))
+        **{k: pl.Series(v) for k, v in {**scores, **extra}.items()}).write_parquet(out.with_suffix(".parquet"))
     for r in rows:
         typer.echo(f"{r['region']:>21} | {r['chromosomes']:>20} | P {r['pathogenic']:>5} B {r['benign']:>5} | "
                    + "  ".join(f"{k} {r[k]:.3f}" if r[k] is not None else f"{k} -" for k in scores))
