@@ -1281,6 +1281,19 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                               "position (variant_bench's --flank)"),
                  cf_temp: float = typer.Option(0.1, help="with --cf-pairs: the change (log1p units) per unit of the "
                                                 "logistic sign loss"),
+                 allele_sites: Path = typer.Option(None, help="an allele-site store (prep_allele_sites.py) of the "
+                                                   "primary genome: each step masks carried variant sites in "
+                                                   "reference windows and asks the base head for the alternative "
+                                                   "allele (kron_dna.alleles), balanced over the store's frequency "
+                                                   "classes. Sites on the held-out chromosomes are not drawn"),
+                 allele_weight: float = typer.Option(1.0, help="with --allele-sites: weight of the allele loss"),
+                 allele_batch: int = typer.Option(1, help="with --allele-sites: windows per step"),
+                 allele_every: int = typer.Option(1, help="with --allele-sites: the allele loss on every Nth step"),
+                 allele_window: int = typer.Option(131072, help="with --allele-sites: bases per window"),
+                 allele_per_window: int = typer.Option(512, help="with --allele-sites: masked sites per window at most"),
+                 allele_only: bool = typer.Option(False, help="with --allele-sites: the main draw's loss is computed "
+                                                  "and logged but takes no backward, so the allele loss alone "
+                                                  "trains (a refit of the base head with --train-only head)"),
                  jepa_edits: float = typer.Option(0.0, help="with --jepa-block-share, self-made counterfactuals "
                                                   "(JEPA step 2b), at this weight: on a window of its own an edit "
                                                   "(a shuffled, reverse-complemented or blanked segment) is made "
@@ -3179,6 +3192,31 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         say(f"--cf-pairs: {cf.counts['pairs']:,} train pairs ({cf.counts['by_table']}), weight {cf_weight:g}, "
             f"{cf_batch} per {'step' if cf_every == 1 else f'{cf_every} steps'}, window {cf_window:,}")
 
+    al = None                           # --allele-sites: carried alleles as masked-base targets
+    if allele_sites is not None:
+        from kron_dna import alleles as AL
+        if allele_window % unit or allele_window <= 0 or allele_batch < 1 or allele_every < 1 or allele_per_window < 1:
+            raise typer.BadParameter(f"--allele-window is a positive multiple of {unit}; batch, every and "
+                                     "per-window are at least 1")
+        try:
+            al = AL.AlleleSites(allele_sites, index.select("chrom", "start", "end", "offset"),
+                                set(val_chroms.split(",")), allele_window, unit,
+                                G.layout_fingerprint(index["chrom"], index["start"], index["end"], index["offset"]))
+        except ValueError as err:
+            raise typer.BadParameter(f"--allele-sites: {err}") from None
+        if not al.counts["sites"]:
+            raise typer.BadParameter("--allele-sites: no site outside the held-out chromosomes")
+        al_rng = np.random.default_rng([seed, rank, 2063, step])
+        record["allele_sites"] = dict(path=str(allele_sites), weight=allele_weight, batch=allele_batch,
+                                      every=allele_every, window=allele_window, per_window=allele_per_window,
+                                      only=allele_only, **al.counts)
+        say(f"--allele-sites: {al.counts['sites']:,} sites by frequency class {al.counts['by_stratum']}, weight "
+            f"{allele_weight:g}, {allele_batch} windows of {allele_window:,} per "
+            f"{'step' if allele_every == 1 else f'{allele_every} steps'}, at most {allele_per_window} sites each"
+            + (", the main draw takes no backward" if allele_only else ""))
+    elif allele_only:
+        raise typer.BadParameter("--allele-only needs --allele-sites")
+
     def x_consts_on(name_):
         """Head ``name_``'s constants (scales, non-zero means, RNA flags) per card, moved once."""
         def on(d_):
@@ -4234,7 +4272,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if mito_slice:
                 loss = loss * w_main
                 track = None if track is None else track * w_main
-            back((loss + track_weight * track if track is not None else loss) / grad_accum)
+            if not allele_only:
+                back((loss + track_weight * track if track is not None else loss) / grad_accum)
             if bench_grads is not None and step == 0:
                 bench_losses.append(float(loss.detach()))
         if jepa_edits > 0 and step % jepa_edit_every == 0:   # --jepa-edits: its own window and backward
@@ -4260,6 +4299,19 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                             fh_.write("step,pairs,signed,agree,loss\n")
                         fh_.write(f"{step + 1},{cf_st['pairs']},{cf_st['signed']},{cf_st['agree']:.4f},"
                                   f"{cf_st['loss']:.5f}\n")
+        if al is not None and step % allele_every == 0:   # --allele-sites: its own windows and backward
+            al_loss, al_st = AL.allele_loss(model, al, [al.sample(al_rng, allele_per_window) for _ in range(allele_batch)],
+                                            lambda a_, b_: XH.read_rows(bases, a_, b_), dev, autocast)
+            if al_loss is not None:
+                back(allele_weight * al_loss)
+                if main:
+                    with open(out / "alleles.csv", "a") as fh_:
+                        if fh_.tell() == 0:
+                            fh_.write("step,sites,loss,p_alt,p_ref,alt_over_ref,alt_over_ref_by_class\n")
+                        fh_.write(f"{step + 1},{al_st['sites']},{float(al_loss.detach()):.5f},{al_st['p_alt']:.5f},"
+                                  f"{al_st['p_ref']:.5f},{al_st['alt_over_ref']:.4f},"
+                                  + "|".join(f"{k_}:{v_:.3f}" for k_, v_ in sorted(al_st["alt_over_ref_by_stratum"].items()))
+                                  + "\n")
         x_read["heads"] = None          # every other draw (the --mito-slice part, evaluation) reads every store
         if mito_slice:          # after the main draw's backward: its activations are freed; one optimizer step
             if dev.type == "cuda":                          # time the slice alone (the main backward has finished)
