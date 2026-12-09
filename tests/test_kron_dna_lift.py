@@ -139,3 +139,30 @@ def test_paf_to_chain_keeps_a_deletion_and_drops_short_alignments():
                                  "q\t100\t0\t5\t+\tt\t200\t0\t5\t5\t5\t60\ttp:A:P\tcg:Z:5M"], min_block=10)
     assert counts == dict(kept=1, low_mapq=0, short=1, secondary=0, no_cigar=0)
     assert text == "chain 60 t 200 + 20 90 q 100 + 10 70 1\n30 10 0\n30\n\n"
+
+
+def test_one_piece_and_lift_rows(tmp_path):
+    """A span inside one piece gives its old start; one over a border, in a gap, inverted or on another chromosome
+    is told apart (scripts/kron_dna/lift_variants.py drops those and counts them)."""
+    import importlib.util
+    from pathlib import Path
+
+    p = tmp_path / "old_to_new.over.chain"
+    p.write_text(CHAIN)
+    m = ChainMap(p)
+    assert m.one_piece("chrN", 160, 170) == ("chrA", 110, False)
+    assert m.one_piece("chrN", 260, 270) == ("chrA", 280, True)          # new 260..269 is old 289..280
+    assert m.one_piece("chrN", 95, 105) is None and m.one_piece("chrN", 125, 130) is None
+    spec = importlib.util.spec_from_file_location(
+        "lift_variants", Path(__file__).parents[1] / "scripts" / "kron_dna" / "lift_variants.py")
+    lv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lv)
+    shift, why = lv.lift_rows(m, ["chrA", "chrN", "chrN", "chrN", "chrN", "chrN"],
+                              [0, 10, 160, 260, 95, 105], [5, 20, 170, 270, 105, 110])
+    assert why == ["not in one piece", "another chromosome", "another chromosome", "inverted", "not in one piece",
+                   "another chromosome"]
+    assert shift.tolist() == [0] * 6
+    q = tmp_path / "same.chain"
+    q.write_text("chain 1 chrN 400 + 0 100 chrN 400 + 30 130 1\n100\n\n")   # new 30..130 <- old 0..100
+    shift, why = lv.lift_rows(ChainMap(q), ["chrN", "chrN"], [40, 20], [50, 35])
+    assert why == [None, "not in one piece"] and shift.tolist() == [-30, 0]

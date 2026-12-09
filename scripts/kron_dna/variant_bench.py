@@ -111,6 +111,8 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
                                                     "ref and alt empty); alt.npy is then ref.npy"),
           device: str = "cuda", dtype: str = typer.Option("bf16", help="bf16 | fp16 | fp32"),
           chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap; 0: the whole window at once)"),
+          context_id: int = typer.Option(0, help="the species id the model is given (a genome other than the first "
+                                         "of the run: its id in the run record's species list)"),
           shard: str = typer.Option("", help="i/n: sites k % n == i only, written under OUT/shards/; then merge")) -> None:
     sh = EK.parse_shard(shard)
     src = interim_dir("genome", name)
@@ -154,7 +156,8 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
         def signal(seqs: torch.Tensor, span: tuple[int, int]) -> np.ndarray:
             """[B, L] codes -> [B, bins of span, channels] predicted signal."""
             model.x_span = span
-            ctx = torch.zeros(len(seqs), dtype=torch.long, device=dev) if model.config.n_contexts > 0 else None
+            ctx = (torch.full((len(seqs),), context_id, dtype=torch.long, device=dev)
+                   if model.config.n_contexts > 0 else None)
             with torch.no_grad(), EK.autocast(dev, dtype):
                 if chunk:
                     raw = torch.cat([EK.forward_capped(model, s, None if ctx is None else ctx[:1], span, chunk)[head]
@@ -213,7 +216,7 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
         info = dict(label=label, source=str(ck), step=int(state.get("step", -1)), head=head, store=str(store.path),
                     ids=list(store.ids), kind=store.kind, context=context, edge=edge, flank=flank, flank_col=flank_col,
                     where=where, read_col=read_col,
-                    max_variants=max_variants, seed=seed, ref_only=ref_only, variants=str(variants), dtype=dtype, chunk=chunk,
+                    max_variants=max_variants, seed=seed, genome=name, context_id=context_id, ref_only=ref_only, variants=str(variants), dtype=dtype, chunk=chunk,
                     sites_in_table=n_all, sites_in_window=sites.height, sites_scored=kept.height,
                     ref_mismatch=int((~done).sum()), seconds=round(time.time() - t0, 1),
                     commit=((state.get("run_record") or {}).get("source") or {}).get("commit"))

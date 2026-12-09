@@ -87,6 +87,14 @@ class ChainMap:
                 ta = int(t0[i]) + (x - int(q0[i]))
             yield x, y, self.names[int(tn[i])], ta, ta + (y - x), bool(rev[i])
 
+    def one_piece(self, chrom: str, a: int, b: int) -> tuple[str, int, bool] | None:
+        """``[a, b)`` of a new chromosome when one piece holds all of it: (old chromosome, the old start of the
+        span, reversed); None when it has no counterpart or is split over pieces."""
+        hits = list(self.within(chrom, a, b))
+        if len(hits) != 1 or hits[0][0] != a or hits[0][1] != b:
+            return None
+        return hits[0][2], hits[0][3], hits[0][5]
+
     def to_new(self, old_chrom: str, pos: np.ndarray) -> tuple[list[str], np.ndarray, np.ndarray]:
         """Single old bases (0-based positions on ``old_chrom``) carried to the new assembly: the new chromosome names,
         per position the index into them (-1: no counterpart) and the new position. An old base that two pieces
