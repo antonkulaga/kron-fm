@@ -942,6 +942,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  batch_size: int = 1, steps: int = 20_000, lr: float = 3e-4, warmup: int = 500,
                  mask_prob: float = 0.15, val_chroms: str = "chr8,chr9", eval_every: int = 500,
                  d_model: int = 384, n_layers: int = 8, stem_channels: int = 96, max_hours: float = 0.0,
+                 progress_every: int = typer.Option(0, help="> 0: a line every this many steps between evaluations "
+                                                    "(the step, its training loss, seconds a step), so a run that "
+                                                    "evaluates rarely still shows that it moves"),
                  weight_ema: float = typer.Option(0.0, help="> 0: keep an exponential moving average of the weights with "
                                                 "this decay per step (0.999 averages about the last 1,000 steps) and write "
                                                 "it beside each checkpoint as checkpoint-ema.pt, a model file the scorers "
@@ -4293,6 +4296,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                          else p_.detach().float().clone())
         say(f"--weight-ema {weight_ema:g}: averaging {len(ema_w)} parameters "
             f"({'continued from ' + str(ema_path_) if ema_saved_ else 'started from the current weights'})")
+    t_prog = time.time()                # --progress-every: when the last progress line (or the start) was
     while step < end_step:
         if share_plan is not None:      # this step's shares: sample() and the mito draws read these three
             sh_ = MG.scheduled_shares([g_.share for g_ in genomes], n_flag_genomes, MG.share_at(share_plan, step))
@@ -4453,6 +4457,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             say(f"bench: {what}: {time.time() - t0:.1f} s for one step, "
                        f"peak {torch.cuda.max_memory_allocated(dev) / 2**30:.1f} GiB, loss {loss.item():.3f}")
             return
+        if progress_every > 0 and main and step % progress_every == 0:
+            if step % eval_every and step not in (steps, end_step):       # an evaluation writes its own line
+                say(f"step {step}: training, loss {loss.item():.4f}, "
+                    f"{(time.time() - t_prog) / progress_every:.1f} s a step over the last {progress_every}")
+            t_prog = time.time()
         out_of_time = max_hours > 0 and time.time() - started > max_hours * 3600
         if world > 1:                                   # every card stops at the same step
             flag = torch.tensor([float(out_of_time)], device=dev)

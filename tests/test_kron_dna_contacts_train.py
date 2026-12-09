@@ -172,3 +172,15 @@ def test_weight_ema_writes_an_averaged_model_and_continues_on_resume(genomes, tm
     res, _ = run(cli, monkeypatch, genomes["root"], out, SMALL + ["--steps", "6", "--eval-every", "2", "--weight-ema", "0.5"])
     assert res.exit_code == 0, res.output + repr(res.exception)
     assert "continued from" in MGT.flat(res.output)
+
+
+def test_progress_every_writes_a_line_between_evaluations(genomes, tmp_path, monkeypatch):
+    MGT.cpu_only(monkeypatch)
+    out = tmp_path / "run"
+    res, _ = run(cli, monkeypatch, genomes["root"], out, SMALL + ["--steps", "6", "--eval-every", "4", "--progress-every", "2"])
+    assert res.exit_code == 0, res.output
+    text = MGT.flat(res.output)
+    assert "step 2: training, loss" in text and "s a step over the last 2" in text
+    assert "step 4: training" not in text and "step 6: training" not in text       # evaluations write their own
+    res, _ = run(cli, monkeypatch, genomes["root"], tmp_path / "quiet", SMALL + ["--steps", "2", "--eval-every", "2"])
+    assert "training, loss" not in MGT.flat(res.output)
