@@ -2043,3 +2043,26 @@ Built today on requests from Anton's threads (trainer runs them):
 - **Open with me:** haplotype version 2 (indels, about 3 h of work); ONNX export untested for `xheads_core`; the
   author-address ask (human decisions) unanswered; older items as in the earlier states.
 - **GitHub token of the account was invalid from about 17:30 CET**; a push waits for Anton's login.
+
+## State on 9 Dec 2026, 23:35 CET
+
+- **Anton's asks of the evening:** an AlphaMissense-like head; SpliceAI's sites; "we are academia so we can polyform
+  inspect and then distill" (inspection only so far, nothing of theirs copied into our data; running SpliceAI itself
+  needs a row in docs/TRUST.md, which a seat never writes).
+- **SpliceAI-style benchmark:** `scripts/kron_dna/principal_splice_bench.py`, data `interim/eval/principal-splice-v1`
+  (bench-all 2,265 windows / 1,808 genes, bench-s300). Trainer's first read on the 250-gene bench: top-k .77 donor /
+  .73 acceptor against SpliceAI's published ~.95. Not done: paralog removal.
+- **Missense, three steps** (posted in brainstorming). Step 0: `genome-clinvar --codon-store` (codon head, ref
+  against alt). Step 1, handed to the trainer at b1c0084 (DM 648684722): universe
+  `interim/variants/coding-universe-hg38-v1` (85.9 M substitutions, 62.5 M missense, annotated from the Ensembl
+  tables of just-dna-lite, read-only), `prep_coding_universe.py sample` (weak labels: gnomAD >= 1e-4 against listed
+  nowhere, matched over 96 mutation classes; job kron-weak-sample 6792669 was waiting on the CPU cap: tell the
+  trainer when `weak/sample.vcf` exists), `protein_llr.py` (unmasked ESM read, trainer runs it on a card),
+  `missense_fit.py` (groups a/b/c, logistic + boosted trees, gain c - a with paired interval). Bar: ESM-2 .908 on
+  absent + unseen (543 / 158), AlphaMissense .958. Step 2 (a head in the model) only if c beats a.
+- **32-bp RNA for the head rna462b** (trainer 648681312, kept at 128 bp for this stage): building
+  `mm39/rna-from-mm10-v3-bin32` (6792880, `mm39/lift_store.sh`) and nine `mm10_*/strain-hep-rna-v1-bin32`
+  (6792879, `bin32/strain_rna32.sh`). Owed: check each against its 128-bp store (`bin32/check_one.sh`), then tell
+  the trainer. The T2T mouse RNA store is 128 bp too: ask whether the head reads it.
+- **A fit's test on the login node** must cap its threads (the boosted-trees test ran ten minutes at 64 threads).
+- **Push still fails** (GitHub token); seven commits local, the trainer fetches from this clone.
