@@ -2066,3 +2066,8 @@ Built today on requests from Anton's threads (trainer runs them):
   the trainer. The T2T mouse RNA store is 128 bp too: ask whether the head reads it.
 - **A fit's test on the login node** must cap its threads (the boosted-trees test ran ten minutes at 64 threads).
 - **Push still fails** (GitHub token); seven commits local, the trainer fetches from this clone.
+- 10 Dec, 00:03 CET: weak sample built (39,992 variants, checked) and told; nine strain RNA stores at 32 bp built,
+  checked (r = 1.0000) and told (648689590); mm39 RNA at 32 bp running (6792880, waiter bby7i4z4r checks it).
+  **DMS test** (0a4c3db, `prep_dms_test.py`): ProteinGym v1.3 in `input/variants/proteingym`, placed set
+  `coding-universe-hg38-v1/dms` (69 assays, 26,266 variants), told the trainer (648690655). Short kill-safe CPU jobs
+  start at once by the route in the memory note on the uncapped account (a measured time limit under 3 h).
