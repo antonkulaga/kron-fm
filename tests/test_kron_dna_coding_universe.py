@@ -51,3 +51,38 @@ def test_the_minus_strand_gives_plus_strand_alleles():
         assert r["g"] == 208 - (3 * k + p) and r["ref"] == COMP[codon[p]]            # the genome's own base
         changed = codon[:p] + COMP[r["alt"]] + codon[p + 1:]
         assert r["wt"] == CODON[codon] and r["mt"] == CODON[changed]
+
+
+def test_a_mutation_class_and_its_reverse_complement_are_one():
+    bases = np.array([CODE.get(b, 4) for b in "ACGTTCGAAN"], dtype=np.uint8)
+    g = np.array([1, 5, 2, 8])                                       # A[C>T]G; T[C>A]G; C[G>A]T = A[C>T]G; next to N
+    key = CU.context(bases, g, np.array([1, 1, 2, 0]), np.array([3, 0, 0, 1]))
+    assert key[0] == key[2] and key[0] != key[1] and key[3] == -1 and 0 <= key[:3].min() and key[:3].max() < 96
+    every = {int(CU.context(np.array([a, r, b], dtype=np.uint8), np.array([1]), np.array([r]), np.array([x]))[0])
+             for a in range(4) for b in range(4) for r in range(4) for x in range(4) if x != r}
+    assert every == set(range(96))
+
+
+def test_the_sample_is_matched_by_class_and_reads_as_clinvar(tmp_path):
+    rng = np.random.default_rng(1)
+    key = rng.integers(0, 5, 4000)
+    key[:7] = -1
+    benign = rng.random(4000) < np.where(key == 0, .6, .1)           # class 0 is mostly benign: it runs short of others
+    rows = CU.matched(benign, key, 0, seed=3)
+    assert (key[rows] >= 0).all() and len(set(rows)) == len(rows)
+    for k in range(5):
+        b, o = int((benign[rows] & (key[rows] == k)).sum()), int((~benign[rows] & (key[rows] == k)).sum())
+        assert b == o == min(int((benign & (key == k)).sum()), int((~benign & (key == k)).sum())) > 0
+    capped = CU.matched(benign, key, 100, seed=3)
+    assert int(benign[capped].sum()) == 100 == int((~benign[capped]).sum())
+    assert not np.array_equal(capped, CU.matched(benign, key, 100, seed=4))
+
+    import polars as pl
+    from kron_dna.variants import read_clinvar
+    s = pl.DataFrame(dict(chrom=["chr1", "chr1", "chr2"], pos=[100, 100, 7], ref=["A", "A", "G"], alt=["C", "T", "A"],
+                          id=["w0", "w1", "w2"], transcript=["T1", "T1", "T2"], label=[1, 0, 1]))
+    CU.write_vcf(s, {"T1": "GENE1"}, tmp_path / "sample.vcf")
+    back = read_clinvar(tmp_path / "sample.vcf").sort("id")
+    assert back["label"].to_list() == [1, 0, 1] and back["pos"].to_list() == [100, 100, 7]
+    assert back["alt"].to_list() == ["C", "T", "A"] and back["genes"].to_list() == [["GENE1"], ["GENE1"], ["T2"]]
+    assert [c.removeprefix("chr") for c in back["chrom"].to_list()] == ["1", "1", "2"]
