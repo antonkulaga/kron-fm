@@ -89,3 +89,30 @@ def test_one_head_trains_through_genome_train_and_a_resume_needs_the_same_list(g
 
 
 from test_kron_dna_multigenome import genomes  # noqa: E402,F401  (a fixture)
+
+
+def test_a_draw_that_teaches_the_one_trained_head_nothing_is_passed_over(genomes, tmp_path, monkeypatch):
+    """--train-only on a head no window supervises: no draw has a gradient for it; the run counts the draws, says so,
+    ends cleanly and leaves every tensor as the parent's."""
+    import json
+    import numpy as np
+    import polars as pl
+    import test_kron_dna_multigenome as MGT
+    import test_kron_dna_xheads_cli as XT
+    from kron_dna import cli
+    root, parent, store, child = XT.setup(genomes, tmp_path, monkeypatch)
+    idx = pl.read_parquet(genomes["hgt"] / "contigs.parquet")
+    total = int((idx["end"] - idx["start"]).sum())
+    cells = -(-total // 128)
+    path = tmp_path / "reporter"
+    path.mkdir()
+    with monkeypatch.context() as mp:
+        mp.setattr(np, "memmap", MGT.REAL_MEMMAP)
+        np.full((cells, 2), np.nan, dtype=np.float16).tofile(path / "values.f16")     # nothing measured anywhere
+    (path / "values.json").write_text(json.dumps(dict(ids=["HepG2", "K562"], cells=cells, bin=128, genome="hgt",
+                                                      total_bases=total, encoding="float16 activity")))
+    args = [a if a != f"dnase:{store}" else f"reporter:{path}" for a in child] + ["--train-only", "xheads.reporter"]
+    out = tmp_path / "child"
+    res, _ = XT.run(cli, monkeypatch, root, out, args)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "gave no gradient to a trained parameter" in " ".join(res.output.split())

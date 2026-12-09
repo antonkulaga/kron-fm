@@ -3138,6 +3138,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter(f"--train-only: {err}") from None
         say(f"--train-only {record['train_only']}: {trained_:,} parameters train, {frozen_:,} are frozen and in "
             "inference mode")
+    no_grad_steps = [0]
+
+    def back(t_) -> None:
+        """backward(); under --train-only or --freeze-core a loss that no trained parameter entered (a window on
+        which the one trained head has nothing measured) is counted and passed over instead of stopping the run."""
+        if t_.requires_grad or not (train_only or freeze_core):
+            t_.backward()
+        else:
+            no_grad_steps[0] += 1
     # --xhead: the stage (head-only, then joint; a rate per group), continued from the checkpoint on a resume
     xstage = None
     x_step: set = set()                               # heads with supervised positions in the current step
@@ -4225,13 +4234,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if mito_slice:
                 loss = loss * w_main
                 track = None if track is None else track * w_main
-            ((loss + track_weight * track if track is not None else loss) / grad_accum).backward()
+            back((loss + track_weight * track if track is not None else loss) / grad_accum)
             if bench_grads is not None and step == 0:
                 bench_losses.append(float(loss.detach()))
         if jepa_edits > 0 and step % jepa_edit_every == 0:   # --jepa-edits: its own window and backward
             e_loss, e_st = edit_loss()
             if e_loss is not None:
-                (jepa_edits * e_loss).backward()
+                back(jepa_edits * e_loss)
                 if main:
                     with open(out / "edits.csv", "a") as fh_:
                         if fh_.tell() == 0:
@@ -4243,7 +4252,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                           lambda a_, b_: XH.read_rows(bases, a_, b_), cf_consts, XH.signal_of,
                                           cf_window, cf_temp, dev, autocast, cf_readout, cf_flank)
             if cf_loss is not None:
-                (cf_weight * cf_loss).backward()
+                back(cf_weight * cf_loss)
                 x_step.update(cf_st["heads"])       # labelled in this step: set_rates gives them their rate
                 if main:
                     with open(out / "cf.csv", "a") as fh_:
@@ -4267,7 +4276,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             slice_losses.append(float(s_loss.detach()))
             s_loss = s_loss * w_slice
             s_track = None if s_track is None else s_track * w_slice
-            (s_loss + track_weight * s_track if s_track is not None else s_loss).backward()
+            back(s_loss + track_weight * s_track if s_track is not None else s_loss)
             loss = loss.detach() + s_loss.detach()          # the step's training loss: both parts, base-weighted
             if bench_grads is not None and step == 0:
                 bench_losses.append(float(s_loss.detach()))
@@ -4602,6 +4611,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 fh.write(f"{step},{opt.param_groups[0]['lr']:.3e},{loss.item():.4f},{bits:.4f},{h:.3f}{extra}\n")
             if guard_note:
                 say(guard_note)
+            if no_grad_steps[0]:
+                say(f"step {step}: {no_grad_steps[0]} draws so far gave no gradient to a trained parameter and were "
+                    "passed over")
             say(f"step {step} (window {win:,} x {bat}): train {loss.item():.4f}, held-out {bits:.3f} bits/base"
                        + (f", mito {mito_bits:.3f}" if mito_bits is not None else "")
                        + "".join(f", {genomes[k].name} {b_:.3f}" for k, b_ in zip(g_eval, genome_bits)
