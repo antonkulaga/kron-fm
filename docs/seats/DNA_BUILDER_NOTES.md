@@ -1990,3 +1990,19 @@ Anton 644400773).
 - **PRO-cap at 8 bp** is built and checked but unused: the 8-bp run reads PRO-cap inside tss890.
 - **T2T mouse** (`mmus_t2tmhaescv15`) and mm39 codon store handed over; T2T mouse tracks need the mm39-to-T2T
   alignment, promised to start 9 Dec, not started.
+
+## State on 9 Dec 2026, 06:47 CET
+
+- **Handed to the trainer, checked:** `hg38/methyl-wgbs-v1-bin8`, `mm39/methyl-wgbs-from-mm10-v1-bin8` (r min
+  0.9990 against the 128 bp store), `hg38/splice-usage-gtex-v2-bin32` and `-bin8` (pooled r 1.0000).
+- **T2T mouse chains** (6074ed7, `paf_to_chain`): `input/genome/mmus_t2tmhaescv15/chains/mm39ToT2tMhaEscV15` and
+  `mm10ToT2tMhaEscV15` (`.over.chain.gz`), minimap2 2.24 asm5; cover 92.6 / 92.5 % of the T2T mouse, same base at
+  99.985 / 99.987 % of sampled covered bases. Scripts in `scratch/kron-dna-build/t2tmouse/` (align.sh,
+  align_mm10.sh, chain_check.py, split.sh, lift_store.sh). PAF files kept in `t2tmouse/align/`.
+- **T2T mouse stores running** (jobs 6781793-98, `tracks/mmus_t2tmhaescv15/<x>-from-mm10-...`, split
+  `split-from-mm10-v2`: 77.3 % train, 15.0 % held, 7.7 % no counterpart): dnase, tf, cage at 32 bp; rna v3, histone
+  core/rest at 128 bp. Owed after they end: the same check as for mm39 (`mm39/check/lift_one.sh`, adapted), then
+  tell the trainer. Not built: methylation and gene labels on the T2T mouse (no annotation there yet).
+- **1000 Genomes allele sites:** job 6779353 still running (join left); owed: counts and path to the trainer.
+- **Author address ask** (648341959) has no answer yet; default is to ask writer and trainer to set the no-reply
+  address in their clones.
