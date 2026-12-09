@@ -151,6 +151,7 @@ def main(select: Path, files: Path, out: Path, name: str = "hg38", bin: int = 12
     ids = sorted(by)
     (out / "cells").mkdir(parents=True, exist_ok=True)
     g = dict(files=dict(by), out=out, bin=bin, layout=layout, cells=cells, min_reads=min_reads)
+    chain = chain if isinstance(chain, Path) else None             # a direct call leaves typer's default object
     if chain is not None:
         from kron_dna.prep.lift import ChainMap
         g.update(chain=ChainMap(chain), chain_id=f"{chain.name}:{chain.stat().st_size}")
@@ -178,9 +179,9 @@ def main(select: Path, files: Path, out: Path, name: str = "hg38", bin: int = 12
                  "reads clipped at 60,000",
         grid=f"cell k = global bases [k*{bin}, (k+1)*{bin}) of the genome's layout",
         tracks=[dict(channel=k, id=e, biosample=bio[e], **{c: infos[e][c] for c in
-                     ("files", "cpg_lines", "covered_cells", "mean_fraction", "median_reads")}) for k, e in enumerate(ids)]),
+                     ("files", "cpg_lines", "covered_cells", "mean_fraction", "median_reads")}) for k, e in enumerate(ids)],
         **({"carried_over": dict(chain=chain.name, note="CpGs of another assembly's tables placed through the chain; "
-                                                     "those without a counterpart dropped")} if chain is not None else {}),
+                                                     "those without a counterpart dropped")} if chain is not None else {})),
         indent=1))
     cov = np.array([infos[e]["covered_cells"] for e in ids])
     typer.echo(f"wrote {out / 'methyl.json'}: {len(ids)} experiments, {cells:,} cells; covered cells min {cov.min():.3f} "
