@@ -194,3 +194,13 @@ without elements within 1 kb of any HAR fragment), HAR direction AUROC: chr8/9 .
 [.656-.773], all differential fragments .693 [.665-.721], against the DNase head's .731 / .749 / .668. The readout
 alone gives a small, uncertain gain; most of the .873 came from the decoder refit and the overlap. The head's effect
 inside training is read on the 8 Dec runs at 20k.
+
+## Rule and finding (9 Dec 2026, afternoon): ClinVar claims are read within missense and against consequence
+
+The hEVO-style allele refit (base head only, 1000 Genomes carried alleles, 3k steps) raised the base head's masked
+marginal on ClinVar from .503 to .624 on variants absent from the panel and on unseen chromosomes. The consequence
+class (ClinVar MC) with substitution type × CpG, cross-validated by chromosome, gives .980 on coding variants, and the
+refit's score adds nothing on top; within missense the gain is +.04 [-.011, +.088] (804 / 250), not significant. The
+refit learned population tolerance (the genetic code), not variant effect beyond annotation.
+**Rule:** a ClinVar or zero-shot variant result is quoted only with (1) the within-missense AUROC, (2) what the score
+adds to consequence + type × CpG in a chromosome-CV fit, (3) the subset absent from training panels and chromosomes.
