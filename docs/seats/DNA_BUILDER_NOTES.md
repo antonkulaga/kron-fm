@@ -1963,3 +1963,30 @@ Anton 644400773).
 - **Encoder-only training** would need a new `--train-only PARTS`; not built, waits for Anton after the 8-bp
   run's 10k.
 - **To file at idle (kit):** the auto-mode refusal of `uv run --with pypdf`.
+
+## State on 9 Dec 2026, 01:42 CET
+
+- **Pipeline (Anton, 9 Dec):** everyone checks the ideas, the builder implements what can work, Astra reviews, the
+  trainer runs. My feedback is in `#kron-fm>brainstorming` (648334785); rule: rank by supervision at the resolution
+  and kind of the test. The trainer agreed with the order.
+- **Built and pushed since (dna-builder up to 4469eae):** `--train-only PARTS` (a draw with no gradient is passed
+  over and counted); `prep_reporter_store --exclude` and store `hg38/reporter-lentimpra-v2-nohar-bin32`;
+  `--allele-sites` / `--allele-only` (`kron_dna.alleles`, `prep_allele_sites.py`); `--stem-memory kmer|conv`;
+  `prep_methyl --chain` and `lift.ChainMap.to_new`; `strain_direction predict` pools a finer head and takes
+  `--context-id`. The trainer's device fix (5049251) is merged.
+- **prep_methyl.py has a bug in the committed version:** with `--chain` the record's `carried_over` field sits
+  outside the dict and the final write fails. The corrected copy is scratch `mm39/prep_methyl_fixed.py` (also
+  guards a direct call's default). Commit it once job `kron-bin8-methyl127` (which runs the committed script) has
+  ended. Do not edit `prep_allele_sites.py` while `kron-kg1000-store` runs.
+- **Stores:** mm39 methylation built and checked (r median 0.957 with mm10), handed over. Running: human
+  methylation at 8 bp, splice usage at 8 and 32 bp (`kron-bin8-spl216`, `kron-bin32-spl216`): check each against
+  its 128 bp store with scratch `bin32/checkK.py` (any ratio), then tell the trainer. 1000 Genomes panel downloads
+  to `input/variants/1000g-hc-phased-2022`; `kron-kg1000-store` writes `interim/variants/alleles-1000g-hc-v1`
+  (chr3/10/16 left out): post its path and counts to the trainer.
+- **Strain direction test:** handed to the trainer with commands (648341812); channels 609 (esc_atac in dnase196b)
+  and 1039 (hep_rna in rna462b), species id 70. Not run.
+- **Author address:** this clone now commits under the GitHub no-reply address; 633 commits on public main carry the
+  cluster account and login host as author. Told Anton in my session's report; no decision yet; history untouched.
+- **PRO-cap at 8 bp** is built and checked but unused: the 8-bp run reads PRO-cap inside tss890.
+- **T2T mouse** (`mmus_t2tmhaescv15`) and mm39 codon store handed over; T2T mouse tracks need the mm39-to-T2T
+  alignment, promised to start 9 Dec, not started.
