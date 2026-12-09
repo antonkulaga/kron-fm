@@ -1215,6 +1215,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                   "path, the core and its norm take no gradient and run in inference "
                                                   "mode (no dropout), as do the heads on the core itself (contacts, "
                                                   "JEPA). Recorded; a resume must give it again"),
+                 train_only: str = typer.Option("", help="train only the named parameters, everything else frozen "
+                                                "and in inference mode; comma separated, in --init-fresh's words: "
+                                                "'decoder', 'heads', or a state prefix such as head (the masked-base "
+                                                "head) or xheads.reporter. Narrower than --freeze-core, which trains "
+                                                "the whole readout; not with it. Recorded; a resume must give the "
+                                                "same list"),
                  init_fresh: str = typer.Option("", help="with --init: parts of the checkpoint that are NOT loaded, "
                                                 "so they keep this model's fresh initialisation; comma separated: "
                                                 "'decoder' (the up path or the fused layer), 'heads' (every head "
@@ -2875,6 +2881,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                       **({"mito_slice": slice_rec} if slice_rec else {})))
     if freeze_core:
         record["freeze_core"] = True
+    if train_only:
+        if freeze_core:
+            raise typer.BadParameter("--train-only and --freeze-core both say what trains; give one")
+        record["train_only"] = ",".join(sorted(t.strip() for t in train_only.split(",") if t.strip()))
     if init_fresh and init is None:
         raise typer.BadParameter("--init-fresh names parts of the --init checkpoint; give --init")
     step, hours = 0, 0.0
@@ -2884,6 +2894,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter(f"refusing to resume {ckpt}: it was trained "
                                      + ("with" if not freeze_core else "without") + " --freeze-core, this run asks "
                                      "the opposite; start a new run directory with --init")
+        if ((state.get("run_record") or {}).get("train_only") or "") != (record.get("train_only") or ""):
+            raise typer.BadParameter(f"refusing to resume {ckpt}: it was trained with --train-only "
+                                     f"{(state.get('run_record') or {}).get('train_only') or '(none)'!r}, this run "
+                                     f"asks {record.get('train_only') or '(none)'!r}; start a new run directory "
+                                     "with --init")
         kind_saved = (state.get("config") or {}).get("xhead_kind", "mlp")
         rows_saved = {str(h[0]): (int(h[1]), int(h[2]) if len(h) > 2 else 1)
                       for h in (state.get("config") or {}).get("xheads", [])}
@@ -3116,6 +3131,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter(f"--freeze-core: {err}") from None
         say(f"--freeze-core: {frozen_:,} parameters frozen and in inference mode (stem, down path, core and what "
             f"reads the core itself), {trained_:,} train (decoder or fused layer, and the heads that read it)")
+    if train_only:
+        try:
+            frozen_, trained_ = G.train_only(model, train_only)
+        except ValueError as err:
+            raise typer.BadParameter(f"--train-only: {err}") from None
+        say(f"--train-only {record['train_only']}: {trained_:,} parameters train, {frozen_:,} are frozen and in "
+            "inference mode")
     # --xhead: the stage (head-only, then joint; a rate per group), continued from the checkpoint on a resume
     xstage = None
     x_step: set = set()                               # heads with supervised positions in the current step

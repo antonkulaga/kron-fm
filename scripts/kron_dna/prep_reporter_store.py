@@ -14,6 +14,10 @@ The elements of ``--leave-out`` chromosomes are not written, so no training wind
 ``ELEMENTS.parquet`` for scoring. The held-out chromosomes of a run (chr8, chr9) are written: a run never trains on
 their windows and scores the head there.
 
+``--exclude TABLE.parquet`` (``chrom``, ``start``, ``end``) with ``--exclude-flank BASES`` also leaves out every
+element within BASES of one of the table's intervals: the fragments of a benchmark the head is to be scored on, so
+that score can be read on every chromosome.
+
 What the number is: the activity of a 200-base element in a reporter, placed on the genome where the element sits. A
 head reads the element in its genomic context, which the assay removed.
 """
@@ -62,9 +66,23 @@ def fill(rows, ids: list[str], layout: dict, cells: int, bin: int) -> tuple[np.n
     return out, dict(placed=placed, missed=missed, overlapped={c: int((cnt[:, i] > 1).sum()) for c, i in at.items()})
 
 
+def near(chrom, start, end, table, flank: int) -> np.ndarray:
+    """Per element (arrays ``chrom``, ``start``, ``end``), whether it lies within ``flank`` bases of an interval of
+    ``table`` (a dict chrom -> (sorted starts, running maximum of their ends))."""
+    out = np.zeros(len(chrom), dtype=bool)
+    for c in set(chrom.tolist()) & set(table):
+        at = np.flatnonzero(chrom == c)
+        s, emax = table[c]
+        k = np.searchsorted(s, end[at] + flank, side="left")      # intervals starting before the element's reach
+        out[at] = (k > 0) & (emax[np.maximum(k - 1, 0)] > start[at] - flank)
+    return out
+
+
 def main(elements: Path, out: Path, name: str = "hg38", bin: int = 32,
          leave_out: str = typer.Option("chr3,chr10,chr16", help="chromosomes whose elements are not written "
-                                       "(kept for scoring a run trained on the store)")) -> None:
+                                       "(kept for scoring a run trained on the store)"),
+         exclude: Path = typer.Option(None, help="a parquet of chrom, start, end: elements near these are not written"),
+         exclude_flank: int = typer.Option(1000, help="with --exclude: the distance in bases that counts as near")) -> None:
     import polars as pl
 
     from kron_core.paths import interim_dir
@@ -77,6 +95,15 @@ def main(elements: Path, out: Path, name: str = "hg38", bin: int = 32,
     left = [c.strip() for c in leave_out.split(",") if c.strip()]
     t = pl.read_parquet(elements).select("cell", "chrom", "start", "end", "activity").drop_nulls()
     kept = t.filter(~pl.col("chrom").is_in(left))
+    near_n = 0
+    exclude = exclude if isinstance(exclude, Path) else None        # a direct call leaves typer's default object
+    if exclude is not None:
+        x = pl.read_parquet(exclude).select("chrom", "start", "end").sort("chrom", "start")
+        table = {(c[0] if isinstance(c, tuple) else c): (p["start"].to_numpy(), np.maximum.accumulate(p["end"].to_numpy()))
+                 for c, p in x.partition_by("chrom", as_dict=True).items()}
+        hit = near(kept["chrom"].to_numpy(), kept["start"].to_numpy(), kept["end"].to_numpy(), table, exclude_flank)
+        near_n = int(hit.sum())
+        kept = kept.filter(pl.Series(~hit))
     ids = sorted(kept["cell"].unique().to_list())
     values, counts = fill(kept.iter_rows(), ids, layout, cells, bin)
     out.mkdir(parents=True, exist_ok=True)
@@ -94,11 +121,13 @@ def main(elements: Path, out: Path, name: str = "hg38", bin: int = 32,
              for i, c in enumerate(ids)}
     (out / "values.json").write_text(json.dumps(dict(
         ids=ids, n_tracks=len(ids), bin=bin, cells=cells, genome=name, total_bases=total, source=str(elements),
-        left_out=left, left_out_elements=t.height - kept.height, channels=stats,
+        left_out=left, left_out_elements=t.height - kept.height - near_n, channels=stats,
+        **({"excluded_near": dict(table=str(exclude), flank=exclude_flank, elements=near_n)} if exclude is not None else {}),
         encoding="float16 per cell: the activity of the tested element over the cell's middle base (the mean where "
                  "several cover it), NaN where no element was tested"), indent=1))
     typer.echo(f"wrote {out / 'values.json'}: {len(ids)} cell lines, {cells:,} cells of {bin} bp, "
-               f"{t.height - kept.height:,} elements on {'+'.join(left) or 'no chromosome'} left out")
+               f"{t.height - kept.height - near_n:,} elements on {'+'.join(left) or 'no chromosome'} left out"
+               + (f", {near_n:,} within {exclude_flank} bases of {exclude.name}" if exclude is not None else ""))
     for c, s in stats.items():
         typer.echo(f"  {c}: {s['elements']:,} elements on {s['known_cells']:,} cells, activity mean {s['mean']} sd "
                    f"{s['sd']}, {s['off_layout']} off the layout, {s['cells_with_several']:,} cells under several")

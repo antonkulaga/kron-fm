@@ -158,3 +158,30 @@ def test_a_value_store_trains_a_head_through_genome_train(tmp_path, monkeypatch,
 
 
 from test_kron_dna_multigenome import genomes  # noqa: E402,F401  (a fixture)
+
+
+def test_elements_near_a_benchmark_fragment_are_left_out(tmp_path, monkeypatch):
+    chrom = np.array(["c1", "c1", "c1", "c1", "c2", "c9"])
+    start, end = np.array([0, 1100, 2000, 5000, 100, 0]), np.array([200, 1300, 2200, 5200, 300, 200])
+    table = {"c1": (np.array([300, 3000]), np.array([400, 3300])), "c2": (np.array([1500]), np.array([1600]))}
+    #        c1: 0-200 is 100 from 300-400; 1100-1300 is 700 away; 2000-2200 is 800 from 3000; 5000-5200 is 1700 away
+    assert PR.near(chrom, start, end, table, 1000).tolist() == [True, True, True, False, False, False]
+    assert PR.near(chrom, start, end, table, 150).tolist() == [True, False, False, False, False, False]
+    assert PR.near(chrom, start, end, table, 1201).tolist() == [True, True, True, False, True, False]
+    # a long first interval still covers elements that start after a later, shorter one
+    long = {"c1": (np.array([0, 10]), np.maximum.accumulate(np.array([9000, 20])))}
+    assert PR.near(chrom, start, end, long, 0).tolist() == [True, True, True, True, False, False]
+    import kron_core.paths
+    g = tmp_path / "genome" / "toy"
+    g.mkdir(parents=True)
+    pl.DataFrame({"chrom": ["c1"], "start": [0], "end": [6400], "offset": [0]}).write_parquet(g / "contigs.parquet")
+    monkeypatch.setattr(kron_core.paths, "interim_dir", lambda *parts: tmp_path.joinpath(*parts))
+    pl.DataFrame({"cell": ["K"] * 2, "chrom": ["c1"] * 2, "start": [0, 5000], "end": [200, 5200],
+                  "activity": [1.0, 2.0]}).write_parquet(tmp_path / "e.parquet")
+    pl.DataFrame({"chrom": ["c1"], "start": [300], "end": [400]}).write_parquet(tmp_path / "x.parquet")
+    PR.main(tmp_path / "e.parquet", tmp_path / "store", name="toy", bin=32, leave_out="", exclude=tmp_path / "x.parquet",
+            exclude_flank=1000)
+    rec = json.loads((tmp_path / "store" / "values.json").read_text())
+    assert rec["excluded_near"]["elements"] == 1 and rec["channels"]["K"]["elements"] == 1 and rec["left_out_elements"] == 0
+    w = X.open_store(tmp_path / "store").window(0, 6400, 6400)
+    assert not w[:100, 0, 1].any() and w[157:162, 0, 1].all()

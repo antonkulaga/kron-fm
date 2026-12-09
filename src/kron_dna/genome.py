@@ -1566,6 +1566,8 @@ class KronGenome(nn.Module):
                             block.eval()
                 elif not reads_core(name + "."):
                     m.eval()
+        if mode and getattr(self, "only_trained", False):
+            _eval_untrained(self)
         return self
 
     def decode(self, x: torch.Tensor, skips: list[torch.Tensor]) -> torch.Tensor:
@@ -1822,6 +1824,37 @@ def freeze_core(model: KronGenome) -> tuple[int, int]:
     if not trained:
         raise ValueError("freeze_core: this model has no decoder, fused layer or per-base head to train")
     model.core_frozen = True
+    model.train(model.training)
+    return frozen, trained
+
+
+def _eval_untrained(module: nn.Module) -> None:
+    """Inference mode for every part of ``module`` that holds parameters none of which trains (its dropout off);
+    a part with a trained parameter is searched further, one without parameters keeps its parent's mode."""
+    for child in module.children():
+        grads = [p.requires_grad for p in child.parameters()]
+        if grads and not any(grads):
+            child.eval()
+        elif any(grads):
+            _eval_untrained(child)
+
+
+def train_only(model: KronGenome, spec: str) -> tuple[int, int]:
+    """genome-train --train-only: a gradient only to the parameters the comma-separated ``spec`` names, in
+    :func:`fresh_keys`' words (``decoder``, ``heads``, or a prefix on whole name parts: ``head`` is the masked-base
+    head, ``xheads.reporter`` that head). Every part without a trained parameter runs in inference mode from the
+    next ``train()`` on. Returns (frozen, trained) parameter counts; a name that matches nothing raises."""
+    names = [n for n, _ in model.named_parameters()]
+    hit, stray = fresh_keys(spec, names)
+    if stray or not hit:
+        raise ValueError(f"no parameter is named by {stray or spec!r}; the first name parts here are "
+                         f"{sorted({n.split('.')[0] for n in names})}")
+    frozen = trained = 0
+    for n, p in model.named_parameters():
+        on = n in hit
+        p.requires_grad_(on)
+        trained, frozen = trained + p.numel() * on, frozen + p.numel() * (not on)
+    model.only_trained = True
     model.train(model.training)
     return frozen, trained
 
