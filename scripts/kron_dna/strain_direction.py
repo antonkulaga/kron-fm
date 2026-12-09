@@ -141,12 +141,25 @@ def codes_at(bases: np.ndarray, contigs: pl.DataFrame, chrom: str, off: int, lo:
     return seq
 
 
+def to_cells(sig: np.ndarray, cells: int) -> np.ndarray:
+    """A head's log1p signal per output position, as the store's ``cells`` cells of the window: itself when the head
+    gives one value per cell, else the log1p of the mean linear signal over the positions of each cell (a head at
+    32-base cells against windows drawn on the 128-base grid)."""
+    if sig.shape[0] == cells:
+        return sig
+    if sig.shape[0] % cells:
+        raise ValueError(f"{sig.shape[0]} values per window do not divide into {cells} cells")
+    return np.log1p(np.expm1(sig.astype(np.float64)).clip(min=0).reshape(cells, -1).mean(1)).astype(np.float32)
+
+
 @app.command()
 def predict(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT"),
             head: str = typer.Option(...), channel: int = typer.Option(..., help="the head's output channel of the track"),
             store: str = typer.Option(..., help="the store's name under each genome (its constants are the reference's)"),
             genome: list[str] = typer.Option(..., help="the reference first, then each strain"),
-            context: int = 1048576, device: str = "cuda", dtype: str = "bf16") -> None:
+            context: int = 1048576, device: str = "cuda", dtype: str = "bf16",
+            context_id: int = typer.Option(0, help="the species id the run gave these genomes (the third field of "
+                                           "its --genome spec; 0: the primary's)")) -> None:
     """The head's log1p signal per cell on every window, from each genome's own bases."""
     import torch
     import torch.nn.functional as F
@@ -180,18 +193,19 @@ def predict(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
                 off = int(r["bases_offset"])
                 seq = torch.from_numpy(codes_at(bases, contigs, r["chrom"], off, off - flank, off + WIN + flank)).to(dev)
                 seg = torch.zeros(1, context // unit, dtype=torch.long, device=dev)
-                ctx = torch.zeros(1, dtype=torch.long, device=dev) if model.config.n_contexts > 0 else None
+                ctx = torch.full((1,), context_id, dtype=torch.long, device=dev) if model.config.n_contexts > 0 else None
                 with torch.no_grad(), EK.autocast(dev, dtype):
                     model(seq[None], seg, ctx)
                 p = model.last_x[head][0].float()[:, channel]
-                if p.shape[0] != WIN // BIN:
-                    raise typer.BadParameter(f"head {head} gives {p.shape[0]} values per window, not {WIN // BIN} cells")
-                got[k] = X.signal_of(F.softplus(p), consts[1][0], consts[2][0]).cpu().numpy()
+                if p.shape[0] % (WIN // BIN):
+                    raise typer.BadParameter(f"head {head} gives {p.shape[0]} values per window, not a multiple of "
+                                             f"{WIN // BIN} cells")
+                got[k] = to_cells(X.signal_of(F.softplus(p), consts[1][0], consts[2][0]).cpu().numpy(), WIN // BIN)
             np.save(dst / f"{g}.npy", got)
             typer.echo(f"{label} {g}: {win.height} windows, {time.time() - t0:.0f} s")
         (dst / "index.json").write_text(json.dumps(dict(label=label, source=str(where), step=int(state.get("step", -1)),
                                                         head=head, channel=channel, store=store, genomes=genome,
-                                                        context=context, dtype=dtype), indent=1))
+                                                        context=context, dtype=dtype, context_id=context_id), indent=1))
         del model
 
 

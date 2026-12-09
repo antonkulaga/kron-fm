@@ -63,3 +63,13 @@ def test_windows_are_on_the_grid_held_out_and_disjoint():
         assert (split[r["bases_offset"]:r["bases_offset"] + SD.WIN] == 4).all()
     silent = SD.draw_windows(contigs, split, ref * 0, n=4, seed=0, held_code=4, active=0.4, min_active=8, tries=2000)
     assert silent.height == 0
+
+
+def test_a_finer_head_is_pooled_to_the_store_cells_in_linear_signal():
+    sig = np.log1p(np.array([0.0, 2.0, 4.0, 6.0, 1.0, 1.0, 1.0, 1.0], dtype=np.float32))
+    assert np.array_equal(SD.to_cells(sig, 8), sig)                    # one value per cell: as it is
+    got = SD.to_cells(sig, 2)
+    assert np.allclose(got, np.log1p([3.0, 1.0]), atol=1e-6)           # the mean of the signal, not of its log
+    import pytest
+    with pytest.raises(ValueError, match="do not divide"):
+        SD.to_cells(sig, 3)
