@@ -57,3 +57,12 @@ def test_the_store_reads_back_as_a_value_store(tmp_path, monkeypatch):
     assert v[7, 0] == -2.25 and v[7, 3] == -9.0 and np.isnan(v[7, 1:3]).all()
     assert np.isfinite(v).sum() == 2                                   # chr2 left out, everything else NaN
     assert json.loads((tmp_path / "store" / "values.json").read_text())["left_out"] == ["chr2"]
+    # a universe without the annotation step (another species): the plain tables are read, and none at all is refused
+    (u / "annotated").rename(u / "universe")
+    MS.main(u, tmp_path / "plain", name="g", llr="llr", stop=-9.0, leave_out="")
+    assert np.isfinite(np.asarray(ValueStore.open(tmp_path / "plain").fraction, dtype=np.float32)).sum() == 4
+    (u / "universe").rename(u / "elsewhere")
+    import pytest
+    import typer
+    with pytest.raises(typer.BadParameter):
+        MS.main(u, tmp_path / "none", name="g", llr="llr", stop=-9.0, leave_out="")

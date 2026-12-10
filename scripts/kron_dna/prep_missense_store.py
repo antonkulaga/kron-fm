@@ -3,7 +3,8 @@ to predict them (a distillation of the protein model into the DNA model).
 
     uv run python scripts/kron_dna/prep_missense_store.py UNIVERSE_DIR OUT_DIR [--name hg38] [--llr llr-esm2-650m]
 
-UNIVERSE_DIR is a coding universe (``prep_coding_universe.py``: ``annotated/<chrom>.parquet``) with a protein
+UNIVERSE_DIR is a coding universe (``prep_coding_universe.py``: ``annotated/<chrom>.parquet``, or ``universe/`` where
+the annotation step was not run) with a protein
 model's log-odds table in ``UNIVERSE_DIR/<llr>`` (``protein_llr.py``). The store has four channels, ``to_A``,
 ``to_C``, ``to_G``, ``to_T``: at a coding base, channel X is the score of changing that base to X (plus strand):
 
@@ -83,7 +84,10 @@ def main(universe: Path, out: Path, name: str = "hg38", llr: str = "llr-esm2-650
     for a in range(0, total, CHUNK):
         mm[a:a + CHUNK] = np.nan
     per, values = {}, []
-    for path in sorted((universe / "annotated").glob("*.parquet")):
+    tables = sorted((universe / "annotated").glob("*.parquet")) or sorted((universe / "universe").glob("*.parquet"))
+    if not tables:
+        raise typer.BadParameter(f"{universe} has no annotated/ or universe/ tables")
+    for path in tables:
         chrom = path.stem
         if chrom in left:
             continue
