@@ -2071,3 +2071,10 @@ Built today on requests from Anton's threads (trainer runs them):
   **DMS test** (0a4c3db, `prep_dms_test.py`): ProteinGym v1.3 in `input/variants/proteingym`, placed set
   `coding-universe-hg38-v1/dms` (69 assays, 26,266 variants), told the trainer (648690655). Short kill-safe CPU jobs
   start at once by the route in the memory note on the uncapped account (a measured time limit under 3 h).
+- 10 Dec, 02:52 CET: `genome-train --progress-every N` (f240c64): a step line between evaluations. Made after
+  the trainer read stage 3 of "32bp, 8 Dec" as stuck: it trained at about 7 s a step, the log gets a line only at
+  each evaluation; `cf.csv` in the run folder has a row every step and is the place to look. Trainer's results:
+  step 0 codon head .677 on absent + unseen missense (base head .51, ESM-2 .909); haplotype-window test no gain
+  (.449 against .532), closed for now, so haplotype version 2 waits. The protein log-odds table is public as the
+  dataset longevity-genie/kron-protein-llr. GitHub login is back: branch pushed. Owed: mm39 RNA at 32 bp (6792880
+  still running), then step 1's c - a.
