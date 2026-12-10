@@ -2108,3 +2108,9 @@ Built today on requests from Anton's threads (trainer runs them):
   did not swap stranded channels on a flipped window; fixed f1af0f9 (affects the missense head of "32bp full",
   started before the fix). Asked the trainer to restart on f1af0f9 and rerun UL (648967122). mm39 missense store
   rebuilt after an empty first build (a49c1de). Site-usage store `hg38/splice-site-usage-gtex-v1-bin1` (0e4aded).
+- 10 Dec, 21:09 CET: **splice frozen route closed** (trainer 649021865). Round 2: head fine-tuned 3k steps
+  on clean input +.02 (chr8 .531 / chr9 .441 vs AG1 .613 / .552); tower on top (`long+`, 322e21a) adds nothing;
+  UL2 (fixed) learns acceptors among motif bases (.38/.31), not donors, and a value head cannot rank all bases.
+  Kept: a 3k-step clean head fine-tune as the board's finishing step; site usage as an auxiliary head in both full
+  runs from their 10k restart (32bp full ~22:00 CET 11 Dec). Scorer default is both strands (322e21a).
+  Not built, by decision: pair scoring, 3-class loss, more frozen arms. Next for me: read the full runs at 10k/20k.
