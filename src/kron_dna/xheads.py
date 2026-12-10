@@ -460,8 +460,8 @@ class MethylStore:
         known = np.isfinite(f)
         out[:n, :, 0] = np.where(known, f, 0.0)
         out[:n, :, 1] = known
-        if flip:
-            out[:n] = out[:n][::-1]
+        if flip:                                      # the other strand: reversed, each channel from its partner
+            out[:n] = out[:n][::-1][:, self.swap]
         return out
 
     def reads(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
@@ -497,6 +497,23 @@ class ValueStore(MethylStore):
     the known cells (:func:`head_loss`) and scored by Pearson of predicted against measured over them. The layout
     and the window are :class:`MethylStore`'s."""
     kind = "value_binned"
+
+    @property
+    def swap(self) -> np.ndarray:
+        """Each channel's partner on the other strand, from the channel ids: ``*_plus`` / ``*_minus`` (a stranded
+        site), ``to_A`` / ``to_T`` and ``to_C`` / ``to_G`` (a change to a base is a change to its complement read
+        on the other strand); every other channel is its own (reporter cell lines)."""
+        ids, at = list(self.ids), {i: k for k, i in enumerate(self.ids)}
+        pair = {"to_A": "to_T", "to_T": "to_A", "to_C": "to_G", "to_G": "to_C"}
+        out = np.arange(len(ids))
+        for k, i in enumerate(ids):
+            other = (i[:-5] + "_minus" if i.endswith("_plus") else i[:-6] + "_plus" if i.endswith("_minus")
+                     else pair.get(i))
+            if other is not None:
+                if other not in at:
+                    raise ValueError(f"{self.path}: stranded channel {i} has no partner {other}")
+                out[k] = at[other]
+        return out
 
     @classmethod
     def open(cls, path: str | Path) -> "ValueStore":

@@ -66,3 +66,33 @@ def test_the_store_reads_back_as_a_value_store(tmp_path, monkeypatch):
     import typer
     with pytest.raises(typer.BadParameter):
         MS.main(u, tmp_path / "none", name="g", llr="llr", stop=-9.0, leave_out="")
+
+
+def test_a_flipped_window_takes_each_value_from_its_other_strand_channel(tmp_path):
+    """Read on the other strand a change to A is a change to T, and a plus-strand site is a minus-strand one: a
+    flipped window reverses the bases and takes each channel from its partner. Reporter channels stay put."""
+    import json
+    from kron_dna.xheads import ValueStore
+
+    def store(name, ids, values):
+        d = tmp_path / name
+        d.mkdir()
+        values.astype(np.float16).tofile(d / "values.f16")
+        (d / "values.json").write_text(json.dumps(dict(ids=ids, bin=1, cells=len(values), genome="g",
+                                                        total_bases=len(values), encoding="x")))
+        return ValueStore.open(d)
+
+    v = np.full((4, 4), np.nan, dtype=np.float32)
+    v[1] = [np.nan, -1.0, -2.0, -3.0]                    # base 1 is an A: changes to C, G, T
+    st = store("missense", MS.IDS, v)
+    assert st.swap.tolist() == [3, 2, 1, 0]
+    w = st.window(0, 4, 4, flip=True)                    # [4, 4 channels, (value, known)]
+    assert w[2, :, 1].tolist() == [1, 1, 1, 0]           # base 1 is now base 2, a T: changes to G, C, A known
+    assert w[2, :, 0].tolist() == [-3.0, -2.0, -1.0, 0.0]
+    u = np.full((3, 8), np.nan, dtype=np.float32)
+    u[0, 0] = 0.75                                       # a plus donor at base 0
+    ids = [f"usage_{s}_{c}" for s in ("max", "mean") for c in ("donor_plus", "acceptor_plus", "donor_minus", "acceptor_minus")]
+    w = store("use", ids, u).window(0, 3, 3, flip=True)
+    assert w[2, 2, 0] == 0.75 and w[2, :, 1].sum() == 1  # a minus donor at the last base of the flipped window
+    r = store("rep", ["HepG2", "K562"], np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float32))
+    assert r.swap.tolist() == [0, 1] and r.window(0, 2, 2, flip=True)[0, :, 0].tolist() == [3.0, 4.0]
