@@ -211,3 +211,11 @@ At 20k, track bench on AlphaGenome's fold-held-out windows (scored together in o
 .351 vs .330 (64bp, 6 Dec) / .310 (32bp, 6 Dec), met; chr9 .261 vs .267 / .259, **not met** (needs > .02 over both);
 DNase r chr8 .644 vs .583 / .577, chr9 .609 vs .566 / .558, met; held-out bits 1.738 vs 1.763 (32bp, 6 Dec), met.
 Reported, not deciding: binding chr8/9 .628 vs .568 / .518, HAR chr8/9 .665 vs .612 / .615, genes6 .494 vs .501 / .532.
+
+## 8-bp run, 20k read (10 Dec 2026, ~10:50 CET): fails; run stopped, card returned
+
+Matched in-run held-out evaluations (same chr8/9 positions, identical n per step; "32bp, 8 Dec" logged no 20k head lines
+as its stage 2 stopped after the 20k checkpoint). Reading-frame AP, 32bp vs 8bp: 18k .233 vs .186 (−.047), 19k .179 vs
+.158 (−.021); the rule needs +.03. TF ChIP / splice usage / RNA swing ±.08 between evaluations and do not change the
+verdict. Panel at 20k (local tests): binding chr8/9 .563 vs .628, HAR chr8/9 .627 vs .665, MFASS .303 vs .316, genes6
+.428 vs .494. Job 6779304 stopped; checkpoints kept (15k, 20k, latest). The two-stage 8/16-bp core is not written.
