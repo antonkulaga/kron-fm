@@ -101,3 +101,10 @@ def test_report_reads_each_gene_on_its_strand_inside_its_span(tmp_path):
     s, y = np.array([3.0, 2.0, 1.0, 0.0]), np.array([1, 0, 1, 0])
     top, ap, k = PB.topk_and_ap(s, y)
     assert k == 2 and top == 0.5 and abs(ap - (1 + 2 / 3) / 2) < 1e-12
+    # one chromosome only: the genes of the others are not read (here B moves to chr9 and is the only gene read)
+    win.with_columns(chrom=pl.Series(["chr3", "chr9"])).write_csv(tmp_path / "windows.csv")
+    PB.report(tmp_path, chroms="chr9")
+    r9 = pl.read_csv(tmp_path / "principal_report.chr9.csv")
+    row = r9.filter((pl.col("source") == "perfect") & (pl.col("site") == "donor") & (pl.col("reading") == "strict")).row(0, named=True)
+    assert row["genes"] == 1 and row["sites"] == 2 and row["bases"] == 6000 and row["top_k_accuracy"] == 1.0
+    assert (tmp_path / "principal_report.csv").exists()               # the whole-set report is left as it was

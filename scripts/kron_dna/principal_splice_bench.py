@@ -172,6 +172,16 @@ def other_sites(bench: Path, splice: Path = typer.Option(..., help="the all-tran
     typer.echo(f"other annotated sites per channel: {out.sum((0, 1)).tolist()}; targets {np.asarray(target).sum((0, 1)).tolist()}")
 
 
+class _Rows:
+    """Rows ``at`` of a (memory-mapped) array, read one at a time: ``_Rows(a, at)[k, ...]`` is ``a[at[k], ...]``."""
+
+    def __init__(self, arr, at) -> None:
+        self.arr, self.at, self.dtype = arr, np.asarray(at), arr.dtype
+
+    def __getitem__(self, key):
+        return self.arr[(int(self.at[key[0]]),) + tuple(key[1:])]
+
+
 def pooled(win: pl.DataFrame, rows: np.ndarray, arr: np.ndarray, donor: bool) -> np.ndarray:
     """One class's values of ``arr [n, WIN, 4]`` over every gene's own span on its own strand, in the windows ``rows``
     (indices into ``win``; ``arr`` holds them in that order)."""
@@ -198,9 +208,14 @@ def topk_and_ap(score: np.ndarray, label: np.ndarray) -> tuple[float, float, int
 
 
 @app.command()
-def report(bench: Path) -> None:
+def report(bench: Path, chroms: str = typer.Option("", help="comma separated: read the genes of these chromosomes only. "
+                                                   "Give the chromosomes the scored model never trained on: a gene of a "
+                                                   "training chromosome is no test of it. The report then goes to "
+                                                   "principal_report.<chroms>.csv")) -> None:
     """Top-k accuracy and AP per source, donors and acceptors, strict and with other transcripts' sites set aside."""
     win = pl.read_csv(bench / "windows.csv")
+    only = [c.strip() for c in chroms.split(",") if c.strip()] if isinstance(chroms, str) else []
+    mine = set(np.flatnonzero(win["chrom"].is_in(only).to_numpy()).tolist()) if only else None
     target = np.load(bench / "target_splice.npy", mmap_mode="r")
     other = np.load(bench / "other_sites.npy", mmap_mode="r") if (bench / "other_sites.npy").exists() else None
     out = []
@@ -208,17 +223,22 @@ def report(bench: Path) -> None:
         info = json.loads(d.read_text())
         rows = np.asarray(info["windows"], dtype=int)
         pred = np.load(d.parent / "splice.npy", mmap_mode="r")
+        at = np.arange(len(rows)) if mine is None else np.array([k for k, w in enumerate(rows) if int(w) in mine], dtype=int)
+        if not len(at):
+            continue
+        rows = rows[at]
+        pred = _Rows(pred, at)
         for cls, donor in (("donor", True), ("acceptor", False)):
-            s, y = pooled(win, rows, pred, donor), pooled(win, rows, target[rows], donor)
+            s, y = pooled(win, rows, pred, donor), pooled(win, rows, _Rows(target, rows), donor)
             readings = [("strict", np.ones(len(y), dtype=bool))]
             if other is not None:
-                readings.append(("other sites set aside", ~pooled(win, rows, other[rows], donor)))
+                readings.append(("other sites set aside", ~pooled(win, rows, _Rows(other, rows), donor)))
             for reading, keep in readings:
                 top, ap, k = topk_and_ap(s[keep], y[keep])
                 out.append(dict(source=d.parent.name, site=cls, reading=reading, top_k_accuracy=top, average_precision=ap,
                                 sites=k, bases=int(keep.sum()), genes=win[rows.tolist()]["gene_id"].n_unique()))
     res = pl.DataFrame(out)
-    res.write_csv(bench / "principal_report.csv")
+    res.write_csv(bench / (f"principal_report.{'-'.join(only)}.csv" if only else "principal_report.csv"))
     with pl.Config(tbl_rows=200, tbl_cols=20, fmt_str_lengths=40):
         typer.echo(res)
 
