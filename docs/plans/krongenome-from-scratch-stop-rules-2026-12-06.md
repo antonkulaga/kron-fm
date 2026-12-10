@@ -219,3 +219,22 @@ as its stage 2 stopped after the 20k checkpoint). Reading-frame AP, 32bp vs 8bp:
 .158 (−.021); the rule needs +.03. TF ChIP / splice usage / RNA swing ±.08 between evaluations and do not change the
 verdict. Panel at 20k (local tests): binding chr8/9 .563 vs .628, HAR chr8/9 .627 vs .665, MFASS .303 vs .316, genes6
 .428 vs .494. Job 6779304 stopped; checkpoints kept (15k, 20k, latest). The two-stage 8/16-bp core is not written.
+
+## Decoder control: "32bp U-Net, 10 Dec" (written 10 Dec 2026, 12:00 CET, before its step 1k)
+
+Anton's yes on 9 Dec (20:51 CET), card freed by the 8-bp run's stop: job 6801803, `N-SCRATCH32U-H50-C15`, launcher
+`denovo/scratch32u-h50.sbatch`, code e8677c6, gpu13 card 1. It is "32bp, 8 Dec" (`N-SCRATCH32F-H50-C15`) with one
+change, `--decoder unet` in place of `--decoder fuse` (manifests differ in that word only). Its control is that run at
+the same step, read from stage 1 and 2 (to 20k; stage 3 changed stores and is not a control).
+
+- **What it asks:** does a U-Net decoder, trained from step 0, beat the fused readout on what the decoder test says it
+  carries (splice sites, reading frame), without losing gene structure or held-out bits? The quick fit on the 20k
+  checkpoint gave splice AP .160 vs .116, genes level (a late decoder: a lower bound).
+- **Sensitivity:** splice-site and DNase track reads see the core and the decoder (switch-off table above); binding, HAR
+  and MFASS are local tests and decide nothing here.
+- **Pass at 20k:** track-bench splice-site AP above the control by more than .02 on both chr8 and chr9, genes F1 on six
+  species no more than .02 lower, held-out bits no more than .02 higher.
+- **On pass:** the from-scratch design keeps a U-Net decoder at 32 bp; the run continues. **On fail:** the run stops
+  (checkpoints kept) and its card returns; the design keeps the fused readout.
+- **Read at 10k** for direction only (no stop): the same three lines.
+- **Cost recorded:** time per step against the control at 1k and 10k.
