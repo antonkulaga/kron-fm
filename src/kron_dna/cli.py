@@ -984,7 +984,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                 "of residual dilated convolutions at single bases over the decoder "
                                                 "states, whatever --xhead-kind says. KIND short (one block, 9 bases) "
                                                 "or long (SpliceAI's 10k stack, about 5 kb a side); WIDTH 64. With "
-                                                "--init, name the head in --init-fresh. Repeatable"),
+                                                "--init, name the head in --init-fresh. KIND short+ or long+: the "
+                                                "head stays of the run's kind, keeps its trained weights, and the "
+                                                "tower is added to its output, starting at zero (train it with "
+                                                "--train-only xheads.NAME). Repeatable"),
                  xhead_cycle: str = typer.Option("", help="train one group of --xhead heads per optimizer step, in "
                                                  "turn: groups split by ';', heads by ',' (e.g. 'dnase,splice;rna;chip'"
                                                  "); every head in some group; a head's loss is scaled by groups / the "
@@ -2801,13 +2804,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     for spec_t in xhead_tower:
         name_t, _, rest_t = spec_t.partition("=")
         kind_t, _, width_t = rest_t.partition(":")
-        if name_t not in xhead_sizes or kind_t not in G.TOWERS or (width_t and not width_t.isdigit()):
+        if name_t not in xhead_sizes or kind_t.rstrip("+") not in G.TOWERS or (width_t and not width_t.isdigit()):
             raise typer.BadParameter(f"--xhead-tower {spec_t!r}: give NAME=KIND[:WIDTH] for a NAME of --xhead and a "
                                      f"KIND of {sorted(G.TOWERS)}")
         if x_bin.get(name_t, 1) != 1:
             raise typer.BadParameter(f"--xhead-tower {name_t}: a tower is per base, the head's bin is {x_bin[name_t]}")
         x_towers.append([name_t, kind_t, int(width_t or 64)])
-        say(f"--xhead-tower: {name_t} is a {kind_t} tower, width {int(width_t or 64)}, {G.tower_reach(kind_t)} bases a side")
+        say(f"--xhead-tower: {name_t} " + (f"keeps its {xhead_kind} head and gets a {kind_t[:-1]} tower added on top"
+                                           if kind_t.endswith("+") else f"is a {kind_t} tower")
+            + f", width {int(width_t or 64)}, {G.tower_reach(kind_t)} bases a side")
     config = G.KronGenomeConfig(d_model=d_model, n_layers=n_layers, n_heads=n_heads, stem_channels=stem_channels, n_down=n_down,
                                 xheads=[[n_x, k_x] + ([x_bin[n_x]] if x_bin.get(n_x, 1) > 1 else [])
                                         for n_x, k_x in xhead_sizes.items()], xhead_hidden=xhead_hidden,

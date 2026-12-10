@@ -494,3 +494,29 @@ def test_a_tower_replaces_the_named_head_only_and_splits_as_the_whole(device, mo
     assert torch.allclose(got, whole, atol=2e-4, rtol=2e-4)
     with pytest.raises(ValueError):
         G.KronGenome(G.KronGenomeConfig(**{**cfg, "xheads": [["splice", 4, 16]]}))   # a tower is per base
+
+
+@pytest.mark.parametrize("kind", ["mlp", "kron"])
+def test_a_tower_on_top_keeps_the_trained_head_and_starts_at_its_output(device, kind):
+    """xhead_towers kind long+: the head stays of the run's kind with its weights under their old names, so a
+    trained model's head loads into it unchanged and gives the same outputs; the tower is added under top.*"""
+    base = small("v2", xhead_kind=kind, xhead_bin=4, xhead_width=64)
+    cfg = {**base.config.to_dict(), "xheads": [["splice", 4], ["other", 3]]}
+    torch.manual_seed(1)
+    plain = G.KronGenome(G.KronGenomeConfig(**cfg)).to(device).eval()
+    stacked = G.KronGenome(G.KronGenomeConfig(**{**cfg, "xhead_towers": [["splice", "short+", 16]]})).to(device).eval()
+    missing, unexpected = stacked.load_state_dict(plain.state_dict(), strict=False)
+    assert not unexpected and missing and all(k.startswith("xheads.splice.top.") for k in missing)
+    head = stacked.xheads["splice"]
+    assert isinstance(head, type(plain.xheads["splice"])) and isinstance(head.top, G.TowerHead)
+    seq, seg, ctx, extra = batch_for(2, 2048, device)
+    with torch.no_grad():
+        plain(seq, seg, ctx, extra)
+        stacked(seq, seg, ctx, extra)
+        assert torch.allclose(stacked.last_x["splice"], plain.last_x["splice"], atol=1e-6)
+        torch.nn.init.normal_(head.top.out.weight, std=0.5)
+        stacked(seq, seg, ctx, extra)
+        assert not torch.allclose(stacked.last_x["splice"], plain.last_x["splice"], atol=1e-3)
+        assert torch.allclose(stacked.last_x["other"], plain.last_x["other"], atol=1e-6)
+    again = G.KronGenome(G.KronGenomeConfig(**stacked.config.to_dict()))
+    again.load_state_dict(stacked.state_dict())                     # saved and rebuilt from its config

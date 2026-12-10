@@ -128,7 +128,12 @@ def test_targets_score_and_report_run_end_to_end(genomes, tmp_path, monkeypatch,
     b = bench / "pred" / "both"
     assert json.loads((b / "index.json").read_text())["both_strands"] is True
     assert np.load(b / "splice.npy").shape == (2, 256, 4) and np.load(b / "dnase_128.npy").shape == (2, 2, 3)
-    assert not np.array_equal(np.load(b / "splice.npy"), np.load(d / "splice.npy"))
+    assert json.loads((d / "index.json").read_text())["both_strands"] is True           # the default
+    res = run("score", bench, f"one={tmp_path / 'ck.pt'}", "--context", 768, "--device", "cpu", "--name", "hgt",
+              "--one-strand", "--dtype", "fp32")
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert not np.array_equal(np.load(b / "splice.npy"), np.load(bench / "pred" / "one" / "splice.npy"))
+    shutil.rmtree(bench / "pred" / "one")
     assert np.isfinite(np.load(b / "splice.npy").astype(np.float32)).all()
     shutil.rmtree(b)                                     # the report below compares the two sources it names
     # a head trained on other channels is refused, unless its first four are the site classes under other names

@@ -140,10 +140,10 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
           splice_as_is: bool = typer.Option(False, help="score --splice-head's first four outputs as the four site "
                                             "classes whatever its channels are called: for a head trained on another "
                                             "store laid out in the same order (prep_site_usage_store.py's usage_max_*)"),
-          both_strands: bool = typer.Option(False, help="also run each window's reverse complement and average the "
+          both_strands: bool = typer.Option(True, "--both-strands/--one-strand", help="also run each window's reverse complement and average the "
                                             "two: splice as probabilities (each channel with its other-strand "
-                                            "partner), DNase as log1p signal. Twice the forward cost; give such a "
-                                            "run its own label")) -> None:
+                                            "partner), DNase as log1p signal (the default since 10 Dec: +.022 splice AP "
+                                            "on FP 210k for nothing). Twice the forward cost")) -> None:
     """KronGenome's further heads on every window: predictions in the benchmark's form, under pred/<label>/."""
     sh = EK.parse_shard(shard)
     if not (bench / "READY").exists():

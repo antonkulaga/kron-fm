@@ -1031,8 +1031,29 @@ class TowerHead(nn.Module):
 
 
 def tower_reach(kind: str) -> int:
-    """Bases to each side that a tower of ``kind`` reads."""
-    return sum(2 * (k - 1) // 2 * d for k, d in TOWERS[kind])
+    """Bases to each side that a tower of ``kind`` reads (``KIND+``, a tower on top of a head, reads as far)."""
+    return sum(2 * (k - 1) // 2 * d for k, d in TOWERS[kind.rstrip("+")])
+
+
+def _with_tower_forward(self, x: torch.Tensor) -> torch.Tensor:
+    return super(type(self), self).forward(x) + self.top(x)
+
+
+_ON_TOP: dict = {}
+
+
+def tower_on_top(head: nn.Module, c: int, kind: str, width: int) -> nn.Module:
+    """``head`` with a tower added to its output (``xhead_towers`` kind ``short+`` / ``long+``): its own weights keep
+    their names, so a trained head loads into it unchanged, and the tower's are under ``top.``. The tower's two
+    output maps start at zero, so at the start the head gives exactly what it gave before."""
+    base = type(head)
+    if base not in _ON_TOP:
+        _ON_TOP[base] = type(base.__name__ + "WithTower", (base,), {"forward": _with_tower_forward})
+    head.__class__ = _ON_TOP[base]
+    head.top = TowerHead(c, head.n_out if hasattr(head, "n_out") else head.fc2.out_channels, kind, width)
+    nn.init.zeros_(head.top.local.weight)
+    nn.init.zeros_(head.top.local.bias)
+    return head
 
 
 class KronGenome(nn.Module):
@@ -1205,7 +1226,10 @@ class KronGenome(nn.Module):
             n, kind, w = str(t[0]), str(t[1]), int(t[2]) if len(t) > 2 else 64
             if n not in self.xheads or self.xhead_bin[n] != 1:
                 raise ValueError(f"xhead_towers {t}: name a per-base head of xheads {names}")
-            self.xheads[n] = TowerHead(width, dict((r[0], r[1]) for r in rows)[n], kind, w)
+            if kind.endswith("+"):                    # on top of the run's own head, which keeps its weights' names
+                tower_on_top(self.xheads[n], width, kind[:-1], w)
+            else:
+                self.xheads[n] = TowerHead(width, dict((r[0], r[1]) for r in rows)[n], kind, w)
         hints = {str(h[0]): int(h[1]) for h in c.xhead_hints}
         if set(hints) - set(names) or any(k < 1 for k in hints.values()):
             raise ValueError(f"xhead_hints {c.xhead_hints} must name heads of xheads {names}, with channels >= 1")
