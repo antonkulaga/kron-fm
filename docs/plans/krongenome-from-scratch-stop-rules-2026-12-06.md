@@ -204,3 +204,10 @@ refit's score adds nothing on top; within missense the gain is +.04 [-.011, +.08
 refit learned population tolerance (the genetic code), not variant effect beyond annotation.
 **Rule:** a ClinVar or zero-shot variant result is quoted only with (1) the within-missense AUROC, (2) what the score
 adds to consequence + type × CpG in a chromosome-CV fit, (3) the subset absent from training panels and chromosomes.
+
+## 20k read (10 Dec 2026, 05:2x CET): the rule is not met; the 6 Dec stage-2 runs continue
+
+At 20k, track bench on AlphaGenome's fold-held-out windows (scored together in one bench folder): 32bp, 8 Dec splice AP chr8
+.351 vs .330 (64bp, 6 Dec) / .310 (32bp, 6 Dec), met; chr9 .261 vs .267 / .259, **not met** (needs > .02 over both);
+DNase r chr8 .644 vs .583 / .577, chr9 .609 vs .566 / .558, met; held-out bits 1.738 vs 1.763 (32bp, 6 Dec), met.
+Reported, not deciding: binding chr8/9 .628 vs .568 / .518, HAR chr8/9 .665 vs .612 / .615, genes6 .494 vs .501 / .532.
