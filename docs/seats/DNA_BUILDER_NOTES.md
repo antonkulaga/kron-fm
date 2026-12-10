@@ -2103,3 +2103,8 @@ Built today on requests from Anton's threads (trainer runs them):
   forbid training on its outputs: no distillation from it.
 - Note for outside runs: Astra read files outside its copy (scratch predictions, checkpoints' metadata); nothing
   personal, nothing written. A stricter run needs the engine's `--deny`.
+- 10 Dec, 18:04 CET: splice round 1 read (trainer 648963818): both-strand scoring +.022 free; L over C +.031
+  (chr9 +.015, under the bar); fresh heads at 3k steps reach only ~.30. **UL at chance was my bug:** value stores
+  did not swap stranded channels on a flipped window; fixed f1af0f9 (affects the missense head of "32bp full",
+  started before the fix). Asked the trainer to restart on f1af0f9 and rerun UL (648967122). mm39 missense store
+  rebuilt after an empty first build (a49c1de). Site-usage store `hg38/splice-site-usage-gtex-v1-bin1` (0e4aded).
