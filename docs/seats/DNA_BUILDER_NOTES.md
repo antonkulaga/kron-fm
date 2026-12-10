@@ -2083,3 +2083,23 @@ Built today on requests from Anton's threads (trainer runs them):
   functions): DMS-trained -.036; ClinVar cross-fitted by transcript +.021 [+.009, +.032]. The protein table is the
   missense score. mm39 RNA at 32 bp built and checked (r = 1.0000 with the 128-bp store), told (648728283); open:
   whether rna462b reads the T2T mouse and chm13 RNA stores.
+
+## State on 10 Dec 2026, 13:54 CET
+
+- **ESM missense as tracks** (Anton 648861941): `prep_missense_store.py` (f2b8b1a), hg38 store
+  `tracks/hg38/esm2-missense-v1-bin1` built and checked (value store, channels to_A..to_T, ClinVar .916 read from
+  it, stop value -16.75); in both full runs from step 0 (trainer 648863775). **mm39 owed:** universe job 6802501,
+  then ESM + store 6802503 (scratch `missense/llr-mm39.sbatch`, takes hg38's stop value); waiter br81q4tmx. Check
+  it as hg38's, tell the trainer; it joins at the 10k restart. If the head trains slowly: targets / 4.
+- **64bp full** = 32bp full with `--n-down 6`: 32-bp stores serve a 64-bp core as they are (told 648858410).
+- **Splicing** (Anton 648873375: brainstorm with Astra, quick frozen-trunk tests). Astra's round: scratch
+  `design-2026/round5/astra.md` (brief `brief5.md`). Finding: D places the base inside a bin (.91-.93, AG1
+  .94-.96) but ranks bins worse (.54/.44 against .59/.52); false calls carry the motif. Ranked table posted
+  (648879693). **Built:** `TowerHead`, `--xhead-tower NAME=short|long[:WIDTH]` (eef2b65, pushed). Flags for arms
+  C / S / L on D 328k sent (648879764): `--init-fresh xheads.splice --train-only xheads.splice --mask-prob 0`.
+  **Owed next, for the winner:** hard-negative sampling (decoys with the motif), usage at 1 bp from the GTEx
+  junction tables, pair scoring, strand averaging in `xhead_bench.py`, a true 3-class loss; fix the principal
+  splice test (144 of 250 genes on chr3, a training chromosome; targets per transcript). AlphaGenome's API terms
+  forbid training on its outputs: no distillation from it.
+- Note for outside runs: Astra read files outside its copy (scratch predictions, checkpoints' metadata); nothing
+  personal, nothing written. A stricter run needs the engine's `--deny`.
