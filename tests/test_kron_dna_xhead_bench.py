@@ -131,6 +131,21 @@ def test_targets_score_and_report_run_end_to_end(genomes, tmp_path, monkeypatch,
     assert not np.array_equal(np.load(b / "splice.npy"), np.load(d / "splice.npy"))
     assert np.isfinite(np.load(b / "splice.npy").astype(np.float32)).all()
     shutil.rmtree(b)                                     # the report below compares the two sources it names
+    # a head trained on other channels is refused, unless its first four are the site classes under other names
+    use = ["usage_max_" + i for i in XB.SPLICE_IDS] + ["usage_mean_" + i for i in XB.SPLICE_IDS]
+    for name, ids in (("usage", use), ("other", ["a", "b", "c", "d"])):
+        torch.save({"model": model.state_dict(), "config": cfg.to_dict(), "step": 7,
+                    "run_record": {"xheads": {"stores": {"splice": {"ids": ids}}}}}, tmp_path / f"{name}.pt")
+    res = run("score", bench, f"usage={tmp_path / 'usage.pt'}", "--context", 768, "--device", "cpu", "--name", "hgt")
+    assert res.exit_code != 0 and "was trained on channels" in res.output
+    res = run("score", bench, f"other={tmp_path / 'other.pt'}", "--context", 768, "--device", "cpu", "--name", "hgt",
+              "--splice-as-is")
+    assert res.exit_code != 0 and "first four channels" in res.output
+    res = run("score", bench, f"usage={tmp_path / 'usage.pt'}", "--context", 768, "--device", "cpu", "--name", "hgt",
+              "--splice-as-is")
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert np.array_equal(np.load(bench / "pred" / "usage" / "splice.npy"), np.load(d / "splice.npy"))
+    shutil.rmtree(bench / "pred" / "usage")
     c = bench / "pred" / "capped"
     assert np.allclose(np.load(c / "dnase_128.npy"), np.load(d / "dnase_128.npy"), rtol=1e-4, atol=1e-4)
     assert np.allclose(np.load(c / "splice.npy").astype(np.float32), np.load(d / "splice.npy").astype(np.float32),

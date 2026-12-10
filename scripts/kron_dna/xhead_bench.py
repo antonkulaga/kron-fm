@@ -137,6 +137,9 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
           chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap: e.g. 131072 runs a 1 Mb context "
                                             "on an 11 GB card; 0: the whole window at once)"),
           shard: str = typer.Option("", help="i/n: windows k % n == i only, under BENCH/shards/; then merge"),
+          splice_as_is: bool = typer.Option(False, help="score --splice-head's first four outputs as the four site "
+                                            "classes whatever its channels are called: for a head trained on another "
+                                            "store laid out in the same order (prep_site_usage_store.py's usage_max_*)"),
           both_strands: bool = typer.Option(False, help="also run each window's reverse complement and average the "
                                             "two: splice as probabilities (each channel with its other-strand "
                                             "partner), DNase as log1p signal. Twice the forward cost; give such a "
@@ -175,6 +178,11 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
             if not h:
                 continue
             got = rec.get(h, {})
+            if h == splice_head and splice_as_is:
+                if got.get("ids") is not None and [str(i).split("_", 2)[-1] for i in got["ids"][:4]] != SPLICE_IDS:
+                    raise typer.BadParameter(f"{label}: --splice-as-is needs the head's first four channels to end in "
+                                             f"{SPLICE_IDS}, got {got['ids'][:4]}")
+                continue
             if got.get("ids") is not None and list(got["ids"]) != list(st["ids"]):
                 raise typer.BadParameter(f"{label}: head {h} was trained on channels {got['ids']}, the targets are {st['ids']}")
         if chunk and not EK.capped_ok(model):
