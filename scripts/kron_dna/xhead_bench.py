@@ -113,6 +113,19 @@ def codes_of(contigs: pl.DataFrame, bases: np.ndarray, chrom: str, lo: int, hi: 
     return out
 
 
+SPLICE_OTHER_STRAND = [2, 3, 0, 1]      # SPLICE_IDS read on the other strand: a plus-strand donor is its minus-strand donor
+
+
+def splice_both_strands(forward: torch.Tensor, reverse: torch.Tensor) -> torch.Tensor:
+    """Splice logits ``[L, 4]`` of a window averaged with those of its reverse complement ``reverse`` (the model's
+    output on the other strand, in that strand's reading order): ``reverse`` is laid back on the window (positions
+    reversed, each channel taken from its other-strand partner) and the two are averaged as probabilities; the
+    logit of the mean is returned, so it ranks as a probability does."""
+    back = reverse.flip(0)[:, SPLICE_OTHER_STRAND]
+    p = (torch.sigmoid(forward.float()) + torch.sigmoid(back.float())) / 2
+    return torch.logit(p.clamp(1e-7, 1 - 1e-7))
+
+
 @app.command()
 def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT (a file or run dir)"),
           context: int = typer.Option(1048576, help="bases given to the model, centred on each window"),
@@ -123,7 +136,11 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
           dtype: str = typer.Option("bf16", help="bf16 | fp16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap: e.g. 131072 runs a 1 Mb context "
                                             "on an 11 GB card; 0: the whole window at once)"),
-          shard: str = typer.Option("", help="i/n: windows k % n == i only, under BENCH/shards/; then merge")) -> None:
+          shard: str = typer.Option("", help="i/n: windows k % n == i only, under BENCH/shards/; then merge"),
+          both_strands: bool = typer.Option(False, help="also run each window's reverse complement and average the "
+                                            "two: splice as probabilities (each channel with its other-strand "
+                                            "partner), DNase as log1p signal. Twice the forward cost; give such a "
+                                            "run its own label")) -> None:
     """KronGenome's further heads on every window: predictions in the benchmark's form, under pred/<label>/."""
     sh = EK.parse_shard(shard)
     if not (bench / "READY").exists():
@@ -187,7 +204,20 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
                                                                               # first (--xhead-species adds more)
                 p_log, _ = X.eval_pair(ds, pd, torch.zeros_like(pd), consts)
                 d128[k] = log1p_bins(p_log.cpu().numpy())
-            sp[k] = model.last_x[splice_head][0][:, :4].float().clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
+            spk = model.last_x[splice_head][0][:, :4].float()
+            if both_strands:                                          # the flanks are equal, so the reversed window
+                rc = torch.from_numpy(G.reverse_complement(seq.cpu().numpy())).to(dev)   # is the same bases
+                with torch.no_grad(), EK.autocast(dev, dtype):
+                    if chunk:
+                        EK.forward_capped(model, rc, ctx, (flank, flank + WIN), chunk)
+                    else:
+                        model(rc[None], seg, ctx)
+                spk = splice_both_strands(spk, model.last_x[splice_head][0][:, :4].float())
+                if dnase_head:
+                    pr = model.last_x[dnase_head][0].float()[:, :len(ds.ids)].flip(0)
+                    r_log, _ = X.eval_pair(ds, pr, torch.zeros_like(pr), consts)
+                    d128[k] = (d128[k] + log1p_bins(r_log.cpu().numpy())) / 2
+            sp[k] = spk.clamp(-6e4, 6e4).cpu().numpy().astype(np.float16)
             if k % 16 == 0:
                 typer.echo(f"{label}: window {k + 1}/{len(rows)}, {time.time() - t0:.0f} s")
         out.mkdir(parents=True, exist_ok=True)
@@ -195,7 +225,7 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
         np.save(out / "splice.npy", sp)
         (out / "index.json").write_text(json.dumps(dict(
             label=label, source=str(where), kind="KronGenome", dnase_head=dnase_head or None, splice_head=splice_head, step=int(state.get("step", -1)), context=context,
-            windows=rows, dtype=dtype, chunk=chunk, shard=list(sh) if sh[1] > 1 else None, xhead_kind=model.config.xhead_kind,
+            windows=rows, dtype=dtype, chunk=chunk, both_strands=both_strands, shard=list(sh) if sh[1] > 1 else None, xhead_kind=model.config.xhead_kind,
             xhead_layers=model.config.xhead_layers, n_layers=model.config.n_layers,
             commit=((state.get("run_record") or {}).get("source") or {}).get("commit"),
             seconds=round(time.time() - t0, 1), heads_run_on="the window's 131,072 bases (x_span), trunk on the whole context"),

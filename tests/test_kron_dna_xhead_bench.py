@@ -23,6 +23,20 @@ def direct_ap(score: np.ndarray, label: np.ndarray, weight: np.ndarray) -> float
     return float((tp[y > 0] / (np.flatnonzero(y) + 1)).sum() / y.sum())
 
 
+def test_both_strands_lays_the_other_strand_back_and_averages_probabilities():
+    import torch
+
+    f = torch.full((5, 4), -20.0)
+    r = torch.full((5, 4), -20.0)
+    f[1, 0] = 20.0                                       # the forward pass: a plus-strand donor at base 1
+    r[4 - 1, 2] = 20.0                                   # the other strand sees it as ITS minus donor, at 4 - 1
+    r[0, 1] = 20.0                                       # and calls a plus acceptor at its base 0: our minus acceptor at 4
+    out = torch.sigmoid(XB.splice_both_strands(f, r))
+    assert out[1, 0] > 0.99                              # both agree
+    assert abs(float(out[4, 3]) - 0.5) < 1e-3            # one of the two: the mean of 1 and 0
+    assert float(out.sum()) < 1.6                        # nothing else
+
+
 def test_ranked_ap_equals_the_definition_with_and_without_window_weights():
     rng = np.random.default_rng(0)
     n, length = 6, 50
@@ -108,6 +122,15 @@ def test_targets_score_and_report_run_end_to_end(genomes, tmp_path, monkeypatch,
     res = run("score", bench, f"capped={tmp_path / 'ck.pt'}", "--context", 768, "--device", "cpu", "--name", "hgt",
               "--chunk", 256)                            # the memory cap: the same predictions
     assert res.exit_code == 0, res.output + repr(res.exception)
+    res = run("score", bench, f"both={tmp_path / 'ck.pt'}", "--context", 768, "--device", "cpu", "--name", "hgt",
+              "--both-strands", "--dtype", "fp32")       # the two strands averaged: other numbers, the same form
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    b = bench / "pred" / "both"
+    assert json.loads((b / "index.json").read_text())["both_strands"] is True
+    assert np.load(b / "splice.npy").shape == (2, 256, 4) and np.load(b / "dnase_128.npy").shape == (2, 2, 3)
+    assert not np.array_equal(np.load(b / "splice.npy"), np.load(d / "splice.npy"))
+    assert np.isfinite(np.load(b / "splice.npy").astype(np.float32)).all()
+    shutil.rmtree(b)                                     # the report below compares the two sources it names
     c = bench / "pred" / "capped"
     assert np.allclose(np.load(c / "dnase_128.npy"), np.load(d / "dnase_128.npy"), rtol=1e-4, atol=1e-4)
     assert np.allclose(np.load(c / "splice.npy").astype(np.float32), np.load(d / "splice.npy").astype(np.float32),
