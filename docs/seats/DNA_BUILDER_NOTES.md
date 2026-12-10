@@ -2078,3 +2078,8 @@ Built today on requests from Anton's threads (trainer runs them):
   (.449 against .532), closed for now, so haplotype version 2 waits. The protein log-odds table is public as the
   dataset longevity-genie/kron-protein-llr. GitHub login is back: branch pushed. Owed: mm39 RNA at 32 bp (6792880
   still running), then step 1's c - a.
+- 10 Dec, 03:56 CET: **missense step 1 is read, step 2 is not built.** Trainer (648739998): frequency labels,
+  c - a = -.088 on absent + unseen. My check with other labels (648740517, a scratch run with missense_fit's own
+  functions): DMS-trained -.036; ClinVar cross-fitted by transcript +.021 [+.009, +.032]. The protein table is the
+  missense score. mm39 RNA at 32 bp built and checked (r = 1.0000 with the 128-bp store), told (648728283); open:
+  whether rna462b reads the T2T mouse and chm13 RNA stores.
