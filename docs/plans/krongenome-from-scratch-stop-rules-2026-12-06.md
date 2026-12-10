@@ -238,3 +238,19 @@ the same step, read from stage 1 and 2 (to 20k; stage 3 changed stores and is no
   (checkpoints kept) and its card returns; the design keeps the fused readout.
 - **Read at 10k** for direction only (no stop): the same three lines.
 - **Cost recorded:** time per step against the control at 1k and 10k.
+
+## Withdrawn 10 Dec 12:05 CET: the decoder control above; replaced by "32bp full, 10 Dec" (written before its step 1k)
+
+Anton (648849737, 648849864): "all possible improvements", "I can't spend a week just to run same but with one decoder
+added". Job 6801803 stopped after 4 minutes, no result read. Its card runs job 6802095, `N-SCRATCH32FULL-C15`, launcher
+`denovo/scratch32full.sbatch`, code 6386b3b (dna-builder head), from step 0: the stage-3 setup of "32bp, 8 Dec" with
+a U-Net decoder, every track head at 32 bp except histone and bench9 (rna462b now included; its T2T PRO-seq species
+entry dropped, 128-bp only), reporter v2-nohar, mouse on mm39 with methylation, progress line every 100 steps.
+
+- **Control:** "32bp, 8 Dec" at the same step (stages 1-2 to 20k), same 1 Mb windows. It differs in several parts at
+  once, so a pass says the package is better; it does not say which part.
+- **Pass at 20k:** track-bench splice-site AP above the control by more than .02 on both chr8 and chr9; DNase r, genes
+  F1 on six species, and held-out bits each no more than .02 worse.
+- **On pass:** it becomes the 32-bp line and "32bp, 8 Dec" stage 3 gives its card back. **On fail:** it stops,
+  checkpoints kept, card returns.
+- **10k:** the same lines for direction only.
