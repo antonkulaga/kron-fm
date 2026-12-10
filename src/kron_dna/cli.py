@@ -980,6 +980,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  xhead_layers: int = typer.Option(2, help="with --xhead-kind kron: KronLSTM layers per head"),
                  xhead_step_bases: int = typer.Option(32, help="with --xhead-kind kron: bases per KronLSTM step"),
                  xhead_width: int = typer.Option(128, help="with --xhead-kind kron: the heads' KronLSTM width"),
+                 xhead_tower: list[str] = typer.Option([], help="NAME=KIND[:WIDTH]: the per-base --xhead NAME is a tower "
+                                                "of residual dilated convolutions at single bases over the decoder "
+                                                "states, whatever --xhead-kind says. KIND short (one block, 9 bases) "
+                                                "or long (SpliceAI's 10k stack, about 5 kb a side); WIDTH 64. With "
+                                                "--init, name the head in --init-fresh. Repeatable"),
                  xhead_cycle: str = typer.Option("", help="train one group of --xhead heads per optimizer step, in "
                                                  "turn: groups split by ';', heads by ',' (e.g. 'dnase,splice;rna;chip'"
                                                  "); every head in some group; a head's loss is scaled by groups / the "
@@ -2792,6 +2797,17 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     elif mito and n_contexts < G.N_CONTEXTS_ORGANELLE:
         raise typer.BadParameter(f"--mito tags windows with genetic-code ids up to 33: --n-contexts must be at least "
                                  f"{G.N_CONTEXTS_ORGANELLE}")
+    x_towers = []
+    for spec_t in xhead_tower:
+        name_t, _, rest_t = spec_t.partition("=")
+        kind_t, _, width_t = rest_t.partition(":")
+        if name_t not in xhead_sizes or kind_t not in G.TOWERS or (width_t and not width_t.isdigit()):
+            raise typer.BadParameter(f"--xhead-tower {spec_t!r}: give NAME=KIND[:WIDTH] for a NAME of --xhead and a "
+                                     f"KIND of {sorted(G.TOWERS)}")
+        if x_bin.get(name_t, 1) != 1:
+            raise typer.BadParameter(f"--xhead-tower {name_t}: a tower is per base, the head's bin is {x_bin[name_t]}")
+        x_towers.append([name_t, kind_t, int(width_t or 64)])
+        say(f"--xhead-tower: {name_t} is a {kind_t} tower, width {int(width_t or 64)}, {G.tower_reach(kind_t)} bases a side")
     config = G.KronGenomeConfig(d_model=d_model, n_layers=n_layers, n_heads=n_heads, stem_channels=stem_channels, n_down=n_down,
                                 xheads=[[n_x, k_x] + ([x_bin[n_x]] if x_bin.get(n_x, 1) > 1 else [])
                                         for n_x, k_x in xhead_sizes.items()], xhead_hidden=xhead_hidden,
@@ -2800,6 +2816,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 xheads_core=[t_.strip() for t_ in xhead_core.split(",") if t_.strip()],
                                 xhead_kind=xhead_kind, xhead_layers=xhead_layers, xhead_bin=xhead_step_bases,
                                 xhead_width=xhead_width,
+                                xhead_towers=x_towers,
                                 n_tracks=len(G.TRACKS) if labels else 0, arch=arch, head_hidden=head_hidden,
                                 n_contexts=n_contexts, n_in_extra=n_in_extra, jepa=jepa_weight > 0,
                                 jepa_pred_kind=jepa_pred, jepa_pred_layers=jepa_pred_layers,

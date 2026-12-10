@@ -198,6 +198,9 @@ class KronGenomeConfig:
     xhead_layers: int = 2       # kron: KronLSTM layers per head
     xhead_bin: int = 32         # kron: bases per step of the heads' KronLSTM
     xhead_width: int = 128      # kron: the heads' KronLSTM width
+    xhead_towers: list = field(default_factory=list)   # [name, kind, width] per head that is a TowerHead in place
+                                # of the run's kind: residual convolutions at single bases over the decoder states.
+                                # kind "short": one block of 9 bases; "long": SpliceAI's 10k stack (about 5 kb a side)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -980,6 +983,58 @@ class KronHead(nn.Module):
         return local + F.pad(wide, (0, x.shape[-1] - wide.shape[-1]))
 
 
+TOWERS = {"short": [(9, 1)],
+          "long": [(11, 1)] * 4 + [(11, 4)] * 4 + [(21, 10)] * 4 + [(41, 25)] * 4}     # SpliceAI-10k's blocks
+
+
+class TowerBlock(nn.Module):
+    """A pre-norm residual block of two dilated convolutions (SpliceAI's residual unit, per-position norm); the
+    second starts at zero, so the block starts as the identity."""
+
+    def __init__(self, c: int, k: int, dilation: int) -> None:
+        super().__init__()
+        pad = (k - 1) // 2 * dilation
+        self.norm1, self.conv1 = ChannelRMSNorm(c), nn.Conv1d(c, c, k, padding=pad, dilation=dilation)
+        self.norm2, self.conv2 = ChannelRMSNorm(c), nn.Conv1d(c, c, k, padding=pad, dilation=dilation)
+        nn.init.zeros_(self.conv2.weight)
+        nn.init.zeros_(self.conv2.bias)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x + self.conv2(norm_act(self.norm2, self.conv1(norm_act(self.norm1, x))))
+
+
+class TowerHead(nn.Module):
+    """A head for what is decided base by base from its neighbourhood (splice sites): a per-base linear readout of
+    the decoder states plus a stack of residual dilated convolutions at single bases (``TOWERS[kind]``; "long"
+    reaches about 5 kb to each side, as SpliceAI's 10k model). Unlike :class:`KronHead`, whose recurrent part gives
+    one value to all bases of a step, every base here gets its own context. Its context is the stretch it is
+    given, as a KronHead's: in training the supervised span, in a split forward each card's piece. The tower's
+    output map starts at zero: at the start the head is its linear readout."""
+
+    def __init__(self, c: int, t: int, kind: str = "long", width: int = 64) -> None:
+        super().__init__()
+        if kind not in TOWERS:
+            raise ValueError(f"tower kind must be one of {sorted(TOWERS)}, got {kind!r}")
+        self.n_out, self.kind = t, kind
+        self.norm, self.local, self.down = ChannelRMSNorm(c), nn.Conv1d(c, t, 1), nn.Conv1d(c, width, 1)
+        self.blocks = nn.ModuleList(TowerBlock(width, k, d) for k, d in TOWERS[kind])
+        self.out = nn.Conv1d(width, t, 1)
+        nn.init.zeros_(self.out.weight)
+        nn.init.zeros_(self.out.bias)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        z = self.norm(x)
+        h = self.down(z)
+        for block in self.blocks:
+            h = block(h)
+        return self.local(z) + self.out(h)
+
+
+def tower_reach(kind: str) -> int:
+    """Bases to each side that a tower of ``kind`` reads."""
+    return sum(2 * (k - 1) // 2 * d for k, d in TOWERS[kind])
+
+
 class KronGenome(nn.Module):
     """``[B, L]`` bases (L a multiple of ``2**n_down``) -> ``[B, L, 4]`` masked-base logits, the core states and, with
     ``n_tracks``, ``[B, L, n_tracks]`` track logits (else None).
@@ -1146,6 +1201,11 @@ class KronGenome(nn.Module):
         else:
             raise ValueError(f"xhead_kind must be mlp or kron, got {c.xhead_kind!r}")
         self.xhead_bin = {n: b for n, _, b in rows}
+        for t in c.xhead_towers:                      # these heads are towers, whatever the run's kind
+            n, kind, w = str(t[0]), str(t[1]), int(t[2]) if len(t) > 2 else 64
+            if n not in self.xheads or self.xhead_bin[n] != 1:
+                raise ValueError(f"xhead_towers {t}: name a per-base head of xheads {names}")
+            self.xheads[n] = TowerHead(width, dict((r[0], r[1]) for r in rows)[n], kind, w)
         hints = {str(h[0]): int(h[1]) for h in c.xhead_hints}
         if set(hints) - set(names) or any(k < 1 for k in hints.values()):
             raise ValueError(f"xhead_hints {c.xhead_hints} must name heads of xheads {names}, with channels >= 1")
@@ -1222,7 +1282,7 @@ class KronGenome(nn.Module):
                 continue
             b = self.xhead_bin[n]
             if hi == lo:                                  # nothing of the span in this stretch
-                out[n] = x.new_zeros(x.shape[0], 0, h.n_out if isinstance(h, KronHead) else h.fc2.out_channels)
+                out[n] = x.new_zeros(x.shape[0], 0, h.n_out if isinstance(h, (KronHead, TowerHead)) else h.fc2.out_channels)
                 continue
             if (lo % b) or ((hi - lo) % b):               # a cut bin would be averaged over fewer bases, or dropped
                 raise ValueError(f"xhead {n}: bases {lo}:{hi} are not whole bins of {b} (windows, split pieces and "

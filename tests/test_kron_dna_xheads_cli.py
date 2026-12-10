@@ -323,6 +323,23 @@ def test_a_head_is_added_on_a_plain_resume(genomes, tmp_path, monkeypatch):
     assert res.exit_code != 0 and "must come first" in MGT.flat(res.output + repr(res.exception))
 
 
+def test_a_tower_head_trains_on_a_label_store(genomes, tmp_path, monkeypatch):
+    """--xhead-tower splice=short:32 reaches the model's config (the model here is a stub: the head itself is tested
+    in test_kron_dna_xheads.py), the head trains and is scored; an unknown kind is refused."""
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    d = splice_labels(tmp_path, genomes["hgt"])
+    args = [a if a != "splice:2" else f"splice:{d}" for a in child] + ["--xhead-tower", "splice=short:32"]
+    res, _ = run(cli, monkeypatch, root, tmp_path / "child", args)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "splice is a short tower, width 32, 8 bases a side" in MGT.flat(res.output)
+    f = torch.load(tmp_path / "child" / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert f["config"]["xhead_towers"] == [["splice", "short", 32]]
+    s = pl.read_csv(tmp_path / "child" / "xheads.csv").filter(pl.col("head") == "splice")
+    assert set(s["heldout_metric"].to_list()) == {"average_precision"} and s["updates"][-1] > 0
+    res, _ = run(cli, monkeypatch, root, tmp_path / "bad", child + ["--xhead-tower", "splice=wide"])
+    assert res.exit_code != 0
+
+
 def test_another_head_kind_starts_from_init_and_never_on_a_plain_resume(genomes, tmp_path, monkeypatch):
     """--xhead-kind kron on a checkpoint whose heads are MLPs: --init drops their weights (the new heads start
     untrained, the trunk is the checkpoint's); a plain resume refuses, since the stage's heads would change kind."""

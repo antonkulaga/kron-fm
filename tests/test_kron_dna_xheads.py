@@ -446,3 +446,51 @@ def test_kron_head_pools_before_its_map(device):
     old = h.local(z) + torch.repeat_interleave(h.out(q.reshape(b, n, d).transpose(1, 2)), h.bin, dim=-1)
     assert torch.allclose(h(x), old, atol=1e-5, rtol=1e-4)
     assert h(torch.randn(1, 24, 4, device=device)).shape == (1, 5, 4)     # shorter than one step
+
+
+# ------------------------------------------------------------------------------------------ tower heads (TowerHead)
+
+@pytest.mark.parametrize("kind,reach", [("short", 8), ("long", 5000)])
+def test_a_tower_head_starts_as_its_linear_readout_and_reads_its_reach(device, kind, reach):
+    """A tower's output map starts at zero, so at the start the head is the per-base linear readout; once it is
+    not, a change of the states at one base moves the outputs up to ``tower_reach`` bases away and no further."""
+    assert G.tower_reach(kind) == reach
+    torch.manual_seed(0)
+    h = G.TowerHead(24, 4, kind, width=16).to(device).eval()
+    n = 2 * reach + 41
+    x = torch.randn(1, 24, n, device=device)
+    with torch.no_grad():
+        assert torch.allclose(h(x), h.local(h.norm(x)), atol=1e-6)
+        torch.nn.init.normal_(h.out.weight, std=0.5)
+        for b in h.blocks:
+            torch.nn.init.normal_(b.conv2.weight, std=0.2)
+        y0 = h(x)
+        x2 = x.clone()
+        x2[0, :, reach + 20] += 1.0
+        moved = ((h(x2) - y0).abs().amax(1)[0] > 1e-6).nonzero().flatten()
+    assert int(moved.min()) >= 20 and int(moved.max()) <= 2 * reach + 20
+    assert int(moved.max()) - int(moved.min()) > reach            # it does read far, not only at the base
+
+
+def test_a_tower_replaces_the_named_head_only_and_splits_as_the_whole(device, monkeypatch):
+    forced_replicas(monkeypatch)
+    cfg = {**small("v2", xhead_kind="kron", xhead_bin=4, xhead_width=64).config.to_dict(),
+           "xheads": [["splice", 4], ["other", 3]], "xhead_towers": [["splice", "short", 32]]}
+    torch.manual_seed(1)
+    m = G.KronGenome(G.KronGenomeConfig(**cfg)).to(device).eval()
+    assert isinstance(m.xheads["splice"], G.TowerHead) and isinstance(m.xheads["other"], G.KronHead)
+    again = G.KronGenome(G.KronGenomeConfig(**m.config.to_dict()))
+    again.load_state_dict(m.state_dict())                           # the config round-trips with its towers
+    seq, seg, ctx, extra = batch_for(2, 2048, device)
+    with torch.no_grad():
+        torch.nn.init.normal_(m.xheads["splice"].out.weight, std=0.5)
+        m(seq, seg, ctx, extra)
+        whole = m.last_x["splice"].clone()
+        assert whole.shape == (2, 2048, 4)
+        pieces, _ = m.forward_split(seq, seg, ctx, extra, devices=[device, device], by="rows")
+        got = torch.zeros_like(whole)
+        for p in pieces:
+            got[p.rows, p.start:p.end] = p.x["splice"].to(device)
+    assert torch.allclose(got, whole, atol=2e-4, rtol=2e-4)
+    with pytest.raises(ValueError):
+        G.KronGenome(G.KronGenomeConfig(**{**cfg, "xheads": [["splice", 4, 16]]}))   # a tower is per base
