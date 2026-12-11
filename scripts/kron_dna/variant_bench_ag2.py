@@ -1,0 +1,221 @@
+"""AlphaGenome 2 (the API) on allele-specific binding, in the form ``variant_bench.py report-asb`` reads, so the
+board ranks it beside our models and AlphaGenome 1. Evaluation only: AlphaGenome's outputs are non-commercial and
+its terms forbid training on them; nothing written here feeds a training job.
+
+    uv run python scripts/kron_dna/variant_bench_ag2.py OUT --sites-from PRED --like PRED_AG1 [--label L]
+        [--model all-folds] [--workers 4] [--limit N] [--ag-dir AG_DIR]
+
+AlphaGenome 2 predicts one condition (cell type, tissue) per call. A site is called once per biosample among its
+rows' channels, with that biosample's ontology term as the condition (taken from AlphaGenome 1's track dump, by the
+biosample's name), and AlphaGenome 2's ChIP-TF tracks of that condition fill our channels of that biosample by factor
+name (observed tracks first; an imputed one only where no observed one exists, counted in the record).
+
+``--sites-from`` is one of our models' ASB predictions (its ``sites.parquet`` and its scoring settings: window,
+flank, the ASB table), so AlphaGenome 2 reads the same sites in the same 131 kb window. ``--like`` is AlphaGenome 1's
+prediction on them: only its channels are scored, so the three are compared on the same rows and channels. The
+read-out is ``variant_bench_ag.readout`` (the signal summed over the flank's 128-bp bins).
+
+Results are cached per (site, condition) under ``OUT/pred/LABEL/cache/``, so a rerun or a larger ``--limit`` goes on
+where the last stopped. A condition the API refuses (it lacks some cell types) is recorded as such and not asked
+again. The API key is read from ``$ALPHAGENOME_KEY_FILE`` and never printed.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import typer
+
+BIN = 128
+low = lambda s: str(s or "").strip().lower()
+
+
+def _ag1():
+    spec = importlib.util.spec_from_file_location("variant_bench_ag", Path(__file__).with_name("variant_bench_ag.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def calls_of(sites: pl.DataFrame, table: pl.DataFrame, ids: list[str], tracks: list[dict],
+             curie_of: dict[str, str]) -> pl.DataFrame:
+    """The calls a run makes: one per (site, biosample) among the site's rows' channels that are in ``ids``, with the
+    biosample's ontology term. Columns site, chrom, pos, ref, alt, read, w_lo, flank, biosample, curie. A biosample
+    with no term is left out."""
+    bio = {i: low(t.get("biosample")) for i, t in zip(ids, tracks)}
+    rows = (table.join(sites, on=["chrom", "pos", "ref", "alt"]).select("site", "channels")
+            .explode("channels").filter(pl.col("channels").is_in(ids)))
+    rows = rows.with_columns(biosample=pl.col("channels").replace_strict(bio, default=None)).drop("channels").unique()
+    rows = rows.with_columns(curie=pl.col("biosample").replace_strict(curie_of, default=None)).filter(
+        pl.col("curie").is_not_null())
+    return sites.join(rows, on="site").sort("site", "biosample")
+
+
+def columns_for(ids: list[str], tracks: list[dict], biosample: str, meta) -> tuple[dict[int, list[int]], int]:
+    """For one call's track metadata ``meta`` (AlphaGenome 2's ChIP-TF tracks of one condition: rows with
+    ``transcription_factor`` and ``imputation_mode``), our channels of ``biosample`` -> the matching columns, observed
+    tracks first, imputed only where no observed one exists; and how many channels took imputed ones."""
+    obs, imp = {}, {}
+    for j, (tf, mode) in enumerate(zip(meta["transcription_factor"], meta["imputation_mode"])):
+        (obs if mode == "observed" else imp).setdefault(low(tf), []).append(j)
+    out, imputed = {}, 0
+    for k, (i, t) in enumerate(zip(ids, tracks)):
+        if low(t.get("biosample")) != biosample:
+            continue
+        tf = low(t.get("target"))
+        if tf in obs:
+            out[k] = obs[tf]
+        elif tf in imp:
+            out[k] = imp[tf]
+            imputed += 1
+    return out, imputed
+
+
+def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-folds", model: str = "all-folds",
+        workers: int = 4, limit: int = 0, ag_dir: Path | None = None, client=None) -> None:
+    """The run; ``client`` stands in for the API in tests."""
+    AG = _ag1()
+    ours = json.loads((sites_from / "index.json").read_text())
+    ag1 = json.loads((like / "index.json").read_text())
+    ids = list(ag1["ids"])
+    rec = json.loads((Path(ag1["store"]) / "binned.json").read_text())
+    tracks = [dict(zip(rec["ids"], rec["tracks"]))[i] for i in ids]
+    ag_dir = ag_dir or Path(os.environ["AG_DIR"])
+    dump = pl.read_parquet(ag_dir / "meta" / "ag_human_tracks.parquet").filter(pl.col("output_type") == "CHIP_TF")
+    curie_of = {low(b): c for b, c in dump.select("biosample_name", "ontology_curie").unique("biosample_name").iter_rows()}
+    sites = (pl.read_parquet(sites_from / "sites.parquet").select("chrom", "pos", "ref", "alt", "read")
+             .unique().sort("chrom", "pos", "ref", "alt").with_row_index("site"))
+    sites = AG.in_window(sites, ours["context"], ours["edge"]).with_columns(flank=pl.lit(ours["flank"], pl.Int64))
+    table = pl.read_parquet(ours["variants"])
+    if ours.get("where"):
+        table = table.filter(pl.sql_expr(ours["where"]))
+    calls = calls_of(sites, table, ids, tracks, curie_of)
+    n_calls = calls.height
+    if limit:
+        calls = calls.head(limit)
+    dest = out / "pred" / label
+    (dest / "cache").mkdir(parents=True, exist_ok=True)
+    done = {}
+    for f in sorted((dest / "cache").glob("*.parquet")):
+        for s, b, k, r, a in pl.read_parquet(f).iter_rows():
+            done.setdefault((s, b), []).append((k, r, a))
+    todo = calls.filter(~pl.struct("site", "biosample").map_elements(lambda x: (x["site"], x["biosample"]) in done,
+                                                                    return_dtype=pl.Boolean))
+    typer.echo(f"{label}: {sites.height} sites, {n_calls} calls (site x biosample), {len(ids)} channels; "
+               f"{calls.height - todo.height} cached, {todo.height} to call")
+    if client is None:
+        from alphagenome.models.v2 import dna_client as dc
+        client = dc.create(Path(os.environ.get("ALPHAGENOME_KEY_FILE", Path.home() / ".config/kron-fm/alphagenome.key")
+                                ).read_text().strip(),
+                           model_version=getattr(dc.ModelVersion, model.upper().replace("-", "_")))
+    from alphagenome.data import genome
+    from alphagenome.models.v2 import dna_output
+    otype = dna_output.OutputType.CHIP_TF
+    lock, buf, stats = threading.Lock(), [], dict(imputed=0, empty=0, failed=0, seconds=[], unsupported=set())
+
+    def flush():
+        nonlocal buf
+        if buf:
+            pl.DataFrame(buf, schema=dict(site=pl.UInt32, biosample=pl.Utf8, channel=pl.Int64, ref=pl.Float32,
+                                          alt=pl.Float32), orient="row").write_parquet(
+                dest / "cache" / f"{time.time_ns()}.parquet")
+            buf = []
+
+    def call(r: dict):
+        lo = r["w_lo"]
+        iv = genome.Interval(r["chrom"], lo, lo + ours["context"])
+        var = genome.Variant(r["chrom"], r["pos"] + 1, r["ref"], r["alt"])          # AlphaGenome's are 1-based
+        t0 = time.time()
+        for attempt in range(5):
+            try:
+                o = client.predict_variant(iv, var, requested_outputs=[otype], condition=r["curie"])
+                break
+            except Exception as ex:                                                  # noqa: BLE001
+                if "INVALID_ARGUMENT" in str(ex):                                    # e.g. a condition it lacks
+                    return r, "unsupported", 0.0
+                if attempt == 4:
+                    typer.echo(f"site {r['site']} {r['curie']}: failed ({type(ex).__name__}: {str(ex)[:160]})")
+                    return r, None, 0.0
+                time.sleep(2 ** attempt)
+        return r, o, time.time() - t0
+
+    with ThreadPoolExecutor(max(workers, 1)) as pool:
+        futs = [pool.submit(call, r) for r in todo.iter_rows(named=True)]
+        for n, f in enumerate(as_completed(futs)):
+            r, o, sec = f.result()
+            with lock:
+                if o is None:
+                    stats["failed"] += 1
+                    continue
+                if o == "unsupported":                                    # cached, so a rerun does not ask again
+                    stats["unsupported"].add(r["curie"])
+                    buf.append((r["site"], r["biosample"], -2, np.nan, np.nan))
+                    continue
+                stats["seconds"].append(sec)
+                ref, alt = o.reference.chip_tf, o.alternate.chip_tf
+                cols, imputed = columns_for(ids, tracks, r["biosample"], ref.metadata.reset_index(drop=True))
+                stats["imputed"] += imputed
+                if not cols:
+                    stats["empty"] += 1
+                    buf.append((r["site"], r["biosample"], -1, np.nan, np.nan))  # called, nothing matched
+                rel = r["read"] - r["w_lo"]
+                pr = AG.readout(np.asarray(ref.values, np.float32), ref.resolution, rel, r["flank"], False)
+                pa = AG.readout(np.asarray(alt.values, np.float32), alt.resolution, rel, r["flank"], False)
+                for k, c in cols.items():
+                    buf.append((r["site"], r["biosample"], k, float(pr[c].mean()), float(pa[c].mean())))
+                if len(buf) >= 5000:
+                    flush()
+                if n % 200 == 0:
+                    typer.echo(f"call {n + 1}/{todo.height}, {sec:.2f} s")
+        flush()
+
+    got = pl.concat([pl.read_parquet(f) for f in sorted((dest / "cache").glob("*.parquet"))]) if any(
+        (dest / "cache").glob("*.parquet")) else pl.DataFrame(schema=dict(site=pl.UInt32, biosample=pl.Utf8,
+                                                                          channel=pl.Int64, ref=pl.Float32, alt=pl.Float32))
+    got_all = got
+    got = got.filter(pl.col("channel") >= 0).unique(["site", "channel"])
+    kept = sites.filter(pl.col("site").is_in(got["site"].unique().implode())).sort("site")
+    at = {s: i for i, s in enumerate(kept["site"].to_list())}
+    ref_out = np.full((kept.height, len(ids)), np.nan, np.float32)
+    alt_out = np.full((kept.height, len(ids)), np.nan, np.float32)
+    row = np.array([at[s] for s in got["site"].to_list()], dtype=np.int64)
+    ch = got["channel"].to_numpy()
+    ref_out[row, ch], alt_out[row, ch] = got["ref"].to_numpy(), got["alt"].to_numpy()
+    np.save(dest / "ref.npy", ref_out)
+    np.save(dest / "alt.npy", alt_out)
+    kept.drop("w_lo", "flank").write_parquet(dest / "sites.parquet")
+    secs = stats["seconds"]
+    info = dict(label=label, kind="AlphaGenome", source=f"alphagenome2-{model} (API)", step=-1, head="chiptf",
+                store=ag1["store"], from_store=ag1.get("from_store"), ids=ids, ag_output="CHIP_TF",
+                context=ours["context"], edge=ours["edge"], flank=ours["flank"], where=ours.get("where", ""),
+                read_col="", variants=ours["variants"], genome="hg38", sites_from=str(sites_from), like=str(like),
+                calls=n_calls, calls_this_run=todo.height, failed_this_run=stats["failed"],
+                channels_imputed_this_run=stats["imputed"], conditions_unsupported=sorted(stats["unsupported"] | set(
+                    calls.join(got_all.filter(pl.col("channel") == -2).select("site", "biosample").unique(),
+                               on=["site", "biosample"])["curie"].to_list())), calls_matching_nothing_this_run=stats["empty"],
+                sites_scored=kept.height, seconds_per_call_median=round(float(np.median(secs)), 3) if secs else None,
+                note="evaluation only; AlphaGenome 2 through the API, one condition per call; AlphaGenome units "
+                     "(summed over the flank's 128-bp bins)")
+    (dest / "index.json").write_text(json.dumps(info, indent=1))
+    typer.echo(f"done: {label}, {kept.height} sites, {len(got)} site channels; this run {todo.height} calls, "
+               f"{stats['failed']} failed, {stats['imputed']} imputed channels, median {info['seconds_per_call_median']} s")
+
+
+def main(out: Path, sites_from: Path = typer.Option(..., help="one of our models' ASB prediction folder"),
+         like: Path = typer.Option(..., help="AlphaGenome 1's ASB prediction folder: its channels are scored"),
+         label: str = "alphagenome2-all-folds", model: str = typer.Option("all-folds", help="all-folds | fold-1"),
+         workers: int = 4, limit: int = typer.Option(0, help="the first N calls only (a smoke run)"),
+         ag_dir: Path = typer.Option(None, help="AlphaGenome 1's folder, for its track dump (biosample -> ontology "
+                                                "term; default $AG_DIR)")) -> None:
+    run(out, sites_from, like, label, model, workers, limit, ag_dir)
+
+
+if __name__ == "__main__":
+    typer.run(main)
