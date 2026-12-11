@@ -713,9 +713,11 @@ def masked_base_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tenso
     """The mean cross-entropy over the masked bases (targets other than -100), and a zero tied to the logits when a
     batch has none: ``F.cross_entropy``'s own mean over no target is NaN, which one batch of N only, or one whose
     masked bases all fell inside hidden blocks, would put into every weight."""
-    total = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), targets.reshape(-1), ignore_index=-100,
-                            reduction="sum")
-    return total / (targets != -100).sum().clamp(min=1)
+    if not bool((targets != -100).any()):
+        return logits.float().sum() * 0.0
+    # with a target, F.cross_entropy's own mean: the same floats as before this function (a sum divided by the count
+    # differs in the last bit, which the parent-equivalence tests compare)
+    return F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), targets.reshape(-1), ignore_index=-100)
 
 
 def freeze_heads(mixer: nn.Module, heads: Sequence[int]) -> None:
