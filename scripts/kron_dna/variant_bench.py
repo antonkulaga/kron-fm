@@ -74,6 +74,32 @@ def with_alt(seq: np.ndarray, at: int, ref: str, alt: str) -> np.ndarray | None:
     return new[:len(seq)]
 
 
+def head_span(rel: int, flank: int, context: int, span: int = 0) -> tuple[int, int]:
+    """The bases of the window a head is run over for a read at ``rel`` with ``flank``: by default one 128-bp cell
+    either side of the flank's cells; with ``span`` (bases), that many centred on the read's cell, on the 128-bp grid,
+    kept inside the window and never narrower than the default. A head with its own recurrence over the cells (a
+    KronHead) sees in training the whole supervised span, so a narrow span at scoring time starves it."""
+    lo = max(((rel - flank - BIN) // BIN) * BIN, 0)
+    hi = min(((rel + flank + 2 * BIN) // BIN) * BIN, context)
+    if span > hi - lo:
+        c = (rel // BIN) * BIN + BIN // 2
+        w = min((span // BIN) * BIN, context)
+        a = min(max(((c - w // 2) // BIN) * BIN, 0), context - w)
+        lo, hi = min(lo, a), max(hi, a + w)
+    return lo, hi
+
+
+def rc_codes(seq: np.ndarray) -> np.ndarray:
+    """The reverse complement of base codes (A C G T = 0..3; N = 4 stays)."""
+    return np.where(seq < 4, 3 - seq, seq)[..., ::-1].copy()
+
+
+def from_rc(sig: np.ndarray, swap: np.ndarray) -> np.ndarray:
+    """A head's output ``[B, rows, channels]`` over a reverse-complemented window, back on the forward strand: the
+    rows reversed and each channel taken from its strand partner (itself when unstranded)."""
+    return sig[:, ::-1][:, :, swap]
+
+
 def sites_of(variants: Path, where: str, read_col: str, max_variants: int, seed: int, flank_col: str = "",
              flank: int = 0) -> pl.DataFrame:
     t = pl.read_parquet(variants)
@@ -113,7 +139,11 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
           chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap; 0: the whole window at once)"),
           context_id: int = typer.Option(0, help="the species id the model is given (a genome other than the first "
                                          "of the run: its id in the run record's species list)"),
-          shard: str = typer.Option("", help="i/n: sites k % n == i only, written under OUT/shards/; then merge")) -> None:
+          shard: str = typer.Option("", help="i/n: sites k % n == i only, written under OUT/shards/; then merge"),
+          span: int = typer.Option(0, "--head-span", help="bases the head runs over around the read (default: one "
+                                   "cell either side of the flank); the read-out stays the flank's cells"),
+          both_strands: bool = typer.Option(False, help="also read the reverse-complemented window and average the "
+                                            "two strands' outputs")) -> None:
     sh = EK.parse_shard(shard)
     src = interim_dir("genome", name)
     root = src.parent.parent
@@ -153,8 +183,19 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
         consts = None if binary or value else store.consts(dev)
         n_ch = len(store.ids)
 
+        swap = np.asarray(getattr(store, "swap", np.arange(n_ch)))[:n_ch]
+
         def signal(seqs: torch.Tensor, span: tuple[int, int]) -> np.ndarray:
-            """[B, L] codes -> [B, bins of span, channels] predicted signal."""
+            """[B, L] codes -> [B, bins of span, channels] predicted signal, the two strands' mean with
+            ``--both-strands`` (logits, activities or signal, as the head reads)."""
+            one = signal_one(seqs, span)
+            if not both_strands:
+                return one
+            L = seqs.shape[1]
+            rc = torch.where(seqs < 4, 3 - seqs, seqs).flip(-1)
+            return (one + from_rc(signal_one(rc, (L - span[1], L - span[0])), swap)) / 2
+
+        def signal_one(seqs: torch.Tensor, span: tuple[int, int]) -> np.ndarray:
             model.x_span = span
             ctx = (torch.full((len(seqs),), context_id, dtype=torch.long, device=dev)
                    if model.config.n_contexts > 0 else None)
@@ -204,8 +245,7 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             if alt is None:
                 continue
             rel, fl = r["read"] - lo, r["flank"]
-            s_lo = max(((rel - fl - BIN) // BIN) * BIN, 0)
-            s_hi = min(((rel + fl + 2 * BIN) // BIN) * BIN, context)
+            s_lo, s_hi = head_span(rel, fl, context, span)
             if pend and (pend[0][3] != (s_lo, s_hi) or len(pend) >= batch):
                 flush()
             pend.append((k, ref, alt, (s_lo, s_hi), rel, fl))
@@ -215,7 +255,7 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
         kept = mine.filter(pl.Series(done)).drop("w_lo", "flank")
         info = dict(label=label, source=str(ck), step=int(state.get("step", -1)), head=head, store=str(store.path),
                     ids=list(store.ids), kind=store.kind, context=context, edge=edge, flank=flank, flank_col=flank_col,
-                    where=where, read_col=read_col,
+                    where=where, read_col=read_col, head_span=span, both_strands=both_strands,
                     max_variants=max_variants, seed=seed, genome=name, context_id=context_id, ref_only=ref_only, variants=str(variants), dtype=dtype, chunk=chunk,
                     sites_in_table=n_all, sites_in_window=sites.height, sites_scored=kept.height,
                     ref_mismatch=int((~done).sum()), seconds=round(time.time() - t0, 1),

@@ -28,6 +28,26 @@ def test_alleles_and_ranks():
     assert VB.auroc(np.zeros(5), y) == pytest.approx(0.5)                           # ties count half
 
 
+def test_head_span_and_the_other_strand():
+    # the default: one 128-bp cell either side of the flank's cells; a wider span is centred on the read's cell,
+    # on the grid, inside the window, and always holds the default
+    assert VB.head_span(1000, 192, 131072) == (640, 1408)
+    lo, hi = VB.head_span(1000, 192, 131072, 8192)
+    assert (lo, hi) == (0, 8192) and lo % 128 == 0
+    lo, hi = VB.head_span(60000, 192, 131072, 8192)
+    assert hi - lo == 8192 and lo <= 60000 - 192 and hi >= 60000 + 192 and lo % 128 == 0
+    assert VB.head_span(131000, 10, 131072, 8192) == (131072 - 8192, 131072)
+    assert VB.head_span(1000, 192, 131072, 256) == VB.head_span(1000, 192, 131072)   # narrower: the default
+    seq = np.array([0, 1, 2, 3, 4, 0])
+    assert VB.rc_codes(seq).tolist() == [3, 4, 0, 1, 2, 3]
+    # a stranded pair (0 <-> 1) and an unstranded channel (2): read on the other strand and brought back
+    sig = np.arange(2 * 3 * 3, dtype=np.float32).reshape(2, 3, 3)
+    swap = np.array([1, 0, 2])
+    back = VB.from_rc(sig, swap)
+    assert back[0, 0].tolist() == [sig[0, 2, 1], sig[0, 2, 0], sig[0, 2, 2]]
+    assert np.array_equal(VB.from_rc(back, swap), sig)
+
+
 def test_score_merge_and_asb_report(genomes, tmp_path, monkeypatch, device):
     import torch
     from typer.testing import CliRunner
@@ -103,6 +123,17 @@ def test_score_merge_and_asb_report(genomes, tmp_path, monkeypatch, device):
         assert res.exit_code == 0, res.output + repr(res.exception)
         assert np.allclose(np.load(out / "pred" / label / "alt.npy"), alt, rtol=1e-4, atol=1e-4)
         assert np.allclose(np.load(out / "pred" / label / "ref.npy"), ref, rtol=1e-4, atol=1e-4)
+    # a wider head span and both strands: run, same sites; both strands averages the forward run with another one
+    for label, extra in (("hs", ["--head-span", 768]), ("bs", ["--both-strands"])):
+        res = run("score", out, f"{label}={tmp_path / 'ck.pt'}", *base, *extra)
+        assert res.exit_code == 0, res.output + repr(res.exception)
+        assert pl.read_parquet(out / "pred" / label / "sites.parquet").equals(sites)
+        r_ = np.load(out / "pred" / label / "ref.npy")
+        assert r_.shape == ref.shape and (r_ > 0).all() and not np.allclose(r_, ref)
+    assert json.loads((out / "pred" / "bs" / "index.json").read_text())["both_strands"] is True
+    import shutil
+    for label in ("hs", "bs"):
+        shutil.rmtree(out / "pred" / label)
     res = run("report-asb", out, "--n-boot", 5, "--min-rows", 3)
     assert res.exit_code == 0, res.output + repr(res.exception)
     rep = json.loads((out / "report_asb.json").read_text())
