@@ -1,0 +1,1 @@
+--cf-pairs /data/uq2347/sources/kron-fm/data/interim/train/cf-pairs-v1/asb.parquet --cf-pairs /data/uq2347/sources/kron-fm/data/interim/train/cf-pairs-v1/hsub2.parquet --cf-pairs /data/uq2347/sources/kron-fm/data/interim/train/cf-pairs-v1/crispri.parquet --cf-pairs /data/uq2347/sources/kron-fm/data/interim/train/cf-pairs-v1/eqtl.parquet --cf-weight 0.1 --cf-readout bench

@@ -1,0 +1,76 @@
+#!/bin/bash
+#SBATCH --partition=gpu1024
+# (29 Nov) the 10:00 switch: v2 stores (unrounded binning) + later methylation and grown contact maps; denovo.sbatch keeps the start inputs for same-config resumes
+# (29 Nov 22:xx, Anton) the tiers run with hidden blocks (20 % of each window, heads scored inside): are blocks and long heads synergistic?
+# (29 Nov 08:45) mouse rna/dnase stay v1: the rebuilt check refuses a head whose species record changed too; mouse v2 waits for that fix
+#SBATCH --account=itmz
+# (30 Nov, Anton: "a new jepa experiment" on a freed card) the 64-bp tiered run forked at 42k with the builder's JEPA step 2 + track
+# probe (1a5d5a4, recipes.jepa_args("step2") + guard on held-out windows + probe dnase303r). Its JEPA-off twin is N-T64 itself.
+# (30 Nov, Anton: "put our smallest model to one card so we can get spectrum or other as second card") one card, CARD picks it, no --split-cards
+# (1 Dec 06:40) GUARD=monitor: the guard stopped the run at 59k on one dead latent dimension (min dim std ~0) while entropy rank and participation rose (18.7->29.7, 6.9->12.1) and the dnase head held; monitor keeps every measure and the probe, without the stop
+#SBATCH --constraint=A100
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=128G
+#SBATCH --output=/data/uq2347/scratch/kron-dna/denovo/%x-%j.out
+# (28 Nov, Anton) From-scratch models with everything that looked promising: 9 KronLSTM layers x 8 heads, memory tiers
+# 2 slow (30 kb-1 Mb) + 2 medium (3-30 kb) + 4 normal in every layer and direction, the best recipe's training (no JEPA,
+# no hidden blocks, repeats 0.1), every track store we own (no NTv3 tracks, no NTv3 extra species: Anton, license),
+# tss3 only (it holds tss + PRO-cap), and the pair contact loss on all 46 whole-genome maps (intact, ENCODE in situ,
+# Micro-C). ARM: T128 (128-bp bins), T64 (64-bp bins), C128 (128-bp control, all heads normal). Stops at STOP (15k).
+# Astra design review (notes/evidence/astra-denovo-design.md): checkpoints kept at 1k/5k/10k/15k, manifest written first.
+set -uo pipefail
+: "${ARM:?}"
+set +u; source ~/.bashrc >/dev/null 2>&1; set -u
+export CUDA_VISIBLE_DEVICES=${CARD:?} OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 POLARS_MAX_THREADS=4
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True KRON_FM_DATA=/data/uq2347/sources/kron-fm/data
+W=${CODE:?}; export PYTHONPATH=$W/src; cd $W
+mkdir -p /tmp/kron-triton-$SLURM_JOB_ID; export TRITON_CACHE_DIR=/tmp/kron-triton-$SLURM_JOB_ID
+P=/data/uq2347/sources/kron-fm-dna/.venv/bin/python
+D=/data/uq2347/sources/kron-fm/data/interim
+T=$D/tracks/hg38
+TIERS="--slow-layers 0,1,2,3,4,5,6,7,8 --slow-pick shortest --slow-tiers 2:30000:1000000,2:3000:30000"
+case $ARM in
+  T128) ND=7; S="$TIERS" ;;
+  T64)  ND=6; S="$TIERS" ;;
+  C128) ND=7; S="" ;;
+  *) echo "unknown ARM $ARM"; exit 2 ;;
+esac
+# the F recipe without NTv3 (its tracks, its extra species, its loss options)
+BASE=$($P -m kron_dna.recipes F --genomes all --cards 1 --xonly 0 --jepa none | $P -c "
+import sys, shlex
+a = shlex.split(sys.stdin.read()); out = []; i = 0
+while i < len(a):
+    if a[i].startswith('--ntv3'):
+        i += 2; continue
+    out.append(a[i]); i += 1
+print(shlex.join(out))")
+BASE=${BASE//rnaseq-stranded-v1-bin128/rnaseq-stranded-v2-bin128}   # RNA v2 (unrounded), same constants
+BASE=${BASE//dnase-biosamples-v1-bin128/dnase-biosamples-v2-bin128}   # DNase v2 (unrounded), same constants
+BASE=${BASE//mm10\/rna-v1-bin128/mm10\/rna-v2-bin128}   # mouse RNA v2 (needs the species-aware rebuilt check, e3edd08)
+BASE=${BASE//mm10\/dnase-v1-bin128/mm10\/dnase-v2-bin128}   # mouse DNase/ATAC v2
+CONTACTS=$(paste -sd, /data/uq2347/scratch/kron-dna/denovo/contacts-v2.txt)   # the start 46 + 70 deep ENCODE Hi-C (builder, 29 Nov); grown in by name
+HEADS="--xhead tss890:$T/tss3-stranded-v2-bin128 --xhead atac105:$T/atac-v1-bin128 --xhead dnase303r:$T/dnase-rest-v2-bin128 \
+ --xhead rna42r:$T/rnaseq-rest-v2-bin128 --xhead cage1198:$T/cage-fantom5-v1-bin128 --xhead spl216:$T/splice-usage-gtex-v2-bin128 \
+ --xhead eclip1026:$T/eclip-stranded-v1-bin128 --xhead bench9:$T/benchmark-rest-v1-bin128 --xhead methyl127:$T/methyl-wgbs-v1-bin128 --xhead-species methyl127=mm10:$D/tracks/mm10/methyl-wgbs-v1-bin128 --xhead-species cage1198=mm10:$D/tracks/mm10/cage-fantom5-v1-bin128"
+CYCLE='dnase,splice,genes,dnase303r,spl216;dnase196b,rna462b,atac105,cage1198;chip492b,chiphr,rna42r,eclip1026;chiptf,tss890,bench9,methyl127'
+OUT=/data/uq2347/sources/kron-fm/data/output/runs/kron-dna/N-$ARM-JEPA
+mkdir -p $OUT
+ARGS="$BASE --xhead-split $D/genome/hg38/ntv3/split.u8 $HEADS --xhead-cycle '$CYCLE' --n-layers 9 --n-heads 8 --n-down $ND $S \
+ --jepa-weight 1.0 --jepa-ema 0.0 --jepa-reg sigreg --jepa-block-share 0.2 --jepa-block-heads include --jepa-pred context --jepa-pred-layers 2 --jepa-loss zcos-mse --jepa-decode-pred --jepa-log-every 100 --jepa-guard ${GUARD:-on} --jepa-guard-from heldout --jepa-guard-windows 16 --jepa-guard-probe dnase303r --jepa-guard-probe-frac 0.5 --repeat-loss-weight 0.1 --xhead-rebuilt rna462b,dnase196b,tss890,spl216,rna42r,dnase303r --contact-stores $CONTACTS --contact-names-saved /data/uq2347/scratch/kron-dna/denovo/contact-names-46.txt --contact-weight 0.5 --weight-ema ${WEMA:-0.999} \
+ --seed 0 --eval-fixed 32 --init /data/uq2347/scratch/kron-dna/snapshots/t64/N-T64-42000.pt --start-step 42000 --stop-step ${STOP:-60000}"
+{ echo "arm $ARM, n_down $ND, code $(git -C $W rev-parse --short HEAD), job $SLURM_JOB_ID, $(date '+%F %T')"
+  echo "contact maps: $(echo $CONTACTS | tr , '\n' | wc -l)"; echo "args: $ARGS"; } | tee -a $OUT/manifest.txt
+nvidia-smi --query-gpu=index,memory.used --format=csv,noheader
+true   # the stop checkpoint, kept before training moves on
+( last=0; while sleep 60; do                      # keep the checkpoints at 1k, 5k, 10k and 15k (Astra)
+    s=$(grep -oE '^step [0-9]+ ' $OUT/train.log 2>/dev/null | tail -1 | awk '{print $2}')
+    for k in 1000 5000 10000 15000 20000 25000 30000 35000 40000 45000 50000 55000 60000; do
+      if [ -n "$s" ] && [ "$s" -ge $k ] && [ "$s" -lt $((k + 1000)) ] && [ $last -lt $k ] && [ -f $OUT/checkpoint.pt ] && [ ! -e $OUT/checkpoint-step$k.pt ]; then
+        sleep 180; cp $OUT/checkpoint.pt $OUT/checkpoint-step$k.pt; last=$k; echo "kept checkpoint-step$k.pt"
+      fi
+    done
+  done ) &
+KEEP=$!
+eval "$P -m kron_dna.cli genome-train $OUT $ARGS" 2>&1 | grep --line-buffered -vE "Warning|warn\(" | tee -a $OUT/train.log
+kill $KEEP 2>/dev/null; rm -rf /tmp/kron-triton-$SLURM_JOB_ID; echo "done $(date +%T)"

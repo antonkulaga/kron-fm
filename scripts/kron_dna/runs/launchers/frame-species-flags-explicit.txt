@@ -1,0 +1,16 @@
+--xhead-species frame=tgut_btaegut7:/data/uq2347/sources/kron-fm/data/interim/tracks/tgut_btaegut7/gene-frame-refseq
+--xhead-species frame=apla_pekin_t2t:/data/uq2347/sources/kron-fm/data/interim/tracks/apla_pekin_t2t/gene-frame-refseq
+--xhead-species frame=cmyd_rchemyd1:/data/uq2347/sources/kron-fm/data/interim/tracks/cmyd_rchemyd1/gene-frame-refseq
+--xhead-species frame=amis_rallmis1:/data/uq2347/sources/kron-fm/data/interim/tracks/amis_rallmis1/gene-frame-refseq
+--xhead-species frame=acar_ranocar3:/data/uq2347/sources/kron-fm/data/interim/tracks/acar_ranocar3/gene-frame-refseq
+--xhead-species frame=drer_grcz13ab:/data/uq2347/sources/kron-fm/data/interim/tracks/drer_grcz13ab/gene-frame-refseq
+--xhead-species frame=olat_hdrr31:/data/uq2347/sources/kron-fm/data/interim/tracks/olat_hdrr31/gene-frame-refseq
+--xhead-species frame=xtro_xtro10:/data/uq2347/sources/kron-fm/data/interim/tracks/xtro_xtro10/gene-frame-refseq
+--xhead-species frame=agam_nwf1:/data/uq2347/sources/kron-fm/data/interim/tracks/agam_nwf1/gene-frame-refseq
+--xhead-species frame=dpse_mv25:/data/uq2347/sources/kron-fm/data/interim/tracks/dpse_mv25/gene-frame-refseq
+--xhead-species frame=dsim_prin31:/data/uq2347/sources/kron-fm/data/interim/tracks/dsim_prin31/gene-frame-refseq
+--xhead-species frame=dyak_tai18e2:/data/uq2347/sources/kron-fm/data/interim/tracks/dyak_tai18e2/gene-frame-refseq
+--xhead-species frame=gacu_fgasacu3:/data/uq2347/sources/kron-fm/data/interim/tracks/gacu_fgasacu3/gene-frame-refseq
+--xhead-species frame=nfur_grzrimd1:/data/uq2347/sources/kron-fm/data/interim/tracks/nfur_grzrimd1/gene-frame-refseq
+--xhead-species frame=trub_ftakrub13:/data/uq2347/sources/kron-fm/data/interim/tracks/trub_ftakrub13/gene-frame-refseq
+--xhead-species frame=amel_hav31:/data/uq2347/sources/kron-fm/data/interim/tracks/amel_hav31/gene-frame-refseq
