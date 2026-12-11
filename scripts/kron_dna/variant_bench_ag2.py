@@ -146,35 +146,42 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
                 time.sleep(2 ** attempt)
         return r, o, time.time() - t0
 
-    with ThreadPoolExecutor(max(workers, 1)) as pool:
-        futs = [pool.submit(call, r) for r in todo.iter_rows(named=True)]
-        for n, f in enumerate(as_completed(futs)):
-            r, o, sec = f.result()
-            with lock:
-                if o is None:
-                    stats["failed"] += 1
-                    continue
-                if o == "unsupported":                                    # cached, so a rerun does not ask again
-                    stats["unsupported"].add(r["curie"])
-                    buf.append((r["site"], r["biosample"], -2, np.nan, np.nan))
-                    continue
-                stats["seconds"].append(sec)
-                ref, alt = o.reference.chip_tf, o.alternate.chip_tf
-                cols, imputed = columns_for(ids, tracks, r["biosample"], ref.metadata.reset_index(drop=True))
-                stats["imputed"] += imputed
-                if not cols:
-                    stats["empty"] += 1
-                    buf.append((r["site"], r["biosample"], -1, np.nan, np.nan))  # called, nothing matched
-                rel = r["read"] - r["w_lo"]
-                pr = AG.readout(np.asarray(ref.values, np.float32), ref.resolution, rel, r["flank"], False)
-                pa = AG.readout(np.asarray(alt.values, np.float32), alt.resolution, rel, r["flank"], False)
-                for k, c in cols.items():
-                    buf.append((r["site"], r["biosample"], k, float(pr[c].mean()), float(pa[c].mean())))
-                if len(buf) >= 5000:
-                    flush()
-                if n % 200 == 0:
-                    typer.echo(f"call {n + 1}/{todo.height}, {sec:.2f} s")
-        flush()
+    def results():
+        """Calls in batches, each response dropped once read: a list of every future kept them all (8 MB a call)."""
+        rows, step = list(todo.iter_rows(named=True)), max(workers, 1) * 8
+        with ThreadPoolExecutor(max(workers, 1)) as pool:
+            for b in range(0, len(rows), step):
+                futs = [pool.submit(call, r) for r in rows[b:b + step]]
+                for f in as_completed(futs):
+                    yield f.result()
+                del futs
+
+    for n, (r, o, sec) in enumerate(results()):
+        with lock:
+            if o is None:
+                stats["failed"] += 1
+                continue
+            if o == "unsupported":                                    # cached, so a rerun does not ask again
+                stats["unsupported"].add(r["curie"])
+                buf.append((r["site"], r["biosample"], -2, np.nan, np.nan))
+                continue
+            stats["seconds"].append(sec)
+            ref, alt = o.reference.chip_tf, o.alternate.chip_tf
+            cols, imputed = columns_for(ids, tracks, r["biosample"], ref.metadata.reset_index(drop=True))
+            stats["imputed"] += imputed
+            if not cols:
+                stats["empty"] += 1
+                buf.append((r["site"], r["biosample"], -1, np.nan, np.nan))  # called, nothing matched
+            rel = r["read"] - r["w_lo"]
+            pr = AG.readout(np.asarray(ref.values, np.float32), ref.resolution, rel, r["flank"], False)
+            pa = AG.readout(np.asarray(alt.values, np.float32), alt.resolution, rel, r["flank"], False)
+            for k, c in cols.items():
+                buf.append((r["site"], r["biosample"], k, float(pr[c].mean()), float(pa[c].mean())))
+            if len(buf) >= 5000:
+                flush()
+            if n % 200 == 0:
+                typer.echo(f"call {n + 1}/{todo.height}, {sec:.2f} s")
+    flush()
 
     got = pl.concat([pl.read_parquet(f) for f in sorted((dest / "cache").glob("*.parquet"))]) if any(
         (dest / "cache").glob("*.parquet")) else pl.DataFrame(schema=dict(site=pl.UInt32, biosample=pl.Utf8,
