@@ -79,22 +79,50 @@ class CallStore:
         meta = self._dir(curie) / "tracks.parquet"
         if not (path.exists() and meta.exists()):
             return None
-        with np.load(path) as z:
-            lo, res = int(z["lo"]), int(z["resolution"])
-            if lo > need[0] or lo + z["ref"].shape[0] * res < need[1]:
-                return None
-            return z["ref"], z["alt"], res, lo, pl.read_parquet(meta).to_pandas()
+        try:
+            with np.load(path) as z:
+                lo, res, ref, alt, tracks = int(z["lo"]), int(z["resolution"]), z["ref"], z["alt"], str(z["tracks"])
+        except Exception:                                                  # noqa: BLE001  an unreadable file: ask again
+            return None
+        m = pl.read_parquet(meta).to_pandas()
+        if lo > need[0] or lo + ref.shape[0] * res < need[1] or tracks != tracks_key(m) or ref.shape[1] != len(m):
+            return None                                                    # too narrow, or other tracks than kept
+        return ref, alt, res, lo, m
 
     def put(self, path: Path, curie: str, ref: np.ndarray, alt: np.ndarray, resolution: int, lo: int, meta) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         m = self._dir(curie) / "tracks.parquet"
+        mine = f"{os.getpid()}-{threading.get_ident()}-{time.time_ns()}"     # no two writers share a temporary file
+        meta = meta.astype({c: str for c in meta.columns if meta[c].dtype == object})
         if not m.exists():
-            tmp = m.with_suffix(f".{os.getpid()}.tmp")
-            pl.from_pandas(meta.astype({c: str for c in meta.columns if meta[c].dtype == object})).write_parquet(tmp)
+            tmp = m.with_name(f"tracks.{mine}.tmp")
+            pl.from_pandas(meta).write_parquet(tmp)
             tmp.replace(m)
-        tmp = path.with_suffix(f".{os.getpid()}.tmp.npz")
-        np.savez_compressed(tmp, ref=ref.astype(np.float32), alt=alt.astype(np.float32), lo=lo, resolution=resolution)
+        elif tracks_key(pl.read_parquet(m).to_pandas()) != tracks_key(meta):
+            raise RuntimeError(f"{m}: the API's tracks for {curie} are not the ones kept; use another --calls folder")
+        tmp = path.with_name(f"{path.stem}.{mine}.tmp.npz")
+        np.savez_compressed(tmp, ref=ref.astype(np.float32), alt=alt.astype(np.float32), lo=lo, resolution=resolution,
+                            tracks=tracks_key(meta))
         tmp.replace(path)
+
+
+def tracks_key(meta) -> str:
+    """A fingerprint of a call's tracks in their order (name, strand, factor, imputation mode where present)."""
+    import hashlib
+    cols = [c for c in ("name", "strand", "transcription_factor", "imputation_mode") if c in meta]
+    return hashlib.sha1("|".join(",".join(str(v) for v in meta[c]) for c in cols).encode()).hexdigest()[:16]
+
+
+def plan_key(sites: pl.DataFrame, calls: pl.DataFrame, ids: list[str], settings: dict) -> str:
+    """A fingerprint of what a label's read-out cache was made for: the sites by number and coordinates, the calls,
+    the channels in order and the settings. The cache is keyed by site number, so it is only good for this plan."""
+    import hashlib
+    h = hashlib.sha1(json.dumps(settings, sort_keys=True).encode())
+    h.update("|".join(ids).encode())
+    for df, cols in ((sites, ["site", "chrom", "pos", "ref", "alt", "read", "w_lo", "flank"]),
+                     (calls, ["site", "biosample", "curie"])):
+        h.update(df.select(cols).sort(cols[:2]).write_csv().encode())
+    return h.hexdigest()[:16]
 
 
 def window_kept(rel: int, flank: int, keep: int, resolution: int, context: int) -> tuple[int, int]:
@@ -218,10 +246,18 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
         calls = sites.join(pl.DataFrame(dict(biosample=bios, curie=[curie_of[b] for b in bios]),
                                         schema=dict(biosample=pl.Utf8, curie=pl.Utf8)), how="cross").sort("site", "biosample")
     n_calls = calls.height
-    if limit:
-        calls = calls.head(limit)
     dest = out / "pred" / label
     (dest / "cache").mkdir(parents=True, exist_ok=True)
+    plan = plan_key(sites, calls, ids, dict(head=head, model=model, context=ours["context"], edge=ours["edge"]))
+    mark = dest / "cache" / "plan.txt"
+    if mark.exists() and mark.read_text().strip() != plan:
+        raise typer.BadParameter(f"{dest}/cache was made for other sites, channels or settings: use another --label")
+    if not mark.exists():
+        if any((dest / "cache").glob("*.parquet")):
+            typer.echo(f"{label}: a cache from before plans were recorded is taken as this plan's")
+        mark.write_text(plan)
+    if limit:
+        calls = calls.head(limit)
     done = {}
     for f in sorted((dest / "cache").glob("*.parquet")):
         for s, b, k, r, a in pl.read_parquet(f).iter_rows():
@@ -241,7 +277,7 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
     otype = getattr(dna_output.OutputType, out_name)
     binary = head == "splice"
     lock, buf, stats = threading.Lock(), [], dict(imputed=0, empty=0, failed=0, seconds=[], unsupported=set(),
-                                                  stored=0, quota_waits=0)
+                                                  stored=0, quota_waits=0, invalid=0)
     calls_dir = calls_dir or (Path(os.environ["AG2_CALLS"]) if os.environ.get("AG2_CALLS") else None)
     kept_calls = CallStore(calls_dir, model, out_name) if calls_dir else None
     pace = Pace(per_minute)
@@ -250,9 +286,10 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
     def flush():
         nonlocal buf
         if buf:
+            name = dest / "cache" / f"{time.time_ns()}.parquet"
             pl.DataFrame(buf, schema=dict(site=pl.UInt32, biosample=pl.Utf8, channel=pl.Int64, ref=pl.Float32,
-                                          alt=pl.Float32), orient="row").write_parquet(
-                dest / "cache" / f"{time.time_ns()}.parquet")
+                                          alt=pl.Float32), orient="row").write_parquet(name.with_suffix(".tmp"))
+            name.with_suffix(".tmp").replace(name)                         # whole or not there
             buf = []
 
     def call(r: dict):
@@ -272,8 +309,14 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
                 o = client.predict_variant(iv, var, requested_outputs=[otype], condition=r["curie"])
                 break
             except Exception as ex:                                                  # noqa: BLE001
-                if "INVALID_ARGUMENT" in str(ex):                                    # e.g. a condition it lacks
-                    return r, "unsupported", 0.0
+                if "INVALID_ARGUMENT" in str(ex):
+                    if "condition" in str(ex).lower() and r["w_lo"] >= 0:            # a cell type it lacks
+                        return r, "unsupported", 0.0
+                    with lock:                                                       # the request itself: not kept
+                        if not stats["invalid"]:
+                            typer.echo(f"invalid request, site {r['site']} {r['curie']}: {str(ex)[:600]}")
+                        stats["invalid"] += 1
+                    return r, None, 0.0
                 if "RESOURCE_EXHAUSTED" in str(ex) and waits < 20:                   # the quota: wait, ask again
                     with lock:
                         if not stats["quota_waits"]:
@@ -305,6 +348,7 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
                     yield f.result()
                 del futs
 
+    flushed = time.time()
     for n, (r, o, sec) in enumerate(results()):
         with lock:
             if o is None:
@@ -340,8 +384,9 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
             pa = AG.readout(values(alt), res, rel, r["flank"], binary)
             for k, c in cols.items():
                 buf.append((r["site"], r["biosample"], k, float(pr[c].mean()), float(pa[c].mean())))
-            if len(buf) >= 5000:
+            if len(buf) >= 5000 or time.time() - flushed > 60:     # a crash loses a minute of calls at most
                 flush()
+                flushed = time.time()
             if n % 200 == 0:
                 typer.echo(f"call {n + 1}/{todo.height}, {sec:.2f} s")
     flush()
@@ -362,6 +407,7 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
     np.save(dest / "alt.npy", alt_out)
     kept.drop("w_lo", "flank").write_parquet(dest / "sites.parquet")
     secs = stats["seconds"]
+    missing = calls.join(got_all.select("site", "biosample").unique(), on=["site", "biosample"], how="anti").height
     info = dict(label=label, kind="AlphaGenome", source=f"alphagenome2-{model} (API)", step=-1, head=head,
                 store=ag1["store"], from_store=ag1.get("from_store"), ids=ids, ag_output=out_name, cells=cells,
                 condition=condition, context=ours["context"], edge=ours["edge"], flank=ours.get("flank", 0),
@@ -369,7 +415,8 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
                 variants=ours["variants"], genome="hg38", sites_from=str(sites_from), like=str(like),
                 calls=n_calls, calls_this_run=todo.height, failed_this_run=stats["failed"],
                 calls_dir=str(calls_dir) if calls_dir else None, keep=keep, from_calls_dir_this_run=stats["stored"],
-                quota_waits_this_run=stats["quota_waits"],
+                quota_waits_this_run=stats["quota_waits"], invalid_requests_this_run=stats["invalid"],
+                calls_without_an_answer=missing, complete=not missing and not limit,
                 channels_imputed_this_run=stats["imputed"], conditions_unsupported=sorted(stats["unsupported"] | set(
                     calls.join(got_all.filter(pl.col("channel") == -2).select("site", "biosample").unique(),
                                on=["site", "biosample"])["curie"].to_list())), calls_matching_nothing_this_run=stats["empty"],
@@ -379,7 +426,7 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
     (dest / "index.json").write_text(json.dumps(info, indent=1))
     typer.echo(f"done: {label}, {kept.height} sites, {len(got)} site channels; this run {todo.height} calls, "
                f"{stats['stored']} of them from the store of calls, {stats['failed']} failed, "
-               f"{stats['quota_waits']} quota waits, {stats['imputed']} imputed channels, median {info['seconds_per_call_median']} s")
+               f"{missing} calls still without an answer, {stats['quota_waits']} quota waits, {stats['imputed']} imputed channels, median {info['seconds_per_call_median']} s")
 
 
 def main(out: Path, sites_from: Path = typer.Option(..., help="one of our models' ASB prediction folder"),

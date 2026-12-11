@@ -225,3 +225,68 @@ def test_the_store_of_calls_spares_the_api_and_gives_the_same_numbers(tmp_path):
     for _ in range(3):
         p.wait()
     assert __import__("time").time() - t0 >= 0.19                              # 0.1 s apart
+
+
+def test_a_cache_is_for_one_plan_and_metrics_skip_what_was_not_scored(tmp_path):
+    """Review of 11 Dec: the read-out cache is keyed by site number, so a label rerun on other sites is refused; the
+    store of calls takes four writers at once; a metric never ranks a missing score, and ties do not depend on the
+    rows' order."""
+    import pytest
+    import typer
+
+    ag_dir = tmp_path / "ag"
+    (ag_dir / "meta").mkdir(parents=True)
+    pl.DataFrame(dict(output_type=["CHIP_TF"], biosample_name=["K562"], ontology_curie=["EFO:K"])).write_parquet(
+        ag_dir / "meta" / "ag_human_tracks.parquet")
+    store = tmp_path / "store"
+    store.mkdir()
+    (store / "binned.json").write_text(json.dumps(dict(ids=IDS, tracks=TRACKS)))
+    n = 12
+    pos = [100_000 + 5_000 * i for i in range(n)]
+    table = pl.DataFrame(dict(chrom=["chr1"] * n, pos=pos, ref=["A"] * n, alt=["G"] * n, match=["tf_cell"] * n,
+                              channels=[["CTCF|K562"]] * n, side=["alt"] * n))
+    table.write_parquet(tmp_path / "v.parquet")
+    like = tmp_path / "ag1"
+    like.mkdir()
+    (like / "index.json").write_text(json.dumps(dict(ids=IDS, store=str(store))))
+
+    def sites_from(name, keep):
+        d = tmp_path / name
+        d.mkdir()
+        pl.DataFrame(dict(site=list(range(len(keep))), chrom=["chr1"] * len(keep), pos=keep, ref=["A"] * len(keep),
+                          alt=["G"] * len(keep), read=keep)).write_parquet(d / "sites.parquet")
+        (d / "index.json").write_text(json.dumps(dict(context=131072, edge=4096, flank=192, where="",
+                                                      variants=str(tmp_path / "v.parquet"))))
+        return d
+
+    full, fewer = sites_from("full", pos), sites_from("fewer", pos[1:])
+    f = Fake()
+    AG2.run(tmp_path / "out", full, like, label="x", ag_dir=ag_dir, client=f, workers=4, calls_dir=tmp_path / "calls")
+    assert len(f.calls) == n and len(list((tmp_path / "calls").rglob("*.npz"))) == n
+    assert not list((tmp_path / "calls").rglob("*.tmp*"))
+    info = json.loads((tmp_path / "out" / "pred" / "x" / "index.json").read_text())
+    assert info["complete"] and info["calls_without_an_answer"] == 0
+    with pytest.raises(typer.BadParameter):                                   # site numbers would shift by one
+        AG2.run(tmp_path / "out", fewer, like, label="x", ag_dir=ag_dir, client=Fake(), workers=1)
+    again = Fake()                                                             # another label: from the store of calls
+    AG2.run(tmp_path / "out", fewer, like, label="y", ag_dir=ag_dir, client=again, workers=4, calls_dir=tmp_path / "calls")
+    assert again.calls == []
+
+    class BadRequest(Fake):                                                    # an invalid request is not a cell type
+        def predict_variant(self, iv, var, requested_outputs, condition):
+            raise RuntimeError("status = StatusCode.INVALID_ARGUMENT details = interval out of bounds")
+
+    AG2.run(tmp_path / "out", full, like, label="z", ag_dir=ag_dir, client=BadRequest(), workers=1)
+    info = json.loads((tmp_path / "out" / "pred" / "z" / "index.json").read_text())
+    assert info["conditions_unsupported"] == [] and info["calls_without_an_answer"] == n and not info["complete"]
+
+    nan = np.nan
+    y = np.array([1, 0, 1, 0, 1, 0])
+    s = np.array([3.0, 1.0, 2.0, 0.5, nan, nan])
+    assert VB.auroc(s, y) == VB.auroc(s[:4], y[:4]) == 1.0
+    assert np.isnan(VB.auroc(np.full(6, nan), y))
+    assert np.isnan(VB.spearman(np.zeros(3), np.array([1.0, 2.0, 3.0])))       # a constant has no rank order
+    assert np.isclose(VB.spearman(np.array([1.0, 2.0, 3.0, nan]), np.array([2.0, 4.0, 9.0, 1.0])), 1.0)
+    assert VB.ap(np.array([1.0, 1.0]), np.array([1, 0])) == VB.ap(np.array([1.0, 1.0]), np.array([0, 1])) == 0.5
+    assert np.isclose(VB.ap(np.array([3.0, 2.0, 1.0, nan]), np.array([1, 0, 1, 1])), (1 + 2 / 3) / 2)
+    assert np.allclose(VB.nanmean_rows(np.array([[1.0, nan], [nan, nan]])), [1.0, nan], equal_nan=True)

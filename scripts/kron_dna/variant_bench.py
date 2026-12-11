@@ -298,7 +298,9 @@ def merge(out: Path, label: str, shards: int = typer.Option(..., help="n, as in 
 # ------------------------------------------------------------------------------------------------ the ASB report
 
 def auroc(score: np.ndarray, y: np.ndarray) -> float:
-    """Area under the ROC curve, ties at half (the Mann-Whitney statistic)."""
+    """Area under the ROC curve, ties at half (the Mann-Whitney statistic). A row with no score (NaN: a model that
+    was not asked there) is left out, never ranked."""
+    score, y = finite(score, y)
     y = y.astype(bool)
     n1, n0 = int(y.sum()), int((~y).sum())
     if not n1 or not n0:
@@ -312,10 +314,39 @@ def auroc(score: np.ndarray, y: np.ndarray) -> float:
     return float((rank[y].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
 
 
+def nanmean_rows(x: np.ndarray) -> np.ndarray:
+    """Each row's mean over the channels that have a value (a model asked in some cells only leaves the rest NaN);
+    NaN where a row has none."""
+    n = np.isfinite(x).sum(1)
+    return np.where(n > 0, np.nansum(x, 1) / np.maximum(n, 1), np.nan).astype(np.float64)
+
+
+def finite(score: np.ndarray, *others: np.ndarray) -> tuple:
+    """The rows whose score is a number, of ``score`` and of each of ``others``."""
+    ok = np.isfinite(np.asarray(score, np.float64))
+    return (np.asarray(score)[ok], *(np.asarray(o)[ok] for o in others))
+
+
+def ranks(x: np.ndarray) -> np.ndarray:
+    """Ranks from 1, tied values sharing their mean rank (so a constant column ranks flat, whatever its order)."""
+    order = np.argsort(x, kind="stable")
+    s, rank = x[order], np.empty(len(x))
+    edges = np.flatnonzero(np.r_[True, s[1:] != s[:-1], True])
+    for a, b in zip(edges[:-1], edges[1:]):
+        rank[order[a:b]] = (a + b + 1) / 2
+    return rank
+
+
 def spearman(a: np.ndarray, b: np.ndarray) -> float:
+    """Spearman's correlation with tied ranks averaged, over the rows where both are numbers; NaN when either
+    side is constant or fewer than 3 rows are left."""
+    a, b = finite(a, b)
+    b, a = finite(b, a)
     if len(a) < 3:
         return float("nan")
-    ra, rb = np.argsort(np.argsort(a)), np.argsort(np.argsort(b))
+    ra, rb = ranks(a), ranks(b)
+    if ra.std() == 0 or rb.std() == 0:
+        return float("nan")
     return float(np.corrcoef(ra, rb)[0, 1])
 
 
@@ -337,7 +368,7 @@ def asb_rows(d: Path, table: pl.DataFrame) -> pl.DataFrame:
     rows, chans = t["at"].to_numpy(), t["channels"].to_list()
     pred = np.array([delta[r, [at[c] for c in ch if c in at]].mean() if any(c in at for c in ch) else np.nan
                      for r, ch in zip(rows, chans)])
-    t = t.with_columns(pred=pl.Series(pred), pred_any=pl.Series(delta[rows].mean(1).astype(np.float64)))
+    t = t.with_columns(pred=pl.Series(pred), pred_any=pl.Series(nanmean_rows(delta[rows])))
     return t.filter(pl.col("pred").is_not_nan())
 
 
@@ -483,7 +514,7 @@ def report_hsub(out: Path, variants: Path = typer.Option(None, help="prep_hsub_m
             tracks = [dict(biosample=i) for i in info["ids"]]
         own = [k for k, tr in enumerate(tracks) if re.search(cells, str(tr.get("biosample", "")))]
         rows = t["at"].to_numpy()
-        t = t.with_columns(pred_all=pl.Series(delta[rows].mean(1).astype(np.float64)),
+        t = t.with_columns(pred_all=pl.Series(nanmean_rows(delta[rows])),
                            pred_own=pl.Series(delta[rows][:, own].mean(1).astype(np.float64)) if own else pl.lit(None, dtype=pl.Float64))
         subsets = [("confident", t), ("differential", t.filter("differential")),
                    ("differential, chr8/chr9", t.filter(pl.col("differential") & pl.col("held_out"))),
@@ -678,9 +709,16 @@ def report_mfass(out: Path, variants: Path = typer.Option(None, help="prep_mfass
 
 
 def ap(score: np.ndarray, y: np.ndarray) -> float:
+    """Average precision, one threshold per distinct score (tied rows enter together, so their order in the table
+    changes nothing), over the rows that have a score."""
+    score, y = finite(score, y)
     o = np.argsort(-score, kind="stable")
-    y = y[o].astype(np.float64)
-    return float((np.cumsum(y) / np.arange(1, len(y) + 1) * y).sum() / y.sum()) if y.sum() else float("nan")
+    s, y = score[o], y[o].astype(np.float64)
+    if not y.sum():
+        return float("nan")
+    last = np.flatnonzero(np.r_[s[1:] != s[:-1], True])                # the last row of each tied group
+    tp = np.cumsum(y)[last]
+    return float((tp / (last + 1) * np.diff(np.r_[0.0, tp])).sum() / y.sum())
 
 
 if __name__ == "__main__":
