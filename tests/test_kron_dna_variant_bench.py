@@ -108,6 +108,21 @@ def test_score_merge_and_asb_report(genomes, tmp_path, monkeypatch, device):
     rep = json.loads((out / "report_asb.json").read_text())
     top = next(r for r in rep if r["label"] == "m" and r["subset"] == "tf_cell")
     assert top["rows"] == n - 1 and 0 <= top["model_auroc"] <= 1 and "motif_auroc" in top
+    # read on another source's channels only: a source that lacks F1 leaves no row; one that has it, all of them
+    other = out / "pred" / "zz-other"
+    other.mkdir()
+    (other / "index.json").write_text(json.dumps(dict(ids=["F0", "F2"], variants=str(tmp_path / "v.parquet"))))
+    import shutil
+    for f in ("sites.parquet", "ref.npy", "alt.npy"):
+        shutil.copy(d / f, other / f)
+    res = run("report-asb", out, "--n-boot", 5, "--min-rows", 3, "--same-channels-as", "zz-other")
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert json.loads((out / "report_asb.same-as-zz-other.json").read_text()) == []
+    (other / "index.json").write_text(json.dumps(dict(ids=["F1", "F2"], variants=str(tmp_path / "v.parquet"))))
+    res = run("report-asb", out, "--n-boot", 5, "--min-rows", 3, "--same-channels-as", "zz-other")
+    same = json.loads((out / "report_asb.same-as-zz-other.json").read_text())
+    assert next(r for r in same if r["label"] == "m" and r["subset"] == "tf_cell")["rows"] == n - 1
+    shutil.rmtree(other)
     rows_ = VB.asb_rows(d, t)
     want = np.log2((alt[:, 1] + 1) / (ref[:, 1] + 1))                               # the row's own channel, F1
     assert np.allclose(np.sort(rows_["pred"].to_numpy()), np.sort(want), atol=1e-6)

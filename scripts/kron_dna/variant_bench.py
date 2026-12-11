@@ -303,13 +303,23 @@ def asb_rows(d: Path, table: pl.DataFrame) -> pl.DataFrame:
 
 @app.command("report-asb")
 def report_asb(out: Path, variants: Path = typer.Option(None, help="the ASB table (default: the one scored)"),
-               n_boot: int = 200, min_rows: int = 20) -> None:
+               n_boot: int = 200, min_rows: int = 20,
+               same_channels_as: str = typer.Option("", help="a label under OUT/pred (e.g. AlphaGenome's): every "
+                                                    "source is read on its channels only, and on the rows that have "
+                                                    "one of them, so two models rank on the same rows")) -> None:
     lines, table = [], []
+    keep = None
+    if same_channels_as:
+        keep = set(json.loads((out / "pred" / same_channels_as / "index.json").read_text())["ids"])
     for d in sorted((out / "pred").iterdir()):
         if not (d / "index.json").exists():
             continue
         src = variants or Path(json.loads((d / "index.json").read_text())["variants"])
-        r = asb_rows(d, pl.read_parquet(src))
+        t = pl.read_parquet(src)
+        if keep is not None:
+            t = (t.with_columns(pl.col("channels").list.eval(pl.element().filter(pl.element().is_in(list(keep)))))
+                 .filter(pl.col("channels").list.len() > 0))
+        r = asb_rows(d, t)
         subsets = []
         for tier in r["match"].unique().sort():
             s = r.filter(pl.col("match") == tier)
@@ -340,7 +350,8 @@ def report_asb(out: Path, variants: Path = typer.Option(None, help="the ASB tabl
                          f"model={row['model_auroc']:.3f}[{row['model_auroc_ci'][0]:.3f},{row['model_auroc_ci'][1]:.3f}] "
                          f"rho={row['model_spearman']:.3f} any={row['any_channel_auroc']:.3f} "
                          f"motif={row.get('motif_auroc', float('nan')):.3f}")
-    (out / "report_asb.json").write_text(json.dumps(table, indent=1))
+    name = f"report_asb.same-as-{same_channels_as}.json" if same_channels_as else "report_asb.json"
+    (out / name).write_text(json.dumps(table, indent=1))
     typer.echo("\n".join(lines))
 
 
