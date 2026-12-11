@@ -4,6 +4,7 @@ terms forbid training on them; nothing written here feeds a training job.
 
     uv run python scripts/kron_dna/variant_bench_ag2.py OUT --sites-from PRED --like PRED_AG1 [--head chiptf]
         [--cells REGEX] [--condition CURIE] [--label L] [--model all-folds] [--workers 4] [--limit N] [--ag-dir D]
+        [--calls DIR] [--keep 2048] [--per-minute N]
 
 AlphaGenome 2 predicts one condition (cell type, tissue) per call, so a site is called once per condition, the
 condition's ontology term taken from AlphaGenome 1's track dump by the biosample's name:
@@ -21,9 +22,14 @@ settings: window, flank, read column, the table), so AlphaGenome 2 reads the sam
 ``--like`` is AlphaGenome 1's prediction: only its channels are scored, so the models compare on the same rows and
 channels. The read-out is ``variant_bench_ag.readout``.
 
-Results are cached per (site, condition) under ``OUT/pred/LABEL/cache/``, so a rerun or a larger ``--limit`` goes on
-where the last stopped. A condition the API refuses (it lacks some cell types) is recorded as such and not asked
-again. The API key is read from ``$ALPHAGENOME_KEY_FILE`` and never printed.
+Nothing is asked of the API twice, at two levels. ``--calls DIR`` (default ``$AG2_CALLS``) is a store of what the
+API returned, shared by every benchmark, label and read-out: per call (model, output, condition, window, variant)
+every track of both alleles within ``--keep`` bp of the read position, so another flank, track choice or read-out
+later is computed from disk (``CallStore``). Under it, the read-outs of one run are cached per (site, condition) in
+``OUT/pred/LABEL/cache/``, so a rerun or a larger ``--limit`` goes on where the last stopped. A condition the API
+refuses (it lacks some cell types) is recorded as such and not asked again; a call its quota refuses waits and is
+asked again, and ``--per-minute`` keeps a run under the quota from the start. The API key is read from
+``$ALPHAGENOME_KEY_FILE`` and never printed.
 """
 from __future__ import annotations
 
@@ -48,6 +54,70 @@ def _ag1():
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m
+
+
+class CallStore:
+    """What the API returned, kept so no call is paid for twice: per call, both alleles' tracks in a window around
+    the read position (``ref``, ``alt``: [bins, tracks] float32, ``lo``: the window's first base within the call's
+    interval, ``resolution``), one npz under ``ROOT/MODEL/OUTPUT/CONDITION/CHROM/``; the tracks' metadata once per
+    (model, output, condition) beside them. Evaluation only, as everything from AlphaGenome."""
+
+    def __init__(self, root: Path, model: str, output: str) -> None:
+        self.root = Path(root) / model / output
+
+    def _dir(self, curie: str) -> Path:
+        return self.root / curie.replace(":", "_")
+
+    def path(self, curie: str, chrom: str, w_lo: int, context: int, pos: int, ref: str, alt: str) -> Path:
+        import hashlib
+        h = hashlib.sha1(f"{ref}>{alt}".encode()).hexdigest()[:12]         # alleles may be long
+        return self._dir(curie) / chrom / f"{w_lo}_{context}_{pos}_{h}.npz"
+
+    def get(self, path: Path, curie: str, need: tuple[int, int]):
+        """(ref, alt, resolution, lo, metadata), or None when the call is not kept or its window does not cover
+        ``need`` (bases within the interval)."""
+        meta = self._dir(curie) / "tracks.parquet"
+        if not (path.exists() and meta.exists()):
+            return None
+        with np.load(path) as z:
+            lo, res = int(z["lo"]), int(z["resolution"])
+            if lo > need[0] or lo + z["ref"].shape[0] * res < need[1]:
+                return None
+            return z["ref"], z["alt"], res, lo, pl.read_parquet(meta).to_pandas()
+
+    def put(self, path: Path, curie: str, ref: np.ndarray, alt: np.ndarray, resolution: int, lo: int, meta) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        m = self._dir(curie) / "tracks.parquet"
+        if not m.exists():
+            tmp = m.with_suffix(f".{os.getpid()}.tmp")
+            pl.from_pandas(meta.astype({c: str for c in meta.columns if meta[c].dtype == object})).write_parquet(tmp)
+            tmp.replace(m)
+        tmp = path.with_suffix(f".{os.getpid()}.tmp.npz")
+        np.savez_compressed(tmp, ref=ref.astype(np.float32), alt=alt.astype(np.float32), lo=lo, resolution=resolution)
+        tmp.replace(path)
+
+
+def window_kept(rel: int, flank: int, keep: int, resolution: int, context: int) -> tuple[int, int]:
+    """The bins of a call's output that are kept: ``keep`` bp each side of the read position (never less than the
+    flank and two bins more), cut on the 128-bp grid the read-out sums over, within the interval. Indices into the
+    output (its own resolution), half-open."""
+    half, per = max(keep, flank + 2 * BIN), BIN // resolution
+    return max((rel - half) // BIN, 0) * per, min((rel + half) // BIN + 1, context // BIN) * per
+
+
+class Pace:
+    """At most ``per_minute`` calls started a minute, over all threads (0: no limit)."""
+
+    def __init__(self, per_minute: float) -> None:
+        self.gap, self.next, self.lock = (60.0 / per_minute if per_minute else 0.0), 0.0, threading.Lock()
+
+    def wait(self) -> None:
+        if not self.gap:
+            return
+        with self.lock:
+            at = max(self.next, time.time())
+            self.next = at + self.gap
+        time.sleep(max(at - time.time(), 0))
 
 
 def calls_of(sites: pl.DataFrame, table: pl.DataFrame, ids: list[str], tracks: list[dict],
@@ -114,7 +184,8 @@ def sites_for(AG, info: dict, sites_from: Path) -> pl.DataFrame:
 
 def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-folds", model: str = "all-folds",
         workers: int = 4, limit: int = 0, ag_dir: Path | None = None, client=None, head: str = "chiptf",
-        cells: str = "", condition: str = "") -> None:
+        cells: str = "", condition: str = "", calls_dir: Path | None = None, keep: int = 2048,
+        per_minute: float = 0, quota_wait: float = 30.0) -> None:
     """The run; ``client`` stands in for the API in tests."""
     import re
 
@@ -169,7 +240,12 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
     out_name = {"chiptf": "CHIP_TF", "dnase196b": "DNASE", "splice": "SPLICE_SITES"}[head]
     otype = getattr(dna_output.OutputType, out_name)
     binary = head == "splice"
-    lock, buf, stats = threading.Lock(), [], dict(imputed=0, empty=0, failed=0, seconds=[], unsupported=set())
+    lock, buf, stats = threading.Lock(), [], dict(imputed=0, empty=0, failed=0, seconds=[], unsupported=set(),
+                                                  stored=0, quota_waits=0)
+    calls_dir = calls_dir or (Path(os.environ["AG2_CALLS"]) if os.environ.get("AG2_CALLS") else None)
+    kept_calls = CallStore(calls_dir, model, out_name) if calls_dir else None
+    pace = Pace(per_minute)
+    key_of = lambda r: kept_calls.path(r["curie"], r["chrom"], r["w_lo"], ours["context"], r["pos"], r["ref"], r["alt"])
 
     def flush():
         nonlocal buf
@@ -180,22 +256,44 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
             buf = []
 
     def call(r: dict):
-        lo = r["w_lo"]
+        """One site and condition: from the store of calls when it is there, else from the API (and into the
+        store). Returns the row, (ref, alt, resolution, lo, metadata) or "unsupported" or None, and the seconds."""
+        lo, rel = r["w_lo"], r["read"] - r["w_lo"]
+        if kept_calls is not None:
+            had = kept_calls.get(key_of(r), r["curie"], (max(rel - r["flank"], 0), min(rel + r["flank"] + 1, ours["context"])))
+            if had is not None:
+                return r, had, -1.0
         iv = genome.Interval(r["chrom"], lo, lo + ours["context"])
         var = genome.Variant(r["chrom"], r["pos"] + 1, r["ref"], r["alt"])          # AlphaGenome's are 1-based
-        t0 = time.time()
-        for attempt in range(5):
+        t0, attempt, waits = time.time(), 0, 0
+        while True:
+            pace.wait()
             try:
                 o = client.predict_variant(iv, var, requested_outputs=[otype], condition=r["curie"])
                 break
             except Exception as ex:                                                  # noqa: BLE001
                 if "INVALID_ARGUMENT" in str(ex):                                    # e.g. a condition it lacks
                     return r, "unsupported", 0.0
+                if "RESOURCE_EXHAUSTED" in str(ex) and waits < 20:                   # the quota: wait, ask again
+                    with lock:
+                        if not stats["quota_waits"]:
+                            typer.echo(f"quota: {str(ex)[:600]}")
+                        stats["quota_waits"] += 1
+                    waits += 1
+                    time.sleep(quota_wait)
+                    continue
                 if attempt == 4:
                     typer.echo(f"site {r['site']} {r['curie']}: failed ({type(ex).__name__}: {str(ex)[:160]})")
                     return r, None, 0.0
                 time.sleep(2 ** attempt)
-        return r, o, time.time() - t0
+                attempt += 1
+        ref, alt = getattr(o.reference, out_name.lower()), getattr(o.alternate, out_name.lower())
+        a, b = window_kept(rel, r["flank"], keep, ref.resolution, ours["context"])
+        got = (np.asarray(ref.values, np.float32)[a:b].copy(), np.asarray(alt.values, np.float32)[a:b].copy(),
+               int(ref.resolution), a * int(ref.resolution), ref.metadata.reset_index(drop=True))
+        if kept_calls is not None:
+            kept_calls.put(key_of(r), r["curie"], *got)
+        return r, got, time.time() - t0
 
     def results():
         """Calls in batches, each response dropped once read: a list of every future kept them all (8 MB a call)."""
@@ -216,9 +314,11 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
                 stats["unsupported"].add(r["curie"])
                 buf.append((r["site"], r["biosample"], -2, np.nan, np.nan))
                 continue
-            stats["seconds"].append(sec)
-            ref, alt = getattr(o.reference, out_name.lower()), getattr(o.alternate, out_name.lower())
-            meta = ref.metadata.reset_index(drop=True)
+            if sec < 0:
+                stats["stored"] += 1
+            else:
+                stats["seconds"].append(sec)
+            ref, alt, res, lo, meta = o
             if head == "chiptf":
                 cols, imputed = columns_for(ids, tracks, r["biosample"], meta)
             elif binary:
@@ -229,15 +329,15 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
             if not cols:
                 stats["empty"] += 1
                 buf.append((r["site"], r["biosample"], -1, np.nan, np.nan))  # called, nothing matched
-            rel = r["read"] - r["w_lo"]
+            rel = r["read"] - r["w_lo"] - lo                           # within the kept window
             def values(x):
-                v = np.asarray(x.values, np.float32)
+                v = np.asarray(x, np.float32)
                 if binary:                                                 # probabilities -> logits, as for v1
                     v = np.clip(v, 1e-6, 1 - 1e-6)
                     v = np.log(v / (1 - v))
                 return v
-            pr = AG.readout(values(ref), ref.resolution, rel, r["flank"], binary)
-            pa = AG.readout(values(alt), alt.resolution, rel, r["flank"], binary)
+            pr = AG.readout(values(ref), res, rel, r["flank"], binary)
+            pa = AG.readout(values(alt), res, rel, r["flank"], binary)
             for k, c in cols.items():
                 buf.append((r["site"], r["biosample"], k, float(pr[c].mean()), float(pa[c].mean())))
             if len(buf) >= 5000:
@@ -268,6 +368,8 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
                 flank_col=ours.get("flank_col", ""), where=ours.get("where", ""), read_col=ours.get("read_col", ""),
                 variants=ours["variants"], genome="hg38", sites_from=str(sites_from), like=str(like),
                 calls=n_calls, calls_this_run=todo.height, failed_this_run=stats["failed"],
+                calls_dir=str(calls_dir) if calls_dir else None, keep=keep, from_calls_dir_this_run=stats["stored"],
+                quota_waits_this_run=stats["quota_waits"],
                 channels_imputed_this_run=stats["imputed"], conditions_unsupported=sorted(stats["unsupported"] | set(
                     calls.join(got_all.filter(pl.col("channel") == -2).select("site", "biosample").unique(),
                                on=["site", "biosample"])["curie"].to_list())), calls_matching_nothing_this_run=stats["empty"],
@@ -276,7 +378,8 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
                      "(summed over the flank's 128-bp bins)")
     (dest / "index.json").write_text(json.dumps(info, indent=1))
     typer.echo(f"done: {label}, {kept.height} sites, {len(got)} site channels; this run {todo.height} calls, "
-               f"{stats['failed']} failed, {stats['imputed']} imputed channels, median {info['seconds_per_call_median']} s")
+               f"{stats['stored']} of them from the store of calls, {stats['failed']} failed, "
+               f"{stats['quota_waits']} quota waits, {stats['imputed']} imputed channels, median {info['seconds_per_call_median']} s")
 
 
 def main(out: Path, sites_from: Path = typer.Option(..., help="one of our models' ASB prediction folder"),
@@ -287,8 +390,13 @@ def main(out: Path, sites_from: Path = typer.Option(..., help="one of our models
                                                 "term; default $AG_DIR)"),
          head: str = typer.Option("chiptf", help="chiptf | dnase196b | splice"),
          cells: str = typer.Option("", help="dnase196b: a regex on the biosamples called (default: all)"),
-         condition: str = typer.Option("", help="splice: the assay's cell, an ontology term")) -> None:
-    run(out, sites_from, like, label, model, workers, limit, ag_dir, head=head, cells=cells, condition=condition)
+         condition: str = typer.Option("", help="splice: the assay's cell, an ontology term"),
+         calls: Path = typer.Option(None, help="the store of what the API returned, shared by every benchmark and "
+                                               "read-out (default $AG2_CALLS; none: no store)"),
+         keep: int = typer.Option(2048, help="bp kept each side of the read position in the store of calls"),
+         per_minute: float = typer.Option(0, help="at most this many calls a minute (0: no limit)")) -> None:
+    run(out, sites_from, like, label, model, workers, limit, ag_dir, head=head, cells=cells, condition=condition,
+        calls_dir=calls, keep=keep, per_minute=per_minute)
 
 
 if __name__ == "__main__":

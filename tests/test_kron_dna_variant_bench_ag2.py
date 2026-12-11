@@ -169,3 +169,59 @@ def test_dnase_by_cell_and_splice_in_the_assays_cell(tmp_path):
     assert np.allclose(np.load(d / "ref.npy"), logit(0.01), atol=1e-4)
     assert np.allclose(np.load(d / "alt.npy"), logit(0.5), atol=1e-4)
     assert json.loads((d / "index.json").read_text())["flank_col"] == "half"
+
+
+def test_the_store_of_calls_spares_the_api_and_gives_the_same_numbers(tmp_path):
+    """With a store of calls, a second label (another read-out of the same calls) asks the API nothing and reads
+    the same numbers as a run without the store; a quota refusal is waited out, not lost."""
+    assert AG2.window_kept(1000, 192, 2048, 128, 131072) == (0, 24)
+    assert AG2.window_kept(70000, 192, 256, 1, 131072) == (69504, 70528)      # flank + two bins, on the 128 grid
+    ag_dir = tmp_path / "ag"
+    (ag_dir / "meta").mkdir(parents=True)
+    pl.DataFrame(dict(output_type=["CHIP_TF"] * 2, biosample_name=["K562", "HepG2"],
+                      ontology_curie=["EFO:K", "EFO:H"])).write_parquet(ag_dir / "meta" / "ag_human_tracks.parquet")
+    store = tmp_path / "store"
+    store.mkdir()
+    (store / "binned.json").write_text(json.dumps(dict(ids=IDS, tracks=TRACKS)))
+    table = pl.DataFrame(dict(chrom=["chr1", "chr1"], pos=[100_000, 300_000], ref=["A", "C"], alt=["G", "T"],
+                              match=["tf_cell"] * 2, channels=[["CTCF|K562"], ["MAX|K562"]], side=["alt", "ref"]))
+    table.write_parquet(tmp_path / "v.parquet")
+    ours = tmp_path / "ours"
+    ours.mkdir()
+    pl.DataFrame(dict(site=[0, 1], chrom=["chr1", "chr1"], pos=[100_000, 300_000], ref=["A", "C"], alt=["G", "T"],
+                      read=[100_000, 300_000])).write_parquet(ours / "sites.parquet")
+    (ours / "index.json").write_text(json.dumps(dict(context=131072, edge=4096, flank=192, where="match='tf_cell'",
+                                                     variants=str(tmp_path / "v.parquet"))))
+    like = tmp_path / "ag1"
+    like.mkdir()
+    (like / "index.json").write_text(json.dumps(dict(ids=IDS, store=str(store))))
+    kw = dict(ag_dir=ag_dir, workers=1)
+    AG2.run(tmp_path / "out", ours, like, label="plain", client=Fake(), **kw)
+
+    class Quota(Fake):
+        def predict_variant(self, iv, var, requested_outputs, condition):
+            if not self.calls:
+                self.calls.append("refused")
+                raise RuntimeError("status = StatusCode.RESOURCE_EXHAUSTED details = Quota exceeded")
+            return super().predict_variant(iv, var, requested_outputs, condition)
+
+    q = Quota()
+    AG2.run(tmp_path / "out", ours, like, label="a", client=q, calls_dir=tmp_path / "calls", quota_wait=0.01, **kw)
+    assert len(q.calls) == 3                                                   # the refusal, then both calls
+    d = tmp_path / "out" / "pred"
+    info = json.loads((d / "a" / "index.json").read_text())
+    assert info["quota_waits_this_run"] == 1 and info["failed_this_run"] == 0
+    for f in ("ref.npy", "alt.npy"):
+        assert np.allclose(np.load(d / "a" / f), np.load(d / "plain" / f), equal_nan=True)
+    assert len(list((tmp_path / "calls").rglob("*.npz"))) == 2
+    z = np.load(next((tmp_path / "calls").rglob("*.npz")))
+    assert z["ref"].shape == (33, 2) and int(z["resolution"]) == 128           # 2048 bp each side, not 1,024 bins
+    again = Fake()
+    AG2.run(tmp_path / "out", ours, like, label="b", client=again, calls_dir=tmp_path / "calls", **kw)
+    assert again.calls == [] and json.loads((d / "b" / "index.json").read_text())["from_calls_dir_this_run"] == 2
+    assert np.allclose(np.load(d / "b" / "alt.npy"), np.load(d / "plain" / "alt.npy"), equal_nan=True)
+    assert AG2.Pace(0).wait() is None
+    p, t0 = AG2.Pace(600), __import__("time").time()
+    for _ in range(3):
+        p.wait()
+    assert __import__("time").time() - t0 >= 0.19                              # 0.1 s apart
