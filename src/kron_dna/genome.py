@@ -198,6 +198,12 @@ class KronGenomeConfig:
     xhead_layers: int = 2       # kron: KronLSTM layers per head
     xhead_bin: int = 32         # kron: bases per step of the heads' KronLSTM
     xhead_width: int = 128      # kron: the heads' KronLSTM width
+    xhead_reads: list = field(default_factory=list)    # [name, [source heads], hidden] per head that also reads other
+                                # heads' outputs (HeadReader): the head's own output plus a small network over its
+                                # input states and the sources' predictions for the same sequence, e.g. a ChIP head
+                                # reading the predicted DNase and ATAC of every cell. It starts at zero, so a
+                                # checkpoint's head is unchanged at the start; no sources: the same network on the
+                                # states alone, the control of equal size
     xhead_towers: list = field(default_factory=list)   # [name, kind, width] per head that is a TowerHead in place
                                 # of the run's kind: residual convolutions at single bases over the decoder states.
                                 # kind "short": one block of 9 bases; "long": SpliceAI's 10k stack (about 5 kb a side)
@@ -985,6 +991,28 @@ class KronHead(nn.Module):
         return local + F.pad(wide, (0, x.shape[-1] - wide.shape[-1]))
 
 
+class HeadReader(nn.Module):
+    """What a head adds from other heads' predictions (``xhead_reads``): two 1x1 layers over the head's own input
+    states ``x`` [B, c, n] and the sources' outputs ``src`` [B, n_src, n] at the same bins, each normalised over its
+    channels. The second layer starts at zero. The sources carry no gradient: the reader learns from them, they do
+    not learn from it."""
+
+    def __init__(self, c: int, n_src: int, hidden: int, n_out: int) -> None:
+        super().__init__()
+        self.n_src = n_src
+        self.norm = ChannelRMSNorm(c)
+        self.norm_src = ChannelRMSNorm(n_src) if n_src else None
+        self.fc1, self.fc2 = nn.Conv1d(c + n_src, hidden, 1), nn.Conv1d(hidden, n_out, 1)
+        nn.init.zeros_(self.fc2.weight)
+        nn.init.zeros_(self.fc2.bias)
+
+    def forward(self, x: torch.Tensor, src: torch.Tensor | None = None) -> torch.Tensor:
+        z = self.norm(x)
+        if self.n_src:
+            z = torch.cat([z, self.norm_src(src.detach().to(z.dtype))], 1)
+        return self.fc2(F.gelu(self.fc1(z)))
+
+
 TOWERS = {"short": [(9, 1)],
           "long": [(11, 1)] * 4 + [(11, 4)] * 4 + [(21, 10)] * 4 + [(41, 25)] * 4}     # SpliceAI-10k's blocks
 
@@ -1239,6 +1267,22 @@ class KronGenome(nn.Module):
         self.xhint = nn.ModuleDict({n: nn.Conv1d(k, width, 7, padding=3, bias=False) for n, k in hints.items()})
         for m in self.xhint.values():
             nn.init.zeros_(m.weight)
+        self.xread_src = {}                           # reader head -> its sources; the reader's network is the
+                                                      # head's own part ``reader`` (xheads.NAME.reader.*), so the
+                                                      # head's rate, stage and replicas are the reader's too
+        outs_ = {n: k for n, k, _ in rows}
+        for r in c.xhead_reads:
+            n, srcs, hid = str(r[0]), [str(s) for s in r[1]], int(r[2])
+            if n not in outs_ or set(srcs) - set(names) or n in srcs or n in self.xread_src or hid < 1:
+                raise ValueError(f"xhead_reads {r}: name a head of xheads once, its sources other heads of {names}, "
+                                 "and a hidden width")
+            if any(self.xhead_bin[s] != self.xhead_bin[n] for s in srcs) or any(s in self.xread_src for s in srcs):
+                raise ValueError(f"xhead_reads {r}: a source has the reader's bin ({self.xhead_bin[n]}) and reads "
+                                 "no other head itself")
+            self.xheads[n].add_module("reader", HeadReader(width, sum(outs_[s] for s in srcs), hid, outs_[n]))
+            self.xread_src[n] = srcs
+        if set(self.xread_src) & {s for v in self.xread_src.values() for s in v}:
+            raise ValueError(f"xhead_reads {c.xhead_reads}: a source reads no other head itself")
         core_names = [str(n) for n in c.xheads_core]
         if set(core_names) - set(names):
             raise ValueError(f"xheads_core {core_names} must name heads of xheads {names}")
@@ -1303,8 +1347,13 @@ class KronGenome(nn.Module):
             x_core = None if x_core is None else x_core[..., lo - at:hi - at]
         out, pooled = {}, {1: x}
         pooled_core = {1: x_core}
+        active = None if self.x_active is None else set(self.x_active)
+        readers = [n for n in self.xread_src if active is None or n in active]
+        if active is not None:                            # a reader's sources run with it, and are not returned
+            active = active.union(*(self.xread_src[n] for n in readers))
+        xins = {}
         for n, h in (self.xheads if heads is None else heads).items():
-            if self.x_active is not None and n not in self.x_active:
+            if active is not None and n not in active:
                 continue
             b = self.xhead_bin[n]
             if hi == lo:                                  # nothing of the span in this stretch
@@ -1324,6 +1373,8 @@ class KronGenome(nn.Module):
                 if b not in pooled:
                     pooled[b] = F.avg_pool1d(x, b)
                 xin = pooled[b]
+            if n in self.xread_src:
+                xins[n] = xin
             hint = (self.x_hint or {}).get(n) if n in self.xhint else None
             if hint is not None:
                 if hint.shape[1] != self.xhint[n].in_channels or hint.shape[-1] < hi:
@@ -1352,6 +1403,13 @@ class KronGenome(nn.Module):
                 w = self.xhint_skip[n].weight.to(device=x.device, dtype=x.dtype)
                 cut = (hint if rows is None else hint[rows])[..., lo:hi].to(device=x.device, dtype=x.dtype)
                 out[n] = out[n] + F.conv1d(cut if b == 1 else F.avg_pool1d(cut, b), w).transpose(1, 2)
+        for n in readers:                                 # after every head: the sources' outputs are all there
+            if n in xins:
+                src = [out[s].transpose(1, 2) for s in self.xread_src[n]]
+                reader = (self.xheads if heads is None else heads)[n].reader
+                out[n] = out[n] + reader(xins[n], torch.cat(src, 1) if src else None).transpose(1, 2)
+        if self.x_active is not None:
+            out = {n: v for n, v in out.items() if n in self.x_active}
         return out, (lo, hi)
 
     def _stem_conv(self, width: int) -> nn.Conv1d:
