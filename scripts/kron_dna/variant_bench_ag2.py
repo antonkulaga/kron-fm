@@ -1,19 +1,25 @@
-"""AlphaGenome 2 (the API) on allele-specific binding, in the form ``variant_bench.py report-asb`` reads, so the
-board ranks it beside our models and AlphaGenome 1. Evaluation only: AlphaGenome's outputs are non-commercial and
-its terms forbid training on them; nothing written here feeds a training job.
+"""AlphaGenome 2 (the API) on the variant benchmarks, in the form ``variant_bench.py``'s reports read, so the board
+ranks it beside our models and AlphaGenome 1. Evaluation only: AlphaGenome's outputs are non-commercial and its
+terms forbid training on them; nothing written here feeds a training job.
 
-    uv run python scripts/kron_dna/variant_bench_ag2.py OUT --sites-from PRED --like PRED_AG1 [--label L]
-        [--model all-folds] [--workers 4] [--limit N] [--ag-dir AG_DIR]
+    uv run python scripts/kron_dna/variant_bench_ag2.py OUT --sites-from PRED --like PRED_AG1 [--head chiptf]
+        [--cells REGEX] [--condition CURIE] [--label L] [--model all-folds] [--workers 4] [--limit N] [--ag-dir D]
 
-AlphaGenome 2 predicts one condition (cell type, tissue) per call. A site is called once per biosample among its
-rows' channels, with that biosample's ontology term as the condition (taken from AlphaGenome 1's track dump, by the
-biosample's name), and AlphaGenome 2's ChIP-TF tracks of that condition fill our channels of that biosample by factor
-name (observed tracks first; an imputed one only where no observed one exists, counted in the record).
+AlphaGenome 2 predicts one condition (cell type, tissue) per call, so a site is called once per condition, the
+condition's ontology term taken from AlphaGenome 1's track dump by the biosample's name:
 
-``--sites-from`` is one of our models' ASB predictions (its ``sites.parquet`` and its scoring settings: window,
-flank, the ASB table), so AlphaGenome 2 reads the same sites in the same 131 kb window. ``--like`` is AlphaGenome 1's
-prediction on them: only its channels are scored, so the three are compared on the same rows and channels. The
-read-out is ``variant_bench_ag.readout`` (the signal summed over the flank's 128-bp bins).
+    chiptf      once per biosample among the site's rows' channels (allele-specific binding); its CHIP_TF tracks
+                fill our channels of that biosample by factor (observed tracks first; an imputed one only where no
+                observed one exists, counted in the record)
+    dnase196b   once per biosample of our channels that ``--cells`` matches (a regex on the biosample; HAR reads its
+                neural ones); its DNASE tracks (their mean) fill every channel of that biosample
+    splice      once, in the cell the assay was run in (``--condition``: HEK293 for MFASS, HepG2 for Vex-seq); its
+                SPLICE_SITES fill donor / acceptor per strand, as logits, the highest over the flank
+
+``--sites-from`` is a prediction on the benchmark (ours or AlphaGenome 1's: its ``sites.parquet`` and its scoring
+settings: window, flank, read column, the table), so AlphaGenome 2 reads the same sites in the same 131 kb window.
+``--like`` is AlphaGenome 1's prediction: only its channels are scored, so the models compare on the same rows and
+channels. The read-out is ``variant_bench_ag.readout``.
 
 Results are cached per (site, condition) under ``OUT/pred/LABEL/cache/``, so a rerun or a larger ``--limit`` goes on
 where the last stopped. A condition the API refuses (it lacks some cell types) is recorded as such and not asked
@@ -78,25 +84,68 @@ def columns_for(ids: list[str], tracks: list[dict], biosample: str, meta) -> tup
     return out, imputed
 
 
+def splice_columns(ids: list[str], meta) -> dict[int, list[int]]:
+    """Our splice channels (``donor_plus`` ...) -> AlphaGenome 2's SPLICE_SITES columns of the same kind and strand
+    (its names carry the condition before the last ``_``)."""
+    at = {}
+    for j, (n, st) in enumerate(zip(meta["name"], meta["strand"])):
+        at.setdefault((low(str(n).rsplit("_", 1)[-1]), st), []).append(j)
+    want = {"donor_plus": ("donor", "+"), "acceptor_plus": ("acceptor", "+"), "donor_minus": ("donor", "-"),
+            "acceptor_minus": ("acceptor", "-")}
+    return {k: at[want[i]] for k, i in enumerate(ids) if i in want and want[i] in at}
+
+
+def biosample_columns(ids: list[str], tracks: list[dict], biosample: str, meta) -> dict[int, list[int]]:
+    """Our channels of ``biosample`` -> every one of AlphaGenome 2's tracks of the call (one condition: DNASE's
+    paired and single-ended), observed ones where there are any."""
+    modes = list(meta["imputation_mode"]) if "imputation_mode" in meta else ["observed"] * len(meta)
+    obs = [j for j, m in enumerate(modes) if m == "observed"] or list(range(len(modes)))
+    return {k: obs for k, t in enumerate(tracks) if low(t.get("biosample")) == biosample} if obs else {}
+
+
+def sites_for(AG, info: dict, sites_from: Path) -> pl.DataFrame:
+    """The sites of ``sites_from``'s prediction with that run's window and flank (a flank column per site)."""
+    s = AG.sites_of(Path(info["variants"]), info.get("where", ""), info.get("read_col", ""), 0, 0,
+                    info.get("flank_col", ""), info.get("flank", 0)).drop("site")
+    keep = pl.read_parquet(sites_from / "sites.parquet").select(AG.KEY).unique()
+    s = s.join(keep, on=AG.KEY, how="semi").sort(AG.KEY).with_row_index("site")
+    return AG.in_window(s, info["context"], info["edge"])
+
+
 def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-folds", model: str = "all-folds",
-        workers: int = 4, limit: int = 0, ag_dir: Path | None = None, client=None) -> None:
+        workers: int = 4, limit: int = 0, ag_dir: Path | None = None, client=None, head: str = "chiptf",
+        cells: str = "", condition: str = "") -> None:
     """The run; ``client`` stands in for the API in tests."""
+    import re
+
     AG = _ag1()
     ours = json.loads((sites_from / "index.json").read_text())
     ag1 = json.loads((like / "index.json").read_text())
     ids = list(ag1["ids"])
-    rec = json.loads((Path(ag1["store"]) / "binned.json").read_text())
-    tracks = [dict(zip(rec["ids"], rec["tracks"]))[i] for i in ids]
+    if head == "splice":
+        tracks = [{} for _ in ids]
+    else:
+        rec = json.loads((Path(ag1["store"]) / "binned.json").read_text())
+        tracks = [dict(zip(rec["ids"], rec["tracks"]))[i] for i in ids]
     ag_dir = ag_dir or Path(os.environ["AG_DIR"])
-    dump = pl.read_parquet(ag_dir / "meta" / "ag_human_tracks.parquet").filter(pl.col("output_type") == "CHIP_TF")
-    curie_of = {low(b): c for b, c in dump.select("biosample_name", "ontology_curie").unique("biosample_name").iter_rows()}
-    sites = (pl.read_parquet(sites_from / "sites.parquet").select("chrom", "pos", "ref", "alt", "read")
-             .unique().sort("chrom", "pos", "ref", "alt").with_row_index("site"))
-    sites = AG.in_window(sites, ours["context"], ours["edge"]).with_columns(flank=pl.lit(ours["flank"], pl.Int64))
-    table = pl.read_parquet(ours["variants"])
-    if ours.get("where"):
-        table = table.filter(pl.sql_expr(ours["where"]))
-    calls = calls_of(sites, table, ids, tracks, curie_of)
+    dump = pl.read_parquet(ag_dir / "meta" / "ag_human_tracks.parquet")
+    curie_of = {low(b): c for b, c in dump.filter(pl.col("ontology_curie").is_not_null())
+                .select("biosample_name", "ontology_curie").unique("biosample_name").iter_rows()}
+    sites = sites_for(AG, ours, sites_from)
+    if head == "chiptf":
+        table = pl.read_parquet(ours["variants"])
+        if ours.get("where"):
+            table = table.filter(pl.sql_expr(ours["where"]))
+        calls = calls_of(sites, table, ids, tracks, curie_of)
+    elif head == "splice":
+        if not condition:
+            raise typer.BadParameter("--head splice needs --condition (the assay's cell)")
+        calls = sites.with_columns(biosample=pl.lit(low(condition)), curie=pl.lit(condition))
+    else:
+        bios = sorted({low(t.get("biosample")) for t in tracks if re.search(cells or ".", str(t.get("biosample", "")))})
+        bios = [b for b in bios if b in curie_of]
+        calls = sites.join(pl.DataFrame(dict(biosample=bios, curie=[curie_of[b] for b in bios]),
+                                        schema=dict(biosample=pl.Utf8, curie=pl.Utf8)), how="cross").sort("site", "biosample")
     n_calls = calls.height
     if limit:
         calls = calls.head(limit)
@@ -117,7 +166,9 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
                            model_version=getattr(dc.ModelVersion, model.upper().replace("-", "_")))
     from alphagenome.data import genome
     from alphagenome.models.v2 import dna_output
-    otype = dna_output.OutputType.CHIP_TF
+    out_name = {"chiptf": "CHIP_TF", "dnase196b": "DNASE", "splice": "SPLICE_SITES"}[head]
+    otype = getattr(dna_output.OutputType, out_name)
+    binary = head == "splice"
     lock, buf, stats = threading.Lock(), [], dict(imputed=0, empty=0, failed=0, seconds=[], unsupported=set())
 
     def flush():
@@ -166,15 +217,27 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
                 buf.append((r["site"], r["biosample"], -2, np.nan, np.nan))
                 continue
             stats["seconds"].append(sec)
-            ref, alt = o.reference.chip_tf, o.alternate.chip_tf
-            cols, imputed = columns_for(ids, tracks, r["biosample"], ref.metadata.reset_index(drop=True))
+            ref, alt = getattr(o.reference, out_name.lower()), getattr(o.alternate, out_name.lower())
+            meta = ref.metadata.reset_index(drop=True)
+            if head == "chiptf":
+                cols, imputed = columns_for(ids, tracks, r["biosample"], meta)
+            elif binary:
+                cols, imputed = splice_columns(ids, meta), 0
+            else:
+                cols, imputed = biosample_columns(ids, tracks, r["biosample"], meta), 0
             stats["imputed"] += imputed
             if not cols:
                 stats["empty"] += 1
                 buf.append((r["site"], r["biosample"], -1, np.nan, np.nan))  # called, nothing matched
             rel = r["read"] - r["w_lo"]
-            pr = AG.readout(np.asarray(ref.values, np.float32), ref.resolution, rel, r["flank"], False)
-            pa = AG.readout(np.asarray(alt.values, np.float32), alt.resolution, rel, r["flank"], False)
+            def values(x):
+                v = np.asarray(x.values, np.float32)
+                if binary:                                                 # probabilities -> logits, as for v1
+                    v = np.clip(v, 1e-6, 1 - 1e-6)
+                    v = np.log(v / (1 - v))
+                return v
+            pr = AG.readout(values(ref), ref.resolution, rel, r["flank"], binary)
+            pa = AG.readout(values(alt), alt.resolution, rel, r["flank"], binary)
             for k, c in cols.items():
                 buf.append((r["site"], r["biosample"], k, float(pr[c].mean()), float(pa[c].mean())))
             if len(buf) >= 5000:
@@ -199,10 +262,11 @@ def run(out: Path, sites_from: Path, like: Path, label: str = "alphagenome2-all-
     np.save(dest / "alt.npy", alt_out)
     kept.drop("w_lo", "flank").write_parquet(dest / "sites.parquet")
     secs = stats["seconds"]
-    info = dict(label=label, kind="AlphaGenome", source=f"alphagenome2-{model} (API)", step=-1, head="chiptf",
-                store=ag1["store"], from_store=ag1.get("from_store"), ids=ids, ag_output="CHIP_TF",
-                context=ours["context"], edge=ours["edge"], flank=ours["flank"], where=ours.get("where", ""),
-                read_col="", variants=ours["variants"], genome="hg38", sites_from=str(sites_from), like=str(like),
+    info = dict(label=label, kind="AlphaGenome", source=f"alphagenome2-{model} (API)", step=-1, head=head,
+                store=ag1["store"], from_store=ag1.get("from_store"), ids=ids, ag_output=out_name, cells=cells,
+                condition=condition, context=ours["context"], edge=ours["edge"], flank=ours.get("flank", 0),
+                flank_col=ours.get("flank_col", ""), where=ours.get("where", ""), read_col=ours.get("read_col", ""),
+                variants=ours["variants"], genome="hg38", sites_from=str(sites_from), like=str(like),
                 calls=n_calls, calls_this_run=todo.height, failed_this_run=stats["failed"],
                 channels_imputed_this_run=stats["imputed"], conditions_unsupported=sorted(stats["unsupported"] | set(
                     calls.join(got_all.filter(pl.col("channel") == -2).select("site", "biosample").unique(),
@@ -220,8 +284,11 @@ def main(out: Path, sites_from: Path = typer.Option(..., help="one of our models
          label: str = "alphagenome2-all-folds", model: str = typer.Option("all-folds", help="all-folds | fold-1"),
          workers: int = 4, limit: int = typer.Option(0, help="the first N calls only (a smoke run)"),
          ag_dir: Path = typer.Option(None, help="AlphaGenome 1's folder, for its track dump (biosample -> ontology "
-                                                "term; default $AG_DIR)")) -> None:
-    run(out, sites_from, like, label, model, workers, limit, ag_dir)
+                                                "term; default $AG_DIR)"),
+         head: str = typer.Option("chiptf", help="chiptf | dnase196b | splice"),
+         cells: str = typer.Option("", help="dnase196b: a regex on the biosamples called (default: all)"),
+         condition: str = typer.Option("", help="splice: the assay's cell, an ontology term")) -> None:
+    run(out, sites_from, like, label, model, workers, limit, ag_dir, head=head, cells=cells, condition=condition)
 
 
 if __name__ == "__main__":

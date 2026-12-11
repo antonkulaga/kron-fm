@@ -99,3 +99,73 @@ def test_calls_and_readout(tmp_path):
     r2 = Refuses()
     AG2.run(tmp_path / "out", ours, like, label="ag2r", ag_dir=ag_dir, client=r2, workers=1)
     assert r2.calls == [] and json.loads((d / "index.json").read_text())["conditions_unsupported"] == ["EFO:H"]
+
+
+class FakeTracks:
+    """AlphaGenome 2's DNASE (two tracks, 1 bp) and SPLICE_SITES (donor/acceptor per strand plus padding, 1 bp, as
+    probabilities) for any condition; the alternative allele raises both at the variant's base."""
+
+    def __init__(self):
+        self.calls = []
+
+    def predict_variant(self, iv, var, requested_outputs, condition):
+        self.calls.append((var.position, condition))
+        n, at = iv.end - iv.start, var.position - 1 - iv.start
+        kind = requested_outputs[0].name
+        if kind == "DNASE":
+            meta = pd.DataFrame(dict(name=["p", "s"], strand=[".", "."]))
+            ref = np.ones((n, 2), np.float32)
+        else:
+            meta = pd.DataFrame(dict(name=[f"{condition}_donor", f"{condition}_acceptor", f"{condition}_donor",
+                                           f"{condition}_acceptor", "Padding"], strand=["+", "+", "-", "-", "."]))
+            ref = np.full((n, 5), 0.01, np.float32)
+        alt = ref.copy()
+        alt[at] = 0.5 if kind != "DNASE" else 3.0
+        mk = lambda v: SimpleNamespace(**{kind.lower(): SimpleNamespace(values=v, resolution=1, metadata=meta)})
+        return SimpleNamespace(reference=mk(ref), alternate=mk(alt))
+
+
+def test_dnase_by_cell_and_splice_in_the_assays_cell(tmp_path):
+    ag_dir = tmp_path / "ag"
+    (ag_dir / "meta").mkdir(parents=True)
+    pl.DataFrame(dict(output_type=["DNASE"] * 3, biosample_name=["H9", "K562", "neural progenitor cell"],
+                      ontology_curie=["EFO:H9", "EFO:K", "CL:NP"])).write_parquet(ag_dir / "meta" / "ag_human_tracks.parquet")
+    store = tmp_path / "dn"
+    store.mkdir()
+    ids = ["E1", "E2", "E3"]
+    (store / "binned.json").write_text(json.dumps(dict(ids=ids, tracks=[dict(biosample="H9"), dict(biosample="K562"),
+                                                                       dict(biosample="neural progenitor cell")])))
+    v = pl.DataFrame(dict(chrom=["chr1", "chr1"], pos=[100_000, 200_000], ref=["A", "C"], alt=["G", "T"],
+                          half=[50, 20], centre=[100_010, 200_000]))
+    v.write_parquet(tmp_path / "v.parquet")
+    ag1 = tmp_path / "ag1"
+    ag1.mkdir()
+    pl.DataFrame(dict(site=[0, 1], chrom=["chr1", "chr1"], pos=[100_000, 200_000], ref=["A", "C"], alt=["G", "T"],
+                      read=[100_010, 200_000])).write_parquet(ag1 / "sites.parquet")
+    (ag1 / "index.json").write_text(json.dumps(dict(ids=ids, store=str(store), context=131072, edge=4096, flank=192,
+                                                    read_col="centre", where="", variants=str(tmp_path / "v.parquet"))))
+    f = FakeTracks()
+    AG2.run(tmp_path / "out", ag1, ag1, label="dn", ag_dir=ag_dir, client=f, workers=1, head="dnase196b",
+            cells="^H9$|neural progenitor")
+    assert sorted(c[1] for c in f.calls) == ["CL:NP", "CL:NP", "EFO:H9", "EFO:H9"]      # K562 not called
+    d = tmp_path / "out" / "pred" / "dn"
+    ref, alt = np.load(d / "ref.npy"), np.load(d / "alt.npy")
+    assert np.isnan(ref[:, 1]).all() and np.allclose(ref[:, [0, 2]], 4 * 128)       # flank 192 around the read: 4 bins
+    assert np.allclose(alt[:, [0, 2]], 4 * 128 + 2)                                   # one base 1 -> 3
+    # splice: one call per site, in the assay's cell; a per-site flank column; logits, the highest over the flank
+    sp = tmp_path / "sp1"
+    sp.mkdir()
+    sids = ["donor_plus", "acceptor_plus", "donor_minus", "acceptor_minus"]
+    pl.DataFrame(dict(site=[0, 1], chrom=["chr1", "chr1"], pos=[100_000, 200_000], ref=["A", "C"], alt=["G", "T"],
+                      read=[100_000, 200_000])).write_parquet(sp / "sites.parquet")
+    (sp / "index.json").write_text(json.dumps(dict(ids=sids, store=str(sp), context=131072, edge=4096, flank=0,
+                                                   flank_col="half", where="", variants=str(tmp_path / "v.parquet"))))
+    f = FakeTracks()
+    AG2.run(tmp_path / "out", sp, sp, label="sp", ag_dir=ag_dir, client=f, workers=1, head="splice",
+            condition="EFO:HEK")
+    assert [c[1] for c in f.calls] == ["EFO:HEK", "EFO:HEK"]
+    d = tmp_path / "out" / "pred" / "sp"
+    logit = lambda p: np.log(p / (1 - p))
+    assert np.allclose(np.load(d / "ref.npy"), logit(0.01), atol=1e-4)
+    assert np.allclose(np.load(d / "alt.npy"), logit(0.5), atol=1e-4)
+    assert json.loads((d / "index.json").read_text())["flank_col"] == "half"
