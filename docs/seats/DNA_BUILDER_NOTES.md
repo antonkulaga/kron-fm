@@ -2141,3 +2141,21 @@ Built today on requests from Anton's threads (trainer runs them):
   alt track; one scorer interface for the three backends; the "condition" wording check of refused cell types.
 - The Atlas: its client is built on the v1 modules, so almost certainly AlphaGenome 1; no bulk download; no training.
 - Anton wants Astra in the lead of the brainstorm, me helper and reviewer; round 7 brief: design-2026/brief7.md.
+
+## State at 2026-12-11 23:10 CET: first AlphaGenome-gap fine-tune handed over
+
+- **Handed to the trainer (4204186):** `genome-train --xhead-read chiptf=dnase196b+atac105:512 --train-only
+  xheads.chiptf.reader` from the frame + protein 310k checkpoint, and its control `chiptf=:512`. Card: the one
+  frame + protein frees after its 320k save. Bar: reads minus control >= +.010 on TF+cell and no-motif rows, reads
+  minus 310k >= +.020 on TF+cell rows (binding noise ±.01). Not checked by me: the launcher's args on the real
+  checkpoint, speed, a split forward with a reader.
+- **Why not a cell-ID term:** the ChIP head has free weights per experiment already; only a non-linear use of
+  cell-specific input (here predicted accessibility) can add anything to it.
+- **Next fine-tunes, not drafted:** (2) ChIP windows enriched for peaks, (3) a gene-level eQTL readout.
+- **Reports:** `--same-rows`, `--labels` (0b36d65). Still open from Astra's scorer review: CIs resample rows, not
+  loci; indel alignment of the API's alt track; one scorer interface for our models and both AlphaGenomes.
+- **Round 7 brief** (design-2026/brief7.md in the build scratch) now has ROGEN, just-dna-lite and pairing with
+  other models; Astra is a seat (kron-fm/astra) and leads on ideas; my relay was stopped by a safeguard, not rerun.
+- **Sync to main:** branch even with main plus 0b36d65 and 4204186, pushed. Worktrees run-strains and
+  run-fuse-strains hold nothing that is not on main; remove on the trainer's word.
+- **Human decisions:** an answered question is edited in place to open with ✅ (Anton, 11 Dec).
