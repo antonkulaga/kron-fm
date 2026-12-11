@@ -2129,3 +2129,15 @@ Built today on requests from Anton's threads (trainer runs them):
 - AlphaGenome 2 jobs 6818942/6818985: the API's per-minute quota refused about 1,300 calls (not cached). After both
   end: put 3cdabac on dna-builder, then run scratch agvar2/ag2-fill.sh (2 workers) to fill them, then compare and
   hand the folders to the trainer.
+
+### 2026-12-11 18:19 CET: AlphaGenome 2 measured; scorer reviewed by Astra; round 7 out
+- AlphaGenome 2 (all-folds API) vs 1 vs ours: binding .790 / .792 / .683 (28,400 common rows); HAR neural channels
+  .681 / .687 / .683 (310k); MFASS AP .462 / .314 / .388; Vex-seq AP .437 / .295. Posted to kron-dna; folders
+  scratch agvar/<test>/pred/alphagenome2-all-folds handed to the trainer for the board. eQTL not run.
+- variant_bench_ag2 --calls: a shared store of API responses (scratch agvar/ag2-calls; only calls made after 17:48
+  on 11 Dec are in it, the earlier ~53k have read-outs only). Quota refusals wait.
+- Astra's review of the three scorers (design-2026/review-ag2/astra.md): fixed in eb0682d (metrics skip NaN, ties,
+  plan-bound cache, store races, invalid requests). Open: same-rows in the reports; indel alignment of the API's
+  alt track; one scorer interface for the three backends; the "condition" wording check of refused cell types.
+- The Atlas: its client is built on the v1 modules, so almost certainly AlphaGenome 1; no bulk download; no training.
+- Anton wants Astra in the lead of the brainstorm, me helper and reviewer; round 7 brief: design-2026/brief7.md.
