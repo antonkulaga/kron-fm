@@ -153,6 +153,17 @@ def test_score_merge_and_asb_report(genomes, tmp_path, monkeypatch, device):
     res = run("report-asb", out, "--n-boot", 5, "--min-rows", 3, "--same-channels-as", "zz-other")
     same = json.loads((out / "report_asb.same-as-zz-other.json").read_text())
     assert next(r for r in same if r["label"] == "m" and r["subset"] == "tf_cell")["rows"] == n - 1
+    # --same-rows: a row one model has no score for leaves every model's report; --labels names the models read
+    gone = np.load(other / "alt.npy")
+    gone[int(VB.asb_rows(other, t)["at"][0])] = np.nan
+    np.save(other / "alt.npy", gone)
+    res = run("report-asb", out, "--n-boot", 5, "--min-rows", 3, "--same-rows")
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    both = [r for r in json.loads((out / "report_asb.same-rows.json").read_text()) if r["subset"] == "tf_cell"]
+    assert {"m", "zz-other"} <= {r["label"] for r in both} and {r["rows"] for r in both} == {n - 2}
+    res = run("report-asb", out, "--n-boot", 5, "--min-rows", 3, "--same-rows", "--labels", "^m$")
+    alone = json.loads((out / "report_asb.same-rows.json").read_text())
+    assert {r["label"] for r in alone} == {"m"} and next(r for r in alone if r["subset"] == "tf_cell")["rows"] == n - 1
     shutil.rmtree(other)
     rows_ = VB.asb_rows(d, t)
     want = np.log2((alt[:, 1] + 1) / (ref[:, 1] + 1))                               # the row's own channel, F1
@@ -327,3 +338,20 @@ def test_a_reporter_head_is_read_as_its_own_number(genomes, tmp_path, monkeypatc
     assert info["kind"] == "value_binned" and info["ids"] == ["HepG2", "WTC11"] and ref.shape == (len(rows), 2)
     assert (ref < 0).any() or (alt < 0).any()            # raw outputs of an untrained head: not forced positive
     assert not np.allclose(ref, alt) and np.abs(ref).max() < 50
+
+
+def test_same_rows_ranks_every_model_on_the_rows_all_of_them_scored():
+    base = pl.DataFrame(dict(chrom=["1"] * 5, pos=[1, 2, 3, 4, 5], channels=[["a"], ["a", "b"], ["b"], ["a"], ["b"]]))
+    a = base.with_columns(pred=pl.Series([.1, .2, float("nan"), .4, .5]), at=pl.Series([0, 1, 2, 3, 4]))
+    b = base.head(4).with_columns(pred=pl.Series([1., 2., 3., 4.]), at=pl.Series([9, 8, 7, 6]),       # another order
+                                  pred_own=pl.Series([None] * 4, dtype=pl.Float64)).reverse()
+    ra, rb = VB.same_rows([a, b], ("pred", "pred_own"))
+    assert ra["pos"].to_list() == [1, 2, 4] and sorted(rb["pos"].to_list()) == [1, 2, 4]   # 3: no score in a; 5: not in b
+    assert ra.columns == a.columns and rb["pred"].to_list() == [4., 2., 1.]                # a column without values asks nothing
+    c = b.with_columns(pred_own=pl.Series([1., float("inf"), 1., 1.]))                     # b reversed: pos 3 has the inf
+    assert sorted(VB.same_rows([a, c], ("pred", "pred_own"))[1]["pos"].to_list()) == [1, 2, 4]
+    c = b.with_columns(pred_own=pl.Series([float("nan"), 1., 1., 1.]))                     # pos 4 loses its score
+    assert VB.same_rows([a, c], ("pred", "pred_own"))[0]["pos"].to_list() == [1, 2]
+    assert VB.same_rows([a], ("pred",))[0].height == 5                                     # one model: nothing to match
+    with pytest.raises(Exception, match="--labels"):                                       # two models with no row in common
+        VB.same_rows([a.head(2), a.tail(2)], ("pred",))

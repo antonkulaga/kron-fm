@@ -356,6 +356,37 @@ def ci(fn, n: int, n_boot: int, seed: int = 0) -> list[float]:
     return [float(np.nanpercentile(v, 2.5)), float(np.nanpercentile(v, 97.5))]
 
 
+def same_rows(frames: list, scores: tuple) -> list:
+    """Each prediction's rows cut to those every prediction has with a score, so the models of one report are ranked
+    on the same rows. A row is known by its columns in the benchmark's table (all the columns the frames share, the
+    scores and the row's place in a prediction apart). ``scores``: the columns that must be finite where a frame
+    holds them."""
+    if len(frames) < 2:
+        return frames
+    skip = {*scores, "at", "pred_any", "pred_own"}
+    cols = sorted(set.intersection(*(set(f.columns) for f in frames)) - skip)
+    keyed, common = [], None
+    for f in frames:
+        f = f.with_columns(_row=f.select(cols).hash_rows(seed=0))
+        have = [c for c in scores if c in f.columns and f[c].dtype.is_float() and f[c].null_count() < max(f.height, 1)]
+        ok = f.filter(pl.all_horizontal([pl.col(c).is_finite() for c in have])) if have else f
+        k = set(ok["_row"].to_list())
+        common = k if common is None else common & k
+        keyed.append(f)
+    if not common:
+        raise typer.BadParameter("--same-rows: no row has a score from every model here (a fold model covers its own "
+                                 "chromosomes only): name the models to compare with --labels")
+    return [f.filter(pl.col("_row").is_in(list(common))).drop("_row") for f in keyed]
+
+
+LABELS = "a regular expression: only the predictions under OUT/pred whose label it finds are read"
+SAME = "every model is read on the rows that every model under OUT/pred has a score for (the report's name gains .same-rows)"
+
+
+def preds(out: Path, labels: str) -> list:
+    return [d for d in sorted((out / "pred").iterdir()) if (d / "index.json").exists() and re.search(labels, d.name)]
+
+
 def asb_rows(d: Path, table: pl.DataFrame) -> pl.DataFrame:
     """The ASB table's rows a prediction covers, with ``pred`` (the row's own channels) and ``pred_any`` (every
     channel of the head)."""
@@ -377,20 +408,24 @@ def report_asb(out: Path, variants: Path = typer.Option(None, help="the ASB tabl
                n_boot: int = 200, min_rows: int = 20,
                same_channels_as: str = typer.Option("", help="a label under OUT/pred (e.g. AlphaGenome's): every "
                                                     "source is read on its channels only, and on the rows that have "
-                                                    "one of them, so two models rank on the same rows")) -> None:
+                                                    "one of them, so two models rank on the same rows"),
+               same: bool = typer.Option(False, "--same-rows", help=SAME),
+                labels: str = typer.Option("", help=LABELS)) -> None:
     lines, table = [], []
     keep = None
     if same_channels_as:
         keep = set(json.loads((out / "pred" / same_channels_as / "index.json").read_text())["ids"])
-    for d in sorted((out / "pred").iterdir()):
-        if not (d / "index.json").exists():
-            continue
+    dirs, frames = preds(out, labels), []
+    for d in dirs:
         src = variants or Path(json.loads((d / "index.json").read_text())["variants"])
         t = pl.read_parquet(src)
         if keep is not None:
             t = (t.with_columns(pl.col("channels").list.eval(pl.element().filter(pl.element().is_in(list(keep)))))
                  .filter(pl.col("channels").list.len() > 0))
-        r = asb_rows(d, t)
+        frames.append(asb_rows(d, t))
+    if same:
+        frames = same_rows(frames, ("pred",))
+    for d, r in zip(dirs, frames):
         subsets = []
         for tier in r["match"].unique().sort():
             s = r.filter(pl.col("match") == tier)
@@ -421,7 +456,7 @@ def report_asb(out: Path, variants: Path = typer.Option(None, help="the ASB tabl
                          f"model={row['model_auroc']:.3f}[{row['model_auroc_ci'][0]:.3f},{row['model_auroc_ci'][1]:.3f}] "
                          f"rho={row['model_spearman']:.3f} any={row['any_channel_auroc']:.3f} "
                          f"motif={row.get('motif_auroc', float('nan')):.3f}")
-    name = f"report_asb.same-as-{same_channels_as}.json" if same_channels_as else "report_asb.json"
+    name = "report_asb" + (f".same-as-{same_channels_as}" if same_channels_as else "") + (".same-rows" if same else "") + ".json"
     (out / name).write_text(json.dumps(table, indent=1))
     typer.echo("\n".join(lines))
 
@@ -490,16 +525,17 @@ def report_mpra(out: Path, variants: Path = typer.Option(None, help="prep_mpra_s
 @app.command("report-hsub")
 def report_hsub(out: Path, variants: Path = typer.Option(None, help="prep_hsub_mpra.py's table (default: the one scored)"),
                 cells: str = typer.Option("^H9$|neural progenitor|neuronal stem|neurosphere", help="regex on a track's "
-                                          "biosample: the assay's cell type"), n_boot: int = 200, min_rows: int = 20) -> None:
+                                          "biosample: the assay's cell type"), n_boot: int = 200, min_rows: int = 20,
+                same: bool = typer.Option(False, "--same-rows", help=SAME),
+                labels: str = typer.Option("", help=LABELS)) -> None:
     """Human-versus-chimpanzee fragments (``prep_hsub_mpra.py``; scored with ``--read-col centre --flank-col half``):
     the head's predicted change, the mean over channels of ``log2((alt + 1) / (ref + 1))`` at the fragment, against
     the measured chimp-over-human effect. Over the confident fragments Pearson and Spearman; over the differential
     ones (fdr < 0.05) the AUROC of the direction as well. All channels, and those of the assay's cell type
     (``--cells``); chr8/chr9 and single-substitution fragments apart."""
     lines, table = [], []
-    for d in sorted((out / "pred").iterdir()):
-        if not (d / "index.json").exists():
-            continue
+    dirs, frames, infos, owns = preds(out, labels), [], [], []
+    for d in dirs:
         info = json.loads((d / "index.json").read_text())
         t = pl.read_parquet(variants or Path(info["variants"])).filter("confident")
         sites = pl.read_parquet(d / "sites.parquet").with_row_index("at")
@@ -516,6 +552,10 @@ def report_hsub(out: Path, variants: Path = typer.Option(None, help="prep_hsub_m
         rows = t["at"].to_numpy()
         t = t.with_columns(pred_all=pl.Series(nanmean_rows(delta[rows])),
                            pred_own=pl.Series(delta[rows][:, own].mean(1).astype(np.float64)) if own else pl.lit(None, dtype=pl.Float64))
+        frames.append(t); infos.append(info); owns.append(own)
+    if same:
+        frames = same_rows(frames, ("pred_all", "pred_own"))
+    for d, t, info, own in zip(dirs, frames, infos, owns):
         subsets = [("confident", t), ("differential", t.filter("differential")),
                    ("differential, chr8/chr9", t.filter(pl.col("differential") & pl.col("held_out"))),
                    ("differential, chr3/10/16 (pair test)", t.filter(pl.col("differential") & PT)),
@@ -539,7 +579,7 @@ def report_hsub(out: Path, variants: Path = typer.Option(None, help="prep_hsub_m
                 f"{k}: r={row[f'pearson_{k}']:.3f} rho={row[f'spearman_{k}']:.3f}"
                 + (f" auroc={row[f'auroc_{k}']:.3f}[{row[f'auroc_{k}_ci'][0]:.3f},{row[f'auroc_{k}_ci'][1]:.3f}]" if f"auroc_{k}" in row else "")
                 for k in (("all", "own") if own else ("all",))) + f" (own channels {len(own)})")
-    (out / "report_hsub.json").write_text(json.dumps(table, indent=1))
+    (out / ("report_hsub.same-rows.json" if same else "report_hsub.json")).write_text(json.dumps(table, indent=1))
     typer.echo("\n".join(lines))
 
 
@@ -669,16 +709,16 @@ def report_lentimpra(out: Path, variants: Path = typer.Option(None, help="prep_l
 
 @app.command("report-mfass")
 def report_mfass(out: Path, variants: Path = typer.Option(None, help="prep_mfass.py's table (default: the one scored)"),
-                 n_boot: int = 200) -> None:
+                 n_boot: int = 200, same: bool = typer.Option(False, "--same-rows", help=SAME),
+                labels: str = typer.Option("", help=LABELS)) -> None:
     """Splice-disrupting variants (MFASS, or Vex-seq's table from ``prep_vexseq.py``; ``sdv``: dPSI <= -0.5) from the splice head, scored with ``--head splice
     --read-col exon_mid --flank-col half``: a variant's prediction is the change (alt - ref) of the exon's acceptor
     and donor logits (each the highest of its strand's channel over the exon and 3 bases beyond), averaged. Average
     precision and AUROC of the predicted loss for ``sdv``, Spearman with the measured dPSI; per region, chr8/chr9
     apart."""
     lines, table = [], []
-    for d in sorted((out / "pred").iterdir()):
-        if not (d / "index.json").exists():
-            continue
+    dirs, frames = preds(out, labels), []
+    for d in dirs:
         info = json.loads((d / "index.json").read_text())
         ch = {c: k for k, c in enumerate(info["ids"])}
         t = pl.read_parquet(variants or Path(info["variants"]))
@@ -687,7 +727,10 @@ def report_mfass(out: Path, variants: Path = typer.Option(None, help="prep_mfass
         t = t.join(sites.select("chrom", "pos", "ref", "alt", "at", exon_mid="read"), on=["chrom", "pos", "ref", "alt", "exon_mid"])
         own = {"+": [ch["acceptor_plus"], ch["donor_plus"]], "-": [ch["acceptor_minus"], ch["donor_minus"]]}
         pred = np.array([delta[a, own[s]].mean() for a, s in zip(t["at"].to_numpy(), t["strand"].to_list())])
-        t = t.with_columns(pred=pl.Series(pred))
+        frames.append(t.with_columns(pred=pl.Series(pred)))
+    if same:
+        frames = same_rows(frames, ("pred",))
+    for d, t in zip(dirs, frames):
         subsets = [("all", t), ("chr8/chr9 (held out)", t.filter("held_out")), ("chr3/chr10/chr16 (pair test)", t.filter(PT)),
                    ("other chromosomes", t.filter(~pl.col("held_out")))]
         subsets += [(str(r), t.filter(pl.col("region") == r)) for r in t["region"].drop_nulls().unique().sort()]
@@ -704,7 +747,7 @@ def report_mfass(out: Path, variants: Path = typer.Option(None, help="prep_mfass
             lines.append(f"{d.name:20s} {nm:22s} n={s.height:6d} sdv={row['sdv']:4d} ap={row['ap']:.3f}"
                          f"[{row['ap_ci'][0]:.3f},{row['ap_ci'][1]:.3f}] (chance {row['chance']:.3f}) auroc={row['auroc']:.3f} "
                          f"rho(dPSI)={row['spearman_dpsi']:.3f} r={row['pearson_dpsi']:.3f}")
-    (out / "report_mfass.json").write_text(json.dumps(table, indent=1))
+    (out / ("report_mfass.same-rows.json" if same else "report_mfass.json")).write_text(json.dumps(table, indent=1))
     typer.echo("\n".join(lines))
 
 
