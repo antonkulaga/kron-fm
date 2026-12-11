@@ -1,14 +1,16 @@
 # Seats
 
-This repository runs two seats of the seats kit (agent-seat-blueprints), each in a clone of its own on the cluster,
-both of the kit's role `trainer`:
+The seats kit (agent-seat-blueprints) declares these repository seats in `.blueprints.toml`.
 
-| Seat | Priming | Trains | Its jobs |
+| Seat | Priming | Responsibility | Its jobs |
 |---|---|---|---|
 | `ppg-trainer` | `PPG_TRAINER.md` | `kron_ppg`, the streaming PPG encoder and its aging clock | `kron-ppg-*` |
 | `dna-trainer` | `DNA_TRAINER.md` | `kron_dna`, the codon masked-language model | `kron-dna-*` |
+| `dna-builder` | [DNA_BUILDER.md](DNA_BUILDER.md) | KronGenome architecture, data pipelines and heads | `kron-dna-build-*` |
+| `writer` | [WRITER.md](WRITER.md) | KronGenome paper | — |
+| `astra` | [ASTRA.md](ASTRA.md) | Codex reviewer and co-builder for `dna-builder`, ML research and downstream integration | — |
 
-The seat table is `.blueprints.toml` at the root. Each seat's working state is its `<SEAT>_NOTES.md` beside its
+Each seat's working state is its `<SEAT>_NOTES.md` beside its
 priming, written by the seat itself.
 
 The primings write `<brief>`, `<status file>` and `<share>` where a fact belongs to the cluster or to the

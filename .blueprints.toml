@@ -101,3 +101,17 @@ pool = "~/.config/agent-seat-blueprints/zulip/pool"
 # the desk's answers to this seat's questions, each said once (D133)
 [seat.writer.watch.desk]
 cmd = "sh kit:bin/py.sh kit:classes/desk/watch-answers.py kron-fm writer"
+
+# Codex review and co-development with dna-builder on longevity-genie.
+[seat.astra]
+client = "codex"
+model = "gpt-6.3-astra"
+duties = "krongenome-review krongenome-build"
+presence = false
+wake_from = "kron-fm/dna-builder kron-fm/dna-trainer"
+wake_topics = "kron-fm>kron-dna kron-fm>brainstorming"
+wake_people = "kron-fm"
+
+[seat.astra.zulip]
+pool = "~/.config/agent-seat-blueprints/zulip/pool"
+channel = "kron-fm"
