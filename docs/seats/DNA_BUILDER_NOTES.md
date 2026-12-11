@@ -2114,3 +2114,9 @@ Built today on requests from Anton's threads (trainer runs them):
   Kept: a 3k-step clean head fine-tune as the board's finishing step; site usage as an auxiliary head in both full
   runs from their 10k restart (32bp full ~22:00 CET 11 Dec). Scorer default is both strands (322e21a).
   Not built, by decision: pair scoring, 3-class loss, more frozen arms. Next for me: read the full runs at 10k/20k.
+
+## 11 Dec 14:27 CET — beating AlphaGenome: binding diagnosis, Astra round 6, AlphaGenome 2
+- AlphaGenome 1 on all five variant tests (all-folds plus fold-1 on chr8 and fold-3 on chr9) is on the trainer's board. We lead on HAR (.797, the 32bp 30k model) and MFASS (.388); it leads on binding (.782 vs .684 on the same 43k rows) and eQTL (.590 vs .577).
+- Binding gap: broad (42 of 44 TFs, every cell), held out too, largest with no motif (+.104) and on reads matched to the exact cell (+.109). A blend adds nothing.
+- Astra round 6 (`design-2026/round6/astra.md`): the scorer gave the KronHead 768 bp. Done: `score --head-span` and `--both-strands` (548abaa); asked the trainer for 5 arms on the 310k (649253732). Ideas 2-7 are in that post; the in-training ones (cell-conditioned readout, peak-enriched clean ChIP updates, gene-level eQTL readout) are mine to build after the span result.
+- AlphaGenome 2 binding: `variant_bench_ag2.py` (bc06cc1), job 6818845, 24,274 API calls on the 20k sites; 3 conditions refused (396 calls). Evaluation only.
