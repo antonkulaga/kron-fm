@@ -2217,3 +2217,18 @@ Built today on requests from Anton's threads (trainer runs them):
 - **Fine-tune (1)** stays failed; the trainer's last reads of rounds 2 and 3 close it.
 - **Uncommitted when written:** track_bench pooling of heads finer than 128 bases and paired peak AP on shared
   windows (test running). Then: tell the trainer the 32bp full run can be scored; rerun the report; draft (2).
+
+## State at 2026-12-12 09:01 CET: the ChIP gap is channel-specific, not positional
+
+- **`track_bench.py report` (4a9a4a2)** now splits in-peak Pearson (`shared_specific`): shared (cell mean over
+  standardised channels) and specific (the remainder per channel). Held-out fold windows, AlphaGenome 1 against
+  frame + protein 320k: shared .890/.883 and .852/.835 (a tie), **specific .443/.279 and .428/.282** (+.164,
+  +.146, intervals clear of zero); paired peak AP .290/.206, .276/.191. 310k equals 320k on the specific part.
+  Also in: pooling of heads finer than 128 bases (the 32bp run can be scored), paired peak AP.
+- **So fine-tune (2) as peak-enriched windows is dropped undrafted**: it teaches "where", which we have. Suspect:
+  the KronHead's context path goes through `xhead_width` 128 before 1,837 outputs. Asked the trainer (Zulip
+  649524951) to score one reader round's reads and control checkpoints on the benchmark: if the 512-wide reader did
+  not move the specific part, try the head's bottleneck or the loss next; if it did, allele rows misjudged (1).
+  Astra asked for a read of the split. Draft the next fine-tune only after that read, with the benchmark's specific
+  part as bar and the board's binding rows as check.
+- Report job ran from .worktrees/run-sites (now at 4a9a4a2), 6 min, 14 GB.
