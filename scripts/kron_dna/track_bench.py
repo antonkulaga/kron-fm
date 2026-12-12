@@ -24,7 +24,9 @@ channels both have, and the paired difference (peak AP on the shared windows as 
 finer than 128 bases is averaged per 128-base cell. In-peak Pearson is also split in two (``shared_specific``, each
 channel standardised first): ``peak_shared``, how well the cell's mean over channels is predicted over the cells
 where any channel peaks (where binding is strong at all), and ``peak_specific``, per channel over its peak cells,
-how well the remainder is (which factor in which cell type). Writes ``BENCH/report.json`` and ``BENCH/channels.csv``.
+how well the remainder is: the channel-specific residual, which holds factor, cell type, replicate and assay
+differences together. A pair's two sides are scored on the same cells (those both predict), each kind's means are
+over the channels defined for both, and each bootstrap draw's over those defined for both in that draw. Writes ``BENCH/report.json`` and ``BENCH/channels.csv``.
 """
 from __future__ import annotations
 
@@ -261,6 +263,26 @@ def mean_ci(stats: dict, n_boot: int, seed: int) -> tuple[dict, dict]:
     return out, draws
 
 
+def paired_ci(sa: dict, sb: dict, n_boot: int, seed: int) -> dict:
+    """Two sources' stats over the same windows, channels and cells (:func:`mean_ci`'s ``stats``): per kind the two
+    means over the channels defined for **both**, their difference and its 95 % interval from resampling whole
+    windows, each draw's means over the channels both have defined in that draw."""
+    n = next(iter(sa.values())).shape[0]
+    cnt = np.random.default_rng(seed).multinomial(n, np.full(n, 1 / n), n_boot).astype(np.float64)
+    out = {}
+    for k in sa:
+        ra, rb = pearson_from(sa[k].sum(0)), pearson_from(sb[k].sum(0))
+        both = np.isfinite(ra) & np.isfinite(rb)
+        da, db = (pearson_from((cnt @ s_[k].reshape(n, -1)).reshape(n_boot, *s_[k].shape[1:])) for s_ in (sa, sb))
+        ok = np.isfinite(da) & np.isfinite(db)
+        with np.errstate(invalid="ignore"):
+            d = np.where(ok, da - db, 0.0).sum(1) / np.where(ok.sum(1) > 0, ok.sum(1), np.nan)
+        va, vb = (float(r[both].mean()) if both.any() else float("nan") for r in (ra, rb))
+        out[k] = dict(a=va, b=vb, diff=va - vb, channels=int(both.sum()),
+                      ci=[float(v) for v in np.nanpercentile(d, [2.5, 97.5])] if np.isfinite(d).any() else [float("nan")] * 2)
+    return out
+
+
 @app.command()
 def report(bench: Path, labels: str = typer.Option("", help="a regex: only these labels under pred/"),
            peak_share: float = typer.Option(0.02, help="a channel's peak cells: its top share of target cells"),
@@ -278,11 +300,15 @@ def report(bench: Path, labels: str = typer.Option("", help="a regex: only these
     if not preds:
         raise typer.BadParameter(f"no predictions under {bench / 'pred'}" + (f" match {labels!r}" if labels else ""))
 
-    def stats_of(name: str, rows: np.ndarray, chans: np.ndarray) -> dict:
+    def stats_of(name: str, rows: np.ndarray, chans: np.ndarray, also: str = "") -> dict:
+        """``also``: a second label, only the cells it predicts too are used (a pair's two sides on the same cells)."""
         w, c, p = preds[name]
         p = p[np.searchsorted(w, rows)][:, :, np.searchsorted(c, chans)]
         y, ok, pk = tgt[rows][:, :, chans], cov[rows][:, chans][:, None, :], peak[rows][:, :, chans]
         ok = np.broadcast_to(ok, y.shape) & np.isfinite(p)
+        if also:
+            w2, c2, p2 = preds[also]
+            ok = ok & np.isfinite(p2[np.searchsorted(w2, rows)][:, :, np.searchsorted(c2, chans)])
         p = np.nan_to_num(p)
         (sp, sy), (dp, dy) = shared_specific(p, y, ok)
         return dict(all=moments(p, y, ok), peak=moments(p, y, ok & pk), rest=moments(p, y, ok & ~pk),
@@ -312,20 +338,17 @@ def report(bench: Path, labels: str = typer.Option("", help="a regex: only these
             chans = np.intersect1d(preds[a][1], preds[b][1])
             if not len(rows) or not len(chans):
                 continue
-            (sa, xa), (sb, xb) = stats_of(a, rows, chans), stats_of(b, rows, chans)
-            both = np.isfinite(pearson_from(sa["all"].sum(0))) & np.isfinite(pearson_from(sb["all"].sum(0)))
-            ok = xa[2] & xb[2]                                   # the cells both sources predict
+            (sa, xa), (sb, xb) = stats_of(a, rows, chans, also=b), stats_of(b, rows, chans, also=a)
+            ok = xa[2]                                           # the cells both sources predict: the same for both
+            pc = paired_ci(sa, sb, n_boot, seed)
+            pair = dict(windows=len(rows), channels=pc["all"]["channels"])
+            for k, v in pc.items():
+                pair[k] = {a: v["a"], b: v["b"], "diff": v["diff"], "ci": v["ci"], "channels": v["channels"]}
             aps = np.array([[average_precision(x[0][:, :, j][ok[:, :, j]], xa[1][:, :, j][ok[:, :, j]]) for x in (xa, xb)]
-                            for j in np.flatnonzero(both)])
-            sa, sb = ({k: v[:, both] if v.shape[1] == len(both) else v for k, v in s.items()} for s in (sa, sb))
-            (ma, da), (mb, db) = mean_ci(sa, n_boot, seed), mean_ci(sb, n_boot, seed)
-            pair = dict(windows=len(rows), channels=int(both.sum()))
-            for k in sa:
-                d = da[k] - db[k]
-                pair[k] = {a: ma[k]["value"], b: mb[k]["value"], "diff": ma[k]["value"] - mb[k]["value"],
-                           "ci": [float(v) for v in np.nanpercentile(d, [2.5, 97.5])]}
-            ap_a, ap_b = (float(v) for v in np.nanmean(aps[np.isfinite(aps).all(1)], 0)) if len(aps) else (float("nan"),) * 2
-            pair["peak_ap"] = {a: ap_a, b: ap_b, "diff": ap_a - ap_b}
+                            for j in range(len(chans))])
+            fin = np.isfinite(aps).all(1) if len(aps) else np.zeros(0, bool)
+            ap_a, ap_b = (float(v) for v in aps[fin].mean(0)) if fin.any() else (float("nan"),) * 2
+            pair["peak_ap"] = {a: ap_a, b: ap_b, "diff": ap_a - ap_b, "channels": int(fin.sum())}
             res["pairs"][f"{a} minus {b}"] = pair
             typer.echo(f"{a} minus {b} ({len(rows)} windows, {pair['channels']} channels): " + "; ".join(
                 f"{k} {pair[k][a]:.3f} vs {pair[k][b]:.3f}, {pair[k]['diff']:+.3f} [{pair[k]['ci'][0]:+.3f}, {pair[k]['ci'][1]:+.3f}]"

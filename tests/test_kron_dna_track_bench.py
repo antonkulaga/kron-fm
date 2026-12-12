@@ -136,3 +136,23 @@ def test_shared_specific_tells_where_from_which():
     assert r(sp, sy, ok.any(2, keepdims=True)) > 0.9 and abs(r(dp, dy, ok)) < 0.1
     (sp, sy), (dp, dy) = TB.shared_specific(y * scale, y, ok)
     assert r(sp, sy, ok.any(2, keepdims=True)) > 0.999 and r(dp, dy, ok) > 0.999
+
+
+def test_a_pair_is_scored_on_the_channels_both_have_defined():
+    """paired_ci: a channel where one side is constant inside peaks (no Pearson) leaves both sides' means and every
+    bootstrap draw's difference, so a paired interval never mixes channel sets (Astra's review, 12 Dec)."""
+    TB = load("track_bench")
+    rng = np.random.default_rng(1)
+    y = rng.normal(size=(6, 50, 3))
+    a = y + 0.3 * rng.normal(size=y.shape)
+    b = y + 0.3 * rng.normal(size=y.shape)
+    b[:, :, 0] = 1.0                                             # side b is flat on channel 0
+    a[:, :, 1] = y[:, :, 1]                                      # side a is exact on channel 1, close on channel 2
+    m = np.ones(y.shape, dtype=bool)
+    pc = TB.paired_ci(dict(peak=TB.moments(a, y, m)), dict(peak=TB.moments(b, y, m)), 200, 0)["peak"]
+    ra, rb = (TB.pearson_from(TB.moments(x, y, m).sum(0)) for x in (a, b))
+    assert pc["channels"] == 2 and np.isnan(rb[0])
+    assert abs(pc["a"] - ra[1:].mean()) < 1e-12 and abs(pc["b"] - rb[1:].mean()) < 1e-12     # channel 0 in neither mean
+    assert pc["ci"][0] <= pc["diff"] <= pc["ci"][1] and pc["diff"] > 0
+    same = TB.paired_ci(dict(peak=TB.moments(a, y, m)), dict(peak=TB.moments(a, y, m)), 50, 0)["peak"]
+    assert same["diff"] == 0 and same["ci"] == [0.0, 0.0]
