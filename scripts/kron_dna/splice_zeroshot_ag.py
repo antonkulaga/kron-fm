@@ -7,8 +7,8 @@
 
 Runs in AlphaGenome's own environment from the local weights (``AG_DIR/ag_common.py``: the model loader).
 ``GENOME_DIR`` is the prepared genome (``bases.u8``, ``contigs.parquet``), ``OUT/windows.csv`` the windows. For each
-window the model reads the 1,048,576 bases centred on it (N beyond a contig) and the window's 131,072 bases are
-kept, as our own models are scored. Writes ``OUT/<label>.splice.npy``, float16 ``[windows, 131072, 4]`` in the
+window the model reads the 1,048,576 bases centred on it (N beyond a contig and in a gap inside the window) and
+the window's 131,072 bases are kept, as our own models are scored. Writes ``OUT/<label>.splice.npy``, float16 ``[windows, 131072, 4]`` in the
 targets' channel order (donor +, acceptor +, donor -, acceptor -) and on the targets' definition of a site
 (``SPLICE_SHIFT``, measured in ``xhead_bench_ag.py``: AlphaGenome marks the exon's boundary base, the targets the
 intron's), as logits of its probabilities, and ``OUT/<label>.ag.json``.
@@ -75,10 +75,11 @@ def main() -> None:
     which = {} if args.organism == "human" else dict(organism=dm.Organism.MUS_MUSCULUS)
     lo = (CTX - WIN) // 2
     sp = np.zeros((win.height, WIN, 4), dtype=np.float16)
-    cols, times = None, []
+    cols, times, n_inside = None, [], []
     for k, r in enumerate(win.iter_rows(named=True)):
         seq = lut[codes(contigs, bases, r["chrom"], r["start"] - lo, r["start"] - lo + CTX)].tobytes().decode()
-        assert len(seq) == CTX and "N" not in seq[lo:lo + WIN]
+        assert len(seq) == CTX
+        n_inside.append(seq.count("N", lo, lo + WIN))     # a gap inside the window is read as N, as in the flanks
         t0 = time.time()
         for attempt in range(3):                   # XLA autotuning can fail on a first call under a capped pool
             try:
@@ -102,6 +103,7 @@ def main() -> None:
     (args.out / (target.name[:-len(".splice.npy")] + ".ag.json")).write_text(json.dumps(dict(
         label=label, kind="AlphaGenome", model=args.model, organism=args.organism, genome=str(args.genome),
         windows=win.height, context=CTX, splice_columns=cols, splice_shift=list(SPLICE_SHIFT), values="logit of probability",
+        windows_with_n=int(np.count_nonzero(n_inside)), n_bases_in_windows=int(np.sum(n_inside)),
         seconds_median=round(float(np.median(times)), 2),
         versions={p: version(p) for p in ("alphagenome", "alphagenome-research", "jax")}), indent=1))
     print(f"done: {label}, {win.height} windows, median {np.median(times):.2f} s", flush=True)
