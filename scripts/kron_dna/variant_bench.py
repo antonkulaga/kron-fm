@@ -383,6 +383,59 @@ LABELS = "a regular expression: only the predictions under OUT/pred whose label 
 SAME = "every model is read on the rows that every model under OUT/pred has a score for (the report's name gains .same-rows)"
 
 
+def paired_ci(fn, a: np.ndarray, b: np.ndarray, y: np.ndarray, groups: np.ndarray, n_boot: int = 1000, seed: int = 0) -> dict:
+    """The difference ``fn(a, y) - fn(b, y)`` of two models on the same rows, with a 95% interval from resampling
+    whole groups (loci: every measurement of one variant stays together) with replacement, the same draw for both
+    models. A draw on which the metric is undefined (one class only) is counted, not used."""
+    ids, inv = np.unique(groups, return_inverse=True)
+    order = np.argsort(inv, kind="stable")
+    starts = np.r_[0, np.cumsum(np.bincount(inv, minlength=len(ids)))]
+    rng = np.random.default_rng(seed)
+    diffs = []
+    for _ in range(n_boot):
+        pick = rng.integers(0, len(ids), len(ids))
+        i = np.concatenate([order[starts[g]:starts[g + 1]] for g in pick])
+        diffs.append(fn(a[i], y[i]) - fn(b[i], y[i]))
+    d = np.array(diffs)
+    ok = np.isfinite(d)
+    lo, hi = (np.percentile(d[ok], [2.5, 97.5]) if ok.any() else (np.nan, np.nan))
+    return dict(a=fn(a, y), b=fn(b, y), diff=fn(a, y) - fn(b, y), ci=[float(lo), float(hi)], rows=int(len(y)),
+                groups=int(len(ids)), n_boot=n_boot, seed=seed, undefined_draws=int((~ok).sum()))
+
+
+@app.command("compare-asb")
+def compare_asb(out: Path, a: str, b: str, variants: Path = typer.Option(None, help="the ASB table (default: A's)"),
+                same_channels_as: str = typer.Option("", help="as report-asb"), n_boot: int = 1000, seed: int = 0) -> None:
+    """Two predictions under OUT/pred on the rows both have a score for: the AUROC of each, their difference and its
+    95% interval from resampling whole variants (chrom, pos, ref, alt), per tier of the table and for chr8/chr9."""
+    da, db = out / "pred" / a, out / "pred" / b
+    t = pl.read_parquet(variants or Path(json.loads((da / "index.json").read_text())["variants"]))
+    if same_channels_as:
+        keep = list(json.loads((out / "pred" / same_channels_as / "index.json").read_text())["ids"])
+        t = (t.with_columns(pl.col("channels").list.eval(pl.element().filter(pl.element().is_in(keep))))
+             .filter(pl.col("channels").list.len() > 0))
+    ra, rb = same_rows([asb_rows(da, t), asb_rows(db, t)], ("pred",))
+    cols = [c for c in ra.columns if c not in ("pred", "pred_any", "at")]
+    ra = ra.with_columns(_row=ra.select(cols).hash_rows(seed=0)).sort("_row", "at")
+    rb = rb.with_columns(_row=rb.select(cols).hash_rows(seed=0)).sort("_row", "at")
+    r = ra.with_columns(other=rb["pred"])
+    table = []
+    for tier in r["match"].unique().sort():
+        for nm, s in ((f"{tier}", r.filter(pl.col("match") == tier)),
+                      (f"{tier}, chr8/chr9 (held out)", r.filter((pl.col("match") == tier) & pl.col("held_out")))):
+            if s.height < 20:
+                continue
+            g = s.select(pl.concat_str(["chrom", "pos", "ref", "alt"], separator=":"))[:, 0].to_numpy()
+            row = dict(a=a, b=b, subset=nm) | {k: v for k, v in paired_ci(
+                auroc, s["pred"].to_numpy(), s["other"].to_numpy(), (s["side"] == "alt").to_numpy(), g, n_boot, seed).items() if k not in ("a", "b")}
+            row |= dict(auroc_a=auroc(s["pred"].to_numpy(), (s["side"] == "alt").to_numpy()),
+                        auroc_b=auroc(s["other"].to_numpy(), (s["side"] == "alt").to_numpy()))
+            table.append(row)
+            typer.echo(f"{nm:34s} rows={row['rows']:6d} loci={row['groups']:6d} {a}={row['auroc_a']:.3f} {b}={row['auroc_b']:.3f} "
+                       f"diff={row['diff']:+.4f} [{row['ci'][0]:+.4f}, {row['ci'][1]:+.4f}] undefined draws {row['undefined_draws']}")
+    (out / f"compare_asb.{a}.vs.{b}.json").write_text(json.dumps(table, indent=1))
+
+
 def preds(out: Path, labels: str) -> list:
     return [d for d in sorted((out / "pred").iterdir()) if (d / "index.json").exists() and re.search(labels, d.name)]
 

@@ -355,3 +355,23 @@ def test_same_rows_ranks_every_model_on_the_rows_all_of_them_scored():
     assert VB.same_rows([a], ("pred",))[0].height == 5                                     # one model: nothing to match
     with pytest.raises(Exception, match="--labels"):                                       # two models with no row in common
         VB.same_rows([a.head(2), a.tail(2)], ("pred",))
+
+
+def test_a_paired_interval_resamples_whole_loci():
+    rng = np.random.default_rng(0)
+    y = rng.random(400) < .5
+    a = y + rng.normal(0, 1.0, 400)
+    b = y + rng.normal(0, 2.0, 400)
+    loci = np.repeat(np.arange(100), 4)                                 # four measurements per variant
+    same = VB.paired_ci(VB.auroc, a, a.copy(), y, loci, n_boot=50)
+    assert same["diff"] == 0 and same["ci"] == [0.0, 0.0] and same["groups"] == 100 and same["rows"] == 400
+    r = VB.paired_ci(VB.auroc, a, b, y, loci, n_boot=200, seed=1)
+    assert r["diff"] > 0 and r["ci"][0] < r["diff"] < r["ci"][1] and r["undefined_draws"] == 0
+    assert r == VB.paired_ci(VB.auroc, a, b, y, loci, n_boot=200, seed=1)             # the seed fixes the draws
+    # rows of one locus that agree with each other: resampling rows would be too sure, loci are wider
+    yy, aa, bb = np.repeat(y[:100], 4), np.repeat(a[:100], 4), np.repeat(b[:100], 4)
+    wide = VB.paired_ci(VB.auroc, aa, bb, yy, loci, n_boot=200)["ci"]
+    narrow = VB.paired_ci(VB.auroc, aa, bb, yy, np.arange(400), n_boot=200)["ci"]
+    assert wide[1] - wide[0] > 1.5 * (narrow[1] - narrow[0])
+    one = VB.paired_ci(VB.auroc, a[:6], b[:6], np.array([1, 0, 0, 0, 0, 0], bool), np.arange(6), n_boot=50)
+    assert one["undefined_draws"] > 0                                    # draws without the one positive are counted
