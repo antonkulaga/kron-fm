@@ -191,6 +191,10 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     hw = json.loads((out / "m.hmm-weights.json").read_text())["annotations"]["new"]["runs"]
     full = json.loads((out / "m.genes.json").read_text())["annotations"]["new"]["cds_exon_variants"]["hmm"]["per_strand"]
     assert hw["1:1"]["called"] == sum(v["predicted"] for v in full.values())
+    GE.hmm_weights(out, "m", name="toy", labels=labs, weights=f"{GE.HMM_LIGHT}:{GE.HMM_LIGHT}", windows_csv=None, n_boot=5, seed=0)
+    lw = json.loads((out / "m.hmm-weights.json").read_text())["annotations"]["new"]["runs"][f"{GE.HMM_LIGHT}:{GE.HMM_LIGHT}"]
+    light = json.loads((out / "m.genes.json").read_text())["annotations"]["new"]["cds_exon_variants"]["hmm_light"]["per_strand"]
+    assert lw["called"] == sum(v["predicted"] for v in light.values()) and lw["exact"] == sum(v["exact"] for v in light.values())
     assert hw["1:1"]["annotated"] == hw["0:0"]["annotated"] == sum(v["annotated"] for v in full.values())
     win = pl.read_csv(out / "windows.csv")
     flat = GE.site_exons(np.load(out / "m.splice.npy"), GE.seqs_of("toy", win))["hmm"]

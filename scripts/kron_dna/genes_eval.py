@@ -29,7 +29,9 @@ For each window the model reads 1,048,576 bases centred on it; its ``genes`` hea
   **chained**: the best non-overlapping set of such stretches per window (``chain_exons``); **framed**: the same
   with a reading frame from the sequence (no stop codon inside an exon, the frame kept across introns;
   ``chain_exons_framed``); **terminal**: framed, plus first and last coding exons ending at a start or stop
-  codon where the head's UTR channel says so. The last is the decoder to quote.
+  codon where the head's UTR channel says so. The last is the decoder to quote. **hmm**: the fixed frame-aware
+  hidden Markov decoder (``hmm_exons``); **hmm_light**: the same with the coding and intron tracks at weight
+  ``HMM_LIGHT`` against the splice sites, the best on exact coding exons since 12 Dec 2026.
 
 - every site-based decoder is also scored **against each isoform's exons** (``..._isoforms``): the distinct coding
   exons of every transcript of the annotation's GTF, wholly inside a window, exact ends. That is gffcompare's
@@ -368,6 +370,9 @@ def _logsig(x: np.ndarray) -> np.ndarray:
 #: set on the shrew's windows (5 Dec, one checkpoint of the 64-bp 9x8 run): shrew is a development species for
 #: this decoder, as beluga is for the chain decoders.
 HMM_SHIFT = dict(cds=1.5, intron=0.27, site=0.0)
+HMM_LIGHT = 0.15     # the CDS and intron tracks' weight in the "hmm_light" decoders: set on beluga and chicken (12 Dec 2026,
+                     # frame + protein 320k: a flat top from 0.05 to 0.25), then read once on eight other species:
+                     # isoform-exon F1 +.05 to +.12 on every one over weight 1 (mean .611 -> .695)
 HMM_CLASS_WEIGHT_SHIFT = dict(cds=2.52, intron=0.27, site=4.61)
 
 
@@ -974,11 +979,18 @@ def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], s
             if all(f"intron_{st}" in ids for st in ("plus", "minus")):          # the fixed frame-aware decoder
                 snapped["hmm"] = {st: hmm_exons(pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")],
                                                 splice, st, seqs) for st in ("plus", "minus")}
+                snapped["hmm_light"] = {st: hmm_exons(pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")],
+                                                      splice, st, seqs, cds_w=HMM_LIGHT, intron_w=HMM_LIGHT)
+                                        for st in ("plus", "minus")}      # the tracks weighed down against the sites
                 if frame is not None:             # the same decoder reading a frame head's six channels (frame0-2
                     np.save(out / f"{label}.frame.npy", frame)                # plus, then minus) -> exons "hmm_frame"
                     snapped["hmm_frame"] = {st: hmm_exons(
                         pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")], splice, st, seqs,
                         frame=frame[..., 3 * k:3 * k + 3]) for k, st in enumerate(("plus", "minus"))}
+                    snapped["hmm_light_frame"] = {st: hmm_exons(
+                        pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")], splice, st, seqs,
+                        frame=frame[..., 3 * k:3 * k + 3], cds_w=HMM_LIGHT, intron_w=HMM_LIGHT)
+                        for k, st in enumerate(("plus", "minus"))}
             outer = {"plus": ("utr5_plus", "utr3_plus"), "minus": ("utr3_minus", "utr5_minus")}     # below, above an exon
             if all(c in ids for cs_ in outer.values() for c in cs_):
                 snapped["terminal"] = {st: chain_exons_framed(
