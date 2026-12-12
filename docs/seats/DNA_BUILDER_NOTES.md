@@ -2183,3 +2183,19 @@ Built today on requests from Anton's threads (trainer runs them):
   row apart from the direct one, and all of it apart from the AlphaGenome 2 contest, since the local model is v1).
 - **Still not drafted:** fine-tunes (2) peak-enriched ChIP windows, (3) gene-level eQTL readout. Splice is now the
   head with the largest measured gap to AlphaGenome.
+
+## State at 2026-12-12 07:08 CET: reader fine-tune fails its bar; splice-only exon comparison done
+
+- **Fine-tune (1), ChIP head reads predicted accessibility: fails.** Board rows, both strands: reads minus control
+  +.0010 at update 250 (round 2), +.0013 [+.0003, +.0024] at 2k (round 1), nothing on chr8/9; control minus 310k
+  +.0026. Closed on rounds 2 and 3's last reads, no fourth round. Reading: neither a cell-state input nor head
+  width is the .11 binding gap; the training signal is the next suspect. **Next: draft (2) peak-enriched ChIP
+  windows** with control and bar before any run.
+- **Exons from splice sites alone, nine species** (`genes_eval.py sites`, 21a3385; files in build scratch sites/):
+  raw scores, ours ahead (HMM mean .688 against .403: AlphaGenome's scale does not fit our thresholds); with
+  `--match-first` (rank-matched, labelled test-time adaptation) AlphaGenome 1 .718 against .688 on the HMM, ahead
+  on five species, chain a tie. Astra's rules kept: raw and adapted shown apart, both means, apart from AG2.
+- **`genes_eval.py hmm-weights`, beluga only:** coding:intron 0.25:0.25 gives isoform-exon F1 .760 against .689 as
+  scored (+.070 [+.053, +.091]); 0:0 .748. Not on the board (it reads Genic F1). Waiting on the trainer to score
+  chicken at 320k; then set the weight on beluga and chicken, read test species once.
+- Worktree .worktrees/run-sites (detached at 21a3385) ran the jobs; remove when this line of work ends.
