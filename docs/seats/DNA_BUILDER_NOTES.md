@@ -2232,3 +2232,19 @@ Built today on requests from Anton's threads (trainer runs them):
   Astra asked for a read of the split. Draft the next fine-tune only after that read, with the benchmark's specific
   part as bar and the board's binding rows as check.
 - Report job ran from .worktrees/run-sites (now at 4a9a4a2), 6 min, 14 GB.
+
+## State at 2026-12-12 09:06 CET: fine-tune (2) redrafted as single bases before the bin average
+
+- **Per factor** (channels.csv, all-folds model on 96 windows, descriptive): CTCF .803/.777, POLR2A .565/.520, but
+  REST .707/**.175**, MAFK .760/**.096**, EP300 .467/.260. Sharp-motif factors fail. Cause proposed: a binned head
+  is given each bin's mean state (genome.py, the xheads forward: `F.avg_pool1d(x, b)`), so nothing non-linear
+  sees single bases; the reader of fine-tune (1) sat on the same means.
+- **Built (76d201a):** `KronGenomeConfig.xhead_pres` / `--xhead-pre NAME=WIDTH`, class `BinPre` (1x1 down, one
+  9-base TowerBlock, activation, per-bin mean and max, zero-started map to the head's outputs), part
+  `xheads.NAME.pre`, trains alone under `--train-only xheads.NAME.pre`. Tests: tests/test_kron_dna_xhead_pre.py.
+- **Proposed to the trainer and Astra (Zulip 649525698):** arm 310k + `--xhead-pre chiptf=256` on the reader
+  round 3 schedule; control = that round's control checkpoint, reused; bar fixed before the run: in-peak specific
+  Pearson on both held-out fold window sets, arm minus control >= +.03, interval clear of zero; REST and MAFK as
+  mechanism check; outside-peak Pearson and the board's binding rows as harm check. Still asked (649524951): the
+  reader round's checkpoints scored on the benchmark, which gives the control's numbers.
+- Open: Astra's review of BinPre and the bar; whether a split forward's piece edges (8 bases) matter in scoring.
