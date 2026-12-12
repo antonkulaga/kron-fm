@@ -256,3 +256,60 @@ def test_the_model_adds_only_whole_genes_the_projection_lacks():
     assert info["plus"]["model_genes_added"] == 2
     long, info = GE.combine(call, proj, ids, gap=20, least=55)  # the plus gene spans 50 bases, the minus one 60
     assert info["plus"]["model_genes_added"] == 0 and info["minus"]["model_genes_added"] == 1
+
+
+def test_exons_from_splice_sites_alone_rank_two_models(tmp_path, monkeypatch):
+    """`sites`: a model whose splice sites are right gives the annotated internal exons through the frame-aware
+    decoders with no coding track; one whose sites are shifted gives none; the difference's interval says so."""
+    GS, GE, SZ = load("prep_gene_structure_labels"), load("genes_eval"), load("splice_zeroshot")
+    rng = np.random.default_rng(0)
+    n = 400_000
+    seq = rng.integers(0, 4, n).astype(np.uint8)
+    codons = np.array([c for c in np.ndindex(4, 4, 4) if c not in ((3, 0, 0), (3, 0, 2), (3, 2, 0))], dtype=np.uint8)
+    rows, exons = [], []
+    for k, s0 in enumerate(range(2000, n - 5000, 4000)):        # a gene: three coding exons of 300, introns GT..AG
+        for j, a in enumerate((s0, s0 + 800, s0 + 1600)):
+            seq[a:a + 300] = codons[rng.integers(0, len(codons), 100)].ravel()       # an open frame
+            rows.append(f"chr1\tX\tCDS\t{a + 1}\t{a + 300}\t.\t+\t0\ttranscript_id \"t{k}\";")
+            rows.append(f"chr1\tX\texon\t{a + 1}\t{a + 300}\t.\t+\t.\ttranscript_id \"t{k}\";")
+            if j < 2:
+                seq[a + 300:a + 302] = [2, 3]
+            if j > 0:
+                seq[a - 2:a] = [0, 2]
+        seq[s0:s0 + 3] = [0, 3, 2]
+        exons.append((s0 + 800, s0 + 1100))
+    g = tmp_path / "genome" / "toy"
+    g.mkdir(parents=True)
+    seq.tofile(g / "bases.u8")
+    pl.DataFrame(dict(chrom=["chr1"], start=[0], end=[n], offset=[0])).write_parquet(g / "contigs.parquet")
+    (tmp_path / "a.gtf").write_text("\n".join(rows) + "\n")
+    for mod in (GS, GE, SZ):
+        monkeypatch.setattr(mod, "interim_dir", lambda *a: g)
+    GS.main(tmp_path / "lab", name="toy", gtf=tmp_path / "a.gtf", basic_only=False, chrom_prefix="", source="", split=None, projected=False)
+    out = tmp_path / "eval"
+    SZ.windows(out, name="toy", n=2, seed=0, context=131072, chroms="", keep=None, max_n=0.0)
+    win = pl.read_csv(out / "windows.csv")
+    good = np.full((win.height, GE.WIN, 4), -10.0, dtype=np.float16)
+    inside = 0
+    for w, r in enumerate(win.iter_rows(named=True)):
+        for a, b in exons:                                       # targets mark the intron's bases next to the exon
+            for s0 in (a - 800, a, a + 800):
+                lo, hi = s0 - r["start"], s0 + 300 - r["start"]
+                if s0 != a - 800 and 0 < lo < GE.WIN:
+                    good[w, lo - 1, 1] = 8.0                     # acceptor +
+                if s0 != a + 800 and 0 <= hi < GE.WIN:
+                    good[w, hi, 0] = 8.0                         # donor +
+            inside += r["start"] < a and b < r["end"]
+    assert inside > 20
+    np.save(out / "good.splice.npy", good)
+    np.save(out / "bad.splice.npy", np.roll(good, 7, axis=1))
+    GE.sites(out, ["good", "bad"], name="toy", labels=[f"ref={tmp_path / 'lab'}"], windows_csv=None, n_boot=200, seed=0)
+    res = json.loads((out / "sites.good.vs.bad.json").read_text())["annotations"]["ref"]
+    for key in ("framed_runs", "framed_isoforms", "hmm_runs", "hmm_isoforms"):
+        gd, bd = res[key]["good"], res[key]["bad"]
+        assert gd["exact"] >= inside - 2 and gd["precision"] > 0.9, (key, gd)
+        assert bd["exact"] == 0 and bd["minus_good"]["ci"][1] < 0, (key, bd)
+    assert res["hmm_runs"]["good"]["recall"] > res["framed_runs"]["good"]["recall"]      # the hmm also finds end exons
+    # the counts and the bootstrap: one window's exons resampled together
+    c = GE.exon_counts({"plus": {(0, 1, 5), (1, 2, 9)}, "minus": set()}, {"plus": {(0, 1, 5), (1, 3, 9)}, "minus": {(1, 4, 6)}}, 2)
+    assert c.tolist() == [[1, 1, 1], [0, 1, 2]] and GE.f1_counts(c.sum(0)) == pytest.approx(2 / 5)

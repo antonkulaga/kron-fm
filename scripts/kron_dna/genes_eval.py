@@ -6,6 +6,8 @@ validation set: a species in no training genome, an older and a newer annotation
         LABEL=CHECKPOINT [--dtype bf16|fp16|fp32] [--shard i/n] [--hint STORE]
     uv run python scripts/kron_dna/genes_eval.py merge OUT LABEL --shards n --labels old=STORE --labels new=STORE
     uv run python scripts/kron_dna/genes_eval.py rescore OUT LABEL --labels old=STORE ...   (from saved logits, no card)
+    uv run python scripts/kron_dna/genes_eval.py sites OUT LABEL LABEL2 --name dmel_r6 --labels new=STORE
+        (exons from saved splice-site logits and the sequence alone: any model with splice sites, no card)
 
 For each window the model reads 1,048,576 bases centred on it; its ``genes`` head runs on the window's 131,072 bases
 (as ``splice_zeroshot.py``). Per annotation and channel (tss, polya, utr5, cds, utr3, ncexon, intron; per strand):
@@ -1069,6 +1071,86 @@ def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], s
         for i, v in res["disagreement"].items():
             typer.echo(f"  {i}: {v['bases']:,} bases differ; head agrees with "
                        + ", ".join(f"{t} {s:.1%}" for t, s in v["agrees_with"].items()))
+
+
+def site_exons(splice: np.ndarray, seqs: list) -> dict:
+    """Coding exons from splice-site logits ``[windows, L, 4]`` and the sequence alone, by the two frame-aware
+    decoders with their coding and intron inputs flat: ``{"framed": {strand: exons}, "hmm": ...}``. ``framed``
+    (``chain_exons_framed``) gives internal exons between two sites with an open frame kept across introns;
+    ``hmm`` (``hmm_exons``) adds first and last exons at start and stop codons. Any model with splice-site
+    probabilities goes through the same decoder, nothing fitted to it."""
+    flat = np.zeros(splice.shape[:2], dtype=np.float32)
+    return {"framed": {st: chain_exons_framed(flat, splice, st, seqs) for st in ("plus", "minus")},
+            "hmm": {st: hmm_exons(flat, flat, splice, st, seqs, shift=dict(cds=0.0, intron=0.0))
+                    for st in ("plus", "minus")}}
+
+
+def exon_counts(dec: dict, truth: dict, n_win: int) -> np.ndarray:
+    """Per window ``[n_win, 3]``: exons called and annotated with the same two ends, called, annotated (both
+    strands; ``dec`` and ``truth`` ``{strand: {(window, start, end)}}``)."""
+    c = np.zeros((n_win, 3), dtype=np.int64)
+    for st in dec:
+        for k, es in enumerate((dec[st] & truth[st], dec[st], truth[st])):
+            np.add.at(c[:, k], [e[0] for e in es], 1)
+    return c
+
+
+def f1_counts(c: np.ndarray) -> np.ndarray:
+    """F1 from ``[..., 3]`` counts (exact, called, annotated)."""
+    return 2 * c[..., 0] / np.maximum(c[..., 1] + c[..., 2], 1)
+
+
+def boot_windows(counts: dict, n_boot: int = 1000, seed: int = 0) -> dict:
+    """F1 per label with a 95% interval from resampling whole windows, the same draws for every label, and each
+    later label's difference from the first with its interval. ``counts``: ``{label: [n_win, 3]}``."""
+    n = next(iter(counts.values())).shape[0]
+    idx = np.random.default_rng(seed).integers(0, n, (n_boot, n))
+    draws = {k: f1_counts(c[idx].sum(1)) for k, c in counts.items()}
+    ci = lambda d: [float(x) for x in np.percentile(d, [2.5, 97.5])]                    # noqa: E731
+    out = {k: dict(f1=float(f1_counts(c.sum(0))), ci=ci(draws[k]), exact=int(c[:, 0].sum()), called=int(c[:, 1].sum()),
+                   annotated=int(c[:, 2].sum()), precision=float(c[:, 0].sum() / max(c[:, 1].sum(), 1)),
+                   recall=float(c[:, 0].sum() / max(c[:, 2].sum(), 1))) for k, c in counts.items()}
+    first = next(iter(counts))
+    for k in list(counts)[1:]:
+        out[k]["minus_" + first] = dict(diff=out[k]["f1"] - out[first]["f1"], ci=ci(draws[k] - draws[first]))
+    return out
+
+
+@app.command()
+def sites(out: Path, models: list[str] = typer.Argument(..., help="LABEL: OUT/LABEL.splice.npy is read"),
+          name: str = typer.Option(..., help="the prepared genome's name"),
+          labels: list[str] = typer.Option(..., help="TAG=STORE, the gene-structure label stores"),
+          windows_csv: Path = typer.Option(None, "--windows"), n_boot: int = 1000, seed: int = 0) -> None:
+    """Coding-exon F1 from each model's saved splice-site logits and the sequence alone (``site_exons``): the same
+    decoder for every model, so models with no coding track (AlphaGenome) are set beside ours on gene structure.
+    Exact ends, against the label runs and against each isoform's exons; intervals over windows; every later
+    model's difference from the first. No card. Writes ``OUT/sites.<LABELS joined by .vs.>.json``."""
+    win = pl.read_csv(windows_csv or out / "windows.csv")
+    lab, ids = labels_of(labels, win)
+    iso, seqs = isoforms_of(labels, win), seqs_of(name, win)
+    dec = {}
+    for m in models:
+        sp = np.load(out / f"{m}.splice.npy")
+        assert sp.shape == (win.height, WIN, 4), f"{m}: {sp.shape}"
+        dec[m] = site_exons(sp, seqs)
+    res = dict(genome=name, windows=win.height, models=models, n_boot=n_boot, seed=seed, annotations={})
+    for t, y in lab.items():
+        truth = {"runs": {st: runs(y[..., ids.index(f"cds_{st}")]) for st in ("plus", "minus")}}
+        if t in iso:
+            truth["isoforms"] = iso[t]
+        per = {}
+        for d in ("framed", "hmm"):
+            for kind, tr in truth.items():
+                inside = (lambda es: {e for e in es if e[1] > 0 and e[2] < WIN}) if kind == "isoforms" else (lambda es: es)
+                per[f"{d}_{kind}"] = boot_windows({m: exon_counts({st: inside(dec[m][d][st]) for st in tr}, tr, win.height)
+                                                   for m in models}, n_boot, seed)
+        res["annotations"][t] = per
+        for key, v in per.items():
+            typer.echo(f"{t} {key}: " + "; ".join(
+                f"{m} F1 {r['f1']:.3f} [{r['ci'][0]:.3f}, {r['ci'][1]:.3f}] (P {r['precision']:.3f}, R {r['recall']:.3f})"
+                + "".join(f", minus {k[6:]} {x['diff']:+.3f} [{x['ci'][0]:+.3f}, {x['ci'][1]:+.3f}]"
+                          for k, x in r.items() if k.startswith("minus_")) for m, r in v.items()))
+    (out / ("sites." + ".vs.".join(models) + ".json")).write_text(json.dumps(res, indent=1))
 
 
 if __name__ == "__main__":
