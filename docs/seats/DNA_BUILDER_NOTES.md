@@ -2260,3 +2260,5 @@ Built today on requests from Anton's threads (trainer runs them):
   limit > 0 on both sets; claim "at least .03" only with lower limit >= .03; REST/MAFK exploratory; a package
   comparison (2.19M against 1.07M trainable). **To do: the report job took 51 min at 931fadc against 6 at
   4a9a4a2; find why (paired_ci or the AP loop over all channels).**
+- 2026-12-12 14:42 CET: the slow report was the node, not the code: a profile of two labels and their pair
+  took 72 s (moments 22 s, AP sorts 18 s). Nothing to fix; the to-do above is closed.
