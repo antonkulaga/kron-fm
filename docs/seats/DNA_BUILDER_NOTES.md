@@ -2253,3 +2253,10 @@ Built today on requests from Anton's threads (trainer runs them):
   +.002 (round 3, 2500): a wider path on bin means adds no specificity, as predicted. 32bp/64bp full at 10k:
   specific .153/.144 against 310k's .286 (start only; rerun at 20k). Fine-tune (2) smoke clean on a 2080 (2.19M
   trainable); the 2,500-update run waits on Astra's review of 76d201a and the trainer's launch scripts.
+- 2026-12-12 14:39 CET: Astra's review of the report taken (931fadc: a pair on the same cells, channels
+  defined for both, per draw; `paired_ci`). Rerun: held-out numbers unchanged to the third decimal. Factor-equal
+  in-peak mean (434 factors) .556 against .321, wider than channel-weighted .598/.414. Name from now on:
+  channel-specific residual. Fine-tune (2) rule restated (reply to 649556150): continue at point >= +.03 with lower
+  limit > 0 on both sets; claim "at least .03" only with lower limit >= .03; REST/MAFK exploratory; a package
+  comparison (2.19M against 1.07M trainable). **To do: the report job took 51 min at 931fadc against 6 at
+  4a9a4a2; find why (paired_ci or the AP loop over all channels).**
