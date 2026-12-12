@@ -2159,3 +2159,27 @@ Built today on requests from Anton's threads (trainer runs them):
 - **Sync to main:** branch even with main plus 0b36d65 and 4204186, pushed. Worktrees run-strains and
   run-fuse-strains hold nothing that is not on main; remove on the trainer's word.
 - **Human decisions:** an answered question is edited in place to open with ✅ (Anton, 11 Dec).
+
+## State at 2026-12-12 04:48 CET: reader fine-tune read wrongly once, AlphaGenome zero-shot on gene structure
+
+- **Never compare a head's held-out Pearson across steps.** genome-train draws the evaluation windows from
+  `default_rng([seed, step])` (cli.py, eval_rng) with 8,192 bins per read: the number moves by ±.05 with the
+  step alone. I had round 1 of the reader fine-tune stopped on such a reading (.485 to .34); that gate was
+  invalid. Read only reads minus control at the same step, and binding on the benchmark's fixed rows. Astra adds:
+  each arm drops NaN channels on its own, so compare on the common finite channels. Worth proposing: a fixed
+  window list for the heads' held-out read.
+- **Reader fine-tune (trainer's folder chipread/):** round 1 (2k steps, kept checkpoints), round 2 (lr cut too far
+  by me, 625 updates), round 3 (4e-5, grad-accum 2, 2,500 updates). Binding reads queued by the trainer, who runs
+  `variant_bench.py compare-asb` (9821027: paired difference, interval over whole variants) per pair and against
+  frame + protein 310k both-strand. No binding number seen by me yet. Bar unchanged.
+- **AlphaGenome 1 zero-shot on the gene-test species** (`splice_zeroshot_ag.py`, 7e8b41f; gap fix a9867b5; trainer
+  ran it): splice-site AP .88-.95 on six vertebrates against our .64-.82, frog .667/.504, silkworm .534/**.630**.
+  Rhea awaits a rerun after the gap fix. So our gene-finding lead is the gene head and decoder, not the sites.
+- **Step 2, first row (ffe9828):** `genes_eval.py sites OUT LABEL… --name GENOME --labels TAG=STORE`: exons from
+  saved splice logits and the sequence alone through chain_exons_framed and hmm_exons with flat coding inputs, the
+  same for any model; window bootstrap and paired difference. Jobs 6826791-98 (eight species), from worktree
+  .worktrees/run-sites, results in the build scratch under sites/. Second row not built: AlphaGenome's RNA
+  coverage as exon evidence needs a mapping fitted somewhere (on human, never on a test species; Astra: an adapted
+  row apart from the direct one, and all of it apart from the AlphaGenome 2 contest, since the local model is v1).
+- **Still not drafted:** fine-tunes (2) peak-enriched ChIP windows, (3) gene-level eQTL readout. Splice is now the
+  head with the largest measured gap to AlphaGenome.
