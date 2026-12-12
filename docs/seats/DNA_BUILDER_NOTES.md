@@ -2199,3 +2199,21 @@ Built today on requests from Anton's threads (trainer runs them):
   scored (+.070 [+.053, +.091]); 0:0 .748. Not on the board (it reads Genic F1). Waiting on the trainer to score
   chicken at 320k; then set the weight on beluga and chicken, read test species once.
 - Worktree .worktrees/run-sites (detached at 21a3385) ran the jobs; remove when this line of work ends.
+
+## State at 2026-12-12 08:51 CET: decoder weight confirmed on test species; ChIP gap is inside peaks
+
+- **HMM decoder at weight 0.15 (`hmm_light`, 1863c8a).** Set on beluga and chicken (flat top 0.05 to 0.25), then
+  one read on eight test species (frame + protein 320k): isoform-exon F1 mean .611 to .695, +.053 to +.121 on each,
+  every interval clear of zero; best decoder so far ("terminal") mean .639. `genes_eval.py` now writes
+  `hmm_light` (and `hmm_light_frame`) beside the others. Unread: hmm_light with the frame head on real data, the
+  terminal decoder's own weights. The board reads Genic F1 and is untouched.
+- **ChIP track benchmark (`track_bench.py`, `track_bench_ag.py`, 8cbfa81; build scratch track-bench/chiptf-v1).**
+  Fixed windows, frozen targets, 1,204 of 1,643 channels matched to AlphaGenome 1 by factor and biosample, both at
+  128 bases. Held-out windows of two fold models (chr8, chr9): Pearson over all bins ours .467/.449 against
+  .444/.429; **inside peaks (top 2 % of target bins) AlphaGenome .559/.562 against ours .410/.411**, +.15 with a
+  tight interval. So our head matches background and is weak where binding is. This is the measured reason for
+  fine-tune (2), peak-enriched ChIP windows; the benchmark's in-peak Pearson is its bar, the board's binding rows
+  the check.
+- **Fine-tune (1)** stays failed; the trainer's last reads of rounds 2 and 3 close it.
+- **Uncommitted when written:** track_bench pooling of heads finer than 128 bases and paired peak AP on shared
+  windows (test running). Then: tell the trainer the 32bp full run can be scored; rerun the report; draft (2).
