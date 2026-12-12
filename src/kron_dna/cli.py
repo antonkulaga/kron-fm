@@ -987,6 +987,14 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                       "network on the head's states alone, the control. With --init "
                                                       "the checkpoint's head is unchanged at the start; train it alone "
                                                       "with --train-only xheads.NAME.reader"),
+                 xhead_pre: list[str] = typer.Option([], help="NAME=WIDTH: the binned --xhead NAME (a head at bins "
+                                                     "of 32 or 128 bases, which reads each bin's mean state) also "
+                                                     "reads the states at single bases before they are averaged: one "
+                                                     "block of 9-base convolutions WIDTH wide, then the bin's mean "
+                                                     "and maximum, added to the head's output and starting at zero "
+                                                     "(a motif present once in a bin is 1/128 of its mean). With "
+                                                     "--init the checkpoint's head is unchanged at the start; train "
+                                                     "it alone with --train-only xheads.NAME.pre"),
                  xhead_tower: list[str] = typer.Option([], help="NAME=KIND[:WIDTH]: the per-base --xhead NAME is a tower "
                                                 "of residual dilated convolutions at single bases over the decoder "
                                                 "states, whatever --xhead-kind says. KIND short (one block, 9 bases) "
@@ -2830,6 +2838,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         x_reads.append([name_r, srcs_r, int(hid_r or 512)])
         say(f"--xhead-read: {name_r} also reads " + (f"the outputs of {srcs_r}" if srcs_r else "its own states only "
                                                      "(the control)") + f", hidden {int(hid_r or 512)}")
+    x_pres = []
+    for spec_p in xhead_pre:
+        name_p, _, w_p = spec_p.partition("=")
+        if name_p not in xhead_sizes or not w_p.isdigit() or x_bin.get(name_p, 1) < 2:
+            raise typer.BadParameter(f"--xhead-pre {spec_p!r}: give NAME=WIDTH for a binned head of --xhead")
+        x_pres.append([name_p, int(w_p)])
+        say(f"--xhead-pre: {name_p} also reads single bases before its bins of {x_bin[name_p]}, width {int(w_p)}")
     config = G.KronGenomeConfig(d_model=d_model, n_layers=n_layers, n_heads=n_heads, stem_channels=stem_channels, n_down=n_down,
                                 xheads=[[n_x, k_x] + ([x_bin[n_x]] if x_bin.get(n_x, 1) > 1 else [])
                                         for n_x, k_x in xhead_sizes.items()], xhead_hidden=xhead_hidden,
@@ -2838,7 +2853,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 xheads_core=[t_.strip() for t_ in xhead_core.split(",") if t_.strip()],
                                 xhead_kind=xhead_kind, xhead_layers=xhead_layers, xhead_bin=xhead_step_bases,
                                 xhead_width=xhead_width,
-                                xhead_towers=x_towers, xhead_reads=x_reads,
+                                xhead_towers=x_towers, xhead_reads=x_reads, xhead_pres=x_pres,
                                 n_tracks=len(G.TRACKS) if labels else 0, arch=arch, head_hidden=head_hidden,
                                 n_contexts=n_contexts, n_in_extra=n_in_extra, jepa=jepa_weight > 0,
                                 jepa_pred_kind=jepa_pred, jepa_pred_layers=jepa_pred_layers,

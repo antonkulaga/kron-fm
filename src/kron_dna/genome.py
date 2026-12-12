@@ -204,6 +204,11 @@ class KronGenomeConfig:
                                 # reading the predicted DNase and ATAC of every cell. It starts at zero, so a
                                 # checkpoint's head is unchanged at the start; no sources: the same network on the
                                 # states alone, the control of equal size
+    xhead_pres: list = field(default_factory=list)     # [name, width] per binned head that also reads single bases
+                                # before they are averaged (BinPre): a head at bins of 128 bases is given the bin's
+                                # mean state, in which one motif's bases are 1/128 of the sum and nothing non-linear
+                                # has looked at them; this adds a short convolution block at single bases, pooled
+                                # per bin by mean and by maximum, to the head's output. It starts at zero
     xhead_towers: list = field(default_factory=list)   # [name, kind, width] per head that is a TowerHead in place
                                 # of the run's kind: residual convolutions at single bases over the decoder states.
                                 # kind "short": one block of 9 bases; "long": SpliceAI's 10k stack (about 5 kb a side)
@@ -1013,6 +1018,27 @@ class HeadReader(nn.Module):
         return self.fc2(F.gelu(self.fc1(z)))
 
 
+class BinPre(nn.Module):
+    """What a binned head adds from single bases before they are averaged (``xhead_pres``). The head itself reads
+    each bin's mean state. This reads the states at single bases ``x`` [B, c, L]: a 1x1 map to ``width``, one
+    residual block of two 9-base convolutions, an activation, then per bin of ``bin`` bases the mean and the maximum
+    (a motif present once in the bin is the maximum's to keep), and a map to the head's outputs that starts at zero.
+    Its context is the stretch it is given, as a head's: a split piece's first and last 8 bases see less."""
+
+    def __init__(self, c: int, width: int, bin: int, n_out: int) -> None:
+        super().__init__()
+        self.bin = bin
+        self.norm, self.down = ChannelRMSNorm(c), nn.Conv1d(c, width, 1)
+        self.block, self.norm_out = TowerBlock(width, 9, 1), ChannelRMSNorm(width)
+        self.out = nn.Conv1d(2 * width, n_out, 1)
+        nn.init.zeros_(self.out.weight)
+        nn.init.zeros_(self.out.bias)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = norm_act(self.norm_out, self.block(self.down(self.norm(x))))
+        return self.out(torch.cat([F.avg_pool1d(h, self.bin), F.max_pool1d(h, self.bin)], 1))
+
+
 TOWERS = {"short": [(9, 1)],
           "long": [(11, 1)] * 4 + [(11, 4)] * 4 + [(21, 10)] * 4 + [(41, 25)] * 4}     # SpliceAI-10k's blocks
 
@@ -1281,6 +1307,14 @@ class KronGenome(nn.Module):
                                  "no other head itself")
             self.xheads[n].add_module("reader", HeadReader(width, sum(outs_[s] for s in srcs), hid, outs_[n]))
             self.xread_src[n] = srcs
+        self.xpre = set()                             # the binned heads with a BinPre, their part ``pre``
+        for r in c.xhead_pres:
+            n, w = str(r[0]), int(r[1])
+            if n not in outs_ or n in self.xpre or self.xhead_bin[n] < 2 or not 16 <= w <= 1024:
+                raise ValueError(f"xhead_pres {r}: name a binned head of xheads {names} once, with a width in "
+                                 "[16, 1024]")
+            self.xheads[n].add_module("pre", BinPre(width, w, self.xhead_bin[n], outs_[n]))
+            self.xpre.add(n)
         if set(self.xread_src) & {s for v in self.xread_src.values() for s in v}:
             raise ValueError(f"xhead_reads {c.xhead_reads}: a source reads no other head itself")
         core_names = [str(n) for n in c.xheads_core]
@@ -1396,6 +1430,12 @@ class KronGenome(nn.Module):
                 out[n] = torch.utils.checkpoint.checkpoint(h, xin, use_reentrant=False).transpose(1, 2)
             else:
                 out[n] = h(xin).transpose(1, 2)
+            if n in self.xpre:                            # single bases before the averaging (BinPre), hint and all
+                base = pooled_core[1] if n in self.xhead_core else x
+                if hint is not None:
+                    base = base + add
+                out[n] = out[n] + (torch.utils.checkpoint.checkpoint(h.pre, base, use_reentrant=False)
+                                   if self.checkpoint_xheads and torch.is_grad_enabled() else h.pre(base)).transpose(1, 2)
             if hint is not None and n in self.xhint_skip:
                 # the hint straight to the outputs (xhead_hint_skip), cut and averaged like the states
                 # (its weight is this model's own in a split forward too: a copy on the piece's card, the gradient
