@@ -57,4 +57,9 @@ ledger) under test.
 
 ## To file
 
-Nothing yet.
+- `unattended`, kit (report-to-kit): after a `/clear` 12 Dec ~10:40 CET, the re-seat `/seats:seat dna-trainer` ran with
+  the session's primary directory at `~/desk` and was refused ("no seat 'dna-trainer'"), though this pid held the
+  card; the resume hook did not punch it back in, and the session worked unseated ~15 h, letting the seat's own
+  wakes go as "for another seat" (astra's review, dna-builder's question, Anton's 20k question unanswered). Wanted:
+  punch-in by the holding pid's card, whatever the cwd; and a wake for a seat this pid holds never shown as "another
+  seat's".
