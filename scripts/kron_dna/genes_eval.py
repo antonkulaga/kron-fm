@@ -375,7 +375,7 @@ def hmm_exons(cds: np.ndarray, intron: np.ndarray, sites: np.ndarray, strand: st
               frame: np.ndarray | None = None, hint: np.ndarray | None = None, exon_len: float = 200.0,
               intron_len: float = 4500.0, between: float = 10000.0, site: float = 6.0, frame_w: float = 1.0,
               hint_w: float = 2.0, shift: dict | None = None, brk: float | None = 4.0,
-              clip: float | None = 0.5, exon_cost: float = 40.0) -> set:
+              clip: float | None = 0.5, exon_cost: float = 40.0, cds_w: float = 1.0, intron_w: float = 1.0) -> set:
     """Coding exons by a fixed hidden Markov decoder with a reading frame (after Tiberius's layer: transitions and
     codon rules set by hand, nothing fitted; Gabriel et al. 2024). One strand; ``cds``, ``intron`` ``[windows, L]``
     logits of that strand's channels, ``sites`` ``[windows, L, 4]`` the splice head's logits, ``seqs`` the windows'
@@ -400,7 +400,8 @@ def hmm_exons(cds: np.ndarray, intron: np.ndarray, sites: np.ndarray, strand: st
     logits first (default :data:`HMM_SHIFT`). ``clip``: the calibrated CDS and intron logits are cut to +-clip
     before they are read as probabilities (neighbouring bases' calls are not independent evidence: unclipped, a
     confident stretch outvotes a splice site and exon ends drift). ``exon_cost`` is taken off at every entry into
-    coding (spurious short exons between two fair sites otherwise)."""
+    coding (spurious short exons between two fair sites otherwise). ``cds_w``, ``intron_w`` multiply the shifted and
+    clipped CDS and intron logits (0: that track says nothing, the sites and the sequence decide)."""
     W, L = cds.shape
     don_c, acc_c = (0, 1) if strand == "plus" else (2, 3)
     turn = (lambda a: a) if strand == "plus" else (lambda a: a[:, ::-1])
@@ -411,6 +412,7 @@ def hmm_exons(cds: np.ndarray, intron: np.ndarray, sites: np.ndarray, strand: st
     c, i = turn(cds).astype(np.float32) - sh["cds"], turn(intron).astype(np.float32) - sh["intron"]
     if clip is not None:                          # neighbouring bases' calls are not independent evidence: a
         c, i = np.clip(c, -clip, clip), np.clip(i, -clip, clip)   # confident stretch must not outvote a splice site
+    c, i = c * np.float32(cds_w), i * np.float32(intron_w)
     pc, nc, pi, ni = _logsig(c), _logsig(-c), _logsig(i), _logsig(-i)
     don = site * np.clip(turn(sites[..., don_c]).astype(np.float32) - sh["site"], -8, 8)
     acc = site * np.clip(turn(sites[..., acc_c]).astype(np.float32) - sh["site"], -8, 8)
@@ -1085,6 +1087,18 @@ def site_exons(splice: np.ndarray, seqs: list) -> dict:
                     for st in ("plus", "minus")}}
 
 
+def match_scale(x: np.ndarray, ref: np.ndarray) -> np.ndarray:
+    """``x`` ``[windows, L, channels]`` with each channel's values replaced by ``ref``'s of the same rank (quantile
+    mapping over all windows): ``x``'s ordering on ``ref``'s scale. No labels are read. The decoders' thresholds
+    were set on our head's scale; another model's probabilities need not mean the same."""
+    out = np.empty_like(ref)
+    for c in range(x.shape[-1]):
+        o = out[..., c].reshape(-1)
+        o[np.argsort(x[..., c].reshape(-1), kind="stable")] = np.sort(ref[..., c].reshape(-1))
+        out[..., c] = o.reshape(ref.shape[:-1])
+    return out
+
+
 def exon_counts(dec: dict, truth: dict, n_win: int) -> np.ndarray:
     """Per window ``[n_win, 3]``: exons called and annotated with the same two ends, called, annotated (both
     strands; ``dec`` and ``truth`` ``{strand: {(window, start, end)}}``)."""
@@ -1108,7 +1122,8 @@ def boot_windows(counts: dict, n_boot: int = 1000, seed: int = 0) -> dict:
     draws = {k: f1_counts(c[idx].sum(1)) for k, c in counts.items()}
     ci = lambda d: [float(x) for x in np.percentile(d, [2.5, 97.5])]                    # noqa: E731
     out = {k: dict(f1=float(f1_counts(c.sum(0))), ci=ci(draws[k]), exact=int(c[:, 0].sum()), called=int(c[:, 1].sum()),
-                   annotated=int(c[:, 2].sum()), precision=float(c[:, 0].sum() / max(c[:, 1].sum(), 1)),
+                   annotated=int(c[:, 2].sum()),
+                   precision=float(c[:, 0].sum() / c[:, 1].sum()) if c[:, 1].sum() else None,      # no call: undefined
                    recall=float(c[:, 0].sum() / max(c[:, 2].sum(), 1))) for k, c in counts.items()}
     first = next(iter(counts))
     for k in list(counts)[1:]:
@@ -1116,24 +1131,70 @@ def boot_windows(counts: dict, n_boot: int = 1000, seed: int = 0) -> dict:
     return out
 
 
+@app.command("hmm-weights")
+def hmm_weights(out: Path, label: str, name: str = typer.Option(..., help="the prepared genome's name"),
+                labels: list[str] = typer.Option(..., help="TAG=STORE"),
+                weights: str = typer.Option("1:1,0:1,1:0,0:0", help="CDS:INTRON track weights, comma separated"),
+                windows_csv: Path = typer.Option(None, "--windows"), n_boot: int = 1000, seed: int = 0) -> None:
+    """The HMM decoder's coding exons with the genes head's CDS and intron tracks weighted (``hmm_exons`` ``cds_w``,
+    ``intron_w``; 1:1 is the decoder as scored, 0:0 the sites and the sequence alone), from the saved logits
+    ``OUT/LABEL.genes.npy`` and ``.splice.npy``: what each track adds or costs, with counts, an interval over
+    windows and each setting's paired difference from the first. A weight is chosen on a tuning species only.
+    Writes ``OUT/LABEL.hmm-weights.json``."""
+    win = pl.read_csv(windows_csv or out / "windows.csv")
+    lab, ids = labels_of(labels, win)
+    iso, seqs = isoforms_of(labels, win), seqs_of(name, win)
+    pred, sp = np.load(out / f"{label}.genes.npy"), np.load(out / f"{label}.splice.npy")
+    dec = {}
+    for wt in weights.split(","):
+        cw, iw = (float(x) for x in wt.split(":"))
+        dec[wt] = {st: hmm_exons(pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")], sp, st, seqs,
+                                 cds_w=cw, intron_w=iw) for st in ("plus", "minus")}
+    res = dict(label=label, genome=name, windows=win.height, weights=list(dec), n_boot=n_boot, seed=seed, annotations={})
+    for t, y in lab.items():
+        truth = {"runs": {st: runs(y[..., ids.index(f"cds_{st}")]) for st in ("plus", "minus")}}
+        if t in iso:
+            truth["isoforms"] = iso[t]
+        per = {}
+        for kind, tr in truth.items():
+            inside = (lambda es: {e for e in es if e[1] > 0 and e[2] < WIN}) if kind == "isoforms" else (lambda es: es)
+            per[kind] = boot_windows({wt: exon_counts({st: inside(d[st]) for st in tr}, tr, win.height)
+                                      for wt, d in dec.items()}, n_boot, seed)
+            for wt, r in per[kind].items():
+                typer.echo(f"{t} {kind} cds:intron {wt}: F1 {r['f1']:.3f} [{r['ci'][0]:.3f}, {r['ci'][1]:.3f}], called "
+                           f"{r['called']}, exact {r['exact']} of {r['annotated']}"
+                           + "".join(f", minus {k[6:]} {x['diff']:+.3f} [{x['ci'][0]:+.3f}, {x['ci'][1]:+.3f}]"
+                                     for k, x in r.items() if k.startswith("minus_")))
+        res["annotations"][t] = per
+    (out / f"{label}.hmm-weights.json").write_text(json.dumps(res, indent=1))
+
+
 @app.command()
 def sites(out: Path, models: list[str] = typer.Argument(..., help="LABEL: OUT/LABEL.splice.npy is read"),
           name: str = typer.Option(..., help="the prepared genome's name"),
           labels: list[str] = typer.Option(..., help="TAG=STORE, the gene-structure label stores"),
-          windows_csv: Path = typer.Option(None, "--windows"), n_boot: int = 1000, seed: int = 0) -> None:
+          windows_csv: Path = typer.Option(None, "--windows"), n_boot: int = 1000, seed: int = 0,
+          match_first: bool = typer.Option(False, help="put every later model's site scores on the first model's "
+                                                       "scale by rank (match_scale), per channel, no labels read")
+          ) -> None:
     """Coding-exon F1 from each model's saved splice-site logits and the sequence alone (``site_exons``): the same
     decoder for every model, so models with no coding track (AlphaGenome) are set beside ours on gene structure.
     Exact ends, against the label runs and against each isoform's exons; intervals over windows; every later
-    model's difference from the first. No card. Writes ``OUT/sites.<LABELS joined by .vs.>.json``."""
+    model's difference from the first. No card. Writes ``OUT/sites.<LABELS joined by .vs.>[.matched].json``."""
     win = pl.read_csv(windows_csv or out / "windows.csv")
     lab, ids = labels_of(labels, win)
     iso, seqs = isoforms_of(labels, win), seqs_of(name, win)
-    dec = {}
+    dec, first = {}, None
     for m in models:
         sp = np.load(out / f"{m}.splice.npy")
         assert sp.shape == (win.height, WIN, 4), f"{m}: {sp.shape}"
+        if first is None:
+            first = sp
+        elif match_first:
+            sp = match_scale(sp, first)
         dec[m] = site_exons(sp, seqs)
-    res = dict(genome=name, windows=win.height, models=models, n_boot=n_boot, seed=seed, annotations={})
+    res = dict(genome=name, windows=win.height, models=models, n_boot=n_boot, seed=seed, annotations={},
+               scale="the first model's, by rank" if match_first else "each model's own")
     for t, y in lab.items():
         truth = {"runs": {st: runs(y[..., ids.index(f"cds_{st}")]) for st in ("plus", "minus")}}
         if t in iso:
@@ -1147,10 +1208,10 @@ def sites(out: Path, models: list[str] = typer.Argument(..., help="LABEL: OUT/LA
         res["annotations"][t] = per
         for key, v in per.items():
             typer.echo(f"{t} {key}: " + "; ".join(
-                f"{m} F1 {r['f1']:.3f} [{r['ci'][0]:.3f}, {r['ci'][1]:.3f}] (P {r['precision']:.3f}, R {r['recall']:.3f})"
+                f"{m} F1 {r['f1']:.3f} [{r['ci'][0]:.3f}, {r['ci'][1]:.3f}] (P {'-' if r['precision'] is None else format(r['precision'], '.3f')}, R {r['recall']:.3f})"
                 + "".join(f", minus {k[6:]} {x['diff']:+.3f} [{x['ci'][0]:+.3f}, {x['ci'][1]:+.3f}]"
                           for k, x in r.items() if k.startswith("minus_")) for m, r in v.items()))
-    (out / ("sites." + ".vs.".join(models) + ".json")).write_text(json.dumps(res, indent=1))
+    (out / ("sites." + ".vs.".join(models) + (".matched" if match_first else "") + ".json")).write_text(json.dumps(res, indent=1))
 
 
 if __name__ == "__main__":

@@ -186,6 +186,16 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     for v in d.values():
         assert v["agrees_with"]["old"] + v["agrees_with"]["new"] == pytest.approx(1.0)
 
+    # hmm-weights: the decoder with each track weighted; 1:1 is the scored decoder, 0:0 the sites and sequence alone
+    GE.hmm_weights(out, "m", name="toy", labels=labs, weights="1:1,0:1,0:0", windows_csv=None, n_boot=20, seed=0)
+    hw = json.loads((out / "m.hmm-weights.json").read_text())["annotations"]["new"]["runs"]
+    full = json.loads((out / "m.genes.json").read_text())["annotations"]["new"]["cds_exon_variants"]["hmm"]["per_strand"]
+    assert hw["1:1"]["called"] == sum(v["predicted"] for v in full.values())
+    assert hw["1:1"]["annotated"] == hw["0:0"]["annotated"] == sum(v["annotated"] for v in full.values())
+    win = pl.read_csv(out / "windows.csv")
+    flat = GE.site_exons(np.load(out / "m.splice.npy"), GE.seqs_of("toy", win))["hmm"]
+    assert hw["0:0"]["called"] == sum(map(len, flat.values())) and "minus_1:1" in hw["0:1"]
+
 
 def test_isoform_exons_keep_each_isoforms_ends(tmp_path):
     """Two isoforms whose second exon ends differ give two reference exons (the label runs would pool them into
@@ -303,13 +313,26 @@ def test_exons_from_splice_sites_alone_rank_two_models(tmp_path, monkeypatch):
     assert inside > 20
     np.save(out / "good.splice.npy", good)
     np.save(out / "bad.splice.npy", np.roll(good, 7, axis=1))
-    GE.sites(out, ["good", "bad"], name="toy", labels=[f"ref={tmp_path / 'lab'}"], windows_csv=None, n_boot=200, seed=0)
+    GE.sites(out, ["good", "bad"], name="toy", labels=[f"ref={tmp_path / 'lab'}"], windows_csv=None, n_boot=200, seed=0, match_first=False)
     res = json.loads((out / "sites.good.vs.bad.json").read_text())["annotations"]["ref"]
     for key in ("framed_runs", "framed_isoforms", "hmm_runs", "hmm_isoforms"):
         gd, bd = res[key]["good"], res[key]["bad"]
         assert gd["exact"] >= inside - 2 and gd["precision"] > 0.9, (key, gd)
         assert bd["exact"] == 0 and bd["minus_good"]["ci"][1] < 0, (key, bd)
     assert res["hmm_runs"]["good"]["recall"] > res["framed_runs"]["good"]["recall"]      # the hmm also finds end exons
+    # the same sites on another scale (under the decoders' thresholds): lost as they are, found again by rank
+    np.save(out / "quiet.splice.npy", (good.astype(np.float32) / 8 - 2).astype(np.float16))
+    kw = dict(name="toy", labels=[f"ref={tmp_path / 'lab'}"], windows_csv=None, n_boot=50, seed=0)
+    GE.sites(out, ["good", "quiet"], match_first=False, **kw)
+    GE.sites(out, ["good", "quiet"], match_first=True, **kw)
+    own = json.loads((out / "sites.good.vs.quiet.json").read_text())["annotations"]["ref"]
+    matched = json.loads((out / "sites.good.vs.quiet.matched.json").read_text())
+    assert matched["scale"].startswith("the first") and own["framed_runs"]["quiet"]["exact"] == 0
+    for key, v in matched["annotations"]["ref"].items():
+        assert v["quiet"]["exact"] == v["good"]["exact"] > 0 and v["quiet"]["minus_good"]["diff"] == 0, key
+    assert own["framed_runs"]["quiet"]["precision"] is None                         # no exon called: undefined, not 0
+    x = np.array([[[3.0], [1.0], [2.0]]])
+    assert GE.match_scale(x, np.array([[[10.0], [30.0], [20.0]]])).ravel().tolist() == [30.0, 10.0, 20.0]
     # the counts and the bootstrap: one window's exons resampled together
     c = GE.exon_counts({"plus": {(0, 1, 5), (1, 2, 9)}, "minus": set()}, {"plus": {(0, 1, 5), (1, 3, 9)}, "minus": {(1, 4, 6)}}, 2)
     assert c.tolist() == [[1, 1, 1], [0, 1, 2]] and GE.f1_counts(c.sum(0)) == pytest.approx(2 / 5)
