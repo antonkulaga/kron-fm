@@ -20,7 +20,11 @@ measures: same factor, same biosample).
 Pearson over all cells; Pearson over the channel's **peak cells** (its top ``--peak-share`` of target cells on these
 windows) and over the rest; average precision of the prediction at ranking peak cells first. Per label the mean over
 channels, with a 95 % interval from resampling whole windows; for each pair of labels, the same on the windows and
-channels both have, and the paired difference. Writes ``BENCH/report.json`` and ``BENCH/channels.csv``.
+channels both have, and the paired difference (peak AP on the shared windows as a point value). A head at cells
+finer than 128 bases is averaged per 128-base cell. In-peak Pearson is also split in two (``shared_specific``, each
+channel standardised first): ``peak_shared``, how well the cell's mean over channels is predicted over the cells
+where any channel peaks (where binding is strong at all), and ``peak_specific``, per channel over its peak cells,
+how well the remainder is (which factor in which cell type). Writes ``BENCH/report.json`` and ``BENCH/channels.csv``.
 """
 from __future__ import annotations
 
@@ -144,8 +148,9 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
                 else:
                     model(seq[None], seg, ctx)
             p = model.last_x[head][0].float()[:, :t]                   # the primary genome's channels come first
-            assert p.shape[0] == CELLS, f"head {head} gives {p.shape[0]} cells per window, not {CELLS}: not at {BIN} bases"
-            return X.signal_of(F.softplus(p), consts[1], consts[2])
+            if p.shape[0] % CELLS:
+                raise typer.BadParameter(f"{label}: head {head} gives {p.shape[0]} cells per window, no multiple of {CELLS}")
+            return pool_cells(X.signal_of(F.softplus(p), consts[1], consts[2]))
 
         for k, r in enumerate(win.iter_rows(named=True)):
             codes = X_codes(contigs, bases, r["chrom"], r["start"] - flank, r["end"] + flank)
@@ -166,6 +171,12 @@ def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
         typer.echo(f"{label}: {win.height} windows in {time.time() - t0:.0f} s -> {out}")
         del model
         torch.cuda.empty_cache() if dev.type == "cuda" else None
+
+
+def pool_cells(x: torch.Tensor) -> torch.Tensor:
+    """A head's log1p signal ``[n * 1024, T]`` at cells finer than 128 bases as ``[1024, T]``: the mean over each
+    128-base cell, as the targets are means of log1p signal over the cell."""
+    return x.reshape(CELLS, x.shape[0] // CELLS, x.shape[1]).mean(1)
 
 
 def X_codes(contigs: pl.DataFrame, bases: np.ndarray, chrom: str, lo: int, hi: int) -> np.ndarray:
@@ -218,6 +229,25 @@ def peak_cells(target: np.ndarray, covered: np.ndarray, share: float) -> np.ndar
     return out
 
 
+def shared_specific(p: np.ndarray, y: np.ndarray, ok: np.ndarray) -> tuple[tuple, tuple]:
+    """Where a peak is strong, apart from which channel is strong there. Each channel of ``p`` and of ``y``
+    ``[windows, cells, channels]`` is standardised over its ``ok`` cells (so units and channel scales drop out); a
+    cell's ``shared`` part is the mean over its ok channels ``[windows, cells, 1]``, its ``specific`` part the rest.
+    Returns ``(shared p, shared y), (specific p, specific y)``."""
+    m = ok.astype(np.float32)
+    n = np.maximum(m.sum((0, 1)), 1)
+
+    def z(x: np.ndarray) -> np.ndarray:
+        x = x.astype(np.float32)
+        mu = (x * m).sum((0, 1), dtype=np.float64) / n
+        sd = np.sqrt(np.maximum((((x - mu.astype(np.float32)) ** 2) * m).sum((0, 1), dtype=np.float64) / n, 1e-12))
+        return ((x - mu.astype(np.float32)) / sd.astype(np.float32)) * m
+    zp, zy = z(p), z(y)
+    k = np.maximum(m.sum(2, keepdims=True), 1)
+    sp, sy = zp.sum(2, keepdims=True) / k, zy.sum(2, keepdims=True) / k
+    return (sp, sy), (zp - sp, zy - sy)
+
+
 def mean_ci(stats: dict, n_boot: int, seed: int) -> tuple[dict, dict]:
     """The mean over channels of each Pearson in ``stats`` (``{name: [windows, channels, 6]}``) and its 95 % interval
     from resampling whole windows; a channel undefined in a draw is left out of that draw's mean. Also the draws."""
@@ -254,7 +284,10 @@ def report(bench: Path, labels: str = typer.Option("", help="a regex: only these
         y, ok, pk = tgt[rows][:, :, chans], cov[rows][:, chans][:, None, :], peak[rows][:, :, chans]
         ok = np.broadcast_to(ok, y.shape) & np.isfinite(p)
         p = np.nan_to_num(p)
-        return dict(all=moments(p, y, ok), peak=moments(p, y, ok & pk), rest=moments(p, y, ok & ~pk)), (p, pk, ok)
+        (sp, sy), (dp, dy) = shared_specific(p, y, ok)
+        return dict(all=moments(p, y, ok), peak=moments(p, y, ok & pk), rest=moments(p, y, ok & ~pk),
+                    peak_shared=moments(sp, sy, (ok & pk).any(2, keepdims=True)),
+                    peak_specific=moments(dp, dy, ok & pk)), (p, pk, ok)
 
     res = dict(bench=str(bench), store=meta["store"], peak_share=peak_share, n_boot=n_boot, seed=seed, labels={}, pairs={})
     per_channel = []
@@ -265,6 +298,7 @@ def report(bench: Path, labels: str = typer.Option("", help="a regex: only these
         summ["peak_ap"] = dict(value=float(np.nanmean(ap)))
         res["labels"][name] = dict(windows=len(w), channels=len(c), **summ)
         rs = {k: pearson_from(s.sum(0)) for k, s in st.items()}
+        typer.echo(f"  in peaks, shared {summ['peak_shared']['value']:.3f}, specific {summ['peak_specific']['value']:.3f}")
         per_channel += [dict(label=name, channel=int(ch), id=meta["ids"][ch], pearson=float(rs["all"][j]),
                              pearson_peak=float(rs["peak"][j]), pearson_rest=float(rs["rest"][j]), peak_ap=float(ap[j]))
                         for j, ch in enumerate(c)]
@@ -278,19 +312,24 @@ def report(bench: Path, labels: str = typer.Option("", help="a regex: only these
             chans = np.intersect1d(preds[a][1], preds[b][1])
             if not len(rows) or not len(chans):
                 continue
-            (sa, _), (sb, _) = stats_of(a, rows, chans), stats_of(b, rows, chans)
+            (sa, xa), (sb, xb) = stats_of(a, rows, chans), stats_of(b, rows, chans)
             both = np.isfinite(pearson_from(sa["all"].sum(0))) & np.isfinite(pearson_from(sb["all"].sum(0)))
-            sa, sb = ({k: v[:, both] for k, v in s.items()} for s in (sa, sb))
+            ok = xa[2] & xb[2]                                   # the cells both sources predict
+            aps = np.array([[average_precision(x[0][:, :, j][ok[:, :, j]], xa[1][:, :, j][ok[:, :, j]]) for x in (xa, xb)]
+                            for j in np.flatnonzero(both)])
+            sa, sb = ({k: v[:, both] if v.shape[1] == len(both) else v for k, v in s.items()} for s in (sa, sb))
             (ma, da), (mb, db) = mean_ci(sa, n_boot, seed), mean_ci(sb, n_boot, seed)
             pair = dict(windows=len(rows), channels=int(both.sum()))
             for k in sa:
                 d = da[k] - db[k]
                 pair[k] = {a: ma[k]["value"], b: mb[k]["value"], "diff": ma[k]["value"] - mb[k]["value"],
                            "ci": [float(v) for v in np.nanpercentile(d, [2.5, 97.5])]}
+            ap_a, ap_b = (float(v) for v in np.nanmean(aps[np.isfinite(aps).all(1)], 0)) if len(aps) else (float("nan"),) * 2
+            pair["peak_ap"] = {a: ap_a, b: ap_b, "diff": ap_a - ap_b}
             res["pairs"][f"{a} minus {b}"] = pair
             typer.echo(f"{a} minus {b} ({len(rows)} windows, {pair['channels']} channels): " + "; ".join(
                 f"{k} {pair[k][a]:.3f} vs {pair[k][b]:.3f}, {pair[k]['diff']:+.3f} [{pair[k]['ci'][0]:+.3f}, {pair[k]['ci'][1]:+.3f}]"
-                for k in ("all", "peak", "rest")))
+                for k in ("all", "peak", "rest", "peak_shared", "peak_specific")) + f"; peak AP {ap_a:.3f} vs {ap_b:.3f}")
     (bench / "report.json").write_text(json.dumps(res, indent=1))
     pl.DataFrame(per_channel).write_csv(bench / "channels.csv")
 

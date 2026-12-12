@@ -85,6 +85,9 @@ def test_track_bench_targets_score_report(tmp_path, monkeypatch):
     assert (ns["windows"], ns["channels"]) == (1, 2) and ns["all"]["value"] < gd["all"]["value"]
     pair = res["pairs"]["good minus noisy"]
     assert (pair["windows"], pair["channels"]) == (1, 2) and pair["all"]["diff"] > 0.1 and pair["all"]["ci"][0] > 0
+    assert pair["peak_ap"]["good"] > 0.95 > pair["peak_ap"]["noisy"] and pair["peak_ap"]["diff"] > 0.1
+    fine = torch.arange(4096 * 2, dtype=torch.float32).reshape(4096, 2)          # a head at 32 bases: 4 cells per 128
+    assert TB.pool_cells(fine).shape == (1024, 2) and TB.pool_cells(fine)[1].tolist() == [11.0, 12.0]
     assert abs(res["labels"]["m"]["all"]["value"]) < 0.5                      # an untrained head: about nothing
     ch = pl.read_csv(bench / "channels.csv")
     assert ch.filter(pl.col("label") == "noisy")["id"].to_list() == ["TF0|cell", "TF2|cell"]
@@ -116,3 +119,20 @@ def test_alphagenome_output_lands_on_the_benchmarks_cells():
     fine = np.repeat(v, 4, axis=0)                              # the same signal at 32 bases
     fine[lo // 32 + 5 * 4] = [10.0, 4.0, 9.0]                   # one quarter of the cell differs in a track
     assert AG.cells_of(fine, 32, lo, [[0, 1], [2]])[5].tolist() == [4.0, 9.0]
+
+
+def test_shared_specific_tells_where_from_which():
+    """A prediction that knows only how strong a cell is over all channels has the shared part and none of the
+    specific one; channel units drop out."""
+    TB = load("track_bench")
+    rng = np.random.default_rng(0)
+    shared, own = rng.normal(size=(3, 200, 1)), rng.normal(size=(3, 200, 6))
+    y = shared + own
+    ok = np.ones(y.shape, dtype=bool)
+    ok[0, :, 2] = False                                         # a channel one window does not cover
+    scale = np.array([1.0, 5, 0.1, 2, 3, 7])                    # the prediction's own units per channel
+    (sp, sy), (dp, dy) = TB.shared_specific(np.broadcast_to(shared, y.shape) * scale + 4, y, ok)
+    r = lambda a, b, m: float(np.nanmean(TB.pearson_from(TB.moments(a, b, m).sum(0))))
+    assert r(sp, sy, ok.any(2, keepdims=True)) > 0.9 and abs(r(dp, dy, ok)) < 0.1
+    (sp, sy), (dp, dy) = TB.shared_specific(y * scale, y, ok)
+    assert r(sp, sy, ok.any(2, keepdims=True)) > 0.999 and r(dp, dy, ok) > 0.999
