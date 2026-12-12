@@ -2248,3 +2248,8 @@ Built today on requests from Anton's threads (trainer runs them):
   mechanism check; outside-peak Pearson and the board's binding rows as harm check. Still asked (649524951): the
   reader round's checkpoints scored on the benchmark, which gives the control's numbers.
 - Open: Astra's review of BinPre and the bar; whether a split forward's piece edges (8 bases) matter in scoring.
+- 2026-12-12 09:50 CET: trainer's reads. Fine-tune (1) closed (reader minus control at most +.0023 binding
+  AUROC). Reader checkpoints on the track benchmark: in-peak specific, reader minus control +.004 (round 1, 2k) and
+  +.002 (round 3, 2500): a wider path on bin means adds no specificity, as predicted. 32bp/64bp full at 10k:
+  specific .153/.144 against 310k's .286 (start only; rerun at 20k). Fine-tune (2) smoke clean on a 2080 (2.19M
+  trainable); the 2,500-update run waits on Astra's review of 76d201a and the trainer's launch scripts.
