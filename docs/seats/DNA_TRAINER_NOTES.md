@@ -49,9 +49,11 @@ scratch folder.
 
 ## Running
 
-- `kron-dna-syncodon-mlm` (6427115): SynCodonLM pretraining, `mlm`, 300k steps, one card, resumable,
-  `--max-hours 70`, comment set (eta 2026-11-13 07:40 CET by 4,490 steps/h). At each 25k snapshot: evaluate,
-  ClinVar and mRFP on it (75k due ~05:10 on 11 Nov).
+The live state is the status file (`<status file>`, bottom entries) and the latest handoff in
+`/data/uq2347/scratch/kron-dna/` (`handoff-12dec-0915.md` as of 12 Dec). As of 12 Dec 09:40 CET: 32bp-full and
+64bp-full restarts at 10k with the siteuse head (gpu13), frame+protein, 32bp 8 Dec and 128bp 6 Dec continuing;
+fine-tune (1) closing (compares of rounds 2/3); fine-tune (2) smoke pending; a main merge (builder + decisions
+ledger) under test.
 
 ## To file
 
