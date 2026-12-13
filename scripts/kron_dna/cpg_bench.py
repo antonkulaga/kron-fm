@@ -9,8 +9,9 @@
     pos.i64        ``[n]`` int64, the 0-based position of each CpG's cytosine on the forward strand (strands merged)
     values.f16     ``[n, profiles]`` float16, the methylated fraction 0..1, NaN where the profile has no value
 
-and one folder per model, ``BENCH/pred/<label>/values.f16`` of the same shape (any monotone scale: a logit or a
-fraction; NaN where the model gives nothing) with ``index.json``, which must repeat the benchmark's ``ids`` in order
+and one folder per model, ``BENCH/pred/<label>/values.f16`` of the same shape (NaN where the model gives nothing) with
+``index.json``, which must say ``scale`` (``fraction`` or ``logit``; a logit is turned into a fraction before
+anything is scored, since the centred reading is not invariant to a nonlinear scale), and must repeat the benchmark's ``ids`` in order
 and its ``sites_sha256`` (:func:`sites_digest`: the chromosomes and positions, in order); a prediction with other
 profiles, another order, other sites or a file of another size is refused, never scored. ``sites.json`` may carry
 ``profile_train_mean`` (one number per profile: its mean fraction over training chromosomes).
@@ -137,7 +138,14 @@ def open_pred(d: Path, meta: dict, digest: str) -> np.ndarray:
     n, t = int(meta["n"]), len(meta["ids"])
     if (d / "values.f16").stat().st_size != 2 * n * t:
         raise ValueError(f"{d / 'values.f16'}: not {n} sites by {t} profiles of float16")
-    return np.memmap(d / "values.f16", dtype=np.float16, mode="r", shape=(n, t))
+    scale = idx.get("scale")
+    if scale not in ("fraction", "logit"):
+        raise ValueError(f"{d}: index.json must say scale: 'fraction' or 'logit'")
+    v = np.memmap(d / "values.f16", dtype=np.float16, mode="r", shape=(n, t))
+    if scale == "logit":                                 # centring is not invariant to a nonlinear scale
+        with np.errstate(over="ignore"):
+            v = (1.0 / (1.0 + np.exp(-np.asarray(v, dtype=np.float64)))).astype(np.float32)
+    return v
 
 
 def centered(x: np.ndarray, known: np.ndarray) -> np.ndarray:

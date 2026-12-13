@@ -75,11 +75,12 @@ def bench_of(tmp_path, n=400, t=30, seed=2, train_mean=False):
     return site, offset, tissue, meta
 
 
-def put(tmp_path, label, pred, ids, digest=None):
+def put(tmp_path, label, pred, ids, digest=None, scale="fraction"):
     d = tmp_path / "pred" / label
     d.mkdir(parents=True)
     pred.astype(np.float16).tofile(d / "values.f16")
-    (d / "index.json").write_text(json.dumps(dict(ids=ids, sites_sha256=digest or CB.sites_digest(tmp_path))))
+    (d / "index.json").write_text(json.dumps(dict(ids=ids, sites_sha256=digest or CB.sites_digest(tmp_path))
+                                                 | ({"scale": scale} if scale else {})))
 
 
 def test_report_ranks_the_tissue_aware_model_and_pairs_on_common_sites(tmp_path, capsys):
@@ -140,3 +141,23 @@ def test_the_documented_command_line_runs(tmp_path):
                          capture_output=True, text=True)
     assert got.returncode == 0, got.stderr
     assert "full: within_profile" in got.stdout and (tmp_path / "report.json").exists()
+
+
+def test_a_logit_prediction_scores_as_its_fraction_on_every_reading_and_the_scale_must_be_said(tmp_path):
+    x = np.array([[.01, .2, .4], [.05, .4, .7], [.1, .6, .8], [.25, .8, .9]], dtype=np.float16)
+    meta = dict(ids=["a", "b", "c"], n=4, genome="toy", source="toy")
+    (tmp_path / "sites.json").write_text(json.dumps(meta))
+    (tmp_path / "chrom.txt").write_text("chr8\n" * 4)
+    np.arange(4, dtype=np.int64).tofile(tmp_path / "pos.i64")
+    x.tofile(tmp_path / "values.f16")
+    (tmp_path / "READY").write_text("")
+    x64 = x.astype(np.float64)
+    put(tmp_path, "fraction", x64, meta["ids"])
+    put(tmp_path, "logit", np.log(x64 / (1 - x64)), meta["ids"], scale="logit")
+    CB.report(tmp_path, min_profiles=3, draws=10)
+    r = json.loads((tmp_path / "report.json").read_text())["models"]
+    for key in ("within_profile", "across_profiles", "across_centered"):
+        assert r["fraction"][key] > .99 and abs(r["fraction"][key] - r["logit"][key]) < 1e-6, key
+    put(tmp_path, "unsaid", x64, meta["ids"], scale=None)
+    with pytest.raises(ValueError, match="scale"):
+        CB.report(tmp_path, min_profiles=3, draws=10)
