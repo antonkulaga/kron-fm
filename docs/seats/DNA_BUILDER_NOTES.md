@@ -2309,3 +2309,14 @@ Built today on requests from Anton's threads (trainer runs them):
   every comparison.
 - Cheaper first reading the writer proposed: GTEx methylation QTL direction with our pooled methylation output
   against Wreath's weights, before any training.
+- 2026-12-13 20:08 CET: Anton in Zulip 649761825: "You can run wreath code". The row in docs/TRUST.md must be his
+  commit (a seat's row was reverted on 4 Dec); I gave him the line at ref fe6cd71 (649761901). Question 2 (shipping
+  a head trained on it) is open in human decisions (649761721), default a separate research head.
+- Data format, read from their notebook (not run): `berry_for_ML/global_mapping_ML.bed` lists the CpGs,
+  `global_mapping_tracks.h5` dataset `targets` is `[CpGs, 296]`; profile order is `model/wreath_targets_cleaned.tsv`
+  (which also has their per-profile test Spearman and Pearson). Their test CpGs are
+  `test.coords.seed=121.N=600000.tsv.npy` (chrom, pos) in the h5 archive, which downloads last. Their input is 4,096
+  bases with the CpG at 2047:2049, not 2 kb. The download runs at about 1.2 MB/s: compendium in about 6 hours, all in
+  about 20.
+- Next: `prep_cpg_store.py` (compendium to the sparse store, and their test CpGs to a `cpg_bench` benchmark) once
+  the compendium's bed columns can be seen; then the store kind and head in `xheads`.
