@@ -111,7 +111,9 @@ def pretrain(sources: list[str] = typer.Argument(..., help="prepared sources (or
              sample_rate: float = 25.0, seconds: float = 30.0, patch: int = 5, d_model: int = 256, n_heads: int = 4,
              n_layers: int = 6, ff_units: int = 768, dropout: float = 0.1, horizon: int = 5,
              batch_size: int = 64, steps: int = 5_000, lr: float = 1e-3, eval_every: int = 250,
-             seed: int = 0, device: str = "cuda") -> None:
+             seed: int = 0, device: str = "cuda",
+             amp: bool = typer.Option(False, help="float16 mixed precision (cards without fast float32)"),
+             resume: bool = typer.Option(True, help="continue from the run folder's last.pt when it exists")) -> None:
     """Self-supervised pretraining of the encoder (next-patch prediction, optionally with participant contrast)."""
     from kron_ppg.train import PretrainArgs
     from kron_ppg.train import pretrain as run
@@ -120,7 +122,8 @@ def pretrain(sources: list[str] = typer.Argument(..., help="prepared sources (or
     out = out or runs_dir(MODEL) / run_name("pretrain", objective.replace("+", "_"), *sources)
     config = _config(sample_rate, patch, d_model, n_heads, n_layers, ff_units, dropout, horizon)
     result = run(PretrainArgs(folders, out, config, objective, subject_weight, batch_size, steps, lr,
-                              eval_every=eval_every, seed=seed, device=device))
+                              eval_every=eval_every, seed=seed, device=device,
+                              amp=amp, resume=resume))
     typer.echo(f"{out}: best val next-patch L1 {result['best_val_next']:.4f}")
 
 

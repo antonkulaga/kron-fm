@@ -212,6 +212,22 @@ def tiny_variant(folder, n_subjects=24, per_subject=4, seconds=10, fs=25.0):
     return folder
 
 
+def test_pretrain_resumes_from_last_checkpoint(device, tmp_path, capsys):
+    """A preempted run resubmitted with the same arguments continues from ``last.pt``, not from step 0."""
+    import torch
+
+    from kron_ppg.train import PretrainArgs, pretrain
+
+    variant = tiny_variant(tmp_path / "tiny")
+    config = KronPPGConfig(**SMALL)
+    args = dict(batch_size=8, eval_every=2, device=str(device), num_workers=0)
+    pretrain(PretrainArgs([variant], tmp_path / "pre", config, "next+subject", steps=4, **args))
+    assert torch.load(tmp_path / "pre" / "last.pt", weights_only=False)["step"] == 4
+    pretrain(PretrainArgs([variant], tmp_path / "pre", config, "next+subject", steps=6, **args))
+    assert "resumed from step 4" in capsys.readouterr().out
+    assert pl.read_parquet(tmp_path / "pre" / "metrics.parquet")["step"].to_list() == [2, 4, 6]
+
+
 def test_pretrain_then_clock_runs_end_to_end_and_writes_its_records(device, tmp_path):
     from kron_ppg.train import ClockArgs, PretrainArgs, fit_clock, load_clock, pretrain
 

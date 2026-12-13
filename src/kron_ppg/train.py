@@ -90,6 +90,10 @@ class PretrainArgs:
     seed: int = 0
     device: str = "cuda"
     num_workers: int = 2
+    #: mixed precision (float16 autocast with loss scaling), for cards without fast float32 such as the 2080 Ti
+    amp: bool = False
+    #: continue from ``out/last.pt`` when it exists (a preempted job resubmitted with the same arguments)
+    resume: bool = True
 
 
 def pretrain(a: PretrainArgs) -> dict:
@@ -104,12 +108,6 @@ def pretrain(a: PretrainArgs) -> dict:
     train_set, val_set = WindowSet(pool, split["train"]), WindowSet(pool, split["val"])
     if not len(train_set) or not len(val_set):
         raise ValueError(f"need windows on both sides of the split: {len(train_set)} train, {len(val_set)} val")
-    if a.objective == "next+subject":
-        sampler = SubjectPairs(pool.subject[split["train"]], a.batch_size, 2, a.seed)
-        loader = torch.utils.data.DataLoader(train_set, batch_sampler=sampler, num_workers=a.num_workers)
-    else:
-        loader = torch.utils.data.DataLoader(train_set, batch_size=a.batch_size, shuffle=True, drop_last=True,
-                                             num_workers=a.num_workers)
     val_loader = torch.utils.data.DataLoader(val_set, batch_size=a.batch_size)
     model = KronPPG(a.config).to(dev)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -137,9 +135,26 @@ def pretrain(a: PretrainArgs) -> dict:
         model.train()
         return total / max(n, 1)
 
+    scaler = torch.amp.GradScaler("cuda", enabled=a.amp)
     log: list[dict] = []
     best = float("inf")
     step, t0, seen = 0, time.time(), 0
+    last = a.out / "last.pt"
+    if a.resume and last.is_file():
+        state = torch.load(last, map_location=dev, weights_only=False)
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["opt"])
+        scaler.load_state_dict(state["scaler"])
+        step, best, log = state["step"], state["best"], state["log"]
+        print(f"resumed from step {step} (best val next {best:.4f})", flush=True)
+    # a resumed run draws a fresh batch order, seeded by the step it resumes from
+    if a.objective == "next+subject":
+        sampler = SubjectPairs(pool.subject[split["train"]], a.batch_size, 2, a.seed + step)
+        loader = torch.utils.data.DataLoader(train_set, batch_sampler=sampler, num_workers=a.num_workers)
+    else:
+        torch.manual_seed(a.seed + step)
+        loader = torch.utils.data.DataLoader(train_set, batch_size=a.batch_size, shuffle=True, drop_last=True,
+                                             num_workers=a.num_workers)
     model.train()
     while step < a.steps:
         for x, subject, _ in loader:
@@ -149,15 +164,18 @@ def pretrain(a: PretrainArgs) -> dict:
             patches, ok = patchify(x, patch)
             for group in opt.param_groups:
                 group["lr"] = _lr_at(step, a.steps, warmup, a.lr)
-            h = model.encode(patches, ok)
-            next_loss = model.next_patch_loss(h, patches, ok)
-            subj_loss = (model.subject_loss(model.embedding(h, ok), subject.to(dev))
-                         if a.objective == "next+subject" else next_loss.new_zeros(()))
-            loss = next_loss + a.subject_weight * subj_loss
+            with torch.autocast(dev.type, dtype=torch.float16, enabled=a.amp):
+                h = model.encode(patches, ok)
+                next_loss = model.next_patch_loss(h, patches, ok)
+                subj_loss = (model.subject_loss(model.embedding(h, ok), subject.to(dev))
+                             if a.objective == "next+subject" else next_loss.new_zeros(()))
+                loss = next_loss + a.subject_weight * subj_loss
             opt.zero_grad(set_to_none=True)
-            loss.backward()
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), a.grad_clip)
-            opt.step()
+            scaler.step(opt)
+            scaler.update()
             step += 1
             seen += len(x)
             if step % a.eval_every == 0 or step == a.steps:
@@ -172,6 +190,9 @@ def pretrain(a: PretrainArgs) -> dict:
                     best = val
                     torch.save({"model": model.state_dict(), "config": a.config.to_dict(), "step": step,
                                 "objective": a.objective, "val_next": val}, a.out / "checkpoint.pt")
+                torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "scaler": scaler.state_dict(),
+                            "step": step, "best": best, "log": log}, a.out / "last.tmp")
+                (a.out / "last.tmp").replace(last)
     return {**record, "best_val_next": best}
 
 
