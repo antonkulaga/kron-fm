@@ -2291,12 +2291,17 @@ Built today on requests from Anton's threads (trainer runs them):
 
 - Asked by the writer for Anton (Zulip 649756277): a head for the methylated fraction per CpG in Wreath's 296 WGBS
   profiles, read against Wreath's own model (mean within-profile Spearman .64 on its 600,000 chr8/9 test CpGs).
-- **Blocked on access:** Wreath's data page refuses scripted requests (403) and the PMC copy returns a browser check.
-  I asked the writer for the licence text verbatim and for a mirror of data, code and weights (649760694). Without a
-  mirror a person fetches the files. The licence is said to be academic non-commercial: whether a head trained on it
-  may ship with our weights goes to Anton once I have the text. Wreath's code needs a row in docs/TRUST.md before a run.
+- **Access:** the data page's listing answers 403, but the file addresses in the code repository's own
+  `download_data.sh` (FunctionLab/wreath-framework) answer to a plain request; the download job fetches the compendium,
+  their h5 train/validation/test sets and the predict tables into the build scratch, `wreath/`. Their weights
+  (`wreath.pth`, a pickle) and code are not loaded or run before Anton adds a row to docs/TRUST.md (the row is the
+  person's, not a seat's). The licence file is a software licence for non-profit academic, internal non-commercial
+  research; it does not speak of data or derived weights, so until Anton says otherwise the head is a research head
+  kept out of published weights.
 - **Built:** `scripts/kron_dna/cpg_bench.py report` with tests: within-profile Spearman (their metric) and
-  across-profiles Spearman per CpG (which tissue is higher; the writer's addition), paired on common sites.
+  across-profiles Spearman per CpG (which tissue is higher; the writer's addition), paired on common sites. After
+  Astra's review (649761323): a prediction must name the benchmark's profiles in order and its sites' digest, the
+  profile-mean floor and a centred across reading are reported, intervals are named by what is resampled.
 - **Design not yet built:** a dense 1-bp store of 296 channels is about 1.8 TB, so the store is sparse (sorted CpG
   positions + `[n, 296]` float16, about 17 GB) and the head gathers the per-base features at a window's CpGs before
   its output layer (a new store kind beside `fraction_binned`). Needs Astra's review and the trainer's word on the

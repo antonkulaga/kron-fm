@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1] / "scripts" / "kron_dna"
 
@@ -54,26 +58,85 @@ def test_across_profiles_needs_enough_profiles_and_ignores_the_site_mean():
     assert np.nanmean(CB.within_profile(mean_only, want)) > .8
 
 
-def test_report_ranks_the_tissue_aware_model_and_pairs_on_common_sites(tmp_path, capsys):
-    rng = np.random.default_rng(2)
-    n, t = 400, 30
-    site, tissue = rng.random((n, 1)), rng.normal(0, .15, (n, t))
-    want = np.clip(site + tissue, 0, 1).astype(np.float16)
+def bench_of(tmp_path, n=400, t=30, seed=2, train_mean=False):
+    """A toy benchmark: a site effect, a profile offset and a site-by-profile effect; returns the three and want."""
+    rng = np.random.default_rng(seed)
+    site, offset, tissue = rng.random((n, 1)) * .5, rng.random((1, t)) * .3, rng.normal(0, .08, (n, t))
+    want = np.clip(site + offset + tissue, 0, 1).astype(np.float16)
     want[rng.random(want.shape) < .1] = np.nan
-    (tmp_path / "sites.json").write_text(json.dumps(dict(ids=[f"p{k}" for k in range(t)], n=n, genome="toy", source="toy")))
+    meta = dict(ids=[f"p{k}" for k in range(t)], n=n, genome="toy", source="toy")
+    if train_mean:
+        meta["profile_train_mean"] = (offset[0] + .25).tolist()
+    (tmp_path / "sites.json").write_text(json.dumps(meta))
+    (tmp_path / "chrom.txt").write_text("chr8\n" * n)
+    np.arange(n, dtype=np.int64).tofile(tmp_path / "pos.i64")
     want.tofile(tmp_path / "values.f16")
     (tmp_path / "READY").write_text("")
-    good = (site + tissue + rng.normal(0, .02, (n, t))).astype(np.float16)
-    flat = (site + rng.normal(0, .02, (n, t))).astype(np.float16)
+    return site, offset, tissue, meta
+
+
+def put(tmp_path, label, pred, ids, digest=None):
+    d = tmp_path / "pred" / label
+    d.mkdir(parents=True)
+    pred.astype(np.float16).tofile(d / "values.f16")
+    (d / "index.json").write_text(json.dumps(dict(ids=ids, sites_sha256=digest or CB.sites_digest(tmp_path))))
+
+
+def test_report_ranks_the_tissue_aware_model_and_pairs_on_common_sites(tmp_path, capsys):
+    site, offset, tissue, meta = bench_of(tmp_path)
+    rng = np.random.default_rng(3)
+    good = site + offset + tissue + rng.normal(0, .01, tissue.shape)
+    flat = site + rng.normal(0, .01, tissue.shape)
     flat[:100] = np.nan                                   # the weaker model gives nothing on 100 sites
-    for label, p in (("good", good), ("flat", flat)):
-        d = tmp_path / "pred" / label
-        d.mkdir(parents=True)
-        p.tofile(d / "values.f16")
+    put(tmp_path, "good", good, meta["ids"])
+    put(tmp_path, "flat", flat, meta["ids"])
     CB.report(tmp_path, min_profiles=20, draws=200)
     r = json.loads((tmp_path / "report.json").read_text())
     assert r["models"]["good"]["across_profiles"] > .9 > .3 > abs(r["models"]["flat"]["across_profiles"])
-    assert r["models"]["flat"]["sites_scored"] <= 300 and r["models"]["good"]["sites_scored"] > 390
+    assert r["models"]["flat"]["across_profiles_sites_scored"] <= 300 < 390 < r["models"]["good"]["across_profiles_sites_scored"]
+    assert r["models"]["flat"]["values_paired"] < r["models"]["good"]["values_paired"]
     pair = r["pairs"][0]
-    assert (pair["a"], pair["b"]) == ("flat", "good") and pair["across"] < -.5 and pair["across_ci"][1] < 0
+    assert (pair["a"], pair["b"]) == ("flat", "good") and pair["across_profiles"] < -.5
+    assert pair["across_profiles_ci_over_sites"][1] < 0 and pair["across_profiles_sites_scored"] <= 300
     assert "flat minus good" in capsys.readouterr().out
+
+
+def test_a_prediction_with_reordered_profiles_or_other_sites_is_refused(tmp_path):
+    site, offset, tissue, meta = bench_of(tmp_path)
+    full = site + offset + tissue
+    put(tmp_path, "reversed", full[:, ::-1], meta["ids"][::-1])        # honest about its order: still not ours
+    with pytest.raises(ValueError, match="profiles"):
+        CB.report(tmp_path, draws=10)
+    shutil.rmtree(tmp_path / "pred")
+    put(tmp_path, "othersites", full, meta["ids"], digest="0" * 64)
+    with pytest.raises(ValueError, match="sites"):
+        CB.report(tmp_path, draws=10)
+    shutil.rmtree(tmp_path / "pred")
+    put(tmp_path, "short", full[:-1], meta["ids"])
+    with pytest.raises(ValueError, match="float16"):
+        CB.report(tmp_path, draws=10)
+
+
+def test_a_fixed_offset_per_profile_scores_on_across_but_not_centered_and_is_the_floor(tmp_path):
+    site, offset, tissue, meta = bench_of(tmp_path, train_mean=True)
+    put(tmp_path, "offset", np.repeat(offset, len(site), 0), meta["ids"])
+    put(tmp_path, "full", site + offset + tissue, meta["ids"])
+    CB.report(tmp_path, min_profiles=20, draws=50)
+    text = (tmp_path / "report.json").read_text()
+    assert "NaN" not in text                              # a strict reader takes it
+    r = json.loads(text)
+    off, full, floor = (r["models"][k] for k in ("offset", "full", "(profile mean)"))
+    assert off["across_profiles"] > .5 and off["across_centered"] is None and off["across_centered_sites_scored"] == 0
+    assert off["within_profile"] is None and off["within_profile_profiles_scored"] == 0
+    assert abs(floor["across_profiles"] - off["across_profiles"]) < 1e-9
+    assert full["across_centered"] > .8 and full["across_profiles"] > floor["across_profiles"]
+    assert all("(profile mean)" not in (p["a"], p["b"]) for p in r["pairs"])
+
+
+def test_the_documented_command_line_runs(tmp_path):
+    site, offset, tissue, meta = bench_of(tmp_path, n=120)
+    put(tmp_path, "full", site + offset + tissue, meta["ids"])
+    got = subprocess.run([sys.executable, str(ROOT / "cpg_bench.py"), "report", str(tmp_path), "--draws", "20"],
+                         capture_output=True, text=True)
+    assert got.returncode == 0, got.stderr
+    assert "full: within_profile" in got.stdout and (tmp_path / "report.json").exists()
