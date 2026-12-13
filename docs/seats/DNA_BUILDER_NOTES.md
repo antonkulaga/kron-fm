@@ -2286,3 +2286,21 @@ Built today on requests from Anton's threads (trainer runs them):
   single-base route for ChIP, next suspect the training signal.
 - Splice: trainer adds the 691 species at the 20k restarts; two-arm head-only test from 330k agreed (Astra: the
   10 Dec run started at 210k, not a control). Commands for the 12 Dec rows sent (649644459).
+
+## Single-CpG methylation head on Wreath (writer's request, 2026-12-13 20:00 CET)
+
+- Asked by the writer for Anton (Zulip 649756277): a head for the methylated fraction per CpG in Wreath's 296 WGBS
+  profiles, read against Wreath's own model (mean within-profile Spearman .64 on its 600,000 chr8/9 test CpGs).
+- **Blocked on access:** Wreath's data page refuses scripted requests (403) and the PMC copy returns a browser check.
+  I asked the writer for the licence text verbatim and for a mirror of data, code and weights (649760694). Without a
+  mirror a person fetches the files. The licence is said to be academic non-commercial: whether a head trained on it
+  may ship with our weights goes to Anton once I have the text. Wreath's code needs a row in docs/TRUST.md before a run.
+- **Built:** `scripts/kron_dna/cpg_bench.py report` with tests: within-profile Spearman (their metric) and
+  across-profiles Spearman per CpG (which tissue is higher; the writer's addition), paired on common sites.
+- **Design not yet built:** a dense 1-bp store of 296 channels is about 1.8 TB, so the store is sparse (sorted CpG
+  positions + `[n, 296]` float16, about 17 GB) and the head gathers the per-base features at a window's CpGs before
+  its output layer (a new store kind beside `fraction_binned`). Needs Astra's review and the trainer's word on the
+  batch format before I write it. Their validation chromosome chr10 is a training chromosome for us: say so beside
+  every comparison.
+- Cheaper first reading the writer proposed: GTEx methylation QTL direction with our pooled methylation output
+  against Wreath's weights, before any training.
