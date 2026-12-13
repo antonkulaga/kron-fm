@@ -55,6 +55,14 @@ The live state is the status file (`<status file>`, bottom entries) and the late
 fine-tune (1) closing (compares of rounds 2/3); fine-tune (2) smoke pending; a main merge (builder + decisions
 ledger) under test.
 
+13 Dec 01:20 CET: astra's two launcher fixes made in `chipread/mkargs4.py` (only ARM=P) and `cr4.sbatch` (stop on failed
+or empty arguments, refuse a used OUT without RESUME=1, kept checkpoint named by the step read from the file); `.bak-13dec`
+beside them. Fine-tune (2) arm P submitted, job 6841024 (GPUrequeue gpu3, OUT `chipread/run4-P`), ETA ~04:15 CET from
+round 3's 2:15. Its report gives both labelled ChIP update counts (P smoke 7 in 10; C 2362 in 2500) and says P has
+2.19M trainable parameters against C's 1.07M, so a gain is the whole replacement's, not pre-pooling's alone (astra).
+Owed next: queue the 20k benchmarks of 32bp full (~10:57) and 64bp full (~11:57); read scratch128-100k,
+scratch32h50-50k and framep14-340k eval results into state and milestones.
+
 ## To file
 
 - `unattended`, kit (report-to-kit): after a `/clear` 12 Dec ~10:40 CET, the re-seat `/seats:seat dna-trainer` ran with
