@@ -2273,3 +2273,16 @@ Built today on requests from Anton's threads (trainer runs them):
   330k against the 10 Dec human + mouse head fine-tune, read on nine species (site AP, `genes_eval.py sites`);
   3. single-base path after. Waiting on the trainer.
 - Fine-tune (2) arm P runs as job 6841024 (trainer; result ~04:15 CET 13 Dec); I score it when it ends.
+
+## State at 2026-12-13 12:12 CET: fine-tune (2) fails as run; one rerun proposed
+
+- Arm P (job 6841024, trainer; 2,500 updates from 310k) scored by me (job 6844321, labels `cr4P-u2500`, `cr4P-u1000`,
+  script build scratch `track-bench/score4.sh`; report before it kept as `report.931fadc-before-cr4.json`).
+- Arm minus control `cr3C-u2500`, 96 windows: channel-specific residual +.001 [+.001, +.002], shared +.002, all +.001.
+  AlphaGenome 1 gap unchanged (+.161 chr8, +.145 chr9). Bar was +.03: fails. Held-out-subset pair of arm and control
+  not computed (the report pairs our models on all 96).
+- **Caveat:** `xheads.chiptf.pre.out.weight` RMS .002 against `local` .025: the stage barely trained at the reader
+  round's rate (4e-5). Proposed (649707391): arm P2, same run with 4e-4 for the new stage; under +.01 closes the
+  single-base route for ChIP, next suspect the training signal.
+- Splice: trainer adds the 691 species at the 20k restarts; two-arm head-only test from 330k agreed (Astra: the
+  10 Dec run started at 210k, not a control). Commands for the 12 Dec rows sent (649644459).
