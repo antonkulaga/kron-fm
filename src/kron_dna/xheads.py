@@ -530,6 +530,60 @@ class ValueStore(MethylStore):
         raise ValueError("a value store has no read counts")
 
 
+@dataclass
+class CpGStore(MethylStore):
+    """A store ``scripts/kron_dna/prep_cpg_store.py`` wrote: the methylated fraction at single CpGs, nothing pooled
+    (``cpg.json``, ``pos.i64`` the cytosines' layout bases, increasing, ``values.f16`` ``[sites, profiles]``, NaN =
+    no value). It is a ``fraction_binned`` store with cells of one base: a per-base head predicts a logit per base
+    and profile, and the loss and the score count the bases that are a measured CpG's cytosine, where the profile
+    has a value. On the other strand the cytosine of the same CpG is the next base: a flipped window carries each
+    site there, so the head reads a C followed by G either way."""
+    pos: np.ndarray = None            # [sites] int64, increasing
+    record = "cpg.json"
+
+    @classmethod
+    def open(cls, path: str | Path) -> "CpGStore":
+        path = Path(path)
+        raw = (path / "cpg.json").read_bytes()
+        j = json.loads(raw)
+        ids, n = list(j["ids"]), int(j["sites"])
+        identity = dict(ids=ids, encoding=j["encoding"], bin=1, genome=j.get("genome"),
+                        total_bases=int(j["total_bases"]), sites=n, record_sha256=hashlib.sha256(raw).hexdigest())
+        return cls(path=path, ids=ids, bin=1, genome=str(j.get("genome")), identity=identity,
+                   pos=np.memmap(path / "pos.i64", dtype=np.int64, mode="r", shape=(n,)),
+                   fraction=np.memmap(path / "values.f16", dtype=np.float16, mode="r", shape=(n, len(ids))))
+
+    def sites(self, at: int, take: int, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """The store rows of the sites labelled in bases ``at:at + take`` and each one's place in the window (as
+        read: reversed when ``flip``, and then on the CpG's other cytosine)."""
+        shift = 1 if flip else 0
+        a, z = np.searchsorted(self.pos, [at - shift, at + take - shift])
+        at_base = np.asarray(self.pos[a:z]) + shift - at
+        return np.arange(a, z), (take - 1 - at_base if flip else at_base)
+
+    def window(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        """``[width, T, 2]`` float16 over bases ``at:at + take``: the fraction (0 where unknown) and 1 where it is
+        known, both 0 at every base that is not a measured CpG's cytosine."""
+        out = self.empty(width)
+        rows, where = self.sites(at, take, flip)
+        if len(rows):
+            f = read_rows(self.fraction, int(rows[0]), int(rows[-1]) + 1).astype(np.float32)
+            known = np.isfinite(f)
+            out[where, :, 0] = np.where(known, f, 0.0)
+            out[where, :, 1] = known
+        return out
+
+    def reads(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        """``[width, T]`` float32: 1 at each known value (the store keeps no read counts: every site weighs the
+        same)."""
+        return self.window(at, take, width, flip)[..., 1].astype(np.float32)
+
+    def differences(self, saved: dict) -> list[str]:
+        return [f"{k}: checkpoint {saved.get(k)!r}, now {self.identity.get(k)!r}"
+                for k in ("ids", "encoding", "bin", "genome", "total_bases", "sites")
+                if saved.get(k) != self.identity.get(k)]
+
+
 #: store kinds whose targets are per cell of the store's bin; and those of them that carry (value, known) per cell
 BINNED = ("tracks_binned", "fraction_binned", "value_binned")
 MASKED = ("fraction_binned", "value_binned")
@@ -554,7 +608,8 @@ def channel_keys(store) -> list:
         return list(store.ids)
     if store.kind == "value_binned":                  # an assay's cell lines: the channel id says it all
         return [("reporter", "", i, "") for i in store.ids]
-    record = {"tracks_binned": "binned.json", "fraction_binned": "methyl.json"}.get(store.kind, "dense.json")
+    record = getattr(store, "record", None) or {"tracks_binned": "binned.json",
+                                                "fraction_binned": "methyl.json"}.get(store.kind, "dense.json")
     rec = json.loads((Path(store.path) / record).read_text())
     keys, seen = [], {}
     for i, t in zip(store.ids, rec.get("tracks") or [{}] * len(store.ids)):
@@ -751,6 +806,8 @@ def open_store(path: str | Path):
         return BinnedTrackStore.open(path)
     if (path / "methyl.json").exists():
         return MethylStore.open(path)
+    if (path / "cpg.json").exists():
+        return CpGStore.open(path)
     if (path / "values.json").exists():
         return ValueStore.open(path)
     if (path / "dense.json").exists():
