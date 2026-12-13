@@ -60,6 +60,12 @@ or empty arguments, refuse a used OUT without RESUME=1, kept checkpoint named by
 beside them. Fine-tune (2) arm P submitted, job 6841024 (GPUrequeue gpu3, OUT `chipread/run4-P`), ETA ~04:15 CET from
 round 3's 2:15. Its report gives both labelled ChIP update counts (P smoke 7 in 10; C 2362 in 2500) and says P has
 2.19M trainable parameters against C's 1.07M, so a gain is the whole replacement's, not pre-pooling's alone (astra).
+13 Dec 01:40: board stalled since 12 Dec 12:52: gpu4 card 3 dead ("No CUDA GPUs are available"), one har/mfass shard lost
+per panel at scratch128-100k, scratch32h50-50k, framep14-340k. Reruns 6841025-30 (`panel/rerun_shard.sh` + `vb_one.sbatch`,
+gpu4 excluded); `submit_one.sh` now excludes gpu4; rigger told (#agent-chat>cluster). scratch32h50-30k also sits in
+`board/failed.txt` (all shards failed 11 Dec on gpu6): check whether it was rerun. Debt list posted to Anton in
+#kron-fm>daily 649635772: board ranking on shared rows + pair-trained apart + leave-one-test-out (astra 649440657) by
+07:00 CET, then HAR rank-ensemble (astra 649465519); wire-arch awaits builder; trainer-longrange to delete.
 Owed next: queue the 20k benchmarks of 32bp full (~10:57) and 64bp full (~11:57); read scratch128-100k,
 scratch32h50-50k and framep14-340k eval results into state and milestones.
 
