@@ -23,8 +23,10 @@ own base. A training store built from data under a non-commercial licence carrie
 
 ``bench``: the store's sites on ``--chroms`` (all of them, ``--n`` drawn without replacement with ``--seed``, or the
 (chromosome, position) lines of ``--sites``, ``--shift`` added, each of which must be in the store) written as ``cpg_bench.py`` reads
-them, with ``profile_train_mean``: each profile's mean fraction over the store's sites on no chromosome of
-``--train-without`` (default: the benchmark's own).
+them, in the store's order (chromosome, then position: a prediction made for a list in another order is put in
+this order before it is given the benchmark's digest), with ``profile_train_mean``: each profile's mean fraction
+over the store's sites on no chromosome of ``--train-without`` (default: the benchmark's own; a list must hold
+every one of them).
 """
 from __future__ import annotations
 
@@ -172,6 +174,13 @@ def cut(store: Path, out: Path, layout: dict, chroms: list[str], train_without: 
     """Write the benchmark of the store's sites on ``chroms`` (see the module's text)."""
     if (out / "READY").exists():
         raise ValueError(f"{out} is frozen")
+    chroms, train_without = [c.strip() for c in chroms], [c.strip() for c in train_without]
+    unknown = sorted(set(chroms + train_without) - set(layout))
+    if unknown or not chroms:
+        raise ValueError(f"chromosomes {unknown} are not in the genome's layout" if unknown else "no chromosome named")
+    if set(chroms) - set(train_without):
+        raise ValueError(f"the training mean must leave out every benchmark chromosome: "
+                         f"{sorted(set(chroms) - set(train_without))} are missing from {train_without}")
     meta, gpos, values = open_store(store)
     chrom, pos = named(layout, np.asarray(gpos))
     if sites is not None:
@@ -186,8 +195,10 @@ def cut(store: Path, out: Path, layout: dict, chroms: list[str], train_without: 
         rows = np.unique(k)
         if len(rows) != len(k):
             raise ValueError(f"{len(k) - len(rows)} listed sites are repeats")
+        drawn = "listed"
     else:
         rows = np.flatnonzero(np.isin(chrom, chroms))
+        drawn = f"{n} of {len(rows)}, seed {seed}" if n and n < len(rows) else "all"
         if n and n < len(rows):
             rows = np.sort(np.random.default_rng(seed).choice(rows, n, replace=False))
     train = column_means(values, ~np.isin(chrom, train_without))
@@ -205,7 +216,7 @@ def cut(store: Path, out: Path, layout: dict, chroms: list[str], train_without: 
     for name in ("chrom.txt", "pos.i64"):
         h.update((out / name).read_bytes())
     rec = dict(ids=meta["ids"], n=len(rows), genome=meta["genome"], source=meta["source"], chroms=chroms,
-               drawn=dict(sites="listed" if sites is not None else "all" if not n or n >= len(rows) else f"{n}, seed {seed}"),
+               drawn=dict(sites=drawn),
                profile_train_mean=train.tolist(), train_without=train_without, sites_sha256=h.hexdigest())
     (out / "sites.json").write_text(json.dumps(rec, indent=1))
     (out / "READY").write_text("")

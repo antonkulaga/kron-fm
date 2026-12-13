@@ -119,7 +119,22 @@ def test_a_listed_or_drawn_cut_takes_those_sites_and_refuses_one_the_store_lacks
                sites=(np.array(["chrB"], dtype=object), np.array([3])))
     a = PC.cut(tmp_path / "s", tmp_path / "d1", LAYOUT, ["chrB"], ["chrB"], n=5, seed=7)
     b = PC.cut(tmp_path / "s", tmp_path / "d2", LAYOUT, ["chrB"], ["chrB"], n=5, seed=7)
-    assert a["n"] == 5 and a["sites_sha256"] == b["sites_sha256"]
+    assert a["n"] == 5 and a["sites_sha256"] == b["sites_sha256"] and a["drawn"]["sites"] == "5 of 19, seed 7"
+    assert PC.cut(tmp_path / "s", tmp_path / "d3", LAYOUT, ["chrB"], ["chrB"], n=99)["drawn"]["sites"] == "all"
+    assert rec["drawn"]["sites"] == "listed"
+
+
+def test_the_training_mean_cannot_take_in_a_benchmark_chromosome(tmp_path):
+    bases, chrom, pos, values, g, order = toy()
+    PC.build(chrom, pos, values, list("abcde"), tmp_path / "s", LAYOUT, TOTAL, bases, "toy", "toy")
+    with pytest.raises(ValueError, match="leave out every benchmark chromosome"):
+        PC.cut(tmp_path / "s", tmp_path / "a", LAYOUT, ["chrA", "chrB"], ["chrA"])
+    with pytest.raises(ValueError, match="not in the genome's layout"):
+        PC.cut(tmp_path / "s", tmp_path / "b", LAYOUT, ["chrB"], ["chrB", "chr99"])
+    assert not (tmp_path / "a").exists() and not (tmp_path / "b").exists()
+    rec = PC.cut(tmp_path / "s", tmp_path / "c", LAYOUT, [" chrB"], ["chrB ", "chrB"])     # stray blanks are not names
+    kept = values[:len(g)][np.argsort(order)].astype(np.float16)
+    assert rec["chroms"] == ["chrB"] and np.allclose(rec["profile_train_mean"], np.nanmean(kept[g < 100].astype(np.float64), 0))
 
 
 def test_the_store_command_reads_a_bed_and_an_hdf5_dataset(tmp_path, monkeypatch):
