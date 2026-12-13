@@ -2320,3 +2320,5 @@ Built today on requests from Anton's threads (trainer runs them):
   about 20.
 - Next: `prep_cpg_store.py` (compendium to the sparse store, and their test CpGs to a `cpg_bench` benchmark) once
   the compendium's bed columns can be seen; then the store kind and head in `xheads`.
+- 2026-12-13 20:13 CET: Anton in human decisions (649762376): "It may", read as: a head trained on Wreath's data may
+  ship in published weights (my reading confirmed back to him, 649762465). Closed there as kept message `wreath-head`.
