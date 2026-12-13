@@ -2262,3 +2262,14 @@ Built today on requests from Anton's threads (trainer runs them):
   4a9a4a2; find why (paired_ci or the AP loop over all channels).**
 - 2026-12-12 14:42 CET: the slow report was the node, not the code: a profile of two labels and their pair
   took 72 s (moments 22 s, AP sorts 18 s). Nothing to fix; the to-do above is closed.
+
+## State at 2026-12-13 02:04 CET: splice head trains on two species only
+
+- Anton (649641252): AlphaGenome 1's splice sites through our decoder beat ours on vertebrates; "We must be better".
+- **Found:** `xheads.splice` has human + mouse labels only in frame + protein and both full runs; the frame head has
+  691 species. `splice-sites-refseq` (858 species, 5 Dec) was never attached. All 691 have a store; no test species
+  (nor its prefix) is in the 691. Flag lines for the trainer: build scratch `splice-species/splice-flags.txt`.
+- **Proposed (649641658):** 1. add the 691 to the splice head at the 20k restarts; 2. a 3k-step head-only test from
+  330k against the 10 Dec human + mouse head fine-tune, read on nine species (site AP, `genes_eval.py sites`);
+  3. single-base path after. Waiting on the trainer.
+- Fine-tune (2) arm P runs as job 6841024 (trainer; result ~04:15 CET 13 Dec); I score it when it ends.
