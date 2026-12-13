@@ -2302,11 +2302,22 @@ Built today on requests from Anton's threads (trainer runs them):
   across-profiles Spearman per CpG (which tissue is higher; the writer's addition), paired on common sites. After
   Astra's review (649761323): a prediction must name the benchmark's profiles in order and its sites' digest, the
   profile-mean floor and a centred across reading are reported, intervals are named by what is resampled.
-- **Design not yet built:** a dense 1-bp store of 296 channels is about 1.8 TB, so the store is sparse (sorted CpG
-  positions + `[n, 296]` float16, about 17 GB) and the head gathers the per-base features at a window's CpGs before
-  its output layer (a new store kind beside `fraction_binned`). Needs Astra's review and the trainer's word on the
-  batch format before I write it. Their validation chromosome chr10 is a training chromosome for us: say so beside
-  every comparison.
+- **Built 2026-12-14 00:16 CET** (commits fe2b8b6, f04dd72, 3658227; Astra reviewed, two fixes taken):
+  `scripts/kron_dna/prep_cpg_store.py store|bench`, `xheads.CpGStore`, `cpg_bench.py score`. The store is sparse on
+  disk (`pos.i64` + `values.f16`) but read as a `fraction_binned` store with cells of one base: a dense
+  `[L, 296, 2]` window, known only at measured cytosines, so loss, mask, split forward and scorer are the existing
+  ones and no gather path was added. The head is a per-base tower (`--xhead-tower NAME=short:W`), the control the
+  same head without the tower. Cost: about 155 MB of targets and of logits per 131 kb window; a gather is the
+  optimisation if that hurts. A flipped window labels the base after the forward cytosine (the C read on the other
+  strand).
+- **The compendium's table is 1-based** (its start is the guanine in 0-based terms): built with `--shift -1`, CG at
+  1.0 of 28,554,670 kept sites (9,749 of 28,564,419 off our layout). Wreath's separate test coordinates must be
+  checked on their own before the same shift is assumed (Astra).
+- **On disk** (build scratch): `cpg-wreath-hg38/` (17 GB), `cpg-bench/wreath-chr8-9-all/` (all 2,543,035 chr8 + chr9
+  sites, training means without chr8, chr9, chr10), `wreath/profile-ids.txt` (the labels table's `name` column, 296),
+  the unpacked compendium in `wreath/compendium/`. Our split has chr8 and chr9 wholly held out (code 4); chr10, their
+  validation chromosome, is a training chromosome for us: say so beside every comparison.
+- Profiles by source: BLUEPRINT 85 + 22 HSC, GSE186458 82, ENCODE 61, GTEx 20, GSE46644 11, TCGA 9, CREST 6.
 - Cheaper first reading the writer proposed: GTEx methylation QTL direction with our pooled methylation output
   against Wreath's weights, before any training.
 - 2026-12-13 20:08 CET: Anton in Zulip 649761825: "You can run wreath code". The row in docs/TRUST.md must be his
@@ -2318,7 +2329,9 @@ Built today on requests from Anton's threads (trainer runs them):
   `test.coords.seed=121.N=600000.tsv.npy` (chrom, pos) in the h5 archive, which downloads last. Their input is 4,096
   bases with the CpG at 2047:2049, not 2 kb. The download runs at about 1.2 MB/s: compendium in about 6 hours, all in
   about 20.
-- Next: `prep_cpg_store.py` (compendium to the sparse store, and their test CpGs to a `cpg_bench` benchmark) once
-  the compendium's bed columns can be seen; then the store kind and head in `xheads`.
+- Next: the trainer's head-only run on frozen frame + protein (recipe sent 14 Dec 00:16 CET), then
+  `cpg_bench.py score` + `report` on `wreath-chr8-9-all`; when the third archive lands (about 13:00 CET 14 Dec),
+  cut `wreath-test-600k` from their test coordinates (`bench --sites`, the shift verified) for the like-for-like
+  number against their .64; Wreath's own code and weights only after Anton's TRUST row.
 - 2026-12-13 20:13 CET: Anton in human decisions (649762376): "It may", read as: a head trained on Wreath's data may
   ship in published weights (my reading confirmed back to him, 649762465). Closed there as kept message `wreath-head`.
