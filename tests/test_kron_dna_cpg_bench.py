@@ -161,3 +161,19 @@ def test_a_logit_prediction_scores_as_its_fraction_on_every_reading_and_the_scal
     put(tmp_path, "unsaid", x64, meta["ids"], scale=None)
     with pytest.raises(ValueError, match="scale"):
         CB.report(tmp_path, min_profiles=3, draws=10)
+
+
+def test_windows_tile_the_sites_and_a_site_is_read_on_both_strands_at_its_own_cpg():
+    chrom = np.array(["chr8"] * 4 + ["chr9"] * 2, dtype=object)
+    pos = np.array([3, 15, 16, 40, 0, 31])
+    plan = CB.window_plan(chrom, pos, win=16)
+    assert [(c, a, r.tolist()) for c, a, r in plan] == [("chr8", 0, [0, 1]), ("chr8", 16, [2]), ("chr8", 32, [3]),
+                                                        ("chr9", 0, [4]), ("chr9", 16, [5])]
+    win, rel = 16, np.array([3, 15])                      # the second site's guanine is the next window's first base
+    fwd = np.arange(win * 2, dtype=np.float64).reshape(win, 2)         # the head's value at forward base i: [2i, 2i + 1]
+    on_other = 100 + fwd                                  # what it says at base i read on the other strand
+    rev = on_other[::-1]                                  # in the order the reversed window is read
+    got = CB.read_sites(fwd, rev, rel)
+    assert np.allclose(got[0], (fwd[3] + on_other[4]) / 2)             # the cytosine there is forward base 4
+    assert np.allclose(got[1], fwd[15])                                # no base 16 in this window: forward only
+    assert np.allclose(CB.read_sites(fwd, None, rel), fwd[rel])

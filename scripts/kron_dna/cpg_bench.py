@@ -1,5 +1,6 @@
 """Methylation at single CpGs across many profiles: a frozen benchmark of sites and how predictions of it are read.
 
+    uv run python scripts/kron_dna/cpg_bench.py score BENCH LABEL=CHECKPOINT [...] --head NAME [--context 1048576]
     uv run python scripts/kron_dna/cpg_bench.py report BENCH [--min-profiles 20]
 
 ``BENCH`` holds the measured side, written once and never rewritten (``READY`` marks it frozen):
@@ -29,6 +30,12 @@ Numbers per model, all Spearman with tied ranks averaged, all higher is better:
                      without knowing anything of the site, and NaN here. With ``profile_train_mean`` the report
                      also scores that very predictor as the row ``(profile mean)``: the floor ``across_profiles``
                      has to clear.
+
+``score`` writes a KronGenome checkpoint's predictions: its per-base head ``NAME`` (trained on a single-CpG store
+of the benchmark's profiles, ``xheads.CpGStore``) is run on windows of 131,072 bases that tile the benchmark's
+sites, each in the middle of ``--context`` bases, and read at each site's cytosine; with ``--both-strands`` (the
+default) the reverse complement is run too and read at the same CpG's cytosine on that strand, and the two logits
+are averaged. The file holds logits.
 
 ``report`` writes ``BENCH/report.json`` and prints one line per model; a pair of models is compared on the sites
 both give a value for. Intervals are bootstraps and named by what is resampled: ``_ci_over_profiles`` for
@@ -181,6 +188,118 @@ def fmt(x, signed: bool = False) -> str:
 @app.callback()
 def _main() -> None:
     """Per-CpG methylation benchmark."""
+
+
+WIN = 131072
+
+
+def window_plan(chrom: np.ndarray, pos: np.ndarray, win: int = WIN) -> list[tuple[str, int, np.ndarray]]:
+    """The windows ``[k * win, (k + 1) * win)`` of each chromosome that hold a site: ``(chromosome, start, the rows
+    of its sites)``, every site in exactly one."""
+    plan = []
+    for name in dict.fromkeys(chrom.tolist()):
+        rows = np.flatnonzero(chrom == name)
+        k = pos[rows] // win
+        for w in np.unique(k):
+            plan.append((str(name), int(w) * win, rows[k == w]))
+    return plan
+
+
+def read_sites(fwd: np.ndarray, rev: np.ndarray | None, rel: np.ndarray) -> np.ndarray:
+    """A window's logits at its sites: ``fwd`` ``[win, T]`` read at each cytosine ``rel``; with ``rev`` (the head on
+    the window's reverse complement, in the order it was read) the mean of that and ``rev`` at the same CpG's
+    cytosine on the other strand, the base after ``rel``, where the window still holds it."""
+    out = fwd[rel].astype(np.float64)
+    if rev is not None:
+        other = len(rev) - 1 - (rel + 1)
+        has = other >= 0
+        out[has] = (out[has] + rev[other[has]]) / 2
+    return out
+
+
+@app.command()
+def score(bench: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT (a file or run dir)"),
+          head: str = typer.Option(..., help="the checkpoint's per-base head trained on the benchmark's profiles"),
+          context: int = typer.Option(1048576, help="bases given to the model, centred on each window"),
+          device: str = "cuda", dtype: str = typer.Option("bf16", help="bf16 | fp16 | fp32"),
+          chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap; 0: the whole context at once)"),
+          both_strands: bool = typer.Option(True, "--both-strands/--one-strand")) -> None:
+    """A KronGenome head's logit at every site of the benchmark, under pred/<label>/."""
+    import importlib.util
+    import time
+
+    import polars as pl
+    import torch
+
+    from kron_core.paths import interim_dir
+    from kron_dna import evalkit as EK
+    from kron_dna import genome as G
+
+    spec = importlib.util.spec_from_file_location("track_bench", Path(__file__).with_name("track_bench.py"))
+    TB = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(TB)
+    assert (bench / "READY").exists(), "the benchmark's sites are not frozen"
+    if context < WIN or (context - WIN) % 256:
+        raise typer.BadParameter(f"--context must be {WIN} plus a multiple of 256")
+    meta, _ = open_bench(bench)
+    n, t, digest = int(meta["n"]), len(meta["ids"]), sites_digest(bench)
+    chrom = np.asarray((bench / "chrom.txt").read_text().split("\n")[:n], dtype=object)
+    pos = np.fromfile(bench / "pos.i64", dtype=np.int64)
+    plan = window_plan(chrom, pos)
+    src = interim_dir("genome", meta["genome"])
+    bases = np.memmap(src / "bases.u8", dtype=np.uint8, mode="r")
+    contigs = pl.read_parquet(src / "contigs.parquet")
+    dev, flank = torch.device(device), (context - WIN) // 2
+    for item in checkpoints:
+        label, where = item.split("=", 1)
+        out = bench / "pred" / label
+        if (out / "index.json").exists():
+            raise typer.BadParameter(f"{out} exists; choose another label")
+        model, state = G.load_checkpoint(where)
+        if head not in [h[0] for h in model.config.xheads] or model.xhead_bin[head] != 1:
+            raise typer.BadParameter(f"{label}: no per-base head {head} (heads {[h[0] for h in model.config.xheads]})")
+        got = (((state.get("run_record") or {}).get("xheads") or {}).get("stores") or {}).get(head, {})
+        if list(got.get("ids") or [])[:t] != list(meta["ids"]):
+            raise typer.BadParameter(f"{label}: head {head} was not trained on the benchmark's profiles, in its order")
+        if chunk and not EK.capped_ok(model):
+            raise typer.BadParameter(f"{label}: --chunk needs a v2/v2l core without learned chunking")
+        model = model.to(dev).eval()
+        model.x_active, model.x_span = {head}, (flank, flank + WIN)
+        unit = 2 ** model.config.n_down
+
+        def run(codes: np.ndarray) -> np.ndarray:                    # [WIN, t] logits over the window's bases
+            seq = torch.from_numpy(codes).to(dev)
+            seg = torch.zeros(1, context // unit, dtype=torch.long, device=dev)
+            ctx = torch.zeros(1, dtype=torch.long, device=dev) if model.config.n_contexts > 0 else None
+            with torch.no_grad(), EK.autocast(dev, dtype):
+                if chunk:
+                    EK.forward_capped(model, seq, ctx, (flank, flank + WIN), chunk)
+                else:
+                    model(seq[None], seg, ctx)
+            p = model.last_x[head][0].float()[:, :t]
+            if p.shape[0] != WIN:
+                raise typer.BadParameter(f"{label}: head {head} gives {p.shape[0]} values per window, not {WIN}")
+            return p.cpu().numpy()
+
+        pred = np.full((n, t), np.nan, dtype=np.float16)
+        t0 = time.time()
+        for k, (name, start, rows) in enumerate(plan):
+            codes = TB.X_codes(contigs, bases, name, start - flank, start + WIN + flank)
+            rev = run(G.reverse_complement(codes)) if both_strands else None
+            pred[rows] = read_sites(run(codes), rev, pos[rows] - start)
+            if k % 64 == 0:
+                typer.echo(f"{label}: window {k + 1}/{len(plan)}, {time.time() - t0:.0f} s")
+        out.mkdir(parents=True, exist_ok=True)
+        pred.tofile(out / "values.f16")
+        (out / "index.json").write_text(json.dumps(dict(
+            ids=meta["ids"], sites_sha256=digest, scale="logit", label=label, kind="KronGenome", source=str(where),
+            head=head, step=int(state.get("step", -1)), context=context, dtype=dtype, chunk=chunk,
+            both_strands=both_strands, windows=len(plan),
+            commit=((state.get("run_record") or {}).get("source") or {}).get("commit"),
+            seconds=round(time.time() - t0, 1)), indent=1))
+        typer.echo(f"{label}: {n} sites in {len(plan)} windows, {time.time() - t0:.0f} s -> {out}")
+        del model
+        torch.cuda.empty_cache() if dev.type == "cuda" else None
 
 
 @app.command()

@@ -2,16 +2,17 @@
 from it for ``cpg_bench.py``.
 
     uv run python scripts/kron_dna/prep_cpg_store.py store SITES.bed VALUES.h5 OUT --name hg38 --source TEXT
-        [--ids IDS.txt] [--dataset targets]
+        [--ids IDS.txt] [--dataset targets] [--shift 0]
     uv run python scripts/kron_dna/prep_cpg_store.py bench STORE OUT --chroms chr8,chr9
-        [--sites SITES.tsv | --n 600000 --seed 0] [--train-without chr8,chr9,chr10]
+        [--sites SITES.tsv [--shift 0] | --n 600000 --seed 0] [--train-without chr8,chr9,chr10]
 
 ``store``: line k of ``SITES.bed`` (chromosome, 0-based start of the CpG's cytosine on the forward strand; strands
 merged; further columns ignored) is row k of the HDF5 dataset ``[sites, profiles]``, the methylated fraction 0..1,
 NaN where the profile has no value. ``--ids``: one profile name per line, in the dataset's column order (default
 ``p0, p1, ...``). A site outside the genome's layout is dropped and counted. Before anything is written the
 reference is read at every kept site: unless 99% of them are C followed by G the positions are not what this
-script takes them for (another assembly, 1-based, the guanine) and it stops. ``OUT`` gets
+script takes them for (another assembly, 1-based, the guanine) and it stops. ``--shift`` is added to every listed
+position first: -1 for a table whose start is the cytosine's 1-based position. ``OUT`` gets
 
     cpg.json       ``ids``, ``sites``, ``genome``, ``total_bases``, ``source``, ``encoding``, the counts above
     pos.i64        ``[sites]`` int64, each cytosine's base in the genome's layout (``contigs.parquet``), increasing
@@ -21,7 +22,7 @@ Unlike a ``fraction_binned`` store (``prep_methyl.py``) nothing is pooled: a hea
 own base. A training store built from data under a non-commercial licence carries that in ``--source``.
 
 ``bench``: the store's sites on ``--chroms`` (all of them, ``--n`` drawn without replacement with ``--seed``, or the
-(chromosome, position) lines of ``--sites``, each of which must be in the store) written as ``cpg_bench.py`` reads
+(chromosome, position) lines of ``--sites``, ``--shift`` added, each of which must be in the store) written as ``cpg_bench.py`` reads
 them, with ``profile_train_mean``: each profile's mean fraction over the store's sites on no chromosome of
 ``--train-without`` (default: the benchmark's own).
 """
@@ -213,31 +214,37 @@ def cut(store: Path, out: Path, layout: dict, chroms: list[str], train_without: 
 
 @app.command()
 def store(sites: Path, values: Path, out: Path, name: str = "hg38", source: str = typer.Option(...),
-          ids: Path = typer.Option(None), dataset: str = "targets") -> None:
+          ids: Path = typer.Option(None), dataset: str = "targets", shift: int = 0) -> None:
     import h5py
 
     from kron_core.paths import interim_dir
 
     layout, total = layout_of(name)
     chrom, pos = read_sites(sites)
+    pos = pos + shift
     bases = np.memmap(interim_dir("genome", name) / "bases.u8", dtype=np.uint8, mode="r")
     with h5py.File(values, "r") as f:
         d = f[dataset]
         names = ids.read_text().split("\n") if ids else [f"p{k}" for k in range(d.shape[1])]
         names = [s.strip() for s in names if s.strip()]
         meta = build(chrom, pos, d, names, out, layout, total, bases, name, source)
+    if shift:
+        (out / "cpg.json").write_text(json.dumps(dict(meta, listed_positions_shifted_by=shift), indent=1))
     typer.echo(f"wrote {out}: {meta['sites']:,} sites of {meta['sites_listed']:,} listed "
                f"({meta['sites_off_layout']:,} off the layout), {len(names)} profiles, CG at {meta['cg_share']:.4f}")
 
 
 @app.command()
 def bench(store: Path, out: Path, chroms: str = typer.Option(...), sites: Path = typer.Option(None), n: int = 0,
-          seed: int = 0, train_without: str = "") -> None:
+          seed: int = 0, train_without: str = "", shift: int = 0) -> None:
     meta = json.loads((store / "cpg.json").read_text())
     layout, _ = layout_of(meta["genome"])
     on = chroms.split(",")
+    listed = read_sites(sites) if sites else None
+    if listed is not None:
+        listed = (listed[0], listed[1] + shift)
     rec = cut(store, out, layout, on, train_without.split(",") if train_without else on,
-              read_sites(sites) if sites else None, n, seed)
+              listed, n, seed)
     typer.echo(f"wrote {out}: {rec['n']:,} sites on {chroms}, {len(rec['ids'])} profiles")
 
 

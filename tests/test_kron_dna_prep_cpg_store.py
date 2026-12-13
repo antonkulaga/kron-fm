@@ -135,13 +135,18 @@ def test_the_store_command_reads_a_bed_and_an_hdf5_dataset(tmp_path, monkeypatch
     pl.DataFrame(dict(chrom=["chrA", "chrA", "chrB"], start=[0, 100, 0], end=[40, 160, 80],
                       offset=[0, 40, 100])).write_parquet(gdir / "contigs.parquet")
     monkeypatch.setattr(paths, "interim_dir", lambda *p: tmp_path.joinpath(*p))
-    (tmp_path / "s.bed").write_text("".join(f"{c}\t{p}\t{p + 2}\tx\n" for c, p in zip(chrom, pos)))
+    (tmp_path / "s.bed").write_text("".join(f"{c}\t{p + 1}\t{p + 3}\tx\n" for c, p in zip(chrom, pos)))   # 1-based
     with h5py.File(tmp_path / "v.h5", "w") as f:
         f.create_dataset("targets", data=values)
     (tmp_path / "ids.txt").write_text("a\nb\nc\nd\ne\n")
     PC.store(tmp_path / "s.bed", tmp_path / "v.h5", tmp_path / "out", name="toy", source="toy",
-             ids=tmp_path / "ids.txt", dataset="targets")
+             ids=tmp_path / "ids.txt", dataset="targets", shift=-1)
     meta, gpos, v = PC.open_store(tmp_path / "out")
-    assert meta["ids"] == list("abcde") and gpos.tolist() == g.tolist()
-    PC.bench(tmp_path / "out", tmp_path / "bench", chroms="chrB", sites=None, n=0, seed=0, train_without="")
-    assert (tmp_path / "bench" / "READY").exists()
+    assert meta["ids"] == list("abcde") and gpos.tolist() == g.tolist() and meta["listed_positions_shifted_by"] == -1
+    with pytest.raises(ValueError, match="C followed by G"):
+        PC.store(tmp_path / "s.bed", tmp_path / "v.h5", tmp_path / "out0", name="toy", source="toy",
+                 ids=tmp_path / "ids.txt", dataset="targets", shift=0)
+    (tmp_path / "t.tsv").write_text("chrB\t15\nchrB\t3\n")                       # 1-based cytosines
+    PC.bench(tmp_path / "out", tmp_path / "bench", chroms="chrB", sites=tmp_path / "t.tsv", n=0, seed=0,
+             train_without="", shift=-1)
+    assert np.fromfile(tmp_path / "bench" / "pos.i64", dtype=np.int64).tolist() == [2, 14]
