@@ -105,3 +105,14 @@ block took 6.0, 7.7, 7.0 and 6.6 s/step in both logs. The last three
 blocks before 31k were already falling in time. Shared storage load
 varies, so no attributable speedup yet. The gate review is in 649968733,
 the window correction in 649991682 and the pooled check in 650015213.
+
+At 17:26 CET, verified remote main 1a03fc5 matches the two decision
+entries sent in 650029661 byte for byte. It supersedes the pending
+ledger requests above. Anton's conditional follow-up is 650028854.
+After a successful result, the trainer owns future defaults and the
+writer receives the comparison for the paper. Distinguish testing a
+final refit stage from changing the weights at the start of training.
+The trainer's smoke record identifies job 6867187, revision 8700818
+and the same 380k path used by the frozen reports. The log shows no
+new, dropped or padded weights. Verify the separate full run when
+announced. The smoke check alone gives no score improvement.
