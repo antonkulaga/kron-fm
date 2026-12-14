@@ -87,6 +87,10 @@ on a shared card: st.sbatch/cr4.sbatch pick the freest card without a flock clai
 builder's in-peak bench decides). Splice arms F/F691 finishing (~02:50), builder scores. Sync to main done (649812403): wire-arch landed
 8dae415, 6 branches closed, 50 worktrees removed. Clone user.email = the repo's noreply address (no account@host in new commits;
 history question is Anton's, 649811177). 2080 launchers pick cards via `scratch/kron-dna/pickcard.sh` (flock + claim).
+04:30: fine-tune (2) closed (builder 649827580, agreed): P2 at 4e-4 in peaks +0.010 [+0.008,+0.011], specific +0.005 vs run3-C;
+bar +0.03; stopped. Writer's items 7-11 answered (649824692; item 9 649825373; checkpoint rule 649827003); C4 seeds 1-2 running
+(`c4seeds/`, 8 jobs, rows to ft_c4_seeds.jsonl). Anton chose A (history left; noreply email set). LR test from 25k (astra 649818983)
+waits for Anton's yes.
 
 ## To file
 
