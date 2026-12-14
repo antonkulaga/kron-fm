@@ -96,6 +96,14 @@ on BeeGFS reads; the other three A100 runs checkpoint on time, so it is specific
 suspect). Check at the 30k eval; if still slow, take it to dna-builder (store reads) before anything else. 7-day quota 95% (resets
 Fri 08:59): minimal turns. C4 seeds done (1% +0.383, 10% +0.320; posted 649866577). Research-format trial at 0.2 on branch
 `trial/research-format` (4327b59). CpG head first read: works, tower not clearly better (builder 649866877).
+16:15: loader fix f4a73d8 on main (astra-reviewed, parity test); full runs switch at 31k (`denovo/switch-full-code.sh`,
+code run-f8e601a-lf = f8e601a + the fix). Inspection (Anton 649944167; scripts diag/ablate.py classes/represet,
+diag/kron_inspect.py gates; outputs `scratch/kron-dna/inspect/`): repeats lower masked loss but it is local (represet:
+<= 0.001 bits beyond 8 kb); per-head median half-lives shorten with training in from-scratch runs, slow key dims stay
+(astra); DNase reset: full runs need >8 kb and >32 kb (-0.012/-0.007 r), frame+protein n.s. (650000102). Next: step 3
+(head mutes scored on DNase + genes) + astra's slow-dim selective test. AG2 chr8/9 on board with warning. /data slow from
+others' load (rigger 649987740); preload of species stores proposed after the 31k timings. Freed A100 gpu12 c0: used for
+inspection; LR test held (Anton: no controls); next-run choice open with Anton.
 
 ## To file
 
