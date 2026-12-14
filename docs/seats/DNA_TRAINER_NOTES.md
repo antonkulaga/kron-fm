@@ -104,6 +104,14 @@ diag/kron_inspect.py gates; outputs `scratch/kron-dna/inspect/`): repeats lower 
 (head mutes scored on DNase + genes) + astra's slow-dim selective test. AG2 chr8/9 on board with warning. /data slow from
 others' load (rigger 649987740); preload of species stores proposed after the 31k timings. Freed A100 gpu12 c0: used for
 inspection; LR test held (Anton: no controls); next-run choice open with Anton.
+21:00: frame + protein REFIT (Anton yes 650028017; D6): job 6867546, `refit/refit.sbatch` + `refit/mkargs.py` (the run's last
+args, --init 380k, new dir N-T64-FRAMEP-REFIT, xhead-weight 2.0, warmup 500, lr 1e-4, 10k), ~2.7 s/step. Paired check on
+quick2 (`refit/bench/`): at 2k DNase -0.015 [-0.019,-0.011], splice AP -0.031 vs 380k (650092671). `refit/bench/at5k.sh` runs the
+5k paired check automatically; stated rule: still below 380k at 5k -> stop, free gpu12 c0, report as negative. In-log head scores
+are unpaired (different windows each eval) and noisy: never compare them across steps (astra 650081569). Run ledger:
+`scratch/kron-dna/ledger.tsv`. Board: AG2 chr8/9 shown with a warning; refit + C16 dirs mapped. vb_node4.sbatch keeps a complete
+shard on requeue (har-scratch32full-30k was dropped by a refused requeue); vb_one.sbatch still picks cards without a claim.
+Loader fix gave no measurable speed change (650058980).
 
 ## To file
 
