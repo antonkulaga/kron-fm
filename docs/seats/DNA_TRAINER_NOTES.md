@@ -83,6 +83,10 @@ moved to NEW dirs `N-SCRATCH{32,64}FULL-C16`, --init their C15 checkpoint-step26
 32 = 6857123 (gpu13 c1, 26100 clean, 8.6 s/step), 64 = 6857263 (gpu13 c0). Launchers take INIT and START from env now.
 auto_panel8.sh restarted (pid 1133444) with the C16 dirs mapped to the same labels. P2 resubmitted 6857192 (gpu2; first try died
 on a shared card: st.sbatch/cr4.sbatch pick the freest card without a flock claim, fix before their next use). CpG smoke 6857124.
+02:50: CpG arms done (T 6857341 in-log .577, P 6857342 .572; builder scoring 6858019). P2 done (6857192, in-log .4847 vs P .4837;
+builder's in-peak bench decides). Splice arms F/F691 finishing (~02:50), builder scores. Sync to main done (649812403): wire-arch landed
+8dae415, 6 branches closed, 50 worktrees removed. Clone user.email = the repo's noreply address (no account@host in new commits;
+history question is Anton's, 649811177). 2080 launchers pick cards via `scratch/kron-dna/pickcard.sh` (flock + claim).
 
 ## To file
 
