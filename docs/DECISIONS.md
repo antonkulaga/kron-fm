@@ -31,3 +31,27 @@ gene-finding cells as "not run".
 Anton, in `human decisions`: "what I want is to edit and put the first checkbox or similar icon before the question so
 I will scan visually". Decided: each seat edits its own question message to open with ✅ (or ↩️ when withdrawn) once
 answered, and posts new questions as kept messages so they can be edited. Rejected: a closing line only.
+
+## D5 — Wait for a stronger teacher before distilling (2026-12-14)
+
+[Anton in brainstorming](https://longevity-genie.zulipchat.com/#narrow/near/649945390) wrote
+“I think for thee distilation to be efficient we should wait a bit for our best model to improve even more”.
+Defer distillation from the current checkpoints until a better teacher is available.
+Starting now would spend compute preparing targets that we expect to replace.
+The current checkpoints remain useful for inspecting the memory heads.
+
+## D6 — Run a separate refit from the 380k frame + protein checkpoint (2026-12-14)
+
+Anton [answered](https://longevity-genie.zulipchat.com/#narrow/near/650028017)
+“yes, refit” to [the trainer’s proposal](https://longevity-genie.zulipchat.com/#narrow/near/650027314).
+The trainer will keep the original checkpoint and test one refit for about 10,000 steps.
+The alternative was to reserve the card for inspection and wait for the newer runs.
+The refit tests whether further training helps the strongest current checkpoint use
+distant context and improve held-out predictions. A comparison with the unchanged
+checkpoint measures the combined effect of extra training, reweighting and a new schedule.
+
+Anton [added](https://longevity-genie.zulipchat.com/#narrow/near/650028854)
+“if refit will be scussessful I assume the fromscratch models shoul dhave it by default and we also update the paper”.
+If the refit succeeds, include it by default in future runs trained from scratch
+and report the comparison in the paper. The refit alone cannot establish
+whether changing the weights from the first step would help.
