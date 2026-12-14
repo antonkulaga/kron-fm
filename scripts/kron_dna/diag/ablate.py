@@ -327,6 +327,9 @@ def cmd_reset(a):
     win, gen, r = windows(a.bench, a.windows), Genome(), Runner(a.ckpt, heads=("dnase",))
     ds, consts = _dnase_setup(a, r)
     tgt = np.load(f"{a.bench}/target_dnase_128.npy")[:win.height]
+    if getattr(a, "chroms", None):                   # (14 Dec, astra 650000447) one chromosome's windows apart
+        keep_ = np.array([c in a.chroms for c in win["chrom"].to_list()])
+        win, tgt = win.filter(pl.Series(keep_)), tgt[keep_]
     rows = [gen.codes(row["chrom"], row["start"] - FL, row["end"] + FL) for row in win.iter_rows(named=True)]
     base = _condition(r, gen, rows, ds, consts)
     res = dict(ckpt=a.ckpt, windows=win.height, base_dnase_r=_pooled_r(tgt, base[0]), base_bits=float(base[1].mean()), reach={})
@@ -525,6 +528,7 @@ def main():
     p.add_argument("--sets", nargs="+", default=["1-5", "7-9", "0-9"]); p.add_argument("--windows", type=int, default=32)
     p = sub.add_parser("reset"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("out")
     p.add_argument("--reach", nargs="+", type=int, default=[8192, 32768, 131072]); p.add_argument("--windows", type=int, default=32)
+    p.add_argument("--chroms", nargs="+", default=None, help="only these chromosomes' windows (after --windows)")
     p = sub.add_parser("cpg"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("out")
     p.add_argument("--windows", type=int, default=32); p.add_argument("--passes", type=int, default=2)
     p = sub.add_parser("spans"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("out")
