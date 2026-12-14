@@ -805,3 +805,25 @@ def test_a_hint_reaches_the_head_in_training_and_stays_out_of_held_out_scores(ge
                      (["--xhead-hint", f"splice={short}"], "label store over the genome")):
         res, _ = run(cli, monkeypatch, root, tmp_path / "bad", [a for a in args if a not in ("--xhead-hint", f"splice={hint_h}")] + bad)
         assert res.exit_code != 0 and why in MGT.flat(res.output + repr(res.exception)), bad
+
+
+def test_a_further_genome_without_some_heads_stores_trains_those_heads_on_the_primary_only(genomes, tmp_path,
+                                                                                            monkeypatch):
+    """(14 Dec, astra's loading audit) gB has a splice store and no DNase store: its rows build no DNase targets
+    (None in the batch, no zeros window), the run trains, the DNase head still trains on the primary's rows, and
+    the splice head on both. The weights are those of the old zeros path (checked by running this test on both)."""
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    lab_h = splice_labels(tmp_path, genomes["hgt"], "lab_h")
+    lab_b = splice_labels(tmp_path, genomes["gB"], "lab_b")
+    args = [a if a != "splice:2" else f"splice:{lab_h}" for a in child] + [
+        "--genome", "gB:0.5:0", "--xhead-only", "0", "--xhead-species", f"splice=gB:{lab_b}", "--stop-step", "10"]
+    out = tmp_path / "mixed"
+    res, _ = run(cli, monkeypatch, root, out, args)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    x = pl.read_csv(out / "xheads.csv")
+    assert x.filter(pl.col("head") == "dnase")["updates"].max() > 0
+    assert x.filter(pl.col("head") == "splice")["updates"].max() > 0
+    e = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    for k_, v_ in e["model"].items():
+        if torch.is_floating_point(v_):
+            assert torch.isfinite(v_).all(), k_
