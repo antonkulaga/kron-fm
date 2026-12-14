@@ -107,7 +107,7 @@ inspection; LR test held (Anton: no controls); next-run choice open with Anton.
 21:00: frame + protein REFIT (Anton yes 650028017; D6): job 6867546, `refit/refit.sbatch` + `refit/mkargs.py` (the run's last
 args, --init 380k, new dir N-T64-FRAMEP-REFIT, xhead-weight 2.0, warmup 500, lr 1e-4, 10k), ~2.7 s/step. Paired check on
 quick2 (`refit/bench/`): at 2k DNase -0.015 [-0.019,-0.011], splice AP -0.031 vs 380k (650092671). `refit/bench/at5k.sh` runs the
-5k paired check automatically; stated rule: still below 380k at 5k -> stop, free gpu12 c0, report as negative. In-log head scores
+23:03: STOPPED at 5k by that rule: 5k still below 380k, DNase -0.012 [-0.016,-0.008], splice AP -0.023 [-0.029,-0.014] (650129815). Negative result for the paper; 380k stays the frame + protein checkpoint of record. checkpoint-step2000/5000.pt kept (checkpoint.pt resumes at 5k in place); gpu12 c0 free. In-log head scores
 are unpaired (different windows each eval) and noisy: never compare them across steps (astra 650081569). Run ledger:
 `scratch/kron-dna/ledger.tsv`. Board: AG2 chr8/9 shown with a warning; refit + C16 dirs mapped. vb_node4.sbatch keeps a complete
 shard on requeue (har-scratch32full-30k was dropped by a refused requeue); vb_one.sbatch still picks cards without a claim.
