@@ -78,6 +78,11 @@ from frame + protein 330k: F 6856848, F691 6856849 (`splicetower/run330-*`, mkar
 (`chipread/run4-P2`, XHEAD_LR=4e-4). CpG head (builder 649792242, code 8377989, `cpghead/`): smoke T 6856966; then arms T and
 P (XHID matches T's trainable count), 3k steps. Sync to main (649421472): notes pushed; 7 old branches + 143 worktrees to
 review/close by 12:00 CET (posted 649798578).
+01:40: resume in place refused (a head may not change store on resume, xheads.py StageState.activate), so 32full/64full
+moved to NEW dirs `N-SCRATCH{32,64}FULL-C16`, --init their C15 checkpoint-step26000.pt, --start-step 26000, cold optimizer:
+32 = 6857123 (gpu13 c1, 26100 clean, 8.6 s/step), 64 = 6857263 (gpu13 c0). Launchers take INIT and START from env now.
+auto_panel8.sh restarted (pid 1133444) with the C16 dirs mapped to the same labels. P2 resubmitted 6857192 (gpu2; first try died
+on a shared card: st.sbatch/cr4.sbatch pick the freest card without a flock claim, fix before their next use). CpG smoke 6857124.
 
 ## To file
 
