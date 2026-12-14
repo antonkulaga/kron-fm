@@ -491,8 +491,13 @@ def export(run_dir: Path, out: Path | None = None, chunk: int = 25, window_s: fl
     record["app"] = {
         # the order the head was fitted with: prepare_signal's 0.5-8 Hz band, scale and gate, then the head's own
         # band (lowpass) over each whole window last
-        "recipe": "negate the Samsung SDK's green PPG (its value falls as blood volume rises), then "
-                  f"band-pass 0.5-8 Hz, resample to {c.sample_rate:g} Hz, cut {window_s:g} s windows, robust-scale "
+        "recipe": "negate the Samsung SDK's green PPG (its value falls as blood volume rises); over the whole "
+                  "contiguous recording, before any windows are cut: interpolate gaps of up to 0.5 s linearly and "
+                  "mark longer gaps invalid (zero), subtract the median of the valid samples, band-pass 0.5-8 Hz "
+                  "with a zero-phase 2nd-order Butterworth (forward-backward second-order sections, 60 samples of "
+                  "odd padding at each end, as scipy's sosfiltfilt), resample to "
+                  f"{c.sample_rate:g} Hz (polyphase), then cut {window_s:g} s windows (dropping any that touch an "
+                  "invalid sample), robust-scale "
                   "each (median, IQR/1.349), drop windows the quality gate refuses (periodicity < 0.35 or any "
                   "|x| > 20)"
                   + (f", then remove every frequency above {cutoff:g} Hz from each kept window (FFT over the window)"

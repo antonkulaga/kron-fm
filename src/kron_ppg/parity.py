@@ -102,6 +102,14 @@ def run_graph(path: Path, meta: dict, windows: list[dict]) -> list[dict]:
     return after
 
 
+def _recipe(recipe: str, invert: bool) -> str:
+    if not invert:
+        return "raw as is; " + recipe
+    if recipe.lower().startswith("negate"):
+        return recipe
+    return "negate the SDK's green PPG (its value falls as blood volume rises); " + recipe
+
+
 def build(onnx_dir: Path, raw: np.ndarray, fs: float, out: Path, source: dict, revision: str | None = None,
           invert: bool = True) -> dict:
     """Write ``fixture.json`` and ``raw.csv`` for the accepted-refused-accepted stretch of ``raw``."""
@@ -129,8 +137,8 @@ def build(onnx_dir: Path, raw: np.ndarray, fs: float, out: Path, source: dict, r
         "raw_file": "raw.csv", "raw_sha256": hashlib.sha256((out / "raw.csv").read_bytes()).hexdigest(),
         "model_revision": revision,
         "graphs": {n: hashlib.sha256((onnx_dir / n).read_bytes()).hexdigest() for n in graphs},
-        "recipe": ("negate the SDK's green PPG (its value falls as blood volume rises)" if invert else "raw as is")
-                  + "; " + meta.get("app", {}).get("recipe", ""),
+        # the exported recipe already opens with the negation; add it only for a graph whose recipe does not
+        "recipe": _recipe(meta.get("app", {}).get("recipe", ""), invert),
         "gate": {"min_periodicity": GATE_MIN_PERIODICITY, "max_abs": GATE_MAX_ABS},
         "windows": [{k: w[k] for k in ("index", "start_s", "accepted", "reason", "periodicity")}
                     | {"scaled_first8": [round(float(v), 5) for v in w["samples"][:8]],

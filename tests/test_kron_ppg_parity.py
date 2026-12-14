@@ -16,3 +16,11 @@ def test_negating_the_raw_sign_is_part_of_the_recipe():
     raw = synthetic_raw(noisy=(0.0, 0.0))
     flipped = recipe_windows(-raw, 25.0, invert=False)
     assert all(np.array_equal(a["samples"], b["samples"]) for a, b in zip(recipe_windows(raw, 25.0), flipped))
+
+
+def test_the_recipe_says_negate_once():
+    from kron_ppg.parity import _recipe
+
+    exported = "negate the Samsung SDK's green PPG (its value falls as blood volume rises); band-pass ..."
+    assert _recipe(exported, True).lower().count("negate") == 1
+    assert _recipe("band-pass ...", True).lower().count("negate") == 1
