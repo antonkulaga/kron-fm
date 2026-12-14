@@ -1257,20 +1257,27 @@ class Stage:
             if unknown:
                 raise ValueError(f"the checkpoint's stage has other heads than this run: {sorted(unknown)}")
 
-    def activate(self, name: str, identity: dict, rebuilt: bool = False) -> None:
+    def activate(self, name: str, identity: dict, rebuilt: bool = False, species_added: bool = False) -> None:
         """Adopt head ``name``'s store at this step (a checkpoint boundary); a second call must give the same store.
         ``rebuilt``: the store was built again (another record) with every channel id and every constant the head
         decodes with unchanged, so the head goes on; the change is kept in the state's ``store_changes`` (head,
-        stage step, the record before and after). Anything else that differs is still refused."""
+        stage step, the record before and after). ``species_added``: the store has further genomes the head was
+        not trained on before (the head's outputs and every genome it had are unchanged), kept in ``store_changes``
+        the same way with ``was`` None. Anything else that differs is still refused."""
         if name not in self.state["updates"]:
             raise ValueError(f"head {name!r} is not registered: {self.plan.heads}")
         saved = self.state["stores"].get(name)
         if saved is not None and saved != identity:
             moved = store_differences(saved, identity)
-            if not rebuilt or any(not m.endswith(("record_sha256", ".path")) for m in moved):
-                raise ValueError(f"head {name!r} was activated on another store ({', '.join(moved)} differ)"
+            new = {f"species.{g}" for g in set(identity.get("species") or {}) - set(saved.get("species") or {})}
+            left = [m for m in moved if not (species_added and m in new)
+                    and not (rebuilt and m.endswith(("record_sha256", ".path")))]
+            if left:
+                raise ValueError(f"head {name!r} was activated on another store ({', '.join(left)} differ)"
                                  + ("" if rebuilt else "; a store rebuilt with the same channels and constants is "
-                                                       "taken with rebuilt=True"))
+                                                       "taken with rebuilt=True")
+                                 + ("" if species_added or not new else "; further genomes added to it with "
+                                                                         "species_added=True"))
             records = lambda i: {"": i.get("record_sha256"),
                                  **{g: e.get("record_sha256") for g, e in (i.get("species") or {}).items()}}
             was, now = records(saved), records(identity)

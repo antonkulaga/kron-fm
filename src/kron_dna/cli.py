@@ -1177,6 +1177,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  xhead_rebuilt: str = typer.Option("", help="on resume: heads (comma separated) whose store was rebuilt "
                                                 "with the same channel ids and constants (a v1 -> v2 store); the "
                                                 "stage accepts the new record and keeps the change in its state"),
+                 xhead_species_added: str = typer.Option("", help="on resume: heads (comma separated) whose store "
+                                                      "got further genomes since the checkpoint (--xhead-species), "
+                                                      "the head's outputs and the genomes it had unchanged; the stage "
+                                                      "goes on, optimizer and weight average kept, and records the "
+                                                      "genomes added in its state"),
                  contact_names_saved: Path | None = typer.Option(None, help="with --contact-stores, on resume: a file "
                                                               "naming the maps (one per line, in the order of the run's "
                                                               "'contacts:' line) the checkpoint's contact heads were "
@@ -3340,6 +3345,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         x_rebuilt = {h_.strip() for h_ in xhead_rebuilt.split(",") if h_.strip()}
         if x_rebuilt - set(xhead_sizes):
             raise typer.BadParameter(f"--xhead-rebuilt names heads this run does not have: {sorted(x_rebuilt - set(xhead_sizes))}")
+        x_added = {h_.strip() for h_ in xhead_species_added.split(",") if h_.strip()}
+        if x_added - set(xhead_sizes):
+            raise typer.BadParameter(f"--xhead-species-added names heads this run does not have: {sorted(x_added - set(xhead_sizes))}")
         plan_x = XH.StagePlan(heads=list(xhead_sizes), head_only=xhead_only, lr_inherited=inherit_lr, lr_head=xhead_lr,
                               warmup_inherited=inherit_warmup, warmup_head=xhead_warmup)
         if resumed and xstage_saved is None:
@@ -3351,7 +3359,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     xstage_saved["state"], XH.added_heads(xstage_saved["plan"], plan_x)))
             xstage = XH.Stage(plan_x, xstage_saved["state"] if xstage_saved is not None else None)
             for n_, st_ in xstores.items():           # adopted here: a start or a restart is a checkpoint boundary
-                xstage.activate(n_, st_.identity, rebuilt=n_ in x_rebuilt)
+                xstage.activate(n_, st_.identity, rebuilt=n_ in x_rebuilt, species_added=n_ in x_added)
         except ValueError as err:
             raise typer.BadParameter(f"--xhead: {err} (resuming {ckpt})" if resumed else f"--xhead: {err}") from None
         record["xheads"] = dict(plan=plan_x.to_dict(), weight=xhead_weight,
