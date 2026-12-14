@@ -129,3 +129,45 @@ def test_a_per_base_tower_head_trains_on_the_store_and_split_pieces_give_the_who
     pieces, _ = m.forward_split(seq, seg, ctx, extra, devices=[dev, dev], by="length")
     parts = X.split_head_loss(pieces, "cpg", want, ok, lambda d: (), dev, kind=st.kind, bin=1)
     assert torch.allclose(parts, whole, rtol=1e-4, atol=1e-6)
+
+
+def test_a_cpg_head_trains_alone_through_genome_train_and_writes_its_profiles_to_the_record(genomes, tmp_path, monkeypatch):
+    """A parent without the head, then --xhead cpg:STORE with a short tower, --init and --train-only xheads.cpg: the
+    run trains and evaluates, nothing of the parent moves, and the run record lists the store's profiles (what
+    ``cpg_bench.py score`` checks a head against)."""
+    from test_kron_dna_multigenome import run
+    from test_kron_dna_split import make_recipe_data, real_model_cpu, recipe
+    nd = make_recipe_data(genomes)
+    real_model_cpu(monkeypatch)
+    from kron_dna import cli
+    bases = np.fromfile(genomes["hgt"] / "bases.u8", dtype=np.uint8)
+    pos = np.flatnonzero((bases[:-1] == C) & (bases[1:] == G)).astype(np.int64)
+    assert len(pos) > 200
+    rng = np.random.default_rng(5)
+    val = rng.random((len(pos), 3)).astype(np.float16)
+    val[rng.random(val.shape) < .2] = np.nan
+    store = tmp_path / "cpg"
+    store.mkdir()
+    pos.tofile(store / "pos.i64")
+    val.tofile(store / "values.f16")
+    (store / "cpg.json").write_text(json.dumps(dict(ids=["a", "b", "c"], sites=len(pos), genome="hgt",
+                                                    total_bases=len(bases), source="toy", encoding="toy")))
+    base = recipe(nd, "v2") + ["--tokens-per-step", "4096", "--eval-every", "3"]
+    res, _ = run(cli, monkeypatch, genomes["root"], tmp_path / "parent", base + ["--curriculum", "2048:3"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    parent = torch.load(tmp_path / "parent" / "checkpoint.pt", map_location="cpu", weights_only=False)
+    child = base + ["--curriculum", "2048:6", "--init", str(tmp_path / "parent" / "checkpoint.pt"), "--start-step", "3",
+                    "--xhead", f"cpg:{store}", "--xhead-tower", "cpg=short:16", "--init-fresh", "xheads.cpg",
+                    "--train-only", "xheads.cpg"]
+    res, _ = run(cli, monkeypatch, genomes["root"], tmp_path / "cpg-run", child)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    ck = torch.load(tmp_path / "cpg-run" / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert ck["config"]["xheads"] == [["cpg", 3]] and ck["config"]["xhead_towers"] == [["cpg", "short", 16]]
+    new = {k for k in ck["model"] if k not in parent["model"]}
+    assert new and all(k.startswith("xheads.cpg.") for k in new)
+    assert all(torch.equal(v, ck["model"][k]) for k, v in parent["model"].items())
+    assert float(ck["model"]["xheads.cpg.out.weight"].abs().sum()) > 0                      # the tower learned
+    assert ck["run_record"]["xheads"]["stores"]["cpg"]["ids"] == ["a", "b", "c"]
+
+
+from test_kron_dna_multigenome import genomes  # noqa: E402,F401  (a fixture)
