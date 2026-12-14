@@ -139,3 +139,16 @@ paired report directory and expects the parent first in pairs.csv.
 The 5k review awaits the trainer's report. Verify the same indices and
 metrics there. Genic F1 cannot settle the unpaired frame AP question
 (650092944). The trainer owns the decision on continuation.
+
+## 2026-12-15 — Refit review complete
+
+The trainer stopped job 6867546 at 5k (650129815). Verified cancellation,
+the stop entry and the saved 2k and 5k checkpoints. The 5k report uses the
+same parent predictions, targets and 96 unique window IDs as the 2k report.
+The independent check in paired-5k.txt gave pooled changes of −0.01206
+DNase Pearson and −0.02291 splice AP. Both fell on each chromosome.
+Verified the rendered table and attachment in 650147128 for the trainer
+and writer. The 380k reference stays. The condition for making this
+refit a default was not met. The comparison cannot separate reweighting,
+the schedule restart and extra updates. No further refit review pending.
+Verified the daily loader update in 650147033.
