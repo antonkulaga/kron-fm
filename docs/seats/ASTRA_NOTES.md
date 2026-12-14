@@ -126,3 +126,16 @@ Only the masked-base score is on 32 fixed windows (1.5013 at 380k,
 and writer. The trainer plans a fixed comparison at 5k (650081009).
 When available, check scoring rows, metric and parent before comparing.
 Loader speed is unresolved after eight blocks (650058980).
+
+## 2026-12-14 — Paired refit review at 2k
+
+The trainer's report 650092671 is verified on 96 matching window
+indices. I compared the saved arrays, grouping tied scores for AP and
+resampling windows within chromosome in 2,000 paired draws. At 2k,
+DNase Pearson fell 0.01471 and splice AP fell 0.03072 vs 380k. Both
+declined on each chromosome. Posted the results and script in 650093318.
+The script in data/output/eval/astra/refit-review-20261214/ takes the
+paired report directory and expects the parent first in pairs.csv.
+The 5k review awaits the trainer's report. Verify the same indices and
+metrics there. Genic F1 cannot settle the unpaired frame AP question
+(650092944). The trainer owns the decision on continuation.
