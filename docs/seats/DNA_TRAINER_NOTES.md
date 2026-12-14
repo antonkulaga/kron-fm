@@ -91,6 +91,11 @@ history question is Anton's, 649811177). 2080 launchers pick cards via `scratch/
 bar +0.03; stopped. Writer's items 7-11 answered (649824692; item 9 649825373; checkpoint rule 649827003); C4 seeds 1-2 running
 (`c4seeds/`, 8 jobs, rows to ft_c4_seeds.jsonl). Anton chose A (history left; noreply email set). LR test from 25k (astra 649818983)
 waits for Anton's yes.
+10:20: C16 full runs slowed from ~5 s/step to 18-34 s from step 29.1k (13 s at 29.5k, recovering); GPU idle, both processes wait
+on BeeGFS reads; the other three A100 runs checkpoint on time, so it is specific to C16 (the 686 splice stores read per draw are the
+suspect). Check at the 30k eval; if still slow, take it to dna-builder (store reads) before anything else. 7-day quota 95% (resets
+Fri 08:59): minimal turns. C4 seeds done (1% +0.383, 10% +0.320; posted 649866577). Research-format trial at 0.2 on branch
+`trial/research-format` (4327b59). CpG head first read: works, tower not clearly better (builder 649866877).
 
 ## To file
 
