@@ -76,15 +76,40 @@ layer 4 head 1 and layer 5 head 0. The same heads dominate, and the same head is
 seed 0, which draws the same initial decay rates (`A_log`, `dt_bias`). The head roles therefore follow the
 initialisation more than the five extra sources. A second seed would tell.
 
+## 5. The slow heads carry little age either
+
+I muted heads in the encoder (zeroing their outputs), refitted the released wrist ridge head on the same 114
+people, and scored it on the two research-only test cohorts: Aurora, wide-age finger PPG, 1,220 people, and
+DREAMT, a wristband sleep study, 100 people. Only results leave the cluster. The control is the five fast heads
+whose muting costs about as little next-second loss as the slow five do (layer 1 heads 1 and 3, layer 2 heads 1
+and 2, layer 3 head 3). The run took 6 minutes and involved no training.
+
+| c1p encoder | Aurora r (↑ better) | Aurora MAE, offset removed (↓ better) | DREAMT r (↑) | DREAMT MAE, offset removed (↓) |
+|---|---|---|---|---|
+| as released | 0.66 | 7.17 | 0.55 | 10.91 |
+| five slow heads muted | 0.64 | 7.13 | 0.45 | 11.67 |
+| unused layer 5 head 0 muted | 0.66 | 7.04 | 0.49 | 11.25 |
+| five fast heads muted (control) | 0.62 | 7.58 | 0.50 | 11.59 |
+
+- On Aurora, where r has a standard error of about 0.016, the slow heads carry little age: r moves by 0.02.
+  The fast control costs twice that, and 0.4 years of offset-removed error.
+- DREAMT's 100 people give r a standard error of about 0.075, so none of its differences can be told apart.
+- Plain MAE moves mostly with the average offset, which calibration removes, so it is left out here (it is in
+  each run's record).
+
+The slow-memory heads are spare both for the pretraining loss and, on the large cohort, for age, as the app uses
+the model: 30 s windows with the memory reset at each window.
+
 ## What it suggests (not run)
 
-1. **Age-head ablation.** Mute each slow head and the unused layer 5 head 0, refit the wrist ridge head, and
-   read the Aurora and DREAMT MAE. This shows whether the slow heads carry age even though the loss ignores
-   them. It needs no training, about 30 minutes on one card.
+1. **Narrower or fewer slow heads.** Sections 1 and 5 together say a smaller model could keep the age signal.
+   Only training settles that, with the next two items.
 2. **Width 32.** With half of each head's output spare, a 32-wide head (about 4.6 M parameters instead of 5.8 M)
    might keep the loss at lower phone cost. Only a training run settles that: 17 h on a 2080 Ti.
 3. **Second seed.** One more pretraining with another seed would show whether the head roles come from the data
    or from the initialisation: 17 h.
+
+The muted-head age runs are owner-only on the cluster (`mute-*` runs, `heads_x-mute-*.json`).
 
 Files: `spectra.tsv` (per head: directions for 99 % of squared weight and effective rank, for query, key, value
 and output), `memory.tsv` (timescales, gate means, association left after 1, 6 and 24 s) and `ablation.tsv`
