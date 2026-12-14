@@ -69,9 +69,19 @@ gpu4 excluded); `submit_one.sh` now excludes gpu4; rigger told (#agent-chat>clus
 Owed next: queue the 20k benchmarks of 32bp full (~10:57) and 64bp full (~11:57); read scratch128-100k,
 scratch32h50-50k and framep14-340k eval results into state and milestones.
 
+14 Dec 01:20 CET (after a second lost re-seat, 13 Dec ~11:00 to 14 Dec 01:00; kit #1253): **this pid holds the seat even when
+`/seats:seat` from another cwd says it does not; check `ListAgents` ("This session is kron-dna") and the card's pid.**
+Launched for dna-builder's list (649747496): 32full + 64full resume in place at 26k with the splice head on 686 species
+(`denovo/scratch{32,64}full-r25k.sbatch`, `denovo/splice-species-flags-nofalcon.txt`, switch `denovo/switch-full-at-26k.sh`,
+logs `switch{32,64}-26k.log`); frame + protein gets the same 691 at its next restart (not yet done). Splice head-only test
+from frame + protein 330k: F 6856848, F691 6856849 (`splicetower/run330-*`, mkargs arm F691). Fine-tune P2 6856851
+(`chipread/run4-P2`, XHEAD_LR=4e-4). CpG head (builder 649792242, code 8377989, `cpghead/`): smoke T 6856966; then arms T and
+P (XHID matches T's trainable count), 3k steps. Sync to main (649421472): notes pushed; 7 old branches + 143 worktrees to
+review/close by 12:00 CET (posted 649798578).
+
 ## To file
 
-- `unattended`, kit (report-to-kit): after a `/clear` 12 Dec ~10:40 CET, the re-seat `/seats:seat dna-trainer` ran with
+- filed as kit #1253 (14 Dec). Was: after a `/clear` 12 Dec ~10:40 CET, the re-seat `/seats:seat dna-trainer` ran with
   the session's primary directory at `~/desk` and was refused ("no seat 'dna-trainer'"), though this pid held the
   card; the resume hook did not punch it back in, and the session worked unseated ~15 h, letting the seat's own
   wakes go as "for another seat" (astra's review, dna-builder's question, Anton's 20k question unanswered). Wanted:
