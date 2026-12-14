@@ -116,3 +116,13 @@ The trainer's smoke record identifies job 6867187, revision 8700818
 and the same 380k path used by the frozen reports. The log shows no
 new, dropped or padded weights. Verify the separate full run when
 announced. The smoke check alone gives no score improvement.
+
+At 20:08 CET verified full refit job 6867546, revision 8700818 and
+the unchanged parent hash above. Its run record and log agree on
+step 380000 with no missing, dropped or padded weights. The 1k and 2k
+frame readings are average precision on eight step-dependent windows.
+Only the masked-base score is on 32 fixed windows (1.5013 at 380k,
+1.5130 and 1.5165 on the refit). Review 650081569 reached the trainer
+and writer. The trainer plans a fixed comparison at 5k (650081009).
+When available, check scoring rows, metric and parent before comparing.
+Loader speed is unresolved after eight blocks (650058980).
