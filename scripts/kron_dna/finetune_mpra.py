@@ -15,16 +15,17 @@ each element as an input form:
 The head reads the decoder's 1-bp features (what every track head reads) averaged over the element's bases:
 LayerNorm, Linear(C, 256), GELU, Linear(256, 1). ``--mode``: ``frozen`` (trunk fixed, head only), ``decoder`` (the
 decoder's up-sampling blocks and skips train, encoder and core fixed), ``full`` (everything). ``--random-init``: the same
-configuration from random weights, the control the claim needs. Model selection on the validation fold (best epoch);
-the test fold is read once, at the end. Each run appends one JSON row: Pearson and Spearman on test and validation,
-wall time, peak memory, card, batch, trainable parameters.
+configuration from random weights, the control the claim needs. Model selection on the validation fold (best epoch), so
+``val_pearson_selected`` is that fold's score at the chosen epoch, not a held-out one; the test fold is read once, at the
+end. Each run appends one JSON row: Pearson and Spearman on test, the test Pearson on the elements of chr8 and chr9 alone
+(held out in pretraining; in ``genomic`` form the other test elements' loci, K562 tracks included, were seen in
+pretraining, which the random-init control does not remove), wall time, peak memory, card, batch, trainable parameters.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import math
-import socket
 import time
 
 import numpy as np
@@ -73,6 +74,22 @@ def encode_elements(t: pl.DataFrame, form: str, window: int, unit: int, codes) -
     return x, span
 
 
+def revcomp(xb: torch.Tensor, sb: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """The reverse strand: complemented bases in reverse order (N and others kept), the span mirrored."""
+    xr = torch.where(xb < 4, 3 - xb, xb).flip(-1)
+    n = xb.shape[-1]
+    return xr, torch.stack([n - sb[:, 1], n - sb[:, 0]], 1)
+
+
+def decoder_params(model: torch.nn.Module) -> list[torch.nn.Parameter]:
+    """The parameters ``--mode decoder`` trains: the model's own decoder (:func:`kron_dna.genome.in_decoder`, which
+    knows the fused and U-Net decoders alike). Refused when it names none, so the arm never trains less than it says."""
+    ps = [p for n, p in model.named_parameters() if G.in_decoder(n)]
+    if not ps:
+        raise SystemExit("--mode decoder: this model has no decoder parameters (genome.in_decoder matches none)")
+    return ps
+
+
 class Head(torch.nn.Module):
     def __init__(self, c: int) -> None:
         super().__init__()
@@ -98,12 +115,16 @@ def main() -> None:
     a.add_argument("--mem-gib", type=float, default=0.0, help="cap this process's card memory (0: no cap)")
     a.add_argument("--max-rows", type=int, default=0, help="smoke runs: this many rows per split")
     a.add_argument("--rc", action="store_true", help="train on both strands (random per row) and average both at test")
+    a.add_argument("--device", default="cuda", help="the card (cuda, cuda:1); the KronLSTM kernels are Triton, so no cpu")
     a = a.parse_args()
     torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
-    dev = torch.device("cuda"); torch.cuda.init()
-    if a.mem_gib:
-        torch.cuda.set_per_process_memory_fraction(min(1.0, a.mem_gib * 2 ** 30 / torch.cuda.get_device_properties(dev).total_memory))
-    torch.cuda.reset_peak_memory_stats(dev)
+    dev = torch.device(a.device); cuda = dev.type == "cuda"
+    if cuda:
+        torch.cuda.init()
+        if a.mem_gib:
+            torch.cuda.set_per_process_memory_fraction(min(1.0, a.mem_gib * 2 ** 30 / torch.cuda.get_device_properties(dev).total_memory))
+        torch.cuda.reset_peak_memory_stats(dev)
+    amp = dict(device_type=dev.type, dtype=torch.bfloat16)
 
     model, state = G.load_checkpoint(a.ckpt)
     if a.random_init:
@@ -115,9 +136,9 @@ def main() -> None:
     feats = {}
     run_x = model.run_xheads
 
-    def keep(x):
+    def keep(x, *args, **kwargs):                                       # run_xheads(x, x_core=...) on today's model
         feats["x"] = x
-        return run_x(x)
+        return run_x(x, *args, **kwargs)
     model.run_xheads = keep
     model.x_active = set()                                                # no track head runs
 
@@ -140,7 +161,7 @@ def main() -> None:
 
     with torch.no_grad():                                                 # the decoder's width, read once
         x0 = torch.from_numpy(data["val"][0][:1]).to(dev)
-        with torch.autocast("cuda", dtype=torch.bfloat16):
+        with torch.autocast(**amp):
             model(x0, None, torch.zeros(1, dtype=torch.long, device=dev))
     head = Head(feats["x"].shape[1]).to(dev)
     for p in model.parameters():
@@ -148,7 +169,7 @@ def main() -> None:
     if a.mode == "full":
         trunk = [p for p in model.parameters()]
     elif a.mode == "decoder":
-        trunk = [p for n, p in model.named_parameters() if n.split(".")[0] in ("up", "up2", "skip_proj", "skip_scale", "local", "inter")]
+        trunk = decoder_params(model)
     else:
         trunk = []
     for p in trunk:
@@ -156,12 +177,6 @@ def main() -> None:
     groups = [{"params": head.parameters(), "lr": a.lr_head}] + ([{"params": trunk, "lr": a.lr_trunk}] if trunk else [])
     opt = torch.optim.AdamW(groups, weight_decay=0.01)
     n_train = sum(p.numel() for p in head.parameters()) + sum(p.numel() for p in trunk)
-
-    def revcomp(xb: torch.Tensor, sb: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """The reverse strand: complemented bases in reverse order (N and others kept), the span mirrored."""
-        xr = torch.where(xb < 4, 3 - xb, xb).flip(-1)
-        n = xb.shape[-1]
-        return xr, torch.stack([n - sb[:, 1], n - sb[:, 0]], 1)
 
     def forward_head(xb: torch.Tensor, sb: torch.Tensor) -> torch.Tensor:
         model(xb, None, torch.zeros(len(xb), dtype=torch.long, device=dev))
@@ -172,7 +187,7 @@ def main() -> None:
         with torch.no_grad():
             for i in range(0, len(x), a.batch):
                 xb = torch.from_numpy(x[i:i + a.batch]).to(dev); sb = torch.from_numpy(span[i:i + a.batch]).to(dev)
-                with torch.autocast("cuda", dtype=torch.bfloat16):
+                with torch.autocast(**amp):
                     p = forward_head(xb, sb).float()
                     if a.rc:                                              # average both strands (MPRALegNet's test rule)
                         p = 0.5 * (p + forward_head(*revcomp(xb, sb)).float())
@@ -183,7 +198,7 @@ def main() -> None:
     x, span, y = data["train"]; y_t = torch.from_numpy(y)
     steps_per_epoch = math.ceil(len(x) / a.batch)
     for ep in range(a.epochs):
-        model.train(a.mode != "frozen"); head.train(); order = rng.permutation(len(x))
+        model.train(a.mode != "frozen"); head.train(); order = rng.permutation(len(x)); ep_loss = []
         for i in range(steps_per_epoch):
             idx = order[i * a.batch:(i + 1) * a.batch]
             xb = torch.from_numpy(x[idx]).to(dev); sb = torch.from_numpy(span[idx]).to(dev)
@@ -191,7 +206,7 @@ def main() -> None:
                 flip = torch.from_numpy(rng.random(len(idx)) < 0.5).to(dev)
                 xr, sr = revcomp(xb, sb)
                 xb = torch.where(flip[:, None], xr, xb); sb = torch.where(flip[:, None], sr, sb)
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            with torch.autocast(**amp):
                 if a.mode == "frozen":
                     with torch.no_grad():
                         model(xb, None, torch.zeros(len(xb), dtype=torch.long, device=dev))
@@ -199,9 +214,9 @@ def main() -> None:
                     model(xb, None, torch.zeros(len(xb), dtype=torch.long, device=dev))
                 pred = head(feats["x"], sb)
             loss = torch.nn.functional.mse_loss(pred.float(), y_t[idx].to(dev))
-            opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
+            opt.zero_grad(set_to_none=True); loss.backward(); opt.step(); ep_loss.append(float(loss.detach()))
         pv = predict("val"); r = float(pearsonr(pv, data["val"][2])[0])
-        print(f"epoch {ep + 1}: train mse {loss.item():.4f}, val Pearson {r:.4f}, {time.time() - t0:.0f} s", flush=True)
+        print(f"epoch {ep + 1}: train mse {np.mean(ep_loss):.4f} (epoch mean), val Pearson {r:.4f}, {time.time() - t0:.0f} s", flush=True)
         if r > best[0]:
             best = (r, {k: v.detach().clone() for k, v in head.state_dict().items()},
                     ep + 1)
@@ -212,15 +227,18 @@ def main() -> None:
             if n in best_trunk:
                 p.copy_(best_trunk[n])
     pt, pv = predict("test"), predict("val")
+    held = parts["test"]["chrom"].is_in(["chr8", "chr9"]).to_numpy()   # held out in pretraining
+    r89 = float(pearsonr(pt[held], data["test"][2][held])[0]) if held.sum() > 2 else None
     row = dict(ckpt=str(a.ckpt), step=state.get("step"), random_init=a.random_init, cell=a.cell, test_fold=a.test_fold,
                mode=a.mode, rc=a.rc, form=a.form, window=a.window if a.form == "genomic" else None, share=a.share, seed=a.seed,
                n_train=len(data["train"][2]), n_val=len(data["val"][2]), n_test=len(data["test"][2]),
                best_epoch=best[2], epochs=a.epochs, batch=a.batch, lr_head=a.lr_head, lr_trunk=a.lr_trunk,
                trainable_params=n_train,
                test_pearson=float(pearsonr(pt, data["test"][2])[0]), test_spearman=float(spearmanr(pt, data["test"][2])[0]),
-               val_pearson=float(pearsonr(pv, data["val"][2])[0]),
-               wall_s=round(time.time() - t0, 1), peak_gib=round(torch.cuda.max_memory_allocated(dev) / 2 ** 30, 2),
-               mem_cap_gib=a.mem_gib or None, card=torch.cuda.get_device_name(dev), host=socket.gethostname())
+               test_pearson_chr8_9=r89, n_test_chr8_9=int(held.sum()),
+               val_pearson_selected=float(pearsonr(pv, data["val"][2])[0]),
+               wall_s=round(time.time() - t0, 1), peak_gib=round(torch.cuda.max_memory_allocated(dev) / 2 ** 30, 2) if cuda else None,
+               mem_cap_gib=a.mem_gib or None, card=torch.cuda.get_device_name(dev) if cuda else "cpu")
     print(json.dumps(row), flush=True)
     with open(a.out, "a") as f:
         f.write(json.dumps(row) + "\n")
