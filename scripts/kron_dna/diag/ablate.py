@@ -139,6 +139,9 @@ def cmd_classes(a):
     acc = {c: [0.0, 0, 0] for c in range(7)}
     rep_acc, cpg = {v: [0.0, 0] for v in (0, 1)}, {v: [0.0, 0] for v in (0, 1)}
     gc_acc, allbits, per_win, t0 = {q: [0.0, 0] for q in range(4)}, [], [], time.time()
+    # (14 Dec, KronLSTM paper's weak spot: recall falls when the same key recurs) loss by the repeat density of the
+    # 64 kb before each masked base (quartiles of the share of repeat bases there), repeats and the rest apart
+    dens_acc = {(q, v): [0.0, 0] for q in range(4) for v in (0, 1)}
     for w, row in enumerate(win.iter_rows(named=True)):
         off = int(row["bases_offset"])
         codes = gen.codes(row["chrom"], row["start"] - FL, row["end"] + FL)
@@ -149,6 +152,10 @@ def cmd_classes(a):
         cp[:-1] |= dinuc
         cp[1:] |= dinuc
         ws, wn = 0.0, 0
+        wr = {v: [0.0, 0] for v in (0, 1)}
+        rep_ctx = gen.repeat[off - 65536:off + WIN] > 0 if off >= 65536 else np.concatenate(
+            [np.zeros(65536 - off, bool), gen.repeat[0:off + WIN] > 0])
+        dens = (np.cumsum(rep_ctx)[65536:65536 + WIN] - np.cumsum(rep_ctx)[0:WIN]) / 65536.0
         for k in range(a.passes):
             pos, bits, hit = r.masked(codes, 1000 * w + k)
             for c in range(7):
@@ -156,12 +163,18 @@ def cmd_classes(a):
                 acc[c][0] += bits[m].sum(); acc[c][1] += m.sum(); acc[c][2] += hit[m].sum()
             for v in (0, 1):
                 m = rp[pos] == v; rep_acc[v][0] += bits[m].sum(); rep_acc[v][1] += m.sum()
+                wr[v][0] += bits[m].sum(); wr[v][1] += m.sum()
+                dq = np.clip((dens[pos] * 4).astype(int), 0, 3)
+                for qd in range(4):
+                    md = m & (dq == qd); dens_acc[(qd, v)][0] += bits[md].sum(); dens_acc[(qd, v)][1] += md.sum()
                 m = cp[pos] == v; cpg[v][0] += bits[m].sum(); cpg[v][1] += m.sum()
             q = np.clip((gc[pos] * 4).astype(int), 0, 3)
             for v in range(4):
                 m = q == v; gc_acc[v][0] += bits[m].sum(); gc_acc[v][1] += m.sum()
             ws += bits.sum(); wn += bits.size; allbits.append(bits.astype(np.float16))
-        per_win.append(dict(window=row["window_id"], chrom=row["chrom"], start=row["start"], bits=ws / wn))
+        per_win.append(dict(window=row["window_id"], chrom=row["chrom"], start=row["start"], bits=ws / wn,
+                            repeat_share=float(rp.mean()), bits_repeat=wr[1][0] / max(wr[1][1], 1),
+                            bits_other=wr[0][0] / max(wr[0][1], 1)))
         if w % 8 == 0:
             print(f"window {w + 1}/{win.height} {ws / wn:.3f} bits, {time.time() - t0:.0f} s", flush=True)
     ab = np.concatenate(allbits).astype(np.float32); tot = ab.sum(); srt = np.sort(ab)[::-1]
@@ -171,6 +184,8 @@ def cmd_classes(a):
                               share_of_loss=v[0] / tot) for c, v in acc.items()],
                by_repeat=[dict(repeat=bool(v), bits=x[0] / max(x[1], 1), n=int(x[1])) for v, x in rep_acc.items()],
                by_gc=[dict(gc=f"{25 * v}-{25 * v + 25}%", bits=x[0] / max(x[1], 1), n=int(x[1])) for v, x in gc_acc.items()],
+               by_context_repeat_density=[dict(density=f"{25 * q}-{25 * q + 25}% of the prior 64 kb", repeat=bool(v),
+                                               bits=x[0] / max(x[1], 1), n=int(x[1])) for (q, v), x in dens_acc.items()],
                by_cpg=[dict(cpg=bool(v), bits=x[0] / max(x[1], 1), n=int(x[1])) for v, x in cpg.items()],
                loss_concentration={f"top{p}%": float(srt[:int(len(srt) * p / 100)].sum() / tot) for p in (1, 5, 10, 25)},
                per_window=per_win)
