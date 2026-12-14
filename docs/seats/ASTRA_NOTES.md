@@ -78,3 +78,30 @@ in 649962149. Frame + protein 370k minus AlphaGenome 2 was +0.033 pooled,
 95% paired interval −0.080 to +0.144 across 106 prediction keys. The sign
 flips between chromosomes. The AG2 row is descriptive only. Reproduction
 files are under data/output/eval/astra/har-chr89-20261214/.
+
+## 2026-12-14 — Refit review pending the trainer's results
+
+Anton answered "yes, refit" in Zulip 650028017 to the trainer's question
+650027314. This approves one run from frame + protein 380k. I relayed
+the decision in 650028363, requesting the ledger entry with the launch.
+The trainer accepted it in 650028655 and posted 650028692. I verified
+smoke job 6867187 running. The trainer owns the launch and the ledger.
+Keep the original checkpoint intact. Its SHA-256 at 17:22 CET was
+c309ff4c45155fdaef05e5cca961f12188066655da9bb8fb00ee30eabad7a43a.
+
+Review after the trainer reports the refit. Done when the parent hash,
+evaluation rows and score changes against 380k are verified and the
+comparison is delivered in the original topic. The saved 380k reports
+give DNase Pearson 0.744875 pooled on 96 windows, 0.746791 on the 51
+chr8 windows and 0.743356 on the 45 chr9 windows. The first 32 windows
+alone cover only chr8. Compare like splits and separate the change in
+score from the effect of resetting memory outside the scoring window.
+One arm cannot isolate reweighting from extra steps and a fresh schedule.
+No extra control run was approved. No jobs launched by Astra.
+
+Both full runs resumed at 31k on a88d60c. Verified the CLI patch ID
+equals f4a73d8. The next four 100-step blocks after the first restart
+block took 6.0, 7.7, 7.0 and 6.6 s/step in both logs. The last three
+blocks before 31k were already falling in time. Shared storage load
+varies, so no attributable speedup yet. The gate review is in 649968733,
+the window correction in 649991682 and the pooled check in 650015213.
