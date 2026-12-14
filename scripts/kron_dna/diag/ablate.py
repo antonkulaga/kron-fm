@@ -339,6 +339,68 @@ def cmd_reset(a):
     json.dump(res, open(a.out, "w"), indent=1)
 
 
+def cmd_represet(a):
+    """(14 Dec, astra 649962347) does the core read earlier copies of a repeat, or are repeat positions just easier?
+    The same masked positions are scored with the whole 1 Mb history and with the core's recurrence restarted REACH
+    bases before and after the central window (``reset``'s segments; local context and the conv path unchanged).
+    The paired loss change is reported for repeat and other positions, by the repeat share of the cut history (the
+    64 kb beyond the reset on the left): if distant copies help, cutting them costs more where that history is
+    repeat-rich. Windows are resampled together for the intervals."""
+    win, gen, r = windows(a.bench, a.windows), Genome(), Runner(a.ckpt)
+    reach = a.reach
+    bins = CTX // r.unit
+    lo, hi = (FL - reach) // r.unit, (FL + WIN + reach) // r.unit
+    seg = torch.zeros(1, bins, dtype=torch.long, device=r.dev); seg[:, lo:hi] = 1; seg[:, hi:] = 2
+    per = []                                         # per window: {(group): [sum of delta bits, n]}
+    for w, row in enumerate(win.iter_rows(named=True)):
+        off = int(row["bases_offset"])
+        codes = gen.codes(row["chrom"], row["start"] - FL, row["end"] + FL)
+        rp = gen.repeat[off:off + WIN] > 0
+        c0 = max(off - reach - 65536, 0)
+        hist = float((gen.repeat[c0:off - reach] > 0).mean()) if off - reach > c0 else 0.0
+        acc = {}
+        for k in range(a.passes):
+            g = torch.Generator(device=r.dev).manual_seed(1000 * w + k)
+            seq = torch.from_numpy(codes).to(r.dev)
+            inp, lab = G.mask_bases(seq[FL:FL + WIN], 0.15, generator=g)
+            s2 = seq.clone(); s2[FL:FL + WIN] = inp
+            m = lab >= 0
+            bits = []
+            for sg in (None, seg):
+                lg = r.run(s2, sg)
+                bits.append(F.cross_entropy(lg[m], lab[m], reduction="none") / np.log(2))
+            d = (bits[1] - bits[0]).cpu().numpy()
+            pos = m.nonzero().squeeze(1).cpu().numpy()
+            for rv in (0, 1):
+                mm = rp[pos] == rv
+                x = acc.setdefault(rv, [0.0, 0, 0.0]); x[0] += float(d[mm].sum()); x[1] += int(mm.sum())
+                x[2] += float(bits[0].cpu().numpy()[mm].sum())
+        per.append(dict(window=row["window_id"], history_repeat_share=hist,
+                        **{f"{'repeat' if rv else 'other'}_{key}": v for rv, x in acc.items()
+                           for key, v in (("delta_bits", x[0] / max(x[1], 1)), ("n", x[1]), ("bits", x[2] / max(x[1], 1)))}))
+        if w % 8 == 0:
+            print(f"window {w + 1}/{win.height}", flush=True)
+    hs = np.array([p["history_repeat_share"] for p in per]); cut = np.median(hs)
+    rng = np.random.default_rng(0)
+    out = []
+    for grp, sel in (("repeat-rich history", hs > cut), ("repeat-poor history", hs <= cut)):
+        idx = np.flatnonzero(sel)
+        for kind in ("repeat", "other"):
+            dv = np.array([per[i][f"{kind}_delta_bits"] for i in idx]); nv = np.array([per[i][f"{kind}_n"] for i in idx])
+            mean = float((dv * nv).sum() / max(nv.sum(), 1))
+            boots = []
+            for _ in range(1000):
+                b = rng.integers(0, len(idx), len(idx))
+                boots.append((dv[b] * nv[b]).sum() / max(nv[b].sum(), 1))
+            out.append(dict(history=grp, positions=kind, windows=int(len(idx)), delta_bits=mean,
+                            ci95=[float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))]))
+    res = dict(ckpt=a.ckpt, step=int(r.state.get("step", -1)), reach=reach, windows=win.height, passes=a.passes,
+               median_history_repeat_share=float(cut), groups=out, per_window=per)
+    json.dump(res, open(a.out, "w"), indent=1)
+    for o in out:
+        print(json.dumps(o), flush=True)
+
+
 def cmd_cpg(a):
     win, gen, r = windows(a.bench, a.windows), Genome(), Runner(a.ckpt)
     edges = np.linspace(0, 1, 11)
@@ -452,6 +514,8 @@ def cmd_flanks(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("represet"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("out")
+    p.add_argument("--reach", type=int, default=8192); p.add_argument("--windows", type=int, default=0); p.add_argument("--passes", type=int, default=1)
     p = sub.add_parser("classes"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("genes")
     p.add_argument("out"); p.add_argument("--passes", type=int, default=4); p.add_argument("--limit", type=int, default=0)
     for name, n in (("core", 6), ("layers", 32), ("skips", 6)):
@@ -470,7 +534,7 @@ def main():
     p.add_argument("--keep", nargs="+", type=int, default=[0, 32768, 131072]); p.add_argument("--windows", type=int, default=32)
     a = ap.parse_args()
     dict(classes=cmd_classes, core=cmd_core, layers=cmd_layers, skips=cmd_skips, joint=cmd_joint, reset=cmd_reset,
-         cpg=cmd_cpg, spans=cmd_spans, flanks=cmd_flanks)[a.cmd](a)
+         cpg=cmd_cpg, spans=cmd_spans, flanks=cmd_flanks, represet=cmd_represet)[a.cmd](a)
 
 
 if __name__ == "__main__":
