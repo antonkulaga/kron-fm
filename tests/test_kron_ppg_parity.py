@@ -24,3 +24,8 @@ def test_the_recipe_says_negate_once():
     exported = "negate the Samsung SDK's green PPG (its value falls as blood volume rises); band-pass ..."
     assert _recipe(exported, True).lower().count("negate") == 1
     assert _recipe("band-pass ...", True).lower().count("negate") == 1
+
+
+def test_whole_count_input_still_gates_accepted_refused_accepted():
+    raw = np.rint(synthetic_raw())
+    assert np.array_equal(raw, np.round(raw)) and [w["accepted"] for w in recipe_windows(raw, 25.0)] == [True, False, True]

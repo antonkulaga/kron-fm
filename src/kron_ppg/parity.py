@@ -111,8 +111,10 @@ def _recipe(recipe: str, invert: bool) -> str:
 
 
 def build(onnx_dir: Path, raw: np.ndarray, fs: float, out: Path, source: dict, revision: str | None = None,
-          invert: bool = True) -> dict:
+          invert: bool = True, integer: bool = False) -> dict:
     """Write ``fixture.json`` and ``raw.csv`` for the accepted-refused-accepted stretch of ``raw``."""
+    if integer:  # the counts a watch store keeps: nearest whole number, ties to even
+        raw = np.rint(np.asarray(raw, dtype=np.float64))
     meta = json.loads((onnx_dir / "stream.json").read_text())
     windows = recipe_windows(raw, fs, float(meta["sample_rate"]), invert=invert)
     first = find_pattern(windows)
@@ -130,11 +132,15 @@ def build(onnx_dir: Path, raw: np.ndarray, fs: float, out: Path, source: dict, r
     for name in ("stream.onnx", "stream.int8.onnx"):
         graphs[name] = run_graph(onnx_dir / name, meta, span)
     out.mkdir(parents=True, exist_ok=True)
-    np.savetxt(out / "raw.csv", stretch, fmt="%.6f", header="raw", comments="")
+    if integer:
+        np.savetxt(out / "raw.csv", stretch.astype(np.int64), fmt="%d", header="raw", comments="")
+    else:
+        np.savetxt(out / "raw.csv", stretch, fmt="%.6f", header="raw", comments="")
     record = {
         "what": "parity fixture: raw watch PPG -> recipe -> stream graph; expected state after each 30 s window",
         "source": {**source, "offset_s_in_source": lo / fs, "samples": int(len(stretch)), "fs_hz": fs},
-        "raw_file": "raw.csv", "raw_sha256": hashlib.sha256((out / "raw.csv").read_bytes()).hexdigest(),
+        "raw_file": "raw.csv", "raw_kind": "whole counts (rounded, ties to even)" if integer else "floating point",
+        "raw_sha256": hashlib.sha256((out / "raw.csv").read_bytes()).hexdigest(),
         "model_revision": revision,
         "graphs": {n: hashlib.sha256((onnx_dir / n).read_bytes()).hexdigest() for n in graphs},
         # the exported recipe already opens with the negation; add it only for a graph whose recipe does not
