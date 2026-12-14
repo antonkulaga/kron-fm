@@ -177,3 +177,20 @@ def test_windows_tile_the_sites_and_a_site_is_read_on_both_strands_at_its_own_cp
     assert np.allclose(got[0], (fwd[3] + on_other[4]) / 2)             # the cytosine there is forward base 4
     assert np.allclose(got[1], fwd[15])                                # no base 16 in this window: forward only
     assert np.allclose(CB.read_sites(fwd, None, rel), fwd[rel])
+
+
+def test_ranks_average_ties_per_column_and_leave_gaps():
+    x = np.array([[3., np.nan, 1.], [1., 2., 1.], [3., 2., np.nan], [np.nan, 5., 1.], [0., 2., 7.]])
+    got = CB.ranks_cols(x)
+    want = np.array([[3.5, np.nan, 2.], [2., 2., 2.], [3.5, 2., np.nan], [np.nan, 4., 2.], [1., 2., 4.]])
+    assert np.array_equal(got, want, equal_nan=True)
+    assert CB.ranks_cols(np.zeros((0, 3))).shape == (0, 3) and np.isnan(CB.ranks_cols(np.full((4, 2), np.nan))).all()
+    rng = np.random.default_rng(5)
+    big = np.round(rng.random((40, 500)), 1)
+    big[rng.random(big.shape) < .2] = np.nan
+    r = CB.ranks_cols(big)
+    for c in range(0, 500, 37):                           # against a plain per-column count
+        v = big[:, c]
+        ok = np.isfinite(v)
+        ref = np.array([(v[ok] < a).sum() + ((v[ok] == a).sum() + 1) / 2 for a in v[ok]])
+        assert np.allclose(r[ok, c], ref) and np.isnan(r[~ok, c]).all()

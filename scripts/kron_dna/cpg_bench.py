@@ -55,23 +55,30 @@ import typer
 app = typer.Typer(add_completion=False)
 
 
+def ranks_rows(x: np.ndarray) -> np.ndarray:
+    """Ranks along each row of ``[rows, cols]`` (1..n over the row's finite entries, ties averaged); NaN where the
+    entry is NaN. All rows at once, along the contiguous axis: a benchmark has millions of sites."""
+    x = np.ascontiguousarray(x, dtype=np.float64)
+    n = x.shape[1]
+    if not x.size:
+        return np.full(x.shape, np.nan)
+    order = np.argsort(x, axis=1, kind="stable")          # NaN sorts last
+    s = np.take_along_axis(x, order, 1)
+    at = np.broadcast_to(np.arange(n, dtype=np.float64), x.shape)
+    new = np.ones(x.shape, dtype=bool)
+    new[:, 1:] = s[:, 1:] != s[:, :-1]                    # the first entry of each run of equal values
+    first = np.maximum.accumulate(np.where(new, at, 0.0), 1)
+    end = np.ones(x.shape, dtype=bool)
+    end[:, :-1] = new[:, 1:]                              # the last entry of each run
+    last = np.minimum.accumulate(np.where(end, at, n - 1.0)[:, ::-1], 1)[:, ::-1]
+    out = np.empty(x.shape, dtype=np.float64)
+    np.put_along_axis(out, order, (first + last) / 2 + 1, 1)
+    return np.where(np.isfinite(x), out, np.nan)
+
+
 def ranks_cols(x: np.ndarray) -> np.ndarray:
-    """Ranks down each column of ``[rows, cols]`` (1..n over the column's finite entries, ties averaged); NaN where
-    the entry is NaN."""
-    out = np.full(x.shape, np.nan, dtype=np.float64)
-    for c in range(x.shape[1]):
-        v = x[:, c]
-        ok = np.flatnonzero(np.isfinite(v))
-        if not len(ok):
-            continue
-        order = ok[np.argsort(v[ok], kind="stable")]
-        s = v[order]
-        edges = np.r_[0, np.flatnonzero(s[1:] != s[:-1]) + 1, len(s)]
-        r = np.empty(len(s))
-        for a, b in zip(edges[:-1], edges[1:]):
-            r[a:b] = (a + b + 1) / 2
-        out[order, c] = r
-    return out
+    """:func:`ranks_rows` down each column."""
+    return ranks_rows(np.asarray(x).T).T
 
 
 def spearman_cols(pred: np.ndarray, want: np.ndarray, min_rows: int = 3) -> np.ndarray:
@@ -330,16 +337,20 @@ def report(bench: Path, min_profiles: int = 20, draws: int = 1000) -> None:
                          f"{fmt(row[f'{name}_ci_over_{unit}'][1], signed)}] over {row[f'{name}_{unit}_scored']} {unit}"
                          for _, name, unit in KEYS)
 
+    kept = {}
     for k, v in preds.items():
-        s = scores(v, want, min_profiles)
+        s = kept[k] = scores(v, want, min_profiles)
         out["models"][k] = row_of(s) | dict(values_paired=s["pairs"])
         print(f"{k}: {line(out['models'][k], False)}; {s['pairs']} paired values")
     names = [k for k in preds if k != "(profile mean)"]
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             both = np.isfinite(np.asarray(preds[a], dtype=np.float32)) & np.isfinite(np.asarray(preds[b], dtype=np.float32))
-            w = np.where(both, np.asarray(want, dtype=np.float64), np.nan)   # the same sites and profiles for both
-            sa, sb = scores(preds[a], w, min_profiles), scores(preds[b], w, min_profiles)
+            if both.all():                               # both give every value: their own scores are the paired ones
+                sa, sb = kept[a], kept[b]
+            else:
+                w = np.where(both, np.asarray(want, dtype=np.float64), np.nan)   # the same sites and profiles for both
+                sa, sb = scores(preds[a], w, min_profiles), scores(preds[b], w, min_profiles)
             row = dict(a=a, b=b, values_paired=sa["pairs"]) | row_of(sa, sb)
             out["pairs"].append(row)
             print(f"{a} minus {b}: {line(row, True)}; {sa['pairs']} paired values")
