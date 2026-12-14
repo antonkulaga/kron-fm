@@ -73,7 +73,7 @@ scratch32h50-50k and framep14-340k eval results into state and milestones.
 `/seats:seat` from another cwd says it does not; check `ListAgents` ("This session is kron-dna") and the card's pid.**
 Launched for dna-builder's list (649747496): 32full + 64full resume in place at 26k with the splice head on 686 species
 (`denovo/scratch{32,64}full-r25k.sbatch`, `denovo/splice-species-flags-nofalcon.txt`, switch `denovo/switch-full-at-26k.sh`,
-logs `switch{32,64}-26k.log`); frame + protein gets the same 691 at its next restart (not yet done). Splice head-only test
+logs `switch{32,64}-26k.log`); frame + protein gets the same 691 at its next restart (not yet done; it can resume in place with builder e281886 `--xhead-species-added splice`). Splice head-only test
 from frame + protein 330k: F 6856848, F691 6856849 (`splicetower/run330-*`, mkargs arm F691). Fine-tune P2 6856851
 (`chipread/run4-P2`, XHEAD_LR=4e-4). CpG head (builder 649792242, code 8377989, `cpghead/`): smoke T 6856966; then arms T and
 P (XHID matches T's trainable count), 3k steps. Sync to main (649421472): notes pushed; 7 old branches + 143 worktrees to
