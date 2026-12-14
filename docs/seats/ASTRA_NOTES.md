@@ -59,3 +59,22 @@ Frozen projection measurements for 30k and 380k are in 649944989.
 The memory identity check is in 649944067 and shared with glucose
 forecasting in 649944938. The trainer took the activation and task tests
 in 649944531. Projection rank alone cannot determine head utility.
+
+## 2026-12-14 — Validation chromosomes and merged loader
+
+At 14:19 CET I verified the trainer's f4a73d8 is in remote main.
+The CLI, xheads CLI test and loader parity guard have the exact bytes
+tested above. Both active jobs still report 30k in metrics.csv. The trainer
+plans the switch at 31k (649957772). Actual post-switch speed is pending.
+The local Parquet timings used synthetic warm files (clarified in 649962296).
+The distillation decision has been sent to the trainer, absent from their
+main ledger as of 14:19 CET. No distillation work is scheduled by Astra.
+
+Anton wanted the chr8/9 scores visible with warnings. Verified the live
+Zulip board 649962011 now has the warning on both cells and above the table.
+I matched 108 HAR fragment IDs on seven saved outputs, reproduced all
+seven pooled AUROCs and posted by-chromosome results and paired intervals
+in 649962149. Frame + protein 370k minus AlphaGenome 2 was +0.033 pooled,
+95% paired interval −0.080 to +0.144 across 106 prediction keys. The sign
+flips between chromosomes. The AG2 row is descriptive only. Reproduction
+files are under data/output/eval/astra/har-chr89-20261214/.
