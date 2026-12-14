@@ -2712,12 +2712,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     read_ = (xs is None and not from_mito and (x_read["heads"] is None or n_ in x_read["heads"])
                              and (fg is None or n_ in x_species.get(g_row, ())))
                     xh_t[n_].append((st_.window(at, take, wrow, flip_row, genome=g_row) if fg is not None else
-                                     st_.window(at, take, wrow, flip_row)) if read_ else st_.empty(wrow))
+                                     st_.window(at, take, wrow, flip_row)) if read_ else None)   # None: no zeros
                     xh_m[n_].append(x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
                                     else np.zeros(len(st_.ids), dtype=bool))
                     if n_ in xh_k:                   # a row that reads no store (a mito slice row) has no 'at'
-                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row) if read_
-                                        else np.ones((wrow // st_.bin, len(st_.ids)), dtype=bool))
+                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row) if read_ else None)
                 nt_t.append(nt)
                 nt_s.append(sp_)
                 nt_c.append(cm_)
@@ -2741,12 +2740,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     read_ = ((primary_ or (fg is not None and n_ in x_species.get(g_row, ())))
                              and (x_read["heads"] is None or n_ in x_read["heads"]))
                     xh_t[n_].append((st_.window(at, take, wrow, flip_row, genome=g_row) if fg is not None else
-                                     st_.window(at, take, wrow, flip_row)) if read_ else st_.empty(wrow))
+                                     st_.window(at, take, wrow, flip_row)) if read_ else None)   # None: no zeros
                     xh_m[n_].append(x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
                                     else np.zeros(len(st_.ids), dtype=bool))
                     if n_ in xh_k:                   # a row that reads no store (a mito slice row) has no 'at'
-                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row) if read_
-                                        else np.ones((wrow // st_.bin, len(st_.ids)), dtype=bool))
+                        xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row) if read_ else None)
                 nt_t.append(np.zeros((wrow, 0), dtype=np.uint8))
                 nt_s.append(sp_)
                 nt_c.append(np.zeros(0, dtype=bool))
@@ -2780,13 +2778,24 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             """Rows ``ix`` as tensors, and the heads' targets for them (what epi_batch, ntv3_batch, rep_batch hold)."""
             def rows(xs_):
                 return np.stack([xs_[i] for i in ix])
+
+            def head_rows(xs_, fill):
+                # (14 Dec, astra's loading audit) a head no row of the part reads stays None: a full window of
+                # zero targets per unread head (about 1.1 GiB a step on a table species) was built, copied and sent
+                # for nothing, since training skips a head with no supervised channel. A part that mixes read and
+                # unread rows gets the zeros back for the unread ones, so its tensor is what it always was.
+                if all(xs_[i] is None for i in ix):
+                    return None
+                return torch.from_numpy(np.stack([xs_[i] if xs_[i] is not None else fill(i) for i in ix]))
             epi_ = [(torch.from_numpy(rows(epi_t)), torch.from_numpy(rows(epi_v)),
                      torch.from_numpy(rows(epi_e)))] if epi_t else []
             nt_ = [(torch.from_numpy(rows(nt_t)), torch.from_numpy(rows(nt_s)),
                     torch.from_numpy(rows(nt_c)), [nt_x[i] for i in ix],
-                    {n_: torch.from_numpy(rows(v_)) for n_, v_ in xh_t.items()},
+                    {n_: head_rows(v_, lambda i, n_=n_: xstores[n_].empty(row_len[i])) for n_, v_ in xh_t.items()},
                     {n_: torch.from_numpy(rows(v_)) for n_, v_ in xh_m.items()},
-                    {n_: torch.from_numpy(rows(v_)) for n_, v_ in xh_k.items()})] if nt_t else []
+                    {n_: head_rows(v_, lambda i, n_=n_: np.ones((row_len[i] // xstores[n_].bin,
+                                                                   len(xstores[n_].ids)), dtype=bool))
+                     for n_, v_ in xh_k.items()})] if nt_t else []
             rep_ = [torch.from_numpy(rows(rep_rows))] if rep_rows else []
             foc_ = [torch.from_numpy(rows(foc_rows))] if foc_rows else []
             cod_ = [[codon_rows[i] for i in ix]] if codon_rows else []
@@ -3864,7 +3873,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         st_[3] += (x_ * y_).sum(0).cpu()
                         st_[4] += (x_ * x_).sum(0).cpu(); st_[5] += (y_ * y_).sum(0).cpu()
         for n_ in x_now:                # --xhead: each active head on its own store
-            want_x = ntv3_batch[0][4][n_]
+            want_x = ntv3_batch[0][4][n_]   # None: no row of this part reads the head (astra's loading audit)
             cm_x = ntv3_batch[0][5][n_]     # [B, T] the channels each row supervises
             if model.training:
                 # no row with both supervised bases and a channel of this head (e.g. a mouse-only batch for a
@@ -3872,6 +3881,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 # moments and its labelled-update count alone (Astra track review, 28 Nov)
                 if not bool(((x_ok.sum(1) > 0).cpu() & cm_x.cpu().bool().any(-1)).any()):
                     continue
+                assert want_x is not None, f"--xhead {n_}: supervised channels but no targets read"
                 kind_x = xstores[n_].kind
                 lo_x, hi_x = (0, 0) if split_now else model.last_x_at
                 bin_x = x_bin.get(n_, 1)
@@ -3904,6 +3914,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 x_losses[n_].append(float(loss_x.detach()))
                 x_step.add(n_)
             else:                       # held-out rows whole: log1p signal at 128 bp, or logits against labels
+                if want_x is None:          # no row reads it: the zeros it always scored against (a no-op score)
+                    want_x = torch.from_numpy(np.stack([xstores[n_].empty(x_ok.shape[1])] * x_ok.shape[0]))
                 rows_x = (x_ok.sum(1) > 0).to(dev)
                 p_x, w_x = XH.eval_pair(xstores[n_], model.last_x[n_], want_x.to(dev), x_consts_on(n_)(dev),
                                         x_bin.get(n_, 1))
