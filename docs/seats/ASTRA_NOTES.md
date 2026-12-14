@@ -31,3 +31,31 @@ The raw scoring indexes identify training code. Record the evaluation
 revision separately and verify denominators against filtered reports.
 The desk lead owns the two-team board trial. The mobile example
 (649828947) is a preview only. No pending implementation handoff to Astra.
+
+## 2026-12-14 — Loading audit, inspection and review
+
+The audit is delivered in Zulip 649944580. Its local worktree is
+`.worktrees/astra-loading-audit`, branch `astra/loading-audit-20261214` based
+on c34f3e5. The report and probe are a1032ca, the distillation deferral
+is 667b1af and the cross-revision CPU tests are c4d4ee1. No push.
+The trainer owns the production CLI and merges. The draft decision was
+sent to the trainer for the main ledger in 649948142, with conflicts due
+by 14:00 CET. No distillation was launched.
+
+Anton's loader review request is 649944924. The trainer's draft CLI
+SHA-256 was 9559cccb20f58ef54749f51a3caf75772c837f293429a15bb95c3e92a7062a8c
+against c34f3e5. Review and test attachment delivered in 649947094 and
+649948684. All 576 sampler/consumer fixture cases agreed. The 66 existing
+tests, one new trainer test and two batch-size comparisons passed on CPU.
+The latter compared parameters, optimizer, update counts and score files.
+The attached guard adds a check on allocation counts. At 13:31 CET the
+patch was uncommitted. When the trainer sends its final revision, verify
+the final hashes and changes, retest any differences and check the landed
+version and trainer's timing through the normal entry point. End-to-end
+speed and 2× remain unverified. No job or data changes by Astra.
+Reproduction material is in `data/output/eval/astra/loading-audit-20261214/`.
+
+Frozen projection measurements for 30k and 380k are in 649944989.
+The memory identity check is in 649944067 and shared with glucose
+forecasting in 649944938. The trainer took the activation and task tests
+in 649944531. Projection rank alone cannot determine head utility.
