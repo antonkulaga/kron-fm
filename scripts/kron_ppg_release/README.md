@@ -15,3 +15,8 @@ How the published model was made, run from the repository root after `kron-ppg p
 
 `heads.json` holds the head comparison on two held-out cohorts (results only; their data are under research-only
 terms and never leave the cluster).
+
+`anymodel_draft.py STREAM_JSON GRAPH OUT [--int8 GRAPH]` writes `anymodel.draft.json`, a proposed GlucoWatch phone
+manifest (input kind `ppg`, stateful streaming, a values output) that the app cannot read yet. It is published next to
+both graphs. `GlucoseDao/kron-ppg-age` got its fixtures the same way (`fixtures.py` on its `onnx/stream.onnx`, with
+the int8 entries dropped since it has no int8 graph).
