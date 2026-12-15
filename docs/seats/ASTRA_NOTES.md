@@ -185,3 +185,20 @@ Verified the replies and audit in 650253234 and 650253652. Flagged
 the fixed GENCODE description to dna-builder. Reports are under
 data/output/eval/astra/{species-review,annotation-review}-20261215/.
 No change to the training set or policy was decided.
+
+## 2026-12-15 — Splicing evidence policy
+
+Done when the three owner messages have read receipts, the answer
+and patch render in general chat, and both decisions are on main.
+The owner chose distinct training and validation rules after the
+earlier annotation review (650292574, 650292849 and 650292927).
+Reviewed the options in 650290582. Keep counts based on curation
+separate from observations of individual junctions. The additional
+validation species are still open. No change to runs or datasets here.
+
+Verified the three eyes reactions and the rendered replies 650293011
+and 650293849. The latter replaces the first attachment. The combined
+ledger patch on astra/splice-evaluation-20261215 (base 9dad322, entries
+612d630 and 548959e) applies cleanly to the trainer checkout. Zulip shows
+the trainer read both requests. Check for acknowledgement and compare
+the remote ledger with the patch by 13:40 CET. The trainer owns merges.
