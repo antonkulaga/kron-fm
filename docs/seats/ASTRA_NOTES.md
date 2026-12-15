@@ -352,3 +352,30 @@ Done when the team can open a maintained table with a status and
 source for each distinct proposal, and the reply in general chat
 links to the rendered table. Group repeated ideas. Separate measured
 results from proposals and state the coverage and date.
+
+Delivered the [standing table](https://longevity-genie.zulipchat.com/#narrow/near/650364351)
+and the [sortable snapshot](https://longevity-genie.zulipchat.com/#narrow/near/650364490).
+Verified 64 rows in five rendered tables, all 52 distinct source IDs
+in kron-fm and the downloaded CSV byte for byte. The working files
+are in data/output/eval/astra/brainstorming/. Keep the same post
+current when reported results or decisions change. Edit status.txt
+and the review date in render.py, run python3 render.py there,
+then from the clone use sh "$KIT/bin/watchdog.sh" keep astra
+brainstorming-status '#kron-fm>brainstorming tracker'
+data/output/eval/astra/brainstorming/board.md as one command.
+The source is also recoverable from the posted CSV. Each cited
+message is a record of the finding or proposal, not a work order.
+
+Corrected the earlier reply 650361356. The 96-window DNase result
+650014779 supersedes the preliminary 32-window one. Separate the
+chromosome breakdown 650030126 and the different older F comparison
+650363355 from this test. Replies 650362866 and 650363386 cover both
+papers and the 24-track question. Verified that all five studied
+checkpoints trail AlphaGenome 1 on the same 18 tracks. The trainer
+removed the outdated API claim in 650362313. Checked the edit.
+
+Next update when the trainer reports the comparison described in
+650363453 (running at 17:00 CET, their estimate 18:10) or the builder
+reports the AlphaGenome 2 panel. Check which models, tracks, windows
+and folds are included. Keep two-orientation coverage separate. The
+trainer owns evaluations and jobs. Astra did not modify any.
