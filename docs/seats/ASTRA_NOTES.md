@@ -274,3 +274,12 @@ against AlphaGenome 1. Historical three-model job 6538022 took 6m48s.
 Budgeted 1–2 hours after start including checks, subject to compatibility.
 No full-suite ETA. The earlier pause was no longer visible at 15:57,
 but there was no confirmed start at 15:58. The 16:25 status check stands.
+
+## 2026-12-15 — Distinguish the two sets of three
+
+The builder’s intended group in 650344184 shares only frame + protein
+380k with the 15:44 board’s top three. The builder also named the
+two newer full runs. Both rankings in 650337380 instead include the
+8 Dec 32 bp at 70k and 64 bp all-normal at 320k. Verified the links
+and both mentions in 650344516. A stated plan gives no evidence that
+a run started. Keep the date, group and checkpoint in coverage reports.
