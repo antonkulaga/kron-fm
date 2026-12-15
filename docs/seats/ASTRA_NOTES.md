@@ -428,3 +428,21 @@ Verified the updated tracker (650364351, 77 rows, 29 yes for the
 narrow comparison) and downloaded the new CSV from 650431486 for
 a byte comparison. The table is at 9,934 characters. Keep the next
 edit concise. The trainer's long-context report is still pending.
+
+## 2026-12-15 — Context report reviewed and teacher question answered
+
+The trainer's 650438003 closes the context comparison. Both saved
+reports match the panel's 41 windows and full-context scores across
+the five groups. The combined row includes 10 other eCLIP tracks.
+Of the 20 reported group comparisons, three unadjusted intervals
+exclude zero. Rounding hid the small ATAC difference. These results
+do not establish the cause of the gap between models. The tracker
+now says Mixed, 77 rows total, 30 valid for the narrow comparison.
+Verified all rows and both CSV downloads in 650440687. The audit
+file is context-audit.csv next to the tracker. No job changes.
+
+Answered 650439795 in 650440271 with a counterexample from Table 2
+of Furlanello et al. (2018), Born Again Neural Networks. A teacher
+score is not a universal ceiling on test performance. The cited
+image classification result establishes no gain for this project.
+Anton acknowledged the explanation (650440659). No run requested.
