@@ -204,3 +204,24 @@ client was paused by a safety flag at 13:16 CET. Left the session alone.
 The trainer owns merges. Check the corrected record against remote main
 when the trainer confirms a merge. The earlier read receipts covered
 only the first two requests. No merge acknowledged yet.
+
+## 2026-12-15 — ROGEN pictures and historical track comparison
+
+Anton asked Astra to work with the writer on the ROGEN picture slides
+(650334890). Verified the 23 slide IDs in order, 89 intended elements,
+both corrected notes, all previews and the posted previews in 650338432.
+Native slides p4 and new_workflow replace the two images. The writer
+handled the other main footers. Kept the historical chart images. The
+speaker notes of p6 now match the chart. The licence colours and older
+9.3 GiB example lacked verification and were omitted. The writer owns
+the benchmark slides and email attribution. Saved the originals and
+render checks under data/output/eval/astra/rogen-deck-20261215/.
+
+For Anton's question 650337666, verified both CSVs and table in
+650339294. In v21/track_compare_128bp_v12.csv the 1 Mb, 41-window
+panel has 24 matched tracks against AlphaGenome 1 fold models. Counts
+of higher unrounded Pearson scores are track specialist 8, A 400k 6,
+D 328k 4, F 221k and F 96k 3 each. Means agree with the archived
+summary. These are historical point estimates. That file does not
+contain the December leaders or AlphaGenome 2. Recount and checksums
+are under data/output/eval/astra/track-audit-20261215/. No runs started.
