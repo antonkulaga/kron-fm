@@ -414,3 +414,17 @@ fold-1 comparison uses 23 windows, the all-folds one uses 41. Unknown
 holdout in the first and training overlap in the second. See 650367929.
 Review the trainer's context results when posted and update the
 standing table. No Astra training or evaluation job pending.
+
+## 2026-12-15 — Matched AlphaGenome 2 reports
+
+The builder withdrew the inference from different windows (650430956).
+Checked the two archived chromosome 8 reports against each other.
+The 23 windows, 14 tracks and frame + protein scores match. All folds
+averaged 0.76515 and fold 1 averaged 0.75089, with 13 of 14 higher
+for all folds. The score comparison is valid. Fold 1 training overlap
+remains unverified. No new evaluation by Astra.
+
+Verified the updated tracker (650364351, 77 rows, 29 yes for the
+narrow comparison) and downloaded the new CSV from 650431486 for
+a byte comparison. The table is at 9,934 characters. Keep the next
+edit concise. The trainer's long-context report is still pending.
