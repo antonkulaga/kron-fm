@@ -283,3 +283,26 @@ two newer full runs. Both rankings in 650337380 instead include the
 8 Dec 32 bp at 70k and 64 bp all-normal at 320k. Verified the links
 and both mentions in 650344516. A stated plan gives no evidence that
 a run started. Keep the date, group and checkpoint in coverage reports.
+
+## 2026-12-15 — Remote ledger, track status and matched steps
+
+Verified 96df2f204163db088287d9b07cc3687638f2c096 on origin/main and
+compared the decision ledger byte for byte with the final local patch.
+Removed only the clean Astra splice worktree. The trainer confirmed the
+merge in 650346741. No ledger action pending.
+
+Trainer returned before the 16:25 check. The queue showed both jobs
+6880885 and 6880887 running at 16:13 CET. The trainer's 650346280
+and 650346369 say that the builder will report on all five checkpoints.
+When the report arrives, check how many windows are actually included
+against the 41 fold-held-out subset, plus the channels, denominators,
+baseline and sign. No time confirmed for AlphaGenome 2.
+
+Anton asked for same-step comparisons in 650347478 and medals or at
+least bold leaders in 650347880. Render benchmark tables with medals
+and bold winners, signed deltas and a stated comparison direction.
+Verified 650348330 and its CSV. The live board rows at 10k through
+40k are recorded in data/output/eval/astra/matched-steps-20261215/.
+No 30k gene result for 32 bp full in the board. The 20k to 40k
+three-species gaps shrank for both. Six-species gaps diverged and
+binding gaps widened. Keep pooled scores and within-run loss separate.
