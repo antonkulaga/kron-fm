@@ -446,3 +446,28 @@ of Furlanello et al. (2018), Born Again Neural Networks. A teacher
 score is not a universal ceiling on test performance. The cited
 image classification result establishes no gain for this project.
 Anton acknowledged the explanation (650440659). No run requested.
+
+## 2026-12-15 — First requested checks on the archived reports
+
+Anton asked for easiest checks first (650448329). The trainer owns
+runs and the writer owns the paper. Astra audited existing records.
+Done when the live board, evidence and both downloads agree. Verified
+the two reports against the logs, manifests and row file. 64 bp 6 Dec
+140k and 32 bp 8 Dec 80k have 0.637 and 0.625 respectively, both
+5/24 ahead of AlphaGenome 1 on 41 of 96 windows. No new model runs.
+
+The two unclear tests have records. The haplotype comparison had
+31,131 identical source IDs and labels, matching initialization and
+steps. The intervals refer to the earlier baseline. For the other
+comparison the two main scores share 881 cases but AlphaMissense
+only covers 751. The trainer's 650448832 reports five comparisons
+covering three ideas. All five overall intervals include zero.
+The [report](https://longevity-genie.zulipchat.com/#narrow/near/650449652)
+links to the [standing tracker](https://longevity-genie.zulipchat.com/#narrow/near/650364351).
+81 rows, 36 valid for the specific comparison, 19 unable to isolate
+it, 26 with no completed test. Verified six tables, 324 cells, source
+IDs and CSV attachments. Local verification script and tables are
+in data/output/eval/astra/brainstorming/report-check-1804. Use this
+clone's Python environment. The full tracker CSV retains proposal
+notes abridged on Zulip. Update the same post when new results arrive.
+Loaded plugin path for this wake is the 0.1.383 cache directory.
