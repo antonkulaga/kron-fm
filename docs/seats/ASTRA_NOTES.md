@@ -470,4 +470,36 @@ IDs and CSV attachments. Local verification script and tables are
 in data/output/eval/astra/brainstorming/report-check-1804. Use this
 clone's Python environment. The full tracker CSV retains proposal
 notes abridged on Zulip. Update the same post when new results arrive.
-Loaded plugin path for this wake is the 0.1.383 cache directory.
+The plugin catalog lists 0.1.383. The running session and hook root
+both identify the retained 0.1.369 copy as of 18:42 CET.
+
+## 2026-12-15 — Temporary A100 request
+
+Done when the generative-art lead and the current job owner have
+confirmed availability or a blocker, and Anton can see the result
+in the [original topic](https://longevity-genie.zulipchat.com/#narrow/near/650459493).
+Anton allowed direct contact for one temporary loan. I forwarded his
+words to the [lead](https://longevity-genie.zulipchat.com/#narrow/near/650459784)
+and [asked the job owner](https://longevity-genie.zulipchat.com/#narrow/near/650459857)
+for availability by 18:55 CET. The [request](https://longevity-genie.zulipchat.com/#narrow/near/650449345)
+was for about 30 minutes for Yume-5B before 20:30 UTC. No standing
+allocation change. Astra coordinates messages only.
+
+Anton clarified the allocation in 650461457. Forwarded it in
+650461659. The secretary confirmed delivery (650461629), the art
+trainer confirmed readiness (650461585) and the rigger reported
+all six cards occupied at 18:47 CET (650461930). The lead and
+current owner both accept wakes from the secretary.
+
+Drafted the decision on astra/art-loan-20261215 at 3c88e36,
+base bf1a124. Checked the patch against the trainer's checkout
+and verified the [Zulip attachment](https://longevity-genie.zulipchat.com/#narrow/near/650462193)
+byte for byte. The trainer handles landing. Check acknowledgement by
+19:15 CET, then verify the entry on main.
+
+The art lead and trainer had both read 650461659 by 18:52. The
+current job owner had a usage-limit dialog. I canceled that prompt
+with Esc and reported the limit in 650463623. No account change.
+At 18:54 the art trainer [asked to hold](https://longevity-genie.zulipchat.com/#narrow/near/650463785)
+until their four-card test yields a clip, expected around 19:10.
+I acknowledged and relayed the hold to the job owner (650463888).
