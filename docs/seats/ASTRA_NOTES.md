@@ -237,3 +237,24 @@ rank cannot stand in for a different test. See the 15:44 coverage table
 in data/output/eval/astra/track-audit-20261215/comparison-coverage.md.
 The trainer session still showed a safety pause at 15:52 CET. Leave
 that session untouched. No new scores or runs confirmed.
+
+## 2026-12-15 — Start with the comparator’s published evaluation
+
+Anton corrected the scope in 650340178. Review each comparator's
+published tasks and output coverage before reading local results.
+Separate prediction channels, tasks, reference conditions and the
+subset actually compared. Missing cells are unknown. Verify evaluation
+splits before treating any result as held out. The same number 24
+describes different units in the AlphaGenome 1 study and our panel.
+
+Verified the cited reply 650341046 and table in 650339294. The
+November file excludes ten eCLIP channels. For the track specialist,
+5/5 ATAC and 3/10 PRO-cap account for the 8/24. Google Slides readback
+confirmed the writer marked the 6/24 row as older A on both comparison
+slides. The two native rebuilds remained in place.
+
+The 650340217 request to dna-trainer asks for status on six comparisons
+by 16:25 CET. Its client showed a safety pause at 15:52. No action on
+that session. When the trainer responds, verify the sources, denominators
+and split labels for the three top checkpoints against each baseline.
+Also check the pending decision ledger against main on merge confirmation.
