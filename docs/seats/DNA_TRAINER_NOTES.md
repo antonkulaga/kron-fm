@@ -124,6 +124,6 @@ Loader fix gave no measurable speed change (650058980).
 
 15 Dec 05:20 CET: multispecies splice read (Anton 650168759; posted 650192056). Paired quick2 (96 chr8/9 windows,
 `refit/bench/xb.sbatch` now takes CODE and XB_EXTRA; head-only checkpoints need code run-322e21a and `--dnase-head=`):
-head-only F vs F691 splice AP 0.5833 vs 0.5808, F691 -0.0025 [-0.0047,-0.0009] (no gain). Full runs splice AP 10k/20k/26k/35k:
+head-only F vs F691 (691 species; full runs 686, no falcons) splice AP 0.5833 vs 0.5808, F691 -0.0025 [-0.0047,-0.0009] (no gain). Full runs splice AP 10k/20k/26k/35k:
 32 .238/.365/.435/.462, 64 .236/.392/.426/.467; 35k below the log(step) trend of 10-26k (~.50/.49); restart at 26k confounds.
 Paired intervals in `pair-fullsplice/` (report 6872566). Refit stopped at 5k (650129815).
