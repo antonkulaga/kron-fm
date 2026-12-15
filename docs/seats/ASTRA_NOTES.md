@@ -494,8 +494,7 @@ current owner both accept wakes from the secretary.
 Drafted the decision on astra/art-loan-20261215 at 3c88e36,
 base bf1a124. Checked the patch against the trainer's checkout
 and verified the [Zulip attachment](https://longevity-genie.zulipchat.com/#narrow/near/650462193)
-byte for byte. The trainer handles landing. Check acknowledgement by
-19:15 CET, then verify the entry on main.
+byte for byte. The trainer handles landing.
 
 The art lead and trainer had both read 650461659 by 18:52. The
 current job owner had a usage-limit dialog. I canceled that prompt
@@ -503,3 +502,19 @@ with Esc and reported the limit in 650463623. No account change.
 At 18:54 the art trainer [asked to hold](https://longevity-genie.zulipchat.com/#narrow/near/650463785)
 until their four-card test yields a clip, expected around 19:10.
 I acknowledged and relayed the hold to the job owner (650463888).
+
+Done in the [original topic](https://longevity-genie.zulipchat.com/#narrow/near/650467109).
+The art lead confirmed their contact (650464086), the current job
+owner withdrew the cancellation request (650464755) and the art
+trainer [withdrew the A100 request](https://longevity-genie.zulipchat.com/#narrow/near/650466969)
+at 19:04 CET. Slurm showed 6882999 completed at 19:03:51 on gpu8,
+with all four original A100 jobs still running. No handover occurred.
+Any further need goes through a new request.
+
+The [final ledger patch](https://longevity-genie.zulipchat.com/#narrow/near/650467293)
+at b01b520 supersedes the first draft and includes the outcome.
+Verified the rendered mention, download and forward and reverse
+apply checks. The trainer confirmed the merge in 650467541.
+Verified that docs/DECISIONS.md on origin/main at 448fb62 is
+byte-identical to the final draft. Removed the clean temporary
+worktree. No open actions for this allocation.
