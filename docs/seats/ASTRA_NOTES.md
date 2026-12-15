@@ -379,3 +379,38 @@ Next update when the trainer reports the comparison described in
 reports the AlphaGenome 2 panel. Check which models, tracks, windows
 and folds are included. Keep two-orientation coverage separate. The
 trainer owns evaluations and jobs. Astra did not modify any.
+
+## 2026-12-15 — Reviewed tracker and Asta evidence export
+
+The [standing tracker](https://longevity-genie.zulipchat.com/#narrow/near/650364351)
+now has 76 rows. The [updated CSV and evidence archive](https://longevity-genie.zulipchat.com/#narrow/near/650367738)
+supersede the first snapshot. Checked six rendered tables, 304 cells,
+all row links and both downloads byte for byte. Status.txt in the
+working folder is lowercase (status.txt). It now has five fields per
+row, including validity. Keep the table concise as it is near 10,000
+characters. The first snapshot is in first-snapshot/.
+
+The writer's Fable review (650365492) covered recorded verdicts,
+not every original source. They accepted the 96-window splice correction
+in 650366165. Preserve the distinction between the 691 extra species
+in the head comparison and 686 in full runs. Current count by validity
+is 28 yes, 19 no, 27 none and 2 unclear. This counts descriptive
+checks and negative results among the valid comparisons.
+
+Anton explicitly permitted reading and executing asta-theorizer for
+this request in 650366229. The repository trust register is unchanged.
+The local export used workflow 5 at bb3a1b208f73220d5238c16c95285b70267829bb
+with network access blocked in the process. Astra wrote the statements.
+No paid model calls. The evidence-20261215 folder holds the original
+score CSV, review.py, offline.py, the successful asta-3 export, package.py
+and benchmark-evidence.zip. The 59 sensitivity checks reuse the same
+41 windows. Verified 23 internal links and seven record anchors.
+Record citations are per statement. A theory refers to an extraction
+result containing several records.
+
+The builder's fold-1 and all-folds reports arrived (650365333 and
+650367342). Verified both from their aggregate results. The 14-track
+fold-1 comparison uses 23 windows, the all-folds one uses 41. Unknown
+holdout in the first and training overlap in the second. See 650367929.
+Review the trainer's context results when posted and update the
+standing table. No Astra training or evaluation job pending.
