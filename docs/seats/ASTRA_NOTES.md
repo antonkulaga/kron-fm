@@ -165,3 +165,23 @@ in the head-only comparison (650192254). The full runs lack a concurrent
 control, so their improvement after 26k cannot identify a label effect.
 The trainer acknowledged the distinction in 650192174. The saved check
 is in data/output/eval/astra/paired-review-20261215/.
+
+## 2026-12-15 — Cross-species gene structure and annotation provenance
+
+Anton clarified the goal in 650251970, “core idea of multespecies
+splicing was to improve gebe structure prediction on species”. Start
+with gene structure on held-out species. The human splice comparison
+above addresses a separate outcome. The 64 bp full run improved on
+all nine species from 20k to 30k. Macro genic F1 rose 0.471 to 0.629
+and exact coding-exon F1 using the HMM rose 0.391 to 0.500. The latter
+uses the splice predictions. The change at 26k lacks a matched control.
+Delivered the table and per-species files in 650252702.
+
+The 691 additional annotation sources and nine evaluation references
+all contain at least one multi-exon Gnomon model. Recorded hashes link
+each to a RefSeq file. The labels lack per-junction evidence, and a
+prediction may have RNA support. Shared annotation bias remains possible.
+Verified the replies and audit in 650253234 and 650253652. Flagged
+the fixed GENCODE description to dna-builder. Reports are under
+data/output/eval/astra/{species-review,annotation-review}-20261215/.
+No change to the training set or policy was decided.
