@@ -102,3 +102,19 @@ the transcript. A species filter would exclude supported transcripts in
 sparsely annotated species. The qualifying share may be small. An empty
 set for a species means that its score is unavailable. The exact evidence
 rule remains open. Anton did not specify an accession prefix as a proxy.
+
+## D10 — Lend generative art one A100 for the current experiments (2026-12-15)
+
+Anton asked, “Please, let generative art keep one A100 for the art
+experiments” (Zulip 650461457). He had specified “for the next several
+hours” and allowed direct coordination with the art lead or a relay via
+the secretary (650459493). The art trainer reported that the experiment
+needed more memory than the 11 GB cards offered (650449345). Keeping
+all A100s reserved for genomics would leave that experiment waiting.
+This temporary exception covers one card. The job owners coordinate
+the handover separately.
+
+The art trainer withdrew the request at 19:04 CET (Zulip 650466969)
+after the video ran on four 11 GB cards. Slurm recorded job 6882999 as
+completed. The team used no A100 under this exception and will ask again
+if a future run needs one.
