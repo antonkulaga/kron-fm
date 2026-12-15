@@ -324,3 +324,31 @@ Verified job status at 16:22 and reply 650351031. Three ATAC matches
 are pooled per the builder (650349319). Review the denominator in the
 final report separately from the 96 inputs processed. Any decision
 about training is with Anton and the trainer. No action on their jobs.
+
+## 2026-12-15 — Five-checkpoint comparison and coverage
+
+Verified the two tables and attachments in 650359038 and 650360350
+and the five scores, counts and step labels on the trainer's rendered
+board 650360385. All use 41 windows and AlphaGenome 1 fold scores.
+Both leading KronGenome models win 6 of 24, or 4 of 21 direct matches.
+The 7,915 output channels in each of three run inventories (650359852)
+count outputs across heads. They do not measure benchmark coverage.
+Removing PRO-cap reverses the order of the top two KronGenome means.
+Verified the 14-track comparison and CSV in 650361970. Reproduction
+files are in data/output/eval/astra/track-audit-20261215/. See
+five-audit.py, five-panel-individual.csv and panel-coverage.py.
+The builder's 650361403 reports AlphaGenome 2 coverage and fold
+questions. Review the matching denominators and held-out status once
+the results arrive. No score for it here. No new jobs by Astra.
+
+Replied on the earlier DNase intervals in 650361356 and the polyA
+difference in 650361507. One channel accounts for 89.9% of the two
+polyA channels' shortfall for frame + protein. These aggregates do
+not establish a cause or a gain from distillation.
+
+## 2026-12-15 — Brainstorming table requested in 650361914
+
+Done when the team can open a maintained table with a status and
+source for each distinct proposal, and the reply in general chat
+links to the rendered table. Group repeated ideas. Separate measured
+results from proposals and state the coverage and date.
