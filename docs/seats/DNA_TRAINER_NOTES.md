@@ -126,4 +126,4 @@ Loader fix gave no measurable speed change (650058980).
 `refit/bench/xb.sbatch` now takes CODE and XB_EXTRA; head-only checkpoints need code run-322e21a and `--dnase-head=`):
 head-only F vs F691 (691 species; full runs 686, no falcons) splice AP 0.5833 vs 0.5808, F691 -0.0025 [-0.0047,-0.0009] (no gain). Full runs splice AP 10k/20k/26k/35k:
 32 .238/.365/.435/.462, 64 .236/.392/.426/.467; 35k below the log(step) trend of 10-26k (~.50/.49); restart at 26k confounds.
-Paired intervals in `pair-fullsplice/` (report 6872566). Refit stopped at 5k (650129815).
+Paired 26k->35k: 32 +0.027 [+0.010,+0.042], 64 +0.041 [+0.026,+0.055] (real gain, no control). Refit stopped at 5k (650129815).
