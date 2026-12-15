@@ -2335,3 +2335,27 @@ Built today on requests from Anton's threads (trainer runs them):
   number against their .64; Wreath's own code and weights only after Anton's TRUST row.
 - 2026-12-13 20:13 CET: Anton in human decisions (649762376): "It may", read as: a head trained on Wreath's data may
   ship in published weights (my reading confirmed back to him, 649762465). Closed there as kept message `wreath-head`.
+
+## State at 2026-12-15 17:11 CET: the 24 tracks against AlphaGenome 1 and 2, current leaders
+
+- **Miss, mine:** from the C14 runs on the models have no head of the benchmark's 34 tracks (`n_ntv3` 0), so the
+  trainer's `trackeval.py` left the current leaders' row empty and nobody said so. All 34 tracks are channels of the
+  newer heads (bench9, atac105, tss890, eclip1026, rna42r); the scorer was mine to move on 28 Nov. Anton asked on
+  15 Dec why AlphaGenome 1 and 2 and our top models were never scored there (650339813).
+- **Built 15 Dec:** `track_bench_map.py` (a04558b: mapped head channels onto the benchmark's tracks, both strands, 1 Mb),
+  `track_pair_ci.py` gives tracks ahead and per-track scores (6f1ccdd), `track_bench_ag2.py` (AlphaGenome 2 through
+  the API, one call per biosample term, calls kept). Build scratch `track24/` (map.json, pred/, ag2-*); the trainer's
+  two predictions in its scratch `track24/pred/`. Numbers in the private paper repository, `results/track24-*`.
+- **Read (41 held-out windows, 24 tracks, mean Pearson):** AlphaGenome 1 .705; frame + protein 380k .655, 64bp
+  all-normal 320k .657, 32bp of 8 Dec 70k .628, both full runs at 40k .577, A 400k .631. Ahead on 6 of 24 (3 ATAC, 3
+  PRO-cap), behind on every histone and RNA track. AlphaGenome 2 has no PRO-cap output: 14 tracks; fold-1 on the 23
+  chr8 windows .751 (AlphaGenome 1 .714, frame + protein .672), all-folds on 41 windows .754. Its API does serve
+  `fold-1`; whether that holds out version 1's regions is unverified.
+- **Other state:** fine-tune (2) line stopped by agreement (P2 +.010 in peaks, bar +.03). CpG head first read: T .550 /
+  P .541 within profile on all chr8/9 sites; next is both checkpoints on Wreath's own 600k test sites. The archive with
+  those sites failed twice (43 then about 57 of 60 GB; job 6862336 ended 14 Dec with 2.6 GB left): **resubmit
+  `wreath-fetch.sh`**, it resumes. Writer's six review items answered (paper repository `results/`). Anton: "no chr9
+  reporting yet" (split unchanged); history question answered A; bookkeeping for the paper at build time.
+- **Open on my side:** the wider match of every shared assay to AlphaGenome's tracks (the writer asked for the count);
+  strand averaging for AlphaGenome's side; Wreath's code still waits on the trust register (Anton asked on 15 Dec to
+  drop the register; Astra left that open, not mine to change).
