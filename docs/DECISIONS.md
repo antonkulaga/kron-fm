@@ -55,3 +55,50 @@ Anton [added](https://longevity-genie.zulipchat.com/#narrow/near/650028854)
 If the refit succeeds, include it by default in future runs trained from scratch
 and report the comparison in the paper. The refit alone cannot establish
 whether changing the weights from the first step would help.
+
+## D7 — Use validated transcript splicing for cross-species benchmarks (2026-12-15)
+
+[Anton in general chat](https://longevity-genie.zulipchat.com/#narrow/near/650292574)
+wrote “Such benchmarks must be only on validated transcript splicing”.
+This applies outside human, mouse and other well-annotated species.
+The decision concerns evaluation and leaves training data unchanged.
+
+Scoring every annotated splice site can reward a model for reproducing
+errors shared by the training and evaluation annotations. The alternative
+of accepting all RefSeq annotations as validated therefore falls short.
+Existing scores against unfiltered RefSeq measure annotation agreement.
+Report them separately from scores based on validated splicing.
+
+## D8 — Use different evidence criteria for splicing training and validation (2026-12-15)
+
+This amends D7 and extends the decision to training. Anton
+[asked](https://longevity-genie.zulipchat.com/#narrow/near/650292849)
+“can we train only on high-quality splicing as well” and
+[chose](https://longevity-genie.zulipchat.com/#narrow/near/650292927)
+“I think for training 2, for validation 3” from the
+[three options](https://longevity-genie.zulipchat.com/#narrow/near/650290582).
+
+- Training includes curated transcripts and transcripts with RNA-seq
+  support for every intron. Anton considers human and mouse high quality
+  and wants experimental evidence in other species.
+- Validation is limited to species with deep experimental annotation.
+  The final species list remains open.
+
+Using all annotations risks learning errors shared across reference sets.
+Using the same species restriction for training would discard supported
+examples from less studied species. Keep curation and experimental support
+distinct in reports. A known accession alone does not establish that every
+junction was observed.
+
+## D9 — Assess validation evidence per transcript across all species (2026-12-15)
+
+Anton [clarified](https://longevity-genie.zulipchat.com/#narrow/near/650294613)
+“I would say transcripts, we will get such transcripts from all species,
+probably it will be a small percentage”. This supersedes the species
+restriction in D8. Its training decision stands.
+
+Every species is eligible. Validation requires experimental evidence for
+the transcript. A species filter would exclude supported transcripts in
+sparsely annotated species. The qualifying share may be small. An empty
+set for a species means that its score is unavailable. The exact evidence
+rule remains open. Anton did not specify an accession prefix as a proxy.
