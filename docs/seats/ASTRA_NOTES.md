@@ -306,3 +306,21 @@ Verified 650348330 and its CSV. The live board rows at 10k through
 No 30k gene result for 32 bp full in the board. The 20k to 40k
 three-species gaps shrank for both. Six-species gaps diverged and
 binding gaps widened. Keep pooled scores and within-run loss separate.
+
+## 2026-12-15 — Output metadata and ranking sensitivity
+
+Answered Anton's NVIDIA catalog question in 650351196. Separate
+available outputs from missing results, and exact matches from pooled
+proxies. Tie each model card to its own checkpoint and split. Verified
+the rendered table and CSV. On the November panel the highest of
+five local means changes from the specialist (0.6423 per track) to
+D 328k (0.6231 per assay group), with AlphaGenome 1 higher both ways.
+The five groups distinguish total and polyA RNA. This is a sensitivity
+check. Keep the primary score and give denominators. Files in the
+track audit folder are weighting.py and november-weighting.csv.
+
+The trainer and builder own the running comparison and report.
+Verified job status at 16:22 and reply 650351031. Three ATAC matches
+are pooled per the builder (650349319). Review the denominator in the
+final report separately from the 96 inputs processed. Any decision
+about training is with Anton and the trainer. No action on their jobs.
