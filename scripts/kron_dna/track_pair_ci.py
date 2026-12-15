@@ -14,7 +14,8 @@ over the piece's windows before the logarithm, once, not again inside a resample
 The score is the benchmark's: per track, Pearson of log1p(prediction) against log1p(target) over all cells of all
 windows pooled; then the mean over the tracks of each ``assay`` of ``TRACKS.csv`` (columns ``channel``, ``assay``) and
 over all tracks. Written per ``--b``: side a's and its own score and ``a_minus_b`` with a 95% interval, per assay and
-for all tracks. The interval resamples windows with replacement, the same draw for both sides (and for every track),
+for all tracks, with the number of tracks each side is ahead on (``a_ahead``, ``b_ahead``) and both sides' score per
+track (``per_track``, in the order of ``tracks``). The interval resamples windows with replacement, the same draw for both sides (and for every track),
 inside each piece of side a separately; it says how much the difference depends on which windows were drawn, and
 nothing of training seeds or of other tracks.
 """
@@ -74,10 +75,13 @@ def compare(ma: np.ndarray, mb: np.ndarray, groups: dict, pieces: list[int], dra
     idx = draws_of(pieces, draws, seed)
     da, db = by_group(pearson(ma[idx].sum(1))), by_group(pearson(mb[idx].sum(1)))
     out = {}
+    ra, rb = pearson(ma.sum(0)), pearson(mb.sum(0))    # per track, for the count of tracks each side is ahead on
     for g, tracks in groups.items():
         d = da[g] - db[g]
         out[g] = dict(tracks=len(tracks), a=float(a[g]), b=float(b[g]), a_minus_b=float(a[g] - b[g]),
-                      ci95=[float(np.nanquantile(d, .025)), float(np.nanquantile(d, .975))])
+                      ci95=[float(np.nanquantile(d, .025)), float(np.nanquantile(d, .975))],
+                      b_ahead=int((rb[tracks] > ra[tracks]).sum()), a_ahead=int((ra[tracks] > rb[tracks]).sum()))
+    out["per_track"] = dict(a=[float(v) for v in ra], b=[float(v) for v in rb])
     return out
 
 

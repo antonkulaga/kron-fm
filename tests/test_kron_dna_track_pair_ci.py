@@ -63,6 +63,9 @@ def test_the_command_pairs_a_piecewise_side_with_whole_predictions(tmp_path):
     r = json.loads((tmp_path / "out.json").read_text())
     assert r["tracks"] == ["E0", "E1", "E2"] and r["pieces"] == [10, 8] and len(r["windows"]) == 18
     poor_all, same_all = r["b"]["poor"]["all"], r["b"]["same"]["all"]
-    assert poor_all["a_minus_b"] > .2 and poor_all["ci95"][0] > 0 and set(r["b"]["poor"]) == {"all", "ATAC", "RNA"}
+    assert poor_all["a_minus_b"] > .2 and poor_all["ci95"][0] > 0 and set(r["b"]["poor"]) == {"all", "ATAC", "RNA", "per_track"}
     assert abs(same_all["a_minus_b"]) < 1e-3 and max(abs(v) for v in same_all["ci95"]) < 1e-3   # the same model, rescaled
     assert r["b"]["poor"]["ATAC"]["tracks"] == 2
+    assert (poor_all["a_ahead"], poor_all["b_ahead"]) == (3, 0) and r["b"]["poor"]["RNA"]["a_ahead"] == 1
+    pt = r["b"]["poor"]["per_track"]
+    assert len(pt["a"]) == len(pt["b"]) == 3 and all(x > y for x, y in zip(pt["a"], pt["b"]))
