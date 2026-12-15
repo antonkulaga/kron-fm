@@ -127,3 +127,15 @@ Loader fix gave no measurable speed change (650058980).
 head-only F vs F691 (691 species; full runs 686, no falcons) splice AP 0.5833 vs 0.5808, F691 -0.0025 [-0.0047,-0.0009] (no gain). Full runs splice AP 10k/20k/26k/35k:
 32 .238/.365/.435/.462, 64 .236/.392/.426/.467; 35k below the log(step) trend of 10-26k (~.50/.49); restart at 26k confounds.
 Paired 26k->35k: 32 +0.027 [+0.010,+0.042], 64 +0.041 [+0.026,+0.055] (real gain, no control). Refit stopped at 5k (650129815).
+
+15 Dec 17:45 CET. 24-track benchmark (Anton 650338406): current models have no 34-track head; builder's
+`track_bench_map.py` (a04558b) reads the tracks from the larger heads (map `scratch/kron-dna-build/track24/map.json`).
+Five leaders vs AlphaGenome 1, 41 windows: old6414-320k .657, framep14-380k .655, scratch32h50-70k .628, full runs 40k .577;
+AG1 .705; ahead only on ATAC. Board has a 24-track column (`board/tracks24.tsv`, render.py `trk`); NOT yet in auto_panel8.sh.
+Context check (650438003, `track24/ctx-*.json`): cutting 1 Mb to 262 kb loses nothing on any assay; to 131 kb only RNA
+loses (.03-.07): the gap is local. Refit with finer labels (Anton 650359082/650359745): `scratch/kron-dna/refit32/`
+(mkargs.py adds tss890f, rna42rf, eclip1026f, spl216f on hg38 bin32 stores beside the old heads; smoke 6881564 passed
+with TOK=131072 WIN=131072 on a 2080 Ti). NOT launched: no free A100 (bp2260 holds gpu12); Anton said pause the 6 Dec
+64bp run (6759834, gpu11 c0) for it (650360896), but the session's permission check refused scancel+sbatch; commands in
+650435474. Out dir to use: N-T64-FRAMEP-FINE32, 10k steps (~7.5 h), 24-track check at 2k and 5k. Owed: why the 34-track
+head was removed; 24-track scoring in the automatic panel; AG2 rows on the board after builder's holdout check.
