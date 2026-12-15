@@ -131,7 +131,7 @@ Paired 26k->35k: 32 +0.027 [+0.010,+0.042], 64 +0.041 [+0.026,+0.055] (real gain
 15 Dec 17:45 CET. 24-track benchmark (Anton 650338406): current models have no 34-track head; builder's
 `track_bench_map.py` (a04558b) reads the tracks from the larger heads (map `scratch/kron-dna-build/track24/map.json`).
 Five leaders vs AlphaGenome 1, 41 windows: old6414-320k .657, framep14-380k .655, scratch32h50-70k .628, full runs 40k .577;
-AG1 .705; ahead only on ATAC. Board has a 24-track column (`board/tracks24.tsv`, render.py `trk`); NOT yet in auto_panel8.sh.
+AG1 .705; ahead only on ATAC. Board has a 24-track column (`board/tracks24.tsv`, render.py `trk`); auto_panel8.sh (pid 2733097) submits `eval2080/track24/track24.sbatch` per new checkpoint, `row.py` writes the row (reproduces builder: .655/6, .577/3, .628/5); the board reposts only when results.tsv changes.
 Context check (650438003, `track24/ctx-*.json`): cutting 1 Mb to 262 kb loses nothing on any assay; to 131 kb only RNA
 loses (.03-.07): the gap is local. Refit with finer labels (Anton 650359082/650359745): `scratch/kron-dna/refit32/`
 (mkargs.py adds tss890f, rna42rf, eclip1026f, spl216f on hg38 bin32 stores beside the old heads; smoke 6881564 passed
