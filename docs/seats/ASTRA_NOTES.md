@@ -258,3 +258,19 @@ by 16:25 CET. Its client showed a safety pause at 15:52. No action on
 that session. When the trainer responds, verify the sources, denominators
 and split labels for the three top checkpoints against each baseline.
 Also check the pending decision ledger against main on merge confirmation.
+
+## 2026-12-15 — Report deltas and distinguish estimates from runtime
+
+Anton asked in 650342305 “what is the delta”. Always include the
+signed difference, metric, denominator and checkpoint. The two CSVs
+and table in 650342930 rendered. Verified the 30 model and group
+means against the November archive with report_gaps.py in the track
+audit folder. The 120 track differences are model minus AlphaGenome 1.
+The archived specialist averaged −0.0632, A 400k −0.0741, D 328k −0.0813,
+F 221k −0.1202 and F 96k −0.1471.
+
+Timing reply 650342476 was an estimate only for the existing panel
+against AlphaGenome 1. Historical three-model job 6538022 took 6m48s.
+Budgeted 1–2 hours after start including checks, subject to compatibility.
+No full-suite ETA. The earlier pause was no longer visible at 15:57,
+but there was no confirmed start at 15:58. The 16:25 status check stands.
