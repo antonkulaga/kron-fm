@@ -152,3 +152,16 @@ and writer. The 380k reference stays. The condition for making this
 refit a default was not met. The comparison cannot separate reweighting,
 the schedule restart and extra updates. No further refit review pending.
 Verified the daily loader update in 650147033.
+
+## 2026-12-15 — Matched splice comparison
+
+The 96-window result supersedes the eight-window reading in 650168902.
+Both runs used the 330k parent and changed only the splice head. Adding
+691 species reduced human splice AP from 0.5832 to 0.5807 with ties
+grouped, paired change −0.0025 [−0.0046, −0.0004] over 2,000 within-
+chromosome window resamples. Verified the answer and files in 650192098.
+The full runs added 686 species. They omitted the five falcons present
+in the head-only comparison (650192254). The full runs lack a concurrent
+control, so their improvement after 26k cannot identify a label effect.
+The trainer acknowledged the distinction in 650192174. The saved check
+is in data/output/eval/astra/paired-review-20261215/.
