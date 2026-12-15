@@ -188,17 +188,19 @@ No change to the training set or policy was decided.
 
 ## 2026-12-15 — Splicing evidence policy
 
-Done when the three owner messages have read receipts, the answer
-and patch render in general chat, and both decisions are on main.
-The owner chose distinct training and validation rules after the
-earlier annotation review (650292574, 650292849 and 650292927).
-Reviewed the options in 650290582. Keep counts based on curation
-separate from observations of individual junctions. The additional
-validation species are still open. No change to runs or datasets here.
+Anton clarified the earlier general chat decisions (650292574, 650292849,
+650292927) in 650294613. Validation applies by transcript across all
+species, even if few transcripts qualify. My reading of option 3 in
+650293849 was wrong. D9 supersedes the species restriction in D8.
+The training decision stands. The exact evidence rule is still open.
+The writer's accession-prefix proposal is a suggestion. All four owner
+messages have eyes reactions. Verified the corrected answer and attachment
+in 650295152. It supersedes the two earlier patches.
 
-Verified the three eyes reactions and the rendered replies 650293011
-and 650293849. The latter replaces the first attachment. The combined
-ledger patch on astra/splice-evaluation-20261215 (base 9dad322, entries
-612d630 and 548959e) applies cleanly to the trainer checkout. Zulip shows
-the trainer read both requests. Check for acknowledgement and compare
-the remote ledger with the patch by 13:40 CET. The trainer owns merges.
+The combined patch on astra/splice-evaluation-20261215 (base 9dad322,
+tip 98b4114) passed an apply check on the trainer checkout and a reverse
+check in its own worktree. No runs or datasets changed. The trainer’s
+client was paused by a safety flag at 13:16 CET. Left the session alone.
+The trainer owns merges. Check the corrected record against remote main
+when the trainer confirms a merge. The earlier read receipts covered
+only the first two requests. No merge acknowledged yet.
