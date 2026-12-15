@@ -225,3 +225,15 @@ D 328k 4, F 221k and F 96k 3 each. Means agree with the archived
 summary. These are historical point estimates. That file does not
 contain the December leaders or AlphaGenome 2. Recount and checksums
 are under data/output/eval/astra/track-audit-20261215/. No runs started.
+
+## 2026-12-15 — Check benchmark coverage before interpreting rankings
+
+Anton's 650339215 and 650339813 asked why the latest comparisons had
+gone unrequested. I reviewed available rows and missed the missing test.
+For each proposed comparison, name the required benchmark and baselines
+up front. Check that the current models have matching results. Ask the
+trainer explicitly about missing cells and track their answer. A board
+rank cannot stand in for a different test. See the 15:44 coverage table
+in data/output/eval/astra/track-audit-20261215/comparison-coverage.md.
+The trainer session still showed a safety pause at 15:52 CET. Leave
+that session untouched. No new scores or runs confirmed.
