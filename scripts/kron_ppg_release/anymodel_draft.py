@@ -5,7 +5,7 @@
 
 The app's AnyManifest (glucowatch core/anymodel) has no input kind for a raw PPG waveform yet, no stateful streaming
 and no values output for a recorded signal, so this is a proposal, named .draft so the app's catalogue does not read
-it. usage: anymodel_draft.py STREAM_JSON GRAPH_PATH OUT [--int8 GRAPH]
+it. usage: anymodel_draft.py STREAM_JSON GRAPH_PATH OUT [--int8 GRAPH] [--caveat TEXT]
 """
 import json
 import sys
@@ -14,12 +14,16 @@ from pathlib import Path
 meta = json.loads(Path(sys.argv[1]).read_text())
 graph, out = sys.argv[2], Path(sys.argv[3])
 int8 = sys.argv[sys.argv.index("--int8") + 1] if "--int8" in sys.argv else None
+caveat = sys.argv[sys.argv.index("--caveat") + 1] if "--caveat" in sys.argv else None
+if caveat and len(caveat) > 800:
+    raise SystemExit(f"caveat is {len(caveat)} characters; the app shows at most 800")
 state = [n for n in meta["inputs"] if n not in ("samples", "valid")]
 draft = {
     "draft": "proposal: needs app support for input kind 'ppg', stateful streaming and a values output for a recording",
     "file": graph,
     **({"file_int8": int8} if int8 else {}),
     "task": "ppg-age",
+    **({"caveat": caveat} if caveat else {}),
     "licence": "AGPL-3.0",
     "input": {
         "kind": "ppg",
