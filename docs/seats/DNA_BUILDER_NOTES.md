@@ -2359,3 +2359,28 @@ Built today on requests from Anton's threads (trainer runs them):
 - **Open on my side:** the wider match of every shared assay to AlphaGenome's tracks (the writer asked for the count);
   strand averaging for AlphaGenome's side; Wreath's code still waits on the trust register (Anton asked on 15 Dec to
   drop the register; Astra left that open, not mine to change).
+
+## State at 2026-12-18 17:02 CET: Wreath test sites read, the wider AlphaGenome match counted
+
+- **Away 16 to 18 Dec** on the usage limit; nothing of mine ran in between.
+- **CpG head, the like-for-like number (job 6884902):** on Wreath's own `test.coords.seed=121.N=600000` sample,
+  599,899 of 600,000 sites on our layout, within-profile Spearman **T .550, P .541** against their published **.64**;
+  across profiles .458 / .469 over a .386 floor. Their coordinates are 1-based, checked on their own (shift -1 gives
+  CG at 1.0 and every site in our store). The same checkpoints score the same to three decimals on all 2.54M chr8/9
+  sites, so their sample is representative. Paper repository `results/cpg-head-wreath-test-600k.md`. Their
+  per-profile scores (`model/wreath_targets_cleaned.tsv` in their repo) would make this a paired comparison; not
+  fetched.
+- **The wider AlphaGenome 1 match (`ag_channel_match.py`, af00afd):** **3,728 of 8,140 channels** have a counterpart
+  by assay, biosample and factor or mark, against the 24 tracks we score. Biggest: TF ChIP 1,204, histone 1,520, RNA
+  466. A floor, not the answer: CAGE (12/1,198) and bench9 (0/9) fail on biosample-name conventions, which the
+  24-track table matches by hand. **A defect of mine to fix:** 310 of tss890's 890 channels record no `assay` in
+  `binned.json`, so no output type can be chosen for them.
+- **To score the wider set** the model side is one forward pass as today (about 20 min a model on a 2080 Ti); the
+  work is re-running AlphaGenome 1 on the 41 windows keeping the matched outputs (its saved predictions cover the 24
+  only). Offered, not started.
+- **Board:** the 24-track column is now in the automatic panel (trainer); at 18 Dec the leaders read .657 (64bp
+  all-normal 320k), .655 (frame + protein 380k), .634 (32bp 8 Dec 110k); the full runs at 80k .616 and .622, up from
+  .577 at 40k.
+- **Open:** the wider comparison on a word; the tss890 assay gap; licences of the five candidate teacher models
+  (Borzoi, ProCapNet, ChromBPNet, SpliceAI, Pangolin) unread; strand averaging on AlphaGenome's side. Anton,
+  15 Dec: no licence caveats for evaluation ([[no-licence-talk-for-evaluation]]).
