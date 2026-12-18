@@ -60,6 +60,30 @@ def check_ids(record_ids: list, entries: list[dict], head: str) -> None:
                                  f"{record_ids[c] if c < len(record_ids) else 'no such channel'!r}, the map {e['id']!r}")
 
 
+def coords(win) -> list[tuple]:
+    """``(chrom, start, end)`` per row, in order: what two window files must agree on."""
+    return list(zip(win["chrom"].to_list(), win["start"].to_list(), win["end"].to_list()))
+
+
+def beside_its_own_windows(windows: Path, map_file: Path, win) -> None:
+    """Refuse a window file that disagrees with the ``windows.csv`` lying beside ``MAP.json``.
+
+    A benchmark that moved its windows (the wide one snaps each start back onto the stores' grid, by up to 127
+    bases) keeps its own ``windows.csv`` next to its map. Scoring it against the source benchmark's unsnapped
+    windows gives numbers that look ordinary and are wrong, so the mismatch is refused rather than reported.
+    A map with no ``windows.csv`` beside it, as the 24-track benchmark's has none, is left alone.
+    """
+    import polars as pl
+
+    beside = map_file.parent / "windows.csv"
+    if not beside.exists() or beside.resolve() == windows.resolve():
+        return
+    theirs = coords(pl.read_csv(beside))
+    if coords(win) != theirs:
+        raise SystemExit(f"{windows} is not the window list of {map_file}: score it against {beside}, whose "
+                         f"windows this benchmark's targets were read at")
+
+
 def main(argv: list[str]) -> None:
     import polars as pl
     import torch
@@ -92,6 +116,7 @@ def main(argv: list[str]) -> None:
     heads = by_head(m["map"])
     win = pl.read_csv(windows)
     assert (win["end"] - win["start"] == WIN).all(), "every window must be 131,072 bases"
+    beside_its_own_windows(windows, map_file, win)
     context = opts["context"]
     if context < WIN or (context - WIN) % (2 * BIN):
         raise SystemExit(f"--context must be {WIN} plus a multiple of {2 * BIN}")

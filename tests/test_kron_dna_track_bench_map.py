@@ -39,3 +39,34 @@ def test_a_checkpoint_with_another_experiment_at_a_mapped_channel_is_refused():
         TM.check_ids(["E1", "x", "other"], MAP, "bench")
     with pytest.raises(ValueError, match="no such channel"):
         TM.check_ids(["a"], MAP, "tss")
+
+
+def windows_csv(path, starts, chrom="chr8"):
+    import polars as pl
+    rows = {"window_id": [f"w{k:03d}" for k in range(len(starts))], "chrom": [chrom] * len(starts),
+            "start": list(starts), "end": [s + TM.WIN for s in starts]}
+    pl.DataFrame(rows).write_csv(path)
+    return pl.read_csv(path)
+
+
+def test_a_map_beside_its_own_windows_refuses_another_window_list(tmp_path):
+    import pytest
+    (tmp_path / "bench").mkdir()
+    m = tmp_path / "bench" / "map.json"
+    m.write_text("{}")
+    windows_csv(tmp_path / "bench" / "windows.csv", [1225088, 7405952])      # the benchmark's own, snapped
+    other = windows_csv(tmp_path / "other.csv", [1225102, 7406049])          # the source's, unsnapped
+    with pytest.raises(SystemExit, match="is not the window list of"):
+        TM.beside_its_own_windows(tmp_path / "other.csv", m, other)
+
+
+def test_the_same_windows_by_another_path_and_a_map_with_none_beside_it_both_pass(tmp_path):
+    (tmp_path / "bench").mkdir()
+    m = tmp_path / "bench" / "map.json"
+    m.write_text("{}")
+    windows_csv(tmp_path / "bench" / "windows.csv", [1225088, 7405952])
+    same = windows_csv(tmp_path / "copy.csv", [1225088, 7405952])            # a copy: same coordinates
+    TM.beside_its_own_windows(tmp_path / "copy.csv", m, same)
+    bare = tmp_path / "bare.json"                                           # the 24-track map: nothing beside it
+    bare.write_text("{}")
+    TM.beside_its_own_windows(tmp_path / "copy.csv", bare, same)
