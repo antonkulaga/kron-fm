@@ -518,3 +518,7 @@ apply checks. The trainer confirmed the merge in 650467541.
 Verified that docs/DECISIONS.md on origin/main at 448fb62 is
 byte-identical to the final draft. Removed the clean temporary
 worktree. No open actions for this allocation.
+
+## Species coverage review, 2026-12-18
+
+Anton [clarified the scope](https://longevity-genie.zulipchat.com/#narrow/near/651885907). When adding an animal species, review all available high-quality tracks. For each species, record the sources searched and the disposition of each candidate track, including any quality exclusion or evaluation holdout. For accepted tracks, verify the assembly, native and stored resolution, and examples sampled by KronGenome and JEPA separately. ATAC requires 32 bp or finer. A store on disk alone leaves the review open.
