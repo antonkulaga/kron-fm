@@ -20,7 +20,9 @@ The score is the benchmark's: per track, Pearson of log1p(prediction) against lo
 windows pooled; then the mean over the tracks of each ``assay`` of ``TRACKS.csv`` (columns ``channel``, ``assay``) and
 over all tracks. Written per ``--b``: side a's and its own score and ``a_minus_b`` with a 95% interval, per assay and
 for all tracks, with the number of tracks each side is ahead on (``a_ahead``, ``b_ahead``) and both sides' score per
-track (``per_track``, in the order of ``tracks``). The interval resamples windows with replacement, the same draw for both sides (and for every track),
+track (``per_track``, in the order of ``tracks``). Each assay group carries ``ci_family`` too, the same draws read at
+``1 - .05 / m`` for its ``m`` assay groups, since picking out whichever assay interval clears zero is ``m`` chances to be
+wrong and ``ci95`` alone does not say so. The interval resamples windows with replacement, the same draw for both sides (and for every track),
 inside each piece of side a separately; it says how much the difference depends on which windows were drawn, and
 nothing of training seeds or of other tracks.
 """
@@ -72,7 +74,11 @@ def draws_of(pieces: list[int], draws: int, seed: int) -> np.ndarray:
 
 def compare(ma: np.ndarray, mb: np.ndarray, groups: dict, pieces: list[int], draws: int = 2000, seed: int = 0) -> dict:
     """Scores of the two sides and their difference per group of tracks, from per-window moments ``[windows, tracks,
-    6]`` of each side on the same windows; ``groups`` maps a name to its track indices."""
+    6]`` of each side on the same windows; ``groups`` maps a name to its track indices.
+
+    Each assay group also gets ``ci_family``, the interval of the same draws at ``1 - .05 / m`` with ``m`` the
+    number of assay groups: reading five assay intervals at 95% each and reporting the ones that clear zero is
+    five chances to be wrong, and ``ci95`` alone does not say so. ``all`` is one comparison and keeps ``ci95``."""
     def by_group(r: np.ndarray) -> dict:              # r [..., tracks]
         return {g: np.nanmean(r[..., idx], -1) for g, idx in groups.items()}
 
@@ -81,11 +87,16 @@ def compare(ma: np.ndarray, mb: np.ndarray, groups: dict, pieces: list[int], dra
     da, db = by_group(pearson(ma[idx].sum(1))), by_group(pearson(mb[idx].sum(1)))
     out = {}
     ra, rb = pearson(ma.sum(0)), pearson(mb.sum(0))    # per track, for the count of tracks each side is ahead on
+    m = max(1, sum(1 for g in groups if g != "all"))   # the family is the assay groups, read together
+    q = .05 / m / 2
     for g, tracks in groups.items():
         d = da[g] - db[g]
         out[g] = dict(tracks=len(tracks), a=float(a[g]), b=float(b[g]), a_minus_b=float(a[g] - b[g]),
                       ci95=[float(np.nanquantile(d, .025)), float(np.nanquantile(d, .975))],
                       b_ahead=int((rb[tracks] > ra[tracks]).sum()), a_ahead=int((ra[tracks] > rb[tracks]).sum()))
+        if g != "all":
+            out[g] |= dict(ci_family=[float(np.nanquantile(d, q)), float(np.nanquantile(d, 1 - q))],
+                           family_groups=m)
     out["per_track"] = dict(a=[float(v) for v in ra], b=[float(v) for v in rb])
     return out
 

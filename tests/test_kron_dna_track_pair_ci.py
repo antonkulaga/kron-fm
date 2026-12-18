@@ -133,3 +133,35 @@ def test_a_panel_naming_only_tracks_side_a_lacks_is_refused(tmp_path):
         assert "no track is left" in str(e)
     else:
         raise AssertionError("an empty panel was not refused")
+
+
+def test_each_assay_group_carries_a_family_interval_wider_than_its_own(tmp_path):
+    want, good, poor = toy(t=6)
+    np.save(tmp_path / "t.npy", want)
+    (tmp_path / "tracks.csv").write_text("channel,file_id,assay\n0,E0,ATAC\n1,E1,ATAC\n2,E2,RNA\n3,E3,RNA\n"
+                                         "4,E4,eCLIP\n5,E5,eCLIP\n")
+    np.save(tmp_path / "good.npy", good)
+    np.save(tmp_path / "poor.npy", poor)
+    TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+            a=f"good={tmp_path / 'good.npy'}", b=[f"poor={tmp_path / 'poor.npy'}"], draws=4000, seed=0)
+    r = json.loads((tmp_path / "out.json").read_text())["b"]["poor"]
+    assert "ci_family" not in r["all"]                     # one comparison, not a family
+    for g in ("ATAC", "RNA", "eCLIP"):
+        assert r[g]["family_groups"] == 3                  # the three assay groups, not counting "all"
+        lo, hi = r[g]["ci95"]
+        flo, fhi = r[g]["ci_family"]
+        assert flo <= lo and fhi >= hi                     # 98.33% covers at least what 95% covers
+    assert r["ATAC"]["ci_family"][0] != r["ATAC"]["ci95"][0]
+
+
+def test_the_family_level_follows_the_number_of_assay_groups(tmp_path):
+    want, good, poor = toy(t=4)
+    np.save(tmp_path / "t.npy", want)
+    (tmp_path / "tracks.csv").write_text("channel,file_id,assay\n0,E0,ATAC\n1,E1,ATAC\n2,E2,ATAC\n3,E3,ATAC\n")
+    np.save(tmp_path / "good.npy", good)
+    np.save(tmp_path / "poor.npy", poor)
+    TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+            a=f"good={tmp_path / 'good.npy'}", b=[f"poor={tmp_path / 'poor.npy'}"], draws=2000, seed=0)
+    r = json.loads((tmp_path / "out.json").read_text())["b"]["poor"]
+    assert r["ATAC"]["family_groups"] == 1                 # one assay: nothing to correct for
+    assert r["ATAC"]["ci_family"] == r["ATAC"]["ci95"]
