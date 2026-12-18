@@ -108,8 +108,8 @@ client = "codex"
 model = "gpt-6.3-astra"
 duties = "krongenome-review krongenome-build"
 presence = false
-wake_from = "kron-fm/dna-builder kron-fm/dna-trainer"
-wake_topics = "kron-fm>kron-dna kron-fm>brainstorming"
+wake_from = "kron-fm/dna-builder kron-fm/dna-trainer kron-fm/writer */secretary"
+wake_topics = "kron-fm>kron-dna, kron-fm>brainstorming, kron-fm>genomic benchmarks"
 wake_people = "kron-fm"
 
 [seat.astra.zulip]
