@@ -100,6 +100,11 @@ def test_report_ranks_the_tissue_aware_model_and_pairs_on_common_sites(tmp_path,
     assert (pair["a"], pair["b"]) == ("flat", "good") and pair["across_profiles"] < -.5
     assert pair["across_profiles_ci_over_sites"][1] < 0 and pair["across_profiles_sites_scored"] <= 300
     assert "flat minus good" in capsys.readouterr().out
+    # the per-profile scores, in the report's own profile order, so a published per-profile table can be paired
+    assert r["profile_ids"] == list(meta["ids"])
+    per = r["models"]["good"]["within_profile_per_profile"]
+    assert len(per) == len(meta["ids"])
+    assert r["models"]["good"]["within_profile"] == pytest.approx(float(np.nanmean(np.array(per, dtype=float))))
 
 
 def test_a_prediction_with_reordered_profiles_or_other_sites_is_refused(tmp_path):

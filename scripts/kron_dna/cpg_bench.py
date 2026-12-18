@@ -321,7 +321,7 @@ def report(bench: Path, min_profiles: int = 20, draws: int = 1000) -> None:
     if "profile_train_mean" in meta:                     # the predictor that knows the profile and nothing of the site
         preds["(profile mean)"] = np.broadcast_to(np.asarray(meta["profile_train_mean"], dtype=np.float32), want.shape)
     out = dict(sites=int(meta["n"]), profiles=len(meta["ids"]), min_profiles=min_profiles, sites_sha256=digest,
-               models={}, pairs=[])
+               profile_ids=[str(i) for i in meta["ids"]], models={}, pairs=[])
 
     def row_of(s: dict, signed_of=None) -> dict:
         row = {}
@@ -340,7 +340,10 @@ def report(bench: Path, min_profiles: int = 20, draws: int = 1000) -> None:
     kept = {}
     for k, v in preds.items():
         s = kept[k] = scores(v, want, min_profiles)
-        out["models"][k] = row_of(s) | dict(values_paired=s["pairs"])
+        # the within-profile score of each profile, in ``profile_ids`` order, so a published per-profile table can
+        # be paired against ours without scoring again
+        out["models"][k] = row_of(s) | dict(values_paired=s["pairs"],
+                                            within_profile_per_profile=[num(v) for v in s["within"]])
         print(f"{k}: {line(out['models'][k], False)}; {s['pairs']} paired values")
     names = [k for k in preds if k != "(profile mean)"]
     for i, a in enumerate(names):
