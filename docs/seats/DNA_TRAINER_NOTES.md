@@ -139,3 +139,21 @@ with TOK=131072 WIN=131072 on a 2080 Ti). NOT launched: no free A100 (bp2260 hol
 64bp run (6759834, gpu11 c0) for it (650360896), but the session's permission check refused scancel+sbatch; commands in
 650435474. Out dir to use: N-T64-FRAMEP-FINE32, 10k steps (~7.5 h), 24-track check at 2k and 5k. Owed: why the 34-track
 head was removed; 24-track scoring in the automatic panel; AG2 rows on the board after builder's holdout check.
+
+18 Dec 21:50 CET (back after a blocked dialog, 15 Dec evening to 18 Dec 19:20). **Genome-and-tracks JEPA (D11, Anton
+651794832)**: `src/kron_dna/jtrack.py`, `scripts/kron_dna/jepa_tracks.py` (train, probe), 26 tests; scripts and trials in
+`scratch/kron-dna/jepatracks/` (jt.sbatch, probe.sbatch, probe_at.sh). 2080 Ti, 131 kb x 1: 0.70 s/step, 5 GB, no data wait;
+8,013 channels of 13 hg38 binned stores. What failed and why, in order: SIGReg alone is flat at collapse (trial 1, 2);
+regulariser on the prediction forces unit spread (trial 2); a covariance penalty shrinks the scale, use correlations
+(trial 4); DNA-side level terms with an MSE prediction give states below an untrained encoder's (trial 5, readout .02-.12
+vs floor .169); a correlation prediction loss learns (trial 6). Readout = ridge on frozen core states, 24 tracks, 41
+windows, 131 kb context: untrained .169; full64 10k .364, 20k .383, 80k .404; framep 380k .459; trial 2 control 2k .351;
+trial 6 at 1k: fixed .284, conv-stop .261, conv .192 (conv takes a shortcut: prediction-target correlation .95). Running:
+t6-{conv,conv-stop,fixed} and t7-{conv,fixed} (--dna-reg 0), 5k steps; probe_at.sh reads 2k and 5k automatically.
+**Board**: ranks on held-out columns (bind89, har89, mfass) since 18 Dec (Anton 651849763); render.py.bak-18dec-rank.
+**Mistake found by the writer (651850353)**: the 26k restart of both full runs dropped the pair loss (launcher took it
+from env CF, unset; I did not read the logged args back). All 12 launchers in `denovo/` now use `${CF?...}`. Leave off
+or restore: asked in human decisions (default: leave off). **Wide benchmark** (builder 651832252): predictions of four
+models + one-strand 24-track pass handed over (651845135); AlphaGenome 1 on it waits for a card >= 17 GiB.
+Head-only test (15 Dec): head not the limit (F +.004, N .508, W .524 vs .641 on 21 tracks). Refit32 launcher ready,
+never launched (no card; kit #1294: scancel of own job denied).
