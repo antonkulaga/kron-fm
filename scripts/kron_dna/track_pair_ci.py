@@ -72,6 +72,27 @@ def draws_of(pieces: list[int], draws: int, seed: int) -> np.ndarray:
     return np.concatenate(out, 1)
 
 
+def block_of(windows: int, tracks: int, draws: int, budget: int = 512 << 20) -> int:
+    """How many draws to resample at once so the resampled moments stay under ``budget`` bytes.
+
+    ``m[idx]`` is ``[draws, windows, tracks, 6]`` float64: 0.1 GB for 24 tracks and 2,000 draws, but 14.7 GB for
+    the wide benchmark's 3,728, which no node here would hold. The draws are taken in blocks instead; each block's
+    per-group means are kept, which are small, so the result does not depend on the block size.
+    """
+    per = max(1, windows * tracks * 6 * 8)
+    return int(max(1, min(draws, budget // per)))
+
+
+def draw_scores(m: np.ndarray, idx: np.ndarray, groups: dict, block: int) -> dict:
+    """``{group: [draws]}``: each resample's mean score over the group's tracks, taken ``block`` draws at a time."""
+    out: dict = {g: [] for g in groups}
+    for a in range(0, len(idx), block):
+        r = pearson(m[idx[a:a + block]].sum(1))            # [block, tracks]
+        for g, i in groups.items():
+            out[g].append(np.nanmean(r[..., i], -1))
+    return {g: np.concatenate(v) for g, v in out.items()}
+
+
 def compare(ma: np.ndarray, mb: np.ndarray, groups: dict, pieces: list[int], draws: int = 2000, seed: int = 0) -> dict:
     """Scores of the two sides and their difference per group of tracks, from per-window moments ``[windows, tracks,
     6]`` of each side on the same windows; ``groups`` maps a name to its track indices.
@@ -84,7 +105,8 @@ def compare(ma: np.ndarray, mb: np.ndarray, groups: dict, pieces: list[int], dra
 
     a, b = by_group(pearson(ma.sum(0))), by_group(pearson(mb.sum(0)))
     idx = draws_of(pieces, draws, seed)
-    da, db = by_group(pearson(ma[idx].sum(1))), by_group(pearson(mb[idx].sum(1)))
+    block = block_of(ma.shape[0], ma.shape[1], draws)
+    da, db = draw_scores(ma, idx, groups, block), draw_scores(mb, idx, groups, block)
     out = {}
     ra, rb = pearson(ma.sum(0)), pearson(mb.sum(0))    # per track, for the count of tracks each side is ahead on
     m = max(1, sum(1 for g in groups if g != "all"))   # the family is the assay groups, read together

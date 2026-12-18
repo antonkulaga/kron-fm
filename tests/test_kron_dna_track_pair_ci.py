@@ -181,3 +181,27 @@ def test_a_track_table_spelling_its_names_id_is_named_by_them_not_by_row_number(
             panel=tmp_path / "panel.json", draws=100, seed=0)
     r = json.loads((tmp_path / "out.json").read_text())
     assert r["tracks"] == ["ENCFF1", "ENCFF3"]            # named, and the panel matched on the same names
+
+
+def test_the_block_size_follows_the_benchmark_and_never_falls_below_one():
+    assert TP.block_of(41, 24, 2000) == 2000                 # 24 tracks: every draw at once
+    small = TP.block_of(41, 3728, 2000)
+    assert 1 <= small < 2000 and small * 41 * 3728 * 6 * 8 <= (512 << 20)
+    assert TP.block_of(41, 10_000_000, 2000) == 1            # never zero, however wide the benchmark
+
+
+def test_blocking_the_draws_does_not_change_the_result(tmp_path):
+    want, good, poor = toy(t=6)
+    np.save(tmp_path / "t.npy", want)
+    (tmp_path / "tracks.csv").write_text("channel,file_id,assay\n0,E0,ATAC\n1,E1,ATAC\n2,E2,RNA\n3,E3,RNA\n"
+                                         "4,E4,eCLIP\n5,E5,eCLIP\n")
+    ma, mb = TP.moments(good, want), TP.moments(poor, want)
+    groups = {"all": np.arange(6), "ATAC": np.array([0, 1]), "RNA": np.array([2, 3]), "eCLIP": np.array([4, 5])}
+    idx = TP.draws_of([len(want)], 500, 0)
+    whole = TP.draw_scores(ma, idx, groups, 500)
+    for block in (1, 7, 128, 499):
+        part = TP.draw_scores(ma, idx, groups, block)
+        for g in groups:
+            assert np.allclose(whole[g], part[g], equal_nan=True), g
+    one = TP.compare(ma, mb, groups, [len(want)], draws=500, seed=0)
+    assert one["all"]["ci95"][0] > 0                        # the weaker side is behind, blocked or not
