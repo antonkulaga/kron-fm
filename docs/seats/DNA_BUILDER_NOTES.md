@@ -2370,8 +2370,19 @@ Built today on requests from Anton's threads (trainer runs them):
   across profiles .458 / .469 over a .386 floor. Their coordinates are 1-based, checked on their own (shift -1 gives
   CG at 1.0 and every site in our store). The same checkpoints score the same to three decimals on all 2.54M chr8/9
   sites, so their sample is representative. Paper repository `results/cpg-head-wreath-test-600k.md`. Their
-  per-profile scores (`model/wreath_targets_cleaned.tsv` in their repo) would make this a paired comparison; not
-  fetched.
+  per-profile scores (`model/wreath_targets_cleaned.tsv` in their repo) would make this a paired comparison.
+- **18 Dec, astra's review of the two heads:** the per-arm intervals give no uncertainty for their difference. The
+  paired figures were already in the JSON (`report` computes them on the same draws); only my table was short.
+  P minus T, paired: within profile −0.0090 [−0.0095, −0.0085] (T ahead), across profiles +0.0116 [+0.0115,
+  +0.0117], across centred +0.0199 [+0.0197, +0.0201] (P ahead). No interval covers zero; each arm leads its own
+  endpoint. Paper repo 0ea9b6d.
+- **The Wreath gap made paired (18 Dec):** their table is fetched to
+  `kron-dna-build/wreath/repo-files/wreath_targets_cleaned.tsv` (296 rows, `Cell Type` and `Spearman's Correlation`,
+  commit fe6cd71); **their row order is exactly our `profile-ids.txt` order**, checked. `report` now writes
+  `profile_ids` and each model's `within_profile_per_profile`, and `scripts/kron_dna/cpg_vs_published.py` (8cffc2e,
+  with a test) joins the two by profile name and bootstraps the difference over profiles. Job 6929756 re-reports
+  the 600k benchmark from worktree `.worktrees/run-cpg2` and runs the pairing. What it is not: both sides were
+  scored by their own authors on their own site lists, so it is a paired reading of two published numbers.
 - **The wider AlphaGenome 1 match (`ag_channel_match.py`, af00afd):** **3,728 of 8,140 channels** have a counterpart
   by assay, biosample and factor or mark, against the 24 tracks we score. Biggest: TF ChIP 1,204, histone 1,520, RNA
   466. A floor, not the answer: CAGE (12/1,198) and bench9 (0/9) fail on biosample-name conventions, which the
@@ -2384,6 +2395,14 @@ Built today on requests from Anton's threads (trainer runs them):
 - **Board:** the 24-track column is now in the automatic panel (trainer); at 18 Dec the leaders read .657 (64bp
   all-normal 320k), .655 (frame + protein 380k), .634 (32bp 8 Dec 110k); the full runs at 80k .616 and .622, up from
   .577 at 40k.
+- **The track corpus's size, measured 18 Dec** (paper repo `results/track-store-scale.{tsv,md}`): the eleven binned
+  signal stores for hg38 hold **6,978 channels**, **45.4 MB per 131,072-base window** in float16 at their own bins,
+  **1,016 GB** on disk for the log1p side (the same again for `target.f16`). The sequence for that window is 131 KB,
+  so the tracks are 346× it. Layout is `[cell, channel]`, so one window is one contiguous read per store, measured
+  at about 81 MB/s per stream on the login node (≈0.6 s a window single-stream, 363 MB for a batch of 8). **For any
+  track encoder or track-side JEPA the readers are the limit, not the GPU.** Two levers I offered Anton (Zulip
+  651801536): a 128-base copy of the stores (320 GB, 14 MB a window, one CPU pass), and per-step channel
+  subsampling, which needs a pool over per-channel embeddings rather than a fixed channel input.
 - **Open:** the wider comparison on a word; the tss890 assay gap; licences of the five candidate teacher models
   (Borzoi, ProCapNet, ChromBPNet, SpliceAI, Pangolin) unread; strand averaging on AlphaGenome's side. Anton,
   15 Dec: no licence caveats for evaluation ([[no-licence-talk-for-evaluation]]).
