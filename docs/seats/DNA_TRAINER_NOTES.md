@@ -171,3 +171,14 @@ channels), then cattle (30) and rat (12) from `interim/genome/ntv3_*/ntv3` (dens
 path; I missed these stores at first, astra found them); methylation into the track table. Channel labels:
 `jepatracks/channel-labels.tsv` (human), `channel-labels-other-genomes.tsv`; builder maps biosample names to ontology
 terms. Board ranks on held-out columns. Pair loss in full runs off since 26k (asked: human decisions 651851721).
+
+18 Dec 23:30 CET. JEPA at 5k, further pairs: SADL off beats on in both matched pairs (control +.018 [+.011,+.027],
+learned detached +.011 [+.004,+.020]); SADL raises DNA-state rank ~60% (204 vs 122) (posted 651878226). Best-settings
+learned (t7-conv-stop) .376 vs control .382, -.005 [-.021,+.006]: the learned track encoder never beat the fixed
+projection in three pairs (651882237). Long runs to 30k: long-fixed 6931848 (SADL on), long-fixed-nosadl 6932171,
+long-conv-stop 6931849; waiters submit paired readouts at 10k and 30k (probe-long-*.json, probe-long-sadl-*.json).
+**Requirements from Anton tonight (JEPA topic):** (1) cross-species tracks in regular training too (651882991): next
+from-scratch recipe carries human, mouse, cattle (30 ch), rat (12 ch) and the 14 Villar liver sets; needs builder's
+harmonised term table and the NTv3 dense sets re-binned; post the full store list before launch; running models
+unchanged. (2) cell types harmonised across species, one shared cell-type vector (651882250). (3) merged DNA + tracks
+encoder with SADL (651854995). No current run trains on cattle, rat or the liver sets (checked manifests).
