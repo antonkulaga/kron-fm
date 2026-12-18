@@ -10,9 +10,10 @@ Three parts, trained together from random weights, with no supervised head, no U
 - a predictor (:class:`Predictor`) from the DNA states to the track encoder's states.
 
 The loss (:func:`jtrack_loss`) is the squared distance between the predicted and the measured track state, plus an
-anti-collapse regulariser on each side: SIGReg (LeJEPA's Epps-Pulley test of random 1-D projections against N(0, 1);
-here on the raw states, so it also fixes their mean and scale: a variant that rescales first would let both sides
-shrink to a point) and SADL's supply term (Sun et al., arXiv:2611.21596; their code is MIT, github.com/zju3dv/SADL,
+anti-collapse regulariser on each side: moment terms that hold the states' mean, spread and covariance (VICReg's,
+:func:`moments`; they have a gradient from anywhere), SIGReg on the standardised states for the shape of their
+distribution (LeJEPA's Epps-Pulley test of random 1-D projections against N(0, 1); alone it is flat at collapse and
+on a far shared mean: the first two trials lost the track states that way) and SADL's supply term (Sun et al., arXiv:2611.21596; their code is MIT, github.com/zju3dv/SADL,
 read at dc19e23; this is our own short form of their eq. 3-10). SADL compares what the regularised endpoint asks for
 (``demand``) with what the encoder's output carries between samples (``supply``) and pushes only while supply is the
 smaller; it sees a shared mean and a flat direction, which a regulariser on centred, scaled states does not.
@@ -225,12 +226,27 @@ def sigreg_at_collapse() -> float:
     return float(((1 - g).pow(2) * g).mean())
 
 
-def spread_floor(z: torch.Tensor) -> torch.Tensor:
-    """Mean over dimensions of relu(1 - std) of ``z`` ``[N, d]`` (VICReg's variance term). :func:`sigreg` is flat at
-    the point where every state is the same: its gradient there is zero, so states that start small are pulled
-    together by the prediction term and stay. This term pushes every dimension's spread back to 1 from anywhere,
-    and is zero once it is there."""
-    return F.relu(1.0 - torch.sqrt(z.float().var(0) + 1e-4)).mean()
+def moments(z: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """``(level, cov)`` of ``z`` ``[N, d]``, VICReg's terms with a mean term: ``level`` = mean over dimensions of
+    relu(1 - std) + mean^2, ``cov`` = the squared off-diagonal covariances over d. Unlike :func:`sigreg` these have
+    a gradient everywhere: at the point where every state is the same, on a shared mean far from zero, and when the
+    variation has gone into few directions. The prediction term's pull shrinks with the states while relu(1 -
+    std)'s push does not, so with a weight of the order of VICReg's (25) the spread settles near 1."""
+    z = z.float()
+    m = z.mean(0)
+    c = z - m
+    std = torch.sqrt(c.var(0) + 1e-4)
+    cov = c.T @ c / max(z.shape[0] - 1, 1)
+    off = cov - torch.diag(torch.diag(cov))
+    return F.relu(1.0 - std).mean() + m.pow(2).mean(), off.pow(2).sum() / z.shape[1]
+
+
+def standardised(z: torch.Tensor) -> torch.Tensor:
+    """``z`` centred and divided by its mean spread over dimensions: what :func:`sigreg` tests when the level is
+    held by :func:`moments` (the shape of the distribution alone)."""
+    z = z.float()
+    c = z - z.mean(0)
+    return c / torch.sqrt(c.var(0) + 1e-4).mean()
 
 
 @torch.no_grad()
@@ -309,8 +325,8 @@ def _subset(n: int, limit: int, device, generator: torch.Generator | None) -> to
 
 
 def jtrack_loss(h_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor, z_trk: torch.Tensor, *,
-                reg_weight: float = 25.0, sadl_weight: float = 0.01, spread_weight: float = 1.0,
-                learned_target: bool = True,
+                reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0,
+                cov_weight: float = 1.0, learned_target: bool = True,
                 stop_target: bool = False, samples: int = 4096, generator: torch.Generator | None = None,
                 diagnostics: bool = False, bank_pred: torch.Tensor | None = None,
                 bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
@@ -319,8 +335,11 @@ def jtrack_loss(h_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor, 
 
     - ``pred``: mean squared distance between ``z_pred`` and ``z_trk`` (``stop_target``: the target detached, so
       only the DNA side learns to predict; default off, as LeJEPA, since the regulariser holds the target up).
-    - ``reg``: :func:`sigreg` of ``z_pred`` and, with a learned target, of ``z_trk``, times ``reg_weight``.
-    - ``spread``: :func:`spread_floor` of the same states, times ``spread_weight``.
+    - ``level`` and ``cov``: :func:`moments` of ``z_pred`` and, with a learned target, of ``z_trk``, times
+      ``level_weight`` and ``cov_weight``: they hold the states' mean at 0, their spread at 1 and their directions
+      apart, from anywhere.
+    - ``reg``: :func:`sigreg` of the same states :func:`standardised` (the shape of their distribution), times
+      ``reg_weight``.
     - ``sadl``: :func:`sadl_gap` of (``h_dna``, ``z_pred``) and, with a learned target, of (``h_trk``, ``z_trk``),
       times ``sadl_weight``.
 
@@ -338,16 +357,19 @@ def jtrack_loss(h_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor, 
         if idx is not None:
             hd, zp, ht, zt = hd[idx], zp[idx], ht[idx], zt[idx]
         join = lambda z, bank: z if bank is None or not len(bank) else torch.cat([z, bank.detach().float()])  # noqa: E731
-        d_pred = sigreg(join(zp, bank_pred), generator=generator)
+        ap = join(zp, bank_pred)
+        d_pred = sigreg(standardised(ap), generator=generator)
+        level, cov = moments(ap)
         reg, sadl = d_pred, zp.new_zeros(())
-        spread = spread_floor(join(zp, bank_pred))
-        parts = dict(pred=float(pred.detach()), reg_pred=float(d_pred.detach()), spread_pred=float(spread.detach()))
+        parts = dict(pred=float(pred.detach()), reg_pred=float(d_pred.detach()), level_pred=float(level.detach()),
+                     cov_pred=float(cov.detach()))
         if learned_target:
-            d_trk = sigreg(join(zt, bank_trk), generator=generator)
+            at = join(zt, bank_trk)
+            d_trk = sigreg(standardised(at), generator=generator)
             reg = reg + d_trk
-            s_trk = spread_floor(join(zt, bank_trk))
-            spread = spread + s_trk
-            parts.update(reg_trk=float(d_trk.detach()), spread_trk=float(s_trk.detach()))
+            l_trk, c_trk = moments(at)
+            level, cov = level + l_trk, cov + c_trk
+            parts.update(reg_trk=float(d_trk.detach()), level_trk=float(l_trk.detach()), cov_trk=float(c_trk.detach()))
         if sadl_weight > 0:
             g, q, k = sadl_gap(hd, zp, d_pred)
             sadl = sadl + g
@@ -356,7 +378,7 @@ def jtrack_loss(h_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor, 
                 g, q, k = sadl_gap(ht, zt, d_trk)
                 sadl = sadl + g
                 parts.update(sadl_trk=float(g.detach()), demand_trk=float(q), supply_trk=float(k.detach()))
-        total = pred + reg_weight * reg + spread_weight * spread + sadl_weight * sadl
+        total = pred + reg_weight * reg + level_weight * level + cov_weight * cov + sadl_weight * sadl
         parts["total"] = float(total.detach())
         if diagnostics:
             with torch.no_grad():

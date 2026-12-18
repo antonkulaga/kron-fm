@@ -110,7 +110,7 @@ def train(out: Path,
           steps: int = 20000, window: int = 131072, batch: int = 1,
           lr: float = 2e-4, warmup: int = 500, weight_decay: float = 0.01, clip: float = 1.0,
           d_z: int = 128, track_width: int = 256, track_layers: int = 3,
-          reg_weight: float = 25.0, sadl_weight: float = 0.01, spread_weight: float = 1.0,
+          reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0, cov_weight: float = 1.0,
           stop_target: bool = False,
           d_model: int = 384, n_layers: int = 9,
           dtype: str = typer.Option("fp16", help="fp16 | bf16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
@@ -157,8 +157,8 @@ def train(out: Path,
                           capture_output=True, text=True).stdout.strip()
     n_par = lambda ps: sum(p.numel() for p in ps)                       # noqa: E731
     record = dict(code=code, stores=spec, channels=table.n, window=window, batch=batch, steps=steps, lr=lr,
-                  warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, spread_weight=spread_weight,
-                  stop_target=stop_target, dtype=dtype, seed=seed, bank=bank, held_out=list(HELD),
+                  warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
+                  cov_weight=cov_weight, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank, held_out=list(HELD),
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
@@ -224,7 +224,7 @@ def train(out: Path,
         ht, zt = trk(x.to(dev), cov.to(dev))
         use = train_step and bank > 0 and len(banks[0]) > 0
         out_ = J.jtrack_loss(hd, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
-                             spread_weight=spread_weight,
+                             level_weight=level_weight, cov_weight=cov_weight,
                              learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
                              diagnostics=diagnostics, bank_pred=torch.cat(banks[0]) if use else None,
                              bank_trk=torch.cat(banks[1]) if use else None)
@@ -280,8 +280,9 @@ def train(out: Path,
             row = dict(step=step, phase="train", **{k_: float(np.mean(v)) for k_, v in acc.items()})
             n = len(acc["total"])
             say(f"step {step}: training, loss {row['total']:.4f} (pred {row['pred']:.4f}, reg "
-                f"{row['reg_pred']:.5f}/{row.get('reg_trk', float('nan')):.5f}, spread "
-                f"{row['spread_pred']:.3f}/{row.get('spread_trk', float('nan')):.3f}, sadl "
+                f"{row['reg_pred']:.5f}/{row.get('reg_trk', float('nan')):.5f}, level "
+                f"{row['level_pred']:.3f}/{row.get('level_trk', float('nan')):.3f}, cov "
+                f"{row['cov_pred']:.3f}/{row.get('cov_trk', float('nan')):.3f}, sadl "
                 f"{row.get('sadl_dna', 0):.4f}/{row.get('sadl_trk', 0):.4f}), {t_step / n:.2f} s a step + "
                 f"{t_data / n:.2f} s waiting for data, {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB peak")
             acc, t_data, t_step = {}, 0.0, 0.0
@@ -294,7 +295,7 @@ def train(out: Path,
                     f"{ev['rank_trk']:.1f} of {d_z}; smallest std {ev['std_min_pred']:.3f}/{ev['std_min_trk']:.3f}; "
                     f"sample share DNA {ev['share_dna']:.3f}, track {ev['share_trk']:.3f}")
             if fields is None:
-                fields = ["step", "phase", "total", "pred", "reg_pred", "reg_trk", "spread_pred", "spread_trk", "sadl_dna", "sadl_trk", "demand_dna",
+                fields = ["step", "phase", "total", "pred", "reg_pred", "reg_trk", "level_pred", "level_trk", "cov_pred", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna",
                           "supply_dna", "demand_trk", "supply_trk", "r2", "rank_dna", "rank_pred", "rank_trk",
                           "share_dna", "share_trk", "std_min_pred", "std_min_trk", "std_mean_trk"]
                 if not mfile.exists():

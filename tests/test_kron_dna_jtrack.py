@@ -144,18 +144,26 @@ def test_sigreg_is_small_for_a_standard_normal_and_pays_for_shift_shrink_and_col
     assert float(J.sigreg(torch.zeros(64, 16), generator=g)) == pytest.approx(J.sigreg_at_collapse(), rel=1e-5)
 
 
-def test_sigreg_has_no_gradient_at_collapse_and_the_spread_floor_does():
-    """Why the loss carries a spread floor: at the point where every state is the same the Epps-Pulley distance is
-    flat, so it cannot pull collapsed states apart; relu(1 - std) can."""
+def test_sigreg_has_no_gradient_at_collapse_and_the_moment_terms_do():
+    """Why the loss carries moment terms: at the point where every state is the same the Epps-Pulley distance is
+    flat, so it cannot pull collapsed states apart; relu(1 - std), the mean term and the covariance term can, from
+    a point, from a far shared mean and from a single direction."""
     z = torch.zeros(256, 8, requires_grad=True)
     J.sigreg(z, generator=torch.Generator().manual_seed(0)).backward()
     assert float(z.grad.abs().max()) < 1e-7
-    z = (torch.randn(256, 8, generator=torch.Generator().manual_seed(0)) * 1e-3).requires_grad_(True)
-    floor = J.spread_floor(z)
-    floor.backward()
-    assert float(floor) > 0.98 and float(z.grad.abs().max()) > 1e-4
-    healthy = torch.randn(4096, 8, generator=torch.Generator().manual_seed(1)) * 1.2
-    assert float(J.spread_floor(healthy)) == 0.0
+    g = torch.Generator().manual_seed(0)
+    z = (torch.randn(256, 8, generator=g) * 1e-3).requires_grad_(True)
+    level, cov = J.moments(z)
+    level.backward()
+    assert float(level) > 0.98 and float(z.grad.abs().max()) > 1e-4
+    healthy = torch.randn(8192, 8, generator=g)
+    level, cov = J.moments(healthy * 1.2)
+    assert float(level) < 1e-3 and float(cov) < 1e-2
+    assert float(J.moments(healthy + 3.0)[0]) == pytest.approx(9.0, rel=0.05)         # a shared mean pays its square
+    one = healthy[:, :1].repeat(1, 8)                                                # one direction: covariances
+    assert float(J.moments(one)[1]) > 5.0
+    s = J.standardised(healthy * 7.0 + 3.0)
+    assert abs(float(s.mean())) < 1e-5 and float(s.std(0).mean()) == pytest.approx(1.0, rel=1e-3)
 
 
 def test_unit_scale_brings_a_layer_s_output_to_spread_one():
@@ -220,8 +228,9 @@ def test_loss_parts_add_up_and_the_control_leaves_the_target_alone():
     hd, zp, ht, zt = (a.requires_grad_(True) for a in _batch())
     g = torch.Generator().manual_seed(0)
     total, p = J.jtrack_loss(hd, zp, ht, zt, reg_weight=3.0, sadl_weight=0.5, generator=g, diagnostics=True)
-    assert p["total"] == pytest.approx(p["pred"] + 3.0 * (p["reg_pred"] + p["reg_trk"]) + p["spread_pred"]
-                                       + p["spread_trk"] + 0.5 * (p["sadl_dna"] + p["sadl_trk"]), rel=1e-5)
+    assert p["total"] == pytest.approx(p["pred"] + 3.0 * (p["reg_pred"] + p["reg_trk"])
+                                       + 5.0 * (p["level_pred"] + p["level_trk"]) + p["cov_pred"] + p["cov_trk"]
+                                       + 0.5 * (p["sadl_dna"] + p["sadl_trk"]), rel=1e-5)
     assert p["pred"] == pytest.approx(float((zp - zt).pow(2).mean()), rel=1e-5)
     for k in ("rank_dna", "rank_pred", "rank_trk", "share_dna", "share_trk", "std_min_pred", "std_min_trk", "r2"):
         assert math.isfinite(p[k])
@@ -235,22 +244,23 @@ def test_loss_parts_add_up_and_the_control_leaves_the_target_alone():
 
 
 def test_bank_joins_the_regulariser_only_and_gets_no_gradient():
-    """One window's cells all sit at +2: alone that is far from N(0, 1); with a bank of earlier windows at -2 the
-    population is centred, so the regulariser is lower. The prediction term does not see the bank."""
+    """One window's cells all sit at +2 with little spread: alone that pays the mean and the spread terms; with a
+    bank of earlier windows at -2 the population is centred and spread, so the level term is lower. The prediction
+    term does not see the bank."""
     g = lambda: torch.Generator().manual_seed(0)                                # noqa: E731
     hd, zp, ht, zt = _batch(2, n=2)
     zp, zt = zp * 0.3 + 2.0, zt * 0.3 + 2.0
     bank = (torch.randn(128, 8, generator=g()) * 0.3 - 2.0).requires_grad_(True)
     _, alone = J.jtrack_loss(hd, zp, ht, zt, sadl_weight=0.0, generator=g())
     total, banked = J.jtrack_loss(hd, zp, ht, zt, sadl_weight=0.0, generator=g(), bank_pred=bank, bank_trk=bank)
-    assert banked["reg_pred"] < alone["reg_pred"] and banked["reg_trk"] < alone["reg_trk"]
+    assert banked["level_pred"] < alone["level_pred"] and banked["level_trk"] < alone["level_trk"]
     assert banked["pred"] == pytest.approx(alone["pred"], rel=1e-6)
     assert bank.grad is None
 
 
 def test_stop_target_detaches_the_prediction_term_only():
     hd, zp, ht, zt = (a.requires_grad_(True) for a in _batch(1))
-    total, _ = J.jtrack_loss(hd, zp, ht, zt, reg_weight=0.0, sadl_weight=0.0, spread_weight=0.0, stop_target=True)
+    total, _ = J.jtrack_loss(hd, zp, ht, zt, reg_weight=0.0, sadl_weight=0.0, level_weight=0.0, cov_weight=0.0, stop_target=True)
     total.backward()
     assert zt.grad is None or float(zt.grad.abs().sum()) == 0.0
     assert float(zp.grad.abs().sum()) > 0
