@@ -182,3 +182,25 @@ from-scratch recipe carries human, mouse, cattle (30 ch), rat (12 ch) and the 14
 harmonised term table and the NTv3 dense sets re-binned; post the full store list before launch; running models
 unchanged. (2) cell types harmonised across species, one shared cell-type vector (651882250). (3) merged DNA + tracks
 encoder with SADL (651854995). No current run trains on cattle, rat or the liver sets (checked manifests).
+
+19 Dec 00:00 CET. Usage window at 93 %: fewer turns until it resets. State for whoever resumes:
+- **Anton's requirements tonight** (he is angry that held data was unused): every species we hold tracks for goes into
+  the JEPA **by 19 Dec 14:00 CET** and into the next from-scratch KronGenome recipe; read every track at its finest
+  stored resolution (32 bp was his ceiling, not a target; 651886764); cross-species cell types harmonised
+  (dna-builder's term table); QC before a set enters a run; a 16 bp core was never tried (64, 32, 8 were) and he wants
+  it considered. `scripts/kron_dna/runs/store_audit.py` (8d77eea) runs before every launch; its table goes in the post.
+- **Code on main 671939e** (32 tests): TrackTable reads per-base stores and `finest` (each store at its own bin);
+  `jepa_tracks.py train --sources FILE --finest N`: several genomes, one track encoder + predictor per genome.
+  Source lists: `jepatracks/sources-all.json` (18 sources, read at 32 bp via the old --table-cell; superseded) and
+  `sources-all-finest.json` (human with the 8-bp sets + PRO-cap 448 ch, 8,461 channels = 35,126 columns; mouse mm39 at
+  32 bp; cattle and rat at 1 bp; 14 liver sets). Launcher `jepatracks/jts.sbatch` (env OUT ARGS CODE).
+- **Smokes pending**: 6932996/97 (all species at 32 bp, old code path) and 6933094/95 (finest; shows whether 35k
+  columns fit 11 GB and whether reading 8-bp sets starves the GPU). If finest fits: launch `long-all-fixed` and
+  `long-all-conv-stop` (30k steps, --dna-reg 0, --finest 8) and probe them against long-fixed (human only).
+  If it does not fit: --finest 16 or 32 for human, keep cattle/rat at 1.
+- **Readouts due** (waiters on haumea1, results in probe-*.json): merged (t8-core, t8-core-stop vs t6-fixed) ~00:15;
+  long-10k and long-sadl-10k ~01:00; long-30k and long-sadl-30k ~05:00. Post each in #kron-fm > JEPA with medals.
+- Not yet done: mouse methylation and human methylation in the table (MethylStore kind); 16 bp DNA-encoder arm (32 kb
+  windows on a 2080 Ti); merged design B (hide by cell type and assay). Open with Anton: pair loss in the full runs
+  (human decisions 651851721, default off); card for the next from-scratch run (pause the 8 Dec run; scancel is
+  denied to this session, kit #1294).
