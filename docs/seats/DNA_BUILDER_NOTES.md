@@ -2373,8 +2373,9 @@ Built today on requests from Anton's threads (trainer runs them):
 - **The wider AlphaGenome 1 match (`ag_channel_match.py`, af00afd):** **3,728 of 8,140 channels** have a counterpart
   by assay, biosample and factor or mark, against the 24 tracks we score. Biggest: TF ChIP 1,204, histone 1,520, RNA
   466. A floor, not the answer: CAGE (12/1,198) and bench9 (0/9) fail on biosample-name conventions, which the
-  24-track table matches by hand. **A defect of mine to fix:** 310 of tss890's 890 channels record no `assay` in
-  `binned.json`, so no output type can be chosen for them.
+  24-track table matches by hand. Genuine absences: eCLIP 1,026, RAMPAGE 310, WGBS 127. (I first called the 310
+  RAMPAGE channels a metadata gap of ours; wrong, the store records their assay and my own table was short. Fixed in
+  d85a591: an assay the table does not name now reads `unknown`, never "AlphaGenome has none".)
 - **To score the wider set** the model side is one forward pass as today (about 20 min a model on a 2080 Ti); the
   work is re-running AlphaGenome 1 on the 41 windows keeping the matched outputs (its saved predictions cover the 24
   only). Offered, not started.
