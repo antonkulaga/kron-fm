@@ -20,8 +20,10 @@ from pathlib import Path
 #: the kind of AlphaGenome output each of our assays belongs to; None: AlphaGenome 1 has no such output
 OUTPUT = {"dnase-seq": "DNASE", "atac-seq": "ATAC", "rna-seq": "RNA_SEQ", "polya plus rna-seq": "RNA_SEQ",
           "total rna-seq": "RNA_SEQ", "cage": "CAGE", "pro-cap": "PROCAP", "splice-donor": "SPLICE_SITE_USAGE",
-          "splice-acceptor": "SPLICE_SITE_USAGE", "eclip": None, "wgbs": None,
+          "splice-acceptor": "SPLICE_SITE_USAGE", "eclip": None, "wgbs": None, "rampage": None,
           "methylation state at cpg": None}
+#: an assay of ours that OUTPUT does not name is reported as ``unknown``, not as "AlphaGenome has none"
+UNKNOWN = "unknown"
 HISTONE = ("h2a", "h2b", "h3k", "h3f", "h4k", "h3.3")
 
 
@@ -30,11 +32,13 @@ def low(s) -> str:
 
 
 def kind_of(assay: str, target: str) -> str | None:
-    """The AlphaGenome output type our (assay, target) belongs to; None where it has none."""
+    """The AlphaGenome output type our (assay, target) belongs to; None where AlphaGenome has none for that assay,
+    and :data:`UNKNOWN` where our assay is not in :data:`OUTPUT` at all (so a missing counterpart is never read as
+    AlphaGenome's absence when it is our own table that is short)."""
     a, t = low(assay), low(target)
     if a == "chip-seq":
-        return "CHIP_HISTONE" if t.startswith(HISTONE) else "CHIP_TF" if t else None
-    return OUTPUT.get(a)
+        return "CHIP_HISTONE" if t.startswith(HISTONE) else "CHIP_TF" if t else UNKNOWN
+    return OUTPUT[a] if a in OUTPUT else UNKNOWN
 
 
 def ag_index(rows: list[dict]) -> dict:
@@ -55,7 +59,7 @@ def match_store(store: dict, index: dict) -> list[dict]:
     for k, (i, t) in enumerate(zip(store["ids"], tracks)):
         kind = kind_of(t.get("assay", ""), t.get("target", ""))
         who = low(t.get("target")) if kind in ("CHIP_TF", "CHIP_HISTONE") else ""
-        hits = index.get((kind, low(t.get("biosample")), who), []) if kind else []
+        hits = index.get((kind, low(t.get("biosample")), who), []) if kind and kind != UNKNOWN else []
         rows.append(dict(channel=k, id=str(i), kind=kind, biosample=str(t.get("biosample", "")), factor=who,
                          ag_tracks=hits))
     return rows

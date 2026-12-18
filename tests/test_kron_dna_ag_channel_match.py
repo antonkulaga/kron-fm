@@ -21,9 +21,11 @@ AG = [dict(index_in_output=0, output_type="DNASE", biosample_name="K562", transc
 def test_an_assay_and_target_choose_the_output_type():
     assert AM.kind_of("DNase-seq", "") == "DNASE" and AM.kind_of("ATAC-seq", "") == "ATAC"
     assert AM.kind_of("ChIP-seq", "H3K27ac") == "CHIP_HISTONE" and AM.kind_of("ChIP-seq", "CTCF") == "CHIP_TF"
-    assert AM.kind_of("ChIP-seq", "") is None                       # a ChIP track with no target names no output
-    assert AM.kind_of("eCLIP", "SLTM") is None and AM.kind_of("WGBS", "") is None
-    assert AM.kind_of("total RNA-seq", "") == "RNA_SEQ" and AM.kind_of("nonsense assay", "") is None
+    assert AM.kind_of("ChIP-seq", "") == AM.UNKNOWN                 # a ChIP track with no target names no output
+    assert AM.kind_of("eCLIP", "SLTM") is None and AM.kind_of("WGBS", "") is None   # AlphaGenome 1 has no such output
+    assert AM.kind_of("RAMPAGE", "") is None                        # nor for this one
+    assert AM.kind_of("total RNA-seq", "") == "RNA_SEQ"
+    assert AM.kind_of("an assay our table lacks", "") == AM.UNKNOWN  # not read as AlphaGenome having none
 
 
 def test_channels_match_by_biosample_and_factor_and_are_counted_per_head():
