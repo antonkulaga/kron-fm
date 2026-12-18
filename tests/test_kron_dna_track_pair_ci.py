@@ -69,3 +69,67 @@ def test_the_command_pairs_a_piecewise_side_with_whole_predictions(tmp_path):
     assert (poor_all["a_ahead"], poor_all["b_ahead"]) == (3, 0) and r["b"]["poor"]["RNA"]["a_ahead"] == 1
     pt = r["b"]["poor"]["per_track"]
     assert len(pt["a"]) == len(pt["b"]) == 3 and all(x > y for x, y in zip(pt["a"], pt["b"]))
+
+
+def panel_setup(tmp_path):
+    """A target, a track table of four tracks and one whole prediction per side, for the panel tests."""
+    want, good, poor = toy()
+    np.save(tmp_path / "t.npy", want)
+    (tmp_path / "tracks.csv").write_text("channel,file_id,assay\n0,E0,ATAC\n1,E1,ATAC\n2,E2,RNA\n3,E3,eCLIP\n")
+    np.save(tmp_path / "good.npy", good)
+    np.save(tmp_path / "poor.npy", poor)
+    return want, good, poor
+
+
+def test_panel_tracks_takes_names_or_numbers_and_refuses_what_the_table_lacks(tmp_path):
+    rows = [dict(file_id="E0"), dict(file_id="E1"), dict(file_id="E2")]
+    p = tmp_path / "p.json"
+    p.write_text(json.dumps(["E2", "E0"]))
+    assert list(TP.panel_tracks(p, rows)) == [0, 2]            # sorted, whatever order the file has
+    p.write_text(json.dumps(dict(tracks=[1, 2])))
+    assert list(TP.panel_tracks(p, rows)) == [1, 2]
+    for bad, msg in ((["E9"], "no track"), ([7], "outside"), (["E1", "E1"], "twice"), ([True], "not a track")):
+        p.write_text(json.dumps(bad))
+        try:
+            TP.panel_tracks(p, rows)
+        except ValueError as e:
+            assert msg in str(e)
+        else:
+            raise AssertionError(f"{bad} was not refused")
+
+
+def test_a_panel_scores_two_whole_sided_models_on_the_named_tracks_only(tmp_path):
+    panel_setup(tmp_path)
+    (tmp_path / "panel.json").write_text(json.dumps(["E0", "E2"]))
+    TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+            a=f"good={tmp_path / 'good.npy'}", b=[f"poor={tmp_path / 'poor.npy'}"],
+            panel=tmp_path / "panel.json", draws=300, seed=0)
+    r = json.loads((tmp_path / "out.json").read_text())
+    assert r["tracks"] == ["E0", "E2"] and r["panel"] == "panel.json"
+    assert r["b"]["poor"]["all"]["tracks"] == 2 and set(r["b"]["poor"]) == {"all", "ATAC", "RNA", "per_track"}
+    assert r["b"]["poor"]["ATAC"]["tracks"] == 1 and r["b"]["poor"]["RNA"]["tracks"] == 1
+    assert r["b"]["poor"]["all"]["ci95"][0] > 0                # the weaker model is behind on the panel too
+
+
+def test_without_a_panel_every_track_side_a_has_is_scored_and_panel_is_recorded_as_none(tmp_path):
+    panel_setup(tmp_path)
+    TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+            a=f"good={tmp_path / 'good.npy'}", b=[f"poor={tmp_path / 'poor.npy'}"], draws=100, seed=0)
+    r = json.loads((tmp_path / "out.json").read_text())
+    assert r["tracks"] == ["E0", "E1", "E2", "E3"] and r["panel"] is None
+
+
+def test_a_panel_naming_only_tracks_side_a_lacks_is_refused(tmp_path):
+    _, good, _ = panel_setup(tmp_path)
+    blind = good.copy()
+    blind[..., [0, 2]] = np.nan                                # side a predicts neither of the panel's tracks
+    np.save(tmp_path / "blind.npy", blind)
+    (tmp_path / "panel.json").write_text(json.dumps(["E0", "E2"]))
+    try:
+        TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+                a=f"blind={tmp_path / 'blind.npy'}", b=[f"poor={tmp_path / 'poor.npy'}"],
+                panel=tmp_path / "panel.json", draws=10, seed=0)
+    except ValueError as e:
+        assert "no track is left" in str(e)
+    else:
+        raise AssertionError("an empty panel was not refused")

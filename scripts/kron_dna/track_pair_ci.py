@@ -2,7 +2,7 @@
 
     uv run python scripts/kron_dna/track_pair_ci.py TARGET.npy TRACKS.csv OUT.json
         --a LABEL=PRED.npy[@ROWS.json][+PRED2.npy@ROWS2.json ...] --b LABEL=PRED.npy [--b ...]
-        [--rescale-a] [--draws 2000] [--seed 0]
+        [--panel PANEL.json] [--rescale-a] [--draws 2000] [--seed 0]
 
 ``TARGET.npy`` is ``[windows, cells, tracks]`` (signal per cell, natural units); a prediction is the same shape, or
 ``[rows, cells, tracks]`` with ``@ROWS.json``, a JSON file whose ``windows`` lists the target window of each row. Side
@@ -10,6 +10,11 @@
 not overlap); every ``--b`` is then read on the windows side a has. A track counts where side a has a number on it.
 ``--rescale-a``: side a's units are its own, so each piece is multiplied per track by sum(target) / sum(prediction)
 over the piece's windows before the logarithm, once, not again inside a resample.
+
+``--panel PANEL.json`` keeps only the tracks the panel names, so two models that both predict every track can be
+compared on the subset another comparison used (the tracks a third model also has, say). The file holds a list, or
+an object with ``tracks``, of either ``file_id`` strings of ``TRACKS.csv`` or channel numbers; a name the file has
+and ``TRACKS.csv`` does not is refused, so a panel is never silently smaller than it reads.
 
 The score is the benchmark's: per track, Pearson of log1p(prediction) against log1p(target) over all cells of all
 windows pooled; then the mean over the tracks of each ``assay`` of ``TRACKS.csv`` (columns ``channel``, ``assay``) and
@@ -99,8 +104,31 @@ def load_side(spec: str, n_windows: int) -> tuple[str, list[tuple[np.ndarray, np
     return label, pieces
 
 
+def panel_tracks(path: Path, rows: list[dict]) -> np.ndarray:
+    """The channel numbers a panel file names, as ``file_id`` strings of ``rows`` or as numbers; refused when it
+    names something ``rows`` does not hold."""
+    j = json.loads(path.read_text())
+    want = list(j["tracks"] if isinstance(j, dict) else j)
+    at = {str(r.get("file_id")): k for k, r in enumerate(rows)}
+    out = []
+    for w in want:
+        if isinstance(w, bool):
+            raise ValueError(f"{path}: {w!r} is not a track")
+        if isinstance(w, int):
+            if not 0 <= w < len(rows):
+                raise ValueError(f"{path}: channel {w} is outside the {len(rows)} tracks")
+            out.append(w)
+        elif str(w) in at:
+            out.append(at[str(w)])
+        else:
+            raise ValueError(f"{path}: no track {w!r} in the track table")
+    if len(set(out)) != len(out):
+        raise ValueError(f"{path}: a track is named twice")
+    return np.asarray(sorted(out), dtype=np.int64)
+
+
 def main(target: Path, tracks: Path, out: Path, a: str = typer.Option(...), b: list[str] = typer.Option(...),
-         rescale_a: bool = False, draws: int = 2000, seed: int = 0) -> None:
+         panel: Path = None, rescale_a: bool = False, draws: int = 2000, seed: int = 0) -> None:
     want = np.load(target, mmap_mode="r")
     with open(tracks) as f:
         rows = list(csv.DictReader(f))
@@ -109,7 +137,13 @@ def main(target: Path, tracks: Path, out: Path, a: str = typer.Option(...), b: l
     if len(set(win.tolist())) != len(win):
         raise ValueError("side a's pieces overlap in windows")
     has = np.all([np.isfinite(np.asarray(p[:, :, :])).any((0, 1)) for p, _ in pieces], 0)
+    if panel is not None:
+        on = np.zeros(len(has), dtype=bool)
+        on[panel_tracks(panel, rows)] = True
+        has = has & on
     keep = np.flatnonzero(has)
+    if not len(keep):
+        raise ValueError("no track is left: side a has a number on none the panel names")
     ma = np.concatenate([moments((rescaled(np.asarray(p), np.asarray(want[w])) if rescale_a else np.asarray(p))[..., keep],
                                  np.asarray(want[w])[..., keep]) for p, w in pieces])
     groups = {"all": np.arange(len(keep))}
@@ -119,6 +153,7 @@ def main(target: Path, tracks: Path, out: Path, a: str = typer.Option(...), b: l
             groups[g] = idx
     res = dict(target=str(target.name), a=label_a, windows=win.tolist(), pieces=[len(w) for _, w in pieces],
                tracks=[rows[k].get("file_id", str(k)) for k in keep], rescale_a=rescale_a, draws=draws, seed=seed,
+               panel=str(panel.name) if panel is not None else None,
                score="per track Pearson of log1p over all cells of the windows pooled; mean over tracks",
                interval="windows resampled inside each piece of side a, both sides on the same draw", b={})
     for spec in b:
