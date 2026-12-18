@@ -47,6 +47,8 @@ class JTrackConfig:
     d_z: int = 128              # width of the shared space (track states and their predictions)
     cell: int = 64              # bases per cell: the DNA encoder's step
     track_kind: str = "conv"    # "conv": learned (a linear map of all channels, then convolutions along the genome);
+                                # "core": merged (Anton 651854373): a linear map of all channels into the DNA
+                                # encoder's own core, which then reads the tracks with the weights it reads DNA with;
                                 # "fixed": the control, a fixed random projection
     track_width: int = 256
     track_layers: int = 3       # conv: residual blocks, kernel 5, dilations 1, 2, 4, ...
@@ -160,6 +162,8 @@ class RunningNorm(nn.Module):
 class TrackEncoder(nn.Module):
     """``x [B, cells, channels]`` (and ``covered [B, channels]``) -> ``(h [B, cells, width], z [B, cells, d_z])``:
     ``h`` is the encoder's output, ``z`` its projection into the shared space (SADL's encoder output and endpoint).
+    ``core``: the channels go through one linear map into the DNA encoder's core (one core, two entrances), so
+    tracks and DNA are read by the same weights; ``h`` is the core's output for the tracks.
     The input is log1p of the table, each channel centred and scaled by running statistics (:class:`RunningNorm`:
     raw, every channel is non-negative and carries the same coverage signal, which makes the first layer's outputs
     one direction). ``fixed``: ``h`` is ``z``, a fixed random projection standardised by running
@@ -174,20 +178,26 @@ class TrackEncoder(nn.Module):
             g = torch.Generator().manual_seed(int(c.seed))
             self.register_buffer("proj", torch.randn(n, c.d_z, generator=g) / math.sqrt(max(n, 1)))
             self.norm = nn.BatchNorm1d(c.d_z, affine=False, momentum=0.05)
+        elif self.kind == "core":
+            self.inp = nn.Linear(n, c.d_dna)
+            self.out = nn.Linear(c.d_dna, c.d_z)
         elif self.kind == "conv":
             self.inp = nn.Linear(n, c.track_width)
             self.blocks = nn.ModuleList(_ResConv(c.track_width, 2 ** i) for i in range(c.track_layers))
             self.out_norm = nn.GroupNorm(1, c.track_width)
             self.out = nn.Linear(c.track_width, c.d_z)
         else:
-            raise ValueError(f"track_kind {self.kind!r}: conv or fixed")
+            raise ValueError(f"track_kind {self.kind!r}: conv, core or fixed")
 
     @staticmethod
     def features(x: torch.Tensor) -> torch.Tensor:
         """The table as the encoder reads it before centring: log1p of the non-negative targets."""
         return torch.log1p(x.float().clamp_min(0))
 
-    def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None
+                ) -> tuple[torch.Tensor, torch.Tensor]:
+        """``core``: for kind ``core``, the DNA encoder's core as a function of cells ``[B, cells, d_dna]``
+        (:func:`core_states` on the DNA model)."""
         x = self.inorm(self.features(x))
         if covered is not None:                                   # an uncovered channel reads as its genome mean
             x = x * covered.unsqueeze(1).to(x.dtype)
@@ -195,6 +205,11 @@ class TrackEncoder(nn.Module):
             z = (x @ self.proj).transpose(1, 2)                   # [B, d_z, cells]
             z = self.norm(z).transpose(1, 2)
             return z, z
+        if self.kind == "core":
+            if core is None:
+                raise ValueError("a track encoder of kind core needs the DNA encoder's core")
+            h = core(self.inp(x)).float()
+            return h, self.out(h)
         h = self.inp(x).transpose(1, 2)                           # [B, width, cells]
         for block in self.blocks:
             h = block(h)
@@ -230,6 +245,14 @@ class Embedding(nn.Module):
         return self.out(h)
 
 
+def core_states(model, h: torch.Tensor, ctx: torch.Tensor | None = None) -> torch.Tensor:
+    """A ``KronGenome``'s KronLSTM core over cells ``h`` ``[B, cells, d_model]``, each row its own segment."""
+    b, bins = h.shape[0], h.shape[1]
+    cu = torch.arange(0, b * bins + 1, bins, device=h.device, dtype=torch.int32)
+    ck = bool(getattr(model, "checkpoint_core", False)) and torch.is_grad_enabled()
+    return model.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx, checkpoint=ck).reshape(b, bins, -1)
+
+
 def dna_states(model, seq: torch.Tensor) -> torch.Tensor:
     """A ``KronGenome``'s core states ``[B, L / 2**n_down, d_model]`` of ``seq`` ``[B, L]``: the convolution tower
     down to the cells and the KronLSTM core, each row its own segment, as ``KronGenome.forward`` before its decoder.
@@ -241,10 +264,7 @@ def dna_states(model, seq: torch.Tensor) -> torch.Tensor:
     if getattr(model, "context", None) is not None:
         ctx = model.context_rows(None, b, seq.device)
         h = h + ctx.unsqueeze(1).to(h.dtype)
-    bins = h.shape[1]
-    cu = torch.arange(0, b * bins + 1, bins, device=seq.device, dtype=torch.int32)
-    ck = bool(getattr(model, "checkpoint_core", False)) and torch.is_grad_enabled()
-    return model.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx, checkpoint=ck).reshape(b, bins, -1)
+    return core_states(model, h, ctx)
 
 
 # --------------------------------------------------------------------------------------------------------- losses

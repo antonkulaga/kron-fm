@@ -89,8 +89,41 @@ def test_track_encoder_shapes_and_the_fixed_control_has_no_trained_parameter():
     h, z = fixed(x)
     assert h is z and z.shape == (2, 32, 16)
     assert abs(float(z.mean())) < 1e-4 and abs(float(z.std()) - 1) < 0.05        # standardised over the batch
-    with pytest.raises(ValueError, match="conv or fixed"):
+    with pytest.raises(ValueError, match="conv, core or fixed"):
         J.TrackEncoder(J.JTrackConfig(channels=[1], track_kind="other"))
+
+
+def test_core_kind_sends_the_tracks_through_the_dna_encoder_s_core():
+    c = J.JTrackConfig(channels=[5, 3], d_dna=12, d_z=4, track_kind="core")
+    enc = J.TrackEncoder(c).eval()                       # evaluation: the running statistics stay as they are
+    seen = {}
+
+    def core(cells):
+        seen["shape"] = tuple(cells.shape)
+        return cells * 2.0
+
+    x = torch.rand(2, 16, 8)
+    h, z = enc(x, core=core)
+    assert seen["shape"] == (2, 16, 12) and h.shape == (2, 16, 12) and z.shape == (2, 16, 4)
+    assert torch.allclose(h, enc.inp(enc.inorm(enc.features(x))) * 2.0, atol=1e-6)
+    with pytest.raises(ValueError, match="needs the DNA encoder's core"):
+        enc(x)
+    assert {n.split(".")[0] for n, _ in enc.named_parameters()} == {"inp", "out"}     # no core of its own
+
+
+def test_core_states_gives_each_row_its_own_segment():
+    seen = {}
+
+    class Model:
+        checkpoint_core = False
+
+        def run_core(self, h, cu, checkpoint=False, rows=1, ctx=None):
+            seen.update(h=tuple(h.shape), cu=cu.tolist(), rows=rows)
+            return h + 1
+
+    out = J.core_states(Model(), torch.zeros(2, 5, 3))
+    assert out.shape == (2, 5, 3) and float(out.mean()) == 1.0
+    assert seen == dict(h=(1, 10, 3), cu=[0, 5, 10], rows=2)
 
 
 def test_track_encoder_ignores_what_an_uncovered_channel_holds():

@@ -106,7 +106,8 @@ def used_parameters(model, seq: torch.Tensor, dtype: str) -> list:
 def train(out: Path,
           stores_from: Path = typer.Option(None, help="a run directory: its hg38 binned track stores"),
           store: list[str] = typer.Option([], help="NAME:PATH of a binned track store (in place of --stores-from)"),
-          track_kind: str = typer.Option("conv", help="conv (learned) | fixed (the control: a fixed projection)"),
+          track_kind: str = typer.Option("conv", help="conv (learned) | core (merged: the tracks go through the DNA "
+                                                      "encoder's own core) | fixed (the control: a fixed projection)"),
           steps: int = 20000, window: int = 131072, batch: int = 1,
           lr: float = 2e-4, warmup: int = 500, weight_decay: float = 0.01, clip: float = 1.0,
           d_z: int = 128, track_width: int = 256, track_layers: int = 3,
@@ -204,7 +205,12 @@ def train(out: Path,
             del calib
             with autocast_of(dtype):
                 f_emb = J.unit_scale_(emb.out, emb(J.dna_states(dna, codes0[:2].to(dev))))
-            f_trk = J.unit_scale_(trk.out, trk(x0.to(dev), cov0.to(dev))[1]) if track_kind == "conv" else 1.0
+            if track_kind == "core":
+                with autocast_of(dtype):
+                    f_trk = J.unit_scale_(trk.out, trk(x0[:2].to(dev), cov0[:2].to(dev),
+                                                       core=lambda cells: J.core_states(dna, cells))[1])
+            else:
+                f_trk = J.unit_scale_(trk.out, trk(x0.to(dev), cov0.to(dev))[1]) if track_kind == "conv" else 1.0
         say(f"start: DNA embedding scaled by {f_emb:.2f}, track state by {f_trk:.2f}, to spread 1")
     q: queue.Queue = queue.Queue(maxsize=4 * max(workers, 1))
     stop = threading.Event()
@@ -230,7 +236,11 @@ def train(out: Path,
         with autocast_of(dtype):
             hd = J.dna_states(dna, codes.to(dev))
             zp, ed = pred(hd), emb(hd)
-        ht, zt = trk(x.to(dev), cov.to(dev))
+        if track_kind == "core":
+            with autocast_of(dtype):
+                ht, zt = trk(x.to(dev), cov.to(dev), core=lambda cells: J.core_states(dna, cells))
+        else:
+            ht, zt = trk(x.to(dev), cov.to(dev))
         use = train_step and bank > 0 and len(banks[0]) > 0
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
                              level_weight=level_weight, cov_weight=cov_weight, pred_loss=pred_loss,
