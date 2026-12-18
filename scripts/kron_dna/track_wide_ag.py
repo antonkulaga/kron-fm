@@ -1,0 +1,138 @@
+"""AlphaGenome v1's predictions of a wide track benchmark's channels (``track_wide_targets.py``; evaluation only).
+
+    $AGENV/bin/python scripts/kron_dna/track_wide_ag.py BENCH --ag-dir AG_DIR [--model all-folds]
+        [--subset test_strict_fold1] [--label L] [--limit N] [--together]
+
+Runs in AlphaGenome's own environment from the local weights (``AG_DIR/ag_common.py``). ``BENCH`` is a frozen wide
+benchmark: its ``tracks.csv`` gives, per benchmark track, the AlphaGenome track indices (``ag_tracks``) inside the
+output type its assay belongs to, and ``windows.csv`` the 131,072-base windows. Each window is read as the
+1,048,576 bases centred on it and the window's 1,024 cells of 128 bases are kept.
+
+**One output type per call by default.** AlphaGenome's 1 Mb call cost about 17 GiB for a single output in the
+November run; asking for eight at once has not been measured here, so each type is asked for separately and the
+trunk is recomputed per type. ``--together`` asks for all of them in one call instead, which is faster if the card
+holds it.
+
+Writes ``BENCH/pred/<label>/tracks_128.npy`` float32 ``[rows, 1024, tracks]`` (its own units; NaN for a track whose
+output type this version does not serve) and ``index.json``. AlphaGenome's weights and outputs are non-commercial:
+nothing written here feeds a training job.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+WIN, CTX, BIN = 131072, 1048576, 128
+#: our assay kinds, as ag_channel_match wrote them into tracks.csv, are already AlphaGenome's output type names
+
+
+def cells_of(values: np.ndarray, resolution: int, lo: int, cols: list[list[int]]) -> np.ndarray:
+    """AlphaGenome's output ``[CTX / resolution, tracks]`` as ``[1024, channels]``: per benchmark cell the mean
+    signal over its 128 bases, then per channel the mean of its tracks."""
+    if BIN % resolution or lo % BIN:
+        raise ValueError(f"resolution {resolution} or offset {lo} does not fit {BIN}-base cells")
+    v = np.asarray(values[lo // resolution:(lo + WIN) // resolution], dtype=np.float64)
+    v = v.reshape(WIN // BIN, BIN // resolution, v.shape[1]).mean(1)
+    return np.stack([v[:, c].mean(1) for c in cols], 1)
+
+
+def plan(tracks: list[dict]) -> dict:
+    """``{output type: [(benchmark track, [its AlphaGenome columns]), ...]}``; a track with no assay kind is left
+    out and reported by the caller."""
+    out: dict = defaultdict(list)
+    for r in tracks:
+        kind, cols = str(r.get("assay") or ""), [int(x) for x in str(r.get("ag_tracks") or "").split() if x != ""]
+        if kind and cols:
+            out[kind].append((int(r["track"]), cols))
+    return dict(out)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("bench", type=Path)
+    ap.add_argument("--ag-dir", type=Path, required=True)
+    ap.add_argument("--model", default="all-folds")
+    ap.add_argument("--subset", default="all")
+    ap.add_argument("--label", default="")
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--together", action="store_true")
+    args = ap.parse_args()
+    sys.path.insert(0, str(args.ag_dir))
+    from ag_common import MODELS, Hg38, make_model
+    from alphagenome.models.v1 import dna_output
+
+    assert (args.bench / "READY").exists(), "the benchmark's targets are not frozen"
+    meta = json.loads((args.bench / "targets.json").read_text())
+    with open(args.bench / "tracks.csv") as f:
+        tracks = list(csv.DictReader(f))
+    win = pl.read_csv(args.bench / "windows.csv").with_row_index("row")
+    win = win.with_columns(w=pl.Series(meta["windows"]))
+    if args.subset != "all":
+        keep = pl.read_csv(args.ag_dir / "meta" / "window_folds.csv").filter(pl.col(args.subset))["w"].to_list()
+        win = win.filter(pl.col("w").is_in(keep))
+    if args.limit:
+        win = win.head(args.limit)
+    by_type = plan(tracks)
+    offered = {t.name for t in dna_output.OutputType}
+    absent = sorted(set(by_type) - offered)
+    by_type = {t: v for t, v in by_type.items() if t in offered}
+    label = (args.label or f"alphagenome-{args.model}" + ("" if args.subset == "all" else f"__{args.subset}")) \
+        + (f"__first{args.limit}" if args.limit else "")
+    out = args.bench / "pred" / label
+    if (out / "index.json").exists():
+        raise SystemExit(f"{out} exists")
+    print(f"{label}: {win.height} windows, {sum(len(v) for v in by_type.values())} of {len(tracks)} tracks over "
+          f"{len(by_type)} output types{'; not served: ' + ', '.join(absent) if absent else ''}", flush=True)
+    model = make_model(MODELS / f"alphagenome-{args.model}")
+    g = Hg38()
+    lo = (CTX - WIN) // 2
+    pred = np.full((win.height, WIN // BIN, len(tracks)), np.nan, dtype=np.float32)
+    times, t0 = [], time.time()
+    types = [[t] for t in by_type] if not args.together else [list(by_type)]
+    for k, r in enumerate(win.iter_rows(named=True)):
+        seq = g.seq(r["chrom"], r["start"] - lo, r["start"] - lo + CTX)
+        assert len(seq) == CTX
+        for group in types:
+            want = [getattr(dna_output.OutputType, t) for t in group]
+            t1 = time.time()
+            for attempt in range(3):                 # XLA autotuning can fail on a first call under a capped pool
+                try:
+                    o = model.predict_sequence(seq, requested_outputs=want, ontology_terms=None)
+                    break
+                except Exception as ex:              # noqa: BLE001
+                    print(f"window {k} {group}: failed ({type(ex).__name__}: {str(ex)[:200]}), try {attempt + 1}", flush=True)
+                    if attempt == 2:
+                        raise
+            times.append(time.time() - t1)
+            for t in group:
+                d = getattr(o, t.lower())
+                rows_, cols = zip(*by_type[t])
+                pred[k][:, list(rows_)] = np.log1p(np.maximum(
+                    cells_of(np.asarray(d.values), int(d.resolution), lo, list(cols)), 0))
+            del o
+        if k % 4 == 0:
+            print(f"window {k + 1}/{win.height}, {time.time() - t0:.0f} s", flush=True)
+    out.mkdir(parents=True, exist_ok=True)
+    np.save(out / "tracks_128.npy", pred)
+    from importlib.metadata import version
+    (out / "index.json").write_text(json.dumps(dict(
+        label=label, kind="AlphaGenome", model=args.model, subset=args.subset, context=CTX, together=args.together,
+        windows=win["row"].to_list(), benchmark_windows=win["w"].to_list(),
+        tracks_scored=sorted(t for v in by_type.values() for t, _ in v), output_types=sorted(by_type),
+        output_types_not_served=absent,
+        values="log1p of the mean signal per 128-base cell, AlphaGenome's own units",
+        seconds_median_per_call=round(float(np.median(times)), 2), seconds=round(time.time() - t0, 1),
+        versions={p: version(p) for p in ("alphagenome", "alphagenome-research", "jax")}), indent=1))
+    print(f"done: {label}, {win.height} windows, {time.time() - t0:.0f} s, median {np.median(times):.2f} s a call", flush=True)
+
+
+if __name__ == "__main__":
+    main()
