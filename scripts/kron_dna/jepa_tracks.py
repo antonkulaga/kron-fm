@@ -1,0 +1,433 @@
+"""The genome-and-tracks JEPA (``kron_dna.jtrack``, DECISIONS D11): train it, and read any model's frozen DNA states.
+
+    python scripts/kron_dna/jepa_tracks.py train OUT --stores-from RUN_DIR [--track-kind conv|fixed] [--steps N] ...
+    python scripts/kron_dna/jepa_tracks.py probe OUT.json LABEL=CHECKPOINT [...] [--untrained LABEL=CHECKPOINT]
+
+``train``: a DNA encoder (a ``KronGenome``'s convolution tower and KronLSTM core at 64-base cells, the 64 bp full
+run's recipe, from random weights; nothing past the core runs), the track encoder and the predictor, on windows of
+the primary genome's training chromosomes (chr8 and chr9 held out) and the measured tracks of the pre-binned stores
+(``--stores-from``: the hg38 track stores of a run's last manifest line; or ``--store NAME:PATH``). Half the windows
+are read on the other strand. ``OUT`` gets ``manifest.txt``, ``train.log``, ``metrics.csv`` (the loss parts and, at
+each evaluation, the same on fixed held-out windows with the ranks), ``checkpoint.pt`` (resumed from when present:
+the 2080 Ti partition preempts) and ``checkpoint-step<N>.pt`` at ``--keep``.
+
+``probe``: per checkpoint (a JEPA checkpoint of ``train``, or any ``genome-train`` checkpoint: its core states), the
+frozen DNA states of the 24-track benchmark's 96 windows, mean-pooled to the benchmark's 128-base bins; a ridge
+readout to log1p of the 24 tracks is fitted on the 55 windows outside chr8/9 (its strength chosen on every fifth of
+them) and scored on the 41 held-out ones as the benchmark scores (per track, Pearson over all cells of the windows
+pooled; the mean per assay and over the 24). ``--untrained``: the same model with fresh random weights, the floor.
+``--against LABEL``: paired differences to that label with 95 % intervals from resampling the 41 windows.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import math
+import queue
+import shlex
+import subprocess
+import threading
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import torch
+import typer
+
+from kron_core.paths import interim_dir
+from kron_dna import genome as G
+from kron_dna import jtrack as J
+
+app = typer.Typer(add_completion=False, pretty_exceptions_enable=False)
+BENCH = "/data/uq2347/scratch/kron-dna"
+HELD = ("chr8", "chr9")
+
+
+def dna_recipe(d_model: int = 384, n_layers: int = 9) -> G.KronGenomeConfig:
+    """The 64 bp full run's encoder (N-SCRATCH64FULL): 256 stem channels, 64-base cells, a 9 x 8-head core with its
+    memory tiers and the attention block after layer 5; no decoder half, no heads, no context ids."""
+    tiers = [[3, 2, 3000, 30000], [4, 2, 3000, 30000], [5, 2, 3000, 30000], [6, 2, 3000, 30000],
+             [6, 2, 30000, 300000], [7, 2, 3000, 30000], [7, 2, 30000, 300000], [8, 2, 3000, 30000],
+             [8, 2, 30000, 300000]]
+    full = (d_model, n_layers) == (384, 9)
+    return G.KronGenomeConfig(d_model=d_model, n_heads=8, n_layers=n_layers, ff_units=3 * d_model, dropout=0.1,
+                              stem_channels=256, n_down=6, arch="v2", decoder="fuse", head_dim=128,
+                              layer_tiers=tiers if full else [], coarse_after=5 if full else 0,
+                              coarse_kind="attention", coarse_width=128, coarse_heads=4)
+
+
+def stores_of_run(run: Path, genome: str = "hg38") -> list[str]:
+    """``NAME:PATH`` of the primary genome's binned track stores in a run's last manifest line."""
+    a = shlex.split([l for l in open(run / "manifest.txt") if l.startswith("args: ")][-1][len("args: "):])
+    out = []
+    for i, f in enumerate(a[:-1]):
+        v = a[i + 1]
+        if f == "--xhead" and "=" not in v.split(":", 1)[0] and f"/tracks/{genome}/" in v:
+            if (Path(v.split(":", 1)[1]) / "binned.json").exists():
+                out.append(v)
+    return out
+
+
+class Genome:
+    def __init__(self, name: str = "hg38") -> None:
+        src = interim_dir("genome", name)
+        self.bases = np.memmap(src / "bases.u8", dtype=np.uint8, mode="r")
+        self.contigs = pl.read_parquet(src / "contigs.parquet").to_dicts()
+
+    def codes(self, chrom: str, lo: int, hi: int) -> np.ndarray:
+        out = np.full(hi - lo, 4, dtype=np.int64)
+        for r in self.contigs:
+            if r["chrom"] == chrom and r["start"] < hi and r["end"] > lo:
+                s, e = max(lo, r["start"]), min(hi, r["end"])
+                out[s - lo:e - lo] = self.bases[r["offset"] + s - r["start"]:r["offset"] + e - r["start"]]
+        return out
+
+
+def autocast_of(dtype: str):
+    kinds = dict(fp16=torch.float16, bf16=torch.bfloat16)
+    return torch.autocast("cuda", dtype=kinds.get(dtype, torch.float16), enabled=dtype in kinds)
+
+
+def used_parameters(model, seq: torch.Tensor, dtype: str) -> list:
+    """The encoder's parameters a pass to the core touches (a ``KronGenome`` also builds heads and a base readout,
+    which this model never runs): those that get a gradient from the core states."""
+    with autocast_of(dtype):
+        J.dna_states(model, seq).float().pow(2).mean().backward()
+    used = [p for p in model.parameters() if p.grad is not None]
+    model.zero_grad(set_to_none=True)
+    return used
+
+
+# ------------------------------------------------------------------------------------------------------------ train
+
+@app.command()
+def train(out: Path,
+          stores_from: Path = typer.Option(None, help="a run directory: its hg38 binned track stores"),
+          store: list[str] = typer.Option([], help="NAME:PATH of a binned track store (in place of --stores-from)"),
+          track_kind: str = typer.Option("conv", help="conv (learned) | fixed (the control: a fixed projection)"),
+          steps: int = 20000, window: int = 131072, batch: int = 1,
+          lr: float = 2e-4, warmup: int = 500, weight_decay: float = 0.01, clip: float = 1.0,
+          d_z: int = 128, track_width: int = 256, track_layers: int = 3,
+          reg_weight: float = 25.0, sadl_weight: float = 0.01, stop_target: bool = False,
+          d_model: int = 384, n_layers: int = 9,
+          dtype: str = typer.Option("fp16", help="fp16 | bf16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
+          checkpoint_core: bool = typer.Option(False, help="recompute each core layer in backward (less memory)"),
+          bank: int = typer.Option(16, help="earlier windows whose states (512 cells each, detached) join the "
+                                            "regulariser's sample, so it tests many windows at once; 0: off"),
+          seed: int = 0, log_every: int = 50, eval_every: int = 500, eval_windows: int = 16,
+          save_every: int = 250, keep: str = typer.Option("1000,2000,5000,10000,20000,50000", help="steps kept"),
+          workers: int = 3) -> None:
+    dev = torch.device("cuda")
+    torch.cuda.init()
+    torch.manual_seed(seed)
+    G.LEAN_CONV = True
+    spec = list(store) or stores_of_run(stores_from)
+    if not spec:
+        raise typer.BadParameter("no store: give --stores-from RUN_DIR or --store NAME:PATH")
+    table = J.TrackTable.open(spec, cell=64)
+    gen = Genome()
+    dcfg = dna_recipe(d_model, n_layers)
+    jt = J.JTrackConfig(channels=table.channels, stores=table.names, d_dna=d_model, d_z=d_z, cell=64,
+                        track_kind=track_kind, track_width=track_width, track_layers=track_layers, seed=seed)
+    if window % table.grid or window % 64:
+        raise typer.BadParameter(f"--window must be a multiple of {table.grid}")
+    dna = G.KronGenome(dcfg).to(dev)
+    dna.checkpoint_core = checkpoint_core
+    trk, pred = J.TrackEncoder(jt).to(dev), J.Predictor(jt).to(dev)
+    dna.train(), trk.train(), pred.train()
+    probe_seq = torch.randint(0, 4, (1, 8192), device=dev)
+    dna_params = used_parameters(dna, probe_seq, dtype)
+    params = dna_params + list(trk.parameters()) + list(pred.parameters())
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95))
+    scaler = torch.amp.GradScaler("cuda", enabled=dtype == "fp16")
+    out.mkdir(parents=True, exist_ok=True)
+    step0 = 0
+    ck = out / "checkpoint.pt"
+    if ck.exists():
+        s = torch.load(ck, map_location="cpu", weights_only=False)
+        if J.JTrackConfig(**s["jt"]) != jt or s["dna_config"] != asdict(dcfg):
+            raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
+        dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
+        opt.load_state_dict(s["optimizer"])
+        step0 = int(s["step"])
+    code = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
+    n_par = lambda ps: sum(p.numel() for p in ps)                       # noqa: E731
+    record = dict(code=code, stores=spec, channels=table.n, window=window, batch=batch, steps=steps, lr=lr,
+                  warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, stop_target=stop_target,
+                  dtype=dtype, seed=seed, bank=bank, held_out=list(HELD),
+                  parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
+    with open(out / "manifest.txt", "a") as f:
+        f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
+    log = open(out / "train.log", "a")
+
+    def say(msg: str) -> None:
+        print(msg, flush=True)
+        log.write(msg + "\n")
+        log.flush()
+
+    say(f"jepa-tracks: {table.n} channels of {len(spec)} stores ({', '.join(table.names)}); DNA encoder "
+        f"{record['parameters']['dna'] / 1e6:.1f} M, track encoder {record['parameters']['track'] / 1e6:.2f} M "
+        f"({track_kind}), predictor {record['parameters']['pred'] / 1e6:.2f} M; windows of {window} bases x {batch}")
+
+    tc = J.training_contigs(gen.contigs, HELD, window, table.grid)
+    vc = [(r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])) for r in gen.contigs
+          if r["chrom"] in HELD and r["end"] - r["start"] >= window + table.grid]
+
+    def read(off: int, flip: bool):
+        codes = np.asarray(gen.bases[off:off + window]).astype(np.int64)
+        if flip:
+            codes = G.reverse_complement(codes)
+        x, cov = table.read(off, window, flip)
+        return codes, x, cov
+
+    def collate(items):
+        return (torch.from_numpy(np.stack([i[0] for i in items])), torch.from_numpy(np.stack([i[1] for i in items])),
+                torch.from_numpy(np.stack([i[2] for i in items])))
+
+    vrng = np.random.default_rng(10_000 + seed)
+    val = [collate([read(J.draw_window(vc, window, table.grid, vrng), False)]) for _ in range(eval_windows)]
+    q: queue.Queue = queue.Queue(maxsize=4 * max(workers, 1))
+    stop = threading.Event()
+
+    def feeder(k: int) -> None:
+        rng = np.random.default_rng([seed, step0, k])
+        while not stop.is_set():
+            item = collate([read(J.draw_window(tc, window, table.grid, rng), bool(rng.integers(2)))
+                            for _ in range(batch)])
+            while not stop.is_set():
+                try:
+                    q.put(item, timeout=1.0)
+                    break
+                except queue.Full:
+                    pass
+
+    for k in range(max(workers, 1)):
+        threading.Thread(target=feeder, args=(k,), daemon=True).start()
+
+    banks: tuple[list, list] = ([], [])
+
+    def forward(codes, x, cov, gen_=None, diagnostics=False, train_step=False):
+        with autocast_of(dtype):
+            hd = J.dna_states(dna, codes.to(dev))
+            zp = pred(hd)
+        ht, zt = trk(x.to(dev), cov.to(dev))
+        use = train_step and bank > 0 and len(banks[0]) > 0
+        out_ = J.jtrack_loss(hd, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
+                             learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
+                             diagnostics=diagnostics, bank_pred=torch.cat(banks[0]) if use else None,
+                             bank_trk=torch.cat(banks[1]) if use else None)
+        if train_step and bank > 0:                    # this batch's states, for the next steps' regulariser
+            with torch.no_grad():
+                for b_ in range(zp.shape[0]):
+                    pick = torch.randperm(zp.shape[1], device=dev)[:512]
+                    banks[0].append(zp[b_, pick].detach().float())
+                    banks[1].append(zt[b_, pick].detach().float())
+                del banks[0][:-bank], banks[1][:-bank]
+        return out_
+
+    def evaluate() -> dict:
+        dna.eval(), trk.eval(), pred.eval()
+        g = torch.Generator(device=dev).manual_seed(seed)
+        acc: dict = {}
+        with torch.no_grad():
+            for item in val:
+                _, p = forward(*item, gen_=g, diagnostics=True)
+                for k_, v in p.items():
+                    acc.setdefault(k_, []).append(v)
+        dna.train(), trk.train(), pred.train()
+        return {k_: float(np.mean(v)) for k_, v in acc.items()}
+
+    keep_at = {int(s) for s in keep.split(",") if s}
+    mfile = out / "metrics.csv"
+    fields = None
+    acc: dict = {}
+    t0, t_data, t_step = time.time(), 0.0, 0.0
+    sig = torch.Generator(device=dev).manual_seed(seed + 1 + step0)
+    for step in range(step0 + 1, steps + 1):
+        ta = time.time()
+        item = q.get()
+        tb = time.time()
+        for g_ in opt.param_groups:
+            g_["lr"] = lr * (step / warmup if step <= warmup
+                             else 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(steps - warmup, 1))))
+        loss, parts = forward(*item, gen_=sig, train_step=True)
+        if not torch.isfinite(loss):
+            say(f"step {step}: the loss is not finite ({parts}); stopping")
+            raise typer.Exit(2)
+        opt.zero_grad(set_to_none=True)
+        scaler.scale(loss).backward()
+        scaler.unscale_(opt)
+        torch.nn.utils.clip_grad_norm_(params, clip)
+        scaler.step(opt)
+        scaler.update()
+        t_data += tb - ta
+        t_step += time.time() - tb
+        for k_, v in parts.items():
+            acc.setdefault(k_, []).append(v)
+        if step % log_every == 0 or step == steps:
+            row = dict(step=step, phase="train", **{k_: float(np.mean(v)) for k_, v in acc.items()})
+            n = len(acc["total"])
+            say(f"step {step}: training, loss {row['total']:.4f} (pred {row['pred']:.4f}, reg "
+                f"{row['reg_pred']:.5f}/{row.get('reg_trk', float('nan')):.5f}, sadl "
+                f"{row.get('sadl_dna', 0):.4f}/{row.get('sadl_trk', 0):.4f}), {t_step / n:.2f} s a step + "
+                f"{t_data / n:.2f} s waiting for data, {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB peak")
+            acc, t_data, t_step = {}, 0.0, 0.0
+            rows = [row]
+            if step % eval_every == 0 or step == steps:
+                ev = evaluate()
+                rows.append(dict(step=step, phase="held-out", **ev))
+                say(f"step {step}: held-out pred {ev['pred']:.4f}, explained {ev['r2']:.3f}; rank DNA "
+                    f"{ev['rank_dna']:.1f} of {d_model}, predicted {ev['rank_pred']:.1f} and track "
+                    f"{ev['rank_trk']:.1f} of {d_z}; smallest std {ev['std_min_pred']:.3f}/{ev['std_min_trk']:.3f}; "
+                    f"sample share DNA {ev['share_dna']:.3f}, track {ev['share_trk']:.3f}")
+            if fields is None:
+                fields = ["step", "phase", "total", "pred", "reg_pred", "reg_trk", "sadl_dna", "sadl_trk", "demand_dna",
+                          "supply_dna", "demand_trk", "supply_trk", "r2", "rank_dna", "rank_pred", "rank_trk",
+                          "share_dna", "share_trk", "std_min_pred", "std_min_trk", "std_mean_trk"]
+                if not mfile.exists():
+                    csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
+            with open(mfile, "a", newline="") as f:
+                w = csv.DictWriter(f, fields, extrasaction="ignore")
+                for r in rows:
+                    w.writerow(r)
+        if step % save_every == 0 or step == steps or step in keep_at:
+            J.save_checkpoint(ck, dna_config=asdict(dcfg), jt=jt, dna=dna, track=trk, pred=pred, step=step,
+                              optimizer=opt, record=record)
+            if step in keep_at:
+                J.save_checkpoint(out / f"checkpoint-step{step}.pt", dna_config=asdict(dcfg), jt=jt, dna=dna,
+                                  track=trk, pred=pred, step=step, record=record)
+    stop.set()
+    say(f"done: {steps} steps, {(time.time() - t0) / 3600:.2f} h this session")
+
+
+# ------------------------------------------------------------------------------------------------------------ probe
+
+def load_dna(path: str, fresh: bool, dev):
+    """``(model, cell bases, step, kind)``: the DNA encoder of a JEPA checkpoint, or a ``genome-train`` model (its
+    core states are read). ``fresh``: the same architecture with newly drawn weights."""
+    s = torch.load(path, map_location="cpu", weights_only=False)
+    if "jt" in s:
+        model = G.KronGenome(G.KronGenomeConfig(**s["dna_config"]))
+        if not fresh:
+            model.load_state_dict(s["dna"])
+        return model.to(dev).eval(), 2 ** model.config.n_down, int(s["step"]), "jepa"
+    if fresh:
+        cfg = s["config"]
+        model = G.KronGenome(cfg if not isinstance(cfg, dict) else G.KronGenomeConfig(**cfg))
+    else:
+        model, s = G.load_checkpoint(path)
+    return model.to(dev).eval(), 2 ** model.config.n_down, int(s.get("step", -1)), "supervised"
+
+
+def _solve(xs: torch.Tensor, yc: torch.Tensor, alpha: float) -> torch.Tensor:
+    """Ridge weights from standardised ``xs`` ``[N, d]`` to centred ``yc`` ``[N, T]``; the strength is ``alpha``
+    times the mean diagonal of xs'xs."""
+    xtx = xs.T @ xs
+    lam = alpha * xtx.diagonal().mean()
+    return torch.linalg.solve(xtx + lam * torch.eye(xtx.shape[0], device=xs.device, dtype=xs.dtype), xs.T @ yc)
+
+
+def pooled_pearson(p: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
+    """Per track, Pearson of ``p`` and ``t`` ``[N, T]`` over all rows."""
+    p, t = p - p.mean(0), t - t.mean(0)
+    return (p * t).sum(0) / (p.norm(dim=0) * t.norm(dim=0)).clamp_min(1e-12)
+
+
+@app.command()
+def probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT"),
+          untrained: list[str] = typer.Option([], help="LABEL=CHECKPOINT: that architecture with fresh weights"),
+          context: int = typer.Option(131072, help="bases given to the model, centred on each 131 kb window"),
+          against: str = typer.Option("", help="a label: paired differences to it"),
+          dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
+    dev = torch.device("cuda")
+    torch.cuda.init()
+    win = pl.read_csv(f"{BENCH}/v21/trackeval/windows.csv").to_dicts()
+    ids = json.load(open(f"{BENCH}-build/track24/first-framep.json"))
+    held, names = ids["windows"], ids["tracks"]
+    trows = list(csv.DictReader(open(f"{BENCH}/v21/trackeval/tracks.csv")))
+    chan = {r["file_id"]: int(r["channel"]) for r in trows}
+    assay = np.array([{r["file_id"]: r["assay"] for r in trows}[n] for n in names])
+    target = torch.from_numpy(np.log1p(np.load(f"{BENCH}/track24/target_128bp.npy")[:, :, [chan[n] for n in names]]
+                                       .astype(np.float32)))                    # [96, 1024, 24]
+    fit = [i for i in range(len(win)) if i not in set(held)]
+    dev_w = fit[::5]
+    tr_w = [i for i in fit if i not in set(dev_w)]
+    gen = Genome()
+    flank = (context - 131072) // 2
+    if flank < 0 or flank % 128:
+        raise typer.BadParameter("--context must be 131072 plus a multiple of 256")
+    res, per_window = {}, {}
+    for spec, fresh in [(c, False) for c in checkpoints] + [(c, True) for c in untrained]:
+        label, path = spec.split("=", 1)
+        torch.manual_seed(seed)
+        model, cell, step, kind = load_dna(path, fresh, dev)
+        feats = []
+        t0 = time.time()
+        with torch.no_grad(), autocast_of(dtype):
+            for w in win:
+                codes = torch.from_numpy(gen.codes(w["chrom"], w["start"] - flank, w["end"] + flank)).to(dev)
+                h = J.dna_states(model, codes[None])[0].float()                 # [cells, d]
+                h = h[flank // cell:(flank + 131072) // cell]
+                feats.append(h.reshape(1024, 128 // cell, -1).mean(1).cpu())
+        x = torch.stack(feats)                                                  # [96, 1024, d]
+        del model
+        torch.cuda.empty_cache()
+        flat = lambda a, idx: a[idx].reshape(-1, a.shape[-1]).to(dev).float()   # noqa: E731
+        mu, sd = flat(x, fit).mean(0), flat(x, fit).std(0).clamp_min(1e-6)
+        norm = lambda idx: (flat(x, idx) - mu) / sd                             # noqa: E731
+        ymean = flat(target, tr_w).mean(0)
+        best = (-2.0, None)
+        for a in (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0):
+            w_ = _solve(norm(tr_w), flat(target, tr_w) - ymean, a)
+            r = float(pooled_pearson(norm(dev_w) @ w_ + ymean, flat(target, dev_w)).mean())
+            if r > best[0]:
+                best = (r, a)
+        ymean = flat(target, fit).mean(0)
+        w_ = _solve(norm(fit), flat(target, fit) - ymean, best[1])
+        p = (norm(held) @ w_ + ymean).reshape(len(held), 1024, -1)
+        t = target[held].to(dev)
+        r = pooled_pearson(p.reshape(-1, p.shape[-1]), t.reshape(-1, t.shape[-1])).cpu().numpy()
+        # per-window moments, for the paired interval
+        mom = torch.stack([p.sum(1), t.sum(1), (p * p).sum(1), (t * t).sum(1), (p * t).sum(1)], -1).cpu().numpy()
+        per_window[label] = mom
+        res[label] = dict(checkpoint=path, kind=kind, step=step, fresh=fresh, d=int(x.shape[-1]), cell=cell,
+                          alpha=best[1], dev_pearson=best[0], all=float(r.mean()),
+                          by_assay={a: float(r[assay == a].mean()) for a in sorted(set(assay))},
+                          per_track=[float(v) for v in r], seconds=round(time.time() - t0))
+        print(f"{label}: step {step}, {kind}{' (fresh weights)' if fresh else ''}, d {x.shape[-1]}: "
+              f"24 tracks {r.mean():.4f}; " + ", ".join(f"{a} {v:.3f}" for a, v in res[label]["by_assay"].items()),
+              flush=True)
+    if against:
+        rng = np.random.default_rng(seed)
+        idx = rng.integers(0, len(held), (draws, len(held)))
+        n = len(held) * 1024
+
+        def r_of(m):
+            sx, sy, sxx, syy, sxy = np.moveaxis(m, -1, 0)
+            return (n * sxy - sx * sy) / np.sqrt((n * sxx - sx ** 2) * (n * syy - sy ** 2))
+
+        base = r_of(per_window[against][idx].sum(1))
+        for label, mom in per_window.items():
+            if label == against:
+                continue
+            d = r_of(mom[idx].sum(1)) - base                                    # [draws, tracks]
+            out_d = {}
+            for g in ["all"] + sorted(set(assay)):
+                m = np.ones(len(assay), bool) if g == "all" else assay == g
+                lo, hi = np.percentile(d[:, m].mean(1), [2.5, 97.5])
+                point = (res[label]["all"] - res[against]["all"]) if g == "all" else \
+                    (res[label]["by_assay"][g] - res[against]["by_assay"][g])
+                out_d[g] = [float(point), float(lo), float(hi)]
+            res[label]["minus_" + against] = out_d
+            print(f"{label} minus {against}: {out_d['all'][0]:+.4f} [{out_d['all'][1]:+.4f}, {out_d['all'][2]:+.4f}]",
+                  flush=True)
+    json.dump(dict(context=context, fit_windows=len(fit), held_out_windows=len(held), tracks=names,
+                   score="ridge readout on frozen DNA states; per track Pearson of log1p over all cells of the "
+                         "held-out windows pooled; mean over tracks", models=res), open(out, "w"), indent=1)
+
+
+if __name__ == "__main__":
+    app()

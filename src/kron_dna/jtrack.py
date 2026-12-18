@@ -1,0 +1,384 @@
+"""A JEPA of its own across genome and tracks (DECISIONS D11; Anton, 18 Dec 2026: "Proper JEPA should deal with
+genomics and tracks and not synthetic things like loss of the main model").
+
+Three parts, trained together from random weights, with no supervised head, no U-Net decoder and no hidden-base loss:
+
+- a DNA encoder (any module ``[B, L] base codes -> [B, cells, d]``; :func:`dna_states` runs a ``KronGenome``'s
+  convolution tower and KronLSTM core and stops there);
+- a track encoder (:class:`TrackEncoder`) that turns the measured tracks of the window, a table ``[cells, channels]``
+  read from the pre-binned track stores (:class:`TrackTable`), into one state per cell;
+- a predictor (:class:`Predictor`) from the DNA states to the track encoder's states.
+
+The loss (:func:`jtrack_loss`) is the squared distance between the predicted and the measured track state, plus an
+anti-collapse regulariser on each side: SIGReg (LeJEPA's Epps-Pulley test of random 1-D projections against N(0, 1);
+here on the raw states, so it also fixes their mean and scale: a variant that rescales first would let both sides
+shrink to a point) and SADL's supply term (Sun et al., arXiv:2611.21596; their code is MIT, github.com/zju3dv/SADL,
+read at dc19e23; this is our own short form of their eq. 3-10). SADL compares what the regularised endpoint asks for
+(``demand``) with what the encoder's output carries between samples (``supply``) and pushes only while supply is the
+smaller; it sees a shared mean and a flat direction, which a regulariser on centred, scaled states does not.
+
+The control (``track_kind="fixed"``) replaces the learned track encoder by a fixed random projection of the tracks,
+standardised by running statistics: a target that cannot collapse and that is close to what supervised track heads
+already learn. A learned track encoder has to beat it, or it adds nothing.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from kron_dna import xheads as XH
+
+
+# --------------------------------------------------------------------------------------------------------- config
+
+@dataclass
+class JTrackConfig:
+    channels: list = field(default_factory=list)   # channels per store, in the table's order
+    stores: list = field(default_factory=list)     # their names (for the record)
+    d_dna: int = 384            # width of the DNA encoder's states
+    d_z: int = 128              # width of the shared space (track states and their predictions)
+    cell: int = 64              # bases per cell: the DNA encoder's step
+    track_kind: str = "conv"    # "conv": learned (a linear map of all channels, then convolutions along the genome);
+                                # "fixed": the control, a fixed random projection
+    track_width: int = 256
+    track_layers: int = 3       # conv: residual blocks, kernel 5, dilations 1, 2, 4, ...
+    pred_hidden: int = 512
+    pred_layers: int = 2        # hidden layers of the per-cell predictor
+    seed: int = 0               # of the fixed projection
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+# ---------------------------------------------------------------------------------------------------------- data
+
+class TrackTable:
+    """The measured tracks of a window as one table: every channel of the given pre-binned stores (kind
+    ``tracks_binned``; :class:`kron_dna.xheads.BinnedTrackStore`), on cells of ``cell`` bases. A store finer than the
+    cell is averaged over it, a coarser one repeated. Values are the stores' training targets (signal over the
+    track's non-zero mean, soft-clipped: :func:`kron_dna.xheads.targets_of`)."""
+
+    def __init__(self, stores: dict, cell: int = 64) -> None:
+        self.cell = int(cell)
+        self.names, self.stores = [], []
+        for name, st in stores.items():
+            if getattr(st, "kind", "") != "tracks_binned":
+                raise ValueError(f"{name}: a {getattr(st, 'kind', type(st).__name__)} store is not a binned track store")
+            b = int(st.bin)
+            if b <= 0 or (max(b, self.cell) % min(b, self.cell)):
+                raise ValueError(f"{name}: bin {b} does not nest with the {self.cell}-base cell")
+            self.names.append(name)
+            self.stores.append(st)
+        self.channels = [len(st.ids) for st in self.stores]
+        self.n = int(sum(self.channels))
+        self.grid = int(np.lcm.reduce([self.cell] + [int(st.bin) for st in self.stores]))   # windows start on it
+
+    @classmethod
+    def open(cls, spec: list[str], cell: int = 64) -> "TrackTable":
+        """``spec``: ``NAME:PATH`` per store."""
+        stores = {}
+        for s in spec:
+            name, path = s.split(":", 1)
+            stores[name] = XH.open_store(path)
+        return cls(stores, cell)
+
+    def read(self, at: int, length: int, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """``(x [length / cell, channels] float32, covered [channels] bool)`` of global bases ``at:at + length``.
+        ``flip``: the other strand (rows reversed, each channel its strand partner's, in this channel's units), as the
+        stores' own ``window(flip=True)``. A channel whose source does not cover the window reads zero and is not
+        ``covered``."""
+        if at % self.grid or length % self.grid:
+            raise ValueError(f"a window at {at} of {length} bases is off the table's {self.grid}-base grid")
+        cells = length // self.cell
+        out = np.zeros((cells, self.n), dtype=np.float32)
+        cov = np.ones(self.n, dtype=bool)
+        k = 0
+        for st, c in zip(self.stores, self.channels):
+            b = int(st.bin)
+            rows = np.asarray(XH.read_rows(st.target, at // b, at // b + length // b), dtype=np.float32)
+            if flip:
+                rows = rows[::-1][:, st.swap] * np.asarray(st.flip_gain, dtype=np.float32)
+            if b < self.cell:
+                rows = rows.reshape(cells, self.cell // b, c).mean(1)
+            elif b > self.cell:
+                rows = np.repeat(rows, b // self.cell, axis=0)
+            ok = st.covered(at, length)
+            if flip:
+                ok = ok[st.swap]
+            out[:, k:k + c] = rows * ok[None, :]
+            cov[k:k + c] = ok
+            k += c
+        return out, cov
+
+
+# -------------------------------------------------------------------------------------------------------- modules
+
+class _ResConv(nn.Module):
+    def __init__(self, width: int, dilation: int) -> None:
+        super().__init__()
+        self.norm = nn.GroupNorm(1, width)
+        self.conv = nn.Conv1d(width, width, 5, padding=2 * dilation, dilation=dilation)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:           # [B, width, cells]
+        return x + self.conv(F.gelu(self.norm(x)))
+
+
+class TrackEncoder(nn.Module):
+    """``x [B, cells, channels]`` (and ``covered [B, channels]``) -> ``(h [B, cells, width], z [B, cells, d_z])``:
+    ``h`` is the encoder's output, ``z`` its projection into the shared space (SADL's encoder output and endpoint).
+    The input is log1p of the table. ``fixed``: ``h`` is ``z``, a fixed random projection standardised by running
+    statistics, with no trained parameter."""
+
+    def __init__(self, c: JTrackConfig) -> None:
+        super().__init__()
+        self.kind = c.track_kind
+        n = int(sum(c.channels))
+        if self.kind == "fixed":
+            g = torch.Generator().manual_seed(int(c.seed))
+            self.register_buffer("proj", torch.randn(n, c.d_z, generator=g) / math.sqrt(max(n, 1)))
+            self.norm = nn.BatchNorm1d(c.d_z, affine=False, momentum=0.05)
+        elif self.kind == "conv":
+            self.inp = nn.Linear(n, c.track_width)
+            self.blocks = nn.ModuleList(_ResConv(c.track_width, 2 ** i) for i in range(c.track_layers))
+            self.out_norm = nn.GroupNorm(1, c.track_width)
+            self.out = nn.Linear(c.track_width, c.d_z)
+        else:
+            raise ValueError(f"track_kind {self.kind!r}: conv or fixed")
+
+    def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
+        x = torch.log1p(x.float().clamp_min(0))
+        if covered is not None:
+            x = x * covered.unsqueeze(1).to(x.dtype)
+        if self.kind == "fixed":
+            z = (x @ self.proj).transpose(1, 2)                   # [B, d_z, cells]
+            z = self.norm(z).transpose(1, 2)
+            return z, z
+        h = self.inp(x).transpose(1, 2)                           # [B, width, cells]
+        for block in self.blocks:
+            h = block(h)
+        h = F.gelu(self.out_norm(h)).transpose(1, 2)              # [B, cells, width]
+        return h, self.out(h)
+
+
+class Predictor(nn.Module):
+    """Per cell: DNA state -> predicted track state. Small on purpose: what the prediction needs has to be in the
+    DNA encoder's states."""
+
+    def __init__(self, c: JTrackConfig) -> None:
+        super().__init__()
+        layers, d = [], c.d_dna
+        for _ in range(c.pred_layers):
+            layers += [nn.Linear(d, c.pred_hidden), nn.GELU()]
+            d = c.pred_hidden
+        self.net = nn.Sequential(*layers, nn.Linear(d, c.d_z))
+
+    def forward(self, h: torch.Tensor) -> torch.Tensor:
+        return self.net(h)
+
+
+def dna_states(model, seq: torch.Tensor) -> torch.Tensor:
+    """A ``KronGenome``'s core states ``[B, L / 2**n_down, d_model]`` of ``seq`` ``[B, L]``: the convolution tower
+    down to the cells and the KronLSTM core, each row its own segment, as ``KronGenome.forward`` before its decoder.
+    Nothing past the core runs."""
+    b = seq.shape[0]
+    x, _ = model.encode(seq, None)
+    h = x.transpose(1, 2)
+    ctx = None
+    if getattr(model, "context", None) is not None:
+        ctx = model.context_rows(None, b, seq.device)
+        h = h + ctx.unsqueeze(1).to(h.dtype)
+    bins = h.shape[1]
+    cu = torch.arange(0, b * bins + 1, bins, device=seq.device, dtype=torch.int32)
+    ck = bool(getattr(model, "checkpoint_core", False)) and torch.is_grad_enabled()
+    return model.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx, checkpoint=ck).reshape(b, bins, -1)
+
+
+# --------------------------------------------------------------------------------------------------------- losses
+
+_T = 17   # points of the characteristic function, on [-3, 3]
+
+
+def sigreg(z: torch.Tensor, n_dirs: int = 256, generator: torch.Generator | None = None) -> torch.Tensor:
+    """Epps-Pulley distance of ``z`` ``[N, d]`` from N(0, I), averaged over ``n_dirs`` random unit directions: the
+    squared gap between the projections' empirical characteristic function and exp(-t^2 / 2), weighted by the same
+    Gaussian. No centring and no rescaling: a shifted, shrunk or flat ``z`` pays. Zero in expectation for a standard
+    normal sample; :func:`sigreg_at_collapse` for a point."""
+    z = z.float()
+    dirs = torch.randn(z.shape[1], n_dirs, device=z.device, generator=generator)
+    proj = z @ (dirs / dirs.norm(dim=0))                               # [N, n_dirs]
+    t = torch.linspace(-3, 3, _T, device=z.device)
+    arg = proj.unsqueeze(-1) * t
+    gauss = torch.exp(-t.pow(2) / 2)
+    return (((torch.cos(arg).mean(0) - gauss).pow(2) + torch.sin(arg).mean(0).pow(2)) * gauss).mean()
+
+
+def sigreg_at_collapse() -> float:
+    """:func:`sigreg` of states that are all zero: SADL's reference D(0)."""
+    t = torch.linspace(-3, 3, _T)
+    g = torch.exp(-t.pow(2) / 2)
+    return float(((1 - g).pow(2) * g).mean())
+
+
+def excitation(u: torch.Tensor, snr: float = 9.0, eps: float = 1e-6) -> torch.Tensor:
+    """SADL's excitation (eq. 3) of ``u`` ``[N, d]``: logdet(I + snr * Cov(u) / e) / (d * log(1 + snr)), ``e`` the
+    uncentred mean energy per coordinate. In [0, 1]: low when a mean shared by all samples carries the energy, and
+    when the variation between samples sits in few directions."""
+    u = u.float()
+    c = u - u.mean(0, keepdim=True)
+    cov = c.T @ c / u.shape[0]
+    e = u.pow(2).mean().clamp_min(eps)
+    eye = torch.eye(cov.shape[0], device=u.device, dtype=cov.dtype)
+    return (torch.linalg.slogdet(eye + snr * cov / e)[1] / (cov.shape[0] * math.log1p(snr))).clamp(0.0, 1.0)
+
+
+def transmission(h: torch.Tensor, z: torch.Tensor, snr: float = 9.0, ridge: float = 1e-3) -> torch.Tensor:
+    """SADL's transmission (eq. 4-5) from ``h`` ``[N, dh]`` to ``z`` ``[N, dz]``: the same log-det form on their
+    ridge-regularised canonical correlations, over min(dh, dz) directions. In [0, 1]: 1 when ``z`` is a full-rank
+    linear function of ``h``."""
+    h, z = h.float(), z.float()
+    h, z = h - h.mean(0, keepdim=True), z - z.mean(0, keepdim=True)
+    n = h.shape[0]
+
+    def whiten(a: torch.Tensor) -> torch.Tensor:
+        cov = a.T @ a / n
+        cov = cov + ridge * cov.diagonal().mean().clamp_min(1e-12) * torch.eye(cov.shape[0], device=a.device)
+        return torch.linalg.cholesky(cov)
+
+    lh, lz = whiten(h), whiten(z)
+    m = torch.linalg.solve_triangular(lh, h.T @ z / n, upper=False)                     # Lh^-1 Chz
+    m = torch.linalg.solve_triangular(lz, m.T, upper=False).T                           # ... Lz^-T
+    rho2 = torch.linalg.svdvals(m).clamp(0.0, 1.0).pow(2)
+    k = min(h.shape[1], z.shape[1])
+    return (torch.log1p(snr * rho2).sum() / (k * math.log1p(snr))).clamp(0.0, 1.0)
+
+
+def sadl_gap(h: torch.Tensor, z: torch.Tensor, d_z: torch.Tensor, snr: float = 9.0, eps: float = 1e-6) -> tuple:
+    """SADL's supply term (eq. 6-10) for an encoder output ``h`` and its regularised endpoint ``z`` (both ``[N, .]``),
+    ``d_z`` the endpoint's regulariser value (:func:`sigreg`). Demand q = sqrt(readout * excitation(z)), both on the
+    detached endpoint, readout = clip(1 - D(z) / D(0), 0, 1); supply k = min(excitation(h), transmission(h, z
+    detached)). Returns ``(loss, demand, supply)``, loss = relu(log((q + eps) / (k + eps)))^2: zero while the
+    encoder carries at least what the endpoint shows."""
+    zd = z.detach()
+    readout = (1.0 - d_z.detach() / sigreg_at_collapse()).clamp(0.0, 1.0)
+    demand = torch.sqrt(readout * excitation(zd, snr, eps))
+    supply = torch.minimum(excitation(h, snr, eps), transmission(h, zd, snr))
+    return F.relu(torch.log((demand + eps) / (supply + eps))).pow(2), demand, supply
+
+
+def effective_rank(z: torch.Tensor) -> float:
+    """exp of the entropy of the normalised singular values of centred ``z`` ``[N, d]``."""
+    z = z.float() - z.float().mean(0, keepdim=True)
+    s = torch.linalg.svdvals(z)
+    p = s / s.sum().clamp_min(1e-12)
+    return float(torch.exp(-(p * p.clamp_min(1e-12).log()).sum()))
+
+
+def sample_share(u: torch.Tensor) -> float:
+    """Share of ``u``'s energy that differs between samples (SADL's diagnostic): tr Cov / E|u|^2."""
+    u = u.float()
+    return float((u - u.mean(0, keepdim=True)).pow(2).sum() / u.pow(2).sum().clamp_min(1e-12))
+
+
+def _subset(n: int, limit: int, device, generator: torch.Generator | None) -> torch.Tensor | None:
+    return torch.randperm(n, device=device, generator=generator)[:limit] if n > limit else None
+
+
+def jtrack_loss(h_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor, z_trk: torch.Tensor, *,
+                reg_weight: float = 25.0, sadl_weight: float = 0.01, learned_target: bool = True,
+                stop_target: bool = False, samples: int = 4096, generator: torch.Generator | None = None,
+                diagnostics: bool = False, bank_pred: torch.Tensor | None = None,
+                bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
+    """The training loss of one step and its parts. Inputs are ``[B, cells, .]``: the DNA encoder's states, their
+    prediction of the track state, the track encoder's output and its state.
+
+    - ``pred``: mean squared distance between ``z_pred`` and ``z_trk`` (``stop_target``: the target detached, so
+      only the DNA side learns to predict; default off, as LeJEPA, since the regulariser holds the target up).
+    - ``reg``: :func:`sigreg` of ``z_pred`` and, with a learned target, of ``z_trk``, times ``reg_weight``.
+    - ``sadl``: :func:`sadl_gap` of (``h_dna``, ``z_pred``) and, with a learned target, of (``h_trk``, ``z_trk``),
+      times ``sadl_weight``.
+
+    The statistics run in single precision on at most ``samples`` cells drawn from the batch. ``bank_pred`` and
+    ``bank_trk`` (``[M, d_z]``, detached states of earlier windows) join the batch's cells in the regulariser only:
+    the cells of one window are not the population (a silent region and an active one differ as wholes), so a
+    regulariser over one window alone would normalise every window to itself; with the bank it tests the states of
+    many windows at once while the gradient still flows through this batch's."""
+    with torch.autocast(device_type=z_pred.device.type, enabled=False):
+        flat = lambda a: a.reshape(-1, a.shape[-1]).float()             # noqa: E731
+        hd, zp, ht, zt = flat(h_dna), flat(z_pred), flat(h_trk), flat(z_trk)
+        target = zt.detach() if (stop_target or not learned_target) else zt
+        pred = (zp - target).pow(2).mean()
+        idx = _subset(zp.shape[0], samples, zp.device, generator)
+        if idx is not None:
+            hd, zp, ht, zt = hd[idx], zp[idx], ht[idx], zt[idx]
+        join = lambda z, bank: z if bank is None or not len(bank) else torch.cat([z, bank.detach().float()])  # noqa: E731
+        d_pred = sigreg(join(zp, bank_pred), generator=generator)
+        reg, sadl = d_pred, zp.new_zeros(())
+        parts = dict(pred=float(pred.detach()), reg_pred=float(d_pred.detach()))
+        if learned_target:
+            d_trk = sigreg(join(zt, bank_trk), generator=generator)
+            reg = reg + d_trk
+            parts["reg_trk"] = float(d_trk.detach())
+        if sadl_weight > 0:
+            g, q, k = sadl_gap(hd, zp, d_pred)
+            sadl = sadl + g
+            parts.update(sadl_dna=float(g.detach()), demand_dna=float(q), supply_dna=float(k.detach()))
+            if learned_target:
+                g, q, k = sadl_gap(ht, zt, d_trk)
+                sadl = sadl + g
+                parts.update(sadl_trk=float(g.detach()), demand_trk=float(q), supply_trk=float(k.detach()))
+        total = pred + reg_weight * reg + sadl_weight * sadl
+        parts["total"] = float(total.detach())
+        if diagnostics:
+            with torch.no_grad():
+                parts.update(rank_dna=effective_rank(hd), rank_pred=effective_rank(zp), rank_trk=effective_rank(zt),
+                             share_dna=sample_share(hd), share_trk=sample_share(ht),
+                             std_min_pred=float(zp.std(0).min()), std_min_trk=float(zt.std(0).min()),
+                             std_mean_trk=float(zt.std(0).mean()),
+                             # how much of the target a linear map of the prediction explains, per dimension
+                             r2=float(1 - (zp - zt).pow(2).mean() / zt.var(0).mean().clamp_min(1e-12)))
+    return total, parts
+
+
+# ------------------------------------------------------------------------------------------------------- windows
+
+def training_contigs(contigs, held_out: tuple[str, ...], length: int, grid: int) -> list[tuple[str, int, int, int]]:
+    """``(chrom, start, end, offset)`` of the gap-free contigs a training window may come from: on a numbered
+    chromosome or X, not ``held_out``, with room for a window of ``length`` bases on the ``grid``. ``contigs``:
+    rows with ``chrom``, ``start``, ``end``, ``offset`` (the genome's layout)."""
+    out = []
+    for r in contigs:
+        ch = r["chrom"]
+        name = ch[3:] if ch.startswith("chr") else ch
+        if ch in held_out or not (name.isdigit() or name == "X"):
+            continue
+        if r["end"] - r["start"] >= length + grid:
+            out.append((ch, int(r["start"]), int(r["end"]), int(r["offset"])))
+    return out
+
+
+def draw_window(contigs: list, length: int, grid: int, rng: np.random.Generator) -> int:
+    """The global offset (a multiple of ``grid``) of a window of ``length`` bases inside one contig, contigs drawn
+    by their room."""
+    room = np.array([e - s - length for _, s, e, _ in contigs], dtype=np.float64)
+    i = int(rng.choice(len(contigs), p=room / room.sum()))
+    _, s, e, off = contigs[i]
+    lo = -(-off // grid) * grid                                   # first grid point inside the contig
+    hi = (off + (e - s) - length) // grid * grid
+    return int(rng.integers(lo // grid, hi // grid + 1)) * grid
+
+
+def save_checkpoint(path: str | Path, *, dna_config: dict, jt: JTrackConfig, dna, track, pred, step: int,
+                    optimizer=None, record: dict | None = None) -> None:
+    state = dict(dna_config=dna_config, jt=jt.to_dict(), dna=dna.state_dict(), track=track.state_dict(),
+                 pred=pred.state_dict(), step=int(step), record=record or {})
+    if optimizer is not None:
+        state["optimizer"] = optimizer.state_dict()
+    tmp = Path(str(path) + ".tmp")
+    torch.save(state, tmp)
+    tmp.replace(path)
