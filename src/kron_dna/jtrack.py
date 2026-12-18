@@ -46,6 +46,7 @@ class JTrackConfig:
     d_dna: int = 384            # width of the DNA encoder's states
     d_z: int = 128              # width of the shared space (track states and their predictions)
     cell: int = 64              # bases per cell: the DNA encoder's step
+    sub: int = 1                # table cells per encoder cell (a 32-base table under a 64-base encoder: 2)
     track_kind: str = "conv"    # "conv": learned (a linear map of all channels, then convolutions along the genome);
                                 # "core": merged (Anton 651854373): a linear map of all channels into the DNA
                                 # encoder's own core, which then reads the tracks with the weights it reads DNA with;
@@ -63,25 +64,36 @@ class JTrackConfig:
 # ---------------------------------------------------------------------------------------------------------- data
 
 class TrackTable:
-    """The measured tracks of a window as one table: every channel of the given pre-binned stores (kind
-    ``tracks_binned``; :class:`kron_dna.xheads.BinnedTrackStore`), on cells of ``cell`` bases. A store finer than the
-    cell is averaged over it, a coarser one repeated. Values are the stores' training targets (signal over the
-    track's non-zero mean, soft-clipped: :func:`kron_dna.xheads.targets_of`)."""
+    """The measured tracks of a window as one table: every channel of the given track stores, on cells of ``cell``
+    bases. Two kinds of store are read: pre-binned ones (kind ``tracks_binned``,
+    :class:`kron_dna.xheads.BinnedTrackStore`; one finer than the cell is averaged over it, a coarser one repeated)
+    and per-base ones (kind ``tracks``, :class:`kron_dna.xheads.TrackStore`, as the NTv3 collection's sets for
+    cattle and rat; averaged over the cell). Values are the stores' training targets (signal over the track's
+    non-zero mean, soft-clipped: :func:`kron_dna.xheads.targets_of`).
+
+    ``cell`` is the table's own cell, which may be finer than the DNA encoder's: a sharp assay is read at 32 bases
+    (Anton, 18 Dec: ATAC at 32 bp or lower) while the encoder steps at 64; the model then takes ``sub`` table cells
+    per encoder cell (:func:`fold_cells`)."""
+
+    KINDS = ("tracks_binned", "tracks")
 
     def __init__(self, stores: dict, cell: int = 64) -> None:
         self.cell = int(cell)
         self.names, self.stores = [], []
         for name, st in stores.items():
-            if getattr(st, "kind", "") != "tracks_binned":
-                raise ValueError(f"{name}: a {getattr(st, 'kind', type(st).__name__)} store is not a binned track store")
-            b = int(st.bin)
+            kind = getattr(st, "kind", "")
+            if kind not in self.KINDS:
+                raise ValueError(f"{name}: a {kind or type(st).__name__} store is not a binned track store "
+                                 f"or a per-base one")
+            b = 1 if kind == "tracks" else int(st.bin)
             if b <= 0 or (max(b, self.cell) % min(b, self.cell)):
                 raise ValueError(f"{name}: bin {b} does not nest with the {self.cell}-base cell")
             self.names.append(name)
             self.stores.append(st)
+        self.bins = [1 if st.kind == "tracks" else int(st.bin) for st in self.stores]
         self.channels = [len(st.ids) for st in self.stores]
         self.n = int(sum(self.channels))
-        self.grid = int(np.lcm.reduce([self.cell] + [int(st.bin) for st in self.stores]))   # windows start on it
+        self.grid = int(np.lcm.reduce([self.cell] + self.bins))   # windows start on it
 
     @classmethod
     def open(cls, spec: list[str], cell: int = 64) -> "TrackTable":
@@ -92,33 +104,51 @@ class TrackTable:
             stores[name] = XH.open_store(path)
         return cls(stores, cell)
 
+    def _dense(self, st, at: int, length: int, flip: bool) -> np.ndarray:
+        """A per-base store's targets of the window, ``[length, T]`` float32."""
+        u8 = torch.from_numpy(np.ascontiguousarray(st.window(at, length, length, flip)))
+        consts = (torch.as_tensor(np.asarray(v)) for v in (st.scales, st.nonzero_mean, st.is_rna))
+        return XH.targets_of(u8, *consts).numpy()
+
     def read(self, at: int, length: int, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
         """``(x [length / cell, channels] float32, covered [channels] bool)`` of global bases ``at:at + length``.
         ``flip``: the other strand (rows reversed, each channel its strand partner's, in this channel's units), as the
         stores' own ``window(flip=True)``. A channel whose source does not cover the window reads zero and is not
-        ``covered``."""
+        ``covered`` (pre-binned stores record that; a per-base store's channels count as covered)."""
         if at % self.grid or length % self.grid:
             raise ValueError(f"a window at {at} of {length} bases is off the table's {self.grid}-base grid")
         cells = length // self.cell
         out = np.zeros((cells, self.n), dtype=np.float32)
         cov = np.ones(self.n, dtype=bool)
         k = 0
-        for st, c in zip(self.stores, self.channels):
-            b = int(st.bin)
-            rows = np.asarray(XH.read_rows(st.target, at // b, at // b + length // b), dtype=np.float32)
-            if flip:
-                rows = rows[::-1][:, st.swap] * np.asarray(st.flip_gain, dtype=np.float32)
+        for st, c, b in zip(self.stores, self.channels, self.bins):
+            if st.kind == "tracks":
+                rows = self._dense(st, at, length, flip)
+                ok = np.ones(c, dtype=bool)
+            else:
+                rows = np.asarray(XH.read_rows(st.target, at // b, at // b + length // b), dtype=np.float32)
+                if flip:
+                    rows = rows[::-1][:, st.swap] * np.asarray(st.flip_gain, dtype=np.float32)
+                ok = st.covered(at, length)
+                if flip:
+                    ok = ok[st.swap]
             if b < self.cell:
                 rows = rows.reshape(cells, self.cell // b, c).mean(1)
             elif b > self.cell:
                 rows = np.repeat(rows, b // self.cell, axis=0)
-            ok = st.covered(at, length)
-            if flip:
-                ok = ok[st.swap]
             out[:, k:k + c] = rows * ok[None, :]
             cov[k:k + c] = ok
             k += c
         return out, cov
+
+
+def fold_cells(x: torch.Tensor, sub: int) -> torch.Tensor:
+    """``[..., cells * sub, C]`` (a table finer than the encoder) as ``[..., cells, sub * C]``: each encoder cell's
+    ``sub`` table cells side by side, so the track encoder's first layer sees the finer shape."""
+    if sub == 1:
+        return x
+    *lead, n, c = x.shape
+    return x.reshape(*lead, n // sub, sub * c)
 
 
 # -------------------------------------------------------------------------------------------------------- modules
@@ -172,7 +202,8 @@ class TrackEncoder(nn.Module):
     def __init__(self, c: JTrackConfig) -> None:
         super().__init__()
         self.kind = c.track_kind
-        n = int(sum(c.channels))
+        self.sub = int(c.sub)
+        n = int(sum(c.channels)) * self.sub
         self.inorm = RunningNorm(n)
         if self.kind == "fixed":
             g = torch.Generator().manual_seed(int(c.seed))
@@ -189,10 +220,10 @@ class TrackEncoder(nn.Module):
         else:
             raise ValueError(f"track_kind {self.kind!r}: conv, core or fixed")
 
-    @staticmethod
-    def features(x: torch.Tensor) -> torch.Tensor:
-        """The table as the encoder reads it before centring: log1p of the non-negative targets."""
-        return torch.log1p(x.float().clamp_min(0))
+    def features(self, x: torch.Tensor) -> torch.Tensor:
+        """The table as the encoder reads it before centring: log1p of the non-negative targets, ``sub`` table
+        cells folded into each encoder cell."""
+        return fold_cells(torch.log1p(x.float().clamp_min(0)), self.sub)
 
     def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None
                 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -200,7 +231,7 @@ class TrackEncoder(nn.Module):
         (:func:`core_states` on the DNA model)."""
         x = self.inorm(self.features(x))
         if covered is not None:                                   # an uncovered channel reads as its genome mean
-            x = x * covered.unsqueeze(1).to(x.dtype)
+            x = x * covered.repeat(1, self.sub).unsqueeze(1).to(x.dtype)
         if self.kind == "fixed":
             z = (x @ self.proj).transpose(1, 2)                   # [B, d_z, cells]
             z = self.norm(z).transpose(1, 2)

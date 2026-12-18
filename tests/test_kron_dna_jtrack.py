@@ -69,6 +69,48 @@ def test_table_flip_reverses_rows_and_swaps_strand_partners():
     np.testing.assert_allclose(y[:, 1], x[::-1, 0] * 0.5, rtol=1e-6)
 
 
+def fake_dense(bases: int, channels: int, seed: int):
+    """A per-base store (kind ``tracks``): bytes that decode to signal, as ``TrackStore``."""
+    rng = np.random.default_rng(seed)
+    st = types.SimpleNamespace(kind="tracks", ids=[f"d{i}" for i in range(channels)],
+                               dense=rng.integers(0, 200, (bases, channels), dtype=np.uint8),
+                               scales=np.full(channels, 2.0, dtype=np.float32),
+                               nonzero_mean=np.full(channels, 0.5, dtype=np.float32),
+                               is_rna=np.zeros(channels, dtype=bool), swap=np.arange(channels))
+    st.window = lambda at, take, width, flip=False: (st.dense[at:at + take][::-1] if flip else st.dense[at:at + take])
+    return st
+
+
+def test_table_reads_a_per_base_store_as_cell_means_of_its_targets():
+    from kron_dna import xheads as XH
+    st = fake_dense(1024, 3, 0)
+    t = J.TrackTable({"cow": st}, cell=32)
+    assert (t.grid, t.bins, t.n) == (32, [1], 3)
+    x, cov = t.read(64, 256)
+    assert x.shape == (8, 3) and cov.all()
+    want = XH.targets_of(torch.from_numpy(st.dense[64:320].copy()), torch.from_numpy(st.scales),
+                         torch.from_numpy(st.nonzero_mean), torch.from_numpy(st.is_rna)).numpy()
+    np.testing.assert_allclose(x, want.reshape(8, 32, 3).mean(1), rtol=1e-5)
+    y, _ = t.read(64, 256, flip=True)
+    np.testing.assert_allclose(y, x[::-1], rtol=1e-5)
+
+
+def test_a_table_finer_than_the_encoder_is_folded_into_its_cells():
+    fine = fake_store(64, 3, 32, 0)
+    t = J.TrackTable({"fine": fine}, cell=32)
+    x, cov = t.read(0, 512)                                             # 16 table cells of 32 bases
+    assert x.shape == (16, 3)
+    f = J.fold_cells(torch.from_numpy(x)[None], 2)
+    assert f.shape == (1, 8, 6)
+    assert torch.equal(f[0, 0, :3], torch.from_numpy(x[0])) and torch.equal(f[0, 0, 3:], torch.from_numpy(x[1]))
+    c = J.JTrackConfig(channels=[3], d_z=4, sub=2, track_width=8, track_layers=1)
+    h, z = J.TrackEncoder(c)(torch.from_numpy(x)[None], torch.from_numpy(cov)[None])
+    assert h.shape == (1, 8, 8) and z.shape == (1, 8, 4)                # one state per encoder cell
+    assert J.TrackEncoder(c).inp.in_features == 6
+    fixed = J.TrackEncoder(J.JTrackConfig(channels=[3], d_z=4, sub=2, track_kind="fixed"))
+    assert fixed.proj.shape == (6, 4)
+
+
 def test_table_refuses_a_store_that_is_not_binned_tracks_or_does_not_nest():
     with pytest.raises(ValueError, match="not a binned track store"):
         J.TrackTable({"a": types.SimpleNamespace(kind="binary", bin=1, ids=["x"])})
