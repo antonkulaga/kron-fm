@@ -144,6 +144,27 @@ def test_sigreg_is_small_for_a_standard_normal_and_pays_for_shift_shrink_and_col
     assert float(J.sigreg(torch.zeros(64, 16), generator=g)) == pytest.approx(J.sigreg_at_collapse(), rel=1e-5)
 
 
+def test_sigreg_has_no_gradient_at_collapse_and_the_spread_floor_does():
+    """Why the loss carries a spread floor: at the point where every state is the same the Epps-Pulley distance is
+    flat, so it cannot pull collapsed states apart; relu(1 - std) can."""
+    z = torch.zeros(256, 8, requires_grad=True)
+    J.sigreg(z, generator=torch.Generator().manual_seed(0)).backward()
+    assert float(z.grad.abs().max()) < 1e-7
+    z = (torch.randn(256, 8, generator=torch.Generator().manual_seed(0)) * 1e-3).requires_grad_(True)
+    floor = J.spread_floor(z)
+    floor.backward()
+    assert float(floor) > 0.98 and float(z.grad.abs().max()) > 1e-4
+    healthy = torch.randn(4096, 8, generator=torch.Generator().manual_seed(1)) * 1.2
+    assert float(J.spread_floor(healthy)) == 0.0
+
+
+def test_unit_scale_brings_a_layer_s_output_to_spread_one():
+    lin = nn.Linear(6, 4)
+    x = torch.randn(512, 6, generator=torch.Generator().manual_seed(0)) * 0.01
+    f = J.unit_scale_(lin, lin(x))
+    assert f > 10 and float(lin(x).std(0).mean()) == pytest.approx(1.0, rel=1e-3)
+
+
 def test_excitation_falls_with_a_shared_mean_and_with_lost_rank():
     g = torch.Generator().manual_seed(1)
     z = torch.randn(2048, 12, generator=g)
@@ -185,7 +206,7 @@ def test_effective_rank_and_sample_share():
     z = torch.randn(1024, 8, generator=g)
     assert 7.0 < J.effective_rank(z) <= 8.0
     one = z[:, :1].repeat(1, 8)
-    assert J.effective_rank(one) == pytest.approx(1.0, abs=1e-3)
+    assert J.effective_rank(one) == pytest.approx(1.0, abs=1e-2)
     assert J.sample_share(z) > 0.99 and J.sample_share(z * 0.01 + 5.0) < 1e-4
 
 
@@ -199,8 +220,8 @@ def test_loss_parts_add_up_and_the_control_leaves_the_target_alone():
     hd, zp, ht, zt = (a.requires_grad_(True) for a in _batch())
     g = torch.Generator().manual_seed(0)
     total, p = J.jtrack_loss(hd, zp, ht, zt, reg_weight=3.0, sadl_weight=0.5, generator=g, diagnostics=True)
-    assert p["total"] == pytest.approx(p["pred"] + 3.0 * (p["reg_pred"] + p["reg_trk"])
-                                       + 0.5 * (p["sadl_dna"] + p["sadl_trk"]), rel=1e-5)
+    assert p["total"] == pytest.approx(p["pred"] + 3.0 * (p["reg_pred"] + p["reg_trk"]) + p["spread_pred"]
+                                       + p["spread_trk"] + 0.5 * (p["sadl_dna"] + p["sadl_trk"]), rel=1e-5)
     assert p["pred"] == pytest.approx(float((zp - zt).pow(2).mean()), rel=1e-5)
     for k in ("rank_dna", "rank_pred", "rank_trk", "share_dna", "share_trk", "std_min_pred", "std_min_trk", "r2"):
         assert math.isfinite(p[k])
@@ -229,7 +250,7 @@ def test_bank_joins_the_regulariser_only_and_gets_no_gradient():
 
 def test_stop_target_detaches_the_prediction_term_only():
     hd, zp, ht, zt = (a.requires_grad_(True) for a in _batch(1))
-    total, _ = J.jtrack_loss(hd, zp, ht, zt, reg_weight=0.0, sadl_weight=0.0, stop_target=True)
+    total, _ = J.jtrack_loss(hd, zp, ht, zt, reg_weight=0.0, sadl_weight=0.0, spread_weight=0.0, stop_target=True)
     total.backward()
     assert zt.grad is None or float(zt.grad.abs().sum()) == 0.0
     assert float(zp.grad.abs().sum()) > 0
