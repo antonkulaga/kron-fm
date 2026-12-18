@@ -2449,6 +2449,35 @@ Built today on requests from Anton's threads (trainer runs them):
   stream dropped at random in training including dropped entirely, and the test is the same human windows with
   and without tracks — if DNA-only approaches DNA-plus-tracks the model infers measured state from sequence;
   if not, it is a track autoencoder with a DNA input bolted on.
+- **What measured tracks we actually hold — the full inventory, 18 Dec late** (I got this wrong twice before
+  getting it right; see the lesson below). **Two separate trees:**
+  1. `data/interim/tracks/<genome>/` — our own built stores, **29 genomes**: chm13v2 49, hg38 44, mm10 14,
+     mm39 7, mouse T2T 6, ten mm10 strain genomes 3–5 each (incl. the held-out cast, nzo, 129s1), macaque T2T 2,
+     and **14 other mammals with Villar 2015 liver ChIP** (`liver-chip-villar2015-v1-bin128`, 4 channels:
+     H3K27ac, H3K27acmulti, H3K4me3, H3K4me3multi) — rat, pig, dog, cat, rabbit, marmoset, vervet, opossum,
+     Tasmanian devil, dolphin, two whales, a bat.
+  2. `data/interim/genome/<genome>/ntv3/` — **the NTv3 benchmark stores, 12 genomes**, which I had never
+     searched: hg38 34 (our own 34-track benchmark), chm13v2, **cattle 30** (RNA 5, ATAC 7, histone 12, TF
+     ChIP 6), **rat 12** (RNA 9, ATAC 3), yeast 12, fission yeast 7, rice 14, tomato 20, maize 8, arabidopsis 4,
+     malaria parasite 7, soil amoeba 7.
+  **Cattle is our best non-primate track set.** Astra found tree 2; the manifest is `<g>/ntv3/tracks.json`.
+- **Conditioning, for the JEPA (Anton 651857713):** nothing is unconditioned anywhere, but the vocabulary is not
+  one. Our stores: free-text `biosample`, no ontology id; **1,260 distinct strings, 1,220 after folding, 39
+  tissues written two ways (`Spleen`/`spleen`), 627 channels carrying one of those spellings, 26% of channels
+  with a name no other store uses.** NTv3 stores: the tissue is inside `description` with the assay suffixed
+  (`spleen_gene_expression`), every track in all 11 manifests has one. **The gap is form, not absence**, and it
+  needs a term table (1,220 names → UBERON/CL ids, plus a rule to strip the NTv3 suffix), not a normaliser.
+  Fixing it also repairs the CAGE matching that gave only 12 of 1,198 channels an AlphaGenome counterpart.
+- **`channel_split.py` (15862d2, with tests):** deals channels into readable and scored sides for the merged-JEPA
+  comparison, whole groups at a time, refusing any accession on both. Astra's review caught that lower-casing
+  alone left GTEx's `Heart - Left Ventricle` and ENCODE's `heart left ventricle` on opposite sides, so the key now
+  folds case, punctuation and spacing (groups 1,240 → 1,220). The CSVs carry `experiment` and `file` accessions.
+  Both splits in `kron-dna-build/channel-split/`: by assay+biosample 4,884 read / 2,094 scored; by biosample
+  4,972 / 2,006. **Source-level independence stays unverified** — a string match cannot establish it.
+- **A lesson about my own reporting, 18 Dec.** Three times tonight I gave a confident count from an incomplete
+  search: "tracks for human and mouse only" from a 40-folder sample; "no cattle anywhere" from one tree; "the
+  NTv3 stores have no biosample field" from `dense.json` without opening `tracks.json` beside it. Astra caught
+  all three. **Before stating what we hold, name the trees searched, and open the manifest next to the store.**
 - **Open:** AlphaGenome 1 on the wide set awaits a card with 17 GiB; the wide by-assay table (job 6931100);
   the tss890 assay gap; licences of the five candidate teacher models
   (Borzoi, ProCapNet, ChromBPNet, SpliceAI, Pangolin) unread; strand averaging on AlphaGenome's side. Anton,
