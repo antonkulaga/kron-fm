@@ -372,13 +372,20 @@ def sample_share(u: torch.Tensor) -> float:
     return float((u - u.mean(0, keepdim=True)).pow(2).sum() / u.pow(2).sum().clamp_min(1e-12))
 
 
+def dim_pearson(p: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
+    """``[d]``: per dimension, Pearson of ``p`` and ``t`` ``[N, d]`` over the rows."""
+    p, t = p.float() - p.float().mean(0), t.float() - t.float().mean(0)
+    return (p * t).sum(0) / (p.norm(dim=0) * t.norm(dim=0)).clamp_min(1e-8)
+
+
 def _subset(n: int, limit: int, device, generator: torch.Generator | None) -> torch.Tensor | None:
     return torch.randperm(n, device=device, generator=generator)[:limit] if n > limit else None
 
 
 def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor,
                 z_trk: torch.Tensor, *, reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0,
-                cov_weight: float = 5.0, learned_target: bool = True, stop_target: bool = False, samples: int = 4096,
+                cov_weight: float = 5.0, pred_loss: str = "mse", mse_weight: float = 0.1,
+                learned_target: bool = True, stop_target: bool = False, samples: int = 4096,
                 generator: torch.Generator | None = None, diagnostics: bool = False,
                 bank_dna: torch.Tensor | None = None, bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
     """The training loss of one step and its parts. Inputs are ``[B, cells, .]``: the DNA encoder's states, their
@@ -389,6 +396,11 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
       only the DNA side learns to predict; default off, as LeJEPA, since the regulariser holds the target up).
       Nothing else acts on the prediction: where little of the target can be predicted it may stay near the mean.
       (The first design regularised the prediction itself and so forced it to unit spread against this term.)
+      ``pred_loss="corr"``: 1 - the mean over dimensions of the Pearson correlation between prediction and target
+      over the batch's cells (:func:`dim_pearson`), plus ``mse_weight`` times the squared distance. The squared
+      distance alone starts from a prediction near the mean and has little pull while most of the target is
+      unpredictable (trial 5: no fit after 800 steps); a correlation has no scale, so the direction is learned
+      first and the squared distance only sets the size.
     - ``level`` and ``cov``: :func:`moments` of the DNA embedding ``e_dna`` and, with a learned target, of
       ``z_trk``, times ``level_weight`` and ``cov_weight`` (the correlation term): they hold the states' mean at
       0, their spread at 1 and their directions apart, from anywhere.
@@ -406,7 +418,13 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
         flat = lambda a: a.reshape(-1, a.shape[-1]).float()             # noqa: E731
         hd, ed, zp, ht, zt = flat(h_dna), flat(e_dna), flat(z_pred), flat(h_trk), flat(z_trk)
         target = zt.detach() if (stop_target or not learned_target) else zt
-        pred = (zp - target).pow(2).mean()
+        mse = (zp - target).pow(2).mean()
+        if pred_loss == "corr":
+            pred = (1.0 - dim_pearson(zp, target).mean()) + mse_weight * mse
+        elif pred_loss == "mse":
+            pred = mse
+        else:
+            raise ValueError(f"pred_loss {pred_loss!r}: mse or corr")
         idx = _subset(zp.shape[0], samples, zp.device, generator)
         if idx is not None:
             hd, ed, zp, ht, zt = hd[idx], ed[idx], zp[idx], ht[idx], zt[idx]
@@ -415,8 +433,8 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
         d_dna = sigreg(standardised(ad), generator=generator)
         level, cov = moments(ad)
         reg, sadl = d_dna, zp.new_zeros(())
-        parts = dict(pred=float(pred.detach()), reg_dna=float(d_dna.detach()), level_dna=float(level.detach()),
-                     cov_dna=float(cov.detach()))
+        parts = dict(pred=float(pred.detach()), mse=float(mse.detach()), reg_dna=float(d_dna.detach()),
+                     level_dna=float(level.detach()), cov_dna=float(cov.detach()))
         if learned_target:
             at = join(zt, bank_trk)
             d_trk = sigreg(standardised(at), generator=generator)
@@ -440,6 +458,7 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
                              rank_trk=effective_rank(zt), share_dna=sample_share(hd), share_trk=sample_share(ht),
                              std_min_emb=float(ed.std(0).min()), std_min_trk=float(zt.std(0).min()),
                              std_mean_trk=float(zt.std(0).mean()),
+                             corr=float(dim_pearson(zp, zt).mean()),         # prediction against target, per dimension
                              # the share of the target's variance the prediction explains
                              r2=float(1 - (zp - zt).pow(2).mean() / zt.var(0).mean().clamp_min(1e-12)))
     return total, parts

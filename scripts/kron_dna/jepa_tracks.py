@@ -111,7 +111,9 @@ def train(out: Path,
           lr: float = 2e-4, warmup: int = 500, weight_decay: float = 0.01, clip: float = 1.0,
           d_z: int = 128, track_width: int = 256, track_layers: int = 3,
           reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0, cov_weight: float = 5.0,
-          stop_target: bool = False,
+          pred_loss: str = typer.Option("corr", help="corr (1 - per-dimension correlation, plus --mse-weight times "
+                                                 "the squared distance) | mse"),
+          mse_weight: float = 0.1, stop_target: bool = False,
           d_model: int = 384, n_layers: int = 9,
           dtype: str = typer.Option("fp16", help="fp16 | bf16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           checkpoint_core: bool = typer.Option(False, help="recompute each core layer in backward (less memory)"),
@@ -159,7 +161,8 @@ def train(out: Path,
     n_par = lambda ps: sum(p.numel() for p in ps)                       # noqa: E731
     record = dict(code=code, stores=spec, channels=table.n, window=window, batch=batch, steps=steps, lr=lr,
                   warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
-                  cov_weight=cov_weight, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank, held_out=list(HELD),
+                  cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
+                  stop_target=stop_target, dtype=dtype, seed=seed, bank=bank, held_out=list(HELD),
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
@@ -228,7 +231,8 @@ def train(out: Path,
         ht, zt = trk(x.to(dev), cov.to(dev))
         use = train_step and bank > 0 and len(banks[0]) > 0
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
-                             level_weight=level_weight, cov_weight=cov_weight,
+                             level_weight=level_weight, cov_weight=cov_weight, pred_loss=pred_loss,
+                             mse_weight=mse_weight,
                              learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
                              diagnostics=diagnostics, bank_dna=torch.cat(banks[0]) if use else None,
                              bank_trk=torch.cat(banks[1]) if use else None)
@@ -294,13 +298,14 @@ def train(out: Path,
             if step % eval_every == 0 or step == steps:
                 ev = evaluate()
                 rows.append(dict(step=step, phase="held-out", **ev))
-                say(f"step {step}: held-out pred {ev['pred']:.4f}, explained {ev['r2']:.3f}; rank DNA "
+                say(f"step {step}: held-out pred {ev['pred']:.4f}, correlation {ev['corr']:.3f}, explained "
+                    f"{ev['r2']:.3f}; rank DNA "
                     f"{ev['rank_dna']:.1f} of {d_model}; of {d_z}: embedding {ev['rank_emb']:.1f}, prediction "
                     f"{ev['rank_pred']:.1f}, track {ev['rank_trk']:.1f}; smallest std embedding "
                     f"{ev['std_min_emb']:.3f}, track {ev['std_min_trk']:.3f}; sample share DNA "
                     f"{ev['share_dna']:.3f}, track {ev['share_trk']:.3f}")
             if fields is None:
-                fields = ["step", "phase", "total", "pred", "reg_dna", "reg_trk", "level_dna", "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna",
+                fields = ["step", "phase", "total", "pred", "mse", "corr", "reg_dna", "reg_trk", "level_dna", "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna",
                           "supply_dna", "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
                           "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk"]
                 if not mfile.exists():

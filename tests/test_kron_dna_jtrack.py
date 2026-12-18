@@ -281,6 +281,24 @@ def test_the_prediction_is_free_only_the_embedding_and_the_track_state_are_regul
     assert r["level_dna"] > 0.9 > q["level_dna"]
 
 
+def test_corr_prediction_loss_has_no_scale_and_pulls_a_tiny_prediction_as_hard_as_a_large_one():
+    hd, ed, zp, ht, zt = _batch(4)
+    aligned = zt * 0.5 + 0.5 * zp                                      # correlated with the target
+    kw = dict(reg_weight=0.0, sadl_weight=0.0, level_weight=0.0, cov_weight=0.0, pred_loss="corr", mse_weight=0.0)
+    _, big = J.jtrack_loss(hd, ed, aligned, ht, zt, **kw)
+    _, small = J.jtrack_loss(hd, ed, aligned * 1e-3, ht, zt, **kw)
+    assert big["pred"] == pytest.approx(small["pred"], rel=1e-4)
+    assert big["pred"] == pytest.approx(1 - float(J.dim_pearson(aligned.reshape(-1, 8), zt.reshape(-1, 8)).mean()),
+                                        rel=1e-5)
+    _, rand = J.jtrack_loss(hd, ed, zp, ht, zt, **kw)
+    assert big["pred"] < 0.5 < rand["pred"]
+    with pytest.raises(ValueError, match="mse or corr"):
+        J.jtrack_loss(hd, ed, zp, ht, zt, pred_loss="other")
+    total, p = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=0.0, sadl_weight=0.0, level_weight=0.0, cov_weight=0.0,
+                             pred_loss="corr", mse_weight=0.1)
+    assert p["pred"] == pytest.approx(rand["pred"] + 0.1 * p["mse"], rel=1e-5)
+
+
 def test_bank_joins_the_regulariser_only_and_gets_no_gradient():
     """One window's cells all sit at +2 with little spread: alone that pays the mean and the spread terms; with a
     bank of earlier windows at -2 the population is centred and spread, so the level term is lower. The prediction
