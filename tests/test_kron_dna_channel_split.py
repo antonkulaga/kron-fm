@@ -104,3 +104,45 @@ def test_the_command_writes_both_files_and_they_agree(tmp_path):
         on.setdefault(r["id"], set()).add(r["side"])
     assert all(len(v) == 1 for v in on.values())    # no accession read and scored
     assert j["by_assay"]["DNase-seq"]["read"] + j["by_assay"]["DNase-seq"]["score"] == 2
+
+
+def test_one_tissue_spelled_differently_by_two_sources_is_one_group():
+    # astra's review, 18 Dec: lower-casing alone left these on opposite sides of the "stricter" split
+    for a, b in (("Heart - Left Ventricle", "heart left ventricle"),
+                 ("amygdala, adult", "amygdala - adult"),
+                 ("Adrenal Gland", "adrenal gland"),
+                 ("CD4+ T cell", "CD4 T cell")):
+        assert CS.fold(a) == CS.fold(b), (a, b)
+        ra, rb = dict(biosample=a, assay="DNase-seq", target=""), dict(biosample=b, assay="DNase-seq", target="")
+        assert CS.group_key(ra, "biosample") == CS.group_key(rb, "biosample")
+        assert CS.group_key(ra, "assay-biosample") == CS.group_key(rb, "assay-biosample")
+
+
+def test_folding_still_separates_tissues_that_really_differ():
+    for a, b in (("heart left ventricle", "heart right ventricle"), ("K562", "K563"), ("liver", "lung")):
+        assert CS.fold(a) != CS.fold(b), (a, b)
+
+
+def test_the_assay_and_the_target_are_folded_too():
+    a = dict(biosample="K562", assay="ChIP-seq", target="H3K27ac")
+    b = dict(biosample="K562", assay="chip seq", target="H3K27AC")
+    assert CS.group_key(a, "assay-biosample") == CS.group_key(b, "assay-biosample")
+
+
+def test_the_csv_carries_the_experiment_and_file_accessions_when_the_store_has_them(tmp_path):
+    d = tmp_path / "s"
+    d.mkdir()
+    (d / "binned.json").write_text(json.dumps(dict(
+        ids=["ADNP|K562", "CTCF|K562", "DNase|liver", "DNase|lung"],
+        tracks=[dict(assay="ChIP-seq", biosample="K562", target="ADNP", experiment="ENCSR440VKE", file="ENCFF852FRV"),
+                dict(assay="ChIP-seq", biosample="K562", target="CTCF", experiment="ENCSR000AKO", file="ENCFF002CZZ"),
+                dict(assay="DNase-seq", biosample="Liver", target="", experiment="ENCSR555AAA", file="ENCFF555AAA"),
+                dict(assay="DNase-seq", biosample="liver", target="", experiment="ENCSR666BBB", file="ENCFF666BBB")])))
+    oj, oc = tmp_path / "o.json", tmp_path / "o.csv"
+    CS.main([str(oj), str(oc), f"h={d}", "--by", "biosample", "--score-share", "0.5", "--seed", "0"])
+    rows = {r["id"]: r for r in csv.DictReader(open(oc))}
+    assert rows["ADNP|K562"]["experiment"] == "ENCSR440VKE" and rows["ADNP|K562"]["file"] == "ENCFF852FRV"
+    assert rows["CTCF|K562"]["experiment"] == "ENCSR000AKO"
+    # "Liver" and "liver" are one tissue, so the two DNase rows share a group and a side
+    assert rows["DNase|liver"]["group"] == rows["DNase|lung"]["group"] == "liver"
+    assert rows["DNase|liver"]["side"] == rows["DNase|lung"]["side"]

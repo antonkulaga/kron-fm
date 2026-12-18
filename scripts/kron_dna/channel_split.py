@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -30,14 +31,26 @@ def low(s) -> str:
     return str(s if s is not None else "").strip().lower()
 
 
+def fold(s) -> str:
+    """A biosample name with case, punctuation and spacing removed, so the forms our sources use for one tissue
+    meet: ``Heart - Left Ventricle`` and ``heart left ventricle`` both give ``heartleftventricle``, and
+    ``amygdala, adult`` meets ``amygdala - adult``.
+
+    Lower-casing alone is not enough and shipping it was a real leak: the stricter split put GTEx's and ENCODE's
+    spellings of one tissue on opposite sides (astra's review, 18 Dec). Folding too hard would merge two things
+    that differ, but for holding a tissue out that errs towards holding out more, which is the safe direction.
+    """
+    return re.sub(r"[^a-z0-9]", "", low(s))
+
+
 def group_key(row: dict, by: str) -> str:
     """The unit dealt to one side. Everything measuring the same thing must share a key, or the split leaks."""
-    bios = low(row.get("biosample"))
+    bios = fold(row.get("biosample"))
     if by == "biosample":
         return bios
     if by != "assay-biosample":
         raise ValueError(f"--by must be assay-biosample or biosample, not {by!r}")
-    return f"{low(row.get('assay'))}|{bios}|{low(row.get('target'))}"
+    return f"{fold(row.get('assay'))}|{bios}|{fold(row.get('target'))}"
 
 
 def channels(stores: dict) -> list[dict]:
@@ -47,7 +60,8 @@ def channels(stores: dict) -> list[dict]:
         tracks = rec.get("tracks") or [{}] * len(rec["ids"])
         for k, (i, t) in enumerate(zip(rec["ids"], tracks)):
             out.append(dict(head=head, channel=k, id=str(i), assay=str(t.get("assay", "")),
-                            biosample=str(t.get("biosample", "")), target=str(t.get("target", ""))))
+                            biosample=str(t.get("biosample", "")), target=str(t.get("target", "")),
+                            experiment=str(t.get("experiment") or ""), file=str(t.get("file") or "")))
     return out
 
 
@@ -110,7 +124,8 @@ def main(argv: list[str]) -> None:
         c = counts.setdefault(r["assay"] or "(none)", {"read": 0, "score": 0})
         c[r["side"]] += 1
     with open(out_csv, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["side", "head", "channel", "id", "assay", "biosample", "target", "group"])
+        w = csv.DictWriter(f, fieldnames=["side", "head", "channel", "id", "experiment", "file", "assay", "biosample",
+                                      "target", "group"])
         w.writeheader()
         for r in sorted(rows, key=lambda r: (r["side"], r["head"], r["channel"])):
             w.writerow(r)
