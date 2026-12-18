@@ -2327,7 +2327,9 @@ Built today on requests from Anton's threads (trainer runs them):
   `global_mapping_tracks.h5` dataset `targets` is `[CpGs, 296]`; profile order is `model/wreath_targets_cleaned.tsv`
   (which also has their per-profile test Spearman and Pearson). Their test CpGs are
   `test.coords.seed=121.N=600000.tsv.npy` (chrom, pos) in the h5 archive, which downloads last. Their input is 4,096
-  bases with the CpG at 2047:2049, not 2 kb. The download runs at about 1.2 MB/s: compendium in about 6 hours, all in
+  bases with the CpG at 2047:2049, not 2 kb. **Wrong, corrected 18 Dec:** their input is 2,048 bases (`eval/eval.yaml`
+  `seq_len: 2048`, `predict/README.md`, read at fe6cd71); 4,096 is what the test file stores and the evaluation crops.
+  The writer was right and I was not; I had read a notebook default. The download runs at about 1.2 MB/s: compendium in about 6 hours, all in
   about 20.
 - Next: the trainer's head-only run on frozen frame + protein (recipe sent 14 Dec 00:16 CET), then
   `cpg_bench.py score` + `report` on `wreath-chr8-9-all`; when the third archive lands (about 13:00 CET 14 Dec),
