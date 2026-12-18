@@ -157,3 +157,17 @@ or restore: asked in human decisions (default: leave off). **Wide benchmark** (b
 models + one-strand 24-track pass handed over (651845135); AlphaGenome 1 on it waits for a card >= 17 GiB.
 Head-only test (15 Dec): head not the limit (F +.004, N .508, W .524 vs .641 on 21 tracks). Refit32 launcher ready,
 never launched (no card; kit #1294: scancel of own job denied).
+
+18 Dec 22:35 CET. JEPA readouts (24 tracks, floor .169; posted in #kron-fm > JEPA 651856514, 651869387). At 5k steps:
+t7-fixed (control, --dna-reg 0) **.382**; t6-fixed .351; t6-conv-stop .350 (learned minus control -.0003 [-.015,+.010]:
+no gain from the learned track encoder); t7-conv .266; t6-conv .214 (not detached = shortcut, prediction-target corr .98).
+Supervised full64 on the same readout: 10k .364, 20k .383, 80k .404. Code main b7fea1e (track_kind core = one core, two
+entrances, Anton 651854373). Running: t7-conv-stop, t6-*-nosadl (SADL on/off), t8-core{,-stop} to 5k; long-fixed and
+long-conv-stop to 30k (jobs 6931848/49, readouts at 10k and 30k). `jepatracks/probe_when.sh NAME AGAINST LABEL=CKPT...`
+waits for checkpoints and submits the paired readout (six waiters running on haumea1; logs pw-*.log, results
+probe-<NAME>.json). Next (Anton, JEPA topic): merged design B (DNA + tracks in one model, hide by cell type and assay,
+tracks dropped entirely on genomes without them; scored channels held out of the input, astra); add mouse (2,668
+channels), then cattle (30) and rat (12) from `interim/genome/ntv3_*/ntv3` (dense, per base: needs a second reader
+path; I missed these stores at first, astra found them); methylation into the track table. Channel labels:
+`jepatracks/channel-labels.tsv` (human), `channel-labels-other-genomes.tsv`; builder maps biosample names to ontology
+terms. Board ranks on held-out columns. Pair loss in full runs off since 26k (asked: human decisions 651851721).
