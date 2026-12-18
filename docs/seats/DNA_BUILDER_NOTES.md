@@ -2484,3 +2484,18 @@ Built today on requests from Anton's threads (trainer runs them):
   the tss890 assay gap; licences of the five candidate teacher models
   (Borzoi, ProCapNet, ChromBPNet, SpliceAI, Pangolin) unread; strand averaging on AlphaGenome's side. Anton,
   15 Dec: no licence caveats for evaluation ([[no-licence-talk-for-evaluation]]).
+
+## Wide benchmark, first result (2026-12-18 23:46 CET, job 6931100)
+
+- `results/track-wide-ours-paired.json` in the paper repo. 41 held-out windows, **3,728 channels**, mean Pearson:
+  **frame + protein 380k 0.571**, 64bp all-normal 320k 0.566, 32bp 8 Dec 110k 0.541, 64bp full 80k 0.530.
+  Paired against 64bp all-normal: frame + protein −0.005 [−0.009, −0.002]; 64bp full +0.036 [+0.026, +0.045];
+  32bp 8 Dec +0.025 [+0.017, +0.034].
+- **Why the wide benchmark earns its keep:** on the 24-track panel those two leaders were tied (+0.001, interval
+  over zero). Over 3,728 channels frame + protein is ahead with the interval clear of zero. Same windows, same
+  scorer, 155× the channels.
+- Scores sit below the 24-track panel's because that panel is DNase/ATAC/PRO-cap/RNA while this is mostly TF and
+  histone ChIP.
+- **Next:** AlphaGenome 1 on this benchmark (needs a card with 17 GiB) → the by-assay table with family
+  intervals that the writer asked for. Then the Villar 14-mammal transfer test, the non-human head
+  specification for the trainer, and the 1,706-name term table.
