@@ -1,0 +1,75 @@
+# A contact head on the existing window
+
+Written 2026-12-19 by the DNA builder, after Anton asked (Zulip 651900345, 651902489) whether the model can be
+taught that distant pieces of DNA interact, and astra proposed a paired-window loader (651900610, 651901148).
+This is the specification for the smaller experiment that answers the same question, with the facts it rests on.
+
+## Why not the paired-window loader, yet
+
+Checked in `data/interim/contacts`: **207 human maps and 37 mouse maps, every one 5 kb bins, every one reaching
+1 Mb**, values stored as `observed / expected of normalised counts`, 201 diagonals (`d = 0 … 200`).
+
+Every pair we hold a label for is therefore at most 1,000,000 bases apart, and KronGenome's context is
+1,048,576. **Both bins of every labelled pair already sit inside one ordinary window.** A two-window loader
+would add reach we do not need and cannot use: past 1 Mb there is no label at all, so the 5 Mb case cannot be
+trained or scored from anything on disk. That is a data limit, not a modelling one, and it is the honest answer
+to the question as asked.
+
+The paired loader becomes necessary the day we hold contacts past 1 Mb. Keep the design; do not build it now.
+
+## What the head predicts
+
+For one window, the window's own contact matrix as the maps store it: for each 5 kb bin `i` of the window and
+each offset `d`, the `observed / expected` value of the pair `(i, i + d)`, in the map of the biosample the
+channel names. One channel per contact map, as track heads have one channel per experiment.
+
+## The grid, which does not line up by itself
+
+**5,000 divides neither 2^20 nor 2^17.** Contact bins sit on a 5 kb grid and our windows on powers of two, so a
+window does not contain a whole number of bins and does not start on a bin boundary. This is the same defect
+that stopped the first wide-benchmark run on the 32-base store grid, and it must be built in rather than found
+in a log: **the head's windows are snapped to a 5 kb boundary and span a whole number of bins**, with the
+snapped start, the bin count and the leftover bases recorded beside the predictions.
+
+Aligned that way:
+
+| Window | Whole 5 kb bins | Offsets | Largest separation in window | Limit |
+|---|---|---|---|---|
+| KronGenome, 1,048,576 b | 209 (1,045,000 b) | 0–208 | 1,040,000 | the map's 201 diagonals, so **1,000,000** |
+| JEPA / benchmark, 131,072 b | 26 (130,000 b) | 0–25 | **125,000** | the window |
+
+So a KronGenome window can score every diagonal we hold; a 131,072-base window reaches an eighth of the
+labelled range, which is the figure to quote whenever the JEPA is the model under test.
+
+## The controls, without which a score means nothing
+
+Contact frequency falls steeply with distance, and a model that learns only that near things touch will score
+well. The stored values are already `observed / expected`, which divides out the **mean** at each distance —
+**and nothing else**. The fraction of zeros and the variance both remain distance-dependent (astra, 651904898),
+so a model can still win on distance through them. Therefore:
+
+1. **The distance-matched comparison stays**: given two candidate partners at the same offset from one bin, does
+   the model rank the stronger measured contact first? This is the headline measure, not the raw correlation.
+2. **Report the zero fraction and the variance per offset** beside any score, so a reader can see what the
+   normalisation left behind.
+3. **Report the in-window range** of whatever model is scored, never "1 Mb" as a blanket claim.
+
+## How it is run, and why not bolted onto a training model
+
+On a frozen trunk, or in a short run of its own. On 18 December both full runs lost their pair loss at a restart
+and carried four simultaneous changes, and nothing could be attributed to anything (Zulip 651851532). A head
+added to a running model would repeat that. The experiment is cheap enough not to need the shortcut.
+
+## What would make it worth keeping
+
+Predicting contacts is not what we are scored on. The optimistic case is that enhancer–promoter contact is the
+mechanism behind distal regulation, so a trunk that represents it should predict distal effects better; the
+pessimistic case is that `observed / expected` at 5 kb is largely CTCF and cohesin loop anatomy, already readable
+from CTCF motifs and their orientation, in which case our track, variant and gene scores barely move. **The two
+are told apart by whether the gain appears on distal variant effects and not only on contacts**, which is the
+measurement to make before this earns a place in the recipe.
+
+## Also on disk and unused
+
+The mouse maps (37, same 5 kb bins and 1 Mb reach) give a cross-species check at no cost, and are the only
+non-human contact data we hold.
