@@ -7,6 +7,10 @@
 enters the benchmark when that list is not empty. ``WINDOWS.csv`` holds 131,072-base windows (``chrom``, ``start``,
 ``end``, ``bases_offset``); ``--rows`` keeps some of them.
 
+**Every window is moved back onto the stores' 128-base grid**, by under 128 bases, because the source benchmark's
+starts are not on it and a binned store cannot be read off its grid. The ``windows.csv`` written here holds the
+snapped coordinates and the shift applied, and it is the window list every side of this benchmark must use.
+
 Per window and kept channel the measured signal is read from the channel's own store (``BinnedTrackStore``, the
 mean log1p signal per cell), turned back into signal, and averaged over each 128-base bin counted from the window
 start, so a store binned at 32 bases pools 4 cells and one at 128 passes through. Writes
@@ -44,6 +48,23 @@ def to_bins(log1p_cells: np.ndarray, bin: int) -> np.ndarray:
     return v.reshape(CELLS, per, v.shape[1]).mean(1)
 
 
+def snapped(offsets: list[int]) -> list[int]:
+    """Each window's global base offset moved back to the nearest multiple of :data:`BIN` at or below it.
+
+    The benchmark's windows were cut wherever its regions fell, and 95 of its 96 starts are off the 32-base grid
+    our stores are laid out on, so a store cannot be read at them at all. Moving a start back by under 128 bases
+    (0.1% of a window) lets every store be read exactly; the alternative, re-binning from an arbitrary offset,
+    cannot be exact. The whole benchmark then lives on the snapped coordinates: the targets here, our models'
+    predictions, and the other model's.
+    """
+    out = []
+    for a in offsets:
+        if a < 0:
+            raise ValueError(f"a window at base {a} is before the genome")
+        out.append(int(a) - int(a) % BIN)
+    return out
+
+
 def kept(match: dict) -> list[dict]:
     """The channels with a counterpart, head by head, in the order the heads are given."""
     return [dict(r, head=head) for head, rows in match.items() for r in rows if r.get("ag_tracks")]
@@ -73,6 +94,20 @@ def main(argv: list[str]) -> None:
         keep = [int(x) for x in opts["--rows"].split(",")]
         win = win.filter(pl.col("w").is_in(keep))
     assert (win["end"] - win["start"] == WIN).all(), f"every window must be {WIN} bases"
+    # the stores live on a fixed global grid; the benchmark's starts do not, so every window moves back under 128
+    # bases and the whole wide benchmark uses the snapped coordinates
+    raw = win["bases_offset"].to_list()
+    snap = snapped(raw)
+    shift = [int(a) - int(b) for a, b in zip(raw, snap)]
+    if min(win["start"].to_list()[k] - shift[k] for k in range(win.height)) < 0:
+        raise ValueError("a window would start before its chromosome once snapped")
+    win = win.with_columns(start_unsnapped=pl.Series(win["start"].to_list()), snap_shift_bases=pl.Series(shift),
+                           bases_offset=pl.Series(snap),
+                           start=pl.Series([s - d for s, d in zip(win["start"].to_list(), shift)]),
+                           end=pl.Series([e - d for e, d in zip(win["end"].to_list(), shift)]))
+    for c in ("context_start", "context_end"):
+        if c in win.columns:
+            win = win.with_columns(**{c: pl.Series([v - d for v, d in zip(win[c].to_list(), shift)])})
     stores, failed = {}, {}
     for head in dict.fromkeys(r["head"] for r in rows):
         try:
@@ -118,6 +153,9 @@ def main(argv: list[str]) -> None:
         genome=opts["--name"], heads={h: dict(store=Path(paths[h]).name, channels=len(at[h]),
                                               identity=stores[h].identity) for h in stores},
         heads_left_out=failed, source_windows=str(windows.name), match=str(match_file.name),
+        snap_bases=BIN, snap_shift_bases=shift,
+        snapped="every window moved back under 128 bases onto the stores' grid; the whole benchmark, including "
+                "every model's predictions, uses these coordinates, not the source file's",
         target="per 128-base bin of the window, the mean signal (expm1 of the stores' mean log1p), each store's units"), indent=1))
     (out / "READY").touch()
     print(f"{win.height} windows, {n} channels from {len(stores)} heads in {time.time() - t0:.0f} s -> {out}", flush=True)

@@ -36,3 +36,18 @@ def test_a_finer_store_pools_into_bins_of_signal_and_a_128_store_passes_through(
 
 def test_negative_signal_never_comes_back_from_the_inverse():
     assert (TW.to_bins(np.full((TW.CELLS, 2), -0.5, dtype=np.float32), 128) == 0).all()
+
+
+def test_a_window_is_snapped_back_to_the_grid_and_never_forward():
+    assert TW.snapped([0, 127, 128, 129, 2547564357]) == [0, 0, 128, 128, 2547564288]
+    for a, b in zip([1225102, 7406049], TW.snapped([1225102, 7406049])):
+        assert b % TW.BIN == 0 and 0 <= a - b < TW.BIN     # back by under one bin, never past it
+
+
+def test_snapping_refuses_a_base_before_the_genome():
+    try:
+        TW.snapped([-1])
+    except ValueError as e:
+        assert "before the genome" in str(e)
+    else:
+        raise AssertionError("a negative offset was not refused")
