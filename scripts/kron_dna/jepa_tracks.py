@@ -114,6 +114,8 @@ def train(out: Path,
           pred_loss: str = typer.Option("corr", help="corr (1 - per-dimension correlation, plus --mse-weight times "
                                                  "the squared distance) | mse"),
           mse_weight: float = 0.1, stop_target: bool = False,
+          dna_reg: float = typer.Option(1.0, help="factor on the DNA embedding's level, correlation and shape terms "
+                                                  "(0: the DNA side is held by the prediction alone)"),
           d_model: int = 384, n_layers: int = 9,
           dtype: str = typer.Option("fp16", help="fp16 | bf16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           checkpoint_core: bool = typer.Option(False, help="recompute each core layer in backward (less memory)"),
@@ -162,7 +164,7 @@ def train(out: Path,
     record = dict(code=code, stores=spec, channels=table.n, window=window, batch=batch, steps=steps, lr=lr,
                   warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
-                  stop_target=stop_target, dtype=dtype, seed=seed, bank=bank, held_out=list(HELD),
+                  dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank, held_out=list(HELD),
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
@@ -232,7 +234,7 @@ def train(out: Path,
         use = train_step and bank > 0 and len(banks[0]) > 0
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
                              level_weight=level_weight, cov_weight=cov_weight, pred_loss=pred_loss,
-                             mse_weight=mse_weight,
+                             mse_weight=mse_weight, dna_reg=dna_reg,
                              learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
                              diagnostics=diagnostics, bank_dna=torch.cat(banks[0]) if use else None,
                              bank_trk=torch.cat(banks[1]) if use else None)

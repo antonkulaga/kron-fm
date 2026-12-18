@@ -384,7 +384,7 @@ def _subset(n: int, limit: int, device, generator: torch.Generator | None) -> to
 
 def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor,
                 z_trk: torch.Tensor, *, reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0,
-                cov_weight: float = 5.0, pred_loss: str = "mse", mse_weight: float = 0.1,
+                cov_weight: float = 5.0, dna_reg: float = 1.0, pred_loss: str = "mse", mse_weight: float = 0.1,
                 learned_target: bool = True, stop_target: bool = False, samples: int = 4096,
                 generator: torch.Generator | None = None, diagnostics: bool = False,
                 bank_dna: torch.Tensor | None = None, bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
@@ -408,6 +408,10 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
       ``reg_weight``.
     - ``sadl``: :func:`sadl_gap` of (``h_dna``, ``e_dna``) and, with a learned target, of (``h_trk``, ``z_trk``),
       times ``sadl_weight``.
+    - ``dna_reg``: a factor on the DNA embedding's ``level``, ``cov`` and ``reg`` terms. 0 leaves the DNA side to
+      the prediction alone (it cannot be constant while it has to predict a target that is held spread out); SADL's
+      term then takes the prediction as the DNA side's endpoint. (Trial 5: with these terms at full weight and a
+      prediction term that had not started to fit, the DNA states read below an untrained encoder's.)
 
     The statistics run in single precision on at most ``samples`` cells drawn from the batch. ``bank_dna`` and
     ``bank_trk`` (``[M, d_z]``, detached states of earlier windows) join the batch's cells in the regularisers
@@ -431,10 +435,10 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
         join = lambda z, bank: z if bank is None or not len(bank) else torch.cat([z, bank.detach().float()])  # noqa: E731
         ad = join(ed, bank_dna)
         d_dna = sigreg(standardised(ad), generator=generator)
-        level, cov = moments(ad)
-        reg, sadl = d_dna, zp.new_zeros(())
+        l_dna, c_dna = moments(ad)
+        reg, level, cov, sadl = dna_reg * d_dna, dna_reg * l_dna, dna_reg * c_dna, zp.new_zeros(())
         parts = dict(pred=float(pred.detach()), mse=float(mse.detach()), reg_dna=float(d_dna.detach()),
-                     level_dna=float(level.detach()), cov_dna=float(cov.detach()))
+                     level_dna=float(l_dna.detach()), cov_dna=float(c_dna.detach()))
         if learned_target:
             at = join(zt, bank_trk)
             d_trk = sigreg(standardised(at), generator=generator)
@@ -443,7 +447,10 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
             level, cov = level + l_trk, cov + c_trk
             parts.update(reg_trk=float(d_trk.detach()), level_trk=float(l_trk.detach()), cov_trk=float(c_trk.detach()))
         if sadl_weight > 0:
-            g, q, k = sadl_gap(hd, ed, d_dna)
+            if dna_reg > 0:
+                g, q, k = sadl_gap(hd, ed, d_dna)
+            else:                                   # no regularised embedding: the prediction is the endpoint
+                g, q, k = sadl_gap(hd, zp, sigreg(standardised(zp), generator=generator))
             sadl = sadl + g
             parts.update(sadl_dna=float(g.detach()), demand_dna=float(q), supply_dna=float(k.detach()))
             if learned_target:

@@ -299,6 +299,17 @@ def test_corr_prediction_loss_has_no_scale_and_pulls_a_tiny_prediction_as_hard_a
     assert p["pred"] == pytest.approx(rand["pred"] + 0.1 * p["mse"], rel=1e-5)
 
 
+def test_dna_reg_zero_leaves_the_dna_embedding_alone_and_keeps_the_track_side_and_sadl():
+    hd, ed, zp, ht, zt = (a.requires_grad_(True) for a in _batch(5))
+    total, p = J.jtrack_loss(hd, ed, zp, ht, zt, dna_reg=0.0, sadl_weight=0.5, generator=torch.Generator().manual_seed(0))
+    assert p["total"] == pytest.approx(p["pred"] + p["reg_trk"] + 5.0 * p["level_trk"] + 5.0 * p["cov_trk"]
+                                       + 0.5 * (p["sadl_dna"] + p["sadl_trk"]), rel=1e-5)
+    total.backward()
+    assert ed.grad is None or float(ed.grad.abs().sum()) == 0.0
+    assert float(zt.grad.abs().sum()) > 0 and float(zp.grad.abs().sum()) > 0
+    assert math.isfinite(p["sadl_dna"]) and 0.0 <= p["demand_dna"] <= 1.0
+
+
 def test_bank_joins_the_regulariser_only_and_gets_no_gradient():
     """One window's cells all sit at +2 with little spread: alone that pays the mean and the spread terms; with a
     bank of earlier windows at -2 the population is centred and spread, so the level term is lower. The prediction
