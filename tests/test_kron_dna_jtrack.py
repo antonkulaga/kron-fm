@@ -219,28 +219,45 @@ def test_effective_rank_and_sample_share():
 
 
 def _batch(seed: int = 0, n: int = 6, cells: int = 64):
+    """(DNA states, their embedding, the prediction, the track encoder's output, the track state)."""
     g = torch.Generator().manual_seed(seed)
     return (torch.randn(n, cells, 12, generator=g), torch.randn(n, cells, 8, generator=g),
-            torch.randn(n, cells, 10, generator=g), torch.randn(n, cells, 8, generator=g))
+            torch.randn(n, cells, 8, generator=g), torch.randn(n, cells, 10, generator=g),
+            torch.randn(n, cells, 8, generator=g))
 
 
 def test_loss_parts_add_up_and_the_control_leaves_the_target_alone():
-    hd, zp, ht, zt = (a.requires_grad_(True) for a in _batch())
+    hd, ed, zp, ht, zt = (a.requires_grad_(True) for a in _batch())
     g = torch.Generator().manual_seed(0)
-    total, p = J.jtrack_loss(hd, zp, ht, zt, reg_weight=3.0, sadl_weight=0.5, generator=g, diagnostics=True)
-    assert p["total"] == pytest.approx(p["pred"] + 3.0 * (p["reg_pred"] + p["reg_trk"])
-                                       + 5.0 * (p["level_pred"] + p["level_trk"]) + p["cov_pred"] + p["cov_trk"]
+    total, p = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=3.0, sadl_weight=0.5, generator=g, diagnostics=True)
+    assert p["total"] == pytest.approx(p["pred"] + 3.0 * (p["reg_dna"] + p["reg_trk"])
+                                       + 5.0 * (p["level_dna"] + p["level_trk"]) + p["cov_dna"] + p["cov_trk"]
                                        + 0.5 * (p["sadl_dna"] + p["sadl_trk"]), rel=1e-5)
     assert p["pred"] == pytest.approx(float((zp - zt).pow(2).mean()), rel=1e-5)
-    for k in ("rank_dna", "rank_pred", "rank_trk", "share_dna", "share_trk", "std_min_pred", "std_min_trk", "r2"):
+    for k in ("rank_dna", "rank_emb", "rank_pred", "rank_trk", "share_dna", "share_trk", "std_min_emb",
+              "std_min_trk", "r2"):
         assert math.isfinite(p[k])
     total.backward()
     assert float(zt.grad.abs().sum()) > 0                               # a learned target is trained
-    hd, zp, ht, zt = (a.requires_grad_(True) for a in _batch())
-    total, p = J.jtrack_loss(hd, zp, ht, zt, learned_target=False, generator=torch.Generator().manual_seed(0))
+    hd, ed, zp, ht, zt = (a.requires_grad_(True) for a in _batch())
+    total, p = J.jtrack_loss(hd, ed, zp, ht, zt, learned_target=False, generator=torch.Generator().manual_seed(0))
     assert "reg_trk" not in p and "sadl_trk" not in p
     total.backward()
-    assert zt.grad is None and float(zp.grad.abs().sum()) > 0
+    assert zt.grad is None and float(zp.grad.abs().sum()) > 0 and float(ed.grad.abs().sum()) > 0
+
+
+def test_the_prediction_is_free_only_the_embedding_and_the_track_state_are_regularised():
+    """A prediction that sits at the target's mean (nothing predictable) pays the prediction term alone: no term
+    pushes it to unit spread. The same flat values as the embedding pay the level term."""
+    hd, ed, zp, ht, zt = _batch(3)
+    g = lambda: torch.Generator().manual_seed(0)                                # noqa: E731
+    flat = torch.zeros_like(zp).requires_grad_(True)
+    total, p = J.jtrack_loss(hd, ed, flat, ht, zt, sadl_weight=0.0, generator=g())
+    _, q = J.jtrack_loss(hd, ed, zp, ht, zt, sadl_weight=0.0, generator=g())
+    assert p["level_dna"] == pytest.approx(q["level_dna"]) and p["reg_dna"] == pytest.approx(q["reg_dna"])
+    assert p["pred"] == pytest.approx(float(zt.pow(2).mean()), rel=1e-5) and p["pred"] < q["pred"]
+    _, r = J.jtrack_loss(hd, torch.zeros_like(ed), zp, ht, zt, sadl_weight=0.0, generator=g())
+    assert r["level_dna"] > 0.9 > q["level_dna"]
 
 
 def test_bank_joins_the_regulariser_only_and_gets_no_gradient():
@@ -248,19 +265,20 @@ def test_bank_joins_the_regulariser_only_and_gets_no_gradient():
     bank of earlier windows at -2 the population is centred and spread, so the level term is lower. The prediction
     term does not see the bank."""
     g = lambda: torch.Generator().manual_seed(0)                                # noqa: E731
-    hd, zp, ht, zt = _batch(2, n=2)
-    zp, zt = zp * 0.3 + 2.0, zt * 0.3 + 2.0
+    hd, ed, zp, ht, zt = _batch(2, n=2)
+    ed, zt = ed * 0.3 + 2.0, zt * 0.3 + 2.0
     bank = (torch.randn(128, 8, generator=g()) * 0.3 - 2.0).requires_grad_(True)
-    _, alone = J.jtrack_loss(hd, zp, ht, zt, sadl_weight=0.0, generator=g())
-    total, banked = J.jtrack_loss(hd, zp, ht, zt, sadl_weight=0.0, generator=g(), bank_pred=bank, bank_trk=bank)
-    assert banked["level_pred"] < alone["level_pred"] and banked["level_trk"] < alone["level_trk"]
+    _, alone = J.jtrack_loss(hd, ed, zp, ht, zt, sadl_weight=0.0, generator=g())
+    total, banked = J.jtrack_loss(hd, ed, zp, ht, zt, sadl_weight=0.0, generator=g(), bank_dna=bank, bank_trk=bank)
+    assert banked["level_dna"] < alone["level_dna"] and banked["level_trk"] < alone["level_trk"]
     assert banked["pred"] == pytest.approx(alone["pred"], rel=1e-6)
     assert bank.grad is None
 
 
 def test_stop_target_detaches_the_prediction_term_only():
-    hd, zp, ht, zt = (a.requires_grad_(True) for a in _batch(1))
-    total, _ = J.jtrack_loss(hd, zp, ht, zt, reg_weight=0.0, sadl_weight=0.0, level_weight=0.0, cov_weight=0.0, stop_target=True)
+    hd, ed, zp, ht, zt = (a.requires_grad_(True) for a in _batch(1))
+    total, _ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=0.0, sadl_weight=0.0, level_weight=0.0, cov_weight=0.0,
+                             stop_target=True)
     total.backward()
     assert zt.grad is None or float(zt.grad.abs().sum()) == 0.0
     assert float(zp.grad.abs().sum()) > 0
@@ -290,14 +308,14 @@ def test_training_makes_dna_predict_a_planted_track_signal_without_collapse():
             return self.conv(self.emb(seq).transpose(1, 2)).transpose(1, 2)
 
     c = J.JTrackConfig(channels=[n_ch], d_dna=24, d_z=2, cell=cell, track_width=16, track_layers=1, pred_hidden=32)
-    dna, trk, pred = Dna(), J.TrackEncoder(c), J.Predictor(c)
-    opt = torch.optim.Adam([*dna.parameters(), *trk.parameters(), *pred.parameters()], lr=3e-3)
+    dna, trk, pred, emb = Dna(), J.TrackEncoder(c), J.Predictor(c), J.Embedding(c)
+    opt = torch.optim.Adam([*dna.parameters(), *trk.parameters(), *pred.parameters(), *emb.parameters()], lr=3e-3)
     g = torch.Generator().manual_seed(0)
     for _ in range(400):
         seq, x = batch(8)
         hd = dna(seq)
         ht, zt = trk(x)
-        loss, _ = J.jtrack_loss(hd, pred(hd), ht, zt, generator=g)
+        loss, _ = J.jtrack_loss(hd, emb(hd), pred(hd), ht, zt, generator=g)
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -305,9 +323,10 @@ def test_training_makes_dna_predict_a_planted_track_signal_without_collapse():
     with torch.no_grad():
         hd = dna(seq)
         ht, zt = trk(x)
-        _, p = J.jtrack_loss(hd, pred(hd), ht, zt, generator=g, diagnostics=True)
+        _, p = J.jtrack_loss(hd, emb(hd), pred(hd), ht, zt, generator=g, diagnostics=True)
     assert p["r2"] > 0.6, p
     assert p["rank_trk"] > 1.6 and p["std_min_trk"] > 0.5, p            # both dimensions of the shared space alive
+    assert p["rank_emb"] > 1.6 and p["std_min_emb"] > 0.5, p            # and of the DNA embedding
 
 
 # --------------------------------------------------------------------------------------------------------- windows
@@ -331,8 +350,9 @@ def test_training_contigs_and_draws_stay_inside_a_training_contig_on_the_grid():
 
 def test_checkpoint_round_trip(tmp_path):
     c = J.JTrackConfig(channels=[4], d_dna=6, d_z=3, track_width=8, track_layers=1, pred_hidden=8, stores=["a"])
-    dna, trk, pred = nn.Linear(2, 6), J.TrackEncoder(c), J.Predictor(c)
-    J.save_checkpoint(tmp_path / "ck.pt", dna_config=dict(d_model=6), jt=c, dna=dna, track=trk, pred=pred, step=7)
+    dna, trk, pred, emb = nn.Linear(2, 6), J.TrackEncoder(c), J.Predictor(c), J.Embedding(c)
+    J.save_checkpoint(tmp_path / "ck.pt", dna_config=dict(d_model=6), jt=c, dna=dna, track=trk, pred=pred, emb=emb,
+                      step=7)
     s = torch.load(tmp_path / "ck.pt", weights_only=False)
     assert s["step"] == 7 and s["dna_config"] == dict(d_model=6) and J.JTrackConfig(**s["jt"]) == c
     trk2 = J.TrackEncoder(J.JTrackConfig(**s["jt"]))

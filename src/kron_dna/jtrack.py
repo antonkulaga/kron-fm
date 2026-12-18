@@ -7,10 +7,11 @@ Three parts, trained together from random weights, with no supervised head, no U
   convolution tower and KronLSTM core and stops there);
 - a track encoder (:class:`TrackEncoder`) that turns the measured tracks of the window, a table ``[cells, channels]``
   read from the pre-binned track stores (:class:`TrackTable`), into one state per cell;
-- a predictor (:class:`Predictor`) from the DNA states to the track encoder's states.
+- a predictor (:class:`Predictor`) from the DNA states to the track encoder's states, and a linear embedding of the
+  DNA states into the same space (:class:`Embedding`), which is where the DNA side is regularised.
 
 The loss (:func:`jtrack_loss`) is the squared distance between the predicted and the measured track state, plus an
-anti-collapse regulariser on each side: moment terms that hold the states' mean, spread and covariance (VICReg's,
+anti-collapse regulariser on each side (on the DNA embedding and on the track state; the prediction itself is free): moment terms that hold the states' mean, spread and covariance (VICReg's,
 :func:`moments`; they have a gradient from anywhere), SIGReg on the standardised states for the shape of their
 distribution (LeJEPA's Epps-Pulley test of random 1-D projections against N(0, 1); alone it is flat at collapse and
 on a far shared mean: the first two trials lost the track states that way) and SADL's supply term (Sun et al., arXiv:2611.21596; their code is MIT, github.com/zju3dv/SADL,
@@ -183,6 +184,18 @@ class Predictor(nn.Module):
         return self.net(h)
 
 
+class Embedding(nn.Module):
+    """The DNA states' embedding into the shared space, a linear map: the endpoint the DNA side's regulariser acts
+    on (SADL's projector output). The prediction does not pass through it."""
+
+    def __init__(self, c: JTrackConfig) -> None:
+        super().__init__()
+        self.out = nn.Linear(c.d_dna, c.d_z)
+
+    def forward(self, h: torch.Tensor) -> torch.Tensor:
+        return self.out(h)
+
+
 def dna_states(model, seq: torch.Tensor) -> torch.Tensor:
     """A ``KronGenome``'s core states ``[B, L / 2**n_down, d_model]`` of ``seq`` ``[B, L]``: the convolution tower
     down to the cells and the KronLSTM core, each row its own segment, as ``KronGenome.forward`` before its decoder.
@@ -324,45 +337,47 @@ def _subset(n: int, limit: int, device, generator: torch.Generator | None) -> to
     return torch.randperm(n, device=device, generator=generator)[:limit] if n > limit else None
 
 
-def jtrack_loss(h_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor, z_trk: torch.Tensor, *,
-                reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0,
-                cov_weight: float = 1.0, learned_target: bool = True,
-                stop_target: bool = False, samples: int = 4096, generator: torch.Generator | None = None,
-                diagnostics: bool = False, bank_pred: torch.Tensor | None = None,
-                bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
+def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor,
+                z_trk: torch.Tensor, *, reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0,
+                cov_weight: float = 1.0, learned_target: bool = True, stop_target: bool = False, samples: int = 4096,
+                generator: torch.Generator | None = None, diagnostics: bool = False,
+                bank_dna: torch.Tensor | None = None, bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
     """The training loss of one step and its parts. Inputs are ``[B, cells, .]``: the DNA encoder's states, their
-    prediction of the track state, the track encoder's output and its state.
+    embedding (:class:`Embedding`), their prediction of the track state (:class:`Predictor`), the track encoder's
+    output and its state.
 
     - ``pred``: mean squared distance between ``z_pred`` and ``z_trk`` (``stop_target``: the target detached, so
       only the DNA side learns to predict; default off, as LeJEPA, since the regulariser holds the target up).
-    - ``level`` and ``cov``: :func:`moments` of ``z_pred`` and, with a learned target, of ``z_trk``, times
-      ``level_weight`` and ``cov_weight``: they hold the states' mean at 0, their spread at 1 and their directions
-      apart, from anywhere.
+      Nothing else acts on the prediction: where little of the target can be predicted it may stay near the mean.
+      (The first design regularised the prediction itself and so forced it to unit spread against this term.)
+    - ``level`` and ``cov``: :func:`moments` of the DNA embedding ``e_dna`` and, with a learned target, of
+      ``z_trk``, times ``level_weight`` and ``cov_weight``: they hold the states' mean at 0, their spread at 1 and
+      their directions apart, from anywhere.
     - ``reg``: :func:`sigreg` of the same states :func:`standardised` (the shape of their distribution), times
       ``reg_weight``.
-    - ``sadl``: :func:`sadl_gap` of (``h_dna``, ``z_pred``) and, with a learned target, of (``h_trk``, ``z_trk``),
+    - ``sadl``: :func:`sadl_gap` of (``h_dna``, ``e_dna``) and, with a learned target, of (``h_trk``, ``z_trk``),
       times ``sadl_weight``.
 
-    The statistics run in single precision on at most ``samples`` cells drawn from the batch. ``bank_pred`` and
-    ``bank_trk`` (``[M, d_z]``, detached states of earlier windows) join the batch's cells in the regulariser only:
-    the cells of one window are not the population (a silent region and an active one differ as wholes), so a
-    regulariser over one window alone would normalise every window to itself; with the bank it tests the states of
-    many windows at once while the gradient still flows through this batch's."""
+    The statistics run in single precision on at most ``samples`` cells drawn from the batch. ``bank_dna`` and
+    ``bank_trk`` (``[M, d_z]``, detached states of earlier windows) join the batch's cells in the regularisers
+    only: the cells of one window are not the population (a silent region and an active one differ as wholes), so
+    a regulariser over one window alone would normalise every window to itself; with the bank it tests the states
+    of many windows at once while the gradient still flows through this batch's."""
     with torch.autocast(device_type=z_pred.device.type, enabled=False):
         flat = lambda a: a.reshape(-1, a.shape[-1]).float()             # noqa: E731
-        hd, zp, ht, zt = flat(h_dna), flat(z_pred), flat(h_trk), flat(z_trk)
+        hd, ed, zp, ht, zt = flat(h_dna), flat(e_dna), flat(z_pred), flat(h_trk), flat(z_trk)
         target = zt.detach() if (stop_target or not learned_target) else zt
         pred = (zp - target).pow(2).mean()
         idx = _subset(zp.shape[0], samples, zp.device, generator)
         if idx is not None:
-            hd, zp, ht, zt = hd[idx], zp[idx], ht[idx], zt[idx]
+            hd, ed, zp, ht, zt = hd[idx], ed[idx], zp[idx], ht[idx], zt[idx]
         join = lambda z, bank: z if bank is None or not len(bank) else torch.cat([z, bank.detach().float()])  # noqa: E731
-        ap = join(zp, bank_pred)
-        d_pred = sigreg(standardised(ap), generator=generator)
-        level, cov = moments(ap)
-        reg, sadl = d_pred, zp.new_zeros(())
-        parts = dict(pred=float(pred.detach()), reg_pred=float(d_pred.detach()), level_pred=float(level.detach()),
-                     cov_pred=float(cov.detach()))
+        ad = join(ed, bank_dna)
+        d_dna = sigreg(standardised(ad), generator=generator)
+        level, cov = moments(ad)
+        reg, sadl = d_dna, zp.new_zeros(())
+        parts = dict(pred=float(pred.detach()), reg_dna=float(d_dna.detach()), level_dna=float(level.detach()),
+                     cov_dna=float(cov.detach()))
         if learned_target:
             at = join(zt, bank_trk)
             d_trk = sigreg(standardised(at), generator=generator)
@@ -371,7 +386,7 @@ def jtrack_loss(h_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor, 
             level, cov = level + l_trk, cov + c_trk
             parts.update(reg_trk=float(d_trk.detach()), level_trk=float(l_trk.detach()), cov_trk=float(c_trk.detach()))
         if sadl_weight > 0:
-            g, q, k = sadl_gap(hd, zp, d_pred)
+            g, q, k = sadl_gap(hd, ed, d_dna)
             sadl = sadl + g
             parts.update(sadl_dna=float(g.detach()), demand_dna=float(q), supply_dna=float(k.detach()))
             if learned_target:
@@ -382,11 +397,11 @@ def jtrack_loss(h_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor, 
         parts["total"] = float(total.detach())
         if diagnostics:
             with torch.no_grad():
-                parts.update(rank_dna=effective_rank(hd), rank_pred=effective_rank(zp), rank_trk=effective_rank(zt),
-                             share_dna=sample_share(hd), share_trk=sample_share(ht),
-                             std_min_pred=float(zp.std(0).min()), std_min_trk=float(zt.std(0).min()),
+                parts.update(rank_dna=effective_rank(hd), rank_emb=effective_rank(ed), rank_pred=effective_rank(zp),
+                             rank_trk=effective_rank(zt), share_dna=sample_share(hd), share_trk=sample_share(ht),
+                             std_min_emb=float(ed.std(0).min()), std_min_trk=float(zt.std(0).min()),
                              std_mean_trk=float(zt.std(0).mean()),
-                             # how much of the target a linear map of the prediction explains, per dimension
+                             # the share of the target's variance the prediction explains
                              r2=float(1 - (zp - zt).pow(2).mean() / zt.var(0).mean().clamp_min(1e-12)))
     return total, parts
 
@@ -419,10 +434,10 @@ def draw_window(contigs: list, length: int, grid: int, rng: np.random.Generator)
     return int(rng.integers(lo // grid, hi // grid + 1)) * grid
 
 
-def save_checkpoint(path: str | Path, *, dna_config: dict, jt: JTrackConfig, dna, track, pred, step: int,
+def save_checkpoint(path: str | Path, *, dna_config: dict, jt: JTrackConfig, dna, track, pred, emb, step: int,
                     optimizer=None, record: dict | None = None) -> None:
     state = dict(dna_config=dna_config, jt=jt.to_dict(), dna=dna.state_dict(), track=track.state_dict(),
-                 pred=pred.state_dict(), step=int(step), record=record or {})
+                 pred=pred.state_dict(), emb=emb.state_dict(), step=int(step), record=record or {})
     if optimizer is not None:
         state["optimizer"] = optimizer.state_dict()
     tmp = Path(str(path) + ".tmp")

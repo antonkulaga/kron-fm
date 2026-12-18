@@ -136,11 +136,11 @@ def train(out: Path,
         raise typer.BadParameter(f"--window must be a multiple of {table.grid}")
     dna = G.KronGenome(dcfg).to(dev)
     dna.checkpoint_core = checkpoint_core
-    trk, pred = J.TrackEncoder(jt).to(dev), J.Predictor(jt).to(dev)
-    dna.train(), trk.train(), pred.train()
+    trk, pred, emb = J.TrackEncoder(jt).to(dev), J.Predictor(jt).to(dev), J.Embedding(jt).to(dev)
+    dna.train(), trk.train(), pred.train(), emb.train()
     probe_seq = torch.randint(0, 4, (1, 8192), device=dev)
     dna_params = used_parameters(dna, probe_seq, dtype)
-    params = dna_params + list(trk.parameters()) + list(pred.parameters())
+    params = dna_params + list(trk.parameters()) + list(pred.parameters()) + list(emb.parameters())
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95))
     scaler = torch.amp.GradScaler("cuda", enabled=dtype == "fp16")
     out.mkdir(parents=True, exist_ok=True)
@@ -151,6 +151,7 @@ def train(out: Path,
         if J.JTrackConfig(**s["jt"]) != jt or s["dna_config"] != asdict(dcfg):
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
+        emb.load_state_dict(s["emb"])
         opt.load_state_dict(s["optimizer"])
         step0 = int(s["step"])
     code = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
@@ -171,7 +172,7 @@ def train(out: Path,
 
     say(f"jepa-tracks: {table.n} channels of {len(spec)} stores ({', '.join(table.names)}); DNA encoder "
         f"{record['parameters']['dna'] / 1e6:.1f} M, track encoder {record['parameters']['track'] / 1e6:.2f} M "
-        f"({track_kind}), predictor {record['parameters']['pred'] / 1e6:.2f} M; windows of {window} bases x {batch}")
+        f"({track_kind}), predictor {record['parameters']['pred'] / 1e6:.2f} M, embedding linear; windows of {window} bases x {batch}")
 
     tc = J.training_contigs(gen.contigs, HELD, window, table.grid)
     vc = [(r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])) for r in gen.contigs
@@ -194,9 +195,9 @@ def train(out: Path,
         with torch.no_grad():
             codes0, x0, cov0 = (torch.cat([v[i] for v in val[:4]]) for i in range(3))
             with autocast_of(dtype):
-                f_pred = J.unit_scale_(pred.net[-1], pred(J.dna_states(dna, codes0[:2].to(dev))))
+                f_emb = J.unit_scale_(emb.out, emb(J.dna_states(dna, codes0[:2].to(dev))))
             f_trk = J.unit_scale_(trk.out, trk(x0.to(dev), cov0.to(dev))[1]) if track_kind == "conv" else 1.0
-        say(f"start: predictor output scaled by {f_pred:.2f}, track state by {f_trk:.2f}, to spread 1")
+        say(f"start: DNA embedding scaled by {f_emb:.2f}, track state by {f_trk:.2f}, to spread 1")
     q: queue.Queue = queue.Queue(maxsize=4 * max(workers, 1))
     stop = threading.Event()
 
@@ -220,25 +221,25 @@ def train(out: Path,
     def forward(codes, x, cov, gen_=None, diagnostics=False, train_step=False):
         with autocast_of(dtype):
             hd = J.dna_states(dna, codes.to(dev))
-            zp = pred(hd)
+            zp, ed = pred(hd), emb(hd)
         ht, zt = trk(x.to(dev), cov.to(dev))
         use = train_step and bank > 0 and len(banks[0]) > 0
-        out_ = J.jtrack_loss(hd, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
+        out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
                              level_weight=level_weight, cov_weight=cov_weight,
                              learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
-                             diagnostics=diagnostics, bank_pred=torch.cat(banks[0]) if use else None,
+                             diagnostics=diagnostics, bank_dna=torch.cat(banks[0]) if use else None,
                              bank_trk=torch.cat(banks[1]) if use else None)
         if train_step and bank > 0:                    # this batch's states, for the next steps' regulariser
             with torch.no_grad():
                 for b_ in range(zp.shape[0]):
                     pick = torch.randperm(zp.shape[1], device=dev)[:512]
-                    banks[0].append(zp[b_, pick].detach().float())
+                    banks[0].append(ed[b_, pick].detach().float())
                     banks[1].append(zt[b_, pick].detach().float())
                 del banks[0][:-bank], banks[1][:-bank]
         return out_
 
     def evaluate() -> dict:
-        dna.eval(), trk.eval(), pred.eval()
+        dna.eval(), trk.eval(), pred.eval(), emb.eval()
         g = torch.Generator(device=dev).manual_seed(seed)
         acc: dict = {}
         with torch.no_grad():
@@ -246,7 +247,7 @@ def train(out: Path,
                 _, p = forward(*item, gen_=g, diagnostics=True)
                 for k_, v in p.items():
                     acc.setdefault(k_, []).append(v)
-        dna.train(), trk.train(), pred.train()
+        dna.train(), trk.train(), pred.train(), emb.train()
         return {k_: float(np.mean(v)) for k_, v in acc.items()}
 
     keep_at = {int(s) for s in keep.split(",") if s}
@@ -279,10 +280,10 @@ def train(out: Path,
         if step % log_every == 0 or step == steps:
             row = dict(step=step, phase="train", **{k_: float(np.mean(v)) for k_, v in acc.items()})
             n = len(acc["total"])
-            say(f"step {step}: training, loss {row['total']:.4f} (pred {row['pred']:.4f}, reg "
-                f"{row['reg_pred']:.5f}/{row.get('reg_trk', float('nan')):.5f}, level "
-                f"{row['level_pred']:.3f}/{row.get('level_trk', float('nan')):.3f}, cov "
-                f"{row['cov_pred']:.3f}/{row.get('cov_trk', float('nan')):.3f}, sadl "
+            say(f"step {step}: training, loss {row['total']:.4f} (pred {row['pred']:.4f}; DNA embedding/track state: "
+                f"reg {row['reg_dna']:.5f}/{row.get('reg_trk', float('nan')):.5f}, level "
+                f"{row['level_dna']:.3f}/{row.get('level_trk', float('nan')):.3f}, cov "
+                f"{row['cov_dna']:.3f}/{row.get('cov_trk', float('nan')):.3f}, sadl "
                 f"{row.get('sadl_dna', 0):.4f}/{row.get('sadl_trk', 0):.4f}), {t_step / n:.2f} s a step + "
                 f"{t_data / n:.2f} s waiting for data, {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB peak")
             acc, t_data, t_step = {}, 0.0, 0.0
@@ -291,13 +292,14 @@ def train(out: Path,
                 ev = evaluate()
                 rows.append(dict(step=step, phase="held-out", **ev))
                 say(f"step {step}: held-out pred {ev['pred']:.4f}, explained {ev['r2']:.3f}; rank DNA "
-                    f"{ev['rank_dna']:.1f} of {d_model}, predicted {ev['rank_pred']:.1f} and track "
-                    f"{ev['rank_trk']:.1f} of {d_z}; smallest std {ev['std_min_pred']:.3f}/{ev['std_min_trk']:.3f}; "
-                    f"sample share DNA {ev['share_dna']:.3f}, track {ev['share_trk']:.3f}")
+                    f"{ev['rank_dna']:.1f} of {d_model}; of {d_z}: embedding {ev['rank_emb']:.1f}, prediction "
+                    f"{ev['rank_pred']:.1f}, track {ev['rank_trk']:.1f}; smallest std embedding "
+                    f"{ev['std_min_emb']:.3f}, track {ev['std_min_trk']:.3f}; sample share DNA "
+                    f"{ev['share_dna']:.3f}, track {ev['share_trk']:.3f}")
             if fields is None:
-                fields = ["step", "phase", "total", "pred", "reg_pred", "reg_trk", "level_pred", "level_trk", "cov_pred", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna",
-                          "supply_dna", "demand_trk", "supply_trk", "r2", "rank_dna", "rank_pred", "rank_trk",
-                          "share_dna", "share_trk", "std_min_pred", "std_min_trk", "std_mean_trk"]
+                fields = ["step", "phase", "total", "pred", "reg_dna", "reg_trk", "level_dna", "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna",
+                          "supply_dna", "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
+                          "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk"]
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
             with open(mfile, "a", newline="") as f:
@@ -305,11 +307,11 @@ def train(out: Path,
                 for r in rows:
                     w.writerow(r)
         if step % save_every == 0 or step == steps or step in keep_at:
-            J.save_checkpoint(ck, dna_config=asdict(dcfg), jt=jt, dna=dna, track=trk, pred=pred, step=step,
-                              optimizer=opt, record=record)
+            J.save_checkpoint(ck, dna_config=asdict(dcfg), jt=jt, dna=dna, track=trk, pred=pred, emb=emb,
+                              step=step, optimizer=opt, record=record)
             if step in keep_at:
                 J.save_checkpoint(out / f"checkpoint-step{step}.pt", dna_config=asdict(dcfg), jt=jt, dna=dna,
-                                  track=trk, pred=pred, step=step, record=record)
+                                  track=trk, pred=pred, emb=emb, step=step, record=record)
     stop.set()
     say(f"done: {steps} steps, {(time.time() - t0) / 3600:.2f} h this session")
 
