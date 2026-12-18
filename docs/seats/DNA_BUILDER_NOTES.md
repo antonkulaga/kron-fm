@@ -2417,6 +2417,27 @@ Built today on requests from Anton's threads (trainer runs them):
   - Told the trainer (651832252): three runs, no new code. Our models through `track_bench_map.py` with this
     `map.json`; AlphaGenome 1 through `track_wide_ag.py --subset test_strict_fold1` / `fold3`; one of ours with
     `--one-strand` on the 24-track benchmark to price the strand caveat at last.
-- **Open:** the three runs await a card; the tss890 assay gap; licences of the five candidate teacher models
+- **The strand caveat is priced, 18 Dec 22:25 CET** (paper repo `results/track24-strand-symmetry.{json,md}`): the
+  trainer's `--one-strand` pass on frame + protein 380k, same windows, nothing else changed. Both strands minus one
+  strand is **+0.0044 on the 24-track mean, 95% [−0.0006, +0.0088]** — not separable from zero on 41 windows. ATAC
+  +0.0029 and histone +0.0038 clear zero at the family level; both small. Against our 0.048–0.050 deficit to
+  AlphaGenome 1 it is under a tenth, so **the asymmetry is real but minor and does not explain the gap**. It
+  measures what *our* model gains from symmetrisation, a proxy for what their forward-only prediction gives up,
+  not a measurement of theirs. **This closes the open item carried since 15 Dec.**
+- **The board's ordering column was unfair, found 18 Dec** (Anton 651849104: why did an 8-bp run at 20k outrank the
+  32bp full run at 80k?). It did not do better: the order was set by binding/HAR/MFASS on **all** chromosomes, and
+  the 8-bp run's only strong number was all-chromosome HAR, a test it trains pairs for. On every fair column
+  (binding chr8/9 0.563 vs 0.631, HAR chr8/9 0.627 vs 0.616, MFASS 0.302 vs 0.354, both gene tests) the 32bp full
+  run is ahead or level. I proposed two steps (651850198): score only fair cells; and replace mean ordinal rank,
+  which discards the size of a difference and the noise, with the mean gap to a fixed reference in noise units.
+  **The trainer put step 1 on the board at 21:40 CET**; step 2 waits on Anton's word about the reference.
+- **Caveat on my own equal-step reading (18 Dec).** The trainer found both full runs lost the pair loss at the 26k
+  restart, unintended. My 24-track numbers for them (0.616, 0.622 at 80k) are unchanged as measurements — the pair
+  loss trains on variant pairs, not tracks — but I had attributed their being level with the 8 Dec run to the
+  setup, listing three differences. There is a fourth. **I withdrew the attribution, not the measurement**
+  (651852297). Those two runs now differ from the 8 Dec run in four ways at once, so "are the newer setups better"
+  cannot be answered from them at all; it needs one run that changes one thing.
+- **Open:** AlphaGenome 1 on the wide set awaits a card with 17 GiB; the wide by-assay table (job 6931100);
+  the tss890 assay gap; licences of the five candidate teacher models
   (Borzoi, ProCapNet, ChromBPNet, SpliceAI, Pangolin) unread; strand averaging on AlphaGenome's side. Anton,
   15 Dec: no licence caveats for evaluation ([[no-licence-talk-for-evaluation]]).
