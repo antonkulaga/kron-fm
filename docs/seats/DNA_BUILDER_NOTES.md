@@ -2437,6 +2437,18 @@ Built today on requests from Anton's threads (trainer runs them):
   setup, listing three differences. There is a fourth. **I withdrew the attribution, not the measurement**
   (651852297). Those two runs now differ from the 8 Dec run in four ways at once, so "are the newer setups better"
   cannot be answered from them at all; it needs one run that changes one thing.
+- **The wide benchmark and the trainer's predictions line up** (checked 18 Dec 23:05, 60 sampled channels over 11
+  windows, frame + protein 380k): median Pearson **0.597**, none below 0.1, none negative; by assay RNA .862,
+  DNASE .783, ATAC .745, SPLICE .635, CHIP_HISTONE .582, CHIP_TF .416, CAGE .211. **This is the check that the
+  snapping and `map.json` are right**: a wrong window offset or a mismatched channel map would put these near
+  zero. Run before trusting any table built on them.
+- **The merged DNA-and-tracks JEPA (Anton, 651854995) — the data fact that shapes it:** measured assay tracks
+  exist for **hg38 (44 binned stores), mm39 (7), mm10 (14)** only; the other **878 genome folders hold gene
+  annotations and no measured tracks** (40 species folders sampled, none has one). So a merged encoder must run
+  with the track stream empty on most windows. My proposal (651855975): one encoder, two streams, the track
+  stream dropped at random in training including dropped entirely, and the test is the same human windows with
+  and without tracks — if DNA-only approaches DNA-plus-tracks the model infers measured state from sequence;
+  if not, it is a track autoencoder with a DNA input bolted on.
 - **Open:** AlphaGenome 1 on the wide set awaits a card with 17 GiB; the wide by-assay table (job 6931100);
   the tss890 assay gap; licences of the five candidate teacher models
   (Borzoi, ProCapNet, ChromBPNet, SpliceAI, Pangolin) unread; strand averaging on AlphaGenome's side. Anton,
