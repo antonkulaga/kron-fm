@@ -131,16 +131,45 @@ class _ResConv(nn.Module):
         return x + self.conv(F.gelu(self.norm(x)))
 
 
+class RunningNorm(nn.Module):
+    """Per channel: (x - mean) / std with running statistics, in training and in evaluation alike. A batch is one
+    or a few windows, so batch statistics would centre every window on itself; the running ones are the genome's.
+    :meth:`calibrate` sets them from a sample before training; ``momentum`` then follows the data."""
+
+    def __init__(self, n: int, momentum: float = 0.01) -> None:
+        super().__init__()
+        self.momentum = momentum
+        self.register_buffer("mean", torch.zeros(n))
+        self.register_buffer("var", torch.ones(n))
+
+    @torch.no_grad()
+    def calibrate(self, x: torch.Tensor) -> None:
+        flat = x.reshape(-1, x.shape[-1]).float()
+        self.mean.copy_(flat.mean(0))
+        self.var.copy_(flat.var(0))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.training:
+            with torch.no_grad():
+                flat = x.reshape(-1, x.shape[-1]).float()
+                self.mean.lerp_(flat.mean(0), self.momentum)
+                self.var.lerp_(flat.var(0), self.momentum)
+        return (x - self.mean) / torch.sqrt(self.var + 1e-4)
+
+
 class TrackEncoder(nn.Module):
     """``x [B, cells, channels]`` (and ``covered [B, channels]``) -> ``(h [B, cells, width], z [B, cells, d_z])``:
     ``h`` is the encoder's output, ``z`` its projection into the shared space (SADL's encoder output and endpoint).
-    The input is log1p of the table. ``fixed``: ``h`` is ``z``, a fixed random projection standardised by running
+    The input is log1p of the table, each channel centred and scaled by running statistics (:class:`RunningNorm`:
+    raw, every channel is non-negative and carries the same coverage signal, which makes the first layer's outputs
+    one direction). ``fixed``: ``h`` is ``z``, a fixed random projection standardised by running
     statistics, with no trained parameter."""
 
     def __init__(self, c: JTrackConfig) -> None:
         super().__init__()
         self.kind = c.track_kind
         n = int(sum(c.channels))
+        self.inorm = RunningNorm(n)
         if self.kind == "fixed":
             g = torch.Generator().manual_seed(int(c.seed))
             self.register_buffer("proj", torch.randn(n, c.d_z, generator=g) / math.sqrt(max(n, 1)))
@@ -153,9 +182,14 @@ class TrackEncoder(nn.Module):
         else:
             raise ValueError(f"track_kind {self.kind!r}: conv or fixed")
 
+    @staticmethod
+    def features(x: torch.Tensor) -> torch.Tensor:
+        """The table as the encoder reads it before centring: log1p of the non-negative targets."""
+        return torch.log1p(x.float().clamp_min(0))
+
     def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
-        x = torch.log1p(x.float().clamp_min(0))
-        if covered is not None:
+        x = self.inorm(self.features(x))
+        if covered is not None:                                   # an uncovered channel reads as its genome mean
             x = x * covered.unsqueeze(1).to(x.dtype)
         if self.kind == "fixed":
             z = (x @ self.proj).transpose(1, 2)                   # [B, d_z, cells]
@@ -240,18 +274,23 @@ def sigreg_at_collapse() -> float:
 
 
 def moments(z: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    """``(level, cov)`` of ``z`` ``[N, d]``, VICReg's terms with a mean term: ``level`` = mean over dimensions of
-    relu(1 - std) + mean^2, ``cov`` = the squared off-diagonal covariances over d. Unlike :func:`sigreg` these have
-    a gradient everywhere: at the point where every state is the same, on a shared mean far from zero, and when the
-    variation has gone into few directions. The prediction term's pull shrinks with the states while relu(1 -
-    std)'s push does not, so with a weight of the order of VICReg's (25) the spread settles near 1."""
+    """``(level, corr)`` of ``z`` ``[N, d]``: ``level`` = mean over dimensions of relu(1 - std) + mean^2 (VICReg's
+    variance term with a mean term), ``corr`` = the mean squared correlation between two different dimensions, in
+    [0, 1]. Unlike :func:`sigreg` these have a gradient everywhere: at the point where every state is the same, on a
+    shared mean far from zero, and when the variation has gone into few directions.
+
+    ``corr`` is on correlations, not on covariances as in VICReg: a covariance penalty grows with the fourth power
+    of the states' scale, so while the dimensions are still correlated (as a new track encoder's are: every channel
+    carries the same coverage signal) the cheapest way to lower it is to shrink the states. Against relu(1 - std)
+    at weight 5 it settled at a spread of 0.2 (trial 4). A correlation has no scale."""
     z = z.float()
     m = z.mean(0)
     c = z - m
     std = torch.sqrt(c.var(0) + 1e-4)
-    cov = c.T @ c / max(z.shape[0] - 1, 1)
-    off = cov - torch.diag(torch.diag(cov))
-    return F.relu(1.0 - std).mean() + m.pow(2).mean(), off.pow(2).sum() / z.shape[1]
+    corr = (c / std).T @ (c / std) / max(z.shape[0] - 1, 1)
+    off = corr - torch.diag(torch.diag(corr))
+    d = z.shape[1]
+    return F.relu(1.0 - std).mean() + m.pow(2).mean(), off.pow(2).sum() / max(d * (d - 1), 1)
 
 
 def standardised(z: torch.Tensor) -> torch.Tensor:
@@ -339,7 +378,7 @@ def _subset(n: int, limit: int, device, generator: torch.Generator | None) -> to
 
 def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor,
                 z_trk: torch.Tensor, *, reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0,
-                cov_weight: float = 1.0, learned_target: bool = True, stop_target: bool = False, samples: int = 4096,
+                cov_weight: float = 5.0, learned_target: bool = True, stop_target: bool = False, samples: int = 4096,
                 generator: torch.Generator | None = None, diagnostics: bool = False,
                 bank_dna: torch.Tensor | None = None, bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
     """The training loss of one step and its parts. Inputs are ``[B, cells, .]``: the DNA encoder's states, their
@@ -351,8 +390,8 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
       Nothing else acts on the prediction: where little of the target can be predicted it may stay near the mean.
       (The first design regularised the prediction itself and so forced it to unit spread against this term.)
     - ``level`` and ``cov``: :func:`moments` of the DNA embedding ``e_dna`` and, with a learned target, of
-      ``z_trk``, times ``level_weight`` and ``cov_weight``: they hold the states' mean at 0, their spread at 1 and
-      their directions apart, from anywhere.
+      ``z_trk``, times ``level_weight`` and ``cov_weight`` (the correlation term): they hold the states' mean at
+      0, their spread at 1 and their directions apart, from anywhere.
     - ``reg``: :func:`sigreg` of the same states :func:`standardised` (the shape of their distribution), times
       ``reg_weight``.
     - ``sadl``: :func:`sadl_gap` of (``h_dna``, ``e_dna``) and, with a learned target, of (``h_trk``, ``z_trk``),

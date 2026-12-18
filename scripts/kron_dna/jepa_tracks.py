@@ -110,7 +110,7 @@ def train(out: Path,
           steps: int = 20000, window: int = 131072, batch: int = 1,
           lr: float = 2e-4, warmup: int = 500, weight_decay: float = 0.01, clip: float = 1.0,
           d_z: int = 128, track_width: int = 256, track_layers: int = 3,
-          reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0, cov_weight: float = 1.0,
+          reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0, cov_weight: float = 5.0,
           stop_target: bool = False,
           d_model: int = 384, n_layers: int = 9,
           dtype: str = typer.Option("fp16", help="fp16 | bf16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
@@ -194,6 +194,9 @@ def train(out: Path,
     if step0 == 0:      # a fresh run: both states start at spread 1, where the regulariser has a gradient
         with torch.no_grad():
             codes0, x0, cov0 = (torch.cat([v[i] for v in val[:4]]) for i in range(3))
+            calib = [collate([read(J.draw_window(tc, window, table.grid, vrng), False)])[1] for _ in range(8)]
+            trk.inorm.calibrate(trk.features(torch.cat(calib).to(dev)))     # the track channels' genome statistics
+            del calib
             with autocast_of(dtype):
                 f_emb = J.unit_scale_(emb.out, emb(J.dna_states(dna, codes0[:2].to(dev))))
             f_trk = J.unit_scale_(trk.out, trk(x0.to(dev), cov0.to(dev))[1]) if track_kind == "conv" else 1.0

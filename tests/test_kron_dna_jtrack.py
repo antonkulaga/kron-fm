@@ -85,6 +85,7 @@ def test_track_encoder_shapes_and_the_fixed_control_has_no_trained_parameter():
     assert h.shape == (2, 32, 24) and z.shape == (2, 32, 16)
     fixed = J.TrackEncoder(J.JTrackConfig(channels=[5, 3], d_z=16, track_kind="fixed"))
     assert not list(fixed.parameters())
+    fixed.inorm.calibrate(fixed.features(x))
     h, z = fixed(x)
     assert h is z and z.shape == (2, 32, 16)
     assert abs(float(z.mean())) < 1e-4 and abs(float(z.std()) - 1) < 0.05        # standardised over the batch
@@ -101,6 +102,21 @@ def test_track_encoder_ignores_what_an_uncovered_channel_holds():
     y[:, :, 2] = 7.0
     assert torch.allclose(enc(x, cov)[1], enc(y, cov)[1], atol=1e-6)
     assert not torch.allclose(enc(x)[1], enc(y)[1], atol=1e-6)
+
+
+def test_running_norm_uses_the_genome_s_statistics_not_the_window_s():
+    n = J.RunningNorm(3)
+    g = torch.Generator().manual_seed(0)
+    sample = torch.randn(4, 64, 3, generator=g) * torch.tensor([1.0, 5.0, 0.2]) + torch.tensor([0.0, 10.0, -3.0])
+    n.calibrate(sample)
+    out = n.eval()(sample)
+    assert float(out.mean().abs()) < 1e-2 and float(out.std()) == pytest.approx(1.0, rel=2e-2)
+    apart = n(torch.full((1, 64, 3), 100.0))                    # a window that sits apart keeps its offset
+    assert float(apart.min()) > 10
+    n.train()
+    before = n.mean.clone()
+    n(torch.full((1, 64, 3), 100.0))
+    assert float((n.mean - before).abs().min()) > 0.5 and float((n.mean - before).abs().max()) < 1.1   # 1 % of the way
 
 
 def test_fixed_projection_is_the_same_for_the_same_seed():
@@ -157,11 +173,16 @@ def test_sigreg_has_no_gradient_at_collapse_and_the_moment_terms_do():
     level.backward()
     assert float(level) > 0.98 and float(z.grad.abs().max()) > 1e-4
     healthy = torch.randn(8192, 8, generator=g)
-    level, cov = J.moments(healthy * 1.2)
-    assert float(level) < 1e-3 and float(cov) < 1e-2
+    level, corr = J.moments(healthy * 1.2)
+    assert float(level) < 1e-3 and float(corr) < 1e-3
     assert float(J.moments(healthy + 3.0)[0]) == pytest.approx(9.0, rel=0.05)         # a shared mean pays its square
-    one = healthy[:, :1].repeat(1, 8)                                                # one direction: covariances
-    assert float(J.moments(one)[1]) > 5.0
+    one = healthy[:, :1].repeat(1, 8)                                                # one direction: correlations of 1
+    assert float(J.moments(one)[1]) == pytest.approx(1.0, rel=1e-2)
+    # the correlation term has no scale: shrinking the states does not lower it (a covariance term would fall 10^4-fold)
+    assert float(J.moments(one * 0.1)[1]) == pytest.approx(float(J.moments(one)[1]), rel=2e-2)
+    one = one.clone().requires_grad_(True)
+    J.moments(one + 0.05 * healthy)[1].backward()
+    assert float(one.grad.abs().max()) > 0
     s = J.standardised(healthy * 7.0 + 3.0)
     assert abs(float(s.mean())) < 1e-5 and float(s.std(0).mean()) == pytest.approx(1.0, rel=1e-3)
 
@@ -231,7 +252,7 @@ def test_loss_parts_add_up_and_the_control_leaves_the_target_alone():
     g = torch.Generator().manual_seed(0)
     total, p = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=3.0, sadl_weight=0.5, generator=g, diagnostics=True)
     assert p["total"] == pytest.approx(p["pred"] + 3.0 * (p["reg_dna"] + p["reg_trk"])
-                                       + 5.0 * (p["level_dna"] + p["level_trk"]) + p["cov_dna"] + p["cov_trk"]
+                                       + 5.0 * (p["level_dna"] + p["level_trk"]) + 5.0 * (p["cov_dna"] + p["cov_trk"])
                                        + 0.5 * (p["sadl_dna"] + p["sadl_trk"]), rel=1e-5)
     assert p["pred"] == pytest.approx(float((zp - zt).pow(2).mean()), rel=1e-5)
     for k in ("rank_dna", "rank_emb", "rank_pred", "rank_trk", "share_dna", "share_trk", "std_min_emb",
@@ -309,6 +330,7 @@ def test_training_makes_dna_predict_a_planted_track_signal_without_collapse():
 
     c = J.JTrackConfig(channels=[n_ch], d_dna=24, d_z=2, cell=cell, track_width=16, track_layers=1, pred_hidden=32)
     dna, trk, pred, emb = Dna(), J.TrackEncoder(c), J.Predictor(c), J.Embedding(c)
+    trk.inorm.calibrate(trk.features(batch(32)[1]))
     opt = torch.optim.Adam([*dna.parameters(), *trk.parameters(), *pred.parameters(), *emb.parameters()], lr=3e-3)
     g = torch.Generator().manual_seed(0)
     for _ in range(400):
