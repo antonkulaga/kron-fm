@@ -115,12 +115,18 @@ def load_side(spec: str, n_windows: int) -> tuple[str, list[tuple[np.ndarray, np
     return label, pieces
 
 
+def named(row: dict, k: int) -> str:
+    """A track's name: ``file_id`` as the 24-track table calls it, else ``id`` as the wide benchmark's table does,
+    else its row number, so a result never names its tracks 0, 1, 2 because the column was spelled differently."""
+    return str(row.get("file_id") or row.get("id") or k)
+
+
 def panel_tracks(path: Path, rows: list[dict]) -> np.ndarray:
     """The channel numbers a panel file names, as ``file_id`` strings of ``rows`` or as numbers; refused when it
     names something ``rows`` does not hold."""
     j = json.loads(path.read_text())
     want = list(j["tracks"] if isinstance(j, dict) else j)
-    at = {str(r.get("file_id")): k for k, r in enumerate(rows)}
+    at = {named(r, k): k for k, r in enumerate(rows)}
     out = []
     for w in want:
         if isinstance(w, bool):
@@ -163,7 +169,7 @@ def main(target: Path, tracks: Path, out: Path, a: str = typer.Option(...), b: l
         if len(idx):
             groups[g] = idx
     res = dict(target=str(target.name), a=label_a, windows=win.tolist(), pieces=[len(w) for _, w in pieces],
-               tracks=[rows[k].get("file_id", str(k)) for k in keep], rescale_a=rescale_a, draws=draws, seed=seed,
+               tracks=[named(rows[k], k) for k in keep], rescale_a=rescale_a, draws=draws, seed=seed,
                panel=str(panel.name) if panel is not None else None,
                score="per track Pearson of log1p over all cells of the windows pooled; mean over tracks",
                interval="windows resampled inside each piece of side a, both sides on the same draw", b={})

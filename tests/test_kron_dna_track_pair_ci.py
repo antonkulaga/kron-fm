@@ -165,3 +165,19 @@ def test_the_family_level_follows_the_number_of_assay_groups(tmp_path):
     r = json.loads((tmp_path / "out.json").read_text())["b"]["poor"]
     assert r["ATAC"]["family_groups"] == 1                 # one assay: nothing to correct for
     assert r["ATAC"]["ci_family"] == r["ATAC"]["ci95"]
+
+
+def test_a_track_table_spelling_its_names_id_is_named_by_them_not_by_row_number(tmp_path):
+    want, good, poor = toy()
+    np.save(tmp_path / "t.npy", want)
+    # the wide benchmark's table calls the column "id"; the 24-track one calls it "file_id"
+    (tmp_path / "tracks.csv").write_text("track,head,channel,id,assay\n0,h,0,ENCFF1,DNASE\n1,h,1,ENCFF2,DNASE\n"
+                                         "2,h,2,ENCFF3,ATAC\n3,h,3,ENCFF4,ATAC\n")
+    np.save(tmp_path / "good.npy", good)
+    np.save(tmp_path / "poor.npy", poor)
+    (tmp_path / "panel.json").write_text(json.dumps(["ENCFF1", "ENCFF3"]))
+    TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+            a=f"good={tmp_path / 'good.npy'}", b=[f"poor={tmp_path / 'poor.npy'}"],
+            panel=tmp_path / "panel.json", draws=100, seed=0)
+    r = json.loads((tmp_path / "out.json").read_text())
+    assert r["tracks"] == ["ENCFF1", "ENCFF3"]            # named, and the panel matched on the same names
