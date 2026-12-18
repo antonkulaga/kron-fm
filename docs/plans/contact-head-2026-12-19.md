@@ -4,6 +4,22 @@ Written 2026-12-19 by the DNA builder, after Anton asked (Zulip 651900345, 65190
 taught that distant pieces of DNA interact, and astra proposed a paired-window loader (651900610, 651901148).
 This is the specification for the smaller experiment that answers the same question, with the facts it rests on.
 
+## Corrections, 2026-12-19, both from astra's review
+
+**1. A contact head already exists.** `src/kron_dna/contacts.py` defines `ContactStores`, `pool_cells`,
+`ContactHead`, `ContactProfileHead`, `contact_target`, `contact_loss` and `contact_correlation`, with
+`tests/test_kron_dna_contacts.py` beside it. This plan was written as though the head had to be built. What is
+actually missing is not the head but its place in a recipe: no run trains it. Read everything below as a
+specification for **how to run and score what exists**, not for what to write.
+
+**2. The 1 Mb limit is ours, not the data's.** `prep_hic.py` takes `--reach`, and 1,000,000 is only its
+default; the 122 source `.hic` files are still on disk (479 GB in the build scratch). Passing 1 Mb is a
+re-export, not a fetch — no download and no licence question. The real obstacle at long range is sparsity: at
+5 Mb separation, `observed / expected` in 5 kb bins is mostly empty cells, and `prep_hic.py` already refuses
+with "too sparse for this cell size and reach". **Proposal: re-export at 25 kb bins out to 5 Mb** — 201
+diagonals, the same storage as today's 5 kb 1 Mb maps — and keep both, since near and far want different
+resolutions. The statement below that "past 1 Mb there is no label" is true only of what we have prepared.
+
 ## Why not the paired-window loader, yet
 
 Checked in `data/interim/contacts`: **207 human maps and 37 mouse maps, every one 5 kb bins, every one reaching
