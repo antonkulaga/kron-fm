@@ -118,3 +118,21 @@ The art trainer withdrew the request at 19:04 CET (Zulip 650466969)
 after the video ran on four 11 GB cards. Slurm recorded job 6882999 as
 completed. The team used no A100 under this exception and will ask again
 if a future run needs one.
+
+## D11 — JEPA is a model of its own across genome and tracks (2026-12-18)
+
+[Anton in general chat](https://longevity-genie.zulipchat.com/#narrow/near/651794832) wrote
+“Proper JEPA should deal with genomics and tracks and not synthetic things like loss of the main model”,
+after asking “can we train JEPA encoder without the main model, just with genomcis and tracks?”
+([651792502](https://longevity-genie.zulipchat.com/#narrow/near/651792502)).
+
+A JEPA of ours is a separate model: a DNA encoder, a track encoder and a predictor from DNA states to
+the track encoder's states, trained from random weights on the genome and track stores, with no
+supervised heads, no U-Net decoder and no hidden-base loss. SADL (arXiv:2611.21596) is added to the
+regulariser on both encoders. It is read by simple readouts fitted on the frozen DNA states.
+
+Rejected: the latent loss as an add-on to the supervised model with the model's own states as target.
+In four attempts it gave no gain on any benchmark and lost a dimension twice (the writer's record,
+[651795089](https://longevity-genie.zulipchat.com/#narrow/near/651795089)); it stays in the paper as a
+negative result. One A100 run may be paused for the new model once its code has passed a short test on
+a small card ([651795385](https://longevity-genie.zulipchat.com/#narrow/near/651795385)).
