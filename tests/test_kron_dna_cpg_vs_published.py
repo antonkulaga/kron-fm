@@ -108,3 +108,22 @@ def test_main_refuses_a_model_the_report_does_not_hold_or_one_scored_before_per_
     with pytest.raises(ValueError, match="within_profile_per_profile"):
         CP.main(tmp_path / "old.json", tab, tmp_path / "o.json", tmp_path / "o.md", model=["T"],
                 id_column="Cell Type", score_column="rho")
+
+
+def test_several_id_columns_make_a_key_where_one_column_repeats(tmp_path):
+    # Wreath's own table has two rows called HepG2, from different sources, with different scores
+    t = tmp_path / "t.tsv"
+    t.write_text("Source\tCell Type\trho\nEncode\tHepG2\t0.634\nGSE46644\tHepG2\t0.593\nBLUEPRINT\tmacrophage\t0.5\n")
+    with pytest.raises(ValueError, match="twice"):
+        CP.read_table(t, "Cell Type", "rho")
+    got = CP.read_table(t, "Source,Cell Type", "rho")
+    assert got == {"Encode HepG2": 0.634, "GSE46644 HepG2": 0.593, "BLUEPRINT macrophage": 0.5}
+
+
+def test_an_id_column_list_still_refuses_a_name_the_table_lacks(tmp_path):
+    t = tmp_path / "t.tsv"
+    t.write_text("Source\tCell Type\trho\nEncode\tHepG2\t0.634\n")
+    with pytest.raises(ValueError, match="no column"):
+        CP.read_table(t, "Source,Tissue", "rho")
+    with pytest.raises(ValueError, match="names no column"):
+        CP.read_table(t, " , ", "rho")

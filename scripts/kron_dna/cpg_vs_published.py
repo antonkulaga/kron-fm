@@ -1,13 +1,14 @@
 """Our per-profile methylation scores against another model's published per-profile table, paired profile by profile.
 
     uv run python scripts/kron_dna/cpg_vs_published.py REPORT.json TABLE.tsv OUT.json OUT.md
-        --model LABEL [--model LABEL ...] --id-column NAME --score-column NAME [--published LABEL]
+        --model LABEL [--model LABEL ...] --id-column NAME[,NAME...] --score-column NAME [--published LABEL]
         [--draws 2000] [--seed 0]
 
 ``REPORT.json`` is what ``cpg_bench.py report`` writes: ``profile_ids`` and, per model, its
 ``within_profile_per_profile`` in that order. ``TABLE.tsv`` is the other model's own table, one row per profile,
-with a column naming the profile and a column holding its score. The two are joined by the profile's name, which
-must cover every profile of the report; a name in the table and not in the report is left out and counted.
+with columns naming the profile and a column holding its score. The two are joined by the profile's name, built
+from one or more of the table's columns; a name in the table and not in the report is left out and counted, and a
+name the table repeats is refused, since it would make the join pick a row at random.
 
 The difference is ours minus theirs per profile, and the interval resamples profiles with replacement. **It says
 how much the difference depends on which profiles were drawn, and nothing else**: the two sides were scored by
@@ -26,17 +27,25 @@ import typer
 
 
 def read_table(path: Path, id_column: str, score_column: str) -> dict[str, float]:
-    """``{profile name: score}`` from a tab-separated table; a row whose score is not a number is left out."""
+    """``{profile name: score}`` from a tab-separated table; a row whose score is not a number is left out.
+
+    ``id_column`` may name several columns, comma separated, whose values are joined by a space: one column is
+    not always a key. Wreath's table has two rows called ``HepG2``, from Encode and from GSE46644, with scores
+    0.634 and 0.593, and our own profile ids are the source and the name together for the same reason.
+    """
     with open(path, newline="", encoding="utf-8", errors="replace") as f:
         rows = list(csv.DictReader(f, delimiter="\t"))
     if not rows:
         raise ValueError(f"{path}: no rows")
-    for col in (id_column, score_column):
+    cols = [c.strip() for c in id_column.split(",") if c.strip()]
+    if not cols:
+        raise ValueError("--id-column names no column")
+    for col in (*cols, score_column):
         if col not in rows[0]:
             raise ValueError(f"{path}: no column {col!r}; it has {sorted(rows[0])}")
     out: dict[str, float] = {}
     for r in rows:
-        name = str(r[id_column]).strip()
+        name = " ".join(str(r[c]).strip() for c in cols)
         try:
             v = float(str(r[score_column]).strip())
         except ValueError:
