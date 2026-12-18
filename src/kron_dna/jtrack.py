@@ -77,8 +77,15 @@ class TrackTable:
 
     KINDS = ("tracks_binned", "tracks")
 
-    def __init__(self, stores: dict, cell: int = 64) -> None:
+    def __init__(self, stores: dict, cell: int = 64, finest: int | None = None) -> None:
+        """``finest``: read every store at its own resolution instead of the cell's (Anton, 18 Dec: "if we have
+        finer resolution why do we make them larger"): a store binned finer than the cell keeps its bins, down to
+        ``finest`` bases (a per-base store is averaged to that; 1 keeps single bases), and each cell's sub-bins
+        are laid side by side, so a channel of a 8-base store gives cell / 8 columns. A store coarser than the cell
+        is repeated as before. ``features`` then counts the columns per store; the default (None) gives one
+        column per channel at the cell."""
         self.cell = int(cell)
+        self.finest = None if finest is None else int(finest)
         self.names, self.stores = [], []
         for name, st in stores.items():
             kind = getattr(st, "kind", "")
@@ -92,17 +99,26 @@ class TrackTable:
             self.stores.append(st)
         self.bins = [1 if st.kind == "tracks" else int(st.bin) for st in self.stores]
         self.channels = [len(st.ids) for st in self.stores]
-        self.n = int(sum(self.channels))
+        # the bin each store is read at: the cell's, or its own between ``finest`` and the cell
+        self.read_bins = [self.cell if self.finest is None else min(max(b, self.finest), self.cell)
+                          for b in self.bins]
+        for name, b, rb in zip(self.names, self.bins, self.read_bins):
+            if self.cell % rb or (max(b, rb) % min(b, rb)):
+                raise ValueError(f"{name}: read at {rb} bases, which does not nest with its bin {b} "
+                                 f"and the {self.cell}-base cell")
+        self.subs = [self.cell // rb for rb in self.read_bins]
+        self.features = [c * k for c, k in zip(self.channels, self.subs)]
+        self.n = int(sum(self.features))
         self.grid = int(np.lcm.reduce([self.cell] + self.bins))   # windows start on it
 
     @classmethod
-    def open(cls, spec: list[str], cell: int = 64) -> "TrackTable":
+    def open(cls, spec: list[str], cell: int = 64, finest: int | None = None) -> "TrackTable":
         """``spec``: ``NAME:PATH`` per store."""
         stores = {}
         for s in spec:
             name, path = s.split(":", 1)
             stores[name] = XH.open_store(path)
-        return cls(stores, cell)
+        return cls(stores, cell, finest)
 
     def _dense(self, st, at: int, length: int, flip: bool) -> np.ndarray:
         """A per-base store's targets of the window, ``[length, T]`` float32."""
@@ -111,17 +127,19 @@ class TrackTable:
         return XH.targets_of(u8, *consts).numpy()
 
     def read(self, at: int, length: int, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
-        """``(x [length / cell, channels] float32, covered [channels] bool)`` of global bases ``at:at + length``.
-        ``flip``: the other strand (rows reversed, each channel its strand partner's, in this channel's units), as the
-        stores' own ``window(flip=True)``. A channel whose source does not cover the window reads zero and is not
-        ``covered`` (pre-binned stores record that; a per-base store's channels count as covered)."""
+        """``(x [length / cell, columns] float32, covered [columns] bool)`` of global bases ``at:at + length``;
+        a store's columns are its channels, or with ``finest`` its channels at each sub-bin of the cell (sub-bin
+        after sub-bin, each all channels). ``flip``: the other strand (rows reversed, each channel its strand
+        partner's, in this channel's units), as the stores' own ``window(flip=True)``. A channel whose source does
+        not cover the window reads zero and is not ``covered`` (pre-binned stores record that; a per-base store's
+        channels count as covered)."""
         if at % self.grid or length % self.grid:
             raise ValueError(f"a window at {at} of {length} bases is off the table's {self.grid}-base grid")
         cells = length // self.cell
         out = np.zeros((cells, self.n), dtype=np.float32)
         cov = np.ones(self.n, dtype=bool)
         k = 0
-        for st, c, b in zip(self.stores, self.channels, self.bins):
+        for st, c, b, rb, sub in zip(self.stores, self.channels, self.bins, self.read_bins, self.subs):
             if st.kind == "tracks":
                 rows = self._dense(st, at, length, flip)
                 ok = np.ones(c, dtype=bool)
@@ -132,13 +150,14 @@ class TrackTable:
                 ok = st.covered(at, length)
                 if flip:
                     ok = ok[st.swap]
-            if b < self.cell:
-                rows = rows.reshape(cells, self.cell // b, c).mean(1)
-            elif b > self.cell:
-                rows = np.repeat(rows, b // self.cell, axis=0)
-            out[:, k:k + c] = rows * ok[None, :]
-            cov[k:k + c] = ok
-            k += c
+            if b < rb:                                             # finer than it is read at: averaged
+                rows = rows.reshape(length // rb, rb // b, c).mean(1)
+            elif b > rb:                                           # coarser than the cell: repeated
+                rows = np.repeat(rows, b // rb, axis=0)
+            rows = (rows * ok[None, :]).reshape(cells, sub * c)    # a cell's sub-bins side by side
+            out[:, k:k + sub * c] = rows
+            cov[k:k + sub * c] = np.tile(ok, sub)
+            k += sub * c
         return out, cov
 
 

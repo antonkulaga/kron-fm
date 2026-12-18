@@ -111,6 +111,41 @@ def test_a_table_finer_than_the_encoder_is_folded_into_its_cells():
     assert fixed.proj.shape == (6, 4)
 
 
+def test_finest_reads_every_store_at_its_own_resolution():
+    """A 8-base store keeps its 8 sub-bins per 64-base cell, a 32-base one its 2, a 128-base one is repeated, and a
+    per-base one is averaged down to ``finest``."""
+    b8, b32, b128, dense = fake_store(256, 2, 8, 0), fake_store(64, 3, 32, 1), fake_store(16, 1, 128, 2), fake_dense(2048, 2, 3)
+    t = J.TrackTable({"a8": b8, "b32": b32, "c128": b128, "d1": dense}, cell=64, finest=8)
+    assert t.read_bins == [8, 32, 64, 8] and t.subs == [8, 2, 1, 8]
+    assert t.features == [16, 6, 1, 16] and t.n == 39 and t.grid == 128
+    x, cov = t.read(128, 256)
+    assert x.shape == (4, 39) and cov.all()
+    a = b8.target.astype(np.float32)[16:48]                               # bases 128:384 = 32 bins of 8
+    np.testing.assert_allclose(x[:, :16], a.reshape(4, 16), rtol=1e-6)    # sub-bin after sub-bin, each both channels
+    np.testing.assert_allclose(x[0, 2:4], a[1], rtol=1e-6)
+    b = b32.target.astype(np.float32)[4:12]
+    np.testing.assert_allclose(x[:, 16:22], b.reshape(4, 6), rtol=1e-6)
+    c = b128.target.astype(np.float32)
+    np.testing.assert_allclose(x[:, 22], [c[1, 0], c[1, 0], c[2, 0], c[2, 0]], rtol=1e-6)
+    # the default is unchanged: one column per channel, at the cell
+    plain = J.TrackTable({"a8": b8, "b32": b32}, cell=64)
+    assert plain.features == [2, 3] and plain.n == 5
+    np.testing.assert_allclose(plain.read(128, 256)[0][:, :2], a.reshape(4, 8, 2).mean(1), rtol=1e-6)
+    # single bases kept: 64 columns per channel
+    one = J.TrackTable({"d1": dense}, cell=64, finest=1)
+    assert one.features == [128] and one.read(0, 128)[0].shape == (2, 128)
+    assert J.TrackTable({"a8": b8}, cell=64, finest=3).read_bins == [8]    # no finer than the store itself
+    with pytest.raises(ValueError, match="does not nest"):
+        J.TrackTable({"d1": dense}, cell=64, finest=3)                      # a per-base store read at 3 bases
+
+
+def test_finest_marks_every_sub_bin_of_an_uncovered_channel():
+    gaps = [np.zeros((0, 2), dtype=np.int64), np.array([[0, 64]])]
+    t = J.TrackTable({"a": fake_store(64, 2, 32, 0, gaps=gaps)}, cell=64, finest=32)
+    x, cov = t.read(0, 256)
+    assert cov.tolist() == [True, False, True, False] and (x[:, [1, 3]] == 0).all() and (x[:, [0, 2]] > 0).any()
+
+
 def test_table_refuses_a_store_that_is_not_binned_tracks_or_does_not_nest():
     with pytest.raises(ValueError, match="not a binned track store"):
         J.TrackTable({"a": types.SimpleNamespace(kind="binary", bin=1, ids=["x"])})

@@ -11,6 +11,10 @@ are read on the other strand. ``OUT`` gets ``manifest.txt``, ``train.log``, ``me
 each evaluation, the same on fixed held-out windows with the ranks), ``checkpoint.pt`` (resumed from when present:
 the 2080 Ti partition preempts) and ``checkpoint-step<N>.pt`` at ``--keep``.
 
+``--sources FILE``: several genomes, each with its own track stores (human, mouse, cattle, rat, the liver sets):
+every step draws one genome; the DNA encoder is shared, each genome has its own track encoder and predictor.
+``--finest 8`` reads every store at its own resolution down to 8 bases under the 64-base encoder.
+
 ``probe``: per checkpoint (a JEPA checkpoint of ``train``, or any ``genome-train`` checkpoint: its core states), the
 frozen DNA states of the 24-track benchmark's 96 windows, mean-pooled to the benchmark's 128-base bins; a ridge
 readout to log1p of the 24 tracks is fitted on the 55 windows outside chr8/9 (its strength chosen on every fifth of
@@ -102,10 +106,71 @@ def used_parameters(model, seq: torch.Tensor, dtype: str) -> list:
 
 # ------------------------------------------------------------------------------------------------------------ train
 
+class Source:
+    """One genome with its measured tracks: where windows are drawn and what the track encoder reads there.
+    ``spec``: ``name``, ``genome`` (a prepared genome's folder name), ``stores`` (``NAME:PATH`` each), ``share``
+    (how often a step draws it), and where training may read: ``split`` (a per-base file, code 1 = training) or
+    ``held_out`` (chromosomes left out)."""
+
+    def __init__(self, spec: dict, finest: int, window: int) -> None:
+        self.name, self.share = spec["name"], float(spec.get("share", 1.0))
+        self.gen = Genome(spec["genome"])
+        f = int(spec.get("finest", finest))                  # a source may set its own (cattle and rat: 1)
+        self.table = J.TrackTable.open(list(spec["stores"]), cell=64, finest=None if f >= 64 else f)
+        self.split = np.memmap(spec["split"], dtype=np.uint8, mode="r") if spec.get("split") else None
+        held = tuple(spec.get("held_out", ()))
+        self.window, self.grid = window, int(np.lcm(self.table.grid, 64))
+        if window % self.grid:
+            raise typer.BadParameter(f"{self.name}: --window must be a multiple of {self.grid}")
+        rows = [(r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])) for r in self.gen.contigs
+                if r["end"] - r["start"] >= window + self.grid]
+        if self.split is None:                           # by chromosome: numbered ones and X, minus the held-out
+            self.train = J.training_contigs(self.gen.contigs, held, window, self.grid)
+            self.val = [r for r in rows if r[0] in held]
+        else:
+            self.train = self.val = rows
+        if not self.train:
+            raise typer.BadParameter(f"{self.name}: no contig has room for a window of {window} bases")
+
+    def _fits(self, off: int, train: bool) -> bool:
+        if self.split is None:
+            return True
+        codes = np.asarray(self.split[off:off + self.window:1024])
+        return bool((codes == 1).all()) if train else bool((codes != 1).all())
+
+    def draw(self, rng: np.random.Generator, train: bool = True) -> int | None:
+        """The offset of a window wholly inside the training part (or wholly outside it); None after 200 misses."""
+        for _ in range(200):
+            off = J.draw_window(self.train if train else self.val, self.window, self.grid, rng)
+            if self._fits(off, train):
+                return off
+        return None
+
+    def read(self, off: int, flip: bool):
+        codes = np.asarray(self.gen.bases[off:off + self.window]).astype(np.int64)
+        if flip:
+            codes = G.reverse_complement(codes)
+        x, cov = self.table.read(off, self.window, flip)
+        return codes, x, cov
+
+
+def collate(items):
+    return (torch.from_numpy(np.stack([i[0] for i in items])), torch.from_numpy(np.stack([i[1] for i in items])),
+            torch.from_numpy(np.stack([i[2] for i in items])))
+
+
 @app.command()
 def train(out: Path,
           stores_from: Path = typer.Option(None, help="a run directory: its hg38 binned track stores"),
-          store: list[str] = typer.Option([], help="NAME:PATH of a binned track store (in place of --stores-from)"),
+          store: list[str] = typer.Option([], help="NAME:PATH of a track store (in place of --stores-from)"),
+          sources: Path = typer.Option(None, help="a JSON list of genomes with their track stores (name, genome, "
+                                                 "stores, share, split or held_out), in place of the two above: "
+                                                 "each step draws one of them, each has its own track encoder "
+                                                 "and its own predictor on the shared DNA encoder"),
+          finest: int = typer.Option(64, help="every track store is read at its own resolution, down to this many "
+                                              "bases (8: an 8-bp store keeps its 8 sub-bins per 64-base cell; 64: "
+                                              "all at the cell, as the first trials). A source's own \"finest\" "
+                                              "in --sources overrides it"),
           track_kind: str = typer.Option("conv", help="conv (learned) | core (merged: the tracks go through the DNA "
                                                       "encoder's own core) | fixed (the control: a fixed projection)"),
           steps: int = 20000, window: int = 131072, batch: int = 1,
@@ -129,19 +194,26 @@ def train(out: Path,
     torch.cuda.init()
     torch.manual_seed(seed)
     G.LEAN_CONV = True
-    spec = list(store) or stores_of_run(stores_from)
-    if not spec:
-        raise typer.BadParameter("no store: give --stores-from RUN_DIR or --store NAME:PATH")
-    table = J.TrackTable.open(spec, cell=64)
-    gen = Genome()
+    if sources:
+        specs = json.load(open(sources))
+    else:
+        one = list(store) or stores_of_run(stores_from)
+        if not one:
+            raise typer.BadParameter("no store: give --sources FILE, --stores-from RUN_DIR or --store NAME:PATH")
+        specs = [dict(name="human", genome="hg38", stores=one, share=1.0, held_out=list(HELD))]
+    if finest < 1 or 64 % finest:
+        raise typer.BadParameter("--finest must divide the encoder's 64-base cell")
+    srcs = {sp["name"]: Source(sp, finest, window) for sp in specs}
+    names = list(srcs)
     dcfg = dna_recipe(d_model, n_layers)
-    jt = J.JTrackConfig(channels=table.channels, stores=table.names, d_dna=d_model, d_z=d_z, cell=64,
-                        track_kind=track_kind, track_width=track_width, track_layers=track_layers, seed=seed)
-    if window % table.grid or window % 64:
-        raise typer.BadParameter(f"--window must be a multiple of {table.grid}")
+    jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names, d_dna=d_model, d_z=d_z, cell=64,
+                             sub=1, track_kind=track_kind, track_width=track_width,
+                             track_layers=track_layers, seed=seed) for n, s_ in srcs.items()}
     dna = G.KronGenome(dcfg).to(dev)
     dna.checkpoint_core = checkpoint_core
-    trk, pred, emb = J.TrackEncoder(jt).to(dev), J.Predictor(jt).to(dev), J.Embedding(jt).to(dev)
+    trk = torch.nn.ModuleDict({n: J.TrackEncoder(jts[n]) for n in names}).to(dev)       # one track encoder and
+    pred = torch.nn.ModuleDict({n: J.Predictor(jts[n]) for n in names}).to(dev)        # one predictor per genome
+    emb = J.Embedding(jts[names[0]]).to(dev)
     dna.train(), trk.train(), pred.train(), emb.train()
     probe_seq = torch.randint(0, 4, (1, 8192), device=dev)
     dna_params = used_parameters(dna, probe_seq, dtype)
@@ -151,9 +223,10 @@ def train(out: Path,
     out.mkdir(parents=True, exist_ok=True)
     step0 = 0
     ck = out / "checkpoint.pt"
+    jt_dicts = {n: jts[n].to_dict() for n in names}
     if ck.exists():
         s = torch.load(ck, map_location="cpu", weights_only=False)
-        if J.JTrackConfig(**s["jt"]) != jt or s["dna_config"] != asdict(dcfg):
+        if s.get("sources", {names[0]: s["jt"]}) != jt_dicts or s["dna_config"] != asdict(dcfg):
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
         emb.load_state_dict(s["emb"])
@@ -162,10 +235,11 @@ def train(out: Path,
     code = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
                           capture_output=True, text=True).stdout.strip()
     n_par = lambda ps: sum(p.numel() for p in ps)                       # noqa: E731
-    record = dict(code=code, stores=spec, channels=table.n, window=window, batch=batch, steps=steps, lr=lr,
+    record = dict(code=code, sources=[dict(sp, channels=srcs[sp["name"]].table.n) for sp in specs],
+                  finest=finest, window=window, batch=batch, steps=steps, lr=lr,
                   warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
-                  dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank, held_out=list(HELD),
+                  dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
@@ -176,50 +250,65 @@ def train(out: Path,
         log.write(msg + "\n")
         log.flush()
 
-    say(f"jepa-tracks: {table.n} channels of {len(spec)} stores ({', '.join(table.names)}); DNA encoder "
-        f"{record['parameters']['dna'] / 1e6:.1f} M, track encoder {record['parameters']['track'] / 1e6:.2f} M "
-        f"({track_kind}), predictor {record['parameters']['pred'] / 1e6:.2f} M, embedding linear; windows of {window} bases x {batch}")
+    say("jepa-tracks: " + "; ".join(f"{n} ({specs[i]['genome']}): "
+                                   f"{sum(srcs[n].table.channels)} channels ({srcs[n].table.n} columns) of "
+                                   f"{len(srcs[n].table.names)} stores, share "
+                                   f"{srcs[n].share:g}" for i, n in enumerate(names))
+        + f"; stores read down to {finest} bases; DNA encoder {record['parameters']['dna'] / 1e6:.1f} M, track "
+          f"encoders {record['parameters']['track'] / 1e6:.2f} M ({track_kind}), predictors "
+          f"{record['parameters']['pred'] / 1e6:.2f} M, embedding linear; windows of {window} bases x {batch}")
 
-    tc = J.training_contigs(gen.contigs, HELD, window, table.grid)
-    vc = [(r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])) for r in gen.contigs
-          if r["chrom"] in HELD and r["end"] - r["start"] >= window + table.grid]
+    def save(path: Path, with_opt: bool) -> None:
+        state = dict(dna_config=asdict(dcfg), jt=jt_dicts[names[0]], sources=jt_dicts, dna=dna.state_dict(),
+                     track=trk.state_dict(), pred=pred.state_dict(), emb=emb.state_dict(), step=int(step),
+                     record=record)
+        if with_opt:
+            state["optimizer"] = opt.state_dict()
+        tmp = Path(str(path) + ".tmp")
+        torch.save(state, tmp)
+        tmp.replace(path)
 
-    def read(off: int, flip: bool):
-        codes = np.asarray(gen.bases[off:off + window]).astype(np.int64)
-        if flip:
-            codes = G.reverse_complement(codes)
-        x, cov = table.read(off, window, flip)
-        return codes, x, cov
+    core = lambda cells: J.core_states(dna, cells)                      # noqa: E731
 
-    def collate(items):
-        return (torch.from_numpy(np.stack([i[0] for i in items])), torch.from_numpy(np.stack([i[1] for i in items])),
-                torch.from_numpy(np.stack([i[2] for i in items])))
+    def track_states(n: str, x, cov):
+        if track_kind == "core":
+            with autocast_of(dtype):
+                return trk[n](x.to(dev), cov.to(dev), core=core)
+        return trk[n](x.to(dev), cov.to(dev))
 
     vrng = np.random.default_rng(10_000 + seed)
-    val = [collate([read(J.draw_window(vc, window, table.grid, vrng), False)]) for _ in range(eval_windows)]
+    per = max(1, eval_windows // len(names))
+    val: dict = {}
+    for n in names:                                   # fixed held-out windows per genome (none: it has no held-out part)
+        offs = [srcs[n].draw(vrng, train=False) for _ in range(per)]
+        val[n] = [collate([srcs[n].read(o, False)]) for o in offs if o is not None]
     if step0 == 0:      # a fresh run: both states start at spread 1, where the regulariser has a gradient
         with torch.no_grad():
-            codes0, x0, cov0 = (torch.cat([v[i] for v in val[:4]]) for i in range(3))
-            calib = [collate([read(J.draw_window(tc, window, table.grid, vrng), False)])[1] for _ in range(8)]
-            trk.inorm.calibrate(trk.features(torch.cat(calib).to(dev)))     # the track channels' genome statistics
-            del calib
-            with autocast_of(dtype):
-                f_emb = J.unit_scale_(emb.out, emb(J.dna_states(dna, codes0[:2].to(dev))))
-            if track_kind == "core":
-                with autocast_of(dtype):
-                    f_trk = J.unit_scale_(trk.out, trk(x0[:2].to(dev), cov0[:2].to(dev),
-                                                       core=lambda cells: J.core_states(dna, cells))[1])
-            else:
-                f_trk = J.unit_scale_(trk.out, trk(x0.to(dev), cov0.to(dev))[1]) if track_kind == "conv" else 1.0
-        say(f"start: DNA embedding scaled by {f_emb:.2f}, track state by {f_trk:.2f}, to spread 1")
+            for i, n in enumerate(names):
+                offs = [o for o in (srcs[n].draw(vrng) for _ in range(8)) if o is not None]
+                items = [collate([srcs[n].read(o, False)]) for o in offs]
+                x0, cov0 = torch.cat([it[1] for it in items]), torch.cat([it[2] for it in items])
+                trk[n].inorm.calibrate(trk[n].features(x0.to(dev)))       # the track channels' genome statistics
+                if i == 0:
+                    with autocast_of(dtype):
+                        f_emb = J.unit_scale_(emb.out, emb(J.dna_states(dna, items[0][0].to(dev))))
+                f_trk = 1.0 if track_kind == "fixed" else J.unit_scale_(trk[n].out, track_states(n, x0[:2], cov0[:2])[1])
+                say(f"start: {n}: track state scaled by {f_trk:.2f} to spread 1"
+                    + (f"; DNA embedding by {f_emb:.2f}" if i == 0 else ""))
+                del items, x0, cov0
     q: queue.Queue = queue.Queue(maxsize=4 * max(workers, 1))
     stop = threading.Event()
+    shares = np.array([srcs[n].share for n in names], dtype=np.float64)
+    shares = shares / shares.sum()
 
     def feeder(k: int) -> None:
         rng = np.random.default_rng([seed, step0, k])
         while not stop.is_set():
-            item = collate([read(J.draw_window(tc, window, table.grid, rng), bool(rng.integers(2)))
-                            for _ in range(batch)])
+            n = names[int(rng.choice(len(names), p=shares))]
+            offs = [o for o in (srcs[n].draw(rng) for _ in range(batch)) if o is not None]
+            if not offs:
+                continue
+            item = (n, collate([srcs[n].read(o, bool(rng.integers(2))) for o in offs]))
             while not stop.is_set():
                 try:
                     q.put(item, timeout=1.0)
@@ -230,31 +319,28 @@ def train(out: Path,
     for k in range(max(workers, 1)):
         threading.Thread(target=feeder, args=(k,), daemon=True).start()
 
-    banks: tuple[list, list] = ([], [])
+    bank_dna: list = []
+    bank_trk: dict = {n: [] for n in names}
 
-    def forward(codes, x, cov, gen_=None, diagnostics=False, train_step=False):
+    def forward(n, codes, x, cov, gen_=None, diagnostics=False, train_step=False):
         with autocast_of(dtype):
             hd = J.dna_states(dna, codes.to(dev))
-            zp, ed = pred(hd), emb(hd)
-        if track_kind == "core":
-            with autocast_of(dtype):
-                ht, zt = trk(x.to(dev), cov.to(dev), core=lambda cells: J.core_states(dna, cells))
-        else:
-            ht, zt = trk(x.to(dev), cov.to(dev))
-        use = train_step and bank > 0 and len(banks[0]) > 0
+            zp, ed = pred[n](hd), emb(hd)
+        ht, zt = track_states(n, x, cov)
+        use = train_step and bank > 0
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
                              level_weight=level_weight, cov_weight=cov_weight, pred_loss=pred_loss,
                              mse_weight=mse_weight, dna_reg=dna_reg,
                              learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
-                             diagnostics=diagnostics, bank_dna=torch.cat(banks[0]) if use else None,
-                             bank_trk=torch.cat(banks[1]) if use else None)
+                             diagnostics=diagnostics, bank_dna=torch.cat(bank_dna) if use and bank_dna else None,
+                             bank_trk=torch.cat(bank_trk[n]) if use and bank_trk[n] else None)
         if train_step and bank > 0:                    # this batch's states, for the next steps' regulariser
             with torch.no_grad():
                 for b_ in range(zp.shape[0]):
                     pick = torch.randperm(zp.shape[1], device=dev)[:512]
-                    banks[0].append(ed[b_, pick].detach().float())
-                    banks[1].append(zt[b_, pick].detach().float())
-                del banks[0][:-bank], banks[1][:-bank]
+                    bank_dna.append(ed[b_, pick].detach().float())
+                    bank_trk[n].append(zt[b_, pick].detach().float())
+                del bank_dna[:-bank], bank_trk[n][:-bank]
         return out_
 
     def evaluate() -> dict:
@@ -262,10 +348,13 @@ def train(out: Path,
         g = torch.Generator(device=dev).manual_seed(seed)
         acc: dict = {}
         with torch.no_grad():
-            for item in val:
-                _, p = forward(*item, gen_=g, diagnostics=True)
-                for k_, v in p.items():
-                    acc.setdefault(k_, []).append(v)
+            for n in names:
+                for item in val[n]:
+                    _, p = forward(n, *item, gen_=g, diagnostics=True)
+                    for k_, v in p.items():
+                        acc.setdefault(k_, []).append(v)
+                        if k_ == "corr":
+                            acc.setdefault(f"corr_{n}", []).append(v)
         dna.train(), trk.train(), pred.train(), emb.train()
         return {k_: float(np.mean(v)) for k_, v in acc.items()}
 
@@ -273,18 +362,20 @@ def train(out: Path,
     mfile = out / "metrics.csv"
     fields = None
     acc: dict = {}
+    seen = {n: 0 for n in names}
     t0, t_data, t_step = time.time(), 0.0, 0.0
     sig = torch.Generator(device=dev).manual_seed(seed + 1 + step0)
+    step = step0
     for step in range(step0 + 1, steps + 1):
         ta = time.time()
-        item = q.get()
+        n, item = q.get()
         tb = time.time()
         for g_ in opt.param_groups:
             g_["lr"] = lr * (step / warmup if step <= warmup
                              else 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(steps - warmup, 1))))
-        loss, parts = forward(*item, gen_=sig, train_step=True)
+        loss, parts = forward(n, *item, gen_=sig, train_step=True)
         if not torch.isfinite(loss):
-            say(f"step {step}: the loss is not finite ({parts}); stopping")
+            say(f"step {step}: the loss is not finite on {n} ({parts}); stopping")
             raise typer.Exit(2)
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
@@ -294,32 +385,38 @@ def train(out: Path,
         scaler.update()
         t_data += tb - ta
         t_step += time.time() - tb
+        seen[n] += 1
         for k_, v in parts.items():
             acc.setdefault(k_, []).append(v)
         if step % log_every == 0 or step == steps:
             row = dict(step=step, phase="train", **{k_: float(np.mean(v)) for k_, v in acc.items()})
-            n = len(acc["total"])
+            m = len(acc["total"])
             say(f"step {step}: training, loss {row['total']:.4f} (pred {row['pred']:.4f}; DNA embedding/track state: "
                 f"reg {row['reg_dna']:.5f}/{row.get('reg_trk', float('nan')):.5f}, level "
                 f"{row['level_dna']:.3f}/{row.get('level_trk', float('nan')):.3f}, cov "
                 f"{row['cov_dna']:.3f}/{row.get('cov_trk', float('nan')):.3f}, sadl "
-                f"{row.get('sadl_dna', 0):.4f}/{row.get('sadl_trk', 0):.4f}), {t_step / n:.2f} s a step + "
-                f"{t_data / n:.2f} s waiting for data, {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB peak")
+                f"{row.get('sadl_dna', 0):.4f}/{row.get('sadl_trk', 0):.4f}), {t_step / m:.2f} s a step + "
+                f"{t_data / m:.2f} s waiting for data, {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB peak"
+                + ("" if len(names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())))
             acc, t_data, t_step = {}, 0.0, 0.0
             rows = [row]
             if step % eval_every == 0 or step == steps:
                 ev = evaluate()
                 rows.append(dict(step=step, phase="held-out", **ev))
-                say(f"step {step}: held-out pred {ev['pred']:.4f}, correlation {ev['corr']:.3f}, explained "
-                    f"{ev['r2']:.3f}; rank DNA "
+                say(f"step {step}: held-out pred {ev['pred']:.4f}, correlation {ev['corr']:.3f}"
+                    + ("" if len(names) == 1 else " (" + ", ".join(f"{k_} {ev[f'corr_{k_}']:.3f}" for k_ in names
+                                                                    if f"corr_{k_}" in ev) + ")")
+                    + f", explained {ev['r2']:.3f}; rank DNA "
                     f"{ev['rank_dna']:.1f} of {d_model}; of {d_z}: embedding {ev['rank_emb']:.1f}, prediction "
                     f"{ev['rank_pred']:.1f}, track {ev['rank_trk']:.1f}; smallest std embedding "
                     f"{ev['std_min_emb']:.3f}, track {ev['std_min_trk']:.3f}; sample share DNA "
                     f"{ev['share_dna']:.3f}, track {ev['share_trk']:.3f}")
             if fields is None:
-                fields = ["step", "phase", "total", "pred", "mse", "corr", "reg_dna", "reg_trk", "level_dna", "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna",
-                          "supply_dna", "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
-                          "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk"]
+                fields = (["step", "phase", "total", "pred", "mse", "corr", "reg_dna", "reg_trk", "level_dna",
+                           "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna", "supply_dna",
+                           "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
+                           "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk"]
+                          + [f"corr_{k_}" for k_ in names])
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
             with open(mfile, "a", newline="") as f:
@@ -327,11 +424,9 @@ def train(out: Path,
                 for r in rows:
                     w.writerow(r)
         if step % save_every == 0 or step == steps or step in keep_at:
-            J.save_checkpoint(ck, dna_config=asdict(dcfg), jt=jt, dna=dna, track=trk, pred=pred, emb=emb,
-                              step=step, optimizer=opt, record=record)
+            save(ck, True)
             if step in keep_at:
-                J.save_checkpoint(out / f"checkpoint-step{step}.pt", dna_config=asdict(dcfg), jt=jt, dna=dna,
-                                  track=trk, pred=pred, emb=emb, step=step, record=record)
+                save(out / f"checkpoint-step{step}.pt", False)
     stop.set()
     say(f"done: {steps} steps, {(time.time() - t0) / 3600:.2f} h this session")
 
