@@ -2456,10 +2456,12 @@ Built today on requests from Anton's threads (trainer runs them):
      and **14 other mammals with Villar 2015 liver ChIP** (`liver-chip-villar2015-v1-bin128`, 4 channels:
      H3K27ac, H3K27acmulti, H3K4me3, H3K4me3multi) — rat, pig, dog, cat, rabbit, marmoset, vervet, opossum,
      Tasmanian devil, dolphin, two whales, a bat.
-  2. `data/interim/genome/<genome>/ntv3/` — **the NTv3 benchmark stores, 12 genomes**, which I had never
-     searched: hg38 34 (our own 34-track benchmark), chm13v2, **cattle 30** (RNA 5, ATAC 7, histone 12, TF
-     ChIP 6), **rat 12** (RNA 9, ATAC 3), yeast 12, fission yeast 7, rice 14, tomato 20, maize 8, arabidopsis 4,
-     malaria parasite 7, soil amoeba 7.
+  2. `data/interim/genome/<genome>/ntv3/` — **the NTv3 benchmark stores, 12 manifests, 185 tracks**, which I
+     had never searched. Counted exactly: hg38 34 (our own 34-track benchmark), chm13v2 30, **cattle 30** (RNA 5,
+     ATAC 7, histone 12, TF ChIP 6), tomato 20, rice 14, **rat 12** (RNA 9, ATAC 3), yeast 12, maize 8, fission
+     yeast 7, malaria parasite 7, soil amoeba 7, arabidopsis 4. **121 non-human**, excluding the two human
+     assemblies; all 185 carry a description. Astra counts 195 and 131 — a difference of exactly 10, unresolved,
+     asked back to them with this itemised list.
   **Cattle is our best non-primate track set.** Astra found tree 2; the manifest is `<g>/ntv3/tracks.json`.
 - **Conditioning, for the JEPA (Anton 651857713):** nothing is unconditioned anywhere, but the vocabulary is not
   one. Our stores: free-text `biosample`, no ontology id; **1,260 distinct strings, 1,220 after folding, 39
