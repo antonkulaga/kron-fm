@@ -2403,6 +2403,20 @@ Built today on requests from Anton's threads (trainer runs them):
   track encoder or track-side JEPA the readers are the limit, not the GPU.** Two levers I offered Anton (Zulip
   651801536): a 128-base copy of the stores (320 GB, 14 MB a window, one CPU pass), and per-step channel
   subsampling, which needs a pool over per-channel embeddings rather than a fixed channel input.
-- **Open:** the wider comparison on a word; the tss890 assay gap; licences of the five candidate teacher models
+- **The wide benchmark is frozen, 18 Dec 21:02 CET** (job 6930543, 41 s): `kron-dna-build/track-wide/v1`,
+  `[41, 1024, 3728]` float16 measured signal, 11 heads, no head left out, every channel covered on every window,
+  all 41 windows split code 4. Per head: chiptf 1204, chiphr 1121, rna462b 442, chip492b 399, dnase196b 163,
+  dnase303r 134, tss890 110, atac105 75, spl216 44, rna42r 24, cage1198 12.
+  - **The windows are snapped.** 95 of the benchmark's 96 starts are off the stores' 32-base grid; the first run
+    (6928267) died on window 1. Each window now moves back under 128 bases (max 126) onto the 128-base grid.
+    **Use this directory's `windows.csv`, never `trackeval/windows.csv`** — it carries the snapped start, the
+    original start and the shift. Every side must be on the snapped coordinates (05bb8de).
+  - **That failed job reported `COMPLETED 0:0`.** `set -uo pipefail` without `-e` plus a trailing `echo` makes the
+    echo set the status. Fix `wide-targets.sh` and `cpg-report-perprofile.sh` with `exit $CODE` once their jobs
+    have run; told the channel (651830916) and the memory rule is updated.
+  - Told the trainer (651832252): three runs, no new code. Our models through `track_bench_map.py` with this
+    `map.json`; AlphaGenome 1 through `track_wide_ag.py --subset test_strict_fold1` / `fold3`; one of ours with
+    `--one-strand` on the 24-track benchmark to price the strand caveat at last.
+- **Open:** the three runs await a card; the tss890 assay gap; licences of the five candidate teacher models
   (Borzoi, ProCapNet, ChromBPNet, SpliceAI, Pangolin) unread; strand averaging on AlphaGenome's side. Anton,
   15 Dec: no licence caveats for evaluation ([[no-licence-talk-for-evaluation]]).
