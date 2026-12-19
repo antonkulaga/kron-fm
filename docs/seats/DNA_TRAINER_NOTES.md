@@ -903,3 +903,21 @@ shows `docs/seats` only, push, tell the builder, remove the worktree.
 - **Readouts armed at 50k (~21:10) and 70k (~01:15)** against the 30k run's end: `cmd_when.sh {probe,cprobe}-allcpg-b4-
   {50k,70k}` (pids 3130190-93; CODE `.worktrees/run-ac2fb50`). One line each in JEPA when they land; the verdict is
   the end (~05:10) against 0.515. Job comment: next=readout at step 50000, ~21:10.
+
+19 Dec 17:10 CET. **64 bp run's evaluation at 93,000 (posted 652212579, #kron-fm > general chat).**
+- **Fixed-window held-out 1.645** (92,000: 1.638; 91,000: 1.639). +0.007 is the level of the old run's 88,000, and
+  larger than any step-to-step rise in the old run's 41 evaluations from 50k (sd of successive differences 0.0039,
+  no rise of 0.007 or more). One evaluation; **94,000 is due ~19:00** (a background wait in this session prints the
+  fixed-window series and the head table). **If 94,000 is 1.65 or higher**: look at the new heads' weights and
+  shares with dna-builder (the species sets pulling on the trunk), post it in general chat; a change to the run is
+  a restart, with its smoke, and Anton's yes if it drops data or a head.
+- Track heads: the mean of the 11 track heads (methyl127, rna462b, dnase196b, chiphr, dnase, dnase303r, chip492b,
+  rna42r, bench9, atac105, chiptf) is 0.516 against 0.603 at 91,000 and 0.591 at 92,000; in the old run that mean
+  moved with sd 0.046 between evaluations (largest fall 0.105; 0.547 at 82k): they share one 1 Mb evaluation window
+  (n 65,536 each), so they move together. methyl127 0.536 (old run 0.492 at 77k). No alarm from the heads alone.
+- siteuse 0.523 (0.490 at 92,000; old range 0.515-0.572): back in range. eclip1026 0.261 (0.473; sd 0.057).
+- Updates per head per 1000 steps and head training losses match the old run (e.g. methyl127 268 against 285,
+  dnase196b 354 against 344).
+- Script: `species-recipe/heads_vs_old.py OLD.out NEW.out` (fixed-window series, each head at 91k / 92k / 93k against
+  the old run's step-to-step sd; edit the step numbers in it for later evaluations).
+- Job comment: next=eval at step 94000, ~19:00.
