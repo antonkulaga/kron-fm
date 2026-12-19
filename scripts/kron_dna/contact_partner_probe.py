@@ -296,28 +296,11 @@ def main(argv: list[str]) -> None:
             ranking_beyond_1mb=(ranking_at_separation(pred[beyond], hy[beyond], hsep[beyond], seed=seed)
                                 if beyond.sum() >= 50 else float("nan")),
             by_separation=banded(name, pred))
-    # Can one end pick its partner, rather than score one it is handed? A is held fixed and the decoy comes
-    # from another window pair at the same separation, so nothing about A's own propensity can help.
-    decoy = shuffled_partner(hsep, seed + 7)
-    dec_int = np.concatenate([np.concatenate([hua, hub[decoy], d_he], 1),
-                              symmetric_products(hua, hub[decoy])], 1)
-    p_dec = apply_ridge(w_int, dec_int)
-    dec_add = np.concatenate([hua, hub[decoy], d_he], 1)
-    p_dec_add = apply_ridge(w_add, dec_add)
-    for name, p_t, p_d in (("interaction", p_int, p_dec), ("additive", p_add, p_dec_add)):
-        for label, m in (("all", np.ones(len(hy), bool)), ("beyond_1mb", beyond)):
-            if m.sum() < 50:
-                continue
-            share, n = discrimination(p_t[m], p_d[m], hy[m], hy[decoy][m])
-            won = ((np.sign(p_t - p_d) == np.sign(hy - hy[decoy])) + 0.5 * (p_t == p_d)).astype(float)
-            won[hy == hy[decoy]] = np.nan
-            mean, lo, hi = by_window_pair(won[m], hpair[m], seed=seed)
-            out[f"pick_the_partner_{name}_{label}"] = dict(
-                share=share, rows=n, mean=mean, ci95=[lo, hi],
-                note="A is fixed and the decoy is at the same separation, so A's own propensity cannot help;"
-                     " the interval resamples window pairs, not cell pairs")
-            print(f"pick the partner, {name:<11} {label:<10} {share:.4f} "
-                  f"[{lo:.4f}, {hi:.4f}] over {n:,} rows")
+    # 'Can one end pick its partner' is NOT computed here any more. The first attempt scored the model on
+    # (A, B') while comparing it with the measured contact of (A', B'), and fed it the distance of the
+    # original pair although B' is not that far from A (astra, 652007069). The fault is not in the code but
+    # in the construction: a decoy partner has no measured contact with A, so there is nothing to compare
+    # against. The sound form needs two real partners of one anchor and lives in contact_anchor_choice.py.
     out["note"] = ("Only the interaction model beating both the additive one and the shuffled partner is "
                    "evidence that the representation carries the partner; an additive probe cannot represent "
                    "an interaction at all, so its own null result would mean nothing (astra, 651962000). "
