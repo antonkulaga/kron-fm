@@ -229,3 +229,66 @@ def test_a_contact_head_takes_more_maps_and_keeps_what_it_had_learned(kind):
         C.grow_tracks(new, old.state_dict(), ["a", "a", "b"], names)
     with pytest.raises(ValueError):
         C.grow_tracks(kind(16, 8, 4, 5), old.state_dict(), ["gm12878", "k562", "lung"], names)   # another reach
+
+
+def test_a_pair_of_windows_reads_the_rectangle_between_them(tmp_path: Path) -> None:
+    """The contacts between two windows, which window() cannot give: cell i of one against cell j of the
+    other. The fixture's value for (cell, distance) is scale * (cell + distance / 10) counted over both
+    chromosomes, so each entry can be checked by hand."""
+    s = C.ContactStores([store(tmp_path / "a", 1.0), store(tmp_path / "b", 2.0)], CONTIGS)
+    # chrA from 0: cells 0.., and from 99,000 + 4,096: cells 24..
+    got = s.pair(0, 99_000 + 4_096, 32_768, 128)
+    assert got is not None
+    cells_a, cells_b, target = got
+    assert cells_a.shape == (256,) and cells_b.shape == (256,)
+    assert target.shape[2] == 2
+    n_a, n_b = target.shape[0], target.shape[1]
+    for i in range(n_a):
+        for j in range(n_b):
+            a_abs, b_abs = 0 + i, 24 + j                      # chrA starts at row 0 of the stores
+            lo, d = min(a_abs, b_abs), abs(b_abs - a_abs)
+            if d >= s.diagonals:
+                assert np.isnan(target[i, j, 0])
+            elif lo == 7 or lo + d == 7:                      # the fixture masks cell 7
+                assert np.isnan(target[i, j, 0])
+            else:
+                assert np.isclose(target[i, j, 0], lo + d / 10, atol=1e-2), (i, j)
+                assert np.isclose(target[i, j, 1], 2 * (lo + d / 10), atol=2e-2)
+
+
+def test_reversing_the_two_windows_transposes_the_rectangle_including_its_gaps(tmp_path: Path) -> None:
+    """astra's test: the ordering is per cell, not per window, so reading the pair the other way round must
+    give exactly the transpose -- missing values in the same places."""
+    s = C.ContactStores([store(tmp_path / "a", 1.0)], CONTIGS)
+    one = s.pair(0, 20_000, 16_384, 128)
+    other = s.pair(20_000, 0, 16_384, 128)
+    assert one is not None and other is not None
+    a, b = one[2], other[2]
+    assert a.shape == (b.shape[1], b.shape[0], b.shape[2])
+    assert np.array_equal(np.isnan(a), np.isnan(b.transpose(1, 0, 2)))
+    m = ~np.isnan(a)
+    assert np.allclose(a[m], b.transpose(1, 0, 2)[m])
+
+
+def test_two_overlapping_windows_are_read_per_cell_rather_than_by_which_starts_first(tmp_path: Path) -> None:
+    """With overlapping windows a cell of the earlier window can sit above a cell of the later one, which is
+    why the lower of the two cells is taken per pair and not per window."""
+    s = C.ContactStores([store(tmp_path / "a", 1.0)], CONTIGS)
+    got = s.pair(0, 2_048, 16_384, 128)                       # the two windows overlap almost entirely
+    assert got is not None
+    target = got[2]
+    m = ~np.isnan(target)
+    assert m.any()
+    assert (target[m] >= 0).all(), "a pair read from the wrong side would give a negative distance"
+
+
+def test_two_windows_on_different_chromosomes_have_nothing_to_read(tmp_path: Path) -> None:
+    s = C.ContactStores([store(tmp_path / "a", 1.0)], CONTIGS)
+    assert s.pair(0, 179_000, 16_384, 128) is None            # chrA against chrB
+    assert s.pair(0, 229_000, 16_384, 128) is None            # chrC is not in the stores at all
+
+
+def test_a_pair_further_apart_than_the_store_reaches_is_all_missing(tmp_path: Path) -> None:
+    s = C.ContactStores([store(tmp_path / "a", 1.0)], CONTIGS)
+    far = s.pair(0, 99_000 + 60_000, 16_384, 128)             # about 32 cells apart, the store reaches 6
+    assert far is not None and np.isnan(far[2]).all()

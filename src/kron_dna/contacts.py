@@ -65,6 +65,44 @@ class ContactStores:
             cells = (n - 1 - cells)[::-1].copy()
         return cells, target
 
+    def pair(self, at_a: int, at_b: int, take: int, bin: int
+             ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+        """The contacts **between two windows**, which ``window`` cannot give: for ``take`` bases at each of the
+        layout offsets ``at_a`` and ``at_b``, read in bins of ``bin`` bases, returns ``cells_a``, ``cells_b``
+        (each window's bin-to-cell map, as ``window`` returns it) and ``target`` ``[C_a, C_b, tracks]`` float32,
+        observed / expected for cell ``i`` of the first window against cell ``j`` of the second. NaN where the
+        two cells are further apart than the store reaches or either is masked.
+
+        None when either window is not inside one contig of a chromosome held, **or when the two are on
+        different chromosomes**, where the store has nothing.
+
+        Every labelled pair of the 5 kb stores fits inside one 1,048,576-base window, so this is for the stores
+        re-exported at 100 kb out to 20 Mb, where a labelled pair can be twenty times the context apart and no
+        single window holds both ends.
+
+        The store keeps only ``(p, q)`` with ``q >= p``, as row ``p`` column ``q - p``. **The ordering is per
+        cell, not per window** (astra, 651962000): with overlapping windows a cell of the earlier window can
+        sit above a cell of the later one, so each pair is read at ``min`` and ``|difference|`` of the two
+        absolute cell ids, and the rectangle comes back in the caller's order.
+        """
+        span_a, span_b = self._span(at_a, take, bin), self._span(at_b, take, bin)
+        if span_a is None or span_b is None:
+            return None
+        first_a, lo_a, n_a, cells_a = span_a
+        first_b, lo_b, n_b, cells_b = span_b
+        if first_a != first_b:                        # different chromosomes: the store holds nothing for them
+            return None
+        rows = first_a + lo_a + np.arange(n_a, dtype=np.int64)[:, None]
+        cols = first_b + lo_b + np.arange(n_b, dtype=np.int64)[None, :]
+        low, dist = np.minimum(rows, cols), np.abs(cols - rows)
+        ok = dist < self.diagonals
+        flat_low, flat_dist = low[ok], dist[ok]
+        target = np.full((n_a, n_b, len(self.maps)), np.nan, dtype=np.float32)
+        for t, m in enumerate(self.maps):
+            got = np.full((n_a, n_b), np.nan, dtype=np.float32)
+            got[ok] = np.asarray(m[flat_low, flat_dist], dtype=np.float32)
+            target[:, :, t] = got
+        return cells_a - lo_a, cells_b - lo_b, target
 
     def _span(self, at: int, take: int, bin: int) -> tuple[int, int, int, np.ndarray] | None:
         """The chromosome's first row in the stores, the window's first cell and number of cells on it, and each
