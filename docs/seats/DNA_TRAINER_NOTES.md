@@ -673,3 +673,8 @@ evaluation, the baseline for the new run's first one: step 91,000, 1.639 bits/ba
 three runs and their devices: (1) the merged model's redesign, one ~7 h run on a small card after dna-builder's
 14:00 commit and a smoke; (2) heads on the frozen JEPA encoder, a small card, only on Anton's yes; (3) the
 fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anton's yes.
+- 13:12: Anton (652143687, 652143803): KronLSTM was the best predictor in the glucose JEPA trios, so the MLP choice
+  is not clear to him. astra and writer explained (MLP small on purpose, never tested against KronLSTM here). I added
+  **D: KronLSTM predictor against the MLP** (one matched ~7 h run, small card, needs dna-builder's predictor option)
+  to the red ask 652143970 (edited) and to the keep `jepa-next-arms`; told him under 652143803. Not started.
+  The handoff file was amended and handed again.
