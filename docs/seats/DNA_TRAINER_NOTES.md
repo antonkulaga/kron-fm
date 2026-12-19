@@ -1173,3 +1173,7 @@ fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read
   directions than the target latent while holding nearly all the content. Verdict untouched. From 38fb302 on,
   `--predictor` refuses a hidden share outside 10-95 % and prints `target encoder's mask: ...`. Worktree removed.
   **Open: the builder and astra read what it means for the design; then one line for Anton (not pinged).**
+- 23:00: the builder's read arrived (652944098: content loss 0.022 is the predictor's loss that matters; the
+  0.161 is agreement about coordinates and bears on nothing this model does). **Anton answered under his
+  652716421** with the 0.022, the verdict's decoder numbers and the directions finding. Nothing owed on the
+  predictor measurement.
