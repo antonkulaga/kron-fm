@@ -768,3 +768,13 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
   `jepatracks/launch-fuse-readout.sh [W] [NODE]` (run `fuse-readout-conv-stop`, job `kron-dna-jt-fuse-readout`,
   then waiters for `jepa-readout` and `fused-probe` at 10k/20k/30k). Not launched yet: both smokes first, and a
   `fused-probe` smoke on the smoke checkpoint (the ridge path on a checkpoint that holds a readout head is unrun).
+- 15:00: **cattle/rat held-out gap, cause (builder, 652176826)**: the evaluation scores NTv3 heads on split code 4
+  only (`cli.py:3711`); ntv3_cattle / ntv3_rat stores hold codes 1/2/3 (train / NTv3 val / NTv3 test), no 4.
+  Chose the cheap fix (replied): the scorer falls back to code 3 where no 4 exists and prints the code; the builder
+  lands it after the redesign run; it applies at the 64 bp run's next restart; report with the asterisk (scattered
+  test regions beside training windows). A held-out chromosome for them = rewriting a store + less training data:
+  Anton's call, not asked.
+- 15:00: training smoke 6944483 passed: 0.77-0.79 s a step after start-up, 6.9 GB peak, readout loss 0.61-1.15 in
+  the 20-step reports against pred 1.02-1.15, held-out readout 1.04 (DNA alone). **Weight 1.0** (same scale as
+  pred at the full window; the builder's 0.3 was at a 32 kb window). Scoring smoke 6944525 and ridge smoke 6944591
+  (`fused-probe` on the smoke checkpoint) run on gpu1.
