@@ -182,6 +182,42 @@ def test_methylation_sites_keep_their_own_base_and_an_unmeasured_site_reads_zero
     np.testing.assert_allclose(cell[0], c0.sum(0) / np.maximum(measured, 1), rtol=1e-5, atol=1e-6)
 
 
+def test_hide_mask_shows_and_hides_whole_groups():
+    by_store = np.repeat(np.arange(4), 5)                                  # 4 assays of 5 columns
+    by_cell = np.tile(np.arange(5), 4)                                     # 5 cell types across them
+    rng = np.random.default_rng(0)
+    seen = {"none": 0, "store": 0, "cell": 0}
+    for _ in range(400):
+        v = J.hide_mask([by_store, by_cell], rng, dna_only=0.3)
+        if not v.any():
+            seen["none"] += 1
+            continue
+        assert not v.all()                                                 # something is always hidden
+        whole_store = all(v[by_store == k].all() or not v[by_store == k].any() for k in range(4))
+        whole_cell = all(v[by_cell == k].all() or not v[by_cell == k].any() for k in range(5))
+        assert whole_store or whole_cell
+        seen["store" if whole_store else "cell"] += 1
+    assert 80 < seen["none"] < 160 and seen["store"] > 60 and seen["cell"] > 60
+    one = np.zeros(6, dtype=np.int64)                                      # one group only: nothing can be shown
+    assert not J.hide_mask([one], rng, dna_only=0.0).any()
+
+
+def test_track_fuse_starts_as_the_dna_encoder_alone_and_sees_only_visible_columns():
+    torch.manual_seed(0)
+    fuse = J.TrackFuse(10, 16)
+    xn, vis = torch.randn(2, 7, 10), torch.tensor([True] * 4 + [False] * 6)
+    assert float(fuse(xn, vis).abs().max()) == 0.0                         # zero at the start
+    torch.nn.init.normal_(fuse.inp.weight)
+    torch.nn.init.normal_(fuse.out.weight)
+    a = fuse(xn, vis)
+    other = xn.clone()
+    other[..., 4:] += 5.0                                                  # the hidden columns change
+    torch.testing.assert_close(fuse(other, vis), a)
+    assert not torch.allclose(fuse(xn, ~vis), a)                           # another choice of visible columns
+    none = fuse(xn, torch.zeros(10, dtype=torch.bool))
+    assert float(none.abs().max()) == 0.0                                  # nothing visible: nothing added
+
+
 def test_calibration_a_window_at_a_time_gives_the_statistics_of_all_windows():
     x = torch.rand(5, 40, 7) * torch.arange(1, 8)
     whole, stream = J.RunningNorm(7), J.RunningNorm(7)

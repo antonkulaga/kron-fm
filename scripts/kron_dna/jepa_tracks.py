@@ -154,6 +154,39 @@ class Source:
         return codes, x, cov
 
 
+def groupings_of(spec: dict, table, labels: dict) -> tuple[list, str]:
+    """The ways a genome's columns can be hidden whole (:func:`kron_dna.jtrack.hide_mask`): by assay (the store),
+    and, where the channels' biosamples are known, by cell type across stores. ``labels``:
+    ``(genome, store, channel) -> biosample``, the store by its name in the spec or by its folder. A channel
+    without a label is hidden with its store. Returns them and a line for the log."""
+    by_store, by_cell, names, known = [], [], {}, 0
+    for i, (st, c, k) in enumerate(zip(spec["stores"], table.channels, table.subs)):
+        name, path = st.split(":", 1)
+        by_store.append(np.full(c * k, i, dtype=np.int64))
+        ids = []
+        for ch in range(c):
+            b = labels.get((spec["genome"], name, ch)) or labels.get((spec["genome"], Path(path).name, ch))
+            known += b is not None
+            ids.append(names.setdefault(b.strip().lower() if b else f"\0store{i}", len(names)))
+        by_cell.append(np.tile(np.array(ids, dtype=np.int64), k))
+    by_store, by_cell = np.concatenate(by_store), np.concatenate(by_cell)
+    out = [by_store] + ([by_cell] if known else [])
+    return out, (f"{len(np.unique(by_store))} assay groups"
+                 + (f", {len(np.unique(by_cell))} cell-type groups ({known} of {sum(table.channels)} channels "
+                    f"labelled)" if known else ", no cell-type labels"))
+
+
+def read_labels(files: list) -> dict:
+    """``(genome, store, channel) -> biosample`` from TSV files with columns store, channel, biosample and
+    optionally genome (hg38 where absent)."""
+    out = {}
+    for f in files:
+        for r in csv.DictReader(open(f), delimiter="\t"):
+            if r.get("biosample"):
+                out[(r.get("genome") or "hg38", r["store"], int(r["channel"]))] = r["biosample"]
+    return out
+
+
 def collate(items):
     return (torch.from_numpy(np.stack([i[0] for i in items])), torch.from_numpy(np.stack([i[1] for i in items])),
             torch.from_numpy(np.stack([i[2] for i in items])))
@@ -174,6 +207,12 @@ def train(out: Path,
           cell: int = typer.Option(64, help="bases per cell of the DNA encoder: 64 (the 64 bp full run's), 32, 16 or 8; "
                                             "a 16-base encoder has four times the cells per window, so on an "
                                             "11 GB card it takes --window 32768"),
+          fuse: bool = typer.Option(False, help="the merged design: the tracks a step shows enter the DNA encoder's "
+                                                "core with the DNA, and the target is the state of the hidden "
+                                                "ones; whole assays or whole cell types are hidden"),
+          dna_only: float = typer.Option(0.3, help="with --fuse: the share of steps that show no track at all"),
+          labels: list[Path] = typer.Option([], help="with --fuse: TSV files (store, channel, biosample[, genome]) "
+                                                    "naming each channel's cell type, to hide whole cell types"),
           track_kind: str = typer.Option("conv", help="conv (learned) | core (merged: the tracks go through the DNA "
                                                       "encoder's own core) | fixed (the control: a fixed projection)"),
           steps: int = 20000, window: int = 131072, batch: int = 1,
@@ -220,10 +259,18 @@ def train(out: Path,
     trk = torch.nn.ModuleDict({n: J.TrackEncoder(jts[n]) for n in names}).to(dev)       # one track encoder and
     pred = torch.nn.ModuleDict({n: J.Predictor(jts[n]) for n in names}).to(dev)        # one predictor per genome
     emb = J.Embedding(jts[names[0]]).to(dev)
-    dna.train(), trk.train(), pred.train(), emb.train()
+    if fuse and track_kind == "core":
+        raise typer.BadParameter("--fuse goes with --track-kind conv or fixed")
+    fuser = torch.nn.ModuleDict({n: J.TrackFuse(srcs[n].table.n, d_model) for n in names} if fuse else {}).to(dev)
+    lab = read_labels(labels) if fuse else {}
+    groupings, group_lines = {}, {}
+    for sp in specs if fuse else []:
+        groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(sp, srcs[sp["name"]].table, lab)
+    dna.train(), trk.train(), pred.train(), emb.train(), fuser.train()
     probe_seq = torch.randint(0, 4, (1, 8192), device=dev)
     dna_params = used_parameters(dna, probe_seq, dtype)
-    params = dna_params + list(trk.parameters()) + list(pred.parameters()) + list(emb.parameters())
+    params = (dna_params + list(trk.parameters()) + list(pred.parameters()) + list(emb.parameters())
+              + list(fuser.parameters()))
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95))
     scaler = torch.amp.GradScaler("cuda", enabled=dtype == "fp16")
     out.mkdir(parents=True, exist_ok=True)
@@ -236,6 +283,8 @@ def train(out: Path,
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
         emb.load_state_dict(s["emb"])
+        if fuse:
+            fuser.load_state_dict(s["fuse"])
         opt.load_state_dict(s["optimizer"])
         step0 = int(s["step"])
     code = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
@@ -246,6 +295,7 @@ def train(out: Path,
                   warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
                   dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
+                  fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
@@ -264,10 +314,15 @@ def train(out: Path,
           f"encoders {record['parameters']['track'] / 1e6:.2f} M ({track_kind}), predictors "
           f"{record['parameters']['pred'] / 1e6:.2f} M, embedding linear; windows of {window} bases x {batch}")
 
+    for n_, line in group_lines.items():
+        say(f"merged: {n_}: {line}")
+
     def save(path: Path, with_opt: bool) -> None:
         state = dict(dna_config=asdict(dcfg), jt=jt_dicts[names[0]], sources=jt_dicts, dna=dna.state_dict(),
                      track=trk.state_dict(), pred=pred.state_dict(), emb=emb.state_dict(), step=int(step),
                      record=record)
+        if fuse:
+            state["fuse"] = fuser.state_dict()
         if with_opt:
             state["optimizer"] = opt.state_dict()
         tmp = Path(str(path) + ".tmp")
@@ -329,11 +384,22 @@ def train(out: Path,
     bank_dna: list = []
     bank_trk: dict = {n: [] for n in names}
 
-    def forward(n, codes, x, cov, gen_=None, diagnostics=False, train_step=False):
-        with autocast_of(dtype):
-            hd = J.dna_states(dna, codes.to(dev))
-            zp, ed = pred[n](hd), emb(hd)
-        ht, zt = track_states(n, x, cov)
+    def forward(n, codes, x, cov, gen_=None, diagnostics=False, train_step=False, vis=None):
+        """``vis`` (merged design): the columns this step shows. They enter the core with the DNA; the target
+        is the track state of the others. None, or nothing shown: DNA alone predicts every track."""
+        if vis is not None and vis.any():
+            v = torch.from_numpy(vis).to(dev)
+            with torch.no_grad():
+                xn = trk[n].normalised(x.to(dev))
+            with autocast_of(dtype):
+                hd = J.dna_states(dna, codes.to(dev), extra=fuser[n](xn, v))
+                zp, ed = pred[n](hd), emb(hd)
+            ht, zt = trk[n](xn, cov.to(dev) & ~v, normalised=True)
+        else:
+            with autocast_of(dtype):
+                hd = J.dna_states(dna, codes.to(dev))
+                zp, ed = pred[n](hd), emb(hd)
+            ht, zt = track_states(n, x, cov)
         use = train_step and bank > 0
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
                              level_weight=level_weight, cov_weight=cov_weight, pred_loss=pred_loss,
@@ -351,7 +417,7 @@ def train(out: Path,
         return out_
 
     def evaluate() -> dict:
-        dna.eval(), trk.eval(), pred.eval(), emb.eval()
+        dna.eval(), trk.eval(), pred.eval(), emb.eval(), fuser.eval()
         g = torch.Generator(device=dev).manual_seed(seed)
         acc: dict = {}
         with torch.no_grad():
@@ -362,7 +428,7 @@ def train(out: Path,
                         acc.setdefault(k_, []).append(v)
                         if k_ == "corr":
                             acc.setdefault(f"corr_{n}", []).append(v)
-        dna.train(), trk.train(), pred.train(), emb.train()
+        dna.train(), trk.train(), pred.train(), emb.train(), fuser.train()
         return {k_: float(np.mean(v)) for k_, v in acc.items()}
 
     keep_at = {int(s) for s in keep.split(",") if s}
@@ -372,6 +438,8 @@ def train(out: Path,
     seen = {n: 0 for n in names}
     t0, t_data, t_step = time.time(), 0.0, 0.0
     sig = torch.Generator(device=dev).manual_seed(seed + 1 + step0)
+    hide_rng = np.random.default_rng([seed, step0, 999])
+    shown = [0, 0.0]                                  # steps that showed tracks, and the summed share of columns
     step = step0
     for step in range(step0 + 1, steps + 1):
         ta = time.time()
@@ -380,7 +448,11 @@ def train(out: Path,
         for g_ in opt.param_groups:
             g_["lr"] = lr * (step / warmup if step <= warmup
                              else 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(steps - warmup, 1))))
-        loss, parts = forward(n, *item, gen_=sig, train_step=True)
+        vis = J.hide_mask(groupings[n], hide_rng, dna_only) if fuse else None
+        if vis is not None:
+            shown[0] += bool(vis.any())
+            shown[1] += float(vis.mean())
+        loss, parts = forward(n, *item, gen_=sig, train_step=True, vis=vis)
         if not torch.isfinite(loss):
             say(f"step {step}: the loss is not finite on {n} ({parts}); stopping")
             raise typer.Exit(2)
@@ -404,6 +476,8 @@ def train(out: Path,
                 f"{row['cov_dna']:.3f}/{row.get('cov_trk', float('nan')):.3f}, sadl "
                 f"{row.get('sadl_dna', 0):.4f}/{row.get('sadl_trk', 0):.4f}), {t_step / m:.2f} s a step + "
                 f"{t_data / m:.2f} s waiting for data, {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB peak"
+                + (f"; tracks shown in {shown[0]} of {step - step0} steps, {shown[1] / max(step - step0, 1):.2f} "
+                   f"of the columns on average" if fuse else "")
                 + ("" if len(names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())))
             acc, t_data, t_step = {}, 0.0, 0.0
             rows = [row]

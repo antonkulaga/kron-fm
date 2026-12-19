@@ -326,14 +326,21 @@ class TrackEncoder(nn.Module):
             return torch.where(self.signed, x, x.clamp_min(0).log1p_())
         return x.clamp_min(0).log1p_()
 
-    def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None
-                ) -> tuple[torch.Tensor, torch.Tensor]:
-        """``core``: for kind ``core``, the DNA encoder's core as a function of cells ``[B, cells, d_dna]``
-        (:func:`core_states` on the DNA model)."""
+    def normalised(self, x: torch.Tensor) -> torch.Tensor:
+        """The table as the encoder's first layer reads it: :meth:`features`, centred and scaled by the running
+        statistics (signed columns as they come)."""
         f = self.features(x)
         x = self.inorm(f)
         if bool(self.signed.any()):                               # signed columns arrive standardised
             x = torch.where(self.signed, f, x)
+        return x
+
+    def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None, normalised: bool = False
+                ) -> tuple[torch.Tensor, torch.Tensor]:
+        """``core``: for kind ``core``, the DNA encoder's core as a function of cells ``[B, cells, d_dna]``
+        (:func:`core_states` on the DNA model). ``normalised``: ``x`` is already :meth:`normalised`."""
+        if not normalised:
+            x = self.normalised(x)
         if covered is not None:                                   # an uncovered channel reads as its genome mean
             x = x * covered.repeat(1, self.sub).unsqueeze(1).to(x.dtype)
         if self.kind == "fixed":
@@ -350,6 +357,49 @@ class TrackEncoder(nn.Module):
             h = block(h)
         h = F.gelu(self.out_norm(h)).transpose(1, 2)              # [B, cells, width]
         return h, self.out(h)
+
+
+class TrackFuse(nn.Module):
+    """The merged design (Anton, 18 Dec: "the latent space should have both of them"; "hide by whole cell type
+    and assay"): the tracks that are visible in a step enter the DNA encoder's core together with the DNA.
+    ``xn [B, cells, columns]`` (normalised, :meth:`TrackEncoder.normalised`) and ``visible [columns]`` give
+    ``[B, cells, d_dna]`` to add to the DNA cells before the core: a linear map of the visible columns, plus one
+    vector that says which columns are visible, so the model knows what it is asked to predict. Both start at
+    zero: at the start, and whenever nothing is visible, the model is the DNA encoder alone."""
+
+    def __init__(self, columns: int, d_dna: int, d_which: int = 32) -> None:
+        super().__init__()
+        self.inp = nn.Linear(columns, d_dna, bias=False)
+        self.which = nn.Linear(columns, d_which, bias=False)
+        self.out = nn.Linear(d_which, d_dna, bias=False)
+        nn.init.zeros_(self.inp.weight)
+        nn.init.zeros_(self.out.weight)
+
+    def forward(self, xn: torch.Tensor, visible: torch.Tensor) -> torch.Tensor:
+        v = visible.to(xn.dtype)
+        return self.inp(xn * v) + self.out(torch.tanh(self.which(v)))
+
+
+def hide_mask(groupings: list, rng: np.random.Generator, dna_only: float = 0.3) -> np.ndarray:
+    """Which columns a step shows the model, ``[columns]`` bool. ``groupings``: one or more ``[columns]`` int
+    arrays, each a way to cut the columns into groups that are hidden or shown whole (by assay: the store; by
+    cell type: the biosample across stores). With probability ``dna_only`` nothing is shown (the model reads
+    DNA alone and predicts every track). Otherwise one grouping is drawn, among those with two groups or more,
+    and a random part of its groups is shown, at least one shown and at least one hidden."""
+    n = len(groupings[0])
+    if rng.random() < dna_only:
+        return np.zeros(n, dtype=bool)
+    usable = [g for g in groupings if len(np.unique(g)) >= 2]
+    if not usable:
+        return np.zeros(n, dtype=bool)
+    g = usable[int(rng.integers(len(usable)))]
+    ids = np.unique(g)
+    shown = rng.random(len(ids)) < rng.uniform(0.2, 0.8)
+    if shown.all():
+        shown[int(rng.integers(len(ids)))] = False
+    if not shown.any():
+        shown[int(rng.integers(len(ids)))] = True
+    return np.isin(g, ids[shown])
 
 
 class Predictor(nn.Module):
@@ -388,7 +438,7 @@ def core_states(model, h: torch.Tensor, ctx: torch.Tensor | None = None) -> torc
     return model.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx, checkpoint=ck).reshape(b, bins, -1)
 
 
-def dna_states(model, seq: torch.Tensor) -> torch.Tensor:
+def dna_states(model, seq: torch.Tensor, extra: torch.Tensor | None = None) -> torch.Tensor:
     """A ``KronGenome``'s core states ``[B, L / 2**n_down, d_model]`` of ``seq`` ``[B, L]``: the convolution tower
     down to the cells and the KronLSTM core, each row its own segment, as ``KronGenome.forward`` before its decoder.
     Nothing past the core runs."""
@@ -399,6 +449,8 @@ def dna_states(model, seq: torch.Tensor) -> torch.Tensor:
     if getattr(model, "context", None) is not None:
         ctx = model.context_rows(None, b, seq.device)
         h = h + ctx.unsqueeze(1).to(h.dtype)
+    if extra is not None:                       # the merged design: the visible tracks, added to the DNA cells
+        h = h + extra.to(h.dtype)
     return core_states(model, h, ctx)
 
 
