@@ -3199,3 +3199,42 @@ third — a ridge fitted on 24 windows of one latent is simply mis-regularised f
 The shape of all three: **a claim about the measurement made ahead of the measurement.** The first two cost
 a wrong number that had to be retracted in public; the third cost only a correction, because the test came
 before anyone used it. Related: `read-the-baseline-before-discounting-it`, `a-search-summary-is-not-a-source`.
+
+### The predictor question answered, and my hypothesis killed by its own test (2026-12-19 22:49 CET)
+
+The fourth row (job 6952302, 30 % mask, cf2256d) came back:
+
+| row | score ↑ |
+|---|---|
+| `:zpred-via-ztarget`, frozen decoder as is | 0.3674 |
+| `:zpred-via-ztarget-rescaled`, each latent on its own scale | **0.3627** |
+
+Paired, **−0.0048 [−0.0054, −0.0042]** — slightly *worse*. By the two cases posted before the number:
+**the gap is not per-dimension scale.** `--pred-loss corr`'s invariance was a real mechanism and is not the
+one operating; withdrawn as the explanation.
+
+**The cause was in the run's own metrics all along.** For `corr`, pred = (1 − mean per-dimension Pearson) +
+0.1 × mse, so `fuse-readout-conv-stop/metrics.csv` gives the alignment directly: at 30,000 steps pred
+0.528–0.556 and mse 0.797–0.860, so **the mean per-dimension correlation between prediction and target is
+about 0.53**. The predicted latent is an *imperfect estimate* of the target latent, and a decoder with fixed
+weights passes that imperfection through; no affine map repairs it. No rotation, no mis-regularisation.
+That is what predicting a latent from DNA means — the target holds things about the hidden tracks that DNA
+does not determine.
+
+**A correction to my own framing.** I wrote "the content survives the predictor almost whole", which reads
+as the prediction *preserving* the target's content. It does not; it is a different route to comparable
+information. The decomposition that is actually true on these targets:
+
+| comparison | paired | what it is |
+|---|---|---|
+| `:zpred` − `:shown` | **−0.029 [−0.036, −0.022]** | what the 128-dim non-linear bottleneck costs as a feature extractor of the fused states |
+| `:zpred` − `:ztarget` | −0.022 [−0.037, −0.009] | how close a DNA-derived estimate comes to a measurement-derived encoding |
+| `:ztarget` − `:shown` | −0.007 [−0.022, +0.010] | the latent against the states themselves: not shown to differ |
+
+For Anton: the predictor is an imperfect estimate of the track encoder's latent, about 0.53 per dimension;
+nothing in the model turns that latent into a track value; a decoder reading it gives up about 0.029
+against reading the DNA states directly. His decoder question is the verdict's.
+
+**The thing worth keeping from this thread** is not any of the numbers: it is that I wrote the two readings
+down before the number existed, so the result could falsify my hypothesis instead of being fitted to it.
+Three errors tonight came from claiming ahead of measuring; this one did not, because the claim was a test.
