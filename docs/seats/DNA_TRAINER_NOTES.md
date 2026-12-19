@@ -529,3 +529,12 @@ posts: a difference is attributed to one change only when the two runs differ in
     (its weakest lift r 0.892 if in).
 - Mouse T2T RNA at 32 bp: builder's job 6938962 still running at 10:15 (3 h 20 min). Opt-in (`WITH_T2T_RNA=1`) and
   only after a third smoke; needs to land by ~12:00 for that.
+
+19 Dec 10:25 CET. **Merged design at 30k (posted 652096116)**: hidden cell types: bar 0.391, shown tracks alone 0.387,
+merged learned shown 0.327 (-0.063 [-0.079, +0.026]), merged fixed shown 0.294 (-0.096 [-0.112, +0.008]); flat since
+10k (0.333 / 0.300). DNA-only 24 tracks: merged fixed 0.417 vs separate fixed 0.443 (-0.027 [-0.041, -0.010]);
+merged learned 0.392 vs separate learned 0.422. Per CpG: merged fixed 0.640 vs 0.655 (-0.015 [-0.035, -0.000]);
+merged learned 0.674 vs 0.703. No new merged run; checkpoints kept. Trend readouts at 5k and 20k submitted
+(`fprobe-5k.json` job 6941380, `fprobe-20k.json` 6941381) before a recommendation (Anton's rule: judge a design on
+>= 3 checkpoints, keep it resumable). The decision on the design is Anton's; my suggested change (dna-builder's code):
+score the merged model's own prediction of the hidden cell type, not a ridge on its 384-number states.
