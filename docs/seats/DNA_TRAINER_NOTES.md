@@ -1017,3 +1017,28 @@ merge. The 64 bp run's next restart may use the held-out fallback, after a smoke
 - Item, before the next all-species JEPA arm: cut the loader's reads per step with the builder (330 MB for four
   windows). Not filed yet; raise it with the builder after tonight's verdict.
 - Context nudge at 18:05 (173k tokens): reset after the 22:15 post, with a handoff.
+
+19 Dec 19:05 CET. **90k JEPA run restarted with 16 loader threads: job 6947905 (was 6940982), no data wait now.**
+- Anton asked whether formats or loaders can be optimised (652240011, 652240339); answered 652240742 (two levers)
+  and 652245936 (the restart, done). Astra (652240255, 652240629) and the writer (652240290: card sharing was the
+  larger cause 14:50-18:35, seven builder jobs) answered him too.
+- **Benchmark** `jepatracks/loaderbench/bench.py` (job 6947766, requeue / cluster, 8 CPUs, the run's sources, batch
+  4, the feeder loop without a card, 60 s each, my three runs reading meanwhile): 7 threads 0.90-1.15 s a batch
+  (320-390 MB/s), 16 threads 0.57 s (550 MB/s), 32 threads 0.48 s (700 MB/s, 5.2 cores). The threads were the
+  limit, the file system had room.
+- **Restart**: waited for the save at step 36,750 (every 250 steps), copied it to
+  `allcpg-conv-stop-b4-90k/checkpoint-before-restart-19dec.pt`, then `scancel 6940982 && sbatch ...` in one command:
+  same OUT / CODE (run-ac2fb50) / ARGS except `--workers 16`, `--mem=200G` (the queue holds 4 x workers batches:
+  MaxRSS was 71.6 GB with 7 workers; 77 GB at 19:03 with 16, watch it), gpu13 card 1, account cluster. Resumed at
+  36,750; loss 0.48-0.59 as before; **0.01-0.02 s waiting for data**.
+- The builder's 6947893 (`pair-maps-cells`, until ~20:25) started on the same card at the same time: 1.08 s a step
+  until it ends, then 0.62 expected. **Estimate: 50k ~22:00, 70k ~01:40, end ~05:20** (job comment; said to
+  Anton). Check after 20:25 that the step is 0.62-0.66 with no wait, and the memory.
+- The redesign run was not slowed by it (0.78 s a step, no wait; 20k ~19:36, 30k ~21:47). The 64 bp run makes
+  7.5-8.3 s a step since 17:30 (6.0-6.4 before): 94,000 ~19:15.
+- **The 22:00 check of the 18:45 entry is superseded** (the threads were the limit); the 22:15 post only needs one
+  line on the 90k run's pace.
+- Open item with the builder after tonight's verdict: bytes read per store per batch (astra: replay fixed batches
+  through `scripts/kron_dna/diag/loader_check.py`), then the store format (dense float16, 7 TB; CAGE 1,198, TSS
+  890 and PRO-cap channels at 8 bp are most of a human window's 110 MB). A later launcher: `--workers 16` or more
+  with memory for the queue (about 5 GB per worker).
