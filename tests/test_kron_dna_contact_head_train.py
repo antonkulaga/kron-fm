@@ -123,3 +123,64 @@ def test_without_validation_windows_nothing_is_restored_and_the_curve_is_empty()
     out = HT.train_head(ContactHead(5, 8, 2, 1), states, targets, steps=50, batch=2, lr=0.01,
                         device=torch.device("cpu"), report=25)
     assert out["validation"] == [] and out["best_validation"] is None and out["best_step"] is None
+
+
+def test_no_training_window_shares_a_base_with_a_validation_window():
+    """The defect this guards: windows are a megabase wide and starts are sampled freely, so the median gap
+    between neighbouring starts is under one window. Holding out by start would early-stop on bases the head
+    trained on."""
+    take = 1 << 20
+    rng = np.random.default_rng(0)
+    offsets = sorted(int(x) for x in rng.integers(0, 300_000_000, size=600))
+    train, val = HT.block_split(offsets, take, 0.2, seed=1)
+    assert train and val
+    for v in val:
+        for t in train:
+            assert v + take <= t or t + take <= v, f"windows at {v} and {t} share bases"
+
+
+def test_the_two_sets_partition_the_windows_apart_from_the_boundary_ones():
+    take = 1000
+    offsets = [0, 2000, 4000, 20_000, 22_000, 40_000]
+    train, val = HT.block_split(offsets, take, 0.34, seed=2, block=8000)
+    assert not (set(train) & set(val))
+    assert set(train) | set(val) <= set(offsets)
+
+
+def test_a_window_straddling_a_held_back_block_goes_to_neither_side():
+    take = 1000
+    # block 8000: the window at 7500 spans blocks 0 and 1, so if either is held back it is dropped
+    train, val = HT.block_split([7500, 100, 9000], take, 0.34, seed=0, block=8000)
+    assert 7500 not in train or 7500 not in val
+    for v in val:
+        for t in train:
+            assert v + take <= t or t + take <= v
+
+
+def test_the_held_back_blocks_are_spread_rather_than_one_contiguous_region():
+    """Taking the first fraction by coordinate made validation a single 169 Mb stretch, which confounds held
+    out with somewhere else."""
+    take = 1 << 20
+    offsets = list(range(0, 400 * take, take // 2))
+    _, val = HT.block_split(offsets, take, 0.2, seed=3)
+    v = np.array(sorted(val))
+    assert v.size > 10
+    assert np.diff(v).max() > 4 * take, "validation windows should come from several places, not one block"
+
+
+def test_a_share_that_is_not_a_fraction_is_refused():
+    for share in (0.0, 1.0, 1.5):
+        try:
+            HT.block_split([0, 5000], 1000, share, seed=0)
+        except ValueError as e:
+            assert "fraction" in str(e)
+        else:
+            raise AssertionError(f"share {share} should be refused")
+
+
+def test_covered_bases_counts_distinct_bases_not_windows():
+    take = 1000
+    assert HT.covered_bases([0, 1000, 2000], take) == 3000
+    assert HT.covered_bases([0, 500], take) == 1500, "overlapping windows are not new material"
+    assert HT.covered_bases([0, 0, 0], take) == 1000
+    assert HT.covered_bases([], take) == 0

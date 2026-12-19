@@ -65,6 +65,49 @@ def cell_states(model, stores, bases: np.ndarray, offsets: list[int], take: int,
     return states, targets, kept
 
 
+def block_split(offsets: list[int], take: int, share: float, seed: int, block: int = 0
+                ) -> tuple[list[int], list[int]]:
+    """Split window offsets into (train, validation) whose **genomic spans do not overlap at all**.
+
+    A window is a megabase wide and the starts are sampled freely, so two windows with different starts can
+    share almost all their bases: here the starts' median gap is under 600 kb against a 1,048,576-base window
+    (astra, 651957715). Holding out windows by start would then early-stop on bases the head had trained on.
+
+    The genome is cut into blocks of ``block`` bases (eight windows by default). A random ``share`` of the
+    blocks is held back; a window is **validation** if its whole span lies inside a held-back block, and
+    **training** only if its span touches no held-back block. Windows straddling the boundary are dropped, so
+    the two sets are disjoint by construction and the blocks are spread over every chromosome rather than
+    being one contiguous region -- which would confound held out with somewhere else.
+    """
+    if not 0.0 < share < 1.0:
+        raise ValueError(f"the validation share is a fraction, not {share}")
+    block = int(block) or take * 8
+    rng = np.random.default_rng(seed)
+    ids = sorted({int(a) // block for a in offsets} | {(int(a) + take - 1) // block for a in offsets})
+    held = set(rng.choice(ids, size=max(int(round(len(ids) * share)), 1), replace=False).tolist())
+    train, val = [], []
+    for a in offsets:
+        first, last = int(a) // block, (int(a) + take - 1) // block
+        touched = set(range(first, last + 1))
+        if touched <= held:
+            val.append(int(a))
+        elif not (touched & held):
+            train.append(int(a))
+    return train, val
+
+
+def covered_bases(offsets: list[int], take: int) -> int:
+    """How many distinct bases a set of windows covers, since overlapping windows are not new material: with
+    starts closer together than a window, a count of windows badly overstates what the head actually saw."""
+    out, end = 0, -1
+    for a in sorted(int(x) for x in offsets):
+        lo = max(a, end)
+        if a + take > lo:
+            out += a + take - lo
+            end = a + take
+    return out
+
+
 def batch_of(states: list[np.ndarray], targets: list[np.ndarray], pick) -> tuple[torch.Tensor, torch.Tensor, int]:
     """One padded batch: the states and targets of the windows ``pick``, padded to the longest of them. The
     padding's target is NaN, which the contact loss drops, so it is never scored."""
@@ -171,16 +214,23 @@ def main(argv: list[str]) -> None:
           f"{cells_in_window * stores.cell:,} bases")
 
     t0 = time.time()
-    s_tr, t_tr, _ = cell_states(model, stores, bases,
-                                CN.windows_on(contigs, train_chroms, take, n_train, seed + 1), take, device)
+    s_tr, t_tr, train_at = cell_states(model, stores, bases,
+                                       CN.windows_on(contigs, train_chroms, take, n_train, seed + 1), take,
+                                       device)
     s_he, t_he, he_at = cell_states(model, stores, bases,
                                     CN.windows_on(contigs, held_chroms, take, n_held, seed), take, device)
     print(f"{len(s_tr)} training and {len(s_he)} held-out windows cached in {time.time() - t0:.0f} s")
 
-    n_val = max(int(round(len(s_tr) * float(o.get("val_share", 0.15)))), 1)
-    s_va, t_va = s_tr[:n_val], t_tr[:n_val]                  # windows held back from training, not the test set
-    s_tr, t_tr = s_tr[n_val:], t_tr[n_val:]
-    print(f"{len(s_tr)} windows to train on, {len(s_va)} held back to choose the step")
+    tr_at, va_at = block_split(train_at, take, float(o.get("val_share", 0.15)), seed + 3)
+    want_tr, want_va = set(tr_at), set(va_at)
+    s_va = [s for s, a in zip(s_tr, train_at) if a in want_va]
+    t_va = [t for t, a in zip(t_tr, train_at) if a in want_va]
+    s_tr2 = [s for s, a in zip(s_tr, train_at) if a in want_tr]
+    t_tr2 = [t for t, a in zip(t_tr, train_at) if a in want_tr]
+    s_tr, t_tr = s_tr2, t_tr2
+    print(f"{len(s_tr)} windows to train on covering {covered_bases(tr_at, take) / 1e6:,.0f} Mb, "
+          f"{len(s_va)} held back covering {covered_bases(va_at, take) / 1e6:,.0f} Mb; "
+          f"{len(train_at) - len(tr_at) - len(va_at)} dropped at a block boundary. Their spans do not overlap.")
     head = ContactHead(s_tr[0].shape[1], width, stores.diagonals, len(stores.names)).to(device)
     curves = train_head(head, s_tr, t_tr, steps, batch, lr, device, seed, val=(s_va, t_va))
 
@@ -235,6 +285,11 @@ def main(argv: list[str]) -> None:
                width=width, loss_curve=curves["train"], validation_curve=curves["validation"],
                best_validation=curves["best_validation"], best_step=curves["best_step"],
                validation_windows=len(s_va),
+               train_bases_covered=covered_bases(tr_at, take),
+               validation_bases_covered=covered_bases(va_at, take),
+               windows_dropped_at_block_boundary=len(train_at) - len(tr_at) - len(va_at),
+               split="blocks of eight windows, held-back blocks spread over the training chromosomes; a "
+                     "training and a validation window never share a base",
                mse_model=float(np.nanmean(mse_model)),
                model_minus_distance=vs_dist[0], model_minus_distance_ci95=[vs_dist[1], vs_dist[2]],
                share_of_draws_better_than_distance=vs_dist[3],
