@@ -587,3 +587,10 @@ small card, only after Anton's yes.
   it once on a small card (~7 h) and score it against the bar 0.391 on the same hidden cell types and windows.
   Item state: `blocked` on the builder's code (asked 652105461, wait:, answer by 11:30; confirmed to Anton 652105365; human decisions keep edited to ✅); then smoke for a few steps, then the
   run. The 5k/10k/20k/30k merged readouts stay as the "as built" rows.
+- 10:55: writer's check of the 30k files (652105896; answered under it): scores match. (1) 26,868 = CpG sites in the
+  24 held-out windows; 24,658 = measured held-out sites per profile on average: say both in future posts. (2) Gaps
+  for the paper: no paired interval of the 0.515 run against a supervised encoder -> readout job **6941893**
+  (`probe-b4-vs-supervised.json`: four-windows vs framep 380k, 64full 80k and 90k; post in #kron-fm > JEPA ~11:20);
+  no fixed-target twin at four windows -> a new run, only on Anton's yes (not asked as a decision yet; fold it into
+  the next JEPA post as a red ask with the heads-on-the-JEPA-encoder proposal).
+- Context nudge at 172k tokens (10:52): reset after the 12:40 restart and its checks, not before.
