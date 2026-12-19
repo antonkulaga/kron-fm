@@ -401,3 +401,30 @@ and counts an NTv3 per-base set whose binned copy is read; main 2af1cf1; run it 
   store against its per-base source before any use.
 - Dry run of the launch args and the audit table: session scratchpad only; regenerate with
   `INIT=... START=... mkargs.py OUT/genomes.tsv > args.txt` then `store_audit.py --args-file args.txt`.
+
+19 Dec 07:05 CET. **dna-builder answered the audit (652033289; my reply 652034418)** and the restart grew:
+- mouse T2T: six lifts checked like mm39's (min r CAGE .9992, DNase .9969, histone .9999, TF .9999; **RNA .8923, 11
+  channels below .999: name it in the launch post**); RNA exists at 128 bp only -> builder builds 32 bp.
+  STARR-seq never entered (not in bench9): ready, wants a head slot at low weight. PRO-cap: builder bins 32 bp from
+  the 8 bp set (no 128 bp head). CHM13 PRO-seq: needs 32 bp (RNA head is at 32). CHM13 NTv3: sound, all 30 share keys
+  with hg38 NTv3; NTv3 histone label is `Histone ChIP-seq`, so it never shares with the main histone head unless
+  relabelled (`scripts/kron_dna/relabel_store.py`).
+  Builder's three builds run now: jobs `kron-dna-build-bin32-{procap,proseq,t2trna}`; expected paths
+  `hg38/procap-stranded-v1-bin32`, `chm13v2/rna-proseq-t2t-v1-bin32`, `mmus_t2tmhaescv15/rna-from-mm10-v3-bin32`
+  (my guess at the names: confirm with the builder's message before trusting mkargs' existence checks).
+- **`genome-train --xhead-scale NAME=W`** (local main ac2fb50, NOT pushed until the full suite passes: jobs 6939003
+  on compute/itmz, pending on the core cap, and its twin 6939024 on requeue/cluster, running; log
+  `testrun/suite-ac2fb50.log`; cancel the one that is left when the other ends): a head's own loss factor, default
+  path unchanged. For STARR-seq at 0.1.
+- **`species-recipe/mkargs.py`** (backup `.bak-19dec-0700`) adds, each only when its store has `binned.json`: mouse
+  T2T (`--genome mmus_t2tmhaescv15:0.02:70:chr8+chr9`, lifted split, dnase196b/chip492b/chiphr/chiptf/cage1198, and
+  rna462b once at 32 bp; `NO_T2T_MOUSE=1` leaves it out), `starr6` head + `--xhead-scale starr6=0.1` (`NO_STARR=1`),
+  `procap448` head, CHM13 PRO-seq under rna462b, CHM13 NTv3 under ntv3. The restart therefore runs on code
+  **>= ac2fb50** (run worktree `.worktrees/run-ac2fb50`), not a88d60c; main's trainer files differ from the running
+  code by flag-guarded features only (--xhead-tower, --xhead-read, --xhead-pre, the loader fix it already has).
+- **Smoke 1**: job 6939038 `smoke-more1` (code ac2fb50; liver + NTv3 + mouse T2T 5 sets + STARR), result ~07:35. Read
+  in its log: mouse T2T channels shared with mm39's outputs (not new outputs), starr6 6 outputs, `--xhead-scale`
+  line, memory. Smoke 2 when the builder's three stores and my CHM13 NTv3 binning are complete.
+- Binned NTv3 stores spot-checked against their per-base sources (`species-recipe/check_bin32.py`): cattle, rat,
+  yeast, fission yeast, malaria parasite, soil amoeba, arabidopsis, rice all OK (max log1p difference <= 0.002,
+  r 1.000000). Tomato, maize, CHM13: check running.
