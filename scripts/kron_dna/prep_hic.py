@@ -186,14 +186,18 @@ class Hic:
 
 
 def split_counts(counts: np.ndarray, seed: int, which: int, stream: int = 0) -> np.ndarray:
-    """One half of a library: every read of every pair sent to side 0 or side 1 by a fair coin, so the two
-    halves are **independent sub-libraries of the same biosample** and sum back to the original counts.
+    """One **random half of a library**: every read of every pair sent to side 0 or side 1 by a fair coin, so
+    the two halves hold the library between them and sum back to the original counts.
 
-    This is how a technical replicate is made from a ``.hic`` we hold, there being no replicate pair in the
-    stores (the same biosample appears only under different assays). Two halves of one file differ only by
-    sampling, so what they disagree about at a separation is sampling and nothing else -- which is the
-    measurement that says how much of the fine-scale disagreement between *biosamples* is sampling too
-    (astra, 651946092).
+    **These are random halves, not technical replicates** (astra, 651947792). The two halves share library
+    preparation, mapping and every batch effect, since they are one library divided after the fact. What they
+    disagree about is read sampling alone, so their agreement measures **repeatability under read thinning**,
+    which bounds the sampling floor from above rather than being it.
+
+    That bound is what the stores could not give: the same biosample appears in them only under different
+    assays, so there is no pair whose difference is sampling. Comparing halves of one library against halves
+    of another -- all at the same half depth, on the same loci and masks -- is what separates read sampling
+    from everything else in the fine-scale disagreement between biosamples.
 
     ``stream`` makes each block's draw its own, so the halves are the same however the blocks are read.
     """
@@ -281,11 +285,12 @@ def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, nor
          chroms: str = typer.Option("", help="comma separated; default chr1..chr22, chrX"),
          expected_without: str = typer.Option("", help="comma separated chromosomes kept out of the expected curve "
                                                         "(the held-out ones, e.g. chr8,chr9); default: none"),
-         split_half: int = typer.Option(-1, help="write one half of the library instead of all of it: every "
-                                                 "read goes to side 0 or side 1 by a fair coin, so the two "
-                                                 "halves are independent sub-libraries of the same biosample "
-                                                 "and their disagreement is sampling alone. -1: the whole "
-                                                 "library, as before"),
+         split_half: int = typer.Option(-1, help="write one random half of the library instead of all of it: "
+                                                 "every read goes to side 0 or side 1 by a fair coin. The two "
+                                                 "halves share library preparation, mapping and batch "
+                                                 "effects, so their disagreement is read sampling alone and "
+                                                 "their agreement is repeatability under read thinning, not "
+                                                 "technical replication. -1: the whole library, as before"),
          split_seed: int = typer.Option(0, help="with --split-half: the coin's seed; both halves of one "
                                                "replicate pair must share it"),
          check: bool = typer.Option(False, help="read every block and compare with the file's own sums and curve")) -> None:
@@ -346,9 +351,10 @@ def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, nor
     if split is not None:                   # a half library is never mistaken for the whole one downstream
         info["split_half"] = split[1]
         info["split_seed"] = split[0]
-        info["split_note"] = ("one half of the library, every read sent to a side by a fair coin; the other "
-                              "half is the same seed with the other side, and the two are independent "
-                              "sub-libraries of one biosample")
+        info["split_note"] = ("one random half of the library, every read sent to a side by a fair coin; the "
+                              "other half is the same seed with the other side. The halves share library "
+                              "preparation, mapping and batch effects, so they are not technical replicates: "
+                              "their agreement is repeatability under read thinning")
     if check:
         info["sum_read_over_file"] = {k: round(v["sum"] / v["file"], 6) for k, v in sums.items() if v["file"]}
         info["row_sum_spread"] = {k: float(f"{v['spread']:.3g}") for k, v in sums.items()}

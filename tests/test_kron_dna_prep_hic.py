@@ -202,9 +202,10 @@ def test_a_negative_count_is_refused_rather_than_split():
 
 
 def test_a_split_half_is_written_as_a_half_and_the_two_halves_hold_the_whole_library(tmp_path: Path) -> None:
-    """End to end: two halves of one file are independent sub-libraries of one biosample, which is how a
-    technical replicate is made from a .hic when the stores hold no replicate pair. Their raw counts must add
-    back to the whole library's, and each must say in its own hic.json which half it is."""
+    """End to end: two random halves of one library hold it between them, so their disagreement is read
+    sampling alone (they share library preparation and mapping, so they are not technical replicates). Their
+    raw counts must add back to the whole library's, and each must say in its own hic.json which half it is
+    so a half is never read downstream as a whole library."""
     rng = np.random.default_rng(4)
     lengths = {"chr1": 2000}
     i, j = np.indices((20, 20))
