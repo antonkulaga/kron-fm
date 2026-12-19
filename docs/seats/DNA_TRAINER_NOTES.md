@@ -495,3 +495,37 @@ without methylation: 0.676 vs 0.673, +0.003 [-0.005, +0.017] (no per-CpG gain fr
 posts: a difference is attributed to one change only when the two runs differ in that change alone.
 - `allcpg-conv-stop-b4-90k` (6940982) trains: step 50 at 09:54, 0.64 s a step + 0.22 s waiting for data, 19.9 GB
   peak, manifest record read back (batch 4, steps 90000, 18 sources, code ac2fb50).
+
+19 Dec 10:20 CET.
+- **4-window JEPA per species at 30k (posted 652091760)**: human 0.397, mouse 0.519, cattle 0.645, rat 0.565, liver
+  mean 0.538: first everywhere, rat included (supervised 64full 80k 0.512). Four minus one window: human +0.046
+  [+0.016, +0.067], mouse +0.072 [+0.036, +0.076], cattle +0.056 [+0.014, +0.064], rat +0.140 [+0.061, +0.218].
+- **Smoke 2 passed** (6940915, `species-recipe/smoke-more2/`, code ac2fb50): exit 0, 5.09 GiB at 131 kb, held-out
+  1.650; ntv3 head: `34 hg38 + chm13v2: 30 (30 shared), cattle 30 (0), rat 12 (0) = 76 outputs` (CHM13 shares the
+  human NTv3 outputs). Audit on its args (`species-recipe/audit-smoke-more2.md`): 31 used, 3 held out; unused: mm10
+  (replaced) and the 8 non-animal species (the audit counts each twice now, binned and per base: 51 "genomes").
+- **The 12:40 launch, exact** (only if Anton has not said otherwise; default option 1):
+  - The old run saves every 1000 steps in ~2 h 14 min, not 1 h 55: 90k at 09:29, **91k ~11:43, 92k ~13:57**. So at
+    12:40 the last save is 91,000 and ~57 min of steps are lost; waiting for 92k would delay the new data to 14:00.
+    Launch at 12:40 as announced, from 91,000 (`checkpoint-step90000.pt` is the last board keeper; the launcher
+    copies `checkpoint.pt` to `checkpoint-step91000.pt` = the checkpoint before the switch, for the writer).
+  - Old run's peak at 1 Mb: 30.44 GiB of 40; the additions cost +0.14 GiB at 131 kb (~+1.1 GiB at 1 Mb): fits.
+  - Command (one line, from `species-recipe/`):
+    `R=/data/uq2347/sources/kron-fm/data/output/runs/kron-dna; scancel 6866231 && FROM_RUN=$R/N-SCRATCH64FULL-C16
+    NEED_MB=36000 PICK_WAIT=1800 CODE=/data/uq2347/sources/kron-fm-dna/.worktrees/run-ac2fb50
+    OUT=$R/N-SCRATCH64FULL-SP-C17 sbatch --parsable --partition=gpu1024 --account=cluster --constraint=A100
+    --nodelist=gpu13 --ntasks=1 --cpus-per-task=4 --mem=128G --job-name=kron-dna-N-SCRATCH64FULL-SP-C17
+    --export=ALL --comment '...' species.sbatch` (NEED_MB=36000 makes the card pick wait for the old job to leave
+    card 0; card 1 holds the JEPA at ~20 GB and cannot be picked). If scancel of the training run is refused by
+    the session's permission check: do not work around it (kit #1294), tell Anton with this command.
+  - After it trains: read the manifest args back; check the log lines `--xhead-species chip492b: ... (2 shared)`,
+    `ntv3 ... = 76 outputs`, `--xhead-scale: starr6 x 0.1`, `continuing ... from step 91000`, peak memory; run
+    the audit on the new run folder; **restart the board loop with the new folder**: `eval2080/panel/auto_panel8.sh`
+    holds the folder -> label map in the script (running pid 2733097), so copy it with
+    `[N-SCRATCH64FULL-SP-C17]=scratch64full` added, kill the old loop BY PID, start the copy (nohup setsid), and
+    note on the board that rows after 90k carry the new sets (switch at 91,000).
+  - Launch post (#kron-fm > general chat + milestones): what went in, the audit table, the step of the switch,
+    mouse T2T's own outputs, the NTv3 head's human repeat, starr6 x 0.1, code ac2fb50, mouse T2T RNA in or not
+    (its weakest lift r 0.892 if in).
+- Mouse T2T RNA at 32 bp: builder's job 6938962 still running at 10:15 (3 h 20 min). Opt-in (`WITH_T2T_RNA=1`) and
+  only after a third smoke; needs to land by ~12:00 for that.
