@@ -719,3 +719,27 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
   head is being written, new time 16:30 CET.** Replied under it: smoke ~16:45, the 7 h run's result ~00:15 on
   20 Dec; asked again for the readout arguments and whether the 12 held-out windows stay out of training. If no
   commit by 16:45, look at its pane before asking.
+
+19 Dec 14:50 CET. **The redesign's code is in: dna-builder's bf08622 (readout head), then 70bec7b (a one-line fix of
+`jepa-readout`'s crash on a card; training code unchanged). Run from `.worktrees/run-70bec7b`.**
+- Builder's posts: 652170354 (design, flags), 652170867 (readout arguments = `fused-probe`'s defaults: `--source
+  human --hide 24 --finest 8 --fit-windows 24 --held-windows 12 --window 131072 --max-targets 512 --seed 0`, plus
+  `--cell 64 --against LABEL:dna`; held-out windows are whole chromosomes chr8/chr9, never drawn in training),
+  652173264 (take 70bec7b; its own 6-step smoke at a 32 kb window: 2.3 GB, readout loss ~0.3 against pred 1.15, so
+  weight 1.0 makes the readout about a quarter of pred: "a floor").
+- Train: `--fuse --readout-weight W [--readout-cells 256]` (head = 384 x 54,070 columns = 20.8 M parameters);
+  score: `jepa_tracks.py jepa-readout OUT.json LABEL=CKPT --sources ... --labels ... ` -> rows `LABEL:shown` (the
+  D15 number) and `LABEL:dna`.
+- 50 tests passed on bf08622 (jtrack + jepa_readout files, 5.5 min on the login node).
+- **Smokes: 6944483** (gpu1, 120 steps, full 131 kb window, weight 1.0, 256 cells, out `jepatracks/smoke-readout`,
+  code bf08622) then **6944525** (afterok; `jepa-readout` on its `checkpoint-step120.pt`, code 70bec7b, out
+  `smoke-readout-score.json`). 6944484 (scoring on bf08622) cancelled before it ran.
+- **Two findings sent to the builder (652173721, wait:)**: (1) its caveat is wrong: `fused-probe`'s ridge is fitted
+  on 24 windows of the *training* part and scored on the 12 held-out; the real difference is that the ridge is
+  fitted under the test's pattern (24 of 1,248 cell types hidden) and the head under `hide_mask`'s; (2) `hide_mask`
+  shows 20-80 % of the groups, the test shows 98 % of the cell types: outside the training range. Asked whether it
+  widens the mask before the run. **Default: start the run on 70bec7b when both smokes pass (~15:15).**
+- The run's recipe: as `fuse-conv-stop` (see 13:10 entry; its evaluation ran every 1000 steps, keeps at
+  5k/10k/20k/30k) plus the readout flags; the weight is read off the smoke's readout against pred at step 120. A
+  second weight would be a new arm: Anton's yes.
+- Context nudge at 14:40 (199k tokens): reset after the run is launched and the 92,000 evaluation is posted.
