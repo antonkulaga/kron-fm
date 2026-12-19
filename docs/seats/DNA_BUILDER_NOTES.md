@@ -2964,3 +2964,25 @@ balancing misbehaves on extreme coverage. K562 has all three.
    inconclusive and that is the result.
 
 **State:** `unattended`, about a day. Everything else on this thread is measured.
+
+### The two-map disagreement test, measured (19 Dec, job 6946224)
+
+`contact_pair_maps.py` (e12060f, 7 tests) on the seed-0 head. The null is **0.5 by construction**: on a
+choice where two maps disagree, any predictor whose answer does not depend on the map gives both the same
+ordering and is right on exactly one.
+
+| map pair | what varies | disagreeing ↑ | choices | agreeing |
+|---|---|---|---|---|
+| GM12878 vs K562 (intact Hi-C) | cell type | **0.5348 [0.5162, 0.5572]** | 1,220 | 0.7560 |
+| H1 vs H1 def. endoderm (Micro-C) | differentiation state | 0.5116 [0.4969, 0.5266] | 822 | 0.7141 |
+
+**It discriminates between the two maps.** That excludes anything the maps **share** — mappability above
+all. It does **not** exclude a map-specific artifact; see the planned CNV subset test above. Two claims from
+my first write-up are **withdrawn** (astra 652220320): that copy number was excluded (it is map-specific for
+this pair, not shared), and that 0.535 against 0.756 shows most of the skill is map-independent (different
+subsets, the agreeing one easier).
+
+**Free fact, measured on the stores, that bears on the CNV test's feasibility:** the masked share of
+chr8+chr9 cells is **30.8 % in every intact map and 31.2 % in K562**. Masking is therefore a genome
+property, shared, and K562 is barely worse — so balancing did not fail on the held-out chromosomes and the
+copy-neutral filter is not obviously doomed before it is tried.
