@@ -103,3 +103,27 @@ def test_the_module_holds_no_path_of_its_own():
     src = (Path(__file__).resolve().parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py").read_text()
     assert Path.home().name not in src
     assert os.environ.get("HOSTNAME", "\x00") not in src
+
+
+def test_the_predictor_s_latent_is_the_same_width_as_the_target_encoder_s():
+    """What the --predictor wiring rests on: one decoder is fitted on the target encoder's latent and read
+    on the predictor's, so the two must be the same space. Predictor ends at d_z and TrackEncoder's z is
+    d_z, and this fails if either moves."""
+    from kron_dna import jtrack as J
+    c = J.JTrackConfig(channels=[4], stores=["a"], d_dna=16, d_z=8, track_width=16, track_layers=1,
+                       pred_hidden=12, pred_layers=1)
+    x = torch.rand(1, 6, 4)
+    cov = torch.ones(1, 4, dtype=torch.bool)
+    _, z = J.TrackEncoder(c)(x, cov)
+    zp = J.Predictor(c)(torch.randn(1, 6, c.d_dna))
+    assert z.shape == zp.shape == (1, 6, c.d_z)
+
+
+def test_coverage_and_the_visible_mask_are_the_same_width_for_this_config():
+    """The `&` in the wiring would broadcast rather than fail if these differed, which is why the code
+    guards it. Here they match, and the test records what the shapes are meant to be."""
+    from kron_dna import jtrack as J
+    c = J.JTrackConfig(channels=[4], stores=["a"], d_dna=16, d_z=8, track_width=16, track_layers=1)
+    cov = torch.ones(1, sum(c.channels), dtype=torch.bool)
+    vis = torch.zeros(sum(c.channels), dtype=torch.bool)
+    assert (cov & ~vis).shape == (1, 4), "no broadcasting: one row, one entry per channel"

@@ -1038,6 +1038,10 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                 hide: int = typer.Option(24, help="cell types hidden whole (drawn among those with 2 to 400 columns)"),
                 finest: int = 8, fit_windows: int = 24, held_windows: int = 12, window: int = 131072,
                 max_targets: int = 512, against: str = typer.Option("", help="a row's name: paired differences"),
+                predictor: bool = typer.Option(False, help="also isolate the JEPA predictor: one decoder fitted "
+                                                           "on the target track encoder's latents and read on "
+                                                           "both those and the predictor's (rows :ztarget, "
+                                                           ":zpred-via-ztarget, :zpred)"),
                 dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
     """Filling in hidden cell types (the merged design's own test). On one genome, ``--hide`` whole cell types are
     hidden and every other track is shown. Per checkpoint, a ridge readout to the hidden cell types' tracks
@@ -1046,7 +1050,21 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     fixed random projection of the shown tracks to as many numbers as the states have, with no model: what the
     other cell types say by themselves. ``LABEL:dna+tracks``: the DNA states and that projection side by side, what
     a model gains from the shown tracks without merging them. The merged design earns its place when ``shown``
-    is above ``dna+tracks``. Fitted on windows of the training part, scored on held-out ones."""
+    is above ``dna+tracks``. Fitted on windows of the training part, scored on held-out ones.
+
+    ``--predictor`` adds the measurement Anton asked for (652716421) in the form astra set out: the JEPA
+    predictor's own loss, isolated. It cannot be read off the readout head, because :class:`J.Predictor` maps a
+    DNA state to the *track encoder's latent* and nothing decodes that latent back into a value — so one decoder
+    is fitted from the latent to the hidden columns and **read twice**, on the target encoder's own latent
+    (``:ztarget``) and on the latent the predictor makes from DNA (``:zpred-via-ztarget``), over the same
+    held-out windows. ``:zpred`` fits its own decoder instead, which answers the different question of what is
+    recoverable from the prediction at all; the two differ exactly when the predictor keeps the information in
+    other coordinates.
+
+    **``:ztarget`` is a reference, not a prediction.** Training builds the target latent from ``cov & ~visible``,
+    the hidden columns themselves, so decoding it back to them is close to an autoencoding and it is reported as
+    what measured tracks give, never as something the system could deliver. And the decoder is fitted after the
+    fact, so all of these say what is *recoverable* from a latent, not what a trained head would produce."""
     dev = torch.device("cuda")
     torch.cuda.init()
     rng = np.random.default_rng(30_000 + seed)
@@ -1088,7 +1106,17 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
             fuse_m.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["fuse"].items()
                                     if k_.startswith(source + ".")})
             enc, fuse_m = enc.to(dev).eval(), fuse_m.to(dev).eval()
-        models.append((label, dna, enc, fuse_m, int(s["step"])))
+        pred_m = None
+        if predictor:
+            if "pred" not in s:
+                raise typer.BadParameter(f"{label}: no predictor in the checkpoint")
+            if enc is None:
+                raise typer.BadParameter(f"{label}: --predictor needs the track encoder that defines the latent")
+            pred_m = J.Predictor(J.JTrackConfig(**s["sources"][source]))
+            pred_m.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["pred"].items()
+                                    if k_.startswith(source + ".")})
+            pred_m = pred_m.to(dev).eval()
+        models.append((label, dna, enc, fuse_m, int(s["step"]), pred_m))
     norm_enc = next((m[2] for m in models if m[2] is not None), None)
     if norm_enc is None:
         raise typer.BadParameter("no merged checkpoint among them: nothing to show tracks to")
@@ -1099,25 +1127,39 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     ys = []
     t0 = time.time()
     for o in offs[0] + offs[1]:
-        codes, x, _ = src.read(o, False)
+        codes, x, cov = src.read(o, False)
         ys.append(torch.from_numpy(np.log1p(x[:, tcols].clip(min=0))))
         c_, x_ = torch.from_numpy(codes).to(dev)[None], torch.from_numpy(x).to(dev)[None]
+        cov_ = torch.from_numpy(cov).to(dev)[None]
         with torch.no_grad():
             xn0 = norm_enc.normalised(x_)
             feats.setdefault("tracks-only", []).append(((xn0 * vis) @ proj)[0].float().cpu())
-            for label, dna, enc, fuse_m, _ in models:
+            for label, dna, enc, fuse_m, _, pred_m in models:
                 cell = 2 ** dna.config.n_down
                 pool = lambda h: h[0].float().reshape(-1, 64 // cell, h.shape[-1]).mean(1).cpu()   # noqa: E731
                 with autocast_of(dtype):
                     feats.setdefault(f"{label}:dna", []).append(pool(J.dna_states(dna, c_)))
                     if fuse_m is not None:
                         xn = enc.normalised(x_)
-                        feats.setdefault(f"{label}:shown", []).append(
-                            pool(J.dna_states(dna, c_, extra=fuse_m(xn, vis))))
+                        hd = J.dna_states(dna, c_, extra=fuse_m(xn, vis))
+                        feats.setdefault(f"{label}:shown", []).append(pool(hd))
+                        if pred_m is not None:
+                            # exactly as training builds the pair (the forward above, `cov & ~v`): the
+                            # predictor reads the same fused states, and the target encoder reads the columns
+                            # that are covered and hidden. The guard is because `&` on two masks of different
+                            # widths would broadcast into a wrong mask instead of failing, and the rest of
+                            # this file disagrees about whether coverage is per channel or per column
+                            # (`scored_columns` repeats it by `sub`, the training forward does not).
+                            if cov_.shape[-1] != vis.shape[-1]:
+                                raise RuntimeError(f"coverage is {cov_.shape[-1]} wide and the visible mask "
+                                                   f"{vis.shape[-1]}: they would broadcast, not line up")
+                            feats.setdefault(f"{label}:zpred", []).append(pool(pred_m(hd)))
+                            feats.setdefault(f"{label}:ztarget", []).append(
+                                pool(enc(xn, cov_ & ~vis, normalised=True)[1]))
         del x_, xn0
     y = torch.stack(ys)
     print(f"{len(offs[0])} fit and {len(offs[1])} held-out windows read in {time.time() - t0:.0f} s", flush=True)
-    for label, _, _, _, _ in models:          # DNA states next to the shown tracks, side by side, with no merging
+    for label, _, _, _, _, _ in models:       # DNA states next to the shown tracks, side by side, with no merging
         feats[f"{label}:dna+tracks"] = [torch.cat([a_, b_], -1) for a_, b_ in zip(feats[f"{label}:dna"],
                                                                                  feats["tracks-only"])]
     res, moms, per_target = {}, {}, {}
@@ -1126,6 +1168,20 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
         res[name], moms[name] = dict(pearson=float(r.mean()), alpha=alpha), mom
         per_target[name] = [float(v) for v in r]        # the rows, so two rows can be compared paired
         print(f"{name}: hidden cell types {r.mean():.4f}", flush=True)
+    for label, _, _, _, _, pred_m in models:
+        if pred_m is None:
+            continue
+        # the same decoder twice: fitted on the target encoder's latents, read on those and on the
+        # predictor's. ``:zpred`` above already has its own decoder, which answers a different question.
+        name = f"{label}:zpred-via-ztarget"
+        r1, m1, alpha, r2, m2 = _ridge_transfer(torch.stack(feats[f"{label}:ztarget"]), y, n_fit, dev,
+                                                torch.stack(feats[f"{label}:zpred"]))
+        if not np.allclose(r1, per_target[f"{label}:ztarget"], atol=1e-5):
+            raise RuntimeError(f"{label}: the transfer's own fit disagrees with the plain ridge on :ztarget")
+        res[name], moms[name] = dict(pearson=float(r2.mean()), alpha=alpha), m2
+        per_target[name] = [float(v) for v in r2]
+        print(f"{name}: hidden cell types {r2.mean():.4f} "
+              f"(the same decoder on :ztarget gives {r1.mean():.4f})", flush=True)
     if against:
         brng = np.random.default_rng(seed)
 
@@ -1149,7 +1205,13 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                    per_target=per_target,
                    note="per_target holds each row's correlation, in the order of target_columns, so a "
                         "readout and a ridge scored on the same draws can be compared target by target "
-                        "instead of as two overlapping intervals"), open(out, "w"), indent=1)
+                        "instead of as two overlapping intervals"
+                        + ("; :ztarget is a reference computed from the measured hidden tracks, not a "
+                           "prediction, and :zpred-via-ztarget is the predictor's latent read through the "
+                           "decoder fitted on :ztarget, so the two differ by what the predictor lost. Every "
+                           "decoder here is fitted after the fact and says what is recoverable from a "
+                           "latent, not what a trained head would produce." if predictor else "")),
+              open(out, "w"), indent=1)
 
 
 def window_moments(p: torch.Tensor, y: torch.Tensor) -> np.ndarray:
