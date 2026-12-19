@@ -377,3 +377,23 @@ what is due at which hour, the open asks, the 12:00 default launch of the regula
   +0.015 [-0.003, +0.040]; learned +0.025 [-0.004, +0.081]. Not settled.
 - Waiters running: `cprobe-30k` (pid 3985559; ~09:30) and `cprobe-fuse-30k` (pid 3985560; with merged, ~10:15), plus
   the handoff's (`ps -u uq2347 -o pid=,args= | grep '[_]when'`).
+
+19 Dec 07:05 CET. **Store audit before the regular run's restart** (store_audit.py now reads `--genome-file` tables
+and counts an NTv3 per-base set whose binned copy is read; main 2af1cf1; run it with `--held-out mm10_129s1
+--held-out mm10_cast --held-out mm10_nzo`):
+- running 64full: 10 of 43 genomes with measured tracks used; the prepared restart: **29 of 43**, 3 strains held out,
+  11 not used: mm10 (replaced by its mm39 lift), **mouse T2T `mmus_t2tmhaescv15`** (6 lifted sets + split on disk,
+  the genome in no run, though Anton decided 7 Dec it runs beside mm39), chm13v2 NTv3 (30 ch), and the 8 non-animal
+  NTv3 species (yeast, fission yeast, tomato, malaria parasite, soil amoeba: ATAC/RNA; rice, maize, arabidopsis:
+  ribo-seq; 79 tracks). Inside used genomes, distinct data unused: human STARR-seq (`starr-wg-v1-bin128`, 6 tracks),
+  human PRO-cap (128 and 8 bp sets, none at 32), CHM13 PRO-seq (128 bp only).
+- **Asked dna-builder** (652032398, wait:, answer by 09:30): which of mouse T2T, STARR-seq, PRO-cap, CHM13 PRO-seq,
+  CHM13 NTv3 are checked and ready; the ready ones join the 12:40 restart (each needs a smoke first), the rest the
+  next restart.
+- **Asked Anton** (652032468; human decisions keep name `nonanimal-ntv3-species`, 652032516): the 8 non-animal
+  species in or out (28 Nov "license" exclusion vs D12). **Default: in, at the restart after today's**, after
+  binning, a clade row and a smoke. Binning submitted under the default (data only): jobs 6938814-15, 6938818-24
+  (`kron-dna-bin32-<genome>`, 8 parts each, to `tracks/<genome>/ntv3-v1-bin32`), ~07:45. Spot-check each binned
+  store against its per-base source before any use.
+- Dry run of the launch args and the audit table: session scratchpad only; regenerate with
+  `INIT=... START=... mkargs.py OUT/genomes.tsv > args.txt` then `store_audit.py --args-file args.txt`.
