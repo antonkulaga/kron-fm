@@ -228,6 +228,7 @@ def train(out: Path,
                                                          "columns the step hid alone, so the model predicts the "
                                                          "hidden cell types' measurements through its own weights "
                                                          "and no ridge is fitted afterwards. 0: no readout head"),
+          grad_probe_every: int = typer.Option(0, help="with --readout-weight: every N steps, report the norm of each loss term's gradient on the DNA encoder's own parameters, from the same batch (astra, 652182472: a term's size does not say what it does to the shared encoder). Costs two extra backward passes on that step. A diagnostic to read beside a validation score, never a target to tune to. 0: off"),
           readout_cells: int = typer.Option(0, help="with --readout-weight: score the readout on this many cells "
                                                     "drawn from each window, not all of them (a table with 54,000 "
                                                     "columns answers 2,048 cells at once only on a large card). "
@@ -471,6 +472,12 @@ def train(out: Path,
             parts_["readout_columns"] = float(scored.sum()) / max(scored.shape[0], 1)
             out_ = (total_ + readout_weight * r_, parts_)
             parts_["total"] = float(out_[0].detach())
+            if train_step and grad_probe_every and step % grad_probe_every == 0:
+                # through the same scaling the real backward uses: unscaled fp16 backward underflows small
+                # gradients to zero, which would read as "this term does nothing" when it is the probe at fault
+                s_ = float(scaler.get_scale()) if dtype == "fp16" else 1.0
+                g_ = J.grad_norms(dict(jepa=total_ * s_, readout=readout_weight * r_ * s_), dna_params)
+                parts_["grad_jepa"], parts_["grad_readout"] = g_["jepa"] / s_, g_["readout"] / s_
         return out_
 
     def evaluate() -> dict:
@@ -558,7 +565,7 @@ def train(out: Path,
                            "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna", "supply_dna",
                            "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
                            "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk",
-                           "readout", "readout_columns"]
+                           "readout", "readout_columns", "grad_jepa", "grad_readout"]
                           + [f"corr_{k_}" for k_ in names])
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()

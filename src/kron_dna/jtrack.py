@@ -444,6 +444,25 @@ class Readout(nn.Module):
         return self.out(h)
 
 
+def grad_norms(terms: dict, params: list) -> dict:
+    """The norm of each loss term's gradient **on the same parameters, from the same batch**.
+
+    What a weight is actually doing to a shared encoder, which the terms' own sizes do not say (astra,
+    652182472: "a readout loss one quarter the size of the prediction loss does not imply one quarter the
+    influence on the shared encoder" — I had reasoned from the loss values, which was wrong). Pass the terms
+    already multiplied by their weights, since that is the quantity that reaches the parameters.
+
+    Equal norms are **not** a goal: this is a diagnostic to read beside a validation score, never a target to
+    tune to. A term whose gradient does not reach ``params`` at all reports 0.0 rather than failing, which is
+    the honest answer for a zero-initialised head at its first step."""
+    out = {}
+    for name, term in terms.items():
+        gs = torch.autograd.grad(term, params, retain_graph=True, allow_unused=True)
+        total = sum(float(g.detach().float().pow(2).sum()) for g in gs if g is not None)
+        out[name] = math.sqrt(total)
+    return out
+
+
 def scored_columns(covered: torch.Tensor, visible: torch.Tensor | None, sub: int = 1) -> torch.Tensor:
     """The columns a readout step is scored on, ``[B, columns]``: measured in this window (``covered``
     ``[B, channels]``, each channel repeated over the ``sub`` sub-bins it holds, as :meth:`TrackEncoder.forward`

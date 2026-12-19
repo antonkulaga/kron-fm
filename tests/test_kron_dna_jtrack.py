@@ -750,3 +750,37 @@ def test_pearson_from_moments_is_the_pearson_of_the_pooled_rows():
     want = float(torch.corrcoef(torch.stack([a, b]))[0, 1])
     assert abs(float(J.pearson_from_moments(m.sum(0).numpy())) - want) < 1e-9
 
+
+
+def test_grad_norms_measure_each_term_on_the_same_parameters():
+    """What a weight does to a shared encoder (astra, 652182472). The size of a loss says nothing about it:
+    here the small term has the larger gradient, which is the whole point of measuring instead of reasoning."""
+    torch.manual_seed(0)
+    shared = nn.Linear(4, 4)
+    x = torch.randn(8, 4)
+    h = shared(x)
+    small = h.sum() * 0.0 + (h * 100.0).pow(2).mean() * 1e-4      # small value, steep in h
+    large = (h * 0.0 + 5.0).pow(2).mean()                          # large value, flat in h
+    got = J.grad_norms(dict(small=small, large=large), list(shared.parameters()))
+    assert float(large.detach()) > float(small.detach())
+    assert got["small"] > got["large"] == 0.0
+
+
+def test_a_term_that_does_not_reach_the_parameters_reports_zero_not_an_error():
+    """A readout head starts at zero weights, so at its first step nothing of it reaches the trunk. That is
+    an answer worth printing, not a crash."""
+    shared = nn.Linear(3, 3)
+    other = nn.Linear(3, 3)
+    nn.init.zeros_(other.weight), nn.init.zeros_(other.bias)
+    x = torch.randn(5, 3)
+    got = J.grad_norms(dict(detached=other(x.detach()).pow(2).mean()), list(shared.parameters()))
+    assert got["detached"] == 0.0
+
+
+def test_the_weight_is_the_caller_s_to_apply_and_it_scales_the_norm():
+    torch.manual_seed(1)
+    shared = nn.Linear(3, 3)
+    x = torch.randn(6, 3)
+    base = shared(x).pow(2).mean()
+    got = J.grad_norms(dict(one=base, ten=10.0 * base), list(shared.parameters()))
+    assert abs(got["ten"] - 10.0 * got["one"]) < 1e-5 * max(got["ten"], 1.0)
