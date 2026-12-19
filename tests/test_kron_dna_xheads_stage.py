@@ -533,6 +533,32 @@ def test_a_rebuilt_store_of_a_further_genome_is_taken_the_same_way():
     assert [(c["genome"], c["was"], c["now"]) for c in st.state["store_changes"]] == [(None, "h1", "h2"), ("mm10", "m1", "m2")]
 
 
+def test_genomes_added_to_a_heads_store_are_taken_only_when_asked_and_only_as_additions():
+    st = X.Stage(X.StagePlan(heads=["splice"]))
+    mouse = dict(ids=["m"], record_sha256="m1", path="/x/mm10/s", channels=[0])
+    rat = dict(ids=["r"], record_sha256="r1", path="/x/rn7/s", channels=[0])
+    v1 = dict(ids=["a"], record_sha256="h1", species={"mm10": mouse})
+    more = dict(v1, species={"mm10": mouse, "rn7": rat})
+    st.activate("splice", v1)
+    with pytest.raises(ValueError, match="species.rn7 differ.*species_added=True"):
+        st.activate("splice", more)
+    with pytest.raises(ValueError, match="species.mm10 differ"):       # a genome taken away is not an addition
+        st.activate("splice", dict(v1, species={"rn7": rat}), species_added=True)
+    with pytest.raises(ValueError, match="ids differ"):                # nor is another head layout
+        st.activate("splice", dict(more, ids=["a", "b"]), species_added=True)
+    with pytest.raises(ValueError, match="species.mm10.channels"):
+        st.activate("splice", dict(more, species={"mm10": dict(mouse, channels=[1]), "rn7": rat}), species_added=True)
+    st.activate("splice", more, species_added=True)
+    assert st.state["stores"]["splice"] == more and st.state["active"]["splice"] == 0
+    assert [(c["genome"], c["was"], c["now"]) for c in st.state["store_changes"]] == [("rn7", None, "r1")]
+    st.activate("splice", more)                                        # the same store again: nothing to say
+    both = dict(more, record_sha256="h2", species=dict(more["species"], gg6=rat))
+    with pytest.raises(ValueError, match="record_sha256 differ"):      # added genomes do not excuse a rebuilt record
+        st.activate("splice", both, species_added=True)
+    st.activate("splice", both, species_added=True, rebuilt=True)
+    assert len(st.state["store_changes"]) == 3
+
+
 def test_a_store_marks_where_unique_and_multi_versions_disagree(tmp_path):
     p = tmp_path / "m"
     p.mkdir()

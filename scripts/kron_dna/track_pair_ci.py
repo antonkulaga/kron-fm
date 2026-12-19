@@ -1,0 +1,211 @@
+"""Paired differences between two models' track predictions on shared windows, with intervals from resampling windows.
+
+    uv run python scripts/kron_dna/track_pair_ci.py TARGET.npy TRACKS.csv OUT.json
+        --a LABEL=PRED.npy[@ROWS.json][+PRED2.npy@ROWS2.json ...] --b LABEL=PRED.npy [--b ...]
+        [--panel PANEL.json] [--rescale-a] [--draws 2000] [--seed 0]
+
+``TARGET.npy`` is ``[windows, cells, tracks]`` (signal per cell, natural units); a prediction is the same shape, or
+``[rows, cells, tracks]`` with ``@ROWS.json``, a JSON file whose ``windows`` lists the target window of each row. Side
+``--a`` may be several such pieces joined with ``+`` (a model scored per fold: each piece its own windows, which must
+not overlap); every ``--b`` is then read on the windows side a has. A track counts where side a has a number on it.
+``--rescale-a``: side a's units are its own, so each piece is multiplied per track by sum(target) / sum(prediction)
+over the piece's windows before the logarithm, once, not again inside a resample.
+
+``--panel PANEL.json`` keeps only the tracks the panel names, so two models that both predict every track can be
+compared on the subset another comparison used (the tracks a third model also has, say). The file holds a list, or
+an object with ``tracks``, of either ``file_id`` strings of ``TRACKS.csv`` or channel numbers; a name the file has
+and ``TRACKS.csv`` does not is refused, so a panel is never silently smaller than it reads.
+
+The score is the benchmark's: per track, Pearson of log1p(prediction) against log1p(target) over all cells of all
+windows pooled; then the mean over the tracks of each ``assay`` of ``TRACKS.csv`` (columns ``channel``, ``assay``) and
+over all tracks. Written per ``--b``: side a's and its own score and ``a_minus_b`` with a 95% interval, per assay and
+for all tracks, with the number of tracks each side is ahead on (``a_ahead``, ``b_ahead``) and both sides' score per
+track (``per_track``, in the order of ``tracks``). Each assay group carries ``ci_family`` too, the same draws read at
+``1 - .05 / m`` for its ``m`` assay groups, since picking out whichever assay interval clears zero is ``m`` chances to be
+wrong and ``ci95`` alone does not say so. The interval resamples windows with replacement, the same draw for both sides (and for every track),
+inside each piece of side a separately; it says how much the difference depends on which windows were drawn, and
+nothing of training seeds or of other tracks.
+"""
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+import typer
+
+
+def moments(pred: np.ndarray, want: np.ndarray) -> np.ndarray:
+    """``[windows, tracks, 6]``: per window and track n, sum x, sum y, sum xx, sum yy, sum xy of x = log1p(pred),
+    y = log1p(want) over the window's cells where both are numbers."""
+    x, y = np.log1p(np.maximum(pred.astype(np.float64), 0)), np.log1p(np.maximum(want.astype(np.float64), 0))
+    ok = np.isfinite(x) & np.isfinite(y)
+    x, y = np.where(ok, x, 0.0), np.where(ok, y, 0.0)
+    return np.stack([ok.sum(1), x.sum(1), y.sum(1), (x * x).sum(1), (y * y).sum(1), (x * y).sum(1)], -1).astype(np.float64)
+
+
+def pearson(m: np.ndarray) -> np.ndarray:
+    """Pearson per track from moments summed over windows, ``[..., tracks, 6]``; NaN where a side is constant."""
+    n, sx, sy, sxx, syy, sxy = np.moveaxis(m, -1, 0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        cov, vx, vy = sxy - sx * sy / n, sxx - sx * sx / n, syy - sy * sy / n
+        r = cov / np.sqrt(vx * vy)
+    return np.where((n > 1) & (vx > 0) & (vy > 0), r, np.nan)
+
+
+def rescaled(pred: np.ndarray, want: np.ndarray) -> np.ndarray:
+    """``pred`` times, per track, sum(want) / sum(pred) over all its windows and cells."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        k = np.nansum(want, (0, 1), dtype=np.float64) / np.nansum(pred, (0, 1), dtype=np.float64)
+    return pred * np.where(np.isfinite(k), k, 1.0)
+
+
+def draws_of(pieces: list[int], draws: int, seed: int) -> np.ndarray:
+    """``[draws, windows]`` row indices: each piece's rows (given by the pieces' lengths, in order) resampled with
+    replacement inside the piece."""
+    rng = np.random.default_rng(seed)
+    out, at = [], 0
+    for n in pieces:
+        out.append(at + rng.integers(0, n, (draws, n)))
+        at += n
+    return np.concatenate(out, 1)
+
+
+def block_of(windows: int, tracks: int, draws: int, budget: int = 512 << 20) -> int:
+    """How many draws to resample at once so the resampled moments stay under ``budget`` bytes.
+
+    ``m[idx]`` is ``[draws, windows, tracks, 6]`` float64: 0.1 GB for 24 tracks and 2,000 draws, but 14.7 GB for
+    the wide benchmark's 3,728, which no node here would hold. The draws are taken in blocks instead; each block's
+    per-group means are kept, which are small, so the result does not depend on the block size.
+    """
+    per = max(1, windows * tracks * 6 * 8)
+    return int(max(1, min(draws, budget // per)))
+
+
+def draw_scores(m: np.ndarray, idx: np.ndarray, groups: dict, block: int) -> dict:
+    """``{group: [draws]}``: each resample's mean score over the group's tracks, taken ``block`` draws at a time."""
+    out: dict = {g: [] for g in groups}
+    for a in range(0, len(idx), block):
+        r = pearson(m[idx[a:a + block]].sum(1))            # [block, tracks]
+        for g, i in groups.items():
+            out[g].append(np.nanmean(r[..., i], -1))
+    return {g: np.concatenate(v) for g, v in out.items()}
+
+
+def compare(ma: np.ndarray, mb: np.ndarray, groups: dict, pieces: list[int], draws: int = 2000, seed: int = 0) -> dict:
+    """Scores of the two sides and their difference per group of tracks, from per-window moments ``[windows, tracks,
+    6]`` of each side on the same windows; ``groups`` maps a name to its track indices.
+
+    Each assay group also gets ``ci_family``, the interval of the same draws at ``1 - .05 / m`` with ``m`` the
+    number of assay groups: reading five assay intervals at 95% each and reporting the ones that clear zero is
+    five chances to be wrong, and ``ci95`` alone does not say so. ``all`` is one comparison and keeps ``ci95``."""
+    def by_group(r: np.ndarray) -> dict:              # r [..., tracks]
+        return {g: np.nanmean(r[..., idx], -1) for g, idx in groups.items()}
+
+    a, b = by_group(pearson(ma.sum(0))), by_group(pearson(mb.sum(0)))
+    idx = draws_of(pieces, draws, seed)
+    block = block_of(ma.shape[0], ma.shape[1], draws)
+    da, db = draw_scores(ma, idx, groups, block), draw_scores(mb, idx, groups, block)
+    out = {}
+    ra, rb = pearson(ma.sum(0)), pearson(mb.sum(0))    # per track, for the count of tracks each side is ahead on
+    m = max(1, sum(1 for g in groups if g != "all"))   # the family is the assay groups, read together
+    q = .05 / m / 2
+    for g, tracks in groups.items():
+        d = da[g] - db[g]
+        out[g] = dict(tracks=len(tracks), a=float(a[g]), b=float(b[g]), a_minus_b=float(a[g] - b[g]),
+                      ci95=[float(np.nanquantile(d, .025)), float(np.nanquantile(d, .975))],
+                      b_ahead=int((rb[tracks] > ra[tracks]).sum()), a_ahead=int((ra[tracks] > rb[tracks]).sum()))
+        if g != "all":
+            out[g] |= dict(ci_family=[float(np.nanquantile(d, q)), float(np.nanquantile(d, 1 - q))],
+                           family_groups=m)
+    out["per_track"] = dict(a=[float(v) for v in ra], b=[float(v) for v in rb])
+    return out
+
+
+def load_side(spec: str, n_windows: int) -> tuple[str, list[tuple[np.ndarray, np.ndarray]]]:
+    """``LABEL=PIECE[+PIECE...]`` as the label and ``(prediction, its target windows)`` per piece."""
+    label, _, rest = spec.partition("=")
+    pieces = []
+    for item in rest.split("+"):
+        path, _, rows = item.partition("@")
+        pred = np.load(path, mmap_mode="r")
+        w = np.asarray(json.loads(Path(rows).read_text())["windows"]) if rows else np.arange(n_windows)
+        if len(w) != len(pred):
+            raise ValueError(f"{path}: {len(pred)} rows, {len(w)} windows named")
+        pieces.append((pred, w))
+    return label, pieces
+
+
+def named(row: dict, k: int) -> str:
+    """A track's name: ``file_id`` as the 24-track table calls it, else ``id`` as the wide benchmark's table does,
+    else its row number, so a result never names its tracks 0, 1, 2 because the column was spelled differently."""
+    return str(row.get("file_id") or row.get("id") or k)
+
+
+def panel_tracks(path: Path, rows: list[dict]) -> np.ndarray:
+    """The channel numbers a panel file names, as ``file_id`` strings of ``rows`` or as numbers; refused when it
+    names something ``rows`` does not hold."""
+    j = json.loads(path.read_text())
+    want = list(j["tracks"] if isinstance(j, dict) else j)
+    at = {named(r, k): k for k, r in enumerate(rows)}
+    out = []
+    for w in want:
+        if isinstance(w, bool):
+            raise ValueError(f"{path}: {w!r} is not a track")
+        if isinstance(w, int):
+            if not 0 <= w < len(rows):
+                raise ValueError(f"{path}: channel {w} is outside the {len(rows)} tracks")
+            out.append(w)
+        elif str(w) in at:
+            out.append(at[str(w)])
+        else:
+            raise ValueError(f"{path}: no track {w!r} in the track table")
+    if len(set(out)) != len(out):
+        raise ValueError(f"{path}: a track is named twice")
+    return np.asarray(sorted(out), dtype=np.int64)
+
+
+def main(target: Path, tracks: Path, out: Path, a: str = typer.Option(...), b: list[str] = typer.Option(...),
+         panel: Path = None, rescale_a: bool = False, draws: int = 2000, seed: int = 0) -> None:
+    want = np.load(target, mmap_mode="r")
+    with open(tracks) as f:
+        rows = list(csv.DictReader(f))
+    label_a, pieces = load_side(a, len(want))
+    win = np.concatenate([w for _, w in pieces])
+    if len(set(win.tolist())) != len(win):
+        raise ValueError("side a's pieces overlap in windows")
+    has = np.all([np.isfinite(np.asarray(p[:, :, :])).any((0, 1)) for p, _ in pieces], 0)
+    if panel is not None:
+        on = np.zeros(len(has), dtype=bool)
+        on[panel_tracks(panel, rows)] = True
+        has = has & on
+    keep = np.flatnonzero(has)
+    if not len(keep):
+        raise ValueError("no track is left: side a has a number on none the panel names")
+    ma = np.concatenate([moments((rescaled(np.asarray(p), np.asarray(want[w])) if rescale_a else np.asarray(p))[..., keep],
+                                 np.asarray(want[w])[..., keep]) for p, w in pieces])
+    groups = {"all": np.arange(len(keep))}
+    for g in dict.fromkeys(r["assay"] for r in rows):
+        idx = np.flatnonzero([rows[k]["assay"] == g for k in keep])
+        if len(idx):
+            groups[g] = idx
+    res = dict(target=str(target.name), a=label_a, windows=win.tolist(), pieces=[len(w) for _, w in pieces],
+               tracks=[named(rows[k], k) for k in keep], rescale_a=rescale_a, draws=draws, seed=seed,
+               panel=str(panel.name) if panel is not None else None,
+               score="per track Pearson of log1p over all cells of the windows pooled; mean over tracks",
+               interval="windows resampled inside each piece of side a, both sides on the same draw", b={})
+    for spec in b:
+        label_b, (one,) = load_side(spec, len(want))[0], load_side(spec, len(want))[1]
+        pb, wb = one
+        at = {int(w): k for k, w in enumerate(wb)}
+        mb = moments(np.asarray(pb[[at[int(w)] for w in win]])[..., keep], np.asarray(want[win])[..., keep])
+        res["b"][label_b] = compare(ma, mb, groups, res["pieces"], draws, seed)
+        r = res["b"][label_b]["all"]
+        typer.echo(f"{label_a} {r['a']:.3f} vs {label_b} {r['b']:.3f}: {r['a_minus_b']:+.3f} [{r['ci95'][0]:+.3f}, "
+                   f"{r['ci95'][1]:+.3f}] over {len(win)} windows, {len(keep)} tracks")
+    out.write_text(json.dumps(res, indent=1))
+
+
+if __name__ == "__main__":
+    typer.run(main)

@@ -65,6 +65,51 @@ class ContactStores:
             cells = (n - 1 - cells)[::-1].copy()
         return cells, target
 
+    def pair(self, at_a: int, at_b: int, take: int, bin: int
+             ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None:
+        """The contacts **between two windows**, which ``window`` cannot give: for ``take`` bases at each of the
+        layout offsets ``at_a`` and ``at_b``, read in bins of ``bin`` bases, returns ``cells_a``, ``cells_b``
+        (each window's bin-to-cell map, as ``window`` returns it) and ``target`` ``[C_a, C_b, tracks]`` float32,
+        observed / expected for cell ``i`` of the first window against cell ``j`` of the second, and
+        ``separation`` ``[C_a, C_b]`` int64, how many cells apart that pair is (signed: positive where the
+        second cell is the later one). NaN in the target where the two cells are further apart than the store
+        reaches or either is masked.
+
+        The separation is returned because a caller cannot reliably recompute it: it depends on where each
+        window's first base falls inside a cell, and deriving it from the two window offsets is right only
+        when they differ by a whole number of cells. That held for the first caller by accident, which is
+        reason enough to hand the true value back rather than let the next one assume it.
+
+        None when either window is not inside one contig of a chromosome held, **or when the two are on
+        different chromosomes**, where the store has nothing.
+
+        Every labelled pair of the 5 kb stores fits inside one 1,048,576-base window, so this is for the stores
+        re-exported at 100 kb out to 20 Mb, where a labelled pair can be twenty times the context apart and no
+        single window holds both ends.
+
+        The store keeps only ``(p, q)`` with ``q >= p``, as row ``p`` column ``q - p``. **The ordering is per
+        cell, not per window** (astra, 651962000): with overlapping windows a cell of the earlier window can
+        sit above a cell of the later one, so each pair is read at ``min`` and ``|difference|`` of the two
+        absolute cell ids, and the rectangle comes back in the caller's order.
+        """
+        span_a, span_b = self._span(at_a, take, bin), self._span(at_b, take, bin)
+        if span_a is None or span_b is None:
+            return None
+        first_a, lo_a, n_a, cells_a = span_a
+        first_b, lo_b, n_b, cells_b = span_b
+        if first_a != first_b:                        # different chromosomes: the store holds nothing for them
+            return None
+        rows = first_a + lo_a + np.arange(n_a, dtype=np.int64)[:, None]
+        cols = first_b + lo_b + np.arange(n_b, dtype=np.int64)[None, :]
+        low, dist = np.minimum(rows, cols), np.abs(cols - rows)
+        ok = dist < self.diagonals
+        flat_low, flat_dist = low[ok], dist[ok]
+        target = np.full((n_a, n_b, len(self.maps)), np.nan, dtype=np.float32)
+        for t, m in enumerate(self.maps):
+            got = np.full((n_a, n_b), np.nan, dtype=np.float32)
+            got[ok] = np.asarray(m[flat_low, flat_dist], dtype=np.float32)
+            target[:, :, t] = got
+        return cells_a - lo_a, cells_b - lo_b, target, (cols - rows).astype(np.int64)
 
     def _span(self, at: int, take: int, bin: int) -> tuple[int, int, int, np.ndarray] | None:
         """The chromosome's first row in the stores, the window's first cell and number of cells on it, and each
@@ -132,6 +177,47 @@ class ContactHead(nn.Module):
 
         pair = left.unsqueeze(2) * ahead(right) + ahead(left) * right.unsqueeze(2)
         return self.out(pair + self.distance.weight.to(pair.dtype))
+
+
+class ContactPairHead(nn.Module):
+    """Contacts between the cells of **two windows**, which ``ContactHead`` cannot give: it builds a pair from a
+    cell and the cell ``d`` ahead *in the same sequence*, so both ends must sit in one window. Every labelled
+    pair of the 5 kb stores does; with the stores re-exported at 100 kb out to 20 Mb a pair can be twenty times
+    the context apart, and then no single window holds both ends.
+
+    The layers are ``ContactHead``'s, by the same names and shapes, so a within-window head's weights load into
+    this one and the two can be compared on the same footing.
+
+    The one real change is the distance. Within a window the separation is the index difference and the
+    ``unfold`` assumes it; across windows it is ``(start_b - start_a) / cell + (j - i)`` and must be given.
+    **A paired sampler produces separations past the embedding by design**, that being the point of the loader,
+    so the lookup is clamped to the last row and the pairs past ``reach`` are masked by the target, as the pairs
+    past the window's end already are (astra, 651962000).
+    """
+
+    def __init__(self, d_model: int, width: int, reach: int, tracks: int) -> None:
+        super().__init__()
+        self.reach = int(reach)
+        self.inp = nn.Sequential(nn.Linear(d_model, 2 * width), nn.GELU())
+        self.left, self.right = nn.Linear(2 * width, width), nn.Linear(2 * width, width)
+        self.distance = nn.Embedding(self.reach, width)
+        self.out = nn.Sequential(nn.RMSNorm(width, eps=1e-5), nn.Linear(width, width), nn.GELU(),
+                                 nn.Linear(width, tracks))
+
+    def forward(self, core_a: torch.Tensor, cells_a: torch.Tensor, core_b: torch.Tensor,
+                cells_b: torch.Tensor, separation: torch.Tensor, n_a: int | None = None,
+                n_b: int | None = None) -> torch.Tensor:
+        """``[B, C_a, C_b, tracks]``, entry (i, j) for cell ``i`` of the first window against cell ``j`` of the
+        second. ``separation`` ``[B, C_a, C_b]`` long, how many cells apart that pair is, as
+        ``ContactStores.pair`` returns it; its sign does not matter, since a contact reads the same either way.
+        A pair past ``reach`` gets a value all the same: mask it with the target."""
+        ua = self.inp(pool_cells(core_a, cells_a, n_a))                        # [B, C_a, 2w]
+        ub = self.inp(pool_cells(core_b, cells_b, n_b))                        # [B, C_b, 2w]
+        la, ra = self.left(ua), self.right(ua)
+        lb, rb = self.left(ub), self.right(ub)
+        pair = la.unsqueeze(2) * rb.unsqueeze(1) + lb.unsqueeze(1) * ra.unsqueeze(2)   # [B, C_a, C_b, w]
+        d = separation.abs().clamp(max=self.reach - 1)
+        return self.out(pair + self.distance(d).to(pair.dtype))
 
 
 class ContactProfileHead(nn.Module):

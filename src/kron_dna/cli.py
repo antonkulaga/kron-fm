@@ -1181,6 +1181,11 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  xhead_rebuilt: str = typer.Option("", help="on resume: heads (comma separated) whose store was rebuilt "
                                                 "with the same channel ids and constants (a v1 -> v2 store); the "
                                                 "stage accepts the new record and keeps the change in its state"),
+                 xhead_species_added: str = typer.Option("", help="on resume: heads (comma separated) whose store "
+                                                      "got further genomes since the checkpoint (--xhead-species), "
+                                                      "the head's outputs and the genomes it had unchanged; the stage "
+                                                      "goes on, optimizer and weight average kept, and records the "
+                                                      "genomes added in its state"),
                  contact_names_saved: Path | None = typer.Option(None, help="with --contact-stores, on resume: a file "
                                                               "naming the maps (one per line, in the order of the run's "
                                                               "'contacts:' line) the checkpoint's contact heads were "
@@ -1855,6 +1860,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             f"share {annot_oversample}")
 
     ntv3 = None
+    ntv3_held_code: dict = {-1: 4}      # species -> the split code its held-out bases carry
     ntv3_batch: list = []
     # --xhead: further heads, each on its own measured-track store over the primary genome (kron_dna.xheads)
     from kron_dna import xheads as XH
@@ -2165,7 +2171,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         from pathlib import Path as _Path
         nd = _Path(ntv3_dir)
         want_assays = None if ntv3_assays.strip() == "all" else {a.strip() for a in ntv3_assays.split(",")}
-        sel = [t for t in _json.load(open(nd / "tracks.json"))["tracks"]
+        nj = _json.load(open(nd / "tracks.json"))
+        sel = [t for t in nj["tracks"]
                if want_assays is None or t["assay"] in want_assays]
         if not sel:
             raise typer.BadParameter(f"--ntv3-assays {ntv3_assays!r} selected no track")
@@ -2219,6 +2226,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     split=np.memmap(nd / "split.u8", dtype=np.uint8, mode="r"),
                     scales=np.array([t["log1p_scale"] for t in sel], dtype=np.float32))
         ntv3["n_h"] = len(ids)                                  # the human channels come first
+        # which split code this genome's held-out bases carry, read from the manifest the preparation
+        # wrote: 4 where it declares held-out chromosomes, else 3, NTv3's own test regions, which training
+        # does not touch either. The manifest is the declaration; sampling split.u8 for a 4 would be a guess
+        # about a file 2.6 GB long, and it put a read into the start-up path that nothing else needed.
+        # the manifest the preparation wrote, not a sample of a file gigabytes long; silent means 4, as
+        # before. The extra genomes below sample too, because their split is sampled for test anchors anyway.
+        ntv3["held_code"] = XH.held_code_of(nj.get("held_out_chroms"))
         ntv3["extra"] = []
         for xname in [x.strip() for x in ntv3_extra.split(",") if x.strip()]:
             xsrc = interim_dir("genome", xname)
@@ -2238,7 +2252,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             xsplit = np.memmap(xsrc / "ntv3" / "split.u8", dtype=np.uint8, mode="r")
             # held-out test positions, for evals that land on them: every 1,024th base of the test split, with the
             # contig each lies in (windows are placed inside one contig, as everywhere else)
-            tpos = np.flatnonzero(np.asarray(xsplit[::1024]) == 3).astype(np.int64) * 1024
+            xs_sample = np.asarray(xsplit[::1024])
+            tpos = np.flatnonzero(xs_sample == 3).astype(np.int64) * 1024
+            xtf = xsrc / "ntv3" / "tracks.json"                        # its held-out chromosomes, declared
+            xtj = _json.load(open(xtf)) if xtf.exists() else {}
             x_off, x_len = xt["offset"].to_numpy(), xt["len"].to_numpy()
             order = np.argsort(x_off)
             x_off, x_len = x_off[order], x_len[order]
@@ -2251,6 +2268,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 dense=np.memmap(xsrc / "ntv3" / "dense.u8", dtype=np.uint8, mode="r",
                                 shape=(int(xj["total_bases"]), int(xj["n_tracks"]))),
                 test_pos=tpos[inside], test_off=x_off[jx[inside]], test_len=x_len[jx[inside]],
+                held_code=XH.held_code_of(xtj.get("held_out_chroms"), bool((xs_sample == 4).any())),
                 train_bases=float(x_len.sum())))
             ntv3["ids"] = ntv3["ids"] + [f"{xname}:{i_}" for i_ in xids]
             ntv3["swap"] = np.concatenate([ntv3["swap"], lo_ + xswap])
@@ -2271,6 +2289,17 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 f"{(1.0 - genome_total - (mito_share if mito else 0.0)) * ntv3_extra_share * p_:.4f}, "
                 f"{len(e['test_pos']):,} test anchors)" for e, p_ in zip(ntv3["extra"], ntv3["extra_p"]))
                 + f"; {len(ntv3['ids'])} channels in all")
+        # the evaluation scores each genome on its own held-out code: 4 where it was prepared with KronGenome's
+        # held-out chromosomes, else 3, NTv3's own test regions. A code-3 score is weaker (scattered regions, with
+        # training windows beside them) and does not belong in one column with a code-4 one.
+        ntv3_held_code = {-1: ntv3["held_code"]}
+        for k_e, e_ in enumerate(ntv3["extra"]):
+            ntv3_held_code[k_e] = e_["held_code"]
+        say("NTv3 held-out score reads: " + ", ".join(
+            [f"primary split=={ntv3['held_code']}"]
+            + [f"{e_['name']} split=={e_['held_code']}" for e_ in ntv3["extra"]])
+            + ("" if all(c_ == 4 for c_ in ntv3_held_code.values()) else
+               "; ==3 is NTv3's own test regions, scattered and weaker than held-out chromosomes: not comparable"))
         by_assay = {}
         for t in sel:
             by_assay[t["assay"]] = by_assay.get(t["assay"], 0) + 1
@@ -3359,6 +3388,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         x_rebuilt = {h_.strip() for h_ in xhead_rebuilt.split(",") if h_.strip()}
         if x_rebuilt - set(xhead_sizes):
             raise typer.BadParameter(f"--xhead-rebuilt names heads this run does not have: {sorted(x_rebuilt - set(xhead_sizes))}")
+        x_added = {h_.strip() for h_ in xhead_species_added.split(",") if h_.strip()}
+        if x_added - set(xhead_sizes):
+            raise typer.BadParameter(f"--xhead-species-added names heads this run does not have: {sorted(x_added - set(xhead_sizes))}")
         plan_x = XH.StagePlan(heads=list(xhead_sizes), head_only=xhead_only, lr_inherited=inherit_lr, lr_head=xhead_lr,
                               warmup_inherited=inherit_warmup, warmup_head=xhead_warmup)
         if resumed and xstage_saved is None:
@@ -3370,7 +3402,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     xstage_saved["state"], XH.added_heads(xstage_saved["plan"], plan_x)))
             xstage = XH.Stage(plan_x, xstage_saved["state"] if xstage_saved is not None else None)
             for n_, st_ in xstores.items():           # adopted here: a start or a restart is a checkpoint boundary
-                xstage.activate(n_, st_.identity, rebuilt=n_ in x_rebuilt)
+                xstage.activate(n_, st_.identity, rebuilt=n_ in x_rebuilt, species_added=n_ in x_added)
         except ValueError as err:
             raise typer.BadParameter(f"--xhead: {err} (resuming {ckpt})" if resumed else f"--xhead: {err}") from None
         record["xheads"] = dict(plan=plan_x.to_dict(), weight=xhead_weight,
@@ -3699,8 +3731,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if ntv3_batch and len(ntv3_batch[0]) > 4 and xstage.active:
                 if model.training:      # the training split, the window's centre, visible bases
                     x_ok = XH.supervised(ntv3_batch[0][1], ntv3_center, skip_at)
-                else:                   # scored on the held-out chromosomes only (split code 4)
-                    x_ok = (ntv3_batch[0][1] == 4).float()
+                else:                   # scored on each genome's own held-out bases (code 4, else code 3)
+                    x_ok = XH.held_out_mask(ntv3_batch[0][1], ntv3_batch[0][3], ntv3_held_code)
                 if float(x_ok.sum()) > 0:
                     x_now = [h_ for h_ in xstage.active      # --xhead-cycle: this step's group in training
                              if not model.training or x_read["heads"] is None or h_ in x_read["heads"]]

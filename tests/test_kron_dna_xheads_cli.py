@@ -827,6 +827,37 @@ def test_a_hint_reaches_the_head_in_training_and_stays_out_of_held_out_scores(ge
         assert res.exit_code != 0 and why in MGT.flat(res.output + repr(res.exception)), bad
 
 
+def test_a_plain_resume_takes_a_genome_added_to_the_splice_head_only_when_told(genomes, tmp_path, monkeypatch):
+    """The 691-species case (14 Dec): a run whose splice head learns from the primary only is stopped and resumed
+    in place with a further genome's labels. Refused as another store unless --xhead-species-added names the head;
+    then the stage, its counts and the optimizer go on, and the state records the genome added."""
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    lab_h = splice_labels(tmp_path, genomes["hgt"], "lab_h")
+    lab_b = splice_labels(tmp_path, genomes["gB"], "lab_b")
+    base = [a if a != "splice:2" else f"splice:{lab_h}" for a in child] + ["--genome", "gB:0.3:0", "--xhead-only", "0"]
+    out = tmp_path / "run"
+    res, _ = run(cli, monkeypatch, root, out, base + ["--stop-step", "8"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    mid = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert "species" not in mid["xstage"]["state"]["stores"]["splice"] or not mid["xstage"]["state"]["stores"]["splice"]["species"]
+    again = [a for a in base if a not in ("--init", str(parent / "checkpoint.pt"), "--start-step", "4")] + [
+        "--xhead-species", f"splice=gB:{lab_b}"]
+    res, _ = run(cli, monkeypatch, root, out, again)
+    assert res.exit_code != 0 and "species.gB differ" in MGT.flat(res.output + repr(res.exception))
+    res, _ = run(cli, monkeypatch, root, out, again + ["--xhead-species-added", "nohead"])
+    assert res.exit_code != 0 and "names heads this run does not have" in MGT.flat(res.output + repr(res.exception))
+    res, _ = run(cli, monkeypatch, root, out, again + ["--xhead-species-added", "splice"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    end = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    st = end["xstage"]["state"]
+    assert "gB" in st["stores"]["splice"]["species"] and st["active"] == mid["xstage"]["state"]["active"]
+    assert [(c["head"], c["genome"], c["was"]) for c in st["store_changes"]] == [("splice", "gB", None)]
+    assert st["updates"]["splice"] > mid["xstage"]["state"]["updates"]["splice"] and end["step"] == STEPS
+    assert end["config"]["xheads"] == mid["config"]["xheads"]            # shared channels: the same outputs
+    g = pl.read_csv(out / "xheads_genomes.csv")
+    assert g.filter((pl.col("head") == "splice") & (pl.col("genome") == "gB")).height > 0
+
+
 def test_a_further_genome_without_some_heads_stores_trains_those_heads_on_the_primary_only(genomes, tmp_path,
                                                                                             monkeypatch):
     """(14 Dec, astra's loading audit) gB has a splice store and no DNase store: its rows build no DNase targets

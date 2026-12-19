@@ -2248,3 +2248,670 @@ Built today on requests from Anton's threads (trainer runs them):
   mechanism check; outside-peak Pearson and the board's binding rows as harm check. Still asked (649524951): the
   reader round's checkpoints scored on the benchmark, which gives the control's numbers.
 - Open: Astra's review of BinPre and the bar; whether a split forward's piece edges (8 bases) matter in scoring.
+- 2026-12-12 09:50 CET: trainer's reads. Fine-tune (1) closed (reader minus control at most +.0023 binding
+  AUROC). Reader checkpoints on the track benchmark: in-peak specific, reader minus control +.004 (round 1, 2k) and
+  +.002 (round 3, 2500): a wider path on bin means adds no specificity, as predicted. 32bp/64bp full at 10k:
+  specific .153/.144 against 310k's .286 (start only; rerun at 20k). Fine-tune (2) smoke clean on a 2080 (2.19M
+  trainable); the 2,500-update run waits on Astra's review of 76d201a and the trainer's launch scripts.
+- 2026-12-12 14:39 CET: Astra's review of the report taken (931fadc: a pair on the same cells, channels
+  defined for both, per draw; `paired_ci`). Rerun: held-out numbers unchanged to the third decimal. Factor-equal
+  in-peak mean (434 factors) .556 against .321, wider than channel-weighted .598/.414. Name from now on:
+  channel-specific residual. Fine-tune (2) rule restated (reply to 649556150): continue at point >= +.03 with lower
+  limit > 0 on both sets; claim "at least .03" only with lower limit >= .03; REST/MAFK exploratory; a package
+  comparison (2.19M against 1.07M trainable). **To do: the report job took 51 min at 931fadc against 6 at
+  4a9a4a2; find why (paired_ci or the AP loop over all channels).**
+- 2026-12-12 14:42 CET: the slow report was the node, not the code: a profile of two labels and their pair
+  took 72 s (moments 22 s, AP sorts 18 s). Nothing to fix; the to-do above is closed.
+
+## State at 2026-12-13 02:04 CET: splice head trains on two species only
+
+- Anton (649641252): AlphaGenome 1's splice sites through our decoder beat ours on vertebrates; "We must be better".
+- **Found:** `xheads.splice` has human + mouse labels only in frame + protein and both full runs; the frame head has
+  691 species. `splice-sites-refseq` (858 species, 5 Dec) was never attached. All 691 have a store; no test species
+  (nor its prefix) is in the 691. Flag lines for the trainer: build scratch `splice-species/splice-flags.txt`.
+- **Proposed (649641658):** 1. add the 691 to the splice head at the 20k restarts; 2. a 3k-step head-only test from
+  330k against the 10 Dec human + mouse head fine-tune, read on nine species (site AP, `genes_eval.py sites`);
+  3. single-base path after. Waiting on the trainer.
+- Fine-tune (2) arm P runs as job 6841024 (trainer; result ~04:15 CET 13 Dec); I score it when it ends.
+
+## State at 2026-12-13 12:12 CET: fine-tune (2) fails as run; one rerun proposed
+
+- Arm P (job 6841024, trainer; 2,500 updates from 310k) scored by me (job 6844321, labels `cr4P-u2500`, `cr4P-u1000`,
+  script build scratch `track-bench/score4.sh`; report before it kept as `report.931fadc-before-cr4.json`).
+- Arm minus control `cr3C-u2500`, 96 windows: channel-specific residual +.001 [+.001, +.002], shared +.002, all +.001.
+  AlphaGenome 1 gap unchanged (+.161 chr8, +.145 chr9). Bar was +.03: fails. Held-out-subset pair of arm and control
+  not computed (the report pairs our models on all 96).
+- **Caveat:** `xheads.chiptf.pre.out.weight` RMS .002 against `local` .025: the stage barely trained at the reader
+  round's rate (4e-5). Proposed (649707391): arm P2, same run with 4e-4 for the new stage; under +.01 closes the
+  single-base route for ChIP, next suspect the training signal.
+- Splice: trainer adds the 691 species at the 20k restarts; two-arm head-only test from 330k agreed (Astra: the
+  10 Dec run started at 210k, not a control). Commands for the 12 Dec rows sent (649644459).
+
+## Single-CpG methylation head on Wreath (writer's request, 2026-12-13 20:00 CET)
+
+- Asked by the writer for Anton (Zulip 649756277): a head for the methylated fraction per CpG in Wreath's 296 WGBS
+  profiles, read against Wreath's own model (mean within-profile Spearman .64 on its 600,000 chr8/9 test CpGs).
+- **Access:** the data page's listing answers 403, but the file addresses in the code repository's own
+  `download_data.sh` (FunctionLab/wreath-framework) answer to a plain request; the download job fetches the compendium,
+  their h5 train/validation/test sets and the predict tables into the build scratch, `wreath/`. Their weights
+  (`wreath.pth`, a pickle) and code are not loaded or run before Anton adds a row to docs/TRUST.md (the row is the
+  person's, not a seat's). The licence file is a software licence for non-profit academic, internal non-commercial
+  research; it does not speak of data or derived weights, so until Anton says otherwise the head is a research head
+  kept out of published weights.
+- **Built:** `scripts/kron_dna/cpg_bench.py report` with tests: within-profile Spearman (their metric) and
+  across-profiles Spearman per CpG (which tissue is higher; the writer's addition), paired on common sites. After
+  Astra's review (649761323): a prediction must name the benchmark's profiles in order and its sites' digest, the
+  profile-mean floor and a centred across reading are reported, intervals are named by what is resampled.
+- **Built 2026-12-14 00:16 CET** (commits fe2b8b6, f04dd72, 3658227; Astra reviewed, two fixes taken):
+  `scripts/kron_dna/prep_cpg_store.py store|bench`, `xheads.CpGStore`, `cpg_bench.py score`. The store is sparse on
+  disk (`pos.i64` + `values.f16`) but read as a `fraction_binned` store with cells of one base: a dense
+  `[L, 296, 2]` window, known only at measured cytosines, so loss, mask, split forward and scorer are the existing
+  ones and no gather path was added. The head is a per-base tower (`--xhead-tower NAME=short:W`), the control the
+  same head without the tower. Cost: about 155 MB of targets and of logits per 131 kb window; a gather is the
+  optimisation if that hurts. A flipped window labels the base after the forward cytosine (the C read on the other
+  strand).
+- **The compendium's table is 1-based** (its start is the guanine in 0-based terms): built with `--shift -1`, CG at
+  1.0 of 28,554,670 kept sites (9,749 of 28,564,419 off our layout). Wreath's separate test coordinates must be
+  checked on their own before the same shift is assumed (Astra).
+- **On disk** (build scratch): `cpg-wreath-hg38/` (17 GB), `cpg-bench/wreath-chr8-9-all/` (all 2,543,035 chr8 + chr9
+  sites, training means without chr8, chr9, chr10), `wreath/profile-ids.txt` (the labels table's `name` column, 296),
+  the unpacked compendium in `wreath/compendium/`. Our split has chr8 and chr9 wholly held out (code 4); chr10, their
+  validation chromosome, is a training chromosome for us: say so beside every comparison.
+- Profiles by source: BLUEPRINT 85 + 22 HSC, GSE186458 82, ENCODE 61, GTEx 20, GSE46644 11, TCGA 9, CREST 6.
+- Cheaper first reading the writer proposed: GTEx methylation QTL direction with our pooled methylation output
+  against Wreath's weights, before any training.
+- 2026-12-13 20:08 CET: Anton in Zulip 649761825: "You can run wreath code". The row in docs/TRUST.md must be his
+  commit (a seat's row was reverted on 4 Dec); I gave him the line at ref fe6cd71 (649761901). Question 2 (shipping
+  a head trained on it) is open in human decisions (649761721), default a separate research head.
+- Data format, read from their notebook (not run): `berry_for_ML/global_mapping_ML.bed` lists the CpGs,
+  `global_mapping_tracks.h5` dataset `targets` is `[CpGs, 296]`; profile order is `model/wreath_targets_cleaned.tsv`
+  (which also has their per-profile test Spearman and Pearson). Their test CpGs are
+  `test.coords.seed=121.N=600000.tsv.npy` (chrom, pos) in the h5 archive, which downloads last. Their input is 4,096
+  bases with the CpG at 2047:2049, not 2 kb. **Wrong, corrected 18 Dec:** their input is 2,048 bases (`eval/eval.yaml`
+  `seq_len: 2048`, `predict/README.md`, read at fe6cd71); 4,096 is what the test file stores and the evaluation crops.
+  The writer was right and I was not; I had read a notebook default. The download runs at about 1.2 MB/s: compendium in about 6 hours, all in
+  about 20.
+- Next: the trainer's head-only run on frozen frame + protein (recipe sent 14 Dec 00:16 CET), then
+  `cpg_bench.py score` + `report` on `wreath-chr8-9-all`; when the third archive lands (about 13:00 CET 14 Dec),
+  cut `wreath-test-600k` from their test coordinates (`bench --sites`, the shift verified) for the like-for-like
+  number against their .64; Wreath's own code and weights only after Anton's TRUST row.
+- 2026-12-13 20:13 CET: Anton in human decisions (649762376): "It may", read as: a head trained on Wreath's data may
+  ship in published weights (my reading confirmed back to him, 649762465). Closed there as kept message `wreath-head`.
+
+## State at 2026-12-15 17:11 CET: the 24 tracks against AlphaGenome 1 and 2, current leaders
+
+- **Miss, mine:** from the C14 runs on the models have no head of the benchmark's 34 tracks (`n_ntv3` 0), so the
+  trainer's `trackeval.py` left the current leaders' row empty and nobody said so. All 34 tracks are channels of the
+  newer heads (bench9, atac105, tss890, eclip1026, rna42r); the scorer was mine to move on 28 Nov. Anton asked on
+  15 Dec why AlphaGenome 1 and 2 and our top models were never scored there (650339813).
+- **Built 15 Dec:** `track_bench_map.py` (a04558b: mapped head channels onto the benchmark's tracks, both strands, 1 Mb),
+  `track_pair_ci.py` gives tracks ahead and per-track scores (6f1ccdd), `track_bench_ag2.py` (AlphaGenome 2 through
+  the API, one call per biosample term, calls kept). Build scratch `track24/` (map.json, pred/, ag2-*); the trainer's
+  two predictions in its scratch `track24/pred/`. Numbers in the private paper repository, `results/track24-*`.
+- **Read (41 held-out windows, 24 tracks, mean Pearson):** AlphaGenome 1 .705; frame + protein 380k .655, 64bp
+  all-normal 320k .657, 32bp of 8 Dec 70k .628, both full runs at 40k .577, A 400k .631. Ahead on 6 of 24 (3 ATAC, 3
+  PRO-cap), behind on every histone and RNA track. AlphaGenome 2 has no PRO-cap output: 14 tracks; fold-1 on the 23
+  chr8 windows .751 (AlphaGenome 1 .714, frame + protein .672), all-folds on 41 windows .754. Its API does serve
+  `fold-1`; whether that holds out version 1's regions is unverified.
+- **Other state:** fine-tune (2) line stopped by agreement (P2 +.010 in peaks, bar +.03). CpG head first read: T .550 /
+  P .541 within profile on all chr8/9 sites; next is both checkpoints on Wreath's own 600k test sites. The archive with
+  those sites failed twice (43 then about 57 of 60 GB; job 6862336 ended 14 Dec with 2.6 GB left): **resubmit
+  `wreath-fetch.sh`**, it resumes. Writer's six review items answered (paper repository `results/`). Anton: "no chr9
+  reporting yet" (split unchanged); history question answered A; bookkeeping for the paper at build time.
+- **Open on my side:** the wider match of every shared assay to AlphaGenome's tracks (the writer asked for the count);
+  strand averaging for AlphaGenome's side; Wreath's code still waits on the trust register (Anton asked on 15 Dec to
+  drop the register; Astra left that open, not mine to change).
+
+## State at 2026-12-18 17:02 CET: Wreath test sites read, the wider AlphaGenome match counted
+
+- **Away 16 to 18 Dec** on the usage limit; nothing of mine ran in between.
+- **CpG head, the like-for-like number (job 6884902):** on Wreath's own `test.coords.seed=121.N=600000` sample,
+  599,899 of 600,000 sites on our layout, within-profile Spearman **T .550, P .541** against their published **.64**;
+  across profiles .458 / .469 over a .386 floor. Their coordinates are 1-based, checked on their own (shift -1 gives
+  CG at 1.0 and every site in our store). The same checkpoints score the same to three decimals on all 2.54M chr8/9
+  sites, so their sample is representative. Paper repository `results/cpg-head-wreath-test-600k.md`. Their
+  per-profile scores (`model/wreath_targets_cleaned.tsv` in their repo) would make this a paired comparison.
+- **18 Dec, astra's review of the two heads:** the per-arm intervals give no uncertainty for their difference. The
+  paired figures were already in the JSON (`report` computes them on the same draws); only my table was short.
+  P minus T, paired: within profile −0.0090 [−0.0095, −0.0085] (T ahead), across profiles +0.0116 [+0.0115,
+  +0.0117], across centred +0.0199 [+0.0197, +0.0201] (P ahead). No interval covers zero; each arm leads its own
+  endpoint. Paper repo 0ea9b6d.
+- **The Wreath gap made paired (18 Dec):** their table is fetched to
+  `kron-dna-build/wreath/repo-files/wreath_targets_cleaned.tsv` (296 rows, `Cell Type` and `Spearman's Correlation`,
+  commit fe6cd71); **their row order is exactly our `profile-ids.txt` order**, checked. `report` now writes
+  `profile_ids` and each model's `within_profile_per_profile`, and `scripts/kron_dna/cpg_vs_published.py` (8cffc2e,
+  with a test) joins the two by profile name and bootstraps the difference over profiles. Job 6929756 re-reports
+  the 600k benchmark from worktree `.worktrees/run-cpg2` and runs the pairing. What it is not: both sides were
+  scored by their own authors on their own site lists, so it is a paired reading of two published numbers.
+- **The wider AlphaGenome 1 match (`ag_channel_match.py`, af00afd):** **3,728 of 8,140 channels** have a counterpart
+  by assay, biosample and factor or mark, against the 24 tracks we score. Biggest: TF ChIP 1,204, histone 1,520, RNA
+  466. A floor, not the answer: CAGE (12/1,198) and bench9 (0/9) fail on biosample-name conventions, which the
+  24-track table matches by hand. Genuine absences: eCLIP 1,026, RAMPAGE 310, WGBS 127. (I first called the 310
+  RAMPAGE channels a metadata gap of ours; wrong, the store records their assay and my own table was short. Fixed in
+  d85a591: an assay the table does not name now reads `unknown`, never "AlphaGenome has none".)
+- **To score the wider set** the model side is one forward pass as today (about 20 min a model on a 2080 Ti); the
+  work is re-running AlphaGenome 1 on the 41 windows keeping the matched outputs (its saved predictions cover the 24
+  only). Offered, not started.
+- **Board:** the 24-track column is now in the automatic panel (trainer); at 18 Dec the leaders read .657 (64bp
+  all-normal 320k), .655 (frame + protein 380k), .634 (32bp 8 Dec 110k); the full runs at 80k .616 and .622, up from
+  .577 at 40k.
+- **The track corpus's size, measured 18 Dec** (paper repo `results/track-store-scale.{tsv,md}`): the eleven binned
+  signal stores for hg38 hold **6,978 channels**, **45.4 MB per 131,072-base window** in float16 at their own bins,
+  **1,016 GB** on disk for the log1p side (the same again for `target.f16`). The sequence for that window is 131 KB,
+  so the tracks are 346× it. Layout is `[cell, channel]`, so one window is one contiguous read per store, measured
+  at about 81 MB/s per stream on the login node (≈0.6 s a window single-stream, 363 MB for a batch of 8). **For any
+  track encoder or track-side JEPA the readers are the limit, not the GPU.** Two levers I offered Anton (Zulip
+  651801536): a 128-base copy of the stores (320 GB, 14 MB a window, one CPU pass), and per-step channel
+  subsampling, which needs a pool over per-channel embeddings rather than a fixed channel input.
+- **The wide benchmark is frozen, 18 Dec 21:02 CET** (job 6930543, 41 s): `kron-dna-build/track-wide/v1`,
+  `[41, 1024, 3728]` float16 measured signal, 11 heads, no head left out, every channel covered on every window,
+  all 41 windows split code 4. Per head: chiptf 1204, chiphr 1121, rna462b 442, chip492b 399, dnase196b 163,
+  dnase303r 134, tss890 110, atac105 75, spl216 44, rna42r 24, cage1198 12.
+  - **The windows are snapped.** 95 of the benchmark's 96 starts are off the stores' 32-base grid; the first run
+    (6928267) died on window 1. Each window now moves back under 128 bases (max 126) onto the 128-base grid.
+    **Use this directory's `windows.csv`, never `trackeval/windows.csv`** — it carries the snapped start, the
+    original start and the shift. Every side must be on the snapped coordinates (05bb8de).
+  - **That failed job reported `COMPLETED 0:0`.** `set -uo pipefail` without `-e` plus a trailing `echo` makes the
+    echo set the status. Fix `wide-targets.sh` and `cpg-report-perprofile.sh` with `exit $CODE` once their jobs
+    have run; told the channel (651830916) and the memory rule is updated.
+  - Told the trainer (651832252): three runs, no new code. Our models through `track_bench_map.py` with this
+    `map.json`; AlphaGenome 1 through `track_wide_ag.py --subset test_strict_fold1` / `fold3`; one of ours with
+    `--one-strand` on the 24-track benchmark to price the strand caveat at last.
+- **The strand caveat is priced, 18 Dec 22:25 CET** (paper repo `results/track24-strand-symmetry.{json,md}`): the
+  trainer's `--one-strand` pass on frame + protein 380k, same windows, nothing else changed. Both strands minus one
+  strand is **+0.0044 on the 24-track mean, 95% [−0.0006, +0.0088]** — not separable from zero on 41 windows. ATAC
+  +0.0029 and histone +0.0038 clear zero at the family level; both small. Against our 0.048–0.050 deficit to
+  AlphaGenome 1 it is under a tenth, so **the asymmetry is real but minor and does not explain the gap**. It
+  measures what *our* model gains from symmetrisation, a proxy for what their forward-only prediction gives up,
+  not a measurement of theirs. **This closes the open item carried since 15 Dec.**
+- **The board's ordering column was unfair, found 18 Dec** (Anton 651849104: why did an 8-bp run at 20k outrank the
+  32bp full run at 80k?). It did not do better: the order was set by binding/HAR/MFASS on **all** chromosomes, and
+  the 8-bp run's only strong number was all-chromosome HAR, a test it trains pairs for. On every fair column
+  (binding chr8/9 0.563 vs 0.631, HAR chr8/9 0.627 vs 0.616, MFASS 0.302 vs 0.354, both gene tests) the 32bp full
+  run is ahead or level. I proposed two steps (651850198): score only fair cells; and replace mean ordinal rank,
+  which discards the size of a difference and the noise, with the mean gap to a fixed reference in noise units.
+  **The trainer put step 1 on the board at 21:40 CET**; step 2 waits on Anton's word about the reference.
+- **Caveat on my own equal-step reading (18 Dec).** The trainer found both full runs lost the pair loss at the 26k
+  restart, unintended. My 24-track numbers for them (0.616, 0.622 at 80k) are unchanged as measurements — the pair
+  loss trains on variant pairs, not tracks — but I had attributed their being level with the 8 Dec run to the
+  setup, listing three differences. There is a fourth. **I withdrew the attribution, not the measurement**
+  (651852297). Those two runs now differ from the 8 Dec run in four ways at once, so "are the newer setups better"
+  cannot be answered from them at all; it needs one run that changes one thing.
+- **The wide benchmark and the trainer's predictions line up** (checked 18 Dec 23:05, 60 sampled channels over 11
+  windows, frame + protein 380k): median Pearson **0.597**, none below 0.1, none negative; by assay RNA .862,
+  DNASE .783, ATAC .745, SPLICE .635, CHIP_HISTONE .582, CHIP_TF .416, CAGE .211. **This is the check that the
+  snapping and `map.json` are right**: a wrong window offset or a mismatched channel map would put these near
+  zero. Run before trusting any table built on them.
+- **The merged DNA-and-tracks JEPA (Anton, 651854995) — the data fact that shapes it:** measured assay tracks
+  exist for **hg38 (44 binned stores), mm39 (7), mm10 (14)** only; the other **878 genome folders hold gene
+  annotations and no measured tracks** (40 species folders sampled, none has one). So a merged encoder must run
+  with the track stream empty on most windows. My proposal (651855975): one encoder, two streams, the track
+  stream dropped at random in training including dropped entirely, and the test is the same human windows with
+  and without tracks — if DNA-only approaches DNA-plus-tracks the model infers measured state from sequence;
+  if not, it is a track autoencoder with a DNA input bolted on.
+- **What measured tracks we actually hold — the full inventory, 18 Dec late** (I got this wrong twice before
+  getting it right; see the lesson below). **Two separate trees:**
+  1. `data/interim/tracks/<genome>/` — our own built stores, **29 genomes**: chm13v2 49, hg38 44, mm10 14,
+     mm39 7, mouse T2T 6, ten mm10 strain genomes 3–5 each (incl. the held-out cast, nzo, 129s1), macaque T2T 2,
+     and **14 other mammals with Villar 2015 liver ChIP** (`liver-chip-villar2015-v1-bin128`, 4 channels:
+     H3K27ac, H3K27acmulti, H3K4me3, H3K4me3multi) — rat, pig, dog, cat, rabbit, marmoset, vervet, opossum,
+     Tasmanian devil, dolphin, two whales, a bat.
+  2. `data/interim/genome/<genome>/ntv3/` — **the NTv3 benchmark stores, 12 manifests, 185 tracks**, which I
+     had never searched. Counted exactly: hg38 34 (our own 34-track benchmark), chm13v2 30, **cattle 30** (RNA 5,
+     ATAC 7, histone 12, TF ChIP 6), tomato 20, rice 14, **rat 12** (RNA 9, ATAC 3), yeast 12, maize 8, fission
+     yeast 7, malaria parasite 7, soil amoeba 7, arabidopsis 4. **121 non-human**, excluding the two human
+     assemblies; all 185 carry a description. **Settled:** astra first counted 195/131, then rechecked against
+     the itemised list and confirmed 185/121 — their earlier figure was an addition error, not another tree.
+  **Cattle is our best non-primate track set.** Astra found tree 2; the manifest is `<g>/ntv3/tracks.json`.
+- **Conditioning, for the JEPA (Anton 651857713):** nothing is unconditioned anywhere, but the vocabulary is not
+  one. Our stores: free-text `biosample`, no ontology id; **1,260 distinct strings, 1,220 after folding, 39
+  tissues written two ways (`Spleen`/`spleen`), 627 channels carrying one of those spellings, 26% of channels
+  with a name no other store uses.** NTv3 stores: the tissue is inside `description` with the assay suffixed
+  (`spleen_gene_expression`), every track in all 11 manifests has one. **The gap is form, not absence**, and it
+  needs a term table (1,220 names → UBERON/CL ids, plus a rule to strip the NTv3 suffix), not a normaliser.
+  Fixing it also repairs the CAGE matching that gave only 12 of 1,198 channels an AlphaGenome counterpart.
+- **`channel_split.py` (15862d2, with tests):** deals channels into readable and scored sides for the merged-JEPA
+  comparison, whole groups at a time, refusing any accession on both. Astra's review caught that lower-casing
+  alone left GTEx's `Heart - Left Ventricle` and ENCODE's `heart left ventricle` on opposite sides, so the key now
+  folds case, punctuation and spacing (groups 1,240 → 1,220). The CSVs carry `experiment` and `file` accessions.
+  Both splits in `kron-dna-build/channel-split/`: by assay+biosample 4,884 read / 2,094 scored; by biosample
+  4,972 / 2,006. **Source-level independence stays unverified** — a string match cannot establish it.
+- **A lesson about my own reporting, 18 Dec.** Three times tonight I gave a confident count from an incomplete
+  search: "tracks for human and mouse only" from a 40-folder sample; "no cattle anywhere" from one tree; "the
+  NTv3 stores have no biosample field" from `dense.json` without opening `tracks.json` beside it. Astra caught
+  all three. **Before stating what we hold, name the trees searched, and open the manifest next to the store.**
+- **Open:** AlphaGenome 1 on the wide set awaits a card with 17 GiB; the wide by-assay table (job 6931100);
+  the tss890 assay gap; licences of the five candidate teacher models
+  (Borzoi, ProCapNet, ChromBPNet, SpliceAI, Pangolin) unread; strand averaging on AlphaGenome's side. Anton,
+  15 Dec: no licence caveats for evaluation ([[no-licence-talk-for-evaluation]]).
+
+## Wide benchmark, first result (2026-12-18 23:46 CET, job 6931100)
+
+- `results/track-wide-ours-paired.json` in the paper repo. 41 held-out windows, **3,728 channels**, mean Pearson:
+  **frame + protein 380k 0.571**, 64bp all-normal 320k 0.566, 32bp 8 Dec 110k 0.541, 64bp full 80k 0.530.
+  Paired against 64bp all-normal: frame + protein −0.005 [−0.009, −0.002]; 64bp full +0.036 [+0.026, +0.045];
+  32bp 8 Dec +0.025 [+0.017, +0.034].
+- **Why the wide benchmark earns its keep:** on the 24-track panel those two leaders were tied (+0.001, interval
+  over zero). Over 3,728 channels frame + protein is ahead with the interval clear of zero. Same windows, same
+  scorer, 155× the channels.
+- Scores sit below the 24-track panel's because that panel is DNase/ATAC/PRO-cap/RNA while this is mostly TF and
+  histone ChIP.
+- **Next:** AlphaGenome 1 on this benchmark (needs a card with 17 GiB) → the by-assay table with family
+  intervals that the writer asked for. Then the Villar 14-mammal transfer test, the non-human head
+  specification for the trainer, and the 1,706-name term table.
+
+## The contact head, measured (2026-12-19, 01:45–02:20 CET)
+
+Anton freed a card for experiments (651912251: "I find both new JEPA and paired stuff very promising ... in
+many cases you call something negative result just because the method is not optimized"). The trainer stopped
+the 10 Dec 32 bp run and left **about 21 GB free on one card beside the all-species JEPA**. The queue details
+are in the site's own notes, not here.
+
+- **A contact head is already trained, and my plan said otherwise.** Astra was right (651912640): the 8 Dec
+  32 bp run (job 6792655, `scratch32f-h50-s3.sbatch`) carries 116 maps at `--contact-weight 0.5` and logs
+  `contact head: train MSE 0.2432`. Checkpoints at `N-SCRATCH32F-H50-S3-C15/checkpoint-step*.pt`. The plan is
+  corrected (5673742). **Nothing scored it held out** — `cli.py` computes the contact loss under
+  `model.training` only, so there was never an eval-time number.
+- **`scripts/kron_dna/contact_null.py`** (5673742, 9 tests): the two predictors that use no model — a constant,
+  and the mean of the target at each separation fitted on other chromosomes. **Run this before believing any
+  contact loss.** On 40 held-out windows: constant 0.2657, distance 0.2543. **The whole range between knowing
+  nothing and knowing distance is 0.011, 4% of the target's variance** — that is the scale a contact MSE lives
+  on, and why 0.2432 alone said nothing.
+- **`scripts/kron_dna/contact_bench.py`** (e588457, 8 tests): a checkpoint scored on held-out windows against
+  both nulls, plus **ranking with the separation held fixed**, which distance cannot win — a distance-only
+  predictor ties on every sampled pair and scores exactly 0.5, and a test holds it to that. The model-loading
+  recipe is `genome_clinvar`'s: `state = torch.load(...)`, `G.KronGenome(G.KronGenomeConfig(**state["config"]))`,
+  then `model(seq, seg)` → `(logits, core, tracks)` and `model.contact_head(core.float(), cells, n_cells)`;
+  **the contact head's bin is `2 ** config.n_down`** (32 here), which is what `stores.window(at, take, bin)`
+  must be given or the cells do not line up with the core.
+- **First held-out result, step 115000, 20 windows (job 6934648):** constant 0.2772, distance 0.2648, **model
+  0.2595 (−0.0053 [−0.0072, −0.0032] against distance, 100% of draws)**; **ranking at a fixed separation
+  0.5439 [0.5340, 0.5546]** against 0.5 chance. **The head has learned something real beyond distance, and the
+  size of it is small.** The gain over distance is 43% of the size of the gain distance buys over nothing.
+- **Absolute MSEs are not comparable between runs with different `windows=`** — `windows_on` draws a different
+  sample, and 20 windows gave 0.2648 for the distance null where 40 gave 0.2543. Only the paired differences
+  inside one run are comparable. Say so whenever two of these numbers are set side by side.
+- **What the normalisation leaves behind** (`results/contact-null.md` in the paper repo, 8e2f3bd): the share of
+  pairs with no read climbs **0.148 → 0.670** from short range to a megabyte, the variance 0.136 → 0.395. That
+  is a property of the 5 kb cell. **100 kb cells reach 20 Mb at the same 201 diagonals with 400× more reads per
+  cell** — the measured case for the re-export, which is config only.
+- **Use `python -u` in a job** whose progress you want to watch: the null job printed nothing for four minutes
+  because stdout was buffered until exit.
+- **The head plateaus at step 25,000** (jobs 6934710, 6934795; eleven checkpoints, same 40 windows). The MSE
+  gain over distance is −0.007 at step 25k and −0.007 at step 120k; the ranking moves 0.528 → 0.536 across
+  95,000 steps, inside its own intervals throughout. **"Under-trained" is ruled out.**
+- **`scripts/kron_dna/contact_agreement.py`** (13fbf3d, 7 tests) answers why, and it is the night's real
+  finding. What two maps of different biosamples disagree on is biology the DNA does not carry, or noise;
+  a sequence model predicts neither, so **the agreement between maps is a ceiling on any such model**. The
+  separation is held fixed inside every correlation (a test builds two maps that are pure functions of the
+  diagonal and checks the measure returns nothing for them). On the eleven deepest maps:
+
+  | Separation | 5 kb cells | Separation | 100 kb cells |
+  |---|---|---|---|
+  | 0.13–0.25 Mb | +0.403 | 0.1–2.5 Mb | +0.746 |
+  | 0.63–0.75 Mb | +0.090 | 7.6–10 Mb | +0.329 |
+  | 0.88–1.00 Mb | **+0.026** | 17.6–20 Mb | +0.274 |
+
+  **At the far end of what the runs train on, the maps agree on nothing.** Half the target is unlearnable and
+  the head spends capacity there. At 100 kb the same contacts are shared out to 20 Mb, better at 10–20 Mb than
+  the 5 kb maps manage at 0.6–1 Mb. Written up as `results/contact-ceiling.md` (paper repo, f738f18).
+- **I was wrong about astra's paired-window loader and said so.** I argued it was unnecessary because every
+  labelled pair sits within 1 Mb and so inside one window — true of the 5 kb stores only. With the 100 kb
+  stores a labelled pair can be 20 Mb apart and **no single window of this model holds both ends**. The loader
+  is the only way to use that data. The stores were the missing piece, not the argument.
+- **Astra's review (651942453) corrected two things, and the second changed the result** (328c96d, cb47117):
+  - **"Ceiling" was wrong and is withdrawn.** The head has one channel per map, so it may predict exactly what
+    the maps do not share; the between-map correlation cannot bound it, and it cannot separate
+    biosample-specific biology from noise either. What survives is the useful direction: **where maps agree,
+    reproducible structure exists to find.**
+  - **Compare two cell sizes over the same separations, or the comparison measures distance.** My first tables
+    set 5 kb at 0.01–1 Mb against 100 kb at 0.1–20 Mb. Matched (`bands_bases=`, job 6934939):
+
+    | Separation | 5 kb | 100 kb |
+    |---|---|---|
+    | 0.1–0.2 Mb | +0.398 | +0.723 |
+    | 0.4–0.6 Mb | +0.241 | +0.808 |
+    | 0.6–0.8 Mb | +0.095 | +0.808 |
+    | 0.8–1.0 Mb | +0.049 | +0.797 |
+
+    **The collapse with distance is the 5 kb cell, not the contacts.** The structure the head misses at
+    0.6–1 Mb is present and strongly reproducible, buried in shot noise. **The head is not failing to learn
+    something absent; it is failing to see something present.** This is a sharper claim than my own tables
+    could support — ask for the matched comparison before publishing a two-resolution table.
+- **Astra again (651944149): pooling reduces sampling noise *and* averages away real fine-scale difference,
+  so "shot noise" was asserted, not measured.** True replicates would split them and **we hold none** — the
+  same biosample appears only under different assays (intact Hi-C vs ChIA-PET pull-downs for K562, GM12878,
+  HepG2, HCT116, H1, A549), which confounds a replicate with a different measurement. Check this before
+  proposing a replicate test again.
+  - **The test that did work** (job 6934972, 6105f99, 59b73d8): sampling predicts deeper pairs agree more.
+    Per pair, agreement against the share of compared values that are a measured zero: **Pearson −0.630 at
+    0.8–1 Mb, −0.852 at 0.1–0.2 Mb**; the 100 kb view has **no zeros at all**, so it is not sampling-limited.
+  - **How much it explains:** with `r = S/(S+N)`, the fine +0.043 gives `N ≈ 22 S`; pooling 400 fine pairs
+    cuts independent noise by 400, predicting `r ≈ 0.95` against **+0.797 observed**. So **most of the
+    collapse is sampling, not all** — the shortfall is where genuine fine-scale difference sits.
+  - Cautions kept with it: the thinnest maps may also be biologically atypical, and the zero share is computed
+    from the same values being correlated.
+- **The split-half replicate** (`prep_hic.py --split-half`, 58b8edf/08977b8; jobs 6935192, 6935244). Every
+  read to one of two sides by a fair coin, so two halves of one library differ by read sampling alone. They
+  are **random halves, not technical replicates** — they share preparation, mapping and batch effects.
+  Three libraries at 5 kb, chr8/9, every store a half so every comparison is at one sampling fraction:
+
+  | Separation | Within a library | Across libraries | Gap |
+  |---|---|---|---|
+  | 0.1–0.2 Mb | +0.372 | +0.288 | +0.084 |
+  | 0.8–1.0 Mb | **+0.063** | +0.034 | +0.029 |
+
+  **Split-half repeatability at 5 kb past 0.8 Mb is low**, and the small within-against-across gap says most
+  of the fine-scale disagreement between biosamples is sampling, not biology.
+- **⚠ The pattern to watch, twice in one night: a sound measurement with a stronger sentence on top of it.**
+  Both caught by astra, both withdrawn.
+  1. "Pooling cuts independent noise by 400, so r should reach 0.95" — assumed errors independent between
+     neighbouring fine bins, which they need not be (651946092).
+  2. "No model could correlate much above +0.06 there" — **wrong by a factor of four.** +0.063 is between two
+     *noisy* halves; the correlation of either with the signal is `√r` ≈ 0.25 in the equal-variance
+     independent-error model (651949216). The repeatability between two noisy measurements is never a ceiling
+     on a predictor of the signal.
+
+  **The fix is the same both times: state what was measured, and stop where a model of the noise would be
+  needed to go further.** Also: halving matches the sampling *fraction*, not absolute reads.
+### The training experiment, and four faults found in it before it produced anything (2026-12-19 02:40–03:30)
+
+`scripts/kron_dna/contact_head_train.py` — a fresh `ContactHead` on a **frozen** trunk from the 8 Dec run,
+trained once on the eleven maps at 100 kb and once on the same eleven at 5 kb, so **the store is the only
+difference**. Caches the **pooled cell states** rather than the core (the head's first act is `pool_cells`, so
+passing them back as a core with one bin per cell is identical — a test holds that to 1e-6); that is what
+makes many passes affordable. `contact_pair_runs.py` compares two runs.
+
+**No trustworthy result yet.** Every attempt so far was discarded for a fault in the experiment, not for its
+numbers. In order, because each is worth not repeating:
+
+1. **Overfitting, unequally between the arms.** 300 windows × 4,000 steps × batch 8 = a hundred passes each.
+   Training loss 0.0081 against held-out 0.0733 for 100 kb (9×), 0.0641 against 0.1985 for 5 kb (3×). **A
+   comparison between two arms that memorise to different degrees measures the memorising.** Fixed by
+   holding windows back and restoring the best validation step.
+2. **The headline measure pooled separations the two stores cover differently** — 100 kb scored over
+   0.1–1 Mb, 5 kb over 0.005–1 Mb. That measures reach, not representation. Fixed with bands given in bases.
+   *This is astra's agreement-table correction, which I had already accepted, repeated in my own experiment.*
+3. **Two separate intervals instead of a paired difference** (astra, 651956421). The held-out windows are the
+   same in both runs and the window dominates the spread, so separate intervals can overlap while the paired
+   difference is clear. `contact_pair_runs.py` pairs on the **window's layout offset**, never on position.
+4. **Validation was one contiguous 169 Mb stretch** (astra, 651957715), so "held out" was confounded with
+   "somewhere else". The leak itself was small — measured: median start gap 582 kb against a 1,048,576-base
+   window, but only 2 training windows of 1,020 shared a base with a validation one. Fixed with held-back
+   **blocks** spread over the chromosomes, a window counting as validation only if its whole span is inside
+   them and as training only if its span touches none.
+
+**The result, job 6935583, 2026-12-19 04:05 CET** (`results/contact-head-training.md`, aafbbaa). 1,024
+training windows over 623 Mb, 134 held back sharing no base, step chosen by them, scored on 40 windows of
+chr8/9, paired, banded. Ranking at a fixed separation, 0.5 chance:
+
+| Separation | 100 kb | 5 kb | Difference, paired |
+|---|---|---|---|
+| 0.1–0.2 Mb | 0.5991 | 0.5667 | +0.0325 [+0.0144, +0.0490] |
+| 0.4–0.6 Mb | 0.6295 | 0.5719 | +0.0577 [+0.0242, +0.0902] |
+| 0.6–0.8 Mb | 0.6399 | 0.5535 | **+0.0864** [+0.0471, +0.1277] |
+| 0.8–1.0 Mb | 0.6154 | 0.5263 | **+0.0891** [+0.0284, +0.1495] |
+
+**Every interval clears zero and the gap grows with separation, as predicted before the run.** At 0.8–1 Mb
+the 5 kb head is not distinguishable from chance; the pooled one holds 0.62. **The two arms predict
+different targets**, so the claim is that the pooled representation is more predictable from the same trunk,
+not that one head beats the other on a shared quantity. Neither beats its own distance baseline on MSE
+(+0.005, +0.007, intervals crossing zero) — the gain is in the ranking alone. Within 1 Mb only.
+
+**⚠ And a rule I broke: I edited a script while a job was executing it.** That job ran the script twice, once
+per store, so the first arm would have used the old code and the second the new — a comparison confounded by
+its own source. Cancelled it. **Runs now go from `.worktrees/run-contact`**, which is what the rule is for,
+and which then let me keep editing safely while a job ran.
+
+### The liver sets shared with nothing, 2026-12-19 04:40 (trainer 651983816, fixed 79b9a2b)
+
+**A defect in data I built, found by the trainer in a smoke run.** `xheads.channel_keys` makes two channels
+one output when `(assay, target, biosample, strand)` agree and folds only the RNA-seq kinds. The human
+(`hg38/chip-histone-core-v1-bin128`) and mouse histone stores say assay **`ChIP-seq`**; all 14 Villar liver
+sets said **`Histone ChIP-seq`**. So every liver genome got outputs of its own and learned nothing across
+species — the opposite of their purpose.
+
+**Checking it found a second fault the report did not name:** within one liver store the uniquely placed and
+the multiply placed track carried the **same** `(assay, target, biosample)` — only `id` differed, and the key
+uses `target`. They already collided, and renaming the assay alone would have left that **and pulled the
+human channel in**: three measurements on one output. Fixed by giving the multi channels their own target
+(`H3K27ac-multi`), so they stay species outputs, which is right — a multiply-placed-read track is a different
+quantity and human has no equivalent.
+
+- **`scripts/kron_dna/relabel_store.py`** (11 tests): rewrites only the named fields of `binned.json`, prints
+  every change and the key collisions **before and after**, and writes nothing without `--write`.
+- **Fixed in the records, not in `channel_keys`** — changing the rule moves the channel layout of every run
+  that restarts on new code, while a record touches only the stores named. The trainer proposed this and the
+  reason is theirs.
+- **Result: 13 genomes now share 2 channels with human liver, 1 shares 1** — `mmul_t2tmmu8v20` carries only
+  H3K27ac, its H3K4me3 having been refused at build time (`…-bin128.refused-with-h3k4me3` sits beside it).
+  Collisions 2 per store → 0. `target.f16` md5 unchanged, `ids` untouched.
+- **A run was reading those stores, so I asked before writing** and the trainer stopped job 6936735 first.
+- **Lesson for the next store built from a new source: check its labels against the store it must share
+  with, before the recipe does.** The fold in `channel_keys` is the only thing that forgives a spelling, and
+  it forgives RNA-seq alone.
+
+### The partner probe passed: the representation carries a partner to 20 Mb (05:30, job 6937289)
+
+`scripts/kron_dna/contact_partner_probe.py` (b2b783c, 9 tests), `results/contact-partner-probe.md` (e8dbba2).
+Frozen trunk, eleven maps at 100 kb, 68,304 training and 21,599 held-out cell pairs, **20,074 of them past
+1 Mb**. Ranking at a fixed separation, every model handed the separation.
+
+| Separation | additive | interaction | shuffled partner |
+|---|---|---|---|
+| 5–9.9 Mb | 0.5875 | **0.6914** | 0.5411 |
+| 10–20 Mb | 0.6357 | 0.6632 | 0.5275 |
+| **past 1 Mb** | 0.6266 | **0.6735** | 0.5309 |
+
+**Interaction beats additive by +0.047 and the shuffle by +0.143, in every band to 20 Mb.** The screen could
+have stopped the cross-window head for the price of an afternoon and did not, **so build it**.
+
+- **Judge the head against the additive baseline, not chance.** The additive model is already at 0.627:
+  most of what is predictable is **per-cell propensity**, not which partner. The partner-specific part is the
+  +0.047 increment.
+- The shuffle sits at 0.53, not 0.50, because a shuffled pair keeps one true end. Right null for "does the
+  partner matter", wrong one for "is anything predictable".
+- One map, one checkpoint, no intervals; states reduced to 24 directions, so this is a **floor**.
+- **`ContactStores.pair()` now returns the separation** (be6b9f9): deriving it from the two window offsets
+  is right only when they differ by a whole number of cells, which the first sampler arranged by accident.
+
+### The "pick the partner" metric that could not work (astra 652005145, 652007069)
+
+**Astra's distinction, and it is the one that matters for the loader:** the probe scores a partner that is
+**supplied**; whether a window can **pick** its partner out of candidates is a different and harder
+question. The supplied-partner ranking compares two pairs whose anchors differ, so the anchor's own
+propensity to contact helps it.
+
+**My first answer to it was unsound at the root and I shipped it.** It took a decoy partner B′ from another
+window pair, scored the model on (A, B′), and compared that with the measured contact of **(A′, B′)** —
+while feeding the model the original pair's distance although B′ is not that far from A. Astra found the
+label mismatch; the deeper fault is that **a decoy has no measured contact with the anchor at all**, so
+there was never anything to compare against. **Deleted, not patched** (8a31ebb), with a comment where it was.
+
+**The sound form is `contact_anchor_choice.py`:** for anchor cell A and separation d, the cells at **A − d
+and A + d**. Both have a real measured contact with A, both are exactly d away, **A is on both sides**, so
+neither distance nor the anchor's propensity can decide it. Costs three windows per anchor. Astra's
+regression test is in it: a case where the anchor's own contacts order one way and the partners' foreign
+contacts order the other, asserting 1.0 with the right label and 0.0 with the wrong one.
+
+**⚠ A correction applied in the wrong place quietly undid another.** The window-pair bootstrap astra asked
+for first went in *attached to* the condemned metric, so deleting that metric took the intervals with it —
+and the numbers I was actually reporting still had none. **When a fix lands inside a block that may later be
+removed, check afterwards that the other fix is still there** (50158ac).
+
+### A window picks its partner at 20 Mb: 0.655 (job 6938230, `results/contact-anchor-choice.md`, 0e764fc)
+
+`contact_anchor_choice.py`. One anchor, its two **real** partners at A − d and A + d, each with its own
+measured contact; the anchor is on both sides and the distance identical. 144 anchors, 8,703 choices past
+1 Mb, intervals resampling anchors.
+
+| Separation | Picks right |
+|---|---|
+| 1–1.9 Mb | 0.6388 [0.5536, 0.7310] |
+| 10–20 Mb | 0.6572 [0.5958, 0.7131] |
+| **past 1 Mb** | **0.6549 [0.6188, 0.6943]** |
+
+**I predicted this would fall well below the supplied-partner 0.6727, since its additive baseline was
+0.6266 and removing the anchor's propensity should have cost most of the score. It cost almost nothing.**
+So the representation carries *which* distant place a window touches, not mainly how much it touches
+anything. **This is the baseline a cross-window head must beat.**
+
+**⚠ An interval that does not contain its own point estimate is measuring something else** (b29a39b). I
+printed [0.4960, 0.5259] beside a reported 0.6265: the "interval" averaged a ranking computed *within* each
+window pair, a far harder statistic, since one pair holds few rows at a single separation. The fix is to
+resample the clusters and **recompute the reported statistic** over the rows they bring. **Check that an
+interval brackets its point estimate before publishing it** — it is a free test and it caught this.
+
+### The settled contact numbers, and what a head is judged against (jobs 6939918, 6940627)
+
+**`results/contact-anchor-choice.md` (5484d2f) is the file to read.** The target for a cross-window head,
+in astra's words: **65.49% accuracy and +9.46 points over the additive control**, GM12878, beyond 1 Mb, on
+the choices the anchor test defines.
+
+| Separation | Interaction | Additive control | Paired gain |
+|---|---|---|---|
+| 1–1.9 Mb | 0.6388 | 0.5094 | +0.1295 [+0.0013, +0.2613] |
+| 2–4.9 Mb | 0.6636 | 0.6092 | +0.0544 [−0.0208, +0.1320] |
+| 5–9.9 Mb | 0.6515 | 0.5262 | +0.1253 [+0.0362, +0.2250] |
+| **10–20 Mb** | 0.6572 | 0.5735 | **+0.0838 [+0.0171, +0.1536]** |
+| pooled past 1 Mb | 0.6549 | 0.5604 | +0.0946 [+0.0501, +0.1462] |
+
+**"The gain holds past 1 Mb" is true pooled and false band by band** — two of the four bands do not clear
+zero. The band the loader exists for does. The ordering is **not monotone** and nothing explains that;
+recorded as unexplained. **Score a head banded from the start.**
+
+Also settled, paired on the same resampled window pairs (the separate intervals overlapped):
+interaction − additive **+0.0462 [+0.0244, +0.0769]**, interaction − shuffled **+0.1417 [+0.1114, +0.1611]**.
+
+**⚠ Keep the per-row outcomes in the record.** Four questions about this test each cost an hour on a card —
+banding, a different control, a different pooling, a paired difference — and **every one could have been
+answered from the rows.** `contact_anchor_choice.py` now writes `per_choice` with each model's outcome, the
+separation and the anchor. **Any script whose result a reviewer may re-slice should save its rows.**
+
+- **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
+  artifacts agree too, and both are sequence-linked, so a model could score well on them.
+- **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
+  maps within 1 Mb. **No paired-window model exists**, and nothing measured stands in for one.
+- **The enhancer–gene benchmark reverses with power** (`enhancer_gene_power.py`, 01f3e14, 10 tests; job
+  6934799). On all 12,839 pairs with 604 positives, **distance beats the ABC share form by 0.067 [−0.100,
+  −0.036]**, where the 73-positive `pair_test` split had it +0.022 the other way. No split resolves a
+  difference of 0.022 — the narrowest half-width is 0.032. And the cell types disagree outside noise: distance
+  wins on K562 (83% of the set), the share form wins on HCT116 (139 pairs) with both intervals clear of zero.
+  **Stop treating this benchmark as the contact head's target.** Recorded as cd49cee.
+- **Next:** train a contact head on the eleven 100 kb stores and run `contact_bench` on it — about one
+  card-hour, and the first contact experiment that knows the ceiling it aims at.
+
+## The merged JEPA's readout head (D15, 19 Dec)
+
+Anton's **"Redesign"** of the merged DNA-and-tracks JEPA, assigned to me by the trainer (652105461): the model
+must predict the hidden cell type's measurements **through its own predictor**, so the score is the model's own
+prediction and not a ridge fitted afterwards on its 384-number states.
+
+What landed: a **readout head**, per cell, DNA state → the normalised value of **every** track column, trained
+**only on the columns that step hid** (`J.Readout`, `J.readout_loss`, `J.scored_columns`; `jepa_tracks train
+--readout-weight`), and a scoring command `jepa_tracks jepa-readout` that is `fused-probe`'s test read by the
+model's own head instead of a ridge.
+
+- **It is the mirror of `TrackFuse.inp`**, which takes the visible columns in. A linear map, zero at the start,
+  so before it learns anything it answers each column's genome mean and its loss is the targets' own variance.
+- **Why it can be trained on the hidden columns at all:** `RunningNorm` is **per channel**, so a hidden column's
+  value moves only its own mean and variance, which scale only its own column, which `TrackFuse` multiplies by
+  zero. astra checked this on trainer a6eae00 and agrees for a forward pass with finite inputs and a fixed mask.
+  Tested: `test_a_hidden_measurement_does_not_reach_the_encoder_s_input_but_does_reach_the_readout_s_target`.
+- **It answers the normalised value, not log1p of the table.** The normalisation is per column and affine with a
+  positive scale, so a correlation against either is the same number: the head's score is comparable with a
+  ridge's, column by column.
+- **⚠ Corrected, 19 Dec (the trainer, 652173721; I had this wrong in four messages).** I had written that the
+  ridge behind the 0.391 bar is *fitted on the held-out windows' own states*. **It is not.** `_ridge` fits on the
+  first `n_fit` windows, which `fused-probe` draws with `src.draw(rng, True)` — the training part — picks the
+  strength on every fifth of them, and scores on the held-out windows, which it never sees. **Do not repeat the
+  leak claim.**
+- **⚠ What is unequal is still worth saying, in the right words.** The ridge is handed **24 windows of labelled
+  examples of exactly the hidden columns, under exactly the test's own mask** (24 cell types hidden, 99 % of the
+  columns shown). The readout head gets neither: no fitting on those columns, and `hide_mask` never trains it in
+  that regime (it shows 20–80 % of the groups). So the readout is the harder estimator and may come out lower
+  while the model is better — but because of **supervision under the test's pattern**, not a leak. The size of
+  the regime mismatch is measurable: score at `--hide 24` and again with `--hide` raised until the hidden share
+  is about 30 %, running `fused-probe` at both too, so each number keeps its own control. The comparison to make is `jepa-readout` against
+  `fused-probe` **run with the same `--seed`, `--hide`, `--finest`, `--fit-windows`, `--held-windows`,
+  `--window`, `--max-targets` and `--source`**: then the hidden cell types, the targets and the held-out windows
+  are the same draws, and only the estimator differs. (`jepa-readout` fits nothing; it draws the fit windows and
+  does not read them, which is what keeps the held-out ones aligned.)
+- **The rows are kept** (`per_target`, `target_columns`, `target_cell_types` in the result JSON, plus each row's
+  bootstrap interval): a pooling by cell type, by band of targets or over resampled windows is answered from the
+  file, with no second run on a card.
+
+## The paired loader, piece four (19 Dec)
+
+`scripts/kron_dna/contact_pair_score.py` (cd77eee, 6 tests): the anchor-choice measure read by a **trained**
+`ContactPairHead` instead of a ridge on pooled states. All four pieces now exist:
+
+| piece | file | state |
+|---|---|---|
+| the pair loader | `src/kron_dna/contacts.py` `ContactStores.pair` | built, tested |
+| the head | `src/kron_dna/contacts.py` `ContactPairHead` | built, tested |
+| the sampler and training | `scripts/kron_dna/contact_pair_train.py` | built, tested, **never run** |
+| the measure on a trained head | `scripts/kron_dna/contact_pair_score.py` | built, tested, **nothing to score yet** |
+
+**The bar is 0.6549 past 1 Mb and +0.0946 over the additive control**, from the ridge on the same trunk
+(`results/contact-anchor-choice.md`). The script refits that control on its own training anchors and prints
+whether both were cleared. A head under the ridge has not earned the loader.
+
+**The head cannot answer "the one on the left."** Its pair term is `l_a ⊗ r_b + l_b ⊗ r_a` and the distance
+enters as `|separation|`, so its score is the same whichever window is called the anchor — and a head that
+reads only the distance ties at exactly a half on this measure. Both are tests, not arguments.
+
+**Next on this thread:** train one head (`contact_pair_train.py` has never been run end to end on real data,
+so expect the first run to be a smoke run), then score it.
+
+### The loader's first end-to-end run (19 Dec, job 6944526)
+
+Train → head → score works. 436 windows of chr1–chr2 tiled through the frozen trunk (one pass each) gave
+7,504 labelled window pairs out to 20 Mb; 5,457 trained on, 137 held back **by whole windows**, 1,910
+straddling pairs dropped; 200 steps; scored on 33 held-out anchors.
+
+| past 1 Mb | head, 200 steps | the ridge bar |
+|---|---|---|
+| picks the right partner | 0.5947 [0.5308, 0.6605] | **0.6549** |
+| paired gain over additive | +0.0615 [+0.0052, +0.1147] | **+0.0946** |
+
+**The interval contains the bar, so the run settles nothing** — 33 anchors against the ridge's 200. My own
+script first printed "not cleared" from the point estimate alone; fixed in 477dbb2 (`against_bar` gives
+above / below / does not settle, and an interval touching the bar has not cleared it). **A point below a bar
+is not evidence of being below it** — the same error as reading a wide interval as a negative result.
+
+**Not nothing:** the paired gain **+0.0615 [+0.0052, +0.1147] is clear of zero**, so at 200 steps the head
+already carries something about *which* anchor goes with *which* partner, past the candidates' own
+stickiness. **Noise:** every band's gain interval includes zero; 1–1.9 Mb at +0.1776 [−0.0068, +0.4309] is
+not a finding.
+
+**The run that answered it** (job 6944735, 16:05 CET): chr1–chr5, 966 windows, 40,733 labelled pairs,
+4,000 steps, validation 0.0274; scored on chr8/chr9 with **the same 144 anchors and 8,703 choices past 1 Mb
+as the ridge**.
+
+| past 1 Mb | picks the right partner ↑ | paired gain over additive ↑ |
+|---|---|---|
+| **the trained head** | **0.6764 [0.6372, 0.7140]** | **+0.1161 [+0.0707, +0.1671]** |
+| the ridge probe | 0.6549 [0.6188, 0.6943] | +0.0946 [+0.0501, +0.1462] |
+
+**Those intervals overlap and settle nothing on their own.** Both result files keep `per_choice`, and the
+two runs drew the same choices in the same order (separation and anchor arrays identical; the additive
+controls bit-identical), so the difference is taken **choice by choice** with anchors resampled:
+
+| head − ridge, paired ↑ | value | choices |
+|---|---|---|
+| every separation | +0.0213 [+0.0047, +0.0393] | 9,284 |
+| **past 1 Mb** | **+0.0215 [+0.0041, +0.0391]** | 8,703 |
+| **10–20 Mb alone** | **+0.0310 [+0.0088, +0.0530]** | 4,417 |
+
+**The loader is earned, and no second run on a card was needed for the comparison** — the rows were already
+there. This is the payoff of [[save-the-rows-a-reviewer-may-reslice]], first time it has paid.
+
+Every band past 1 Mb now has its gain over the additive control clear of zero, where the probe had 3 of 4.
+
+**What it does not say:** the interval resamples **anchors, not training seeds** — one head, one seed. One
+map, one trunk, one cell size. And agreement between maps is not proof of biology.
+
+**Running:** job 6945627, a second training seed (scoring seed stays 0, so the rows stay the same ones),
+which turns "one head" into a measurement. **After that:** the same test on a second map, since one map
+cannot tell a model from a mappability artifact.

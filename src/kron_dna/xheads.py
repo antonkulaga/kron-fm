@@ -530,6 +530,60 @@ class ValueStore(MethylStore):
         raise ValueError("a value store has no read counts")
 
 
+@dataclass
+class CpGStore(MethylStore):
+    """A store ``scripts/kron_dna/prep_cpg_store.py`` wrote: the methylated fraction at single CpGs, nothing pooled
+    (``cpg.json``, ``pos.i64`` the cytosines' layout bases, increasing, ``values.f16`` ``[sites, profiles]``, NaN =
+    no value). It is a ``fraction_binned`` store with cells of one base: a per-base head predicts a logit per base
+    and profile, and the loss and the score count the bases that are a measured CpG's cytosine, where the profile
+    has a value. On the other strand the cytosine of the same CpG is the next base: a flipped window carries each
+    site there, so the head reads a C followed by G either way."""
+    pos: np.ndarray = None            # [sites] int64, increasing
+    record = "cpg.json"
+
+    @classmethod
+    def open(cls, path: str | Path) -> "CpGStore":
+        path = Path(path)
+        raw = (path / "cpg.json").read_bytes()
+        j = json.loads(raw)
+        ids, n = list(j["ids"]), int(j["sites"])
+        identity = dict(ids=ids, encoding=j["encoding"], bin=1, genome=j.get("genome"),
+                        total_bases=int(j["total_bases"]), sites=n, record_sha256=hashlib.sha256(raw).hexdigest())
+        return cls(path=path, ids=ids, bin=1, genome=str(j.get("genome")), identity=identity,
+                   pos=np.memmap(path / "pos.i64", dtype=np.int64, mode="r", shape=(n,)),
+                   fraction=np.memmap(path / "values.f16", dtype=np.float16, mode="r", shape=(n, len(ids))))
+
+    def sites(self, at: int, take: int, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """The store rows of the sites labelled in bases ``at:at + take`` and each one's place in the window (as
+        read: reversed when ``flip``, and then on the CpG's other cytosine)."""
+        shift = 1 if flip else 0
+        a, z = np.searchsorted(self.pos, [at - shift, at + take - shift])
+        at_base = np.asarray(self.pos[a:z]) + shift - at
+        return np.arange(a, z), (take - 1 - at_base if flip else at_base)
+
+    def window(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        """``[width, T, 2]`` float16 over bases ``at:at + take``: the fraction (0 where unknown) and 1 where it is
+        known, both 0 at every base that is not a measured CpG's cytosine."""
+        out = self.empty(width)
+        rows, where = self.sites(at, take, flip)
+        if len(rows):
+            f = read_rows(self.fraction, int(rows[0]), int(rows[-1]) + 1).astype(np.float32)
+            known = np.isfinite(f)
+            out[where, :, 0] = np.where(known, f, 0.0)
+            out[where, :, 1] = known
+        return out
+
+    def reads(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        """``[width, T]`` float32: 1 at each known value (the store keeps no read counts: every site weighs the
+        same)."""
+        return self.window(at, take, width, flip)[..., 1].astype(np.float32)
+
+    def differences(self, saved: dict) -> list[str]:
+        return [f"{k}: checkpoint {saved.get(k)!r}, now {self.identity.get(k)!r}"
+                for k in ("ids", "encoding", "bin", "genome", "total_bases", "sites")
+                if saved.get(k) != self.identity.get(k)]
+
+
 #: store kinds whose targets are per cell of the store's bin; and those of them that carry (value, known) per cell
 BINNED = ("tracks_binned", "fraction_binned", "value_binned")
 MASKED = ("fraction_binned", "value_binned")
@@ -554,7 +608,8 @@ def channel_keys(store) -> list:
         return list(store.ids)
     if store.kind == "value_binned":                  # an assay's cell lines: the channel id says it all
         return [("reporter", "", i, "") for i in store.ids]
-    record = {"tracks_binned": "binned.json", "fraction_binned": "methyl.json"}.get(store.kind, "dense.json")
+    record = getattr(store, "record", None) or {"tracks_binned": "binned.json",
+                                                "fraction_binned": "methyl.json"}.get(store.kind, "dense.json")
     rec = json.loads((Path(store.path) / record).read_text())
     keys, seen = [], {}
     for i, t in zip(store.ids, rec.get("tracks") or [{}] * len(store.ids)):
@@ -751,6 +806,8 @@ def open_store(path: str | Path):
         return BinnedTrackStore.open(path)
     if (path / "methyl.json").exists():
         return MethylStore.open(path)
+    if (path / "cpg.json").exists():
+        return CpGStore.open(path)
     if (path / "values.json").exists():
         return ValueStore.open(path)
     if (path / "dense.json").exists():
@@ -777,6 +834,47 @@ def signal_of(pred: torch.Tensor, nonzero_mean: torch.Tensor, is_rna: torch.Tens
     x = torch.where(pred > 10, ((pred + 10) / 2).pow(2) / 10, pred)
     x = torch.where(is_rna, x.clamp_min(0).pow(1 / 0.75), x)
     return torch.log1p((x * nonzero_mean).clamp_min(0))
+
+
+def held_code_of(declared, has_four: bool | None = None) -> int:
+    """Which split code a genome's held-out bases carry: 4, KronGenome's held-out chromosomes, or 3, NTv3's
+    own test regions, which training does not touch either.
+
+    ``declared``: the store manifest's ``held_out_chroms`` — a list, empty when the preparation held nothing
+    out, or **None** when the manifest does not say. ``has_four``: whether the split file actually carries a
+    4, or None when that has not been looked at.
+
+    The manifest is the declaration and the split file is its consequence, so **the manifest wins where it
+    speaks**: an empty list is the fact that none were held out, where a sample finding no 4 is an inference
+    about every byte it did not look at.
+
+    **Where nothing declares and nothing has been looked at, the answer is 4** — exactly what every run did
+    before this fallback existed. Silence is not a reason to change a genome's score; the fallback is for
+    genomes whose manifest says, in as many words, that nothing was held out."""
+    if declared is not None:
+        return 4 if declared else 3
+    return 4 if has_four is None else (4 if has_four else 3)
+
+
+def held_out_mask(split: torch.Tensor, species: list, code_of: dict) -> torch.Tensor:
+    """``[B, L]`` 0/1: the positions the **evaluation** scores — each row's own genome's held-out code.
+
+    ``split`` ``[B, L]`` the per-base split codes, ``species`` one entry per row (``-1`` the primary genome,
+    else the index of an ``--ntv3-extra`` species), ``code_of`` species -> the code that genome's held-out
+    bases carry. The primary carries **4**, KronGenome's held-out chromosomes. A genome prepared without
+    them — ``ntv3_cattle`` and ``ntv3_rat`` have codes 1, 2 and 3 only — carries **3**, NTv3's own test
+    regions, which training never touches either (training runs on code 1).
+
+    Why it is per row and not one code for the batch: a human window drawn outside chr8/chr9 has no code 4,
+    and must go on contributing nothing. Falling back for *it* would quietly add NTv3's test regions to the
+    human score and break every comparison with a past evaluation.
+
+    A code-3 score is a **weaker** held-out than a whole chromosome: NTv3's test regions are scattered, so
+    training windows sit right beside them. The caller says which code each genome was scored on, and the two
+    numbers do not belong in one column (19 Dec, the trainer: cattle and rat read `nan over 0 of 76 channels`
+    because the evaluation asked every genome for code 4)."""
+    codes = torch.tensor([int(code_of[int(s)]) for s in species], device=split.device).to(split.dtype)
+    return (split == codes[:, None]).float()
 
 
 def supervised(split: torch.Tensor, center: float = 1.0, skip: torch.Tensor | None = None) -> torch.Tensor:
@@ -1200,20 +1298,27 @@ class Stage:
             if unknown:
                 raise ValueError(f"the checkpoint's stage has other heads than this run: {sorted(unknown)}")
 
-    def activate(self, name: str, identity: dict, rebuilt: bool = False) -> None:
+    def activate(self, name: str, identity: dict, rebuilt: bool = False, species_added: bool = False) -> None:
         """Adopt head ``name``'s store at this step (a checkpoint boundary); a second call must give the same store.
         ``rebuilt``: the store was built again (another record) with every channel id and every constant the head
         decodes with unchanged, so the head goes on; the change is kept in the state's ``store_changes`` (head,
-        stage step, the record before and after). Anything else that differs is still refused."""
+        stage step, the record before and after). ``species_added``: the store has further genomes the head was
+        not trained on before (the head's outputs and every genome it had are unchanged), kept in ``store_changes``
+        the same way with ``was`` None. Anything else that differs is still refused."""
         if name not in self.state["updates"]:
             raise ValueError(f"head {name!r} is not registered: {self.plan.heads}")
         saved = self.state["stores"].get(name)
         if saved is not None and saved != identity:
             moved = store_differences(saved, identity)
-            if not rebuilt or any(not m.endswith(("record_sha256", ".path")) for m in moved):
-                raise ValueError(f"head {name!r} was activated on another store ({', '.join(moved)} differ)"
+            new = {f"species.{g}" for g in set(identity.get("species") or {}) - set(saved.get("species") or {})}
+            left = [m for m in moved if not (species_added and m in new)
+                    and not (rebuilt and m.endswith(("record_sha256", ".path")))]
+            if left:
+                raise ValueError(f"head {name!r} was activated on another store ({', '.join(left)} differ)"
                                  + ("" if rebuilt else "; a store rebuilt with the same channels and constants is "
-                                                       "taken with rebuilt=True"))
+                                                       "taken with rebuilt=True")
+                                 + ("" if species_added or not new else "; further genomes added to it with "
+                                                                         "species_added=True"))
             records = lambda i: {"": i.get("record_sha256"),
                                  **{g: e.get("record_sha256") for g, e in (i.get("species") or {}).items()}}
             was, now = records(saved), records(identity)

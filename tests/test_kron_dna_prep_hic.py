@@ -146,3 +146,103 @@ def test_held_out_chromosomes_stay_out_of_the_expected_curve():
     assert ph.in_curve("chr1", set()) and ph.in_curve("chr8", set())
     assert not ph.in_curve("chr8", {"chr8", "chr9"}) and ph.in_curve("chr10", {"chr8", "chr9"})
     assert not ph.in_curve("chrX", set())                              # never a sex chromosome
+
+
+def test_the_two_halves_of_a_library_add_back_to_it():
+    """The whole point of a split replicate: nothing is lost or counted twice, so the pair really is one
+    library divided, not two samples of it."""
+    counts = np.array([0.0, 1.0, 5.0, 40.0, 1000.0])
+    a = ph.split_counts(counts, seed=7, which=0, stream=3)
+    b = ph.split_counts(counts, seed=7, which=1, stream=3)
+    assert np.array_equal(a + b, counts)
+    assert (a >= 0).all() and (b >= 0).all()
+
+
+def test_a_pair_with_no_read_stays_empty_in_both_halves():
+    a = ph.split_counts(np.zeros(6), seed=1, which=0)
+    b = ph.split_counts(np.zeros(6), seed=1, which=1)
+    assert not a.any() and not b.any()
+
+
+def test_a_half_is_the_same_however_often_it_is_asked_for():
+    counts = np.array([3.0, 17.0, 250.0])
+    assert np.array_equal(ph.split_counts(counts, 5, 0, 2), ph.split_counts(counts, 5, 0, 2))
+
+
+def test_each_block_draws_its_own_coins_so_the_halves_do_not_repeat_a_pattern():
+    counts = np.full(200, 20.0)
+    one = ph.split_counts(counts, 5, 0, stream=1)
+    two = ph.split_counts(counts, 5, 0, stream=2)
+    assert not np.array_equal(one, two)
+
+
+def test_the_split_is_fair_on_average():
+    counts = np.full(4000, 50.0)
+    a = ph.split_counts(counts, 11, 0)
+    assert abs(a.mean() / 50.0 - 0.5) < 0.02
+
+
+def test_a_side_that_is_not_a_side_is_refused():
+    for which in (-1, 2):
+        try:
+            ph.split_counts(np.array([4.0]), 0, which)
+        except ValueError as e:
+            assert "half" in str(e)
+        else:
+            raise AssertionError(f"side {which} should be refused")
+
+
+def test_a_negative_count_is_refused_rather_than_split():
+    try:
+        ph.split_counts(np.array([5.0, -1.0]), 0, 0)
+    except ValueError as e:
+        assert "negative" in str(e)
+    else:
+        raise AssertionError("a negative count should be refused")
+
+
+def test_a_split_half_is_written_as_a_half_and_the_two_halves_hold_the_whole_library(tmp_path: Path) -> None:
+    """End to end: two random halves of one library hold it between them, so their disagreement is read
+    sampling alone (they share library preparation and mapping, so they are not technical replicates). Their
+    raw counts must add back to the whole library's, and each must say in its own hic.json which half it is
+    so a half is never read downstream as a whole library."""
+    rng = np.random.default_rng(4)
+    lengths = {"chr1": 2000}
+    i, j = np.indices((20, 20))
+    m = np.triu(rng.poisson(300.0 / (1 + np.abs(i - j)))).astype(np.int64)
+    counts = {"chr1": m}
+    vectors = {"chr1": np.full(20, 1.0)}
+    write_hic(tmp_path / "x.hic", lengths, counts, vectors)
+    hic = ph.Hic(tmp_path / "x.hic")
+    k = hic.index_of("chr1")
+    whole = ph.band(hic, k, BIN, 6)[0]
+    a = ph.band(hic, k, BIN, 6, split=(9, 0))[0]
+    b = ph.band(hic, k, BIN, 6, split=(9, 1))[0]
+    assert np.array_equal(a + b, whole), "the halves must hold the library between them"
+    assert a.sum() > 0 and b.sum() > 0 and not np.array_equal(a, b)
+    assert abs(a.sum() / whole.sum() - 0.5) < 0.05
+
+    out = tmp_path / "half0"
+    ph.main(tmp_path / "x.hic", out, bin=BIN, reach=500, norm="NONE", chroms="chr1", split_half=0, split_seed=9)
+    info = json.loads((out / "hic.json").read_text())
+    assert info["split_half"] == 0 and info["split_seed"] == 9 and "split_note" in info
+    full = tmp_path / "full"
+    ph.main(tmp_path / "x.hic", full, bin=BIN, reach=500, norm="NONE", chroms="chr1")
+    assert "split_half" not in json.loads((full / "hic.json").read_text())
+    assert (out / "contacts.f16").read_bytes() != (full / "contacts.f16").read_bytes()
+
+
+def test_a_split_that_is_not_a_half_is_refused_before_anything_is_written(tmp_path: Path) -> None:
+    rng = np.random.default_rng(5)
+    i, j = np.indices((12, 12))
+    write_hic(tmp_path / "x.hic", {"chr1": 1200},
+              {"chr1": np.triu(rng.poisson(100.0 / (1 + np.abs(i - j)))).astype(np.int64)},
+              {"chr1": np.full(12, 1.0)})
+    out = tmp_path / "bad"
+    try:
+        ph.main(tmp_path / "x.hic", out, bin=BIN, reach=500, norm="NONE", chroms="chr1", split_half=3)
+    except Exception as e:
+        assert "split-half" in str(e)
+    else:
+        raise AssertionError("a third half should be refused")
+    assert not out.exists(), "nothing should be written when the arguments are refused"

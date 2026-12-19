@@ -218,6 +218,85 @@ def test_track_fuse_starts_as_the_dna_encoder_alone_and_sees_only_visible_column
     assert float(none.abs().max()) == 0.0                                  # nothing visible: nothing added
 
 
+def test_the_readout_starts_at_every_column_s_genome_mean_and_the_loss_is_the_targets_variance():
+    """The redesign (D15): zero weights, so before it learns anything the head answers 0, which after the running
+    statistics is each column's genome mean, and the loss is the scored columns' own variance about it."""
+    torch.manual_seed(0)
+    rd = J.Readout(6, 16)
+    h, xn = torch.randn(2, 9, 16), torch.randn(2, 9, 6)
+    assert float(rd(h).detach().abs().max()) == 0.0
+    scored = torch.tensor([[True, True, False, False, False, False]] * 2)
+    got = J.readout_loss(rd(h), xn, scored)
+    torch.testing.assert_close(got, xn[..., :2].pow(2).mean(), rtol=1e-6, atol=1e-7)
+
+
+def test_the_readout_loss_falls_on_the_scored_columns_alone_and_a_step_that_scores_nothing_costs_nothing():
+    """The point of the head: it is never scored on a column the step gave the model as an input. Changing a
+    column that is not scored — a shown one, or one the genome does not measure — cannot change the loss."""
+    torch.manual_seed(0)
+    p, xn = torch.randn(2, 5, 4), torch.randn(2, 5, 4)
+    scored = torch.tensor([[False, True, True, False], [False, True, False, False]])
+    a = J.readout_loss(p, xn, scored)
+    other = xn.clone()
+    other[0, :, 0] += 9.0                                                  # a shown column
+    other[1, :, 2] -= 7.0                                                  # measured in row 0, not scored in row 1
+    torch.testing.assert_close(J.readout_loss(p, other, scored), a)
+    assert float(a) > 0
+    # averaged per scored scalar, so hiding more columns does not by itself make the loss bigger
+    both = torch.ones_like(scored)
+    halves = [J.readout_loss(p[:, :, k:k + 2], xn[:, :, k:k + 2], both[:, k:k + 2]) for k in (0, 2)]
+    torch.testing.assert_close(J.readout_loss(p, xn, both), sum(halves) / 2, rtol=1e-6, atol=1e-7)
+    none = J.readout_loss(p.requires_grad_(), xn, torch.zeros_like(scored))
+    assert float(none) == 0.0
+
+
+def test_a_hidden_measurement_does_not_reach_the_encoder_s_input_but_does_reach_the_readout_s_target():
+    """Why the head can be trained on the hidden columns at all (astra checked this on trainer a6eae00): the
+    normalisation is per column, so moving a hidden column's values moves only its own mean and variance, which
+    scale only its own column, which the fuse layer multiplies by zero. The readout's target moves, the model's
+    input does not."""
+    torch.manual_seed(0)
+    c = J.JTrackConfig(channels=[6], stores=["a"], d_dna=16, d_z=8, track_width=16)
+    enc, fuse = J.TrackEncoder(c), J.TrackFuse(6, 16)
+    torch.nn.init.normal_(fuse.inp.weight), torch.nn.init.normal_(fuse.out.weight)
+    enc.eval()                                      # in training the statistics follow each call; fix them here
+    vis = torch.tensor([True] * 3 + [False] * 3)
+    x = torch.rand(2, 12, 6) * 4
+    other = x.clone()
+    other[..., 3:] *= 10.0                                                 # the hidden cell types' measurements
+    xn, xn2 = enc.normalised(x), enc.normalised(other)
+    torch.testing.assert_close(fuse(xn2, vis), fuse(xn, vis))              # the encoder's input is unchanged
+    assert not torch.allclose(xn2[..., 3:], xn[..., 3:])                   # the readout's target is not
+
+
+def test_scored_columns_are_the_measured_ones_the_step_hid():
+    cov = torch.tensor([[True, True, False], [True, False, True]])          # channel 2 unmeasured in window 0
+    vis = torch.tensor([True, False, False])                                # channel 0 shown
+    got = J.scored_columns(cov, vis)
+    assert got.tolist() == [[False, True, False], [False, False, True]]
+    assert J.scored_columns(cov, None).tolist() == cov.tolist()             # nothing shown: every measured column
+    sub = J.scored_columns(cov, torch.tensor([True, False, False] * 2), sub=2)
+    assert sub.shape == (2, 6) and sub.tolist() == [[False, True, False] * 2, [False, False, True] * 2]
+
+
+def test_the_readout_learns_a_hidden_column_that_the_states_determine():
+    torch.manual_seed(0)
+    rd = J.Readout(4, 8)
+    h = torch.randn(16, 20, 8)
+    w = torch.randn(8, 4)
+    xn = h @ w
+    scored = torch.ones(16, 4, dtype=torch.bool)
+    opt = torch.optim.Adam(rd.parameters(), lr=0.05)
+    first = last = None
+    for step in range(200):
+        loss = J.readout_loss(rd(h), xn, scored)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        first, last = (float(loss.detach()) if step == 0 else first), float(loss.detach())
+    assert last < first * 0.05, f"{first} -> {last}"
+
+
 def test_calibration_a_window_at_a_time_gives_the_statistics_of_all_windows():
     x = torch.rand(5, 40, 7) * torch.arange(1, 8)
     whole, stream = J.RunningNorm(7), J.RunningNorm(7)
@@ -671,3 +750,37 @@ def test_pearson_from_moments_is_the_pearson_of_the_pooled_rows():
     want = float(torch.corrcoef(torch.stack([a, b]))[0, 1])
     assert abs(float(J.pearson_from_moments(m.sum(0).numpy())) - want) < 1e-9
 
+
+
+def test_grad_norms_measure_each_term_on_the_same_parameters():
+    """What a weight does to a shared encoder (astra, 652182472). The size of a loss says nothing about it:
+    here the small term has the larger gradient, which is the whole point of measuring instead of reasoning."""
+    torch.manual_seed(0)
+    shared = nn.Linear(4, 4)
+    x = torch.randn(8, 4)
+    h = shared(x)
+    small = h.sum() * 0.0 + (h * 100.0).pow(2).mean() * 1e-4      # small value, steep in h
+    large = (h * 0.0 + 5.0).pow(2).mean()                          # large value, flat in h
+    got = J.grad_norms(dict(small=small, large=large), list(shared.parameters()))
+    assert float(large.detach()) > float(small.detach())
+    assert got["small"] > got["large"] == 0.0
+
+
+def test_a_term_that_does_not_reach_the_parameters_reports_zero_not_an_error():
+    """A readout head starts at zero weights, so at its first step nothing of it reaches the trunk. That is
+    an answer worth printing, not a crash."""
+    shared = nn.Linear(3, 3)
+    other = nn.Linear(3, 3)
+    nn.init.zeros_(other.weight), nn.init.zeros_(other.bias)
+    x = torch.randn(5, 3)
+    got = J.grad_norms(dict(detached=other(x.detach()).pow(2).mean()), list(shared.parameters()))
+    assert got["detached"] == 0.0
+
+
+def test_the_weight_is_the_caller_s_to_apply_and_it_scales_the_norm():
+    torch.manual_seed(1)
+    shared = nn.Linear(3, 3)
+    x = torch.randn(6, 3)
+    base = shared(x).pow(2).mean()
+    got = J.grad_norms(dict(one=base, ten=10.0 * base), list(shared.parameters()))
+    assert abs(got["ten"] - 10.0 * got["one"]) < 1e-5 * max(got["ten"], 1.0)
