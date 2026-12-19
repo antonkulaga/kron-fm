@@ -602,3 +602,11 @@ small card, only after Anton's yes.
   `fprobe-30k.json`) beside the as-built rows 0.327 / 0.294. Asked with the commit: exact readout arguments and
   whether the 12 held-out windows can be drawn in training. Then smoke, then ~7 h on a small card: result ~22:00.
 - 10:57: Anton asked what "ridge" is (652107268); explained under it (652107437). In posts to him, gloss the readout once: a linear fit on the frozen model's states, fitted on some windows and scored on others.
+- 11:00: **Smoke 3 passed** (6941523, `species-recipe/smoke-more3/`, code ac2fb50, with `WITH_T2T_RNA=1`): exit 0,
+  29 min, peak 5.14 GiB at 131 kb (smoke 2: 5.09), held-out 1.650 bits/base, train 13.73 at step 20 (smoke 2: 13.74);
+  rna462b = 1614 outputs with `mmus_t2tmhaescv15: 620 (46 shared)`; trained outputs unchanged (mm39 RNA 0.358 vs
+  0.352, DNase 0.620 vs 0.618), the fresh mouse T2T RNA outputs 0.076 at 20 steps like the other fresh T2T heads
+  (0.05-0.14). CHM13's 3 fresh PRO-seq outputs read -0.034 against 0.227 in smokes 1 and 2: three fresh rows whose
+  place in the output layer moved (574 new rows before them), 20 steps; I read it as initialisation noise. **Check
+  at the real run's first evaluation that `rna462b on chm13v2` climbs; if it stays near zero after 1000 steps, tell
+  the builder.** => **`WITH_T2T_RNA=1` goes into the 12:40 command (before `CODE=`).** Expected peak at 1 Mb ~32 GiB.
