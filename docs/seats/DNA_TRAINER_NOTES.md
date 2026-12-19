@@ -940,3 +940,19 @@ waiters, what is due at ~17:50 / ~19:00 / ~19:45 / ~21:10 / ~22:15 / 01:15 / 05:
   encoder and (2) the KronLSTM-predictor twin, a small card each (GPUrequeue / cluster), (3) the fixed-target twin
   at four windows on gpu13 card 1 once the 90k run ends (~05:10).
 - The background wait for the 94,000 evaluation line belongs to this session: re-arm it after the reset.
+
+19 Dec 17:45 CET (new session after the reset; `handoff-19dec-1735.md` read and worked from).
+- Queue and waiters match the handoff. Suite 6945889 still running at 17:37 (48 % printed, the job alive); the
+  merge follows its end. **`origin/dna-builder` has moved to 5f6467c** (term_names + biosample table, `fused-probe`
+  keeps per-target rows): the merge is of 4951b53 itself, the four newer commits wait for the next merge.
+- **Background wait for the 94,000 evaluation line re-armed in this session** (~19:00).
+- **Second mask setting for the 30k post, armed**: `--hide 750` hides 750 cell types = about 30 % of the human
+  columns (computed with the readout's own draw, seed 0, no card: `jepatracks/hide-share/share.py`; 24 -> 0.9 %,
+  600 -> 25.1 %, 700 -> 28.4 %, 800 -> 32.0 %; 1,237 cell types can be hidden, 27,531 of 54,070 columns). Waiters
+  `readout-` / `fprobe-fuse-readout-30k-hide750` (pids 3595294 / 3595295, CODE `.worktrees/run-70bec7b`) start with
+  the 30k checkpoint; results `readout-fuse-readout-30k-hide750.json`, `fprobe-fuse-readout-30k-hide750.json`. Read
+  the printed `hidden:` line of each job for the exact share; each is compared with its own `:dna` and its own
+  ridge, never across the two settings.
+- 90k JEPA run: step 32,300 at 17:35, 0.62 s a step plus 0.4-0.7 s waiting for data in the last four reports (62
+  such reports in the run so far, they come in short stretches); re-estimate the 50k readout at the next wake.
+- 64 bp run: step 93,200, the 100-step loss 25.3 there is ordinary (the old run: 41 of 544 reports at 25 or more).
