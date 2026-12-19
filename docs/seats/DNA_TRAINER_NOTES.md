@@ -819,3 +819,7 @@ waiters, what is due at ~16:15 / ~17:10 / ~17:25 / ~19:45 / ~22:15 / 04:30, the 
   a small card each, (3) the fixed-target twin at four windows on gpu13 card 1 from ~20 Dec 04:30: all three only
   on Anton's yes to `jepa-next-arms`.
 - Items, `unattended`: merge `dna-builder` into main (tests, push); rewrite or retire the `kron-dna-state` keep.
+- 15:18: builder's job 6944735 `kron-dna-build-pair-full` shares **gpu13 card 1** with the 90k JEPA run until ~17:00
+  (its comment): card 1 at 37.4 of 41 GB (JEPA ~20 GB + ~17 GB), inside the `jepa-90k-card` default (~18 GB left
+  for the builder / astra). If 6940982 dies out of memory: resubmit with the same OUT (it resumes from
+  `checkpoint.pt`, saved every 250 steps) once the builder's job is off the card, and say so to the builder.
