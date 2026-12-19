@@ -1,0 +1,77 @@
+"""_ridge_transfer: one fitted decoder read on two feature sets, for isolating the JEPA predictor.
+
+The predictor's loss is only visible with the decoder held fixed, so the arithmetic that matters here is
+that the second feature set is scored with the **first one's** weights, means and scales -- not refitted."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+spec = importlib.util.spec_from_file_location(
+    "jepa_tracks", Path(__file__).resolve().parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py")
+JT = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(JT)
+
+CPU = torch.device("cpu")
+
+
+def make(windows=10, cells=40, d=6, targets=3, seed=0):
+    """Features and targets where the targets are a linear map of the features plus noise, so a ridge has
+    something to find and the held-out score is well above zero."""
+    g = torch.Generator().manual_seed(seed)
+    x = torch.randn(windows, cells, d, generator=g)
+    w = torch.randn(d, targets, generator=g)
+    y = x @ w + 0.1 * torch.randn(windows, cells, targets, generator=g)
+    return x, y
+
+
+def test_the_same_features_twice_reproduce_the_plain_ridge():
+    """The duplication between this and _ridge is pinned here: given x twice, both halves must equal what
+    _ridge returns for x. If one is changed without the other, this fails."""
+    x, y = make()
+    r, mom, alpha = JT._ridge(x, y, 6, CPU)
+    r1, m1, a1, r2, m2 = JT._ridge_transfer(x, y, 6, CPU, x)
+    assert a1 == alpha
+    assert np.allclose(r1, r, atol=1e-6) and np.allclose(m1, mom, atol=1e-4)
+    assert np.allclose(r2, r1) and np.allclose(m2, m1), "the same features scored twice give the same number"
+
+
+def test_the_second_set_is_scored_with_the_first_s_decoder_not_its_own():
+    """A rotation of the features carries exactly the same information, so a decoder *fitted on it* would
+    score as well as the original. Read through the original's decoder it does not, and that difference is
+    the whole measurement: same information, different coordinates."""
+    x, y = make()
+    g = torch.Generator().manual_seed(7)
+    q, _ = torch.linalg.qr(torch.randn(x.shape[-1], x.shape[-1], generator=g))
+    rotated = x @ q
+    r1, _, _, r2, _ = JT._ridge_transfer(x, y, 6, CPU, rotated)
+    own, _, _ = JT._ridge(rotated, y, 6, CPU)
+    assert r1.mean() > 0.8, "the fitted decoder works on the features it was fitted on"
+    assert own.mean() == pytest.approx(r1.mean(), abs=0.05), "refitted, the rotation is just as good"
+    assert r2.mean() < r1.mean() - 0.1, "through the other's decoder it is not, which is the point"
+
+
+def test_a_feature_set_that_carries_nothing_scores_near_zero_through_the_decoder():
+    x, y = make()
+    g = torch.Generator().manual_seed(11)
+    noise = torch.randn(x.shape, generator=g)
+    _, _, _, r2, _ = JT._ridge_transfer(x, y, 6, CPU, noise)
+    assert abs(float(r2.mean())) < 0.25, "unrelated features decode to nothing much"
+
+
+def test_shapes_that_do_not_correspond_are_refused():
+    """A row of x2 stands for the row of x at the same place, so a different shape is not a transfer."""
+    x, y = make()
+    with pytest.raises(ValueError, match="differ in shape"):
+        JT._ridge_transfer(x, y, 6, CPU, x[:, :, :-1])
+
+
+def test_the_moments_pool_to_the_reported_correlation():
+    """The moments are what a reviewer resamples, so they must give back the same number."""
+    x, y = make()
+    _, _, _, r2, m2 = JT._ridge_transfer(x, y, 6, CPU, x @ torch.eye(x.shape[-1]))
+    assert np.allclose(JT.pearson_of_sums(m2.sum(0)), r2, atol=1e-5)

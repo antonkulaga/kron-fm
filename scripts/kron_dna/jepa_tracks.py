@@ -970,6 +970,50 @@ def _ridge(x: torch.Tensor, y: torch.Tensor, n_fit: int, dev) -> tuple[np.ndarra
     return r.cpu().numpy(), mom.cpu().numpy(), best[1]
 
 
+def _ridge_transfer(x: torch.Tensor, y: torch.Tensor, n_fit: int, dev, x2: torch.Tensor) -> tuple:
+    """:func:`_ridge`'s fit, scored on **two** feature sets: the one it was fitted on and ``x2``.
+
+    This is "the same decoder twice" (astra, on isolating the JEPA predictor). The predictor's loss is only
+    visible when one decoder is held fixed: fit it on the target track encoder's states, then read both those
+    states and the states the predictor made from DNA through it. Fitting a second decoder on ``x2`` would
+    answer a different question -- what is recoverable from it at all -- and the two differ exactly when the
+    predictor puts the same information in different coordinates.
+
+    ``x2`` must be the same shape as ``x`` and its windows in the same order, since a row of one stands for the
+    row of the other. Returns ``(r, mom, alpha, r2, mom2)``; the first three are what :func:`_ridge` returns for
+    ``x``, and a test pins that by passing ``x2 = x`` and requiring the two halves to agree."""
+    if x.shape != x2.shape:
+        raise ValueError(f"the two feature sets differ in shape: {tuple(x.shape)} and {tuple(x2.shape)}")
+    w_all = list(range(x.shape[0]))
+    fit, held = w_all[:n_fit], w_all[n_fit:]
+    dev_w = fit[::5]
+    tr_w = [i for i in fit if i not in set(dev_w)]
+    flat = lambda a, idx: a[idx].reshape(-1, a.shape[-1]).to(dev).float()       # noqa: E731
+    mu, sd = flat(x, fit).mean(0), flat(x, fit).std(0).clamp_min(1e-6)
+    norm = lambda a, idx: (flat(a, idx) - mu) / sd                              # noqa: E731
+    ymean = flat(y, tr_w).mean(0)
+    best = (-2.0, 1e-2)
+    for a in (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0):
+        w_ = _solve(norm(x, tr_w), flat(y, tr_w) - ymean, a)
+        r = float(pooled_pearson(norm(x, dev_w) @ w_ + ymean, flat(y, dev_w)).nan_to_num(0).mean())
+        if r > best[0]:
+            best = (r, a)
+    ymean = flat(y, fit).mean(0)
+    w_ = _solve(norm(x, fit), flat(y, fit) - ymean, best[1])
+    t = y[held].to(dev).float()
+
+    def score(a):
+        p = (norm(a, held) @ w_ + ymean).reshape(len(held), x.shape[1], -1)
+        r_ = pooled_pearson(p.reshape(-1, p.shape[-1]), t.reshape(-1, t.shape[-1])).nan_to_num(0)
+        mom = torch.stack([p.sum(1), t.sum(1), (p * p).sum(1), (t * t).sum(1), (p * t).sum(1),
+                           torch.full_like(p.sum(1), float(x.shape[1]))], -1)
+        return r_.cpu().numpy(), mom.cpu().numpy()
+
+    r1, m1 = score(x)
+    r2, m2 = score(x2)
+    return r1, m1, best[1], r2, m2
+
+
 @app.command("fused-probe")
 def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT (JEPA runs)"),
                 sources: Path = typer.Option(..., help="the genomes and their track stores, as for train"),
