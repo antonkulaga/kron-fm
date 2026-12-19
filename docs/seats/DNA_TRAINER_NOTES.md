@@ -796,3 +796,13 @@ cluster), out `jepatracks/fuse-readout-conv-stop`, code 70bec7b (`.worktrees/run
   not a result). Ridge smoke 6944591 (`fused-probe` on the smoke checkpoint) still running at launch.
 - After the 30k readouts: score the mask's effect at a second `--hide` setting (hidden share ~30 %), each side
   with its own `fused-probe`, never compared across the two settings (builder, 652174944).
+- 15:05: **ridge smoke 6944591 passed, and it calibrates the old scoring** (`smoke-readout-fprobe.json`): a 120-step
+  model of the redesign reads `shown` **0.327** by the ridge (dna 0.106, tracks-only 0.391, dna+tracks 0.392). The
+  as-built merged-learned run read 0.345 / 0.333 / 0.337 / 0.327 at 5k / 10k / 20k / 30k: training never raised it
+  above what 120 steps give, so that score is the shown tracks passing through the fuse layer. **0.327 is the floor
+  of the ridge scoring on the new run; the head's own answer (`jepa-readout`, `redesign:shown` against 0.391) is
+  the one that can show the redesign works.** Say it in the launch post. (The dna row does rise with training:
+  0.106 at 120 steps, 0.199 at 30k as built.)
+- 15:09: builder landed the cattle/rat fallback, **c0918c5 on `dna-builder`** (652178642): per row, each genome's
+  own held-out code (4, else 3), with a start-up line `NTv3 held-out score reads: ...`. For the 64 bp run's next
+  restart: run worktree at a commit that holds it, a smoke first; report cattle/rat with the asterisk.
