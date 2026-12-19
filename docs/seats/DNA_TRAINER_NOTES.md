@@ -931,3 +931,12 @@ shows `docs/seats` only, push, tell the builder, remove the worktree.
   start), pred 0.60. Job comment: next=readouts at step 20000, ~19:45.
 - gpu13 card 1: builder's 6946224 (`pair-maps`, until ~18:40) shares it; the 90k run's 50k readout may slip to
   ~21:30.
+
+19 Dec 17:35 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1735.md`** (what runs, the
+waiters, what is due at ~17:50 / ~19:00 / ~19:45 / ~21:10 / ~22:15 / 01:15 / 05:10, the asks waiting on Anton).
+- Suite 6945889 on the test merge 6c992ca at 48 % at 17:32, no failure so far (the first run failed in that
+  stretch); result ~17:50, then the merge as the handoff's item 1 says.
+- The next three runs and their devices, all only on Anton's yes to `jepa-next-arms`: (1) heads on the frozen JEPA
+  encoder and (2) the KronLSTM-predictor twin, a small card each (GPUrequeue / cluster), (3) the fixed-target twin
+  at four windows on gpu13 card 1 once the 90k run ends (~05:10).
+- The background wait for the 94,000 evaluation line belongs to this session: re-arm it after the reset.
