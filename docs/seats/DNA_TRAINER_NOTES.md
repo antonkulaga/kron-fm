@@ -115,7 +115,7 @@ Loader fix gave no measurable speed change (650058980).
 
 ## To file
 
-- (19 Dec, to file with report-to-kit at an idle turn) the jobs watcher wakes the seat once per array TASK: nine
+- filed as kit #1358 (19 Dec 07:35). Was: the jobs watcher wakes the seat once per array TASK: nine
   8-part binning arrays (72 tasks) gave 73 wakes in two minutes at their start and will give as many at their end,
   each needing nothing. Wanted: one line per array (started, N of M done, ended with the failed tasks named).
 
