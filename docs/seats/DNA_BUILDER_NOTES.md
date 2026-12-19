@@ -2762,6 +2762,32 @@ window pair, a far harder statistic, since one pair holds few rows at a single s
 resample the clusters and **recompute the reported statistic** over the rows they bring. **Check that an
 interval brackets its point estimate before publishing it** — it is a free test and it caught this.
 
+### The settled contact numbers, and what a head is judged against (jobs 6939918, 6940627)
+
+**`results/contact-anchor-choice.md` (5484d2f) is the file to read.** The target for a cross-window head,
+in astra's words: **65.49% accuracy and +9.46 points over the additive control**, GM12878, beyond 1 Mb, on
+the choices the anchor test defines.
+
+| Separation | Interaction | Additive control | Paired gain |
+|---|---|---|---|
+| 1–1.9 Mb | 0.6388 | 0.5094 | +0.1295 [+0.0013, +0.2613] |
+| 2–4.9 Mb | 0.6636 | 0.6092 | +0.0544 [−0.0208, +0.1320] |
+| 5–9.9 Mb | 0.6515 | 0.5262 | +0.1253 [+0.0362, +0.2250] |
+| **10–20 Mb** | 0.6572 | 0.5735 | **+0.0838 [+0.0171, +0.1536]** |
+| pooled past 1 Mb | 0.6549 | 0.5604 | +0.0946 [+0.0501, +0.1462] |
+
+**"The gain holds past 1 Mb" is true pooled and false band by band** — two of the four bands do not clear
+zero. The band the loader exists for does. The ordering is **not monotone** and nothing explains that;
+recorded as unexplained. **Score a head banded from the start.**
+
+Also settled, paired on the same resampled window pairs (the separate intervals overlapped):
+interaction − additive **+0.0462 [+0.0244, +0.0769]**, interaction − shuffled **+0.1417 [+0.1114, +0.1611]**.
+
+**⚠ Keep the per-row outcomes in the record.** Four questions about this test each cost an hour on a card —
+banding, a different control, a different pooling, a paired difference — and **every one could have been
+answered from the rows.** `contact_anchor_choice.py` now writes `per_choice` with each model's outcome, the
+separation and the anchor. **Any script whose result a reviewer may re-slice should save its rows.**
+
 - **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
   artifacts agree too, and both are sequence-linked, so a model could score well on them.
 - **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
