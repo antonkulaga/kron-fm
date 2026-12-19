@@ -2578,6 +2578,19 @@ are in the site's own notes, not here.
     0.6–1 Mb is present and strongly reproducible, buried in shot noise. **The head is not failing to learn
     something absent; it is failing to see something present.** This is a sharper claim than my own tables
     could support — ask for the matched comparison before publishing a two-resolution table.
+- **Astra again (651944149): pooling reduces sampling noise *and* averages away real fine-scale difference,
+  so "shot noise" was asserted, not measured.** True replicates would split them and **we hold none** — the
+  same biosample appears only under different assays (intact Hi-C vs ChIA-PET pull-downs for K562, GM12878,
+  HepG2, HCT116, H1, A549), which confounds a replicate with a different measurement. Check this before
+  proposing a replicate test again.
+  - **The test that did work** (job 6934972, 6105f99, 59b73d8): sampling predicts deeper pairs agree more.
+    Per pair, agreement against the share of compared values that are a measured zero: **Pearson −0.630 at
+    0.8–1 Mb, −0.852 at 0.1–0.2 Mb**; the 100 kb view has **no zeros at all**, so it is not sampling-limited.
+  - **How much it explains:** with `r = S/(S+N)`, the fine +0.043 gives `N ≈ 22 S`; pooling 400 fine pairs
+    cuts independent noise by 400, predicting `r ≈ 0.95` against **+0.797 observed**. So **most of the
+    collapse is sampling, not all** — the shortfall is where genuine fine-scale difference sits.
+  - Cautions kept with it: the thinnest maps may also be biologically atypical, and the zero share is computed
+    from the same values being correlated.
 - **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
   artifacts agree too, and both are sequence-linked, so a model could score well on them.
 - **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
