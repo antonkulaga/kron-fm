@@ -2614,6 +2614,38 @@ are in the site's own notes, not here.
 
   **The fix is the same both times: state what was measured, and stop where a model of the noise would be
   needed to go further.** Also: halving matches the sampling *fraction*, not absolute reads.
+### The training experiment, and four faults found in it before it produced anything (2026-12-19 02:40–03:30)
+
+`scripts/kron_dna/contact_head_train.py` — a fresh `ContactHead` on a **frozen** trunk from the 8 Dec run,
+trained once on the eleven maps at 100 kb and once on the same eleven at 5 kb, so **the store is the only
+difference**. Caches the **pooled cell states** rather than the core (the head's first act is `pool_cells`, so
+passing them back as a core with one bin per cell is identical — a test holds that to 1e-6); that is what
+makes many passes affordable. `contact_pair_runs.py` compares two runs.
+
+**No trustworthy result yet.** Every attempt so far was discarded for a fault in the experiment, not for its
+numbers. In order, because each is worth not repeating:
+
+1. **Overfitting, unequally between the arms.** 300 windows × 4,000 steps × batch 8 = a hundred passes each.
+   Training loss 0.0081 against held-out 0.0733 for 100 kb (9×), 0.0641 against 0.1985 for 5 kb (3×). **A
+   comparison between two arms that memorise to different degrees measures the memorising.** Fixed by
+   holding windows back and restoring the best validation step.
+2. **The headline measure pooled separations the two stores cover differently** — 100 kb scored over
+   0.1–1 Mb, 5 kb over 0.005–1 Mb. That measures reach, not representation. Fixed with bands given in bases.
+   *This is astra's agreement-table correction, which I had already accepted, repeated in my own experiment.*
+3. **Two separate intervals instead of a paired difference** (astra, 651956421). The held-out windows are the
+   same in both runs and the window dominates the spread, so separate intervals can overlap while the paired
+   difference is clear. `contact_pair_runs.py` pairs on the **window's layout offset**, never on position.
+4. **Validation was one contiguous 169 Mb stretch** (astra, 651957715), so "held out" was confounded with
+   "somewhere else". The leak itself was small — measured: median start gap 582 kb against a 1,048,576-base
+   window, but only 2 training windows of 1,020 shared a base with a validation one. Fixed with held-back
+   **blocks** spread over the chromosomes, a window counting as validation only if its whole span is inside
+   them and as training only if its span touches none.
+
+**⚠ And a rule I broke: I edited a script while a job was executing it.** That job ran the script twice, once
+per store, so the first arm would have used the old code and the second the new — a comparison confounded by
+its own source. Cancelled it. **Runs now go from `.worktrees/run-contact`**, which is what the rule is for,
+and which then let me keep editing safely while a job ran.
+
 - **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
   artifacts agree too, and both are sequence-linked, so a model could score well on them.
 - **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
