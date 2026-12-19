@@ -576,3 +576,9 @@ small card, only after Anton's yes.
   outputs` and the ntv3 line = 76 outputs. So `WITH_T2T_RNA=1` goes into the 12:40 command (before `CODE=`) when
   the smoke exits 0; nothing else is open for it.
 - Nothing from Anton in the inbox at 10:31; the four asks stand under their defaults.
+- 10:50: Anton (652103389, #kron-fm > JEPA): "you said new jepa was doing well now you suggest stopping?" He read
+  the `merged-design-stop` ask as stopping the good JEPA. Answered 652103627 with a two-row table: the DNA-only
+  4-window JEPA (0.515) continues, its 90k run is training; only the variant that also takes tracks as input is up
+  for stop or redesign. No decision from him yet: `merged-design-stop` stays open. Lesson: a post that asks to stop
+  one design says in its first sentence which design keeps running, and never calls a variant just "the merged
+  design" without saying what it takes as input.
