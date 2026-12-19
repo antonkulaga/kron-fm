@@ -538,3 +538,11 @@ merged learned 0.674 vs 0.703. No new merged run; checkpoints kept. Trend readou
 (`fprobe-5k.json` job 6941380, `fprobe-20k.json` 6941381) before a recommendation (Anton's rule: judge a design on
 >= 3 checkpoints, keep it resumable). The decision on the design is Anton's; my suggested change (dna-builder's code):
 score the merged model's own prediction of the hidden cell type, not a ridge on its 384-number states.
+- 10:30: **merged design trend + ask (posted 652097991; human decisions keep `merged-design-stop` 652098003)**: hidden
+  cell types with tracks shown, 5k/10k/20k/30k: learned 0.345/0.333/0.337/0.327, fixed 0.307/0.300/0.296/0.294; bar
+  0.391/0.392/0.390/0.391. Recommendation and default: stop the design as built; option 2 one redesign by
+  dna-builder + one 7 h small-card run. Nothing merged is started under either until Anton answers.
+- **Open asks to Anton now** (human decisions keeps): `regular-species-run` (default: restart 12:40),
+  `nonanimal-ntv3-species` (default: in, at the restart after today's), `jepa-90k-card` (default: let it run),
+  `merged-design-stop` (default: stop), `gpu11-drain` (his step: send the mail), pair loss in the full runs
+  (651851721, default off), heads trained on the JEPA encoder (proposed in 652087177, not asked as a decision yet).
