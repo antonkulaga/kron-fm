@@ -222,6 +222,16 @@ def train(out: Path,
           dna_only: float = typer.Option(0.3, help="with --fuse: the share of steps that show no track at all"),
           labels: list[Path] = typer.Option([], help="with --fuse: TSV files (store, channel, biosample[, genome]) "
                                                     "naming each channel's cell type, to hide whole cell types"),
+          readout_weight: float = typer.Option(0.0, help="with --fuse: weight of the readout head's loss (the "
+                                                         "redesign, D15). Per cell, the DNA state answers the "
+                                                         "normalised value of every track column, scored on the "
+                                                         "columns the step hid alone, so the model predicts the "
+                                                         "hidden cell types' measurements through its own weights "
+                                                         "and no ridge is fitted afterwards. 0: no readout head"),
+          readout_cells: int = typer.Option(0, help="with --readout-weight: score the readout on this many cells "
+                                                    "drawn from each window, not all of them (a table with 54,000 "
+                                                    "columns answers 2,048 cells at once only on a large card). "
+                                                    "0: every cell"),
           track_kind: str = typer.Option("conv", help="conv (learned) | core (merged: the tracks go through the DNA "
                                                       "encoder's own core) | fixed (the control: a fixed projection)"),
           steps: int = 20000, window: int = 131072, batch: int = 1,
@@ -271,15 +281,19 @@ def train(out: Path,
     if fuse and track_kind == "core":
         raise typer.BadParameter("--fuse goes with --track-kind conv or fixed")
     fuser = torch.nn.ModuleDict({n: J.TrackFuse(srcs[n].table.n, d_model) for n in names} if fuse else {}).to(dev)
+    if readout_weight and not fuse:
+        raise typer.BadParameter("--readout-weight goes with --fuse: without it no column is hidden")
+    reads = torch.nn.ModuleDict({n: J.Readout(srcs[n].table.n, d_model) for n in names}
+                                if readout_weight else {}).to(dev)
     lab = read_labels(labels) if fuse else {}
     groupings, group_lines = {}, {}
     for sp in specs if fuse else []:
         groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(sp, srcs[sp["name"]].table, lab)
-    dna.train(), trk.train(), pred.train(), emb.train(), fuser.train()
+    dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train()
     probe_seq = torch.randint(0, 4, (1, 8192), device=dev)
     dna_params = used_parameters(dna, probe_seq, dtype)
     params = (dna_params + list(trk.parameters()) + list(pred.parameters()) + list(emb.parameters())
-              + list(fuser.parameters()))
+              + list(fuser.parameters()) + list(reads.parameters()))
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95))
     scaler = torch.amp.GradScaler("cuda", enabled=dtype == "fp16")
     out.mkdir(parents=True, exist_ok=True)
@@ -294,6 +308,12 @@ def train(out: Path,
         emb.load_state_dict(s["emb"])
         if fuse:
             fuser.load_state_dict(s["fuse"])
+        if readout_weight:
+            if "readout" not in s:
+                raise typer.BadParameter(
+                    f"{ck} was trained without a readout head: resume it with --readout-weight 0, or start "
+                    "a run of its own")
+            reads.load_state_dict(s["readout"])
         opt.load_state_dict(s["optimizer"])
         step0 = int(s["step"])
     code = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
@@ -305,6 +325,7 @@ def train(out: Path,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
                   dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
+                  readout_weight=readout_weight, readout_cells=readout_cells,
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
@@ -321,7 +342,10 @@ def train(out: Path,
                                    f"{srcs[n].share:g}" for i, n in enumerate(names))
         + f"; stores read down to {finest} bases; {cell}-base cells; DNA encoder {record['parameters']['dna'] / 1e6:.1f} M, track "
           f"encoders {record['parameters']['track'] / 1e6:.2f} M ({track_kind}), predictors "
-          f"{record['parameters']['pred'] / 1e6:.2f} M, embedding linear; windows of {window} bases x {batch}")
+          f"{record['parameters']['pred'] / 1e6:.2f} M, embedding linear"
+        + (f", readout {sum(q_.numel() for q_ in reads.parameters()) / 1e6:.2f} M at weight {readout_weight:g}"
+           + (f" on {readout_cells} cells a window" if readout_cells else "") if readout_weight else "")
+        + f"; windows of {window} bases x {batch}")
 
     for n_, line in group_lines.items():
         say(f"merged: {n_}: {line}")
@@ -332,6 +356,8 @@ def train(out: Path,
                      record=record)
         if fuse:
             state["fuse"] = fuser.state_dict()
+        if readout_weight:
+            state["readout"] = reads.state_dict()
         if with_opt:
             state["optimizer"] = opt.state_dict()
         tmp = Path(str(path) + ".tmp")
@@ -395,15 +421,24 @@ def train(out: Path,
 
     def forward(n, codes, x, cov, gen_=None, diagnostics=False, train_step=False, vis=None):
         """``vis`` (merged design): the columns this step shows. They enter the core with the DNA; the target
-        is the track state of the others. None, or nothing shown: DNA alone predicts every track."""
-        if vis is not None and vis.any():
-            v = torch.from_numpy(vis).to(dev)
-            with torch.no_grad():
+        is the track state of the others. None, or nothing shown: DNA alone predicts every track.
+        With a readout head, the DNA states also answer the hidden columns' own values (:class:`J.Readout`),
+        and that loss is added here."""
+        v = torch.from_numpy(vis).to(dev) if vis is not None and bool(vis.any()) else None
+        xn = None
+        if v is not None or readout_weight:
+            with torch.no_grad():                  # once a step: ``normalised`` follows the running statistics
                 xn = trk[n].normalised(x.to(dev))
+        if v is not None:
             with autocast_of(dtype):
                 hd = J.dna_states(dna, codes.to(dev), extra=fuser[n](xn, v))
                 zp, ed = pred[n](hd), emb(hd)
             ht, zt = trk[n](xn, cov.to(dev) & ~v, normalised=True)
+        elif xn is not None:
+            with autocast_of(dtype):
+                hd = J.dna_states(dna, codes.to(dev))
+                zp, ed = pred[n](hd), emb(hd)
+            ht, zt = trk[n](xn, cov.to(dev), normalised=True)
         else:
             with autocast_of(dtype):
                 hd = J.dna_states(dna, codes.to(dev))
@@ -423,10 +458,23 @@ def train(out: Path,
                     bank_dna.append(ed[b_, pick].detach().float())
                     bank_trk[n].append(zt[b_, pick].detach().float())
                 del bank_dna[:-bank], bank_trk[n][:-bank]
+        if readout_weight:
+            # the columns this step hid and the genome measures: never one the model was given as an input
+            scored = J.scored_columns(cov.to(dev), v, trk[n].sub)
+            pick = (torch.randperm(hd.shape[1], device=dev)[:readout_cells]
+                    if readout_cells and hd.shape[1] > readout_cells else None)
+            with autocast_of(dtype):
+                answer = reads[n](hd if pick is None else hd[:, pick])
+            r_ = J.readout_loss(answer, xn if pick is None else xn[:, pick], scored)
+            total_, parts_ = out_
+            parts_["readout"] = float(r_.detach())
+            parts_["readout_columns"] = float(scored.sum()) / max(scored.shape[0], 1)
+            out_ = (total_ + readout_weight * r_, parts_)
+            parts_["total"] = float(out_[0].detach())
         return out_
 
     def evaluate() -> dict:
-        dna.eval(), trk.eval(), pred.eval(), emb.eval(), fuser.eval()
+        dna.eval(), trk.eval(), pred.eval(), emb.eval(), fuser.eval(), reads.eval()
         g = torch.Generator(device=dev).manual_seed(seed)
         acc: dict = {}
         with torch.no_grad():
@@ -437,7 +485,7 @@ def train(out: Path,
                         acc.setdefault(k_, []).append(v)
                         if k_ == "corr":
                             acc.setdefault(f"corr_{n}", []).append(v)
-        dna.train(), trk.train(), pred.train(), emb.train(), fuser.train()
+        dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train()
         return {k_: float(np.mean(v)) for k_, v in acc.items()}
 
     keep_at = {int(s) for s in keep.split(",") if s}
@@ -487,6 +535,8 @@ def train(out: Path,
                 f"{t_data / m:.2f} s waiting for data, {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB peak"
                 + (f"; tracks shown in {shown[0]} of {step - step0} steps, {shown[1] / max(step - step0, 1):.2f} "
                    f"of the columns on average" if fuse else "")
+                + (f"; readout {row['readout']:.4f} on {row['readout_columns']:.0f} hidden columns"
+                   if readout_weight else "")
                 + ("" if len(names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())))
             acc, t_data, t_step = {}, 0.0, 0.0
             rows = [row]
@@ -500,12 +550,15 @@ def train(out: Path,
                     f"{ev['rank_dna']:.1f} of {d_model}; of {d_z}: embedding {ev['rank_emb']:.1f}, prediction "
                     f"{ev['rank_pred']:.1f}, track {ev['rank_trk']:.1f}; smallest std embedding "
                     f"{ev['std_min_emb']:.3f}, track {ev['std_min_trk']:.3f}; sample share DNA "
-                    f"{ev['share_dna']:.3f}, track {ev['share_trk']:.3f}")
+                    f"{ev['share_dna']:.3f}, track {ev['share_trk']:.3f}"
+                    + (f"; readout {ev['readout']:.4f} (DNA alone, every measured column)" if readout_weight
+                       else ""))
             if fields is None:
                 fields = (["step", "phase", "total", "pred", "mse", "corr", "reg_dna", "reg_trk", "level_dna",
                            "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna", "supply_dna",
                            "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
-                           "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk"]
+                           "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk",
+                           "readout", "readout_columns"]
                           + [f"corr_{k_}" for k_ in names])
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
@@ -1017,6 +1070,136 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     json.dump(dict(source=source, hidden_cell_types=len(chosen), hidden_columns=int(hidden.sum()),
                    targets=len(tcols), fit_windows=n_fit, held_windows=len(offs[1]),
                    steps={m[0]: m[4] for m in models}, rows=res), open(out, "w"), indent=1)
+
+
+def window_moments(p: torch.Tensor, y: torch.Tensor) -> np.ndarray:
+    """Per target, over one window's cells: ``sx, sy, sxx, syy, sxy, n`` of a prediction ``p`` ``[cells, targets]``
+    against its target ``y``. Kept per window and per target, so a reviewer can pool them differently — by cell
+    type, by target, over resampled windows — without the model (``save-the-rows-a-reviewer-may-reslice``)."""
+    p, y = p.double(), y.double()
+    n = torch.full((p.shape[1],), float(p.shape[0]), dtype=torch.float64)
+    return torch.stack([p.sum(0), y.sum(0), (p * p).sum(0), (y * y).sum(0), (p * y).sum(0), n], -1).cpu().numpy()
+
+
+def pearson_of_sums(m: np.ndarray) -> np.ndarray:
+    """Pearson correlation per target from summed :func:`window_moments` (``[..., 6]``)."""
+    sx, sy, sxx, syy, sxy, n = np.moveaxis(m, -1, 0)
+    return (n * sxy - sx * sy) / np.sqrt(np.maximum((n * sxx - sx ** 2) * (n * syy - sy ** 2), 1e-30))
+
+
+@app.command("jepa-readout")
+def jepa_readout(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT (merged runs "
+                                                                             "trained with --readout-weight)"),
+                 sources: Path = typer.Option(..., help="the genomes and their track stores, as for train"),
+                 labels: list[Path] = typer.Option(..., help="the channels' cell types, as for train --fuse"),
+                 source: str = typer.Option("human", help="the genome to test on"),
+                 hide: int = typer.Option(24, help="cell types hidden whole (drawn among those with 2 to 400 "
+                                                   "columns), as fused-probe draws them"),
+                 finest: int = 8, fit_windows: int = 24, held_windows: int = 12, window: int = 131072,
+                 max_targets: int = 512, cell: int = typer.Option(64, help="bases per cell of the encoders scored"),
+                 against: str = typer.Option("", help="a row's name: paired differences against it"),
+                 dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
+    """The merged model's own answer for the hidden cell types (the redesign, D15).
+
+    The same test as ``fused-probe`` — ``--hide`` whole cell types hidden, every other track shown — scored on the
+    model's **own** prediction through its readout head, not on a ridge fitted afterwards on its states. Per
+    checkpoint: ``LABEL:shown``, the readout from its states with the other cell types shown, and ``LABEL:dna``,
+    the readout from DNA alone. Scored on held-out windows, which the head has never met.
+
+    With the same ``--seed``, ``--hide``, ``--finest``, ``--fit-windows``, ``--held-windows``, ``--window``,
+    ``--max-targets`` and ``--source``, the hidden cell types, the targets and the held-out windows are the same
+    draws as ``fused-probe``'s, so the two numbers are the same rows read by two estimators. (This command fits
+    nothing; the fit windows are drawn and not read, which is what keeps the held-out ones aligned.) The head
+    answers the normalised value and the correlation is taken against log1p of the table, as there: the
+    normalisation is per column and affine with a positive scale, so it is the same correlation either way."""
+    dev = torch.device("cuda")
+    torch.cuda.init()
+    rng = np.random.default_rng(30_000 + seed)
+    sp = next(x for x in json.load(open(sources)) if x["name"] == source)
+    src = Source(sp, finest, window, cell)
+    groups, line = groupings_of(sp, src.table, read_labels(labels))
+    if len(groups) < 2:
+        raise typer.BadParameter(f"{source}: no cell-type labels")
+    by_cell = groups[1]
+    signed = np.repeat(np.array(src.table.signed), src.table.features)
+    ok = [int(g_) for g_ in np.unique(by_cell)
+          if 2 <= int((by_cell == g_).sum()) <= 400 and not signed[by_cell == g_].any()]
+    chosen = np.sort(rng.choice(ok, min(hide, len(ok)), replace=False))
+    hidden = np.isin(by_cell, chosen)
+    vis = torch.from_numpy(~hidden).to(dev)
+    tcols = np.flatnonzero(hidden)
+    if len(tcols) > max_targets:
+        tcols = np.sort(rng.choice(tcols, max_targets, replace=False))
+    print(f"{source}: {line}; hidden: {len(chosen)} cell types, {int(hidden.sum())} columns ({len(tcols)} read "
+          f"out); shown: {int((~hidden).sum())} columns", flush=True)
+    offs = ([o for o in (src.draw(rng, True) for _ in range(fit_windows)) if o is not None],
+            [o for o in (src.draw(rng, False) for _ in range(held_windows)) if o is not None])
+    if not offs[1]:
+        raise typer.BadParameter(f"{source}: no held-out window")
+    models = []
+    for spec in checkpoints:
+        label, path = spec.split("=", 1)
+        s = torch.load(path, map_location="cpu", weights_only=False)
+        if "readout" not in s:
+            raise typer.BadParameter(f"{label}: trained without a readout head; fused-probe reads it with a ridge")
+        dna = G.KronGenome(G.KronGenomeConfig(**s["dna_config"]))
+        dna.load_state_dict(s["dna"])
+        if 2 ** dna.config.n_down != cell:
+            raise typer.BadParameter(f"{label}: a {2 ** dna.config.n_down}-base cell, and the tracks are read at "
+                                     f"{cell}; give --cell {2 ** dna.config.n_down}")
+        own = lambda d_: {k_[len(source) + 1:]: v for k_, v in d_.items() if k_.startswith(source + ".")}  # noqa: E731
+        enc = J.TrackEncoder(J.JTrackConfig(**s["sources"][source]))
+        enc.load_state_dict(own(s["track"]))
+        fuse_m = J.TrackFuse(src.table.n, dna.config.d_model)
+        fuse_m.load_state_dict(own(s["fuse"]))
+        rd = J.Readout(src.table.n, dna.config.d_model)
+        rd.load_state_dict(own(s["readout"]))
+        models.append((label, dna.to(dev).eval(), enc.to(dev).eval(), fuse_m.to(dev).eval(), rd.to(dev).eval(),
+                       int(s["step"])))
+    moms: dict = {}
+    t0 = time.time()
+    for o in offs[1]:
+        codes, x, _ = src.read(o, False)
+        y = torch.from_numpy(np.log1p(x[:, tcols].clip(min=0))).to(dev)
+        c_, x_ = torch.from_numpy(codes).to(dev)[None], torch.from_numpy(x).to(dev)[None]
+        with torch.no_grad():
+            for label, dna, enc, fuse_m, rd, _ in models:
+                xn = enc.normalised(x_)
+                with autocast_of(dtype):
+                    a_dna = rd(J.dna_states(dna, c_))[0].float()[:, tcols]
+                    a_shown = rd(J.dna_states(dna, c_, extra=fuse_m(xn, vis)))[0].float()[:, tcols]
+                moms.setdefault(f"{label}:dna", []).append(window_moments(a_dna, y))
+                moms.setdefault(f"{label}:shown", []).append(window_moments(a_shown, y))
+        del x_, y
+    moms = {k_: np.stack(v) for k_, v in moms.items()}          # [windows, targets, 6]
+    print(f"{len(offs[1])} held-out windows read in {time.time() - t0:.0f} s", flush=True)
+    brng = np.random.default_rng(seed)
+    idx = brng.integers(0, len(offs[1]), (draws, len(offs[1])))
+    res, per_target = {}, {}
+    for name, m in moms.items():
+        r = pearson_of_sums(m.sum(0))
+        boot = pearson_of_sums(m[idx].sum(1)).mean(1)
+        lo, hi = np.percentile(boot, [2.5, 97.5])
+        res[name] = dict(pearson=float(r.mean()), ci=[float(lo), float(hi)])
+        per_target[name] = [float(v) for v in r]
+        print(f"{name}: hidden cell types {r.mean():.4f} [{lo:.4f}, {hi:.4f}]", flush=True)
+    if against:
+        if against not in moms:
+            raise typer.BadParameter(f"--against {against}: not one of {', '.join(moms)}")
+        for name in res:
+            if name == against:
+                continue
+            dd = (pearson_of_sums(moms[name][idx].sum(1)) - pearson_of_sums(moms[against][idx].sum(1))).mean(1)
+            lo, hi = np.percentile(dd, [2.5, 97.5])
+            res[name]["minus_" + against] = [res[name]["pearson"] - res[against]["pearson"], float(lo), float(hi)]
+            print(f"{name} minus {against}: {res[name]['minus_' + against][0]:+.4f} [{lo:+.4f}, {hi:+.4f}]",
+                  flush=True)
+    json.dump(dict(source=source, hidden_cell_types=len(chosen), hidden_columns=int(hidden.sum()),
+                   targets=len(tcols), fit_windows=len(offs[0]), held_windows=len(offs[1]),
+                   steps={m[0]: m[5] for m in models}, rows=res,
+                   target_columns=[int(c_) for c_ in tcols],
+                   target_cell_types=[int(g_) for g_ in by_cell[tcols]],
+                   per_target=per_target), open(out, "w"), indent=1)
 
 
 if __name__ == "__main__":

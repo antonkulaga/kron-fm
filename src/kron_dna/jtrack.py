@@ -418,6 +418,53 @@ class Predictor(nn.Module):
         return self.net(h)
 
 
+class Readout(nn.Module):
+    """Per cell: DNA state -> the normalised value of every track column (:meth:`TrackEncoder.normalised`).
+
+    The redesign (Anton, 18 Dec, D15 on b2bdaad): the merged model answers for the hidden cell types' measurements
+    **itself**, through its own weights, instead of a ridge fitted afterwards on its states. It is the mirror of
+    :class:`TrackFuse`'s ``inp``, which takes the visible columns in; :func:`readout_loss` scores only the columns
+    the step hid, so the head is never shown a target it was given as an input.
+
+    A linear map, like the fuse layer and the embedding: what the answer needs has to be in the DNA encoder's
+    states, as for :class:`Predictor`. It starts at zero, so at step 0 it answers each column's genome mean (0,
+    after the running statistics) and the loss is the targets' own variance; the DNA trunk feels it from step 1 on.
+
+    Its output is the *normalised* value, not log1p of the table. The normalisation is per column and affine with a
+    positive scale, so a correlation against it is the same number as a correlation against log1p of the table: the
+    readout's score is comparable with a ridge's, column by column."""
+
+    def __init__(self, columns: int, d_dna: int) -> None:
+        super().__init__()
+        self.out = nn.Linear(d_dna, columns)
+        nn.init.zeros_(self.out.weight)
+        nn.init.zeros_(self.out.bias)
+
+    def forward(self, h: torch.Tensor) -> torch.Tensor:        # [B, cells, d_dna] -> [B, cells, columns]
+        return self.out(h)
+
+
+def scored_columns(covered: torch.Tensor, visible: torch.Tensor | None, sub: int = 1) -> torch.Tensor:
+    """The columns a readout step is scored on, ``[B, columns]``: measured in this window (``covered``
+    ``[B, channels]``, each channel repeated over the ``sub`` sub-bins it holds, as :meth:`TrackEncoder.forward`
+    repeats it) **and** hidden from the model (``visible`` ``[columns]``; None, or a step that shows nothing:
+    every measured column)."""
+    cols = covered.repeat(1, sub)
+    return cols if visible is None else cols & ~visible
+
+
+def readout_loss(p: torch.Tensor, xn: torch.Tensor, scored: torch.Tensor) -> torch.Tensor:
+    """Mean squared error of a :class:`Readout`'s answer ``p`` ``[B, cells, columns]`` against the normalised
+    table ``xn`` of the same shape, over the columns ``scored`` ``[B, columns]`` alone — in training, the ones the
+    step hid *and* the genome measures. Averaged over the scored scalars, so it does not change with how many
+    columns a step hides. Zero (and with no gradient) when a step scores nothing."""
+    m = scored.unsqueeze(1).to(torch.float32)
+    n = float(m.sum()) * p.shape[1]
+    if n == 0:
+        return p.sum().float() * 0.0
+    return (((p.float() - xn.float()) ** 2) * m).sum() / n
+
+
 class Embedding(nn.Module):
     """The DNA states' embedding into the shared space, a linear map: the endpoint the DNA side's regulariser acts
     on (SADL's projector output). The prediction does not pass through it."""

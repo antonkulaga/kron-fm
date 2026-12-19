@@ -2800,3 +2800,34 @@ separation and the anchor. **Any script whose result a reviewer may re-slice sho
   **Stop treating this benchmark as the contact head's target.** Recorded as cd49cee.
 - **Next:** train a contact head on the eleven 100 kb stores and run `contact_bench` on it — about one
   card-hour, and the first contact experiment that knows the ceiling it aims at.
+
+## The merged JEPA's readout head (D15, 19 Dec)
+
+Anton's **"Redesign"** of the merged DNA-and-tracks JEPA, assigned to me by the trainer (652105461): the model
+must predict the hidden cell type's measurements **through its own predictor**, so the score is the model's own
+prediction and not a ridge fitted afterwards on its 384-number states.
+
+What landed: a **readout head**, per cell, DNA state → the normalised value of **every** track column, trained
+**only on the columns that step hid** (`J.Readout`, `J.readout_loss`, `J.scored_columns`; `jepa_tracks train
+--readout-weight`), and a scoring command `jepa_tracks jepa-readout` that is `fused-probe`'s test read by the
+model's own head instead of a ridge.
+
+- **It is the mirror of `TrackFuse.inp`**, which takes the visible columns in. A linear map, zero at the start,
+  so before it learns anything it answers each column's genome mean and its loss is the targets' own variance.
+- **Why it can be trained on the hidden columns at all:** `RunningNorm` is **per channel**, so a hidden column's
+  value moves only its own mean and variance, which scale only its own column, which `TrackFuse` multiplies by
+  zero. astra checked this on trainer a6eae00 and agrees for a forward pass with finite inputs and a fixed mask.
+  Tested: `test_a_hidden_measurement_does_not_reach_the_encoder_s_input_but_does_reach_the_readout_s_target`.
+- **It answers the normalised value, not log1p of the table.** The normalisation is per column and affine with a
+  positive scale, so a correlation against either is the same number: the head's score is comparable with a
+  ridge's, column by column.
+- **⚠ The 0.391 bar was set by a ridge, a different estimator.** The ridge is *fitted on the held-out windows'
+  own states*; the readout head meets those windows for the first time at scoring. The new number is the harder
+  one and may come out lower while the model is better. The comparison to make is `jepa-readout` against
+  `fused-probe` **run with the same `--seed`, `--hide`, `--finest`, `--fit-windows`, `--held-windows`,
+  `--window`, `--max-targets` and `--source`**: then the hidden cell types, the targets and the held-out windows
+  are the same draws, and only the estimator differs. (`jepa-readout` fits nothing; it draws the fit windows and
+  does not read them, which is what keeps the held-out ones aligned.)
+- **The rows are kept** (`per_target`, `target_columns`, `target_cell_types` in the result JSON, plus each row's
+  bootstrap interval): a pooling by cell type, by band of targets or over resampled windows is answered from the
+  file, with no second run on a card.
