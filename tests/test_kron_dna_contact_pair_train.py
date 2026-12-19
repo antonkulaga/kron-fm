@@ -104,3 +104,11 @@ def test_the_batch_feeds_the_head_and_the_loss_falls_on_a_learnable_target():
             first = float(loss.detach())
         last = float(loss.detach())
     assert last < first * 0.3, f"the head should learn a target its states determine: {first} -> {last}"
+
+
+def test_the_tiling_says_how_far_it_has_got_and_how_long_is_left():
+    """The first run on real data (19 Dec, job 6944526) printed one header and then nothing for ten minutes,
+    because the tiling is the slow half and was silent. The estimate is read off the rate so far."""
+    assert PT.progress_line(50, 200, 48, 60.0) == "  tiling 50/200 windows (48 kept), 60 s, ~180 s left"
+    assert PT.progress_line(200, 200, 200, 240.0).endswith("~0 s left")
+    assert "0/0" in PT.progress_line(0, 0, 0, 0.0)          # no window at all: no division by zero

@@ -85,6 +85,14 @@ def batch_pairs(states: list[np.ndarray], targets: dict, seps: dict, pairs: list
     return sa, sb, sep, tgt, ca, cb
 
 
+def progress_line(done: int, total: int, kept: int, elapsed: float) -> str:
+    """One line of the tiling's progress, with the time left read off the rate so far. The tiling is the slow
+    half of a run and used to say nothing while it went: the first run on real data sat silent for ten minutes
+    and there was no way to tell a slow pass from a hung one."""
+    left = elapsed / done * (total - done) if done else 0.0
+    return f"  tiling {done}/{total} windows ({kept} kept), {elapsed:.0f} s, ~{left:.0f} s left"
+
+
 def as_core(pooled: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """Pooled cell states as the (core, cells) a head takes, one bin per cell: ``pool_cells`` averages the
     bins of a cell, so one bin per cell averages to itself."""
@@ -145,11 +153,16 @@ def main(argv: list[str]) -> None:
         """The tiling's states, and the labelled pairs formed from them. One pass per window, not per pair."""
         wins = tiled(contigs, chroms, take, stride)
         states, keep = [], []
-        for at, chrom in wins:
+        # the tiling is the slow half and said nothing while it ran: the first real run sat silent for ten
+        # minutes and there was no way to tell a slow pass from a hung one
+        t_tile = time.time()
+        for n_, (at, chrom) in enumerate(wins, 1):
             s = states_at(at)
             if s is not None and s.shape[0] > 0:
                 states.append(s)
                 keep.append((at, chrom))
+            if n_ % 50 == 0 or n_ == len(wins):
+                print(progress_line(n_, len(wins), len(states), time.time() - t_tile), flush=True)
         got, tgts, seps = [], {}, {}
         for a, b in pairs_within(keep, reach_bases, take):
             p = stores.pair(keep[a][0], keep[b][0], take, unit)
