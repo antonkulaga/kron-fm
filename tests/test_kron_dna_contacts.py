@@ -323,3 +323,88 @@ def test_reversing_the_windows_negates_the_separation(tmp_path: Path) -> None:
     one = s.pair(0, 20_000, 16_384, 128)
     other = s.pair(20_000, 0, 16_384, 128)
     assert np.array_equal(one[3], -other[3].T)
+
+
+def pair_head(d: int = 12, w: int = 8, reach: int = 6, tracks: int = 2) -> "C.ContactPairHead":
+    torch.manual_seed(0)
+    return C.ContactPairHead(d, w, reach, tracks).eval()
+
+
+def test_the_pair_head_reads_a_pair_the_same_from_either_end() -> None:
+    """A contact is one quantity, so swapping the two windows must transpose the answer and change nothing
+    else -- the same property the within-window head has by building its features both ways."""
+    h = pair_head()
+    ca = torch.arange(4).repeat_interleave(2).unsqueeze(0)
+    cb = torch.arange(3).repeat_interleave(2).unsqueeze(0)
+    a, b = torch.randn(1, 8, 12), torch.randn(1, 6, 12)
+    sep = torch.randint(0, 5, (1, 4, 3))
+    with torch.no_grad():
+        one = h(a, ca, b, cb, sep, 4, 3)
+        other = h(b, cb, a, ca, sep.transpose(1, 2), 3, 4)
+    assert one.shape == (1, 4, 3, 2)
+    assert torch.allclose(one, other.transpose(1, 2), atol=1e-6)
+
+
+def test_the_pair_head_uses_the_separation_it_is_given_not_the_index_difference() -> None:
+    """The whole arithmetic the within-window head assumes: across windows the separation is not j - i, so
+    two runs differing only in the separation must differ in the answer."""
+    h = pair_head()
+    ca = torch.arange(3).unsqueeze(0)
+    cb = torch.arange(3).unsqueeze(0)
+    a, b = torch.randn(1, 3, 12), torch.randn(1, 3, 12)
+    with torch.no_grad():
+        near = h(a, ca, b, cb, torch.zeros(1, 3, 3, dtype=torch.long), 3, 3)
+        far = h(a, ca, b, cb, torch.full((1, 3, 3), 4, dtype=torch.long), 3, 3)
+    assert not torch.allclose(near, far)
+
+
+def test_a_separation_past_the_reach_is_answered_rather_than_crashing() -> None:
+    """A paired sampler produces these by design. The lookup is clamped to the last row and the pair is
+    masked by the target, as pairs past a window's end already are."""
+    h = pair_head(reach=6)
+    ca = cb = torch.arange(2).unsqueeze(0)
+    a, b = torch.randn(1, 2, 12), torch.randn(1, 2, 12)
+    with torch.no_grad():
+        got = h(a, ca, b, cb, torch.tensor([[[5, 900], [20_000, 5]]]), 2, 2)
+    assert torch.isfinite(got).all()
+    with torch.no_grad():
+        at_last = h(a, ca, b, cb, torch.full((1, 2, 2), 5, dtype=torch.long), 2, 2)
+        beyond = h(a, ca, b, cb, torch.full((1, 2, 2), 999, dtype=torch.long), 2, 2)
+    assert torch.allclose(at_last, beyond), "past the reach everything shares the last embedding row"
+
+
+def test_the_sign_of_the_separation_does_not_change_the_answer() -> None:
+    h = pair_head()
+    ca = cb = torch.arange(3).unsqueeze(0)
+    a, b = torch.randn(1, 3, 12), torch.randn(1, 3, 12)
+    sep = torch.tensor([[[1, -2, 3], [-1, 2, -3], [0, 1, -1]]])
+    with torch.no_grad():
+        assert torch.allclose(h(a, ca, b, cb, sep, 3, 3), h(a, ca, b, cb, -sep, 3, 3))
+
+
+def test_a_within_window_head_s_weights_load_into_the_pair_head() -> None:
+    """The two must be comparable on the same footing, so the layers keep ContactHead's names and shapes."""
+    within = C.ContactHead(12, 8, 6, 2)
+    across = C.ContactPairHead(12, 8, 6, 2)
+    got = across.load_state_dict(within.state_dict(), strict=True)   # strict: raises on any key mismatch
+    assert not got.missing_keys and not got.unexpected_keys
+    for (k, v), (k2, v2) in zip(sorted(within.state_dict().items()), sorted(across.state_dict().items())):
+        assert k == k2 and torch.equal(v, v2)
+
+
+def test_the_pair_head_agrees_with_the_within_window_head_when_both_ends_are_one_window() -> None:
+    """A sanity bridge: give the pair head the same window twice with the index difference as the
+    separation, and each pair must match what the within-window head computes for it."""
+    within = C.ContactHead(12, 8, 6, 2).eval()
+    across = C.ContactPairHead(12, 8, 6, 2).eval()
+    across.load_state_dict(within.state_dict())
+    cells = torch.arange(5).repeat_interleave(2).unsqueeze(0)
+    core = torch.randn(1, 10, 12)
+    i = torch.arange(5)
+    sep = (i.unsqueeze(0) - i.unsqueeze(1)).unsqueeze(0)
+    with torch.no_grad():
+        got = across(core, cells, core, cells, sep, 5, 5)
+        want = within(core, cells, 5)
+    for a in range(5):
+        for d in range(min(6, 5 - a)):
+            assert torch.allclose(got[0, a, a + d], want[0, a, d], atol=1e-5), (a, d)

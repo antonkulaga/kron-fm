@@ -179,6 +179,47 @@ class ContactHead(nn.Module):
         return self.out(pair + self.distance.weight.to(pair.dtype))
 
 
+class ContactPairHead(nn.Module):
+    """Contacts between the cells of **two windows**, which ``ContactHead`` cannot give: it builds a pair from a
+    cell and the cell ``d`` ahead *in the same sequence*, so both ends must sit in one window. Every labelled
+    pair of the 5 kb stores does; with the stores re-exported at 100 kb out to 20 Mb a pair can be twenty times
+    the context apart, and then no single window holds both ends.
+
+    The layers are ``ContactHead``'s, by the same names and shapes, so a within-window head's weights load into
+    this one and the two can be compared on the same footing.
+
+    The one real change is the distance. Within a window the separation is the index difference and the
+    ``unfold`` assumes it; across windows it is ``(start_b - start_a) / cell + (j - i)`` and must be given.
+    **A paired sampler produces separations past the embedding by design**, that being the point of the loader,
+    so the lookup is clamped to the last row and the pairs past ``reach`` are masked by the target, as the pairs
+    past the window's end already are (astra, 651962000).
+    """
+
+    def __init__(self, d_model: int, width: int, reach: int, tracks: int) -> None:
+        super().__init__()
+        self.reach = int(reach)
+        self.inp = nn.Sequential(nn.Linear(d_model, 2 * width), nn.GELU())
+        self.left, self.right = nn.Linear(2 * width, width), nn.Linear(2 * width, width)
+        self.distance = nn.Embedding(self.reach, width)
+        self.out = nn.Sequential(nn.RMSNorm(width, eps=1e-5), nn.Linear(width, width), nn.GELU(),
+                                 nn.Linear(width, tracks))
+
+    def forward(self, core_a: torch.Tensor, cells_a: torch.Tensor, core_b: torch.Tensor,
+                cells_b: torch.Tensor, separation: torch.Tensor, n_a: int | None = None,
+                n_b: int | None = None) -> torch.Tensor:
+        """``[B, C_a, C_b, tracks]``, entry (i, j) for cell ``i`` of the first window against cell ``j`` of the
+        second. ``separation`` ``[B, C_a, C_b]`` long, how many cells apart that pair is, as
+        ``ContactStores.pair`` returns it; its sign does not matter, since a contact reads the same either way.
+        A pair past ``reach`` gets a value all the same: mask it with the target."""
+        ua = self.inp(pool_cells(core_a, cells_a, n_a))                        # [B, C_a, 2w]
+        ub = self.inp(pool_cells(core_b, cells_b, n_b))                        # [B, C_b, 2w]
+        la, ra = self.left(ua), self.right(ua)
+        lb, rb = self.left(ub), self.right(ub)
+        pair = la.unsqueeze(2) * rb.unsqueeze(1) + lb.unsqueeze(1) * ra.unsqueeze(2)   # [B, C_a, C_b, w]
+        d = separation.abs().clamp(max=self.reach - 1)
+        return self.out(pair + self.distance(d).to(pair.dtype))
+
+
 class ContactProfileHead(nn.Module):
     """Each cell's contacts read from that cell's state alone: for cell i, its contact with the cell d ahead
     (i + d) and with the cell d behind (i - d), for every d below ``reach``, per track. ``ContactHead`` is given
