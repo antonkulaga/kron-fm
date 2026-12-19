@@ -49,7 +49,7 @@ BENCH = "/data/uq2347/scratch/kron-dna"
 HELD = ("chr8", "chr9")
 
 
-def dna_recipe(d_model: int = 384, n_layers: int = 9) -> G.KronGenomeConfig:
+def dna_recipe(d_model: int = 384, n_layers: int = 9, cell: int = 64) -> G.KronGenomeConfig:
     """The 64 bp full run's encoder (N-SCRATCH64FULL): 256 stem channels, 64-base cells, a 9 x 8-head core with its
     memory tiers and the attention block after layer 5; no decoder half, no heads, no context ids."""
     tiers = [[3, 2, 3000, 30000], [4, 2, 3000, 30000], [5, 2, 3000, 30000], [6, 2, 3000, 30000],
@@ -57,7 +57,7 @@ def dna_recipe(d_model: int = 384, n_layers: int = 9) -> G.KronGenomeConfig:
              [8, 2, 30000, 300000]]
     full = (d_model, n_layers) == (384, 9)
     return G.KronGenomeConfig(d_model=d_model, n_heads=8, n_layers=n_layers, ff_units=3 * d_model, dropout=0.1,
-                              stem_channels=256, n_down=6, arch="v2", decoder="fuse", head_dim=128,
+                              stem_channels=256, n_down=int(math.log2(cell)), arch="v2", decoder="fuse", head_dim=128,
                               layer_tiers=tiers if full else [], coarse_after=5 if full else 0,
                               coarse_kind="attention", coarse_width=128, coarse_heads=4)
 
@@ -112,14 +112,14 @@ class Source:
     (how often a step draws it), and where training may read: ``split`` (a per-base file, code 1 = training) or
     ``held_out`` (chromosomes left out)."""
 
-    def __init__(self, spec: dict, finest: int, window: int) -> None:
+    def __init__(self, spec: dict, finest: int, window: int, cell: int = 64) -> None:
         self.name, self.share = spec["name"], float(spec.get("share", 1.0))
         self.gen = Genome(spec["genome"])
         f = int(spec.get("finest", finest))                  # a source may set its own (cattle and rat: 1)
-        self.table = J.TrackTable.open(list(spec["stores"]), cell=64, finest=None if f >= 64 else f)
+        self.table = J.TrackTable.open(list(spec["stores"]), cell=cell, finest=None if f >= cell else f)
         self.split = np.memmap(spec["split"], dtype=np.uint8, mode="r") if spec.get("split") else None
         held = tuple(spec.get("held_out", ()))
-        self.window, self.grid = window, int(np.lcm(self.table.grid, 64))
+        self.window, self.grid = window, int(np.lcm(self.table.grid, cell))
         if window % self.grid:
             raise typer.BadParameter(f"{self.name}: --window must be a multiple of {self.grid}")
         rows = [(r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])) for r in self.gen.contigs
@@ -171,6 +171,9 @@ def train(out: Path,
                                               "bases (8: an 8-bp store keeps its 8 sub-bins per 64-base cell; 64: "
                                               "all at the cell, as the first trials). A source's own \"finest\" "
                                               "in --sources overrides it"),
+          cell: int = typer.Option(64, help="bases per cell of the DNA encoder: 64 (the 64 bp full run's), 32, 16 or 8; "
+                                            "a 16-base encoder has four times the cells per window, so on an "
+                                            "11 GB card it takes --window 32768"),
           track_kind: str = typer.Option("conv", help="conv (learned) | core (merged: the tracks go through the DNA "
                                                       "encoder's own core) | fixed (the control: a fixed projection)"),
           steps: int = 20000, window: int = 131072, batch: int = 1,
@@ -201,13 +204,15 @@ def train(out: Path,
         if not one:
             raise typer.BadParameter("no store: give --sources FILE, --stores-from RUN_DIR or --store NAME:PATH")
         specs = [dict(name="human", genome="hg38", stores=one, share=1.0, held_out=list(HELD))]
-    if finest < 1 or 64 % finest:
-        raise typer.BadParameter("--finest must divide the encoder's 64-base cell")
-    srcs = {sp["name"]: Source(sp, finest, window) for sp in specs}
+    if cell not in (8, 16, 32, 64):
+        raise typer.BadParameter("--cell is 8, 16, 32 or 64")
+    if finest < 1 or (finest < cell and cell % finest):
+        raise typer.BadParameter(f"--finest must divide the encoder's {cell}-base cell")
+    srcs = {sp["name"]: Source(sp, finest, window, cell) for sp in specs}
     names = list(srcs)
-    dcfg = dna_recipe(d_model, n_layers)
+    dcfg = dna_recipe(d_model, n_layers, cell)
     jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
-                             signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=64,
+                             signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
                              sub=1, track_kind=track_kind, track_width=track_width,
                              track_layers=track_layers, seed=seed) for n, s_ in srcs.items()}
     dna = G.KronGenome(dcfg).to(dev)
@@ -237,7 +242,7 @@ def train(out: Path,
                           capture_output=True, text=True).stdout.strip()
     n_par = lambda ps: sum(p.numel() for p in ps)                       # noqa: E731
     record = dict(code=code, sources=[dict(sp, channels=srcs[sp["name"]].table.n) for sp in specs],
-                  finest=finest, window=window, batch=batch, steps=steps, lr=lr,
+                  finest=finest, cell=cell, window=window, batch=batch, steps=steps, lr=lr,
                   warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
                   dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
@@ -255,7 +260,7 @@ def train(out: Path,
                                    f"{sum(srcs[n].table.channels)} channels ({srcs[n].table.n} columns) of "
                                    f"{len(srcs[n].table.names)} stores, share "
                                    f"{srcs[n].share:g}" for i, n in enumerate(names))
-        + f"; stores read down to {finest} bases; DNA encoder {record['parameters']['dna'] / 1e6:.1f} M, track "
+        + f"; stores read down to {finest} bases; {cell}-base cells; DNA encoder {record['parameters']['dna'] / 1e6:.1f} M, track "
           f"encoders {record['parameters']['track'] / 1e6:.2f} M ({track_kind}), predictors "
           f"{record['parameters']['pred'] / 1e6:.2f} M, embedding linear; windows of {window} bases x {batch}")
 
