@@ -1151,3 +1151,17 @@ fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read
   verdict is untouched. Cause of the misalignment left to the builder. `.worktrees/run-af4412f` removed.
   **Open: if the builder's own read differs, follow up there; Anton has not been pinged with this result** (it
   answers his 652716421 in part; say it in one line when he next asks or with the 70k post).
+
+19 Dec 22:45 CET. **Predictor measurement: the 22:35 rows are withdrawn, the repeat at the 30 % mask replaces them.**
+- Builder's hold (652940617, arrived as I posted): with 24 hidden cell types the target encoder sees 0.94 % of the
+  columns, far outside its training mask (`hide_mask` shows 20-80 % of the groups), so `:ztarget` and anything read
+  through its decoder is out of distribution there. **Any row that runs the target encoder is read only at a mask
+  inside 20-80 % (`--hide 750`); the 24-hidden setting is for the readout rows, which read DNA states.**
+- Repeat: job 6952080 (gpu2, 7 min, `fused-probe --predictor --hide 750` at cc86ff4; file
+  `jepatracks/fprobe-fuse-readout-30k-hide750-predictor.json`), posted under 652940617: `:ztarget` 0.528;
+  `:zpred-via-ztarget` 0.367 (-0.161 [-0.181, -0.142]); `:zpred` own decoder 0.506 (-0.022 [-0.037, -0.009] against
+  the target latent; -0.029 [-0.036, -0.022] against the ridge on the fused states 0.534). Reading posted: the
+  content survives the predictor almost whole; through the target latent's decoder it still loses 0.161; track
+  values never pass through the predicted latent, the verdict stands. Cause left to the builder.
+  **Open: when the builder's read is in, one line for Anton answering his predictor question (652716421); he has
+  not been pinged.** Worktree `.worktrees/run-cc86ff4` removed. State report corrected and re-kept.
