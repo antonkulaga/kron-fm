@@ -2559,9 +2559,29 @@ are in the site's own notes, not here.
   labelled pair sits within 1 Mb and so inside one window — true of the 5 kb stores only. With the 100 kb
   stores a labelled pair can be 20 Mb apart and **no single window of this model holds both ends**. The loader
   is the only way to use that data. The stores were the missing piece, not the argument.
-- **Caveat to carry with the ceiling:** agreement between maps is not proof of biology. Shared mappability and
-  copy-number artifacts agree too, and both are sequence-linked, so a model could score well on them. The
-  ceiling bounds what is predictable, not what is interesting.
+- **Astra's review (651942453) corrected two things, and the second changed the result** (328c96d, cb47117):
+  - **"Ceiling" was wrong and is withdrawn.** The head has one channel per map, so it may predict exactly what
+    the maps do not share; the between-map correlation cannot bound it, and it cannot separate
+    biosample-specific biology from noise either. What survives is the useful direction: **where maps agree,
+    reproducible structure exists to find.**
+  - **Compare two cell sizes over the same separations, or the comparison measures distance.** My first tables
+    set 5 kb at 0.01–1 Mb against 100 kb at 0.1–20 Mb. Matched (`bands_bases=`, job 6934939):
+
+    | Separation | 5 kb | 100 kb |
+    |---|---|---|
+    | 0.1–0.2 Mb | +0.398 | +0.723 |
+    | 0.4–0.6 Mb | +0.241 | +0.808 |
+    | 0.6–0.8 Mb | +0.095 | +0.808 |
+    | 0.8–1.0 Mb | +0.049 | +0.797 |
+
+    **The collapse with distance is the 5 kb cell, not the contacts.** The structure the head misses at
+    0.6–1 Mb is present and strongly reproducible, buried in shot noise. **The head is not failing to learn
+    something absent; it is failing to see something present.** This is a sharper claim than my own tables
+    could support — ask for the matched comparison before publishing a two-resolution table.
+- **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
+  artifacts agree too, and both are sequence-linked, so a model could score well on them.
+- **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
+  maps within 1 Mb. **No paired-window model exists**, and nothing measured stands in for one.
 - **The enhancer–gene benchmark reverses with power** (`enhancer_gene_power.py`, 01f3e14, 10 tests; job
   6934799). On all 12,839 pairs with 604 positives, **distance beats the ABC share form by 0.067 [−0.100,
   −0.036]**, where the 73-positive `pair_test` split had it +0.022 the other way. No split resolves a
