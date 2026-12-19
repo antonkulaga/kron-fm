@@ -631,3 +631,30 @@ small card, only after Anton's yes.
   without methylation at the same step. Number to watch: 30k against 0.515.
 - Progress report job 6935549 started 11:44, picked a card, queued the next report (6942608); no fault seen.
 - Old 64 bp run saved 91,000 at 11:42:25; restart at 12:40 from 91,000 with `WITH_T2T_RNA=1`.
+
+19 Dec 13:00 CET. **The 64 bp full run is restarted with the species sets (the handoff's delicate action, done).**
+- 12:37:09: `scancel 6866231` + sbatch in one command, with `WITH_T2T_RNA=1`; new job **6943260**
+  `kron-dna-N-SCRATCH64FULL-SP-C17`, gpu13 card 0, account cluster, code ac2fb50. Default option 1 taken in Anton's
+  silence (no word from him on 652004098 by 12:36): not a decision of his, so no DECISIONS entry.
+- Log: `continuing ... from step 91000`; `checkpoint-step91000.pt` kept in `N-SCRATCH64FULL-C16` (copy made 12:37:33
+  of the 11:42:25 save); rna462b 1614 outputs with `mmus_t2tmhaescv15: 620 (46 shared)`, chip492b with the liver
+  sets `(2 shared)`, ntv3 = 76 outputs, `--xhead-scale: starr6 x 0.1`. Manifest read back: init = the 91000 copy,
+  `--start-step 91000`, `--steps 380000`, curriculum 1,048,576; otherwise equal to smoke 3's args.
+- First report: **step 91100 at 12:55, loss 6.01, 8.4 s a step** over the first 100 (old run: 6.1 s a step in its
+  last reports, 2 h 14 min per 1000 with evaluations). Check the speed at 91,300+: if it stays near 8.4, find what
+  slows it (the mouse T2T RNA store at 32 bp is 45 GB; reader threads) before blaming start-up. nvidia-smi 36.2 GB on
+  card 0; the peak line comes with the 1000-step report.
+- Audit (`species-recipe/audit-SP-C17.md`): 31 used, 3 held out, unused mm10 + the 8 non-animal species.
+- Board loop: `auto_panel8.sh` (pid 2733097) killed by pid, `auto_panel9.sh` runs (pid 4090270, log
+  `eval2080/panel/auto_panel9.log`) with `[N-SCRATCH64FULL-SP-C17]=scratch64full`; first board row of the new
+  folder at 100k.
+- Posted: launch report 652143565 (#kron-fm > general chat, names the writer and the switch step), milestone keep
+  `kron-dna-milestone-2026-12-19-species` 652143598, human decisions `regular-species-run` edited to ✅.
+- **Next for this run: first evaluation at step 92,000, ~15:00 CET**: post held-out bits/base against the old run's
+  last evaluation, the new species' first scores, `rna462b on chm13v2` (must climb from the smoke's -0.03), the
+  1000-step peak memory and the measured speed; update the job comment's `next=`.
+- Still to ask Anton as ONE red ask (three new arms, each a real fork of card time against information): heads
+  trained on the JEPA encoder (AlphaGenome scale); a fixed-target twin at four windows (the paper's missing pair);
+  a 16 bp run with equal DNA per step. Order them and give a default before posting.
+- Answered Anton on ridge vs the trio's predictor (652142931 -> 652143105): predictor = MLP (2 x 512), DNA encoder
+  = conv tower + KronLSTM core; ridge is only the scoring tool.
