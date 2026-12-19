@@ -2885,4 +2885,33 @@ already carries something about *which* anchor goes with *which* partner, past t
 stickiness. **Noise:** every band's gain interval includes zero; 1–1.9 Mb at +0.1776 [−0.0068, +0.4309] is
 not a finding.
 
-**Running:** job 6944735, chr1–chr5, 4,000 steps, scored with the same 400/200 anchors as the bar.
+**The run that answered it** (job 6944735, 16:05 CET): chr1–chr5, 966 windows, 40,733 labelled pairs,
+4,000 steps, validation 0.0274; scored on chr8/chr9 with **the same 144 anchors and 8,703 choices past 1 Mb
+as the ridge**.
+
+| past 1 Mb | picks the right partner ↑ | paired gain over additive ↑ |
+|---|---|---|
+| **the trained head** | **0.6764 [0.6372, 0.7140]** | **+0.1161 [+0.0707, +0.1671]** |
+| the ridge probe | 0.6549 [0.6188, 0.6943] | +0.0946 [+0.0501, +0.1462] |
+
+**Those intervals overlap and settle nothing on their own.** Both result files keep `per_choice`, and the
+two runs drew the same choices in the same order (separation and anchor arrays identical; the additive
+controls bit-identical), so the difference is taken **choice by choice** with anchors resampled:
+
+| head − ridge, paired ↑ | value | choices |
+|---|---|---|
+| every separation | +0.0213 [+0.0047, +0.0393] | 9,284 |
+| **past 1 Mb** | **+0.0215 [+0.0041, +0.0391]** | 8,703 |
+| **10–20 Mb alone** | **+0.0310 [+0.0088, +0.0530]** | 4,417 |
+
+**The loader is earned, and no second run on a card was needed for the comparison** — the rows were already
+there. This is the payoff of [[save-the-rows-a-reviewer-may-reslice]], first time it has paid.
+
+Every band past 1 Mb now has its gain over the additive control clear of zero, where the probe had 3 of 4.
+
+**What it does not say:** the interval resamples **anchors, not training seeds** — one head, one seed. One
+map, one trunk, one cell size. And agreement between maps is not proof of biology.
+
+**Running:** job 6945627, a second training seed (scoring seed stays 0, so the rows stay the same ones),
+which turns "one head" into a measurement. **After that:** the same test on a second map, since one map
+cannot tell a model from a mappability artifact.
