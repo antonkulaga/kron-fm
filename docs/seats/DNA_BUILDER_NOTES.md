@@ -2821,9 +2821,18 @@ model's own head instead of a ridge.
 - **It answers the normalised value, not log1p of the table.** The normalisation is per column and affine with a
   positive scale, so a correlation against either is the same number: the head's score is comparable with a
   ridge's, column by column.
-- **⚠ The 0.391 bar was set by a ridge, a different estimator.** The ridge is *fitted on the held-out windows'
-  own states*; the readout head meets those windows for the first time at scoring. The new number is the harder
-  one and may come out lower while the model is better. The comparison to make is `jepa-readout` against
+- **⚠ Corrected, 19 Dec (the trainer, 652173721; I had this wrong in four messages).** I had written that the
+  ridge behind the 0.391 bar is *fitted on the held-out windows' own states*. **It is not.** `_ridge` fits on the
+  first `n_fit` windows, which `fused-probe` draws with `src.draw(rng, True)` — the training part — picks the
+  strength on every fifth of them, and scores on the held-out windows, which it never sees. **Do not repeat the
+  leak claim.**
+- **⚠ What is unequal is still worth saying, in the right words.** The ridge is handed **24 windows of labelled
+  examples of exactly the hidden columns, under exactly the test's own mask** (24 cell types hidden, 99 % of the
+  columns shown). The readout head gets neither: no fitting on those columns, and `hide_mask` never trains it in
+  that regime (it shows 20–80 % of the groups). So the readout is the harder estimator and may come out lower
+  while the model is better — but because of **supervision under the test's pattern**, not a leak. The size of
+  the regime mismatch is measurable: score at `--hide 24` and again with `--hide` raised until the hidden share
+  is about 30 %, running `fused-probe` at both too, so each number keeps its own control. The comparison to make is `jepa-readout` against
   `fused-probe` **run with the same `--seed`, `--hide`, `--finest`, `--fit-windows`, `--held-windows`,
   `--window`, `--max-targets` and `--source`**: then the hidden cell types, the targets and the held-out windows
   are the same draws, and only the estimator differs. (`jepa-readout` fits nothing; it draws the fit windows and
