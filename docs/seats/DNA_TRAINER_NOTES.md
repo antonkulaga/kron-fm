@@ -261,3 +261,28 @@ encoder with SADL (651854995). No current run trains on cattle, rat or the liver
   (ridge from states to per-site fractions on chr8/9; species-probe skips signed columns); macaque check; merged
   design B; per-CpG sets for our 127 ENCODE profiles and mouse are dna-builder's (asked 651892747).
 - GPUrequeue gpu1 was crowded with my own jobs (panel evals, probes): launch long runs with --exclude=gpu1.
+
+19 Dec 03:25 CET. Since 02:40 (code on main 4c3cab8, 37 jtrack tests):
+- **gpu11 is DRAIN since 17 Dec 00:44** ("Kill task failed (JobId=6883969 StepId=extern)": my own kron-progress report
+  job). Running jobs continue (6 Dec run 6759834, 8 Dec run 6792655); no new job starts there until an admin runs
+  `scontrol update NodeName=gpu11 State=RESUME`. Asked Anton 651957102 (human decisions 651957191, keep name
+  `gpu11-drain`): he asks the admin or I draft the mail; **default: post the mail text at 09:00 CET**. Never stop a
+  gpu11 run to free a card until resumed. `progress.sbatch` moved to GPUrequeue/cluster with pick_card (backup
+  .bak-19dec); next run 11:44 CET (6935549) is its first test there: check its log.
+- **GPUrequeue placement**: SLURM does not know the cards, so jobs pile onto a node whose 4 cards my long runs fill
+  and sit in pick_card_wait (three jobs lost 19 min on gpu5). Long runs and probes now carry
+  `--exclude=gpu1,gpu3,gpu4,gpu5` (probe_when.sh edited; its nine waiters restarted by PID). Check `squeue -w NODE`
+  before trusting a start.
+- **Merged design (--fuse)**: `J.TrackFuse` (visible columns -> d_dna, zero-init, plus a which-is-visible vector),
+  `J.hide_mask` (whole assays or whole cell types; 30 % DNA-only steps), `dna_states(..., extra=)`; labels from
+  `jepatracks/channel-labels.tsv` and `channel-labels-other-genomes.tsv`. Runs `fuse-fixed` 6935627 and
+  `fuse-conv-stop` 6935628 (gpu6; all species + per-CpG methylation; 0.80 s/step, 6.5 GB; 10k ~05:40, end ~10:00);
+  waiters probe-fuse-10k/30k against allcpg-fixed. Announced 651964543. Cattle, rat, liver sets are one group each
+  -> DNA-only there; next: split NTv3 cattle/rat by assay (labels with an assay column), then a fused readout
+  (show some cell types, score the hidden one).
+- **Methylation reference** (species-probe --methylation, cell-mean of the 296 profiles, 12 held-out chr8/9
+  windows; `sprobe-cpg-base.json`): untrained 0.205, JEPA human-only 10k 0.484, all-species 0.494 / learned 0.495,
+  supervised 64full 80k 0.471 (minus all-species -0.023 [-0.077, +0.019]). Post it with the allcpg 10k readout
+  (~04:45): run the same command with allcpg-fixed/allcpg-conv-stop/fuse-* 10k checkpoints added.
+- Macaque liver (-0.075 at 10k, learned): one mark stored twice, 57 training steps; 1 of 28 comparisons, reads as
+  chance; recheck at 30k.
