@@ -1066,3 +1066,15 @@ fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read
 - 90k JEPA run alone on the card with 16 threads: **0.62 s a step + 0.01-0.02 s waiting** (step 38,900 at 19:30).
   Estimate with the card to itself: **50k ~21:30, 70k ~01:00, end ~04:40** (job comment); each builder job on the
   card moves it later.
+
+19 Dec 19:50 CET. **Redesign at 20k (posted 652258908, #kron-fm > JEPA; jobs 6948442 / 6948443; files
+`readout-fuse-readout-20k.json`, `fprobe-fuse-readout-20k.json`, the ridge on 5f6467c with per-target rows).**
+- Head's own answer: `shown` **0.363** [0.191, 0.400] (10k 0.328), `dna` 0.253 [0.136, 0.309] (0.198).
+- Ridge: `shown` 0.368 (10k 0.352), `dna` 0.241, `dna+tracks` 0.393, `tracks-only` 0.390.
+- **Paired (intervals resampling the 24 cell types): head minus ridge on the same states -0.005 [-0.028, +0.007]**
+  (10k -0.024 [-0.048, -0.014]): the interval contains zero. Head minus ridge on DNA states + raw tracks -0.031
+  [-0.070, -0.007] (10k -0.062). Head shown minus head DNA +0.110 [+0.096, +0.132] (10k +0.130). Head DNA minus
+  ridge DNA +0.012 [+0.007, +0.016].
+- Run at step 21,050 at 19:49, 0.78 s a step: **30k ~21:46; four readout jobs then (24 hidden and hide 750, head
+  and ridge each), results ~22:00; verdict post ~22:15** by the builder's pre-stated reading (652225906), with the
+  90k run's pace in one line. Job comment updated.
