@@ -956,3 +956,20 @@ waiters, what is due at ~17:50 / ~19:00 / ~19:45 / ~21:10 / ~22:15 / 01:15 / 05:
 - 90k JEPA run: step 32,300 at 17:35, 0.62 s a step plus 0.4-0.7 s waiting for data in the last four reports (62
   such reports in the run so far, they come in short stretches); re-estimate the 50k readout at the next wake.
 - 64 bp run: step 93,200, the 100-step loss 25.3 there is ordinary (the old run: 41 of 544 reports at 25 or more).
+
+19 Dec 17:50 CET. **Ridge readouts now keep their per-target rows (builder's 5f6467c, asked in 652220910; answered
+652224711).**
+- Worktree `.worktrees/run-5f6467c` (detached; 70bec7b is its ancestor). Smoke before arming: the 10k ridge again
+  on it (job 6946638, `fprobe-fuse-readout-10k-rows.json`): the four rows equal the old file to six decimals, its
+  `target_columns` equal the readout's in order.
+- **Waiters re-armed on 5f6467c**: `fprobe-fuse-readout-20k` (pid 3738527), `-30k` (3738530), `-30k-hide750`
+  (3738531); the old ones (1470082, 1470084, 3595295) killed by pid. The `readout-*` waiters stay on 70bec7b
+  (`jepa-readout` already kept its rows).
+- **Paired at 10k** (`jepatracks/paired_head_vs_ridge.py READOUT.json FPROBE.json`; 507 targets, 24 cell types, 12
+  held-out windows; intervals resampling targets, then resampling cell types): head shown minus ridge on the same
+  states **-0.024 [-0.029, -0.020] / [-0.048, -0.014]**, head ahead on 25 % of targets; head shown minus ridge on
+  DNA states + raw tracks -0.062 [-0.076, -0.049] / [-0.103, -0.038]; head shown minus head on DNA alone +0.130
+  [+0.122, +0.139] / [+0.115, +0.148].
+- **The 20k line and the 30k post lead with the paired difference against the run's own ridge** (builder: 0.391 is
+  another run's ridge, so it mixes the estimator with the run); 0.391 and 0.327 stay as the second row.
+- Suite 6945889 at 67 % at 17:50, no failure; slower than the first run (68 min in all), the merge follows its end.
