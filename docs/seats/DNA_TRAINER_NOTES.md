@@ -1165,3 +1165,11 @@ fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read
   values never pass through the predicted latent, the verdict stands. Cause left to the builder.
   **Open: when the builder's read is in, one line for Anton answering his predictor question (652716421); he has
   not been pinged.** Worktree `.worktrees/run-cc86ff4` removed. State report corrected and re-kept.
+- 22:55: **Fourth row (builder's cf2256d, job 6952302, file `jepatracks/fprobe-fuse-readout-30k-hide750-predictor-
+  rescaled.json`), posted under the builder's 652942879**: same decoder with each latent on its own per-dimension
+  mean and spread **0.363** (as is 0.367, target latent 0.528, own decoder 0.506); rescaled minus target latent
+  -0.165 [-0.186, -0.147]. By the builder's pre-stated two cases this is the second: the gap is not scale
+  (`--pred-loss corr` is scale-invariant, but rescaling recovers nothing), the predicted latent is in other
+  directions than the target latent while holding nearly all the content. Verdict untouched. From 38fb302 on,
+  `--predictor` refuses a hidden share outside 10-95 % and prints `target encoder's mask: ...`. Worktree removed.
+  **Open: the builder and astra read what it means for the design; then one line for Anton (not pinged).**
