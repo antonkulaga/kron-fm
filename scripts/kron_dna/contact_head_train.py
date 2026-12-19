@@ -37,12 +37,14 @@ def as_core(pooled: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
 
 
 def cell_states(model, stores, bases: np.ndarray, offsets: list[int], take: int, device: torch.device
-                ) -> tuple[list[np.ndarray], list[np.ndarray]]:
-    """Per window the stores hold: the pooled cell states ``[C, d_model]`` under the frozen trunk, and the
-    target ``[C, diagonals, tracks]`` as ``log1p(observed / expected)``."""
+                ) -> tuple[list[np.ndarray], list[np.ndarray], list[int]]:
+    """Per window the stores hold: the pooled cell states ``[C, d_model]`` under the frozen trunk, the target
+    ``[C, diagonals, tracks]`` as ``log1p(observed / expected)``, and **which windows were kept** -- two runs
+    over different stores drop different windows, so a paired comparison must match on the window, not on
+    position in the list (astra, 651956421)."""
     from kron_dna.contacts import pool_cells
     unit = 2 ** model.config.n_down
-    states, targets = [], []
+    states, targets, kept = [], [], []
     for at in offsets:
         got = stores.window(at, take, unit)
         if got is None:
@@ -59,7 +61,8 @@ def cell_states(model, stores, bases: np.ndarray, offsets: list[int], take: int,
             pooled = pool_cells(core.float(), c, int(target.shape[0]))
         states.append(pooled[0].float().cpu().numpy())
         targets.append(np.log1p(np.clip(target.astype(np.float64), 0.0, None)))
-    return states, targets
+        kept.append(int(at))
+    return states, targets, kept
 
 
 def batch_of(states: list[np.ndarray], targets: list[np.ndarray], pick) -> tuple[torch.Tensor, torch.Tensor, int]:
@@ -168,10 +171,10 @@ def main(argv: list[str]) -> None:
           f"{cells_in_window * stores.cell:,} bases")
 
     t0 = time.time()
-    s_tr, t_tr = cell_states(model, stores, bases, CN.windows_on(contigs, train_chroms, take, n_train, seed + 1),
-                             take, device)
-    s_he, t_he = cell_states(model, stores, bases, CN.windows_on(contigs, held_chroms, take, n_held, seed),
-                             take, device)
+    s_tr, t_tr, _ = cell_states(model, stores, bases,
+                                CN.windows_on(contigs, train_chroms, take, n_train, seed + 1), take, device)
+    s_he, t_he, he_at = cell_states(model, stores, bases,
+                                    CN.windows_on(contigs, held_chroms, take, n_held, seed), take, device)
     print(f"{len(s_tr)} training and {len(s_he)} held-out windows cached in {time.time() - t0:.0f} s")
 
     n_val = max(int(round(len(s_tr) * float(o.get("val_share", 0.15)))), 1)
@@ -205,13 +208,14 @@ def main(argv: list[str]) -> None:
     edges = [int(x) for x in o.get("bands_bases", "100000,200000,400000,600000,800000,1000000").split(",")]
     bands = []
     for lo, hi in CA.bands_in_bases(edges, stores.cell, stores.diagonals):
-        vals = []
-        for t, p in zip(t_he, preds):
+        vals, at_kept = [], []
+        for at_, t, p in zip(he_at, t_he, preds):
             if lo >= t.shape[1]:
                 continue
             r, n = CB.ranking_at_fixed_distance(t[:, lo:hi], p[:, lo:hi], seed=seed)
             if np.isfinite(r).any():
                 vals.append(float(np.nanmean(r)))
+                at_kept.append(at_)
         if not vals:
             continue
         v = np.asarray(vals)
@@ -219,7 +223,8 @@ def main(argv: list[str]) -> None:
         bands.append(dict(first_offset=int(lo), last_offset=int(hi - 1),
                           first_bases=int(lo * stores.cell), last_bases=int((hi - 1) * stores.cell),
                           windows=int(v.size), ranking=float(v.mean()),
-                          ci95=[float(np.quantile(d, 0.025)), float(np.quantile(d, 0.975))]))
+                          ci95=[float(np.quantile(d, 0.025)), float(np.quantile(d, 0.975))],
+                          per_window=[float(x) for x in v], window_at=[int(a) for a in at_kept]))
         print(f"  {lo * stores.cell / 1e6:5.2f}-{(hi - 1) * stores.cell / 1e6:5.2f} Mb apart: ranking "
               f"{bands[-1]['ranking']:.4f} [{bands[-1]['ci95'][0]:.4f}, {bands[-1]['ci95'][1]:.4f}]")
 
@@ -238,6 +243,9 @@ def main(argv: list[str]) -> None:
                ranking_ci95=[float(np.quantile(draws, 0.025)), float(np.quantile(draws, 0.975))],
                ranking_per_map={n: float(v) for n, v in zip(stores.names, np.nanmean(rank, 0))},
                ranking_by_separation=bands, ranking_band_edges_bases=edges,
+               held_out_window_at=[int(a) for a in he_at],
+               ranking_per_window=[float(x) for x in per_window],
+               mse_per_window=[float(x) for x in mse_model],
                note="A fresh head on a frozen trunk, so the store is the only difference between two runs. "
                     "The window bounds the separations this run can teach, which is why the reach is "
                     "reported beside the result.")
