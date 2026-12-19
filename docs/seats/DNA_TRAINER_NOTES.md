@@ -428,3 +428,23 @@ and counts an NTv3 per-base set whose binned copy is read; main 2af1cf1; run it 
 - Binned NTv3 stores spot-checked against their per-base sources (`species-recipe/check_bin32.py`): cattle, rat,
   yeast, fission yeast, malaria parasite, soil amoeba, arabidopsis, rice all OK (max log1p difference <= 0.002,
   r 1.000000). Tomato, maize, CHM13: check running.
+
+19 Dec 07:35 CET.
+- **Smoke 1 passed** (6939038, `species-recipe/smoke-more1/`, code ac2fb50): exit 0, 5.09 GiB at 131 kb, held-out
+  1.650 bits/base (last night's smoke: 1.650), same loss path (5.11 / 1.15 / 15.03 vs 5.05 / 1.15 / 14.83; the 15
+  is the known heavy-window spike). In: liver, NTv3 head, mouse T2T 5 sets, STARR `starr6` x 0.1, CHM13 PRO-seq
+  at 32 bp. **Mouse T2T gets outputs of its own** (chip492b 1544 outputs = 492 + 490 mm39 + 44 CHM13 + 490 T2T +
+  28 liver): further genomes match the human store only. Told the builder (652042826); trains as CHM13's sets do.
+- **PRO-cap is NOT missing** (builder 652037416): all 448 files are in `tss3-stranded-v2-bin32`, trained by tss890.
+  Head removed from mkargs. **The human NTv3 34 are the benchmark tracks, already trained in other heads** (24 of 34
+  by id: tss3 10, eclip 10, rnaseq-rest 2, bench9 2). The ntv3 head stays today (cattle, rat, CHM13 need a head with
+  a human store); the right home is the main heads by assay once the builder's per-track labels exist. Corrected to
+  Anton 652043074 (same topic as 652004098); human decisions `regular-species-run` edited. Lesson: before adding a
+  store, check its ids against every trained store of the genome (the check is in this entry's history: ids of
+  binned.json across the used paths).
+- Binned NTv3 stores all spot-checked OK, CHM13 and tomato and maize too.
+- **Smoke 2** waits for the builder's mouse T2T RNA at 32 bp (job 6938962 `kron-dna-build-bin32-t2trna`, writing
+  `mmus_t2tmhaescv15/rna-from-mm10-v3-bin32`; no binned.json yet); it adds that and CHM13 NTv3. Then rerun the audit
+  on the smoke-2 args with the three held-out strains (expect 31 of 43 used) for the launch post.
+- Launch post must name: the checkpoint step before the switch (writer), mouse T2T RNA's weakest lift (r 0.892, 11
+  channels below .999), the NTv3 head's human repeat, starr6 at scale 0.1, code ac2fb50, the audit table.
