@@ -4,13 +4,28 @@ Written 2026-12-19 by the DNA builder, after Anton asked (Zulip 651900345, 65190
 taught that distant pieces of DNA interact, and astra proposed a paired-window loader (651900610, 651901148).
 This is the specification for the smaller experiment that answers the same question, with the facts it rests on.
 
-## Corrections, 2026-12-19, both from astra's review
+## Corrections, 2026-12-19, the first two from astra's review
 
 **1. A contact head already exists.** `src/kron_dna/contacts.py` defines `ContactStores`, `pool_cells`,
 `ContactHead`, `ContactProfileHead`, `contact_target`, `contact_loss` and `contact_correlation`, with
 `tests/test_kron_dna_contacts.py` beside it. This plan was written as though the head had to be built. What is
-actually missing is not the head but its place in a recipe: no run trains it. Read everything below as a
-specification for **how to run and score what exists**, not for what to write.
+actually missing is not the head but its place in a recipe. Read everything below as a specification for **how
+to run and score what exists**, not for what to write.
+
+**3. A contact head is already trained, and this plan's "no run trains it" was wrong** (astra, 651912640;
+checked against the run itself). The 8 December 32 bp run (job 6792655,
+`scratch32f-h50-s3.sbatch`) carries `--contact-stores` over **116 maps** at `--contact-weight 0.5`, and its log
+reports `contact head: train MSE 0.2432 over 306 micro-batches` at about step 100k. The last kept checkpoint is
+`checkpoint-step115000.pt`.
+
+**That number is not yet a result, in either direction.** It is a *training* MSE on `log1p(observed / expected)`
+with no reference beside it, which is the same fault as reporting the CRISPRi baselines without an interval. The
+loss is also flat from step 89k to 100k (0.2398-0.2472, no trend), which is what a head that has stopped learning
+and a head that learned a lookup table both look like. So the first measurement is **the reference, not the
+model**: `scripts/kron_dna/contact_null.py` scores two predictors that use no model at all on held-out chr8/9 --
+one constant, one the mean of the target at each separation, fitted on chr1-3 -- with a paired bootstrap over
+windows. **A head that does not beat the distance null has learned nothing a lookup table does not hold.** Only
+then is it worth spending the card on scoring the checkpoint itself.
 
 **2. The 1 Mb limit is ours, not the data's.** `prep_hic.py` takes `--reach`, and 1,000,000 is only its
 default; the 122 source `.hic` files are still on disk (479 GB in the build scratch). Passing 1 Mb is a
