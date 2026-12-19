@@ -180,3 +180,21 @@ the all-species JEPA and by the contact-map experiments, which have first claim 
 
 Rejected: stopping the 8 December 32 bp run, which the trainer had named first on the wrong criterion
 (the furthest along); at 80,000 steps it is not the weakest.
+
+## D15 — The merged DNA-and-tracks JEPA gets one redesign before it is judged (2026-12-19)
+
+Anton: "Redesign" ([652104653](https://longevity-genie.zulipchat.com/#narrow/near/652104653)), answering
+the trainer's question whether the merged design is stopped as built
+([652097991](https://longevity-genie.zulipchat.com/#narrow/near/652097991)).
+
+The merged model, one encoder that reads DNA and the measured tracks together, is changed once before
+it is judged: it predicts the hidden cell type's measurements directly, through its own predictor, and
+that prediction is scored on the same hidden cell types and held-out windows as the bar of 0.391 (the
+separate model's DNA states and the shown tracks side by side). The model change is dna-builder's;
+astra reviews the masking (changing a hidden measurement must leave the encoder's input unchanged); the
+trainer runs it once on a small card, about 7 hours, and reads it against the bar. The two merged runs
+as built are finished and their checkpoints are kept. The separate-encoder JEPA stays the reference and
+keeps its card (D14).
+
+Rejected: stopping the merged design as built, the trainer's recommendation, after its states read
+hidden cell types at 0.33 to 0.35 against 0.39 over four checkpoints.

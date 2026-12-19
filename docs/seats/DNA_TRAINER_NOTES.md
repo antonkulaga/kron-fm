@@ -582,3 +582,8 @@ small card, only after Anton's yes.
   for stop or redesign. No decision from him yet: `merged-design-stop` stays open. Lesson: a post that asks to stop
   one design says in its first sentence which design keeps running, and never calls a variant just "the merged
   design" without saying what it takes as input.
+- 10:50: **Anton decided `merged-design-stop`: "Redesign" (652104653) = option 2. Written as D15.** dna-builder
+  changes the merged model to predict the hidden cell type directly; astra reviews the masking (652104849); I run
+  it once on a small card (~7 h) and score it against the bar 0.391 on the same hidden cell types and windows.
+  Item state: `blocked` on the builder's code (asked with wait:, see below); then smoke for a few steps, then the
+  run. The 5k/10k/20k/30k merged readouts stay as the "as built" rows.
