@@ -564,5 +564,118 @@ def probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
                          "held-out windows pooled; mean over tracks", models=res), open(out, "w"), indent=1)
 
 
+@app.command("species-probe")
+def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT"),
+                  sources: Path = typer.Option(..., help="the genomes and their track stores, as for train"),
+                  untrained: list[str] = typer.Option([], help="LABEL=CHECKPOINT: that architecture, fresh weights"),
+                  fit_windows: int = 24, held_windows: int = 12, window: int = 131072,
+                  max_channels: int = typer.Option(512, help="channels read out per genome (a fixed random subset "
+                                                             "of a larger table)"),
+                  against: str = typer.Option("", help="a label: paired differences to it"),
+                  dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
+    """Per genome of ``--sources``: a ridge readout from the frozen DNA encoder's states (64-base cells) to that
+    genome's own tracks (log1p of the table at the cell), fitted on windows of its training part and scored on
+    windows of its held-out part: per channel Pearson over all held-out cells, mean over channels. The windows
+    and channels are drawn once, so every checkpoint reads the same ones. A genome without a held-out part
+    is left out, and said."""
+    dev = torch.device("cuda")
+    torch.cuda.init()
+    rng = np.random.default_rng(20_000 + seed)
+    data, skipped = {}, []
+    for sp in json.load(open(sources)):
+        src = Source({k_: v for k_, v in sp.items() if k_ != "finest"}, 64, window, 64)   # the table at the cell
+        offs_f = [o for o in (src.draw(rng, True) for _ in range(fit_windows)) if o is not None]
+        offs_h = ([o for o in (src.draw(rng, False) for _ in range(held_windows)) if o is not None]
+                  if src.val else [])
+        if len(offs_f) < 5 or len(offs_h) < 2:
+            skipped.append(sp["name"])
+            continue
+        cols = np.flatnonzero(~np.repeat(np.array(src.table.signed), src.table.features))
+        if len(cols) > max_channels:
+            cols = np.sort(rng.choice(cols, max_channels, replace=False))
+        read = [src.read(o, False) for o in offs_f + offs_h]
+        y = torch.from_numpy(np.log1p(np.stack([r[1][:, cols] for r in read]).clip(min=0)))   # [W, cells, T]
+        codes = [r[0] for r in read]
+        data[sp["name"]] = dict(codes=codes, y=y, n_fit=len(offs_f), cells=y.shape[1])
+        print(f"{sp['name']}: {len(offs_f)} fit and {len(offs_h)} held-out windows, {len(cols)} channels", flush=True)
+    if skipped:
+        print("no held-out part, left out: " + ", ".join(skipped), flush=True)
+    res, per_window = {}, {}
+    for spec, fresh in [(c, False) for c in checkpoints] + [(c, True) for c in untrained]:
+        label, path = spec.split("=", 1)
+        torch.manual_seed(seed)
+        model, cell, step, kind = load_dna(path, fresh, dev)
+        res[label], per_window[label] = dict(checkpoint=path, kind=kind, step=step, fresh=fresh, cell=cell,
+                                             by_genome={}), {}
+        for name, d in data.items():
+            feats = []
+            with torch.no_grad(), autocast_of(dtype):
+                for c in d["codes"]:
+                    h = J.dna_states(model, torch.from_numpy(c).to(dev)[None])[0].float()
+                    feats.append(h.reshape(d["cells"], 64 // cell, -1).mean(1).cpu())
+            x = torch.stack(feats)
+            nf = d["n_fit"]
+            fit, held = list(range(nf)), list(range(nf, len(feats)))
+            dev_w = fit[::5]
+            tr_w = [i for i in fit if i not in set(dev_w)]
+            flat = lambda a, idx: a[idx].reshape(-1, a.shape[-1]).to(dev).float()   # noqa: E731
+            mu, sd = flat(x, fit).mean(0), flat(x, fit).std(0).clamp_min(1e-6)
+            norm = lambda idx: (flat(x, idx) - mu) / sd                             # noqa: E731
+            yt = d["y"]
+            ymean = flat(yt, tr_w).mean(0)
+            best = (-2.0, 1e-2)
+            for a in (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0):
+                w_ = _solve(norm(tr_w), flat(yt, tr_w) - ymean, a)
+                r = float(pooled_pearson(norm(dev_w) @ w_ + ymean, flat(yt, dev_w)).nan_to_num(0).mean())
+                if r > best[0]:
+                    best = (r, a)
+            ymean = flat(yt, fit).mean(0)
+            w_ = _solve(norm(fit), flat(yt, fit) - ymean, best[1])
+            p = (norm(held) @ w_ + ymean).reshape(len(held), d["cells"], -1)
+            t = yt[held].to(dev).float()
+            live = (t.reshape(-1, t.shape[-1]).std(0) > 1e-6)                       # a channel with signal there
+            r = pooled_pearson(p.reshape(-1, p.shape[-1]), t.reshape(-1, t.shape[-1]))[live]
+            mom = torch.stack([p.sum(1), t.sum(1), (p * p).sum(1), (t * t).sum(1), (p * t).sum(1)], -1)
+            per_window[label][name] = mom[:, live].cpu().numpy()
+            res[label]["by_genome"][name] = dict(pearson=float(r.mean()), channels=int(live.sum()),
+                                                 held_windows=len(held), alpha=best[1])
+        del model
+        torch.cuda.empty_cache()
+        g = res[label]["by_genome"]
+        liver = [v["pearson"] for k_, v in g.items() if k_.startswith("liver_")]
+        print(f"{label}: step {step}, {kind}{' (fresh weights)' if fresh else ''}: "
+              + ", ".join(f"{k_} {v['pearson']:.3f}" for k_, v in g.items() if not k_.startswith("liver_"))
+              + (f", liver sets mean {np.mean(liver):.3f} (" + ", ".join(
+                  f"{k_[6:]} {v['pearson']:.3f}" for k_, v in g.items() if k_.startswith("liver_")) + ")"
+                 if liver else ""), flush=True)
+    if against:
+        brng = np.random.default_rng(seed)
+
+        def r_of(m, n):
+            sx, sy, sxx, syy, sxy = np.moveaxis(m, -1, 0)
+            return (n * sxy - sx * sy) / np.sqrt(np.maximum((n * sxx - sx ** 2) * (n * syy - sy ** 2), 1e-30))
+
+        for label in res:
+            if label == against:
+                continue
+            diffs = {}
+            for name, d in data.items():
+                a, b = per_window[label][name], per_window[against][name]
+                idx = brng.integers(0, len(a), (draws, len(a)))
+                n = len(a) * d["cells"]
+                dd = (r_of(a[idx].sum(1), n) - r_of(b[idx].sum(1), n)).mean(1)
+                lo, hi = np.percentile(dd, [2.5, 97.5])
+                point = res[label]["by_genome"][name]["pearson"] - res[against]["by_genome"][name]["pearson"]
+                diffs[name] = [float(point), float(lo), float(hi)]
+            res[label]["minus_" + against] = diffs
+            print(f"{label} minus {against}: " + ", ".join(
+                f"{k_} {v[0]:+.3f} [{v[1]:+.3f}, {v[2]:+.3f}]" for k_, v in diffs.items()
+                if not k_.startswith("liver_")), flush=True)
+    json.dump(dict(window=window, fit_windows=fit_windows, held_windows=held_windows, left_out=skipped,
+                   score="per genome: ridge readout on frozen DNA states (64-base cells) to its own tracks; per "
+                         "channel Pearson of log1p over all cells of its held-out windows; mean over channels",
+                   models=res), open(out, "w"), indent=1)
+
+
 if __name__ == "__main__":
     app()
