@@ -152,32 +152,52 @@ def main(argv: list[str]) -> None:
     mean, basis = PP.reduce_to(np.concatenate([tr["xa"], tr["xb"]]), k)
     bands, reach = int(o.get("bands", 8)), int(stores.diagonals)
 
+    def additive(x_a: np.ndarray, x_b: np.ndarray, sep: np.ndarray) -> np.ndarray:
+        ua, ub = (x_a - mean) @ basis, (x_b - mean) @ basis
+        return np.concatenate([ua, ub, PP.distance_features(np.abs(sep), bands, reach)], 1)
+
     def features(x_a: np.ndarray, x_b: np.ndarray, sep: np.ndarray) -> np.ndarray:
         ua, ub = (x_a - mean) @ basis, (x_b - mean) @ basis
-        d = PP.distance_features(np.abs(sep), bands, reach)
-        return np.concatenate([ua, ub, d, PP.symmetric_products(ua, ub)], 1)
+        return np.concatenate([additive(x_a, x_b, sep), PP.symmetric_products(ua, ub)], 1)
 
+    # The additive model on these same choices is the control astra asked for (652043757). Holding the
+    # anchor fixed removes *its* propensity to contact, but the two candidates can still differ in their
+    # own: with A and the distance identical on both sides, an additive model's choice is exactly "which
+    # candidate is the stickier place". What the interaction adds over it, paired on the same choices, is
+    # what knowing which anchor goes with which partner is worth. Subtracting scores from two different
+    # tests cannot answer that.
     w = PP.ridge(features(tr["xa"], tr["xb"], tr["sep"]), tr["y"], penalty)
+    w_add = PP.ridge(additive(tr["xa"], tr["xb"], tr["sep"]), tr["y"], penalty)
 
-    outcome, separation, anchor_of = [], [], []
+    outcome, out_add, separation, anchor_of = [], [], [], []
     for n, r in enumerate(held):
-        pa = PP.apply_ridge(w, features(r["left"]["xa"], r["left"]["xb"], r["left"]["sep"]))
-        pb = PP.apply_ridge(w, features(r["right"]["xa"], r["right"]["xb"], r["right"]["sep"]))
-        got = choice_rows(r["left"]["sep"], r["left"]["y"], pa,
-                          r["right"]["sep"], r["right"]["y"], pb,
-                          r["left"]["anchor"], r["right"]["anchor"])
-        if got["rows"]:
+        L, R = r["left"], r["right"]
+        pa = PP.apply_ridge(w, features(L["xa"], L["xb"], L["sep"]))
+        pb = PP.apply_ridge(w, features(R["xa"], R["xb"], R["sep"]))
+        aa = PP.apply_ridge(w_add, additive(L["xa"], L["xb"], L["sep"]))
+        ab = PP.apply_ridge(w_add, additive(R["xa"], R["xb"], R["sep"]))
+        got = choice_rows(L["sep"], L["y"], pa, R["sep"], R["y"], pb, L["anchor"], R["anchor"])
+        add = choice_rows(L["sep"], L["y"], aa, R["sep"], R["y"], ab, L["anchor"], R["anchor"])
+        # the matching depends only on the anchor, the distance and the measured contacts, so both models
+        # are scored on the same choices in the same order and the difference below is paired
+        if got["rows"] and add["rows"] == got["rows"]:
             outcome.append(got["outcome"])
+            out_add.append(add["outcome"])
             separation.append(got["separation"])
             anchor_of.append(np.full(got["rows"], n, dtype=np.int64))
     if not outcome:
         raise SystemExit("no anchor had a measured partner at the same distance on both sides")
     outcome = np.concatenate(outcome)
+    out_add = np.concatenate(out_add)
     separation = np.concatenate(separation)
     anchor_of = np.concatenate(anchor_of)
     overall, lo, hi = PP.by_window_pair(outcome, anchor_of, seed=seed)
+    add_m, add_lo, add_hi = PP.by_window_pair(out_add, anchor_of, seed=seed)
+    gain, g_lo, g_hi = PP.by_window_pair(outcome - out_add, anchor_of, seed=seed)
     print(f"pick the partner, every separation: {overall:.4f} [{lo:.4f}, {hi:.4f}] over {len(outcome):,} "
           f"choices from {len(np.unique(anchor_of))} anchors   (0.5 is chance)")
+    print(f"  additive control on the same choices: {add_m:.4f} [{add_lo:.4f}, {add_hi:.4f}]")
+    print(f"  **paired gain of the interaction: {gain:+.4f} [{g_lo:+.4f}, {g_hi:+.4f}]**")
 
     rows = []
     for a_lo, a_hi in ((1, 10), (10, 20), (20, 50), (50, 100), (100, reach)):
@@ -198,11 +218,23 @@ def main(argv: list[str]) -> None:
         checkpoint=ckpt.name, stores=stores_file.name, map=stores.names[track], cell=stores.cell,
         anchors_held_out=int(len(np.unique(anchor_of))), choices=int(len(outcome)),
         share=overall, ci95=[lo, hi], share_beyond_1mb=b_mean, ci95_beyond_1mb=[b_lo, b_hi],
+        additive_share=add_m, additive_ci95=[add_lo, add_hi],
+        paired_gain_of_interaction=gain, paired_gain_ci95=[g_lo, g_hi],
+        additive_share_beyond_1mb=(PP.by_window_pair(out_add[beyond], anchor_of[beyond], seed=seed)[0]
+                                   if beyond.sum() >= 50 else float("nan")),
+        paired_gain_beyond_1mb=(PP.by_window_pair((outcome - out_add)[beyond], anchor_of[beyond],
+                                                  seed=seed)
+                                if beyond.sum() >= 50 else (float("nan"),) * 3),
         choices_beyond_1mb=int(beyond.sum()), by_separation=rows,
         note="One anchor, its two real partners at the same distance on either side, each with its own "
              "measured contact. The anchor is on both sides and the distance is identical, so neither the "
              "anchor's propensity nor distance can decide it. Intervals resample anchors."), indent=1))
     print(f"past 1 Mb: {b_mean:.4f} [{b_lo:.4f}, {b_hi:.4f}] over {int(beyond.sum()):,} choices")
+    if beyond.sum() >= 50:
+        ag = PP.by_window_pair(out_add[beyond], anchor_of[beyond], seed=seed)
+        pg = PP.by_window_pair((outcome - out_add)[beyond], anchor_of[beyond], seed=seed)
+        print(f"past 1 Mb, additive control: {ag[0]:.4f} [{ag[1]:.4f}, {ag[2]:.4f}]")
+        print(f"past 1 Mb, **paired gain: {pg[0]:+.4f} [{pg[1]:+.4f}, {pg[2]:+.4f}]**")
 
 
 if __name__ == "__main__":
