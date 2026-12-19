@@ -1008,6 +1008,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                  "); every head in some group; a head's loss is scaled by groups / the "
                                                  "groups that hold it; held-out scoring still runs every head. Peak "
                                                  "memory is the largest group's, not the sum"),
+                 xhead_scale: list[str] = typer.Option([], help="NAME=W: the loss of --xhead NAME counts W times "
+                                                       "(beside --xhead-weight and the cycle's scale; default 1). "
+                                                       "For a small or noisy set that should pull the trunk little. "
+                                                       "Repeatable"),
                  xhead_recompute: bool = typer.Option(False, help="recompute each --xhead head's inside in backward: "
                                                       "only its input and output are kept"),
                  xhead_genome_split: list[str] = typer.Option([], help="GENOME=SPLIT: a further genome's per-base split "
@@ -2020,6 +2024,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     except ValueError as e_:
         raise typer.BadParameter(str(e_))
     x_scale = {n_: len(x_groups) / sum(n_ in g_ for g_ in x_groups) for n_ in xhead_sizes} if x_groups else {}
+    try:                                              # --xhead-scale: a head's own factor, on top of the cycle's
+        x_own = XH.parse_scales(xhead_scale, list(xhead_sizes))
+    except ValueError as e_:
+        raise typer.BadParameter(str(e_))
+    for n_, w_ in x_own.items():
+        x_scale[n_] = x_scale.get(n_, 1.0) * w_
     x_f1: dict = {}                          # --xhead-f1: head -> (weight, the channels its F1 term is over)
     for spec_ in xhead_f1:
         f_ = spec_.split(":")
@@ -3365,6 +3375,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter(f"--xhead: {err} (resuming {ckpt})" if resumed else f"--xhead: {err}") from None
         record["xheads"] = dict(plan=plan_x.to_dict(), weight=xhead_weight,
                                 stores={n_: dict(path=str(st_.path), **st_.identity) for n_, st_ in xstores.items()})
+        if x_own:                                     # only when given, so a run without it records what it did
+            record["xheads"]["scale"] = x_own
+            say("--xhead-scale: " + ", ".join(f"{n_} x {w_:g}" for n_, w_ in x_own.items()))
         say(f"--xhead: {', '.join(f'{n_} ({k_} outputs' + ('' if n_ in xstores else ', no data yet') + ')' for n_, k_ in xhead_sizes.items())}; "
             f"phase {xstage.state['phase']}, stage step {xstage.state['stage_step']}, updates {xstage.state['updates']}")
     elif resumed and xstage_saved is not None:

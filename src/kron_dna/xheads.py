@@ -1347,6 +1347,26 @@ def parse_cycle(spec: str, heads: list[str]) -> list[set[str]]:
     return groups
 
 
+def parse_scales(specs: list[str], heads: list[str]) -> dict[str, float]:
+    """``--xhead-scale NAME=W`` (repeatable): the factor on head NAME's loss beside the other heads' (1 when not
+    given). For a small or noisy set that should teach the trunk little (six STARR-seq ratio tracks next to a
+    thousand CAGE ones). Every name a registered head, every factor a number >= 0, no head twice."""
+    out: dict[str, float] = {}
+    for spec in specs:
+        name, sep, w = spec.partition("=")
+        name = name.strip()
+        try:
+            value = float(w)
+        except ValueError:
+            value = -1.0
+        if not sep or name not in heads or name in out or not (0.0 <= value < float("inf")):
+            why = ("not NAME=W" if not sep else f"not a head: {name!r}" if name not in heads
+                   else "given twice" if name in out else "the factor is not a number >= 0")
+            raise ValueError(f"--xhead-scale {spec!r}: {why}")
+        out[name] = value
+    return out
+
+
 def set_rates(opt: torch.optim.Optimizer, stage: Stage, labelled: list[str], factor: float = 1.0) -> dict[str, float]:
     """Set every group's rate for the coming step (``factor``: the run's schedule as a share of its peak, see
     :meth:`Stage.lr_inherited`): the inherited groups from the stage, each head's own schedule

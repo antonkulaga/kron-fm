@@ -533,6 +533,26 @@ def test_a_head_cycle_trains_one_group_per_step_and_reads_only_its_stores(genome
         assert res.exit_code != 0 and why in MGT.flat(res.output + repr(res.exception)), bad
 
 
+def test_a_head_s_own_loss_scale_is_parsed_recorded_and_refused_when_wrong(genomes, tmp_path, monkeypatch):
+    """--xhead-scale NAME=W: parsed per head, said in the log and kept in the run record; a name that is no head, a
+    head given twice and a factor that is no number >= 0 are refused."""
+    from kron_dna import xheads as XH
+    assert XH.parse_scales(["a=0.1", "b = 2"], ["a", "b", "c"]) == {"a": 0.1, "b": 2.0}
+    assert XH.parse_scales([], ["a"]) == {}
+    for bad, why in ((["x=1"], "not a head"), (["a"], "not NAME=W"), (["a=1", "a=2"], "given twice"),
+                     (["a=-1"], ">= 0"), (["a=much"], ">= 0")):
+        with pytest.raises(ValueError, match=why):
+            XH.parse_scales(bad, ["a", "b"])
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    out = tmp_path / "scaled"
+    res, _ = run(cli, monkeypatch, root, out, child + ["--xhead-scale", "dnase=0.1"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "--xhead-scale: dnase x 0.1" in MGT.flat(res.output)
+    assert json.loads((out / "run_record.json").read_text())["xheads"]["scale"] == {"dnase": 0.1}
+    res, _ = run(cli, monkeypatch, root, tmp_path / "bad", child + ["--xhead-scale", "nohead=0.1"])
+    assert res.exit_code != 0 and "not a head" in MGT.flat(res.output + repr(res.exception))
+
+
 def test_a_head_in_fewer_groups_gets_its_loss_scaled():
     from kron_dna import xheads as XH
     g = XH.parse_cycle("a,b;a;c", ["a", "b", "c"])
