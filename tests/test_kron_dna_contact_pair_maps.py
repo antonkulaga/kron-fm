@@ -73,3 +73,23 @@ def test_a_head_that_emits_one_number_for_every_map_cannot_pass():
     out_x = PM.map_outcomes(ya_x, yb_x, shared_a, shared_b)
     out_y = PM.map_outcomes(ya_y, yb_y, 3.0 * shared_a, 3.0 * shared_b)     # a different scale, same order
     assert PM.both_maps(out_x, out_y).mean() == 0.5
+
+
+def test_a_minimum_gap_drops_the_near_ties_the_disagreement_set_fills_with():
+    """Why the filter exists: two maps flip most easily where their values are nearly equal, so an
+    unfiltered disagreement set is mostly noise, and a head that read biology perfectly would score about
+    0.5 on it. A null result there would convict nobody, so the rows have to be real differences."""
+    ya_x = np.array([1.00, 2.00, 1.00])
+    yb_x = np.array([1.01, 1.00, 3.00])          # row 0 is a wobble, rows 1 and 2 are real
+    ya_y = np.array([1.01, 1.00, 3.00])
+    yb_y = np.array([1.00, 2.00, 1.00])          # map Y disagrees on all three
+    assert PM.disagreeing(ya_x, yb_x, ya_y, yb_y).tolist() == [True, True, True]
+    assert PM.disagreeing(ya_x, yb_x, ya_y, yb_y, min_gap=0.1).tolist() == [False, True, True]
+    assert PM.disagreeing(ya_x, yb_x, ya_y, yb_y, min_gap=5.0).tolist() == [False, False, False]
+
+
+def test_the_gap_must_be_real_in_both_maps_not_just_one():
+    ya_x, yb_x = np.array([1.0]), np.array([5.0])    # a wide gap in map X
+    ya_y, yb_y = np.array([2.0]), np.array([1.99])   # a wobble in map Y, pointing the other way
+    assert PM.disagreeing(ya_x, yb_x, ya_y, yb_y).tolist() == [True]
+    assert PM.disagreeing(ya_x, yb_x, ya_y, yb_y, min_gap=0.1).tolist() == [False]

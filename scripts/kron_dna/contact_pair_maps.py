@@ -27,6 +27,11 @@ genome and the test costs no more than scoring one map.
 for, which no mappability artifact can do. It does *not* say the head is right about biology, and it says
 nothing about the choices where the maps agree — which are most of them, and where a genome-only predictor
 can still score well.
+
+**And a failure licenses even less.** Two maps flip most easily where their two values are nearly equal, so
+the disagreeing set is biased towards near-ties, where each map's own answer is measurement noise and a head
+that read biology perfectly would still score about 0.5. ``min_gap`` requires a real difference in *both*
+maps, which limits that but does not remove it. So **above 0.5 is evidence; at 0.5 is not a verdict.**
 """
 from __future__ import annotations
 
@@ -40,12 +45,22 @@ import polars as pl
 import torch
 
 
-def disagreeing(y_a_x: np.ndarray, y_b_x: np.ndarray, y_a_y: np.ndarray, y_b_y: np.ndarray) -> np.ndarray:
+def disagreeing(y_a_x: np.ndarray, y_b_x: np.ndarray, y_a_y: np.ndarray, y_b_y: np.ndarray,
+                min_gap: float = 0.0) -> np.ndarray:
     """Which rows two maps disagree about: map X says the left partner is the closer contact and map Y says
     the right one, or the other way round. Rows where either map ties, or either value is missing, are out —
-    a tie is not a disagreement and cannot be scored."""
+    a tie is not a disagreement and cannot be scored.
+
+    ``min_gap``: each map's two values must differ by at least this much, in log1p units. **Without it the
+    test has a selection problem that would make a null result meaningless.** Two maps flip most easily where
+    their two values are nearly equal, so an unfiltered disagreeing set is dominated by near-ties, where the
+    "truth" on each side is measurement noise. A head that reads biology perfectly would score about 0.5 on
+    noise. So at ``min_gap = 0`` a score above 0.5 is still evidence, but a score *at* 0.5 convicts nobody.
+    Requiring a real gap in **both** maps keeps the disagreements that are differences rather than wobble."""
     dx, dy = np.sign(y_a_x - y_b_x), np.sign(y_a_y - y_b_y)
     ok = np.isfinite(y_a_x) & np.isfinite(y_b_x) & np.isfinite(y_a_y) & np.isfinite(y_b_y)
+    if min_gap > 0:
+        ok = ok & (np.abs(y_a_x - y_b_x) >= min_gap) & (np.abs(y_a_y - y_b_y) >= min_gap)
     return ok & (dx != 0) & (dy != 0) & (dx != dy)
 
 
@@ -72,6 +87,7 @@ def main(argv: list[str]) -> None:
     n_held = int(o.get("held_anchors", 200))
     seed = int(o.get("seed", 0))
     track_x, track_y = int(o.get("track_x", 0)), int(o.get("track_y", 4))
+    min_gap = float(o.get("min_gap", 0.1))     # both maps must really differ, not wobble (see disagreeing)
 
     here = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(here / "src"))
@@ -100,7 +116,8 @@ def main(argv: list[str]) -> None:
         p.requires_grad_(False)
     unit = 2 ** model.config.n_down
     print(f"{len(stores.names)} maps at {stores.cell:,}-base cells; the two compared: "
-          f"X = {stores.names[track_x]}, Y = {stores.names[track_y]}")
+          f"X = {stores.names[track_x]}, Y = {stores.names[track_y]}; a disagreement counts when both "
+          f"maps differ by at least {min_gap:g} in log1p units")
 
     def states_at(at: int) -> np.ndarray | None:
         got = stores.window(at, take, unit)
@@ -173,7 +190,7 @@ def main(argv: list[str]) -> None:
         ya_y, yb_y = L["y_y"][il], R["y_y"][ir]
         out_x = map_outcomes(ya_x, yb_x, L["p_x"][il], R["p_x"][ir])
         out_y = map_outcomes(ya_y, yb_y, L["p_y"][il], R["p_y"][ir])
-        d = disagreeing(ya_x, yb_x, ya_y, yb_y)
+        d = disagreeing(ya_x, yb_x, ya_y, yb_y, min_gap)
         if d.any():
             score.append(both_maps(out_x[d], out_y[d]))
             sep_keep.append(np.abs(L["sep"][il][d]).astype(np.int64))
@@ -205,7 +222,7 @@ def main(argv: list[str]) -> None:
     out_json.write_text(json.dumps(dict(
         checkpoint=ckpt.name, head=head_path.name, map_x=stores.names[track_x], map_y=stores.names[track_y],
         cell=stores.cell, anchors=int(len(np.unique(anchor_of))), choices=int(len(score)),
-        score=overall, ci95=[lo, hi], null=0.5, agreeing_choices=int(len(agree)),
+        score=overall, ci95=[lo, hi], null=0.5, min_gap=min_gap, agreeing_choices=int(len(agree)),
         score_where_they_agree=float(agree.mean()) if len(agree) else float("nan"), by_separation=bands,
         per_choice=dict(score=[float(x) for x in score], separation_cells=[int(x) for x in sep_keep],
                         anchor=[int(x) for x in anchor_of]),
@@ -214,7 +231,10 @@ def main(argv: list[str]) -> None:
              "both maps the same ordering, so on a disagreeing choice it is right on exactly one: it scores "
              "0.5 by construction, whatever it knows about mappability, copy number or distance. Above 0.5 "
              "means the head's answer depends on the map. It does not mean the head is right about biology, "
-             "and it says nothing about the choices where the maps agree."), indent=1))
+             "and it says nothing about the choices where the maps agree. A score AT 0.5 convicts "
+             "nobody: two maps flip most easily where their values are nearly equal, so a disagreement set "
+             "is biased towards near-ties where each map's own answer is noise, which min_gap limits but "
+             "does not remove."), indent=1))
     print(f"wrote {out_json}")
 
 
