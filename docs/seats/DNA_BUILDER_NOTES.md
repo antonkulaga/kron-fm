@@ -2663,6 +2663,34 @@ per store, so the first arm would have used the old code and the second the new 
 its own source. Cancelled it. **Runs now go from `.worktrees/run-contact`**, which is what the rule is for,
 and which then let me keep editing safely while a job ran.
 
+### The liver sets shared with nothing, 2026-12-19 04:40 (trainer 651983816, fixed 79b9a2b)
+
+**A defect in data I built, found by the trainer in a smoke run.** `xheads.channel_keys` makes two channels
+one output when `(assay, target, biosample, strand)` agree and folds only the RNA-seq kinds. The human
+(`hg38/chip-histone-core-v1-bin128`) and mouse histone stores say assay **`ChIP-seq`**; all 14 Villar liver
+sets said **`Histone ChIP-seq`**. So every liver genome got outputs of its own and learned nothing across
+species — the opposite of their purpose.
+
+**Checking it found a second fault the report did not name:** within one liver store the uniquely placed and
+the multiply placed track carried the **same** `(assay, target, biosample)` — only `id` differed, and the key
+uses `target`. They already collided, and renaming the assay alone would have left that **and pulled the
+human channel in**: three measurements on one output. Fixed by giving the multi channels their own target
+(`H3K27ac-multi`), so they stay species outputs, which is right — a multiply-placed-read track is a different
+quantity and human has no equivalent.
+
+- **`scripts/kron_dna/relabel_store.py`** (11 tests): rewrites only the named fields of `binned.json`, prints
+  every change and the key collisions **before and after**, and writes nothing without `--write`.
+- **Fixed in the records, not in `channel_keys`** — changing the rule moves the channel layout of every run
+  that restarts on new code, while a record touches only the stores named. The trainer proposed this and the
+  reason is theirs.
+- **Result: 13 genomes now share 2 channels with human liver, 1 shares 1** — `mmul_t2tmmu8v20` carries only
+  H3K27ac, its H3K4me3 having been refused at build time (`…-bin128.refused-with-h3k4me3` sits beside it).
+  Collisions 2 per store → 0. `target.f16` md5 unchanged, `ids` untouched.
+- **A run was reading those stores, so I asked before writing** and the trainer stopped job 6936735 first.
+- **Lesson for the next store built from a new source: check its labels against the store it must share
+  with, before the recipe does.** The fold in `channel_keys` is the only thing that forgives a spelling, and
+  it forgives RNA-seq alone.
+
 - **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
   artifacts agree too, and both are sequence-linked, so a model could score well on them.
 - **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
