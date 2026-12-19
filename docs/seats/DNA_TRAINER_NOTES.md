@@ -1054,3 +1054,15 @@ theirs, confirmed, added only what was mine).
 - Anton, 652244569 (genomic benchmarks, to the builder and astra on array-CGH liftover): "we abandoned trust
   bullshit for this repo, install what is needed. Also we already had many aligners installed earlier". For this
   seat: a tool or a baseline's code this repository needs is installed without the trust register's standing.
+
+19 Dec 19:30 CET. **64 bp run's evaluation at 94,000: fixed-window held-out 1.640** (91k 1.639, 92k 1.638, 93k
+1.645): back at its level, the 93k rise was one evaluation. Posted 652253378 (general chat, under Anton's
+learning-rate question). Mean of the 11 track heads 0.619 (91k 0.603, 92k 0.591, 93k 0.516); no head beyond
+2.2 sd of the old run's step-to-step scatter, all upward (eclip1026 0.487, rna42r 0.685, bench9 0.594). Script:
+`species-recipe/heads_vs_old_94k.py OLD.out NEW.out`. **Next: 95,000 ~21:25 (job comment); post only if the
+fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read the line at the next wake after
+21:25 (`grep -a 'bits/base on the 32 fixed' species-recipe/kron-dna-N-SCRATCH64FULL-SP-C17-6943260.out | tail -3`).
+- 90k JEPA run after the builder's job left the card (19:18): MaxRSS 108 GB with 16 workers (limit 200 GB).
+- 90k JEPA run alone on the card with 16 threads: **0.62 s a step + 0.01-0.02 s waiting** (step 38,900 at 19:30).
+  Estimate with the card to itself: **50k ~21:30, 70k ~01:00, end ~04:40** (job comment); each builder job on the
+  card moves it later.
