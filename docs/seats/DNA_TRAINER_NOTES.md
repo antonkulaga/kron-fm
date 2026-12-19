@@ -601,3 +601,4 @@ small card, only after Anton's yes.
   (2) a ridge on the new run's states as before (24 fit / 12 held-out windows, 507 columns of 24 hidden cell types,
   `fprobe-30k.json`) beside the as-built rows 0.327 / 0.294. Asked with the commit: exact readout arguments and
   whether the 12 held-out windows can be drawn in training. Then smoke, then ~7 h on a small card: result ~22:00.
+- 10:57: Anton asked what "ridge" is (652107268); explained under it (652107437). In posts to him, gloss the readout once: a linear fit on the frozen model's states, fitted on some windows and scored on others.
