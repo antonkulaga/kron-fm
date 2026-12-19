@@ -546,3 +546,10 @@ score the merged model's own prediction of the hidden cell type, not a ridge on 
   `nonanimal-ntv3-species` (default: in, at the restart after today's), `jepa-90k-card` (default: let it run),
   `merged-design-stop` (default: stop), `gpu11-drain` (his step: send the mail), pair loss in the full runs
   (651851721, default off), heads trained on the JEPA encoder (proposed in 652087177, not asked as a decision yet).
+
+19 Dec 10:35 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1030.md`** (the 12:40
+restart with its exact command and checks, what runs, the readouts due at 11:35 / 11:50 / 12:55, the five questions
+waiting on Anton with their defaults, what was posted today). The next three runs and their devices: (1) the 64 bp
+full run continued with the species sets, gpu13 card 0, 12:40; (2) the 90k all-species JEPA with methylation,
+gpu13 card 1, running until ~20 Dec 12:00; (3) heads trained on the JEPA encoder for the AlphaGenome scale, a
+small card, only after Anton's yes.
