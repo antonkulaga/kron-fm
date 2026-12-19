@@ -2691,6 +2691,30 @@ quantity and human has no equivalent.
   with, before the recipe does.** The fold in `channel_keys` is the only thing that forgives a spelling, and
   it forgives RNA-seq alone.
 
+### The partner probe passed: the representation carries a partner to 20 Mb (05:30, job 6937289)
+
+`scripts/kron_dna/contact_partner_probe.py` (b2b783c, 9 tests), `results/contact-partner-probe.md` (e8dbba2).
+Frozen trunk, eleven maps at 100 kb, 68,304 training and 21,599 held-out cell pairs, **20,074 of them past
+1 Mb**. Ranking at a fixed separation, every model handed the separation.
+
+| Separation | additive | interaction | shuffled partner |
+|---|---|---|---|
+| 5–9.9 Mb | 0.5875 | **0.6914** | 0.5411 |
+| 10–20 Mb | 0.6357 | 0.6632 | 0.5275 |
+| **past 1 Mb** | 0.6266 | **0.6735** | 0.5309 |
+
+**Interaction beats additive by +0.047 and the shuffle by +0.143, in every band to 20 Mb.** The screen could
+have stopped the cross-window head for the price of an afternoon and did not, **so build it**.
+
+- **Judge the head against the additive baseline, not chance.** The additive model is already at 0.627:
+  most of what is predictable is **per-cell propensity**, not which partner. The partner-specific part is the
+  +0.047 increment.
+- The shuffle sits at 0.53, not 0.50, because a shuffled pair keeps one true end. Right null for "does the
+  partner matter", wrong one for "is anything predictable".
+- One map, one checkpoint, no intervals; states reduced to 24 directions, so this is a **floor**.
+- **`ContactStores.pair()` now returns the separation** (be6b9f9): deriving it from the two window offsets
+  is right only when they differ by a whole number of cells, which the first sampler arranged by accident.
+
 - **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
   artifacts agree too, and both are sequence-linked, so a model could score well on them.
 - **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
