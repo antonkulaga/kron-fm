@@ -1146,10 +1146,15 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                         if pred_m is not None:
                             # exactly as training builds the pair (the forward above, `cov & ~v`): the
                             # predictor reads the same fused states, and the target encoder reads the columns
-                            # that are covered and hidden. The guard is because `&` on two masks of different
-                            # widths would broadcast into a wrong mask instead of failing, and the rest of
-                            # this file disagrees about whether coverage is per channel or per column
-                            # (`scored_columns` repeats it by `sub`, the training forward does not).
+                            # that are covered and hidden.
+                            #
+                            # Both masks are per column. `train` builds every config with `sub=1` and
+                            # `channels=table.features`, so the per-store sub-binning from `--finest` is
+                            # already inside the channel counts and `TrackEncoder`'s `covered.repeat(1, sub)`
+                            # and `scored_columns`' repeat are both no-ops. The guard is for the day that
+                            # stops being true: `&` on two masks of different widths broadcasts into a wrong
+                            # mask rather than failing, and the target encoder would silently read the wrong
+                            # columns with nothing to show for it.
                             if cov_.shape[-1] != vis.shape[-1]:
                                 raise RuntimeError(f"coverage is {cov_.shape[-1]} wide and the visible mask "
                                                    f"{vis.shape[-1]}: they would broadcast, not line up")
