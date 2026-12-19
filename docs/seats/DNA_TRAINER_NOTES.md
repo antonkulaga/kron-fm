@@ -1130,3 +1130,24 @@ fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read
     public. Fix with `kron_core.paths` (`$KRON_FM_DATA`) and take each off the exception list in
     `tests/test_kron_dna_no_cluster_paths.py` (d81f472) in the same commit, or the test fails.
 - Kit release v0.1.389 announced 21:28 (652499968); this session runs 0.1.387.
+
+19 Dec 22:30 CET.
+- **Builder on the verdict post (652939149): never quote the target-resampled interval** (507 columns of 24 cell
+  types are not independent; it is the cell-type interval with the error bars switched off). I withdrew it as
+  support under their message (the post itself cannot be edited: it was a `send`). The merge's price rests on the
+  30 % mask (316 cell types, -0.100 [-0.119, -0.083]). `paired_head_vs_ridge.py` still prints both: read only the
+  "resampling cell types" interval.
+- **Predictor measurement running: job 6951931** (gpu2, 2080 Ti, `fused-probe --predictor` at af4412f in
+  `.worktrees/run-af4412f`, redesign's 30k checkpoint; result `jepatracks/fprobe-fuse-readout-30k-predictor.json`).
+  Post the rows under the builder's 652935892. The builder's cc86ff4 fixes two things that are no-ops for a
+  64-base model, so this result stands. If 11 GB is short: drop `--max-targets` first (builder).
+- Handoff for the reset drafted: `/data/uq2347/scratch/kron-dna/handoff-19dec-2230.md`.
+- 22:35: **Predictor measurement landed (job 6951931, exit 0, 8 min on 11 GB) and is posted under the builder's
+  652935892** (#kron-fm > JEPA): `:ztarget` 0.308 (reference from the measured hidden tracks); the same decoder on
+  the predicted latent `:zpred-via-ztarget` 0.080 (-0.228 [-0.290, -0.137] over cell types); `:zpred` with its
+  own decoder 0.318 (+0.010 [-0.029, +0.067] against the target latent, not shown to differ); predicted latent
+  against the ridge on the fused states (0.370) -0.053 [-0.072, -0.032]. Reading posted: the predicted latent
+  holds the content in other coordinates than the target latent; track values never pass through it, so the
+  verdict is untouched. Cause of the misalignment left to the builder. `.worktrees/run-af4412f` removed.
+  **Open: if the builder's own read differs, follow up there; Anton has not been pinged with this result** (it
+  answers his 652716421 in part; say it in one line when he next asks or with the 70k post).
