@@ -318,3 +318,26 @@ what is due at which hour, the open asks, the 12:00 default launch of the regula
   Asked Anton which run carries it (652004098; default option 1 at 12:00).
 - decisions D12-D14 in docs/DECISIONS.md; base re-read at v0.1.387 (commits end `Seat: kron-fm/dna-trainer`).
 - daily line posted for 19 Dec.
+
+19 Dec 05:40 CET (new session after the reset; handoff-19dec-0530 read and worked from).
+- **16 bp encoder, 10k (posted 652009573)**: fixed target 0.381 vs 64 bp 0.396, -0.015 [-0.028, +0.002]; learned 0.378
+  (-0.018 [-0.030, -0.003]). Level on histone and PRO-cap, lower on ATAC (0.552 vs 0.588) and polyA RNA. The probe
+  pools every model's states to 128-base bins, so the comparison is fair but blind to sharpness; a fine-resolution
+  readout is not built. 30k readout ~11:35.
+- **Measured ends (05:30)**: all-fixed ~06:02, all-conv-stop ~06:13; allcpg-fixed ~08:45, allcpg-conv-stop ~09:20;
+  fuse-fixed ~09:55, fuse-conv-stop ~10:05; c16 ~11:10 / ~11:25; `all-conv-stop-b4` on the A100 **~09:40, not 08:00**
+  (0.9-1.0 s a step since the contact experiments share the card; job comment updated).
+- **Regular recipe launch, prepared** (`species-recipe/`, backups `.bak-19dec-0535`): `mkargs.py` takes INIT and START
+  from the environment in a real launch; `species.sbatch` takes `FROM_RUN=<old run folder>`: after the card pick has
+  waited for the old job to leave the card it reads the step of the old `checkpoint.pt`, keeps a copy as
+  `checkpoint-step<N>.pt` in the old folder (writer's ask 652007491, answered 652007800: the checkpoint before the
+  new sets is kept and its step named in the launch post) and starts from the copy; it also keeps a checkpoint copy
+  every 5k steps for the board loop. Resuming in place is refused when a head's stores change, so the run goes to a
+  NEW folder (`N-SCRATCH64FULL-SP-C17`), cold optimizer, as the 25k restart did. Dry run of mkargs: 14 liver genomes
+  under chip492b, ntv3 head, cattle 0.01 and rat 0.005 rows (context 100 = the mammals' clade id).
+  The old run writes `checkpoint.pt` every 1000 steps (~1 h 55 min: 88k at 05:01, 89k ~06:56, 90k ~08:50, 91k ~10:45,
+  92k ~12:40). To lose nothing, cancel + resubmit right after the 92k save (~12:40), not at 12:00 sharp.
+- `jepatracks/render_probe.py probe-NAME.json LOG.out label=Plain name ...` prints a readout as a Zulip table with
+  medals and the paired differences; post sources in `jepatracks/posts/`.
+- gpu11 mail text for the admins drafted: `/data/uq2347/scratch/kron-dna/mail-gpu11-admins.md` (post at 09:00 if
+  Anton has not answered 651957102).
