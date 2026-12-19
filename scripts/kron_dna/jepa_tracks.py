@@ -159,19 +159,28 @@ def groupings_of(spec: dict, table, labels: dict) -> tuple[list, str]:
     and, where the channels' biosamples are known, by cell type across stores. ``labels``:
     ``(genome, store, channel) -> biosample``, the store by its name in the spec or by its folder. A channel
     without a label is hidden with its store. Returns them and a line for the log."""
-    by_store, by_cell, names, known = [], [], {}, 0
+    by_store, by_cell, by_assay, names, anames, known = [], [], [], {}, {}, 0
     for i, (st, c, k) in enumerate(zip(spec["stores"], table.channels, table.subs)):
         name, path = st.split(":", 1)
         by_store.append(np.full(c * k, i, dtype=np.int64))
+        meta = next((json.loads(f.read_text()) for f in (Path(path) / "binned.json", Path(path) / "dense.json")
+                     if f.exists()), {})
+        own = meta.get("assays")
+        own = own if own and len(own) == c else [f"\0store{i}"] * c       # the store's own assay per channel
+        if len(set(own)) == 1 and len(spec["stores"]) == 1 and len(meta.get("ids", [])) == c:
+            # one store, one assay (a liver set: two histone marks, each unique and multi-mapping): by the mark
+            own = [str(x)[:-5] if str(x).endswith("multi") else str(x) for x in meta["ids"]]
+        by_assay.append(np.tile(np.array([anames.setdefault(a, len(anames)) for a in own], dtype=np.int64), k))
         ids = []
         for ch in range(c):
             b = labels.get((spec["genome"], name, ch)) or labels.get((spec["genome"], Path(path).name, ch))
             known += b is not None
             ids.append(names.setdefault(b.strip().lower() if b else f"\0store{i}", len(names)))
         by_cell.append(np.tile(np.array(ids, dtype=np.int64), k))
-    by_store, by_cell = np.concatenate(by_store), np.concatenate(by_cell)
-    out = [by_store] + ([by_cell] if known else [])
-    return out, (f"{len(np.unique(by_store))} assay groups"
+    by_store, by_cell, by_assay = np.concatenate(by_store), np.concatenate(by_cell), np.concatenate(by_assay)
+    finer = len(np.unique(by_assay)) > 1 and len(np.unique(by_store)) == 1    # one store holding several assays
+    out = [by_assay if finer else by_store] + ([by_cell] if known else [])
+    return out, (f"{len(np.unique(out[0]))} assay groups"
                  + (f", {len(np.unique(by_cell))} cell-type groups ({known} of {sum(table.channels)} channels "
                     f"labelled)" if known else ", no cell-type labels"))
 
