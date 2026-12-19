@@ -614,3 +614,11 @@ small card, only after Anton's yes.
   job 6941893)**: JEPA 0.515; framep 380k 0.459 (JEPA +0.056 [+0.037, +0.075]); 64full 90k 0.422 (+0.093 [+0.074,
   +0.113]); 64full 80k 0.404 (+0.111 [+0.089, +0.135]). 24 tracks, 55 fit / 41 held-out windows. The writer's gap
   is closed; the fixed-target twin at four windows is still not run (Anton's yes needed).
+- 11:45: **16 bp encoder at 30k (one combined post, 652120512; `probe-c16-30k.json`, `sprobe-fine16-30k.json`)**:
+  24 tracks: 64 bp fixed 0.442, 16 bp fixed 0.430 (-0.012 [-0.025, +0.001]), 16 bp learned 0.403 (-0.039 [-0.054,
+  -0.024]), 64 bp learned 0.438. At 16-base cells (human / cattle / rat): 64 bp 0.259 / 0.620 / 0.392; 16 bp fixed
+  0.260 / 0.571 / 0.337 (minus 64 bp: +0.001 [-0.018, +0.036], -0.049 [-0.066, -0.011], -0.056 [-0.088, -0.014]).
+  Inside 64-base blocks: 16 bp fixed 0.064 / 0.262 / 0.116, learned 0.065 / 0.267 / 0.070, **untrained 16 bp floor
+  0.013 / 0.062 / 0.005** (no interval for trained minus untrained on that score). Said: 16 bp learned sub-64-base
+  detail but is not ahead anywhere; half the DNA per step. Nothing new started; a 4-window 16 bp run = a new arm,
+  Anton's yes (offered in the post, not as a red ask). Both c16 runs finished (6934973, 6934974), checkpoints kept.
