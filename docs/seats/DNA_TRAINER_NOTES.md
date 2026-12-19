@@ -563,3 +563,16 @@ small card, only after Anton's yes.
   (before `CODE=`) only if this smoke exits 0 AND the builder's per-channel check is posted and no worse than the
   128 bp set's (min r 0.892, 11 channels below .999). Then name both figures and the no-signal track in the launch
   post. Check in the smoke's log that `--xhead-species rna462b` lists `mmus_t2tmhaescv15: 620`.
+
+19 Dec 10:40 CET (new session after the reset; handoff-19dec-1030 read and worked from).
+- **Builder's per-channel check of mouse T2T RNA at 32 bp is posted (652099055, gaps mended in 652099394)**: 620
+  channels, min r 0.9947, 3 below .999 (`ENCSR826IXR_M` 0.9977, `ENCSR924IHS_M` 0.9989, `ENCSR000BYW_M` 0.9947, all
+  90-96 % empty), against 0.8923 and 11 for the 128 bp set: the bar of the 10:32 entry is met. `ENCSR590GUK_P`:
+  check undefined (97.4 % empty, the sample caught no signal, r = NaN); its constants are equal in all four stores
+  that hold it. Name it as unverified in the launch post. CHM13 PRO-seq at 32 bp: 3 channels, min r 0.9999999.
+  Answered the builder 652099806.
+- **Smoke 3 is job 6941523** (gpu5, started 10:29, result ~11:05). Its log already shows `--xhead-species rna462b:
+  462 hg38 channels + mm39: 620 (46 shared), ..., mmus_t2tmhaescv15: 620 (46 shared), chm13v2: 3 (0 shared) = 1614
+  outputs` and the ntv3 line = 76 outputs. So `WITH_T2T_RNA=1` goes into the 12:40 command (before `CODE=`) when
+  the smoke exits 0; nothing else is open for it.
+- Nothing from Anton in the inbox at 10:31; the four asks stand under their defaults.
