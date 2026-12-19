@@ -1078,3 +1078,55 @@ fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read
 - Run at step 21,050 at 19:49, 0.78 s a step: **30k ~21:46; four readout jobs then (24 hidden and hide 750, head
   and ridge each), results ~22:00; verdict post ~22:15** by the builder's pre-stated reading (652225906), with the
   90k run's pace in one line. Job comment updated.
+
+19 Dec 22:20 CET. **REDESIGN VERDICT AT 30k, posted 652937103 (#kron-fm > JEPA): by the builder's pre-stated rule
+(652225906) the redesign delivers, with a named price.** Run 6944664 ended 21:47 (exit 0, 6.62 h); readout jobs
+6951279 / 6951284 (24 hidden) and 6951278 / 6951283 (`--hide 750`); files `jepatracks/{readout,fprobe}-fuse-readout-30k
+{,-hide750}.json`; post text kept in `jepatracks/posts/verdict-30k.md`.
+- 24 hidden cell types, 507 targets, 12 held-out windows: head `shown` **0.373** (10k 0.328, 20k 0.363), head `dna`
+  0.264 (0.198, 0.253); ridge `shown` 0.370, `dna` 0.256, `dna+tracks` 0.394, `tracks-only` 0.390.
+- **Paired, resampling the 24 cell types: head minus ridge on the same states +0.003 [-0.013, +0.011]** (contains
+  zero; half-width 0.012). Head minus side-by-side ridge -0.021 [-0.060, +0.003] (resampling targets [-0.034,
+  -0.009]); trend -0.062 / -0.031 / -0.021. Shown minus DNA alone +0.109 [+0.088, +0.141]. Head DNA minus ridge
+  DNA +0.009 [+0.003, +0.012]. Against D15's bar 0.391 (another run's ridge): head 0.018 below.
+- `--hide 750` (17,223 of 54,070 columns hidden = 31.9 %; 512 targets of 316 cell types read out): head `shown`
+  0.528, `dna` 0.382; ridge `shown` 0.534, `dna` 0.359, `dna+tracks` 0.628, `tracks-only` 0.622. Paired: head minus
+  ridge same states -0.007 [-0.011, -0.002] (clear of zero); minus side-by-side ridge -0.100 [-0.119, -0.083];
+  shown minus DNA +0.146 [+0.134, +0.157]; head DNA minus ridge DNA +0.024 [+0.021, +0.027].
+- Two arithmetics agree: `jepatracks/paired_head_vs_ridge.py READOUT FPROBE` (no label argument: the label is the
+  model's, `redesign`) and the builder's `scripts/kron_dna/paired_probe_gap.py A B A_KEY B_KEY` (on `dna-builder`,
+  needs its sibling `contact_partner_probe.py`; I ran it from a throwaway worktree at af4412f, removed).
+- **Wording agreed tonight (astra 652500356, builder 652501055, 652720009), keep it in later posts**: an interval
+  containing zero is "not shown to differ", never "caught up" or "matched", with the half-width beside it; the gap
+  to the side-by-side ridge is **the price of the merge**, never "the predictor" (my slip in 652716697, corrected in
+  the verdict post). In this model `Predictor` maps a DNA state to the track encoder's latent and produces no
+  track value; `Readout` maps DNA states (with shown tracks fused) to columns. The predictor's own loss is
+  unmeasured: the builder built a decoder on target latents used twice (`_ridge_transfer`, 4330bf6), not run yet.
+- **D15 in the ledger: not touched.** Entries are never edited and a result is no decision. If Anton makes a call
+  on the merged line after this verdict (continue, stop, a head-capacity arm), that call is the new entry, naming
+  D15. Nothing new starts from the verdict without his yes.
+- Anton tonight (JEPA): "is 0.511 bad if we compare what we get from KronGenoem?" -> 652716357: on the same ridge
+  readout (24 tracks, 41 held-out windows) the 90k run at 50k is 0.511 against KronGenome 64 bp long run 380k
+  0.459 (+0.052 [+0.033, +0.074], paired over the 24 tracks, computed from `probe-b4-vs-supervised.json` and
+  `probe-allcpg-b4-50k.json`), 64 bp full run of 10 Dec 90k 0.422 (+0.088), 80k 0.404 (+0.106); caveat: own heads
+  0.58-0.66, AlphaGenome 0.705, so the direct test is arm A (heads on the frozen JEPA encoder), waiting on his yes.
+  Then "the issue of JEPA is that we migght loose accuracy on predictor and decoder" -> 652716697 (with the slip
+  above). He has not answered the next-arms ask (652143970) yet.
+- **90k JEPA run at 50k (posted 652715849)**: per CpG 0.736 against 0.676 (+0.060 [+0.031, +0.091]; its own 30k
+  0.747); 24 tracks 0.511 against 0.515 (-0.005 [-0.017, +0.012]; its own 30k 0.492). 0.62-0.65 s a step, 0.01 s
+  waiting. **Next: 70k ~01:10 (waiters pids 3130192 / 3130193), end ~04:45 (pids 1576674 / 1576675): the verdict
+  against 0.515, one post in JEPA.** Job comment updated.
+- **64 bp run, evaluation at 95,000: fixed-window held-out 1.640** (93k 1.645, 94k 1.640): inside 1.637-1.645, no
+  post. The first 100 steps after each evaluation report 24-27 s a step because the evaluation is counted in; that
+  is no slowdown. **Next: 96,000 ~00:10 (job comment); post only if it leaves 1.637-1.645. No wait is armed.**
+- **From the builder, to do when I next touch those files (nothing urgent):**
+  - Before pulling `dna-builder` past bd562e9: `jepa_tracks.py`'s `probe` command reads `$KRON_DNA_BENCH` (the
+    scratch directory holding `v21/trackeval`, `track24` and the `-build` sibling; the value the old constant
+    `BENCH` had). Add `export KRON_DNA_BENCH=...` to `jepatracks/cmd.sbatch` (the readout launcher) and `jts.sbatch`.
+    The 70k and end readouts of the 90k run use `.worktrees/run-ac2fb50`, which still has the constant: fine.
+  - Seven of my committed scripts under `scripts/kron_dna/runs/` (df1adaf: `agboard/eqtl_ag.py`,
+    `agboard/eqtl_ours.py`, `agboard/prep.py`, `board/newest.py`, `board/render.py`, `panel/eqtl_local.py`,
+    `splicetower/mkargs.py`; the builder counts eight) carry the cluster account in an absolute path; the repo is
+    public. Fix with `kron_core.paths` (`$KRON_FM_DATA`) and take each off the exception list in
+    `tests/test_kron_dna_no_cluster_paths.py` (d81f472) in the same commit, or the test fails.
+- Kit release v0.1.389 announced 21:28 (652499968); this session runs 0.1.387.
