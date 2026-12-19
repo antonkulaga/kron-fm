@@ -107,3 +107,19 @@ def test_a_result_can_be_resliced_by_region_from_its_own_rows():
     first = (at < 250_000_000)                       # a contig boundary, as a genome layout gives one
     assert score[first].tolist() == [1.0, 0.0] and score[~first].tolist() == [1.0, 0.5]
     assert score[first].mean() == 0.5 and score[~first].mean() == 0.75
+
+
+def test_the_two_candidates_follow_from_the_anchor_cell_and_the_separation():
+    """Why saving the anchor CELL's offset is enough, and why three intervals need not be stored. The test
+    is built so the choice of sign cannot pass by accident: the candidates are symmetric about the anchor,
+    exactly `sep * cell` away on each side, which is what makes the choice sound in the first place."""
+    cell = 100_000
+    anchor_cell_at = np.array([12_300_000, 12_300_000, 500_000])
+    sep = np.array([30, 7, 120])
+    left, right = anchor_cell_at - sep * cell, anchor_cell_at + sep * cell
+    assert left.tolist() == [9_300_000, 11_600_000, -11_500_000]
+    assert right.tolist() == [15_300_000, 13_000_000, 12_500_000]
+    assert ((right - anchor_cell_at) == (anchor_cell_at - left)).all(), "equidistant on both sides"
+    inside = lambda a, lo, hi: (a >= lo) & (a < hi)          # noqa: E731
+    keep = inside(anchor_cell_at, 0, 20_000_000) & inside(left, 0, 20_000_000) & inside(right, 0, 20_000_000)
+    assert keep.tolist() == [True, True, False], "a candidate off the region drops the whole choice"

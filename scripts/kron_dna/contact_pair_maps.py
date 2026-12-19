@@ -174,7 +174,7 @@ def main(argv: list[str]) -> None:
     if not rows:
         raise SystemExit("no anchor with a partner on both sides")
 
-    score, sep_keep, anchor_of, agree_score = [], [], [], []
+    score, sep_keep, anchor_of, agree_score, cell_at = [], [], [], [], []
     for n, (_at, L, R) in enumerate(rows):
         key = {(int(c), int(abs(s))): k for k, (c, s) in enumerate(zip(L["anchor"], L["sep"]))}
         idx_l, idx_r = [], []
@@ -195,6 +195,10 @@ def main(argv: list[str]) -> None:
             score.append(both_maps(out_x[d], out_y[d]))
             sep_keep.append(np.abs(L["sep"][il][d]).astype(np.int64))
             anchor_of.append(np.full(int(d.sum()), n, dtype=np.int64))
+            # where the anchor CELL is, not just where its window starts: with this and the separation the
+            # two candidate cells are anchor_cell_at -/+ sep * cell, so a filter on copy-number calls is
+            # arithmetic on the result file instead of another rescore (astra, 652243089)
+            cell_at.append(_at + L["anchor"][il][d].astype(np.int64) * stores.cell)
         same = (np.sign(ya_x - yb_x) == np.sign(ya_y - yb_y)) & np.isfinite(ya_x) & np.isfinite(yb_x) \
             & np.isfinite(ya_y) & np.isfinite(yb_y) & (np.sign(ya_x - yb_x) != 0)
         if same.any():
@@ -203,6 +207,7 @@ def main(argv: list[str]) -> None:
         raise SystemExit("the two maps never disagreed on a scorable choice")
     score = np.concatenate(score)
     sep_keep, anchor_of = np.concatenate(sep_keep), np.concatenate(anchor_of)
+    cell_at = np.concatenate(cell_at)
     agree = np.concatenate(agree_score) if agree_score else np.zeros(0)
 
     overall, lo, hi = PP.by_window_pair(score, anchor_of, seed=seed)
@@ -229,7 +234,8 @@ def main(argv: list[str]) -> None:
         # copy-neutral subset turned out to be "chr8 only" and the finished runs could not answer it)
         per_choice=dict(score=[float(x) for x in score], separation_cells=[int(x) for x in sep_keep],
                         anchor=[int(x) for x in anchor_of],
-                        anchor_at=[int(rows[int(x)][0]) for x in anchor_of]),
+                        anchor_at=[int(rows[int(x)][0]) for x in anchor_of],
+                        anchor_cell_at=[int(x) for x in cell_at]),
         note="Choices where the two maps disagree about which of an anchor's two equidistant partners it "
              "touches more. A predictor whose answer does not depend on which map it is asked about gives "
              "both maps the same ordering, so on a disagreeing choice it is right on exactly one: it scores "
