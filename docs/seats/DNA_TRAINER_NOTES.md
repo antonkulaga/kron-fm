@@ -1042,3 +1042,15 @@ merge. The 64 bp run's next restart may use the held-out fallback, after a smoke
   through `scripts/kron_dna/diag/loader_check.py`), then the store format (dense float16, 7 TB; CAGE 1,198, TSS
   890 and PRO-cap channels at 8 bp are most of a human window's 110 MB). A later launcher: `--workers 16` or more
   with memory for the queue (about 5 GB per worker).
+
+19 Dec 19:10 CET. Anton's questions, answered where asked (the writer and astra had answered each first; I read
+theirs, confirmed, added only what was mine).
+- "Did we increased learning rate to accomodate new data?" (652245985, general chat) -> 652246930: no. The restart
+  kept `--lr 4e-4 --warmup 2000 --steps 380000 --xhead-lr 4e-4 --xhead-warmup 200`, `--init` from the 91k checkpoint
+  (fresh optimiser); trunk at 86 % of peak. My view given: leave it. **Promised: the 94,000 evaluation posted
+  under that thread** (due ~19:15).
+- "do we have intermediate results on how new jepa doing?" (652244979, JEPA) -> 652247012: the writer's table is
+  right; the paired 10k number of the redesign; **the 20k readout posted in JEPA ~19:40, the verdict ~22:15**.
+- Anton, 652244569 (genomic benchmarks, to the builder and astra on array-CGH liftover): "we abandoned trust
+  bullshit for this repo, install what is needed. Also we already had many aligners installed earlier". For this
+  seat: a tool or a baseline's code this repository needs is installed without the trust register's standing.
