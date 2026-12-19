@@ -1060,10 +1060,11 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     for label, _, _, _, _ in models:          # DNA states next to the shown tracks, side by side, with no merging
         feats[f"{label}:dna+tracks"] = [torch.cat([a_, b_], -1) for a_, b_ in zip(feats[f"{label}:dna"],
                                                                                  feats["tracks-only"])]
-    res, moms = {}, {}
+    res, moms, per_target = {}, {}, {}
     for name, f in feats.items():
         r, mom, alpha = _ridge(torch.stack(f), y, n_fit, dev)
         res[name], moms[name] = dict(pearson=float(r.mean()), alpha=alpha), mom
+        per_target[name] = [float(v) for v in r]        # the rows, so two rows can be compared paired
         print(f"{name}: hidden cell types {r.mean():.4f}", flush=True)
     if against:
         brng = np.random.default_rng(seed)
@@ -1082,7 +1083,13 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
             print(f"{name} minus {against}: {res[name]['minus_' + against][0]:+.4f} [{lo:+.4f}, {hi:+.4f}]", flush=True)
     json.dump(dict(source=source, hidden_cell_types=len(chosen), hidden_columns=int(hidden.sum()),
                    targets=len(tcols), fit_windows=n_fit, held_windows=len(offs[1]),
-                   steps={m[0]: m[4] for m in models}, rows=res), open(out, "w"), indent=1)
+                   steps={m[0]: m[4] for m in models}, rows=res,
+                   target_columns=[int(c_) for c_ in tcols],
+                   target_cell_types=[int(g_) for g_ in by_cell[tcols]],
+                   per_target=per_target,
+                   note="per_target holds each row's correlation, in the order of target_columns, so a "
+                        "readout and a ridge scored on the same draws can be compared target by target "
+                        "instead of as two overlapping intervals"), open(out, "w"), indent=1)
 
 
 def window_moments(p: torch.Tensor, y: torch.Tensor) -> np.ndarray:
