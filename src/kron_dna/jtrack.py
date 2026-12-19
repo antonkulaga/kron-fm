@@ -25,6 +25,7 @@ already learn. A learned track encoder has to beat it, or it adds nothing.
 """
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -43,6 +44,9 @@ from kron_dna import xheads as XH
 class JTrackConfig:
     channels: list = field(default_factory=list)   # channels per store, in the table's order
     stores: list = field(default_factory=list)     # their names (for the record)
+    signed: list = field(default_factory=list)     # per store: its columns are signed and already standardised
+                                                   # (per-CpG methylation), so they skip log1p and the running
+                                                   # statistics; empty: none
     d_dna: int = 384            # width of the DNA encoder's states
     d_z: int = 128              # width of the shared space (track states and their predictions)
     cell: int = 64              # bases per cell: the DNA encoder's step
@@ -63,6 +67,46 @@ class JTrackConfig:
 
 # ---------------------------------------------------------------------------------------------------------- data
 
+class CpgSites:
+    """Methylation per CpG (Anton, 18 Dec: "for bisulfite we have to go 1bp level", "per CpG as it is important
+    for aging"): a folder with ``cpg.json`` (``ids``), ``pos.i64`` (each site's cytosine as a base of the genome's
+    layout, increasing) and ``values.f16`` (``[sites, profiles]``, the methylated fraction, NaN = no value), as
+    dna-builder's single-CpG store of the Wreath compendium. The table reads a site as its fraction standardised
+    by its profile's genome mean and spread (from a sample of sites at opening), so a base without a CpG, or a
+    site a profile did not measure, is 0: neither methylated nor unmethylated."""
+    kind = "cpg_sites"
+
+    def __init__(self, path: str | Path, sample: int = 200_000) -> None:
+        path = Path(path)
+        meta = json.loads((path / "cpg.json").read_text())
+        self.ids = list(meta["ids"])
+        self.pos = np.memmap(path / "pos.i64", dtype=np.int64, mode="r")
+        self.values = np.memmap(path / "values.f16", dtype=np.float16, mode="r").reshape(len(self.pos), len(self.ids))
+        n, chunk = len(self.pos), 2000                      # the sample: runs of sites spread over the genome
+        starts = np.linspace(0, max(n - chunk, 0), max(sample // chunk, 1)).astype(np.int64)
+        got = np.concatenate([np.asarray(self.values[a:a + chunk], dtype=np.float32) for a in starts])
+        self.mean = np.nanmean(got, axis=0).astype(np.float32)
+        self.std = np.maximum(np.nanstd(got, axis=0), 0.05).astype(np.float32)
+
+    def sites(self, at: int, length: int, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """``(at_base [k], z [k, profiles] float32)``: the window's sites as bases of the window and their
+        standardised fractions (0 where not measured). ``flip``: the other strand, where a site's cytosine is
+        the base after it; a site whose partner falls outside the window is dropped."""
+        return cpg_sites_of(self, at, length, flip)
+
+
+def cpg_sites_of(st, at: int, length: int, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    a, b = np.searchsorted(st.pos, [at, at + length])
+    base = np.asarray(st.pos[a:b]) - at
+    v = np.asarray(st.values[a:b], dtype=np.float32)
+    z = np.where(np.isnan(v), 0.0, (v - st.mean) / st.std).astype(np.float32)
+    if flip:
+        base = length - 2 - base
+        keep = base >= 0
+        base, z = base[keep], z[keep]
+    return base, z
+
+
 class TrackTable:
     """The measured tracks of a window as one table: every channel of the given track stores, on cells of ``cell``
     bases. Two kinds of store are read: pre-binned ones (kind ``tracks_binned``,
@@ -75,7 +119,8 @@ class TrackTable:
     (Anton, 18 Dec: ATAC at 32 bp or lower) while the encoder steps at 64; the model then takes ``sub`` table cells
     per encoder cell (:func:`fold_cells`)."""
 
-    KINDS = ("tracks_binned", "tracks")
+    KINDS = ("tracks_binned", "tracks", "cpg_sites")
+    PER_BASE = ("tracks", "cpg_sites")
 
     def __init__(self, stores: dict, cell: int = 64, finest: int | None = None) -> None:
         """``finest``: read every store at its own resolution instead of the cell's (Anton, 18 Dec: "if we have
@@ -92,16 +137,18 @@ class TrackTable:
             if kind not in self.KINDS:
                 raise ValueError(f"{name}: a {kind or type(st).__name__} store is not a binned track store "
                                  f"or a per-base one")
-            b = 1 if kind == "tracks" else int(st.bin)
+            b = 1 if kind in self.PER_BASE else int(st.bin)
             if b <= 0 or (max(b, self.cell) % min(b, self.cell)):
                 raise ValueError(f"{name}: bin {b} does not nest with the {self.cell}-base cell")
             self.names.append(name)
             self.stores.append(st)
-        self.bins = [1 if st.kind == "tracks" else int(st.bin) for st in self.stores]
+        self.bins = [1 if st.kind in self.PER_BASE else int(st.bin) for st in self.stores]
         self.channels = [len(st.ids) for st in self.stores]
-        # the bin each store is read at: the cell's, or its own between ``finest`` and the cell
-        self.read_bins = [self.cell if self.finest is None else min(max(b, self.finest), self.cell)
-                          for b in self.bins]
+        # the bin each store is read at: the cell's, or its own between ``finest`` and the cell; methylation
+        # sites keep single bases whatever ``finest`` says (a site is one base; its neighbours are other sites)
+        self.read_bins = [self.cell if self.finest is None else 1 if st.kind == "cpg_sites"
+                          else min(max(b, self.finest), self.cell) for st, b in zip(self.stores, self.bins)]
+        self.signed = [st.kind == "cpg_sites" for st in self.stores]
         for name, b, rb in zip(self.names, self.bins, self.read_bins):
             if self.cell % rb or (max(b, rb) % min(b, rb)):
                 raise ValueError(f"{name}: read at {rb} bases, which does not nest with its bin {b} "
@@ -117,7 +164,7 @@ class TrackTable:
         stores = {}
         for s in spec:
             name, path = s.split(":", 1)
-            stores[name] = XH.open_store(path)
+            stores[name] = CpgSites(path) if (Path(path) / "cpg.json").exists() else XH.open_store(path)
         return cls(stores, cell, finest)
 
     def _dense(self, st, at: int, length: int, flip: bool) -> np.ndarray:
@@ -140,6 +187,20 @@ class TrackTable:
         cov = np.ones(self.n, dtype=bool)
         k = 0
         for st, c, b, rb, sub in zip(self.stores, self.channels, self.bins, self.read_bins, self.subs):
+            if st.kind == "cpg_sites":
+                base, z = cpg_sites_of(st, at, length, flip)
+                if rb == 1:                                        # every site at its own base of the cell
+                    rows = np.zeros((length, c), dtype=np.float32)
+                    rows[base] = z
+                    out[:, k:k + sub * c] = rows.reshape(cells, sub * c)
+                else:                                              # the cell's measured sites, averaged
+                    tot = np.zeros((cells, c), dtype=np.float32)
+                    cnt = np.zeros((cells, c), dtype=np.float32)
+                    np.add.at(tot, base // rb, z)
+                    np.add.at(cnt, base // rb, (z != 0).astype(np.float32))
+                    out[:, k:k + c] = tot / np.maximum(cnt, 1.0)
+                k += sub * c
+                continue
             if st.kind == "tracks":
                 rows = self._dense(st, at, length, flip)
                 ok = np.ones(c, dtype=bool)
@@ -224,6 +285,10 @@ class TrackEncoder(nn.Module):
         self.sub = int(c.sub)
         n = int(sum(c.channels)) * self.sub
         self.inorm = RunningNorm(n)
+        flags = list(c.signed) or [False] * len(c.channels)
+        mask = torch.cat([torch.full((int(k),), bool(f)) for k, f in zip(c.channels, flags)]
+                         or [torch.zeros(0, dtype=torch.bool)]).repeat(self.sub)
+        self.register_buffer("signed", mask, persistent=False)     # from the configuration, not a learned state
         if self.kind == "fixed":
             g = torch.Generator().manual_seed(int(c.seed))
             self.register_buffer("proj", torch.randn(n, c.d_z, generator=g) / math.sqrt(max(n, 1)))
@@ -242,13 +307,19 @@ class TrackEncoder(nn.Module):
     def features(self, x: torch.Tensor) -> torch.Tensor:
         """The table as the encoder reads it before centring: log1p of the non-negative targets, ``sub`` table
         cells folded into each encoder cell."""
-        return fold_cells(torch.log1p(x.float().clamp_min(0)), self.sub)
+        x = fold_cells(x.float(), self.sub)
+        if bool(self.signed.any()):
+            return torch.where(self.signed, x, torch.log1p(x.clamp_min(0)))
+        return torch.log1p(x.clamp_min(0))
 
     def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None
                 ) -> tuple[torch.Tensor, torch.Tensor]:
         """``core``: for kind ``core``, the DNA encoder's core as a function of cells ``[B, cells, d_dna]``
         (:func:`core_states` on the DNA model)."""
-        x = self.inorm(self.features(x))
+        f = self.features(x)
+        x = self.inorm(f)
+        if bool(self.signed.any()):                               # signed columns arrive standardised
+            x = torch.where(self.signed, f, x)
         if covered is not None:                                   # an uncovered channel reads as its genome mean
             x = x * covered.repeat(1, self.sub).unsqueeze(1).to(x.dtype)
         if self.kind == "fixed":

@@ -206,7 +206,8 @@ def train(out: Path,
     srcs = {sp["name"]: Source(sp, finest, window) for sp in specs}
     names = list(srcs)
     dcfg = dna_recipe(d_model, n_layers)
-    jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names, d_dna=d_model, d_z=d_z, cell=64,
+    jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
+                             signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=64,
                              sub=1, track_kind=track_kind, track_width=track_width,
                              track_layers=track_layers, seed=seed) for n, s_ in srcs.items()}
     dna = G.KronGenome(dcfg).to(dev)

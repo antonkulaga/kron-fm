@@ -146,6 +146,65 @@ def test_finest_marks_every_sub_bin_of_an_uncovered_channel():
     assert cov.tolist() == [True, False, True, False] and (x[:, [1, 3]] == 0).all() and (x[:, [0, 2]] > 0).any()
 
 
+def fake_cpg(bases: int, profiles: int, seed: int):
+    """A per-CpG methylation store (kind ``cpg_sites``): sorted sites, fractions with gaps."""
+    rng = np.random.default_rng(seed)
+    pos = np.sort(rng.choice(bases - 1, bases // 40, replace=False)).astype(np.int64)
+    values = rng.random((len(pos), profiles)).astype(np.float16)
+    values[rng.random(values.shape) < 0.2] = np.nan
+    return types.SimpleNamespace(kind="cpg_sites", ids=[f"m{i}" for i in range(profiles)], pos=pos, values=values,
+                                 mean=np.full(profiles, 0.7, dtype=np.float32),
+                                 std=np.full(profiles, 0.25, dtype=np.float32))
+
+
+def test_methylation_sites_keep_their_own_base_and_an_unmeasured_site_reads_zero():
+    st = fake_cpg(1024, 3, 0)
+    t = J.TrackTable({"cpg": st, "b32": fake_store(32, 2, 32, 1)}, cell=64, finest=8)
+    assert t.read_bins == [1, 32] and t.features == [3 * 64, 4] and t.signed == [True, False]
+    x, cov = t.read(128, 512)
+    assert x.shape == (8, 196) and cov.all()
+    grid = x[:, :192].reshape(512, 3)                                    # base by base, each all profiles
+    inside = (st.pos >= 128) & (st.pos < 640)
+    want = np.zeros((512, 3), dtype=np.float32)
+    v = st.values[inside].astype(np.float32)
+    want[st.pos[inside] - 128] = np.where(np.isnan(v), 0.0, (v - 0.7) / 0.25)
+    np.testing.assert_allclose(grid, want, rtol=1e-5, atol=1e-6)
+    assert (grid < 0).any() and (grid[np.setdiff1d(np.arange(512), st.pos[inside] - 128)] == 0).all()
+    # the other strand: a site's cytosine there is the base after it
+    xf, _ = t.read(128, 512, flip=True)
+    gf = xf[:, :192].reshape(512, 3)
+    keep = st.pos[inside] - 128 <= 510
+    np.testing.assert_allclose(gf[510 - (st.pos[inside] - 128)[keep]], want[(st.pos[inside] - 128)[keep]], rtol=1e-5)
+    # without ``finest`` the table is at the cell: the mean of the cell's measured sites
+    cell = J.TrackTable({"cpg": st}, cell=64).read(128, 512)[0]
+    c0 = want[:64]
+    measured = (c0 != 0).sum(0)
+    np.testing.assert_allclose(cell[0], c0.sum(0) / np.maximum(measured, 1), rtol=1e-5, atol=1e-6)
+
+
+def test_signed_columns_skip_log1p_and_the_running_statistics():
+    c = J.JTrackConfig(channels=[4, 6], stores=["a", "cpg"], signed=[False, True], d_dna=16, d_z=8, track_width=16)
+    enc = J.TrackEncoder(c)
+    assert enc.signed.tolist() == [False] * 4 + [True] * 6 and "signed" not in enc.state_dict()
+    x = torch.rand(2, 12, 10) * 3
+    x[..., 4:] = torch.randn(2, 12, 6)
+    f = enc.features(x)
+    torch.testing.assert_close(f[..., 4:], x[..., 4:])                    # negative values survive
+    torch.testing.assert_close(f[..., :4], torch.log1p(x[..., :4]))
+    enc.inorm.calibrate(f)
+    seen = {}
+
+    def keep_input(module, inputs, output) -> None:                       # a hook that returns a value replaces the output
+        seen["x"] = inputs[0].detach()
+
+    enc.inp.register_forward_hook(keep_input)
+    enc(x)
+    torch.testing.assert_close(seen["x"][..., 4:], x[..., 4:])            # and are not rescaled
+    assert not torch.allclose(seen["x"][..., :4], f[..., :4])
+    plain = J.TrackEncoder(J.JTrackConfig(channels=[4, 6], stores=["a", "b"], d_dna=16, d_z=8, track_width=16))
+    assert not plain.signed.any()
+
+
 def test_table_refuses_a_store_that_is_not_binned_tracks_or_does_not_nest():
     with pytest.raises(ValueError, match="not a binned track store"):
         J.TrackTable({"a": types.SimpleNamespace(kind="binary", bin=1, ids=["x"])})
