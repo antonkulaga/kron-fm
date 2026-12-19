@@ -182,6 +182,15 @@ def test_methylation_sites_keep_their_own_base_and_an_unmeasured_site_reads_zero
     np.testing.assert_allclose(cell[0], c0.sum(0) / np.maximum(measured, 1), rtol=1e-5, atol=1e-6)
 
 
+def test_calibration_a_window_at_a_time_gives_the_statistics_of_all_windows():
+    x = torch.rand(5, 40, 7) * torch.arange(1, 8)
+    whole, stream = J.RunningNorm(7), J.RunningNorm(7)
+    whole.calibrate(x)
+    stream.calibrate_from(x[i:i + 1] for i in range(5))
+    torch.testing.assert_close(stream.mean, whole.mean, rtol=1e-5, atol=1e-6)
+    torch.testing.assert_close(stream.var, whole.var, rtol=1e-4, atol=1e-6)
+
+
 def test_signed_columns_skip_log1p_and_the_running_statistics():
     c = J.JTrackConfig(channels=[4, 6], stores=["a", "cpg"], signed=[False, True], d_dna=16, d_z=8, track_width=16)
     enc = J.TrackEncoder(c)

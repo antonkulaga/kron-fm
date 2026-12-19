@@ -288,8 +288,9 @@ def train(out: Path,
             for i, n in enumerate(names):
                 offs = [o for o in (srcs[n].draw(vrng) for _ in range(8)) if o is not None]
                 items = [collate([srcs[n].read(o, False)]) for o in offs]
-                x0, cov0 = torch.cat([it[1] for it in items]), torch.cat([it[2] for it in items])
-                trk[n].inorm.calibrate(trk[n].features(x0.to(dev)))       # the track channels' genome statistics
+                x0, cov0 = torch.cat([it[1] for it in items[:2]]), torch.cat([it[2] for it in items[:2]])
+                # the track channels' genome statistics, a window at a time
+                trk[n].inorm.calibrate_from(trk[n].features(it[1].to(dev)) for it in items)
                 if i == 0:
                     with autocast_of(dtype):
                         f_emb = J.unit_scale_(emb.out, emb(J.dna_states(dna, items[0][0].to(dev))))

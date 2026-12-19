@@ -260,6 +260,20 @@ class RunningNorm(nn.Module):
         self.mean.copy_(flat.mean(0))
         self.var.copy_(flat.var(0))
 
+    @torch.no_grad()
+    def calibrate_from(self, chunks) -> None:
+        """As :meth:`calibrate` on the chunks laid end to end, one chunk in memory at a time (a table with
+        per-CpG methylation has 54,000 columns: eight windows at once do not fit an 11 GB card)."""
+        n, tot, sq = 0, None, None
+        for x in chunks:
+            flat = x.reshape(-1, x.shape[-1])
+            a, b = flat.sum(0, dtype=torch.float64), flat.square().sum(0, dtype=torch.float64)
+            tot, sq = (a, b) if tot is None else (tot + a, sq + b)
+            n += flat.shape[0]
+        mean = tot / n
+        self.mean.copy_(mean)
+        self.var.copy_(((sq / n - mean.square()) * (n / max(n - 1, 1))).clamp_min(0))
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if self.training:
             with torch.no_grad():
@@ -309,8 +323,8 @@ class TrackEncoder(nn.Module):
         cells folded into each encoder cell."""
         x = fold_cells(x.float(), self.sub)
         if bool(self.signed.any()):
-            return torch.where(self.signed, x, torch.log1p(x.clamp_min(0)))
-        return torch.log1p(x.clamp_min(0))
+            return torch.where(self.signed, x, x.clamp_min(0).log1p_())
+        return x.clamp_min(0).log1p_()
 
     def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None
                 ) -> tuple[torch.Tensor, torch.Tensor]:
