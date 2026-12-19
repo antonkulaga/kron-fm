@@ -585,5 +585,5 @@ small card, only after Anton's yes.
 - 10:50: **Anton decided `merged-design-stop`: "Redesign" (652104653) = option 2. Written as D15.** dna-builder
   changes the merged model to predict the hidden cell type directly; astra reviews the masking (652104849); I run
   it once on a small card (~7 h) and score it against the bar 0.391 on the same hidden cell types and windows.
-  Item state: `blocked` on the builder's code (asked with wait:, see below); then smoke for a few steps, then the
+  Item state: `blocked` on the builder's code (asked 652105461, wait:, answer by 11:30; confirmed to Anton 652105365; human decisions keep edited to ✅); then smoke for a few steps, then the
   run. The 5k/10k/20k/30k merged readouts stay as the "as built" rows.
