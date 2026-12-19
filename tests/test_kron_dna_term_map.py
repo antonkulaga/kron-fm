@@ -187,3 +187,81 @@ def test_the_release_of_each_ontology_is_read_for_the_record(tmp_path):
     assert TM.release_of(q) == "05:11:2026 10:00"
     r = write(tmp_path, "format-version: 1.2\n\n[Term]\nid: X:1\nname: a\ndata-version: not-a-header\n", "t2.obo")
     assert TM.release_of(r) == "unstated", "a line inside a stanza is not the file's version"
+
+
+ENCODE = """{"@graph": [
+ {"term_id": "UBERON:0002107", "term_name": "liver", "classification": "tissue"},
+ {"term_id": "NTR:0000646", "term_name": "left cerebral cortex", "classification": "tissue"},
+ {"term_id": "CLO:0034837", "term_name": "AG04449", "classification": "cell line"},
+ {"term_id": "EFO:0005722", "term_name": "SJCRH30", "synonyms": ["RMS 13"], "classification": "cell line"},
+ {"term_id": "EFO:0009123", "term_name": "macrophage", "classification": "primary cell"},
+ {"term_id": "efo:EFO_0009999", "term_name": "oddly written", "classification": "cell line"}
+]}"""
+
+
+def encode_of(tmp_path):
+    p = tmp_path / "e.json"
+    p.write_text(ENCODE)
+    return TM.encode_terms(p)
+
+
+def test_a_name_no_ontology_has_takes_the_id_encode_assigned(tmp_path):
+    ix, enc = ix_of(tmp_path), encode_of(tmp_path)
+    got = TM.with_encode(TM.fold("AG04449"), TM.match(TM.fold("AG04449"), ix), enc)
+    assert got == ("CLO:0034837", "", "ENCODE registry")
+    syn = TM.with_encode(TM.fold("RMS 13"), TM.match(TM.fold("RMS 13"), ix), enc)
+    assert syn[0] == "EFO:0005722", "the registry's synonyms count as its own naming"
+
+
+def test_an_ntr_id_is_recorded_and_refused_as_an_identity(tmp_path):
+    """NTR is ENCODE's "new term requested": it names the thing inside ENCODE and nothing outside it, so it
+    cannot join a human track to a mouse one. Recorded, because "no ontology term exists" is the answer for
+    a name and better than silence -- our largest unmatched name is one of these."""
+    enc = encode_of(tmp_path)
+    got = TM.with_encode(TM.fold("left cerebral cortex"),
+                         TM.match(TM.fold("left cerebral cortex"), ix_of(tmp_path)), enc)
+    assert got[0] == "", "no id is handed out"
+    assert got[1] == "NTR:0000646" and "no ontology term exists" in got[2]
+
+
+def test_an_ontology_term_outranks_the_registry_and_a_clash_is_named(tmp_path):
+    """A term's own definition outranks a registry's use of a name, but where the two disagree nothing here
+    is in a position to choose, so neither id is given and both are named."""
+    ix, enc = ix_of(tmp_path), encode_of(tmp_path)
+    assert TM.with_encode(TM.fold("liver"), TM.match(TM.fold("liver"), ix), enc)[0] == "UBERON:0002107"
+    clash = TM.with_encode(TM.fold("macrophage"), TM.match(TM.fold("macrophage"), ix), enc)
+    assert clash[0] == "" and "disagrees" in clash[2]
+    assert "CL:0000235" in clash[1] and "EFO:0009123" in clash[1], "both are named, so a person can settle it"
+
+
+def test_the_registry_does_not_rescue_an_ambiguous_or_obsolete_name(tmp_path):
+    """Those are already answers, and a different kind of answer from "the ontologies do not have it"."""
+    enc = encode_of(tmp_path)
+    for how in ("ambiguous label", "obsolete only"):
+        assert TM.with_encode("x", ("", "A | B", how), {"x": {"EFO:1"}})[2] == how
+
+
+def test_the_registry_s_own_id_spelling_is_normalised(tmp_path):
+    assert "EFO:0009999" in set().union(*encode_of(tmp_path).values())
+
+
+def test_a_name_the_registry_answers_twice_gets_no_id(tmp_path):
+    enc = {"shared": {"EFO:1", "CLO:2"}}
+    got = TM.with_encode("shared", ("", "", "none"), enc)
+    assert got[0] == "" and got[2] == "ambiguous in ENCODE" and got[1] == "CLO:2 | EFO:1"
+
+
+def test_an_ontology_term_supersedes_a_stale_encode_ntr_rather_than_clashing_with_it():
+    """NTR means "no ontology term existed when we asked". An ontology that now carries exactly this label
+    has answered that request, so the placeholder is stale, not a rival, and the id still goes out. In the
+    real table `fibroblast of breast` is CL:4006000 while ENCODE still holds NTR:0003079 against it."""
+    got = TM.with_encode("fibroblastofbreast", ("CL:4006000", "fibroblast of breast", "label"),
+                         {"fibroblastofbreast": {"NTR:0003079"}})
+    assert got[0] == "CL:4006000" and "stale ENCODE NTR" in got[2]
+
+
+def test_two_real_ids_that_differ_are_still_a_clash():
+    got = TM.with_encode("x", ("EFO:1", "a", "label"), {"x": {"EFO:2"}})
+    assert got[0] == "" and "disagrees" in got[2]
+    mixed = TM.with_encode("x", ("EFO:1", "a", "label"), {"x": {"EFO:2", "NTR:3"}})
+    assert mixed[0] == "", "one real rival is enough to withhold the id"

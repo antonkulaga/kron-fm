@@ -8,7 +8,7 @@ adrenalgland	587	Adrenal Gland | adrenal gland	UBERON:0002369	adrenal gland	labe
 gm12878	484	GM12878	EFO:0002784	GM12878	label
 hek293	395	HEK293	EFO:0001182	HEK293	label
 kidney	382	kidney	UBERON:0002113	kidney	label
-leftcerebralcortex	382	left cerebral cortex			none
+leftcerebralcortex	382	left cerebral cortex		NTR:0000646	ENCODE NTR: no ontology term exists
 lung	381	Lung | lung	UBERON:0002048	lung	label
 layerofhippocampus	371	layer of hippocampus	UBERON:0002305	layer of hippocampus	label
 spleen	355	Spleen | spleen	UBERON:0002106	spleen	label
@@ -70,13 +70,13 @@ monocyte	92	monocyte	CL:0000576	monocyte	label
 erythroblast	91	erythroblast	CL:0000765	erythroblast	label
 subcutaneousadiposetissue	91	subcutaneous adipose tissue	UBERON:0002190	subcutaneous adipose tissue	label
 g1e	89	G1E	EFO:0002034	G1E	label
-rightcerebralcortex	84	right cerebral cortex			none
+rightcerebralcortex	84	right cerebral cortex		NTR:0000647	ENCODE NTR: no ontology term exists
 breastepithelium	83	breast epithelium	UBERON:0008367	breast epithelium	label
 vagina	81	Vagina | vagina	UBERON:0000996	vagina	label
 lowerlegskin	74	lower leg skin	UBERON:0004264	lower leg skin	label
 prostategland	72	prostate gland	UBERON:0002367	prostate gland	label
 megakaryocyte	71	megakaryocyte	CL:0000556	megakaryocyte	label
-hek293t	70	HEK293T	EFO:0001082	HEK293T	label
+hek293t	70	HEK293T		EFO:0001082 | EFO:0001184	label, and ENCODE disagrees
 hepatocyte	70	Hepatocyte | hepatocyte	CL:0000182	hepatocyte	label
 placenta	70	placenta	UBERON:0001987	placenta	label
 rightatriumauricularregion	70	right atrium auricular region	UBERON:0006631	right atrium auricular region	label
@@ -130,7 +130,7 @@ naivethymusderivedcd4positivealphabetatcell	40	naive thymus-derived CD4-positive
 endodermalcell	39	endodermal cell	CL:0000223	endodermal cell	label
 fallopiantube	39	Fallopian Tube | fallopian tube	UBERON:0003889	fallopian tube	label
 foreskinfibroblast	39	foreskin fibroblast	CL:1001608	foreskin fibroblast	label
-neurosphere	39	neurosphere			none
+neurosphere	39	neurosphere		NTR:0000427	ENCODE NTR: no ontology term exists
 cd8positivealphabetatcell	38	CD8-positive, alpha-beta T cell	CL:0000625	CD8-positive, alpha-beta T cell	label
 rightcardiacatrium	38	right cardiac atrium	UBERON:0002078	right cardiac atrium	label
 cd4positivealphabetatcell	37	CD4-positive, alpha-beta T cell	CL:0000624	CD4-positive, alpha-beta T cell	label
@@ -145,7 +145,7 @@ bonemarrow	35	bone marrow	UBERON:0002371	bone marrow	label
 commonmyeloidprogenitorcd34positive	35	common myeloid progenitor, CD34-positive	CL:0001059	common myeloid progenitor, CD34-positive	label
 leftcardiacatrium	35	left cardiac atrium	UBERON:0002079	left cardiac atrium	label
 leftlung	35	left lung	UBERON:0002168	left lung	label
-mesendoderm	35	mesendoderm			none
+mesendoderm	35	mesendoderm		NTR:0000856	ENCODE NTR: no ontology term exists
 pc9	35	PC-9	EFO:0002847	PC-9	label
 sjsa1	35	SJSA1	EFO:0002330	SJSA1	label
 skeletalmusclesatellitecell	35	skeletal muscle satellite cell	CL:0000594	skeletal muscle satellite cell	label
@@ -156,7 +156,7 @@ erythroidprogenitorcell	34	erythroid progenitor cell	CL:0000038	erythroid progen
 fibroblastofdermis	34	fibroblast of dermis	CL:0002551	fibroblast of dermis	label
 granulocytemonocyteprogenitorcell	34	granulocyte monocyte progenitor cell	CL:0000557	granulocyte monocyte progenitor cell	label
 megakaryocyteprogenitorcell	34	megakaryocyte progenitor cell	CL:0000553	megakaryocyte progenitor cell	label
-sjcrh30	34	SJCRH30			none
+sjcrh30	34	SJCRH30	EFO:0005722		ENCODE registry
 cardiacseptum	33	cardiac septum	UBERON:0002099	cardiac septum	label
 foreskinkeratinocyte	33	foreskin keratinocyte	CL:1001606	foreskin keratinocyte	label
 kidneyepithelialcell	33	kidney epithelial cell	CL:0002518	kidney epithelial cell	label
@@ -206,7 +206,7 @@ ureter	30	ureter	UBERON:0000056	ureter	label
 esophagusmucosa	29	Esophagus - Mucosa | esophagus mucosa	UBERON:0002469	esophagus mucosa	label
 mesentericfatpad	29	mesenteric fat pad	UBERON:0015143	mesenteric fat pad	label
 a375	28	A375	EFO:0002103	A375	label
-cd4positivenaiverestingalphabetatcell	28	CD4-positive naive resting alpha-beta T cell			none
+cd4positivenaiverestingalphabetatcell	28	CD4-positive naive resting alpha-beta T cell		NTR:0000496	ENCODE NTR: no ontology term exists
 diencephalon	28	diencephalon	UBERON:0001894	diencephalon	label
 glomerularendothelialcell	28	glomerular endothelial cell	CL:0002188	glomerular endothelial cell	label
 hairfollicledermalpapillacell	28	hair follicle dermal papilla cell	CL:0000346	hair follicle dermal papilla cell	label
@@ -226,21 +226,21 @@ veinendothelialcell	28	vein endothelial cell	CL:0002543	vein endothelial cell	la
 e14tg2a4	27	E14TG2a.4	EFO:0007751	ES-E14TG2a.4	exact synonym
 endocrinepancreas	27	endocrine pancreas	UBERON:0000016	endocrine pancreas	label
 cd4positivealphabetamemorytcell	26	CD4-positive, alpha-beta memory T cell	CL:0000897	CD4-positive, alpha-beta memory T cell	label
-cd8positivenaiverestingalphabetatcell	26	CD8-positive naive resting alpha-beta T cell			none
+cd8positivenaiverestingalphabetatcell	26	CD8-positive naive resting alpha-beta T cell		NTR:0000501	ENCODE NTR: no ontology term exists
 chorion	26	chorion	UBERON:0003124	chorion membrane	exact synonym
 esophagus	26	esophagus	UBERON:0001043	esophagus	label
 neuron	26	neuron	CL:0000540	neuron	label
 adiposetissue	25	adipose tissue	UBERON:0001013	adipose tissue	label
 dorsolateralprefrontalcortex	25	dorsolateral prefrontal cortex	UBERON:0009834	dorsolateral prefrontal cortex	label
-fibroblastofbreast	25	fibroblast of breast	CL:4006000	fibroblast of breast	label
+fibroblastofbreast	25	fibroblast of breast	CL:4006000	fibroblast of breast	label, over a stale ENCODE NTR
 myoepithelialcellofmammarygland	25	myoepithelial cell of mammary gland	CL:0002324	basal-myoepithelial cell of mammary gland	exact synonym
 airwayepithelialcell	24	airway epithelial cell	CL:0002368	respiratory tract epithelial cell	exact synonym
 bronchusfibroblastoflung	24	bronchus fibroblast of lung	CL:2000093	bronchus fibroblast of lung	label
 cameratypeeye	24	camera-type eye	UBERON:0000019	camera-type eye	label
 cardiacatriumfibroblast	24	cardiac atrium fibroblast	CL:2000067	cardiac atrium fibroblast	label
 cardiacventriclefibroblast	24	cardiac ventricle fibroblast	CL:2000066	cardiac ventricle fibroblast	label
-endometrialmicrovascularendothelialcells	24	endometrial microvascular endothelial cells			none
-epithelialcellofalveolusoflung	24	epithelial cell of alveolus of lung	CL:0000322	pulmonary alveolar epithelial cell	exact synonym
+endometrialmicrovascularendothelialcells	24	endometrial microvascular endothelial cells	CL:2000091		ENCODE registry
+epithelialcellofalveolusoflung	24	epithelial cell of alveolus of lung		CL:0000322 | CL:0010003	exact synonym, and ENCODE disagrees
 hairfollicularkeratinocyte	24	hair follicular keratinocyte	CL:2000092	hair follicular keratinocyte	label
 mammarymicrovascularendothelialcell	24	mammary microvascular endothelial cell	CL:2000071	mammary microvascular endothelial cell	label
 mesangialcell	24	mesangial cell	CL:0000650	mesangial cell	label
@@ -252,12 +252,12 @@ zhbtc4	24	ZHBTc4	EFO:0005914	ZHBTc4-mESC	exact synonym
 bronchialepithelialcell	23	Bronchial Epithelial Cell | bronchial epithelial cell	CL:0002328	bronchial epithelial cell	label
 brownadiposetissue	23	brown adipose tissue	UBERON:0001348	brown adipose tissue	label
 mesodermalcell	23	mesodermal cell	CL:0000222	mesodermal cell	label
-parathyroidadenoma	23	parathyroid adenoma			none
+parathyroidadenoma	23	parathyroid adenoma		NTR:0001226	ENCODE NTR: no ontology term exists
 cerebellumadult	22	cerebellum - adult | cerebellum, adult			none
 hippocampusadult	22	hippocampus - adult | hippocampus, adult			none
 medullaoblongataadult	22	medulla oblongata - adult | medulla oblongata, adult			none
 pituitaryglandadult	22	pituitary gland - adult | pituitary gland, adult			none
-placentalbasalplate	22	placental basal plate	UBERON:8600019	placental basal plate	label
+placentalbasalplate	22	placental basal plate	UBERON:8600019	placental basal plate	label, over a stale ENCODE NTR
 spinalcordadult	22	spinal cord - adult | spinal cord, adult			none
 thelper17cell	22	T-helper 17 cell	CL:0000899	T-helper 17 cell	label
 hues64	21	HUES64	EFO:0007089	HUES64	label
@@ -292,14 +292,14 @@ colonsigmoid	20	Colon - Sigmoid			none
 colontransverse	20	Colon - Transverse			none
 esophagusgastroesophagealjunction	20	Esophagus - Gastroesophageal Junction			none
 esophagusmuscularis	20	Esophagus - Muscularis			none
-germinalmatrix	20	germinal matrix			none
+germinalmatrix	20	germinal matrix		NTR:0001407	ENCODE NTR: no ontology term exists
 gm12891	20	GM12891	EFO:0002785	GM12891	label
 gonadalfatpad	20	gonadal fat pad	UBERON:0003428	gonadal fat pad	label
 heartatrialappendage	20	Heart - Atrial Appendage	UBERON:0006618	atrium auricular region	exact synonym
 ishikawa	20	Ishikawa	EFO:0005718	Ishikawa	label
 kidneycortex	20	Kidney - Cortex	UBERON:0001225	cortex of kidney	exact synonym
 kidneymedulla	20	Kidney - Medulla	UBERON:0000362	renal medulla	exact synonym
-leukemiastemcell	20	leukemia stem cell			none
+leukemiastemcell	20	leukemia stem cell		NTR:0000714	ENCODE NTR: no ontology term exists
 loucy	20	Loucy	EFO:0007112	Loucy	label
 minorsalivarygland	20	Minor Salivary Gland	UBERON:0001830	minor salivary gland	label
 muscleskeletal	20	Muscle - Skeletal			none
@@ -323,18 +323,18 @@ luminalepithelialcellofmammarygland	18	luminal epithelial cell of mammary gland	
 mg63	18	MG63	EFO:0002234	MG63	label
 mucosaofrectum	18	mucosa of rectum	UBERON:0003346	mucosa of rectum	label
 sudhl6	18	SU-DHL-6	EFO:0002357	SUDHL6	label
-t47d	18	T47D			none
+t47d	18	T47D	EFO:0001247		ENCODE registry
 activatedcd4positivealphabetatcell	17	activated CD4-positive, alpha-beta T cell	CL:0000896	activated CD4-positive, alpha-beta T cell	label
-activatedcd8positivealphabetamemorytcell	17	activated CD8-positive, alpha-beta memory T cell			none
+activatedcd8positivealphabetamemorytcell	17	activated CD8-positive, alpha-beta memory T cell		NTR:0000504	ENCODE NTR: no ontology term exists
 activatedcd8positivealphabetatcell	17	activated CD8-positive, alpha-beta T cell	CL:0000906	activated CD8-positive, alpha-beta T cell	label
-activatednaivecd4positivealphabetatcell	17	activated naive CD4-positive, alpha-beta T cell			none
-activatednaivecd8positivealphabetatcell	17	activated naive CD8-positive, alpha-beta T cell			none
-activatedtcell	17	activated T-cell			none
+activatednaivecd4positivealphabetatcell	17	activated naive CD4-positive, alpha-beta T cell		NTR:0000497	ENCODE NTR: no ontology term exists
+activatednaivecd8positivealphabetatcell	17	activated naive CD8-positive, alpha-beta T cell		NTR:0000502	ENCODE NTR: no ontology term exists
+activatedtcell	17	activated T-cell		NTR:0000537	ENCODE NTR: no ontology term exists
 adipocyte	17	adipocyte	CL:0000136	adipocyte	label
 duodenalmucosa	17	duodenal mucosa	UBERON:0000320	duodenal mucosa	label
 glutamatergicneuron	17	glutamatergic neuron	CL:0000679	glutamatergic neuron	label
-leftventriclemyocardiuminferior	17	left ventricle myocardium inferior			none
-leftventriclemyocardiumsuperior	17	left ventricle myocardium superior			none
+leftventriclemyocardiuminferior	17	left ventricle myocardium inferior		NTR:0000493	ENCODE NTR: no ontology term exists
+leftventriclemyocardiumsuperior	17	left ventricle myocardium superior		NTR:0000494	ENCODE NTR: no ontology term exists
 lowerlobeofrightlung	17	lower lobe of right lung	UBERON:0002171	lower lobe of right lung	label
 mucosaofgallbladder	17	mucosa of gallbladder	UBERON:0005033	mucosa of gallbladder	label
 muscleofleg	17	muscle of leg	UBERON:0001383	muscle of leg	label
@@ -342,8 +342,8 @@ naivethymusderivedcd8positivealphabetatcell	17	naive thymus-derived CD8-positive
 ncih929	17	NCI-H929	EFO:0001221	NCI-H929	label
 ocily1	17	OCI-LY1	EFO:0005907	OCI-LY1	label
 posteriorvenacava	17	posterior vena cava	UBERON:0001072	inferior vena cava	exact synonym
-rightventriclemyocardiuminferior	17	Right ventricle myocardium inferior			none
-rightventriclemyocardiumsuperior	17	Right ventricle myocardium superior			none
+rightventriclemyocardiuminferior	17	Right ventricle myocardium inferior		NTR:0000491	ENCODE NTR: no ontology term exists
+rightventriclemyocardiumsuperior	17	Right ventricle myocardium superior		NTR:0000492	ENCODE NTR: no ontology term exists
 upperlobeofrightlung	17	upper lobe of right lung	UBERON:0002170	upper lobe of right lung	label
 adrenalglandadult	16	adrenal gland, adult			none
 angulargyrus	16	angular gyrus	UBERON:0002686	angular gyrus	label
@@ -403,7 +403,7 @@ colon	15	colon	UBERON:0001155	colon	label
 mammarystemcell	15	mammary stem cell	CL:0002451	mammary stem cell	label
 musclelayerofcolon	15	muscle layer of colon	UBERON:0012489	muscle layer of colon	label
 musclelayerofduodenum	15	muscle layer of duodenum	UBERON:0012488	muscle layer of duodenum	label
-activatedcd4positivealphabetamemorytcell	14	activated CD4-positive, alpha-beta memory T cell			none
+activatedcd4positivealphabetamemorytcell	14	activated CD4-positive, alpha-beta memory T cell		NTR:0000499	ENCODE NTR: no ontology term exists
 chondrocyte	14	chondrocyte	CL:0000138	chondrocyte	label
 dermisbloodvesselendothelialcell	14	dermis blood vessel endothelial cell	CL:2000010	dermis blood vessel endothelial cell	label
 gm12892	14	GM12892	EFO:0002786	GM12892	label
@@ -414,9 +414,9 @@ mononuclearcell	14	mononuclear cell	CL:0000842	mononuclear leukocyte	exact synon
 nt2d1	14	NT2/D1	EFO:0005236	NT2/D1	label
 renalcorticalepithelialcell	14	renal cortical epithelial cell	CL:0002584	renal cortical epithelial cell	label
 sknmc	14	SK-N-MC	EFO:0002860	SK-N-MC	label
-activatedbcell	13	activated B cell			none
-activatedcd4positivecd25positivealphabetaregulatorytcell	13	activated CD4-positive, CD25-positive, alpha-beta regulatory T cell			none
-activatedthelper17cell	13	activated T-helper 17 cell			none
+activatedbcell	13	activated B cell		NTR:0000506	ENCODE NTR: no ontology term exists
+activatedcd4positivecd25positivealphabetaregulatorytcell	13	activated CD4-positive, CD25-positive, alpha-beta regulatory T cell		NTR:0004148	ENCODE NTR: no ontology term exists
+activatedthelper17cell	13	activated T-helper 17 cell		NTR:0000635	ENCODE NTR: no ontology term exists
 be2c	13	BE2C	EFO:0005725	BE(2)-C	label
 coronaryartery	13	coronary artery	UBERON:0001621	coronary artery	label
 rwpe2	13	RWPE2	EFO:0007610	RWPE2	label
@@ -439,7 +439,7 @@ occipitalcortexadult	12	occipital cortex - adult | occipital cortex, adult			non
 parietallobeadult	12	parietal lobe - adult | parietal lobe, adult			none
 pinealglandadult	12	pineal gland - adult | pineal gland, adult			none
 smoothmusclecellsumbilicalartery	12	Smooth Muscle Cells - Umbilical Artery | Smooth Muscle Cells - Umbilical artery			none
-splenicbcell	12	splenic B cell			none
+splenicbcell	12	splenic B cell		NTR:0000741	ENCODE NTR: no ontology term exists
 substantianigraadult	12	substantia nigra - adult | substantia nigra, adult			none
 thalamusadult	12	thalamus - adult | thalamus, adult			none
 thelper1cell	12	T-helper 1 cell	CL:0000545	T-helper 1 cell	label
@@ -454,8 +454,8 @@ ips20b	11	iPS-20b	EFO:0007108	iPS-20b	label
 motorneuron	11	motor neuron | motor_neuron	CL:0000100	motor neuron	label
 22rv1	10	22Rv1	EFO:0002095	22Rv1	label
 accessoryaxillarylymphnodeadult	10	accessory axillary lymph node, adult			none
-activatedthelper1cell	10	activated T-helper 1 cell			none
-activatedthelper2cell	10	activated T-helper 2 cell			none
+activatedthelper1cell	10	activated T-helper 1 cell		NTR:0000633	ENCODE NTR: no ontology term exists
+activatedthelper2cell	10	activated T-helper 2 cell		NTR:0000634	ENCODE NTR: no ontology term exists
 adrenalglandembryoe14	10	adrenal gland, embryo E14			none
 adrenalglandembryoe16	10	adrenal gland, embryo E16			none
 adrenalglandembryoe17	10	adrenal gland, embryo E17			none
@@ -752,10 +752,10 @@ wholebodyneonaten00	10	whole body, neonate N00			none
 wholebodyneonaten01	10	whole body, neonate N01			none
 wholebodyneonaten06	10	whole body, neonate N06			none
 wholebodyneonaten10	10	whole body, neonate N10			none
-ag04449	9	AG04449			none
-ag09309	9	AG09309			none
-ag09319	9	AG09319			none
-ag10803	9	AG10803			none
+ag04449	9	AG04449	CLO:0034837		ENCODE registry
+ag09309	9	AG09309	CLO:0021752		ENCODE registry
+ag09319	9	AG09319	CLO:0021754		ENCODE registry
+ag10803	9	AG10803	CLO:0021511		ENCODE registry
 brainmicrovascularendothelialcell	9	brain microvascular endothelial cell	CL:2000044	brain microvascular endothelial cell	label
 cardiacmyoblast	9	cardiac myoblast	CL:0010021	cardiac myoblast	label
 effectormemorycd4positivealphabetatcell	9	effector memory CD4-positive, alpha-beta T cell	CL:0000905	effector memory CD4-positive, alpha-beta T cell	label
@@ -782,9 +782,9 @@ memorybcell	7	memory B cell	CL:0000787	memory B cell	label
 naivebcell	7	naive B cell	CL:0000788	naive B cell	label
 nb4	7	NB4	EFO:0002798	NB4	label
 retinalpigmentepithelialcell	7	retinal pigment epithelial cell	CL:0002586	retinal pigment epithelial cell	label
-stimulatedactivatedeffectormemorycd8positivealphabetatcell	7	stimulated activated effector memory CD8-positive, alpha-beta T cell			none
-stimulatedactivatednaivebcell	7	stimulated activated naive B cell			none
-stimulatedactivatednaivecd8positivealphabetatcell	7	stimulated activated naive CD8-positive, alpha-beta T cell			none
+stimulatedactivatedeffectormemorycd8positivealphabetatcell	7	stimulated activated effector memory CD8-positive, alpha-beta T cell		NTR:0000668	ENCODE NTR: no ontology term exists
+stimulatedactivatednaivebcell	7	stimulated activated naive B cell		NTR:0000661	ENCODE NTR: no ontology term exists
+stimulatedactivatednaivecd8positivealphabetatcell	7	stimulated activated naive CD8-positive, alpha-beta T cell		NTR:0000667	ENCODE NTR: no ontology term exists
 werirb1	7	WERI-Rb-1	EFO:0005715	WERI-Rb-1	label
 3134	6	3134	EFO:0007069	3134	label
 3t3l1	6	3T3-L1	EFO:0001084	3T3-L1	label
@@ -827,9 +827,9 @@ adipose	6	adipose			none
 adiposetissueadult	6	adipose tissue, adult			none
 adrenalcortexadenocarcinomacelllinesw13	6	adrenal cortex adenocarcinoma cell line:SW-13			none
 adulttcellleukemiacelllineatn1	6	adult T-cell leukemia cell line:ATN-1			none
-ag08395	6	AG08395			none
-ag08396	6	AG08396			none
-ag20443	6	AG20443			none
+ag08395	6	AG08395	CLO:0033911		ENCODE registry
+ag08396	6	AG08396	CLO:0033902		ENCODE registry
+ag20443	6	AG20443	CLO:0011092		ENCODE registry
 alveolarcellcarcinomacelllinesw1573	6	alveolar cell carcinoma cell line:SW 1573			none
 alveolarepithelialcells	6	Alveolar Epithelial Cells			none
 ammonshorn	6	Ammon's horn	UBERON:0001954	Ammon's horn	label
@@ -929,10 +929,10 @@ chronicmyelogenousleukemiacelllinek562encode	6	chronic myelogenous leukemia cell
 chronicmyelogenousleukemiacelllineku812	6	chronic myelogenous leukemia cell line:KU812			none
 chronicmyelogenousleukemiacmlcelllinemega2	6	chronic myelogenous leukemia (CML) cell line:MEG-A2			none
 ciliaryepithelialcells	6	Ciliary Epithelial Cells			none
-ckitnegativecd71positiveter119positiveerythroidprogenitorcells	6	c-Kit-negative CD71-positive TER-119-positive erythroid progenitor cells			none
-ckitpositivecd71negativeter119negativeerythroidprogenitorcells	6	c-Kit-positive CD71-negative TER-119-negative erythroid progenitor cells			none
-ckitpositivecd71positiveter119negativeerythroidprogenitorcells	6	c-Kit-positive CD71-positive TER-119-negative erythroid progenitor cells			none
-ckitpositivecd71positiveter119positiveerythroidprogenitorcells	6	c-Kit-positive CD71-positive TER-119-positive erythroid progenitor cells			none
+ckitnegativecd71positiveter119positiveerythroidprogenitorcells	6	c-Kit-negative CD71-positive TER-119-positive erythroid progenitor cells		NTR:0000719	ENCODE NTR: no ontology term exists
+ckitpositivecd71negativeter119negativeerythroidprogenitorcells	6	c-Kit-positive CD71-negative TER-119-negative erythroid progenitor cells		NTR:0000720	ENCODE NTR: no ontology term exists
+ckitpositivecd71positiveter119negativeerythroidprogenitorcells	6	c-Kit-positive CD71-positive TER-119-negative erythroid progenitor cells		NTR:0000721	ENCODE NTR: no ontology term exists
+ckitpositivecd71positiveter119positiveerythroidprogenitorcells	6	c-Kit-positive CD71-positive TER-119-positive erythroid progenitor cells		NTR:0000722	ENCODE NTR: no ontology term exists
 clearcellcarcinomacelllinejhoc5	6	clear cell carcinoma cell line:JHOC-5			none
 clearcellcarcinomacelllineten	6	clear cell carcinoma cell line:TEN			none
 clontechhumanuniversalreferencetotalrna	6	Clontech Human Universal Reference Total RNA			none
@@ -947,7 +947,7 @@ cornealepithelialcells	6	Corneal Epithelial Cells			none
 corpuscallosumadult	6	corpus callosum, adult			none
 cruciateligament	6	cruciate ligament			none
 cwru1	6	CWRU1	EFO:0009501	CWRU1	label
-dedifferentiatedamnioticfluidmesenchymalstemcell	6	dedifferentiated amniotic fluid mesenchymal stem cell			none
+dedifferentiatedamnioticfluidmesenchymalstemcell	6	dedifferentiated amniotic fluid mesenchymal stem cell		NTR:0005063	ENCODE NTR: no ontology term exists
 dendriticcellsmonocyteimmaturederived	6	Dendritic Cells - monocyte immature derived			none
 dendriticcellsplasmacytoid	6	Dendritic Cells - plasmacytoid			none
 diaphragmfetal	6	diaphragm, fetal			none
@@ -957,7 +957,7 @@ ductalcellcarcinomacelllinemiapaca2	6	ductal cell carcinoma cell line:MIA Paca2	
 ductusdeferensadult	6	ductus deferens, adult			none
 duodenumfetal	6	duodenum, fetal			none
 duramateradult	6	dura mater, adult			none
-ectoneuralprogenitorcell	6	ecto neural progenitor cell			none
+ectoneuralprogenitorcell	6	ecto neural progenitor cell		NTR:0000474	ENCODE NTR: no ontology term exists
 eh	6	EH	EFO:0007748	EH	label
 el	6	EL	EFO:0007749	EL	label
 elf1	6	ELF-1	EFO:0005901	ELF-1	label
@@ -1010,10 +1010,10 @@ fibroblastlymphatic	6	Fibroblast - Lymphatic			none
 fibroblastmammary	6	Fibroblast - Mammary			none
 fibroblastofskinofabdomen	6	fibroblast of skin of abdomen	CL:2000013	fibroblast of skin of abdomen	label
 fibroblastofskinofback	6	fibroblast of skin of back	CL:0011022	fibroblast of skin of back	label
-fibroblastofskinofleftbiceps	6	fibroblast of skin of left biceps			none
-fibroblastofskinofleftquadriceps	6	fibroblast of skin of left quadriceps			none
-fibroblastofskinofrightbiceps	6	fibroblast of skin of right biceps			none
-fibroblastofskinofrightquadriceps	6	fibroblast of skin of right quadriceps			none
+fibroblastofskinofleftbiceps	6	fibroblast of skin of left biceps		NTR:0000521	ENCODE NTR: no ontology term exists
+fibroblastofskinofleftquadriceps	6	fibroblast of skin of left quadriceps		NTR:0000522	ENCODE NTR: no ontology term exists
+fibroblastofskinofrightbiceps	6	fibroblast of skin of right biceps		NTR:0000525	ENCODE NTR: no ontology term exists
+fibroblastofskinofrightquadriceps	6	fibroblast of skin of right quadriceps		NTR:0000523	ENCODE NTR: no ontology term exists
 fibroblastofskinofscalp	6	fibroblast of skin of scalp	CL:4006001	fibroblast of skin of scalp	label
 fibroblastofupperbackskin	6	fibroblast of upper back skin	CL:0011021	fibroblast of upper back skin	label
 fibroblastperiodontalligament	6	Fibroblast - Periodontal Ligament			none
@@ -1048,7 +1048,7 @@ gliomacelllinegi1	6	glioma cell line:GI-1			none
 globuspallidus	6	globus pallidus	UBERON:0001875	globus pallidus	label
 globuspallidusnewborn	6	globus pallidus, newborn			none
 glomerularvisceralepithelialcell	6	glomerular visceral epithelial cell	CL:0000653	podocyte	exact synonym
-gm03348	6	GM03348			none
+gm03348	6	GM03348	CLO:0016536		ENCODE registry
 gm18507	6	GM18507	EFO:0002787	GM18507	label
 gm19238	6	GM19238	EFO:0002788	GM19238	label
 gm19239	6	GM19239	EFO:0002789	GM19239	label
@@ -1077,7 +1077,7 @@ hereditaryspherocyticanemiacelllinewil2ns	6	hereditary spherocytic anemia cell l
 hindlimbbud	6	hindlimb bud	UBERON:0005418	hindlimb bud	label
 hindlimbmuscle	6	hindlimb muscle	UBERON:0003663	hindlimb muscle	label
 hippocampusnewborn	6	hippocampus, newborn			none
-hk2	6	HK-2	EFO:0022529	HK-2	label
+hk2	6	HK-2		EFO:0022529 | CLO:0003771	label, and ENCODE disagrees
 hodgkinslymphomacelllinehdmar2	6	Hodgkin's lymphoma cell line:HD-Mar2			none
 hs27a	6	HS-27A	EFO:0005283	HS-27A	label
 hs5	6	HS-5	EFO:0005282	HS-5	label
@@ -1086,7 +1086,7 @@ hypothalamus	6	hypothalamus	UBERON:0001898	hypothalamus	label
 immaturelangerhanscells	6	immature langerhans cells			none
 inducedtregulatorycell	6	induced T-regulatory cell	CL:0000902	induced T-regulatory cell	label
 inferiorparietalcortex	6	inferior parietal cortex	UBERON:0006088	inferior parietal cortex	label
-inflammationexperiencedregulatorytcells	6	inflammation-experienced regulatory T-cells			none
+inflammationexperiencedregulatorytcells	6	inflammation-experienced regulatory T-cells		NTR:0004218	ENCODE NTR: no ontology term exists
 insulaadult	6	insula, adult			none
 intestinalepithelialcellspolarized	6	Intestinal epithelial cells (polarized)			none
 ipsdf197	6	iPS DF 19.7	EFO:0007095	iPS DF 19.7	label
@@ -1094,7 +1094,7 @@ ipsdf47	6	iPS DF 4.7	EFO:0007097	iPS DF 4.7	label
 ipsnihi11	6	iPS-NIHi11	EFO:0007952	iPS-NIHi11	label
 ipsnihi7	6	iPS-NIHi7	EFO:0007953	iPS-NIHi7	label
 irispigmentepithelialcells	6	Iris Pigment Epithelial Cells			none
-isletprecursorcell	6	islet precursor cell			none
+isletprecursorcell	6	islet precursor cell		NTR:0001484	ENCODE NTR: no ontology term exists
 kbm7	6	KBM-7	EFO:0005903	KBM-7	label
 keratinocyteepidermal	6	Keratinocyte - epidermal			none
 keratinocyteoral	6	Keratinocyte - oral			none
@@ -1196,7 +1196,7 @@ migratorylangerhanscells	6	migratory langerhans cells			none
 mixedmulleriantumorcelllinehtmmt	6	mixed mullerian tumor cell line:HTMMT			none
 mucinousadenocarcinomacelllinejhom1	6	mucinous adenocarcinoma cell line:JHOM-1			none
 mucinouscystadenocarcinomacelllinemcas	6	mucinous cystadenocarcinoma cell line:MCAS			none
-mullercell	6	Muller cell	CL:0000636	Mueller cell	exact synonym
+mullercell	6	Muller cell		CL:0000636 | CL:0011107	exact synonym, and ENCODE disagrees
 multipotentcordbloodunrestrictedsomaticstemcells	6	Multipotent Cord Blood Unrestricted Somatic Stem Cells			none
 muscleofarm	6	muscle of arm	UBERON:0001499	muscle of arm	label
 muscleofback	6	muscle of back	UBERON:0002324	muscle of back	label
@@ -1283,7 +1283,7 @@ putamen	6	putamen	UBERON:0001874	putamen	label
 putamenadult	6	putamen, adult			none
 putamennewborn	6	putamen, newborn			none
 r1	6	R1	EFO:0002076	R1	label
-rcc	6	RCC			none
+rcc	6	RCC	EFO:0000681		ENCODE registry
 rectalcancercelllinett1tkb	6	rectal cancer cell line:TT1TKB			none
 rectumfetal	6	rectum, fetal			none
 renalcellcarcinomacelllineosrc2	6	renal cell carcinoma cell line:OS-RC-2			none
@@ -1436,10 +1436,10 @@ shsy5y	5	SH-SY5Y	EFO:0002717	SH-SY5Y	label
 skeletalmusclecell	5	skeletal muscle cell	CL:0000188	cell of skeletal muscle	exact synonym
 vcap	5	VCaP	EFO:0007752	VCaP	label
 8988t	4	8988T	EFO:0005713	8988T	label
-activatedeffectormemorycd4positivealphabetatcell	4	activated effector memory CD4-positive, alpha-beta T cell			none
-activatedgammadeltatcell	4	activated gamma-delta T cell			none
-activatedthelper9cell	4	activated T-helper 9 cell			none
-aml193	4	AML-193			none
+activatedeffectormemorycd4positivealphabetatcell	4	activated effector memory CD4-positive, alpha-beta T cell		NTR:0000660	ENCODE NTR: no ontology term exists
+activatedgammadeltatcell	4	activated gamma-delta T cell		NTR:0000672	ENCODE NTR: no ontology term exists
+activatedthelper9cell	4	activated T-helper 9 cell		NTR:0000670	ENCODE NTR: no ontology term exists
+aml193	4	AML-193	CLO:0001718		ENCODE registry
 amnioticepithelialcell	4	amniotic epithelial cell	CL:0002536	epithelial cell of amnion	exact synonym
 amygdala	4	amygdala	UBERON:0001876	amygdala	label
 anteriorcingulatecortex	4	anterior cingulate cortex	UBERON:0009835	anterior cingulate cortex	label
@@ -1454,7 +1454,7 @@ corl47	4	COR-L47	EFO:0006556	COR-L47	label
 cortexofkidney	4	cortex of kidney	UBERON:0001225	cortex of kidney	label
 dms114	4	DMS114	EFO:0002162	DMS114	label
 dms153	4	DMS153	EFO:0002163	DMS153	label
-dms273	4	DMS 273	EFO:0002164	DMS273	label
+dms273	4	DMS 273		EFO:0002164 | CLO:0002797	label, and ENCODE disagrees
 dms53	4	DMS53	EFO:0002165	DMS53	label
 dms79	4	DMS79	EFO:0002166	DMS79	label
 effectorcd4positivealphabetatcell	4	effector CD4-positive, alpha-beta T cell	CL:0001044	effector CD4-positive, alpha-beta T cell	label
@@ -1465,59 +1465,59 @@ fibroblastofperidontalligament	4	fibroblast of peridontal ligament	CL:2000017	fi
 fibroblastoftheconjunctiva	4	fibroblast of the conjunctiva	CL:0002550	fibroblast of the conjunctiva	label
 gdm1	4	GDM1	EFO:0002183	GDM1	label
 germinalcenter	4	germinal center	UBERON:0010754	germinal center	label
-gfd8	4	GF-D8			none
-got3	4	GOT3			none
+gfd8	4	GF-D8	CLO:0003477		ENCODE registry
+got3	4	GOT3		NTR:60001	ENCODE NTR: no ontology term exists
 hcec1ct	4	HCEC 1CT	EFO:0009500	HCEC 1CT	label
 headofcaudatenucleus	4	head of caudate nucleus	UBERON:0002626	head of caudate nucleus	label
 hepaticstellatecell	4	hepatic stellate cell	CL:0000632	hepatic stellate cell	label
 hippocampalformation	4	hippocampal formation	UBERON:0002421	hippocampal formation	label
 hpde6e6e7	4	HPDE6-E6E7	EFO:0005711	HPDE6-E6E7	label
-hudep2	4	HUDEP-2	EFO:0022838	HUDEP-2	label
+hudep2	4	HUDEP-2	EFO:0022838	HUDEP-2	label, over a stale ENCODE NTR
 huh7	4	HuH-7	EFO:0005384	HuH-7	label
 huh75	4	HuH-7.5	EFO:0005704	HuH-7.5	label
 immaturenaturalkillercell	4	immature natural killer cell	CL:0000823	immature natural killer cell	label
 inflammatorymacrophage	4	inflammatory macrophage	CL:0000863	M1 macrophage	exact synonym
 irispigmentepithelialcell	4	iris pigment epithelial cell	CL:0002565	iris pigment epithelial cell	label
-jurkatclonee61	4	Jurkat, Clone E6-1			none
+jurkatclonee61	4	Jurkat, Clone E6-1	CLO:0007045		ENCODE registry
 kasumi1	4	Kasumi-1	EFO:0006607	Kasumi-1	label
 kg1	4	KG1	EFO:0002218	KG1	label
 koptk1	4	KOPT-K1	EFO:0006283	KOPT-K1	label
 lncap	4	LNCAP	EFO:0002071	LNCAP	label
-midneurogenesisradialglialcells	4	mid-neurogenesis radial glial cells			none
-molm13	4	MOLM-13	EFO:0022694	MOLM-13	label
-mv411	4	MV-4-11			none
-ncih1048	4	NCI-H1048	EFO:0002248	NCI-H1048	label
+midneurogenesisradialglialcells	4	mid-neurogenesis radial glial cells		NTR:0003830	ENCODE NTR: no ontology term exists
+molm13	4	MOLM-13		EFO:0022694 | CLO:0009848	label, and ENCODE disagrees
+mv411	4	MV-4-11	CLO:0007906		ENCODE registry
+ncih1048	4	NCI-H1048		EFO:0002248 | CLO:0007979	label, and ENCODE disagrees
 ncih1092	4	NCI-H1092	EFO:0002249	NCI-H1092	label
-ncih1105	4	NCI-H1105			none
-ncih128	4	NCI-H128			none
-ncih1417	4	NCI-H1417			none
+ncih1105	4	NCI-H1105	CLO:0007981		ENCODE registry
+ncih128	4	NCI-H128	CLO:0007985		ENCODE registry
+ncih1417	4	NCI-H1417	CLO:0007994		ENCODE registry
 ncih1436	4	NCI-H1436	EFO:0002253	NCI-H1436	label
 ncih146	4	NCI-H146	EFO:0006659	NCI-H146	label
 ncih1694	4	NCI-H1694	EFO:0002263	NCI-H1694	label
 ncih187	4	NCI-H187	EFO:0002269	NCI-H187	label
 ncih1930	4	NCI-H1930	EFO:0002270	NCI-H1930	label
-ncih2029	4	NCI-H2029			none
+ncih2029	4	NCI-H2029	CLO:0008040		ENCODE registry
 ncih2081	4	NCI-H2081	EFO:0002276	NCI-H2081	label
 ncih209	4	NCI-H209	EFO:0006671	NCI-H209	label
 ncih2107	4	NCI-H2107	EFO:0002278	NCI-H2107	label
-ncih2141	4	NCI-H2141			none
+ncih2141	4	NCI-H2141	CLO:0008058		ENCODE registry
 ncih2171	4	NCI-H2171	EFO:0002282	NCI-H2171	label
 ncih2196	4	NCI-H2196	EFO:0006676	NCI-H2196	label
-ncih2227	4	NCI-H2227			none
+ncih2227	4	NCI-H2227	CLO:0008066		ENCODE registry
 ncih345	4	NCI-H345	EFO:0006692	NCI-H345	label
 ncih446	4	NCI-H446	EFO:0002293	NCI-H446	label
 ncih510a	4	NCI-H510A	EFO:0006693	NCI-H510A	label
 ncih524	4	NCI-H524	EFO:0002296	NCI-H524	label
-ncih526	4	NCI-H526			none
+ncih526	4	NCI-H526	CLO:0008096		ENCODE registry
 ncih69	4	NCI-H69	EFO:0002300	NCI-H69	label
 ncih748	4	NCI-H748	EFO:0002304	NCI-H748	label
-ncih774	4	NCI-H774			none
+ncih774	4	NCI-H774	CLO:0008116		ENCODE registry
 ncih82	4	NCI-H82	EFO:0002306	NCI-H82	label
 ncih889	4	NCI-H889	EFO:0006697	NCI-H889	label
-nephronprogenitorcell	4	nephron progenitor cell			none
+nephronprogenitorcell	4	nephron progenitor cell		NTR:0000512	ENCODE NTR: no ontology term exists
 neuroepithelialstemcell	4	neuroepithelial stem cell	CL:0002259	neuroepithelial stem cell	label
-nk92	4	NK-92	EFO:0022517	NK-92	label
-nomo1	4	NOMO-1			none
+nk92	4	NK-92		EFO:0022517 | CLO:0008177	label, and ENCODE disagrees
+nomo1	4	NOMO-1	CLO:0009851		ENCODE registry
 nonpigmentedciliaryepithelialcell	4	non-pigmented ciliary epithelial cell	CL:0002304	non-pigmented ciliary epithelial cell	label
 nucleusaccumbens	4	nucleus accumbens	UBERON:0001882	nucleus accumbens	label
 ociaml2	4	OCI-AML2	EFO:0006706	OCI-AML2	label
@@ -1530,24 +1530,24 @@ semimembranosusmuscle	4	semimembranosus_muscle	UBERON:0001381	semimembranosus mu
 shp77	4	SHP77	EFO:0002328	SHP77	label
 sigm5	4	SIG-M5	EFO:0006751	SIG-M5	label
 skm1	4	SKM-1	EFO:0006753	SKM-1	label
-skno1	4	SKNO-1			none
+skno1	4	SKNO-1		NTR:60005	ENCODE NTR: no ontology term exists
 smoothmusclecellofthebrainvasculature	4	smooth muscle cell of the brain vasculature	CL:0002590	smooth muscle cell of the brain vasculature	label
-stimulatedactivatedcd4positivealphabetatcell	4	stimulated activated CD4-positive, alpha-beta T cell			none
-stimulatedactivatedcd8positivealphabetamemorytcell	4	stimulated activated CD8-positive, alpha-beta memory T cell			none
+stimulatedactivatedcd4positivealphabetatcell	4	stimulated activated CD4-positive, alpha-beta T cell		NTR:0000663	ENCODE NTR: no ontology term exists
+stimulatedactivatedcd8positivealphabetamemorytcell	4	stimulated activated CD8-positive, alpha-beta memory T cell		NTR:0000669	ENCODE NTR: no ontology term exists
 stimulatedactivatednaivecd4positivealphabetatcell	4	stimulated activated naive CD4-positive, alpha-beta T cell			none
 suppressormacrophage	4	suppressor macrophage	CL:0000862	suppressor macrophage	label
-sw1271	4	SW 1271			none
-t1000	4	T1000			none
-t778	4	T778			none
-tf1cn5a1	4	TF-1.CN5a.1			none
+sw1271	4	SW 1271	CLO:0009184		ENCODE registry
+t1000	4	T1000		NTR:60002	ENCODE NTR: no ontology term exists
+t778	4	T778		NTR:60003	ENCODE NTR: no ontology term exists
+tf1cn5a1	4	TF-1.CN5a.1	CLO:0009327		ENCODE registry
 tfollicularhelpercell	4	T follicular helper cell	CL:0002038	T follicular helper cell	label
 thelper22cell	4	T-helper 22 cell	CL:0001042	T-helper 22 cell	label
 thelper9cell	4	T-helper 9 cell	CL:0002061	T-helper 9 cell	label
 thoracicsegmentmuscle	4	thoracic segment muscle	UBERON:0003830	thoracic segment muscle	label
 thp1	4	THP-1	EFO:0001253	THP-1	label
 u87mg	4	U-87 MG	EFO:0005237	U-87 MG	label
-ucsdaml1	4	UCSD-AML1			none
-ut7	4	UT-7			none
+ucsdaml1	4	UCSD-AML1		NTR:60004	ENCODE NTR: no ontology term exists
+ut7	4	UT-7	CLO:0009490		ENCODE registry
 fruit0dpamicrotom	3	fruit_0DPA_MicroTom			none
 fruit10dpamicrotom	3	fruit_10DPA_MicroTom			none
 fruit5dpamicrotom	3	fruit_5DPA_MicroTom			none
@@ -1570,8 +1570,8 @@ gm12873	2	GM12873	EFO:0001160	GM12873	label
 gm12874	2	GM12874	EFO:0001161	GM12874	label
 gm13976	2	GM13976	EFO:0005345	GM13976	label
 gm13977	2	GM13977	EFO:0005346	GM13977	label
-gm18861	2	GM18861			none
-gm18907	2	GM18907			none
+gm18861	2	GM18861	CLO:0026256		ENCODE registry
+gm18907	2	GM18907	CLO:0026238		ENCODE registry
 gm20000	2	GM20000	EFO:0005352	GM20000	label
 homosapiensblaer1168hoursafterthesamplewastreatedwith100nm17estradiol10ngmlinterleukin310ngmlcsf1	2	Homo sapiens BLaER1 168 hours after the sample was treated with 100 nM 17β-estradiol, 10 ng/mL Interleukin-3, 10 ng/mL CSF1			none
 ips18c	2	iPS-18c	EFO:0007107	iPS-18c	label
