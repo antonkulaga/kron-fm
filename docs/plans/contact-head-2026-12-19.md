@@ -35,6 +35,46 @@ with "too sparse for this cell size and reach". **Proposal: re-export at 25 kb b
 diagonals, the same storage as today's 5 kb 1 Mb maps — and keep both, since near and far want different
 resolutions. The statement below that "past 1 Mb there is no label" is true only of what we have prepared.
 
+## The long-range stores exist, 2026-12-19 02:45 CET
+
+**Eleven human maps are now exported at 100 kb cells out to 20 Mb**, beside their 5 kb ones, nothing
+overwritten: `intact-{gm12878,hct116,hepg2,imr90,k562,mcf7}-100kb` and
+`microc-{h1,h1-definitive-endoderm,hela-s3,hffc6,wtc-11}-100kb` under `contacts/hg38/`. They are the deepest
+maps we hold, which is the right subset for a long-range question.
+
+**Only eleven, and that is the whole story of the re-export.** The 122 `.hic` files on disk are not the 116
+the stores were built from: the deep intact and micro-C files were kept, the ENCODE Hi-C files were deleted
+after their 5 kb stores were written. Re-exporting those 105 means downloading **4.27 TB** again (median
+37.7 GB a file), which is not a thing to start without the person's word. A 5 kb store cannot be pooled up to
+a longer reach either — it holds 1 Mb and the reach has to come from the `.hic`.
+
+**Quality control, all eleven:** 30,321 cells each, 201 diagonals, 100 kb bins, 20 Mb reach, every value
+finite, median `observed / expected` 0.75–0.92. `microc-hela-s3` is the one to watch: 28.7% of its values are
+a measured zero against 1.8–7.4% for the others, so it is far thinner than its neighbours.
+
+**Validated against the store it replaces at long range,** which is the test that the new export reads the
+same data. Pooling the 5 kb values of `intact-k562` chr8 into 100 kb blocks and correlating with the 100 kb
+store at the same separation:
+
+| Separation | Pearson, pooled 5 kb against 100 kb |
+|---|---|
+| 0.1 Mb | 0.734 |
+| 0.2 Mb | 0.768 |
+| 0.5 Mb | 0.875 |
+
+Rising with separation is the right shape: at short range the 100 kb cell blurs structure the 5 kb one
+resolves, and the two converge as the structure coarsens.
+
+### Two traps for whoever trains on these
+
+1. **`ContactStores` refuses a mixed set.** It takes the cell size and diagonal count from the first store and
+   raises on any store that disagrees, so the 100 kb maps are their own `--contact-stores` list, never
+   appended to the 5 kb one.
+2. **A 5 kb head and a 100 kb head have the same shape and different meanings.** `contact_reach` is
+   `cstores.diagonals`, which is 201 either way, so a checkpoint's contact head will load into a run on the
+   other store without complaint and silently predict the wrong separations. Resuming across cell sizes needs
+   the head dropped, not grown.
+
 ## Why not the paired-window loader, yet
 
 Checked in `data/interim/contacts`: **207 human maps and 37 mouse maps, every one 5 kb bins, every one reaching
