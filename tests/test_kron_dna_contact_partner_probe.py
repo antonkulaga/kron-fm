@@ -91,3 +91,46 @@ def test_the_ridge_fits_a_line_it_should_fit():
     y = 3 * x[:, 0] - 1
     w = PP.ridge(x, y, penalty=1e-9)
     assert np.allclose(PP.apply_ridge(w, x), y, atol=1e-5)
+
+
+def test_picking_the_partner_is_scored_only_where_the_two_contacts_differ():
+    y_true = np.array([2.0, 1.0, 3.0, 5.0])
+    y_decoy = np.array([1.0, 2.0, 3.0, 4.0])              # the third row is a tie in the measurement
+    share, n = PP.discrimination(np.array([2.0, 1.0, 9.0, 5.0]), np.array([1.0, 2.0, 0.0, 4.0]),
+                                 y_true, y_decoy)
+    assert n == 3 and np.isclose(share, 1.0)
+
+
+def test_a_model_that_always_prefers_the_decoy_scores_zero_and_a_tied_model_a_half():
+    y_true, y_decoy = np.array([3.0, 4.0]), np.array([1.0, 1.0])
+    assert np.isclose(PP.discrimination(np.array([0.0, 0.0]), np.array([1.0, 1.0]), y_true, y_decoy)[0], 0.0)
+    assert np.isclose(PP.discrimination(np.array([1.0, 1.0]), np.array([1.0, 1.0]), y_true, y_decoy)[0], 0.5)
+
+
+def test_with_nothing_to_separate_the_measure_has_no_value():
+    y = np.array([1.0, 1.0])
+    share, n = PP.discrimination(np.array([5.0, 0.0]), np.array([0.0, 5.0]), y, y)
+    assert n == 0 and np.isnan(share)
+
+
+def test_the_interval_resamples_window_pairs_so_cell_pairs_of_one_pair_do_not_count_as_independent():
+    """Twenty window pairs, each contributing 500 identical cell pairs. Resampling cell pairs would give a
+    vanishing interval; resampling window pairs must keep the spread of the twenty."""
+    group = np.repeat(np.arange(20), 500)
+    per_pair = np.repeat(np.linspace(0.3, 0.7, 20), 500)
+    mean, lo, hi = PP.by_window_pair(per_pair, group, draws=500, seed=0)
+    assert np.isclose(mean, 0.5, atol=1e-6)
+    assert hi - lo > 0.05, f"the interval must reflect twenty units, not ten thousand: [{lo}, {hi}]"
+
+
+def test_a_value_that_is_the_same_everywhere_has_no_interval_at_all():
+    group = np.repeat(np.arange(8), 10)
+    mean, lo, hi = PP.by_window_pair(np.full(80, 0.6), group, draws=200, seed=1)
+    assert np.isclose(mean, 0.6) and np.isclose(lo, 0.6) and np.isclose(hi, 0.6)
+
+
+def test_rows_with_no_value_are_dropped_from_the_interval_rather_than_counted_as_zero():
+    group = np.array([0, 0, 1, 1])
+    vals = np.array([1.0, np.nan, 1.0, np.nan])
+    mean, lo, hi = PP.by_window_pair(vals, group, draws=100, seed=0)
+    assert np.isclose(mean, 1.0) and np.isclose(lo, 1.0)

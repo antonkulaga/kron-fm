@@ -105,6 +105,47 @@ def ranking_at_separation(pred: np.ndarray, target: np.ndarray, sep: np.ndarray,
     return hit / n if n else float("nan")
 
 
+def discrimination(pred_true: np.ndarray, pred_decoy: np.ndarray, y_true: np.ndarray, y_decoy: np.ndarray
+                   ) -> tuple[float, int]:
+    """Can one end **pick** its partner, rather than score a partner it is handed (astra, 652005145)?
+
+    Each row is one cell A with its true partner B and a decoy B' **at the same separation**, taken from
+    another window pair. The model scores both; the question is whether it puts first the one that really
+    contacts A more. A tie in the model counts a half, and a row whose two measured contacts are equal is
+    not counted. 0.5 is chance.
+
+    This is harder than the ranking across pairs, which compares two different A cells: here A is fixed, so
+    nothing about A's own propensity to contact can help.
+    """
+    ok = y_true != y_decoy
+    if not ok.any():
+        return float("nan"), 0
+    right = np.sign(pred_true - pred_decoy)[ok] == np.sign(y_true - y_decoy)[ok]
+    tie = (pred_true == pred_decoy)[ok]
+    return float((right + 0.5 * tie).mean()), int(ok.sum())
+
+
+def by_window_pair(values: np.ndarray, group: np.ndarray, draws: int = 2000, seed: int = 0
+                   ) -> tuple[float, float, float]:
+    """The mean of ``values`` with a bootstrap **over window pairs, not cell pairs** (astra, 652005145): the
+    cell pairs of one window pair share both their windows and every cell in them, so resampling them as if
+    they were independent would make any interval far too narrow."""
+    groups = np.unique(group)
+    rng = np.random.default_rng(seed)
+    per = {g: values[group == g] for g in groups}
+    out = []
+    for _ in range(draws):
+        pick = rng.choice(groups, size=len(groups), replace=True)
+        got = np.concatenate([per[g] for g in pick])
+        got = got[~np.isnan(got)]
+        if got.size:
+            out.append(float(got.mean()))
+    whole = values[~np.isnan(values)]
+    return (float(whole.mean()) if whole.size else float("nan"),
+            float(np.quantile(out, 0.025)) if out else float("nan"),
+            float(np.quantile(out, 0.975)) if out else float("nan"))
+
+
 def shuffled_partner(sep: np.ndarray, seed: int = 0) -> np.ndarray:
     """For each row, the index of another row **at the same separation**, drawn at random; a separation with
     one row keeps its own. The null that holds distance fixed while destroying the partner."""
@@ -169,7 +210,7 @@ def main(argv: list[str]) -> None:
         """Per cell pair of sampled window pairs: the two cells' states, the separation in cells, the target."""
         rng = np.random.default_rng(rseed)
         firsts = CN.windows_on(contigs, chroms, take, count, rseed)
-        xa, xb, sep, y = [], [], [], []
+        xa, xb, sep, y, pair_id = [], [], [], [], []
         cache: dict = {}
         for a in firsts:
             # the partner at a separation the store can label, drawn uniformly over its whole range
@@ -198,14 +239,15 @@ def main(argv: list[str]) -> None:
             # they differ by a whole number of cells, which this sampler happens to arrange and need not
             sep.append(separation[:n_a, :n_b][ok])
             y.append(np.log1p(np.clip(target[:n_a, :n_b][ok].astype(np.float64), 0.0, None)))
+            pair_id.append(np.full(int(ok.sum()), len(pair_id), dtype=np.int64))
         if not xa:
             raise SystemExit("no labelled cell pair at all: check the stores' reach against the separations drawn")
         return (np.concatenate(xa), np.concatenate(xb), np.concatenate(sep).astype(np.int64),
-                np.concatenate(y))
+                np.concatenate(y), np.concatenate(pair_id))
 
     t0 = time.time()
-    xa, xb, sep, y = rows_for(train_chroms, n_pairs, seed + 1)
-    hxa, hxb, hsep, hy = rows_for(held_chroms, n_held, seed)
+    xa, xb, sep, y, _ = rows_for(train_chroms, n_pairs, seed + 1)
+    hxa, hxb, hsep, hy, hpair = rows_for(held_chroms, n_held, seed)
     print(f"{len(y):,} training and {len(hy):,} held-out cell pairs in {time.time() - t0:.0f} s; "
           f"separations {sep.min()} to {sep.max()} cells")
 
@@ -254,9 +296,34 @@ def main(argv: list[str]) -> None:
             ranking_beyond_1mb=(ranking_at_separation(pred[beyond], hy[beyond], hsep[beyond], seed=seed)
                                 if beyond.sum() >= 50 else float("nan")),
             by_separation=banded(name, pred))
+    # Can one end pick its partner, rather than score one it is handed? A is held fixed and the decoy comes
+    # from another window pair at the same separation, so nothing about A's own propensity can help.
+    decoy = shuffled_partner(hsep, seed + 7)
+    dec_int = np.concatenate([np.concatenate([hua, hub[decoy], d_he], 1),
+                              symmetric_products(hua, hub[decoy])], 1)
+    p_dec = apply_ridge(w_int, dec_int)
+    dec_add = np.concatenate([hua, hub[decoy], d_he], 1)
+    p_dec_add = apply_ridge(w_add, dec_add)
+    for name, p_t, p_d in (("interaction", p_int, p_dec), ("additive", p_add, p_dec_add)):
+        for label, m in (("all", np.ones(len(hy), bool)), ("beyond_1mb", beyond)):
+            if m.sum() < 50:
+                continue
+            share, n = discrimination(p_t[m], p_d[m], hy[m], hy[decoy][m])
+            won = ((np.sign(p_t - p_d) == np.sign(hy - hy[decoy])) + 0.5 * (p_t == p_d)).astype(float)
+            won[hy == hy[decoy]] = np.nan
+            mean, lo, hi = by_window_pair(won[m], hpair[m], seed=seed)
+            out[f"pick_the_partner_{name}_{label}"] = dict(
+                share=share, rows=n, mean=mean, ci95=[lo, hi],
+                note="A is fixed and the decoy is at the same separation, so A's own propensity cannot help;"
+                     " the interval resamples window pairs, not cell pairs")
+            print(f"pick the partner, {name:<11} {label:<10} {share:.4f} "
+                  f"[{lo:.4f}, {hi:.4f}] over {n:,} rows")
     out["note"] = ("Only the interaction model beating both the additive one and the shuffled partner is "
                    "evidence that the representation carries the partner; an additive probe cannot represent "
-                   "an interaction at all, so its own null result would mean nothing (astra, 651962000).")
+                   "an interaction at all, so its own null result would mean nothing (astra, 651962000). "
+                   "Scoring a supplied partner and picking a partner out of candidates are different "
+                   "questions, and both are reported (astra, 652005145). Intervals resample window pairs, "
+                   "since cell pairs of one window pair share their windows and every cell in them.")
     out_json.write_text(json.dumps(out, indent=1))
     for name in ("additive", "interaction", "shuffled_partner"):
         r = out[name]
