@@ -2915,3 +2915,25 @@ map, one trunk, one cell size. And agreement between maps is not proof of biolog
 **Running:** job 6945627, a second training seed (scoring seed stays 0, so the rows stay the same ones),
 which turns "one head" into a measurement. **After that:** the same test on a second map, since one map
 cannot tell a model from a mappability artifact.
+
+### The held-out code, and a test I did not run (19 Dec)
+
+`XH.held_code_of` + `XH.held_out_mask` (c0918c5, then **4951b53** which is the one to read): each row of an
+NTv3 evaluation is scored on **its own genome's** held-out code — 4 where the store declares held-out
+chromosomes, 3 (NTv3's own test regions, untouched by training) where it declares none.
+
+**The source is the store's `ntv3/tracks.json`, field `held_out_chroms`** — `["chr8","chr9"]` for hg38 and
+chm13v2, `[]` for `ntv3_cattle` and `ntv3_rat`. My first version sampled `split.u8` for a code 4 instead,
+which put a read of a multi-gigabyte file in the start-up path **and** was a weaker answer: an empty list is
+the fact that nothing was held out; a sample finding no 4 is an inference about every byte it did not look at.
+
+**Where the manifest is silent the code stays 4** — what every run did before the fallback existed. Silence
+is not a reason to change a genome's score.
+
+**⚠ How it was caught, which matters more than the fix.** I ran the xheads suites (74 passed) and called it
+clean. `test_kron_dna_multigenome.py::test_default_path_draws_what_3c90c8c_draws` compares every read and
+every forward pass against an older revision and **skips itself** unless `KRON_DNA_BASE_CLI` names that
+revision's file — so my green run had never run it. The trainer's full suite blocked the merge.
+**Set `KRON_DNA_BASE_CLI=/data/uq2347/scratch/kron-dna/testrun/cli/cli_3c90c8c.py` before calling any
+`cli.py` change clean**, and read the skip count, not just the pass count:
+[[a-skipped-test-reads-like-a-passing-one]].
