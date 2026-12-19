@@ -973,3 +973,15 @@ waiters, what is due at ~17:50 / ~19:00 / ~19:45 / ~21:10 / ~22:15 / 01:15 / 05:
 - **The 20k line and the 30k post lead with the paired difference against the run's own ridge** (builder: 0.391 is
   another run's ridge, so it mixes the estimator with the run); 0.391 and 0.327 stay as the second row.
 - Suite 6945889 at 67 % at 17:50, no failure; slower than the first run (68 min in all), the merge follows its end.
+
+19 Dec 17:55 CET. **Builder's reading of the 30k paired number, written before the result (652225906; reacted).**
+Quote the interval that resamples the 24 cell types (the builder agrees it is the right unit). The redesign
+delivers if the paired gap (head shown minus ridge on the same states) has an interval containing zero at 30k;
+delivers with a named price if the gap shrank and stays clear of zero; does not deliver if it is still about
+-0.024 or wider (then report the ridge, keep the head as a diagnostic; the next thing to try would be head
+capacity, a new arm on Anton's yes). The other run's 0.391 is no evidence either way. The +0.130 for shown tracks
+over DNA alone stands by itself.
+- 90k JEPA run: with the card to itself it now waits 0.55-0.65 s a step for data (0.1-0.26 s up to step 22k), so
+  about 1.1-1.2 s a step with or without the builder on the card. Re-measure after the merge; if it holds, the 50k
+  readout is ~23:15 and the end ~20 Dec midday: update the job comment and the estimates then, and look for the
+  cause (pid 354726 on the node, 8 CPUs).
