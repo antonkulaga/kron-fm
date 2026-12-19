@@ -2,18 +2,25 @@
 
     uv run python scripts/kron_dna/contact_agreement.py CONTIGS STORES.txt OUT.json [chroms=chr8,chr9] ...
 
-A model reads DNA. Whatever two contact maps of different biosamples disagree about at one place is either
-biology the DNA does not carry on its own or measurement noise, and either way a sequence model cannot predict
-it. So the agreement **between** maps is a ceiling on the agreement between any such model and one map.
+Two contact maps of different biosamples agree only on what is shared between them. That shared part is what a
+model reading DNA alone has the best chance at, since the DNA is the same in both; what they disagree about is
+either biosample-specific biology or measurement noise, and the correlation cannot tell those two apart.
+
+**This is not a hard ceiling on a predictor** (astra, 651942453, correcting an earlier draft of this). Our
+contact head has one channel per map, so it is free to predict biosample-specific contacts and could in
+principle beat the between-map agreement. What the measure does establish is the other direction, which is the
+one that decides whether an experiment is worth running: **where two maps agree, reproducible structure exists
+for a model to find; where they agree on nothing, there is either nothing shared or something a sequence model
+would have to invent per biosample.** A band at +0.03 is a band to be suspicious of, not one proved hopeless.
 
 Per band of diagonals, the mean Pearson correlation over pairs of maps between their targets along that
 diagonal, across the cells of a held-out window. **The separation is held fixed inside each correlation**, so
 the shared decay with distance cannot inflate it -- that is the whole point, and it is what makes the number a
-ceiling rather than a restatement of the distance law.
+statement about shared structure rather than a restatement of the distance law.
 
-Read it beside `contact_bench.py`: a head whose ranking is far below this has room to improve, one that sits
-near it has learned what the data can teach, and a band where the maps agree on nothing is a band where no
-training run will help.
+Read it beside `contact_bench.py`, which scores a head on one map at a time: a head far below this has shared
+structure left to find, and a band where the maps agree on nothing is a band to check before spending a run on
+it.
 """
 from __future__ import annotations
 
@@ -53,6 +60,22 @@ def bands_of(diagonals: int, count: int) -> list[tuple[int, int]]:
     return [(int(a), int(b)) for a, b in zip(edges[:-1], edges[1:]) if b > a]
 
 
+def bands_in_bases(edges_bases: list[int], cell: int, diagonals: int) -> list[tuple[int, int]]:
+    """Bands given as separations in bases, turned into this store's diagonals. **This is how two stores of
+    different cell sizes are compared**: the same separations on both, so the difference between them is
+    pooling and not distance (astra, 651942453). A band narrower than one cell, or past the store's reach, is
+    dropped rather than silently widened, so a store that cannot answer a band says nothing about it."""
+    out = []
+    for lo, hi in zip(edges_bases[:-1], edges_bases[1:]):
+        a, b = int(np.ceil(lo / cell)), int(np.floor(hi / cell)) + 1
+        a = max(a, 1)
+        if b > diagonals:
+            b = diagonals
+        if b - a >= 1 and a < diagonals:
+            out.append((a, b))
+    return out
+
+
 def main(argv: list[str]) -> None:
     contigs_path, stores_file, out_json = Path(argv[0]), Path(argv[1]), Path(argv[2])
     opts = dict(a.split("=", 1) for a in argv[3:] if "=" in a)
@@ -78,8 +101,15 @@ def main(argv: list[str]) -> None:
     targets = CN.targets_of(stores, CN.windows_on(contigs, chroms, take, count, seed), take, bin)
     print(f"{len(targets)} held-out windows ({','.join(chroms)})")
 
+    if "bands_bases" in opts:
+        edges = [int(x) for x in opts["bands_bases"].split(",")]
+        chosen = bands_in_bases(edges, stores.cell, stores.diagonals)
+        print(f"bands given in bases, so two cell sizes are compared over the same separations: {edges}")
+    else:
+        chosen = bands_of(stores.diagonals, bands)
+
     rows = []
-    for lo, hi in bands_of(stores.diagonals, bands):
+    for lo, hi in chosen:
         r = np.concatenate([correlations_on(t, lo, hi) for t in targets]) if targets else np.asarray([])
         rows.append(dict(first_offset=lo, last_offset=hi - 1,
                          first_bases=lo * stores.cell, last_bases=(hi - 1) * stores.cell,
@@ -95,8 +125,10 @@ def main(argv: list[str]) -> None:
         held_out_chroms=chroms, windows=len(targets), take=take, bands=rows,
         note="Pearson between two maps' targets along one diagonal across the cells of a window, pooled over "
              "the diagonals of a band and over window and map pairs. The separation is fixed inside each "
-             "correlation, so the shared distance decay cannot inflate it. This is a ceiling on what a model "
-             "reading DNA alone can agree with one map about."), indent=1))
+             "correlation, so the shared distance decay cannot inflate it. It measures the structure two "
+             "biosamples share, which is where a model reading DNA alone has the best chance; it is not a "
+             "hard ceiling, since a head with one channel per map may predict what they do not share."),
+        indent=1))
 
 
 if __name__ == "__main__":

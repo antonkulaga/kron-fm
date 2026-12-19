@@ -63,6 +63,29 @@ def test_every_pair_of_maps_is_counted_once():
     assert CA.correlations_on(t, 0, 1).size == 6           # 4 maps, 4*3/2 pairs, one diagonal
 
 
+def test_bands_given_in_bases_land_on_the_same_separations_at_both_cell_sizes():
+    """The point of the option: 0.1-1 Mb must mean the same separations whether the cells are 5 kb or 100 kb,
+    or the comparison measures distance where it means to measure pooling."""
+    fine = CA.bands_in_bases([100_000, 500_000, 1_000_000], cell=5_000, diagonals=201)
+    coarse = CA.bands_in_bases([100_000, 500_000, 1_000_000], cell=100_000, diagonals=201)
+    assert [(a * 5_000, (b - 1) * 5_000) for a, b in fine] == [(100_000, 500_000), (500_000, 1_000_000)]
+    assert [(a * 100_000, (b - 1) * 100_000) for a, b in coarse] == [(100_000, 500_000), (500_000, 1_000_000)]
+
+
+def test_a_band_past_a_store_s_reach_is_dropped_rather_than_quietly_shortened():
+    """A 5 kb store reaches 1 Mb, so it has nothing to say about 10-20 Mb and must say nothing."""
+    assert CA.bands_in_bases([10_000_000, 20_000_000], cell=5_000, diagonals=201) == []
+    got = CA.bands_in_bases([10_000_000, 20_000_000], cell=100_000, diagonals=201)
+    assert got == [(100, 201)]
+
+
+def test_a_band_holding_no_separation_this_store_can_express_is_dropped_rather_than_widened():
+    """110-150 kb falls between the 100 kb store's first and second diagonals, so it has nothing to report; a
+    band that does contain one of them keeps it, even when it is narrower than a cell."""
+    assert CA.bands_in_bases([110_000, 150_000], cell=100_000, diagonals=201) == []
+    assert CA.bands_in_bases([100_000, 102_000], cell=100_000, diagonals=201) == [(1, 2)]
+
+
 def test_the_bands_start_past_the_diagonal_a_cell_shares_with_itself():
     bands = CA.bands_of(201, 8)
     assert bands[0][0] == 1, "diagonal 0 is a cell with itself and every map agrees on it trivially"
