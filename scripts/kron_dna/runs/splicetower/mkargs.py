@@ -8,6 +8,7 @@ D 328k has none, and its splice AP is within .02 of D's). Other heads, pairs, co
   ARM=UL|US|UC: a fresh siteuse head (long / short tower / plain) on the site-usage store, only it trains
 usage: mkargs.py RUN_DIR CKPT STEPS ARM"""
 import re, shlex, sys
+from kron_core.paths import interim_dir   # $KRON_FM_DATA
 run, ckpt, steps, arm = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 a = shlex.split([l for l in open(f"{run}/manifest.txt") if l.startswith("args: ")][-1][len("args: "):])
 KEEP = ("genes", "frame", "splice")   # genes + frame kept frozen: the genome file assigns them species stores; only splice trains
@@ -33,7 +34,7 @@ while j < len(out):
     keep.append(out[j]); j += 1
 H = "xheads.siteuse" if arm.startswith("U") else "xheads.splice"
 if arm.startswith("U"):   # (10 Dec, builder 0e4aded) site usage at 1 bp with known-zero look-alikes, a new head on the same trunk
-    keep += ["--xhead", "siteuse:/data/uq2347/sources/kron-fm/data/interim/tracks/hg38/splice-site-usage-gtex-v1-bin1"]
+    keep += ["--xhead", "siteuse:" + str(interim_dir("tracks", "hg38", "splice-site-usage-gtex-v1-bin1"))]
 # (10 Dec, round 2, builder 322e21a) F / T / TT start from the trunk's own trained splice head (no --init-fresh):
 #   F: the head fine-tuned alone; T: + long tower on top (splice=long+), head and tower train; TT: tower only (head frozen)
 R2 = {"F": ("xheads.splice", None), "T": ("xheads.splice", "splice=long+"), "TT": ("xheads.splice.top", "splice=long+")}

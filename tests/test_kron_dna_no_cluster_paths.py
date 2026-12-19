@@ -21,17 +21,9 @@ LOOK_IN = ("scripts", "src", "tests")
 # jepa_tracks.py came off this list the same evening, once the redesign run's verdict had been read: its
 # BENCH constant is now `bench()`, from $KRON_DNA_BENCH.
 #
-# The eight under scripts/kron_dna/runs/ are the dna-trainer's launchers and board (df1adaf, 11 Dec), not
-# this seat's files to edit. Reported to that seat; they come off as that seat clears them.
-KNOWN = {
-    "scripts/kron_dna/runs/agboard/eqtl_ag.py",
-    "scripts/kron_dna/runs/agboard/eqtl_ours.py",
-    "scripts/kron_dna/runs/agboard/prep.py",
-    "scripts/kron_dna/runs/board/newest.py",
-    "scripts/kron_dna/runs/board/render.py",
-    "scripts/kron_dna/runs/panel/eqtl_local.py",
-    "scripts/kron_dna/runs/splicetower/mkargs.py",
-}
+# The seven under scripts/kron_dna/runs/ (the dna-trainer's launchers and board, df1adaf, 11 Dec) came off on
+# 20 Dec: their folders are read from $KRON_FM_DATA (kron_core.paths) and $KRON_DNA_BENCH. The list is empty.
+KNOWN: set = set()
 
 
 def account() -> str:
@@ -53,7 +45,8 @@ def offenders() -> set:
     found = set()
     for folder in LOOK_IN:
         for f in sorted((ROOT / folder).rglob("*.py")):
-            if ".worktrees" in f.parts or ".venv" in f.parts:
+            inside = f.relative_to(ROOT).parts   # relative: the checkout itself may be a worktree under .worktrees/
+            if ".worktrees" in inside or ".venv" in inside:
                 continue                 # a worktree is another checkout, not this commit's content
             if carries_it(f, needle):
                 found.add(str(f.relative_to(ROOT)))
@@ -86,4 +79,4 @@ def test_the_scan_finds_a_planted_path(tmp_path):
 
 
 def test_there_is_something_to_scan():
-    assert sum(1 for f in (ROOT / "scripts").rglob("*.py") if ".worktrees" not in f.parts) > 10
+    assert sum(1 for f in (ROOT / "scripts").rglob("*.py") if ".worktrees" not in f.relative_to(ROOT).parts) > 10
