@@ -136,3 +136,47 @@ In four attempts it gave no gain on any benchmark and lost a dimension twice (th
 [651795089](https://longevity-genie.zulipchat.com/#narrow/near/651795089)); it stays in the paper as a
 negative result. One A100 run may be paused for the new model once its code has passed a short test on
 a small card ([651795385](https://longevity-genie.zulipchat.com/#narrow/near/651795385)).
+
+## D12 — Every species with good tracks goes into training, JEPA and regular (2026-12-18)
+
+Anton: "if we add species we should add all the good quality tracks we can get on it"; "advanced
+cross-species tracks must be available not only for new JEPA but also for regular training"; "we have
+to harmonize tracks between cross-species so cell types for human/mice can give hints for … rat or cow"
+([651885907](https://longevity-genie.zulipchat.com/#narrow/near/651885907)).
+
+Every track set we hold for a species enters both the genome-and-tracks JEPA and the supervised
+KronGenome recipe, after a quality check, with the same cell type in two species trained as one output
+where the measurements are of one kind. `scripts/kron_dna/runs/store_audit.py` runs before each launch;
+its bar is no unused set beside the mouse strains held out on purpose.
+
+Rejected: adding a species' genome for its DNA alone while its measured tracks stay on disk, which is
+what the runs of 6 to 10 December did with cattle, rat and the 14 mammals' liver sets.
+
+## D13 — Tracks are read at the finest resolution they are stored at; methylation per CpG (2026-12-18)
+
+Anton: "if we have finer resolution why do we make them larger"
+([651886764](https://longevity-genie.zulipchat.com/#narrow/near/651886764)); "for bisulfite we have to
+go 1bp level" ([651892453](https://longevity-genie.zulipchat.com/#narrow/near/651892453)); "we need per
+CpG as it is imporant for aging" ([651892895](https://longevity-genie.zulipchat.com/#narrow/near/651892895)).
+
+32 bp is the ceiling for a sharp assay (ATAC, RNA-seq, TF ChIP), never a target: a set stored finer is
+read finer (8 bp where it exists, single bases for the per-base sets). Methylation is trained per CpG
+site, at the site's own base. Histone marks stay at 128 bp, as in human.
+
+Rejected: binning every set to one common cell for convenience, and methylation as a cell's mean
+fraction, which averages the sites of a CpG island into one number.
+
+## D14 — One A100 card goes to the new JEPA and the paired-window experiments (2026-12-19)
+
+Anton: "we have one of A100 that is shit in terms of results. I want you to allocate it for experiments
+(you can share with new JEPA as well if vram allows)"
+([651912251](https://longevity-genie.zulipchat.com/#narrow/near/651912251)); "are you sure you stopped
+the weakest i thought 10 dec where you forgot paired loss"
+([651915364](https://longevity-genie.zulipchat.com/#narrow/near/651915364)).
+
+The weakest of the four supervised runs at the same step, the 10 December 32 bp full run (job 6866232,
+gpu13 card 1), was stopped at 01:25 CET; its checkpoint near step 86,500 is kept. The card is shared by
+the all-species JEPA and by the contact-map experiments, which have first claim on it.
+
+Rejected: stopping the 8 December 32 bp run, which the trainer had named first on the wrong criterion
+(the furthest along); at 80,000 steps it is not the weakest.
