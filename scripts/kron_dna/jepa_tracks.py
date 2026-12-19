@@ -810,8 +810,8 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                 dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
     """Filling in hidden cell types (the merged design's own test). On one genome, ``--hide`` whole cell types are
     hidden and every other track is shown. Per checkpoint, a ridge readout to the hidden cell types' tracks
-    (log1p, the table's columns) from: its DNA states with nothing shown (``LABEL dna``), and, for a merged
-    checkpoint, its states with the other tracks shown (``LABEL shown``). ``tracks only``: the same readout from a
+    (log1p, the table's columns) from: its DNA states with nothing shown (``LABEL:dna``), and, for a merged
+    checkpoint, its states with the other tracks shown (``LABEL:shown``). ``tracks-only``: the same readout from a
     fixed random projection of the shown tracks to as many numbers as the states have, with no model: what the
     other cell types say by themselves. Fitted on windows of the training part, scored on held-out ones."""
     dev = torch.device("cuda")
@@ -871,15 +871,15 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
         c_, x_ = torch.from_numpy(codes).to(dev)[None], torch.from_numpy(x).to(dev)[None]
         with torch.no_grad():
             xn0 = norm_enc.normalised(x_)
-            feats.setdefault("tracks only", []).append(((xn0 * vis) @ proj)[0].float().cpu())
+            feats.setdefault("tracks-only", []).append(((xn0 * vis) @ proj)[0].float().cpu())
             for label, dna, enc, fuse_m, _ in models:
                 cell = 2 ** dna.config.n_down
                 pool = lambda h: h[0].float().reshape(-1, 64 // cell, h.shape[-1]).mean(1).cpu()   # noqa: E731
                 with autocast_of(dtype):
-                    feats.setdefault(f"{label} dna", []).append(pool(J.dna_states(dna, c_)))
+                    feats.setdefault(f"{label}:dna", []).append(pool(J.dna_states(dna, c_)))
                     if fuse_m is not None:
                         xn = enc.normalised(x_)
-                        feats.setdefault(f"{label} shown", []).append(
+                        feats.setdefault(f"{label}:shown", []).append(
                             pool(J.dna_states(dna, c_, extra=fuse_m(xn, vis))))
         del x_, xn0
     y = torch.stack(ys)
