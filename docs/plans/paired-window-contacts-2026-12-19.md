@@ -21,15 +21,19 @@ Proposed `ContactStores.pair(at_a, at_b, take, bin) -> (cells_a, cells_b, target
 - `cells_a`, `cells_b`: each window's bin-to-cell map, as `window` gives it, so the head can pool each side
   with the existing `pool_cells`;
 - `target`: `[C_a, C_b, tracks]`, the value for cell `a` of the first window against cell `b` of the second,
-  which the store already holds as row `a`, column `b - a`, NaN where `b - a` is negative or past
-  `diagonals`, where either cell is masked, or where the two windows are on different chromosomes.
+  NaN where the separation is past `diagonals`, where either cell is masked, or where the two windows are on
+  different chromosomes.
 
 **This needs no new data and no new file format** — it is a different read of the same `contacts.f16`. The
 `_span` helper already gives the first cell and count for a window; the pair reader calls it twice and checks
 both spans land on the same chromosome.
 
-Ordering matters: the store holds only `b >= a`, so the reader puts the lower window first and records
-whether it swapped, since the head must be told which side is which.
+**Indexing is per cell, not per window** (astra, 651962000). The store holds only `b >= a`, and my first
+draft said to put the lower window first — **which fails whenever the two windows overlap**, since then a
+cell of the earlier window can sit above a cell of the later one. Take the absolute chromosome-bin id of
+each endpoint from `_span` and read `m[min(a, b), abs(b - a)]` elementwise over the rectangle, returning the
+result in the caller's order. **Test: reversing the two windows transposes the rectangle, missing values
+included.**
 
 ### 2. The head reads two windows
 
@@ -40,8 +44,13 @@ it is `(start_b - start_a) / cell + (j - i)`.
 
 Proposed `ContactPairHead(d_model, width, reach, tracks)`, reusing `inp`, `left`, `right`, `out` unchanged so
 a within-window head's weights transfer, with `forward(core_a, cells_a, core_b, cells_b, offset_cells)`
-returning `[B, C_a, C_b, tracks]`. The distance embedding is indexed by the true separation, clamped to
-`reach`, and pairs past `reach` are masked by the target as they already are.
+returning `[B, C_a, C_b, tracks]`.
+
+**The embedding's bounds are a real hazard, not a detail** (astra, 651962000). With 201 diagonals the last
+valid index is **200**, and a paired sampler will routinely produce separations beyond it — that is the point
+of the loader. So the distance is **masked before the lookup, or clamped to 200 with the mask kept**; a bare
+lookup on an out-of-range index is a crash at best and a silently wrong embedding at worst. Tests: exactly
+20 Mb, one bin beyond it, unaligned starts, and a sample where every pair is masked.
 
 ### 3. The loader picks pairs worth training on
 
@@ -59,13 +68,29 @@ MSE against a per-separation mean fitted on training chromosomes, and the rankin
 separation, which distance cannot win. Against the between-map agreement for the same band as context —
 not as a ceiling, which it is not (astra, 651949216).
 
+**The result past 1 Mb is reported on its own** (astra, 651962000). A paired run also sees pairs inside the
+ordinary context, where the single-window path already works, and pooling those into one number would let
+them carry the headline for a loader whose entire reason to exist is the range beyond them.
+
 ## What I would check before building any of it
 
 1. **Does the trunk's representation of a window carry anything about a partner 10 Mb away?** The cheapest
-   test needs no loader: take the pooled cell states we already cache, and ask whether a linear probe on the
-   concatenation of two windows' states predicts their measured contact better than separation alone. If a
-   linear probe finds nothing, a head on the same states will not do much better, and that is an afternoon
-   rather than a run.
+   test needs no loader: it runs on the pooled cell states already cached.
+
+   **But the obvious form of it is unsound, and my first draft got this wrong** (astra, 651962000). A linear
+   probe on the *concatenation* of two windows' states is **additive** — it computes `w_a·x_a + w_b·x_b` and
+   can represent no interaction between the two sides at all. A contact between A and B *is* an interaction,
+   so such a probe cannot detect one, and **a null result from it would be no reason whatever to drop the
+   paired test.** I had written that it would be.
+
+   The sound form compares three things on the same held-out pairs:
+   - an **additive** probe (the one above), which says what each side predicts alone;
+   - a **symmetric interaction** probe — products of the two sides' features, the form the head itself uses —
+     which is what can carry a partner effect;
+   - a **distance-matched partner shuffle**: the same cell against a different partner at the same
+     separation, as the null that neither probe can beat by knowing distance.
+
+   Only the interaction probe beating both the additive one and the shuffle is evidence for the idea.
 2. **Is the long-range target mostly compartment structure?** A/B compartments are large, sequence-linked and
    already predictable from GC content and gene density. If the paired head's gain disappears once a
    GC-content baseline is included, we have rediscovered compartments, which is worth knowing and is not what
