@@ -1198,3 +1198,27 @@ and worked from). **The clock labels of the three entries above run about 15 min
   step: **evaluation at 96,000 ~23:55; a background wait is armed in this session for its line** (post only outside
   1.637-1.645). gpu11: 6759834 at 199,000 (logged 22:29; 200,000 kept checkpoint ~00:30), 6792655 at 128,000
   (logged 21:35; 129,000 ~00:00, kept 130,000 ~02:25). The three job comments carry these.
+
+20 Dec 00:40 CET.
+- **64 bp run, evaluation at 96,000: fixed-window held-out 1.636** (95k 1.640), 0.001 below the range of the five
+  evaluations since the restart, so posted (652977973, general chat) as one reading. **Next: 97,000 ~03:15; post
+  only if it leaves 1.636-1.645.** A full evaluation with all species adds about 25 minutes after each 1000 steps
+  (7.2 s a step), so an evaluation comes about every 2 h 50 min, not 2 h. Job comment updated.
+- Daily line posted (652978158).
+- **Merge of `dna-builder` at 8c6cc7c is in test (builder's 652956898, answered 652979299).** Worktree
+  `.worktrees/merge-8c6cc7c`: test merge 182a7f1 (clean), then my commit **f77ca66**: the seven run scripts read
+  `$KRON_FM_DATA` (`kron_core.paths`) and `$KRON_DNA_BENCH`, `KNOWN` in `tests/test_kron_dna_no_cluster_paths.py`
+  is empty, and the scan judges a path relative to the checkout (it skipped every file when the checkout was a
+  worktree under `.worktrees/`). **Full suite: job 6954529** `kron-dna-pytest-merge-8c6cc7c` (requeue / cluster,
+  `testrun/suite-merge-8c6cc7c.sbatch`, log `testrun/suite-merge-8c6cc7c.log`), started 00:31, result ~01:55.
+  **On a clean run:** in the main clone `git merge --no-ff 8c6cc7c`, `git cherry-pick f77ca66`, check `git diff
+  f77ca66 HEAD --stat` shows `docs/seats` only, push, tell the builder under 652956898 (`done:`), remove the
+  worktree. A failure: read `-rfE` at the log's end, tell the builder, merge nothing.
+- `KRON_DNA_BENCH` is exported in `jepatracks/cmd.sbatch` and `jts.sbatch` (backups `.bak-20dec`); the 70k and end
+  readouts of the 90k run use `.worktrees/run-ac2fb50`, which ignores it.
+- **My next item after the merge (unattended): 132 non-Python files under `scripts/kron_dna/runs/` (shell, sbatch,
+  the README) still name the cluster account**; the scan reads `*.py` only. Clear them the same way and widen the
+  scan to those suffixes in the same commit. The live copies in the scratch folder are separate files and are not
+  touched by this.
+- To file with the kit (idle turn): after a `/clear` with the base shown in five parts at the session's start, the
+  next prompt's hook said "this session was never given the base".
