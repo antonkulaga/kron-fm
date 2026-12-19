@@ -2641,6 +2641,23 @@ numbers. In order, because each is worth not repeating:
    **blocks** spread over the chromosomes, a window counting as validation only if its whole span is inside
    them and as training only if its span touches none.
 
+**The result, job 6935583, 2026-12-19 04:05 CET** (`results/contact-head-training.md`, aafbbaa). 1,024
+training windows over 623 Mb, 134 held back sharing no base, step chosen by them, scored on 40 windows of
+chr8/9, paired, banded. Ranking at a fixed separation, 0.5 chance:
+
+| Separation | 100 kb | 5 kb | Difference, paired |
+|---|---|---|---|
+| 0.1–0.2 Mb | 0.5991 | 0.5667 | +0.0325 [+0.0144, +0.0490] |
+| 0.4–0.6 Mb | 0.6295 | 0.5719 | +0.0577 [+0.0242, +0.0902] |
+| 0.6–0.8 Mb | 0.6399 | 0.5535 | **+0.0864** [+0.0471, +0.1277] |
+| 0.8–1.0 Mb | 0.6154 | 0.5263 | **+0.0891** [+0.0284, +0.1495] |
+
+**Every interval clears zero and the gap grows with separation, as predicted before the run.** At 0.8–1 Mb
+the 5 kb head is not distinguishable from chance; the pooled one holds 0.62. **The two arms predict
+different targets**, so the claim is that the pooled representation is more predictable from the same trunk,
+not that one head beats the other on a shared quantity. Neither beats its own distance baseline on MSE
+(+0.005, +0.007, intervals crossing zero) — the gain is in the ranking alone. Within 1 Mb only.
+
 **⚠ And a rule I broke: I edited a script while a job was executing it.** That job ran the script twice, once
 per store, so the first arm would have used the old code and the second the new — a comparison confounded by
 its own source. Cancelled it. **Runs now go from `.worktrees/run-contact`**, which is what the rule is for,
