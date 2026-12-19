@@ -313,6 +313,27 @@ def main(argv: list[str]) -> None:
             return float("nan"), float("nan"), len(groups)
         return float(np.quantile(out, 0.025)), float(np.quantile(out, 0.975)), len(groups)
 
+    def paired_cluster(pred_a: np.ndarray, pred_b: np.ndarray, mask: np.ndarray, draws: int = 400
+                       ) -> tuple[float, float, float]:
+        """The difference between two models' pooled rankings, the **same** resampled window pairs scoring
+        both. Separate intervals can overlap while the paired difference is clear, which is exactly the
+        case here: interaction [0.6369, 0.6917] and additive [0.5869, 0.6439] overlap (astra, 652005145)."""
+        rows = {g: np.flatnonzero(mask & (hpair == g)) for g in np.unique(hpair[mask])}
+        groups = np.array(sorted(rows))
+        rng = np.random.default_rng(seed)
+        out = []
+        for _ in range(draws):
+            idx = np.concatenate([rows[g] for g in rng.choice(groups, size=len(groups), replace=True)])
+            ra = ranking_at_separation(pred_a[idx], hy[idx], hsep[idx], seed=seed)
+            rb = ranking_at_separation(pred_b[idx], hy[idx], hsep[idx], seed=seed)
+            if np.isfinite(ra) and np.isfinite(rb):
+                out.append(ra - rb)
+        whole = (ranking_at_separation(pred_a[mask], hy[mask], hsep[mask], seed=seed)
+                 - ranking_at_separation(pred_b[mask], hy[mask], hsep[mask], seed=seed))
+        if not out:
+            return whole, float("nan"), float("nan")
+        return whole, float(np.quantile(out, 0.025)), float(np.quantile(out, 0.975))
+
     everything = np.ones(len(hy), bool)
     for name, pred in (("additive", p_add), ("interaction", p_int), ("shuffled partner", p_sh)):
         entry = dict(ranking_all=ranking_at_separation(pred, hy, hsep, seed=seed),
@@ -327,6 +348,19 @@ def main(argv: list[str]) -> None:
             entry[f"window_pairs_{label}"] = n_groups
             entry[f"ci95_{label}"] = [lo, hi]
         out[name.replace(" ", "_")] = entry
+
+    for a, b in (("interaction", "additive"), ("interaction", "shuffled partner"),
+                 ("additive", "shuffled partner")):
+        pa = {"additive": p_add, "interaction": p_int, "shuffled partner": p_sh}[a]
+        pb = {"additive": p_add, "interaction": p_int, "shuffled partner": p_sh}[b]
+        for label, m in (("all", everything), ("beyond_1mb", beyond)):
+            if m.sum() < 50:
+                continue
+            d, lo, hi = paired_cluster(pa, pb, m)
+            key = f"paired_{a}_minus_{b}_{label}".replace(" ", "_")
+            out[key] = dict(difference=d, ci95=[lo, hi])
+            if label == "beyond_1mb":
+                print(f"paired, past 1 Mb: {a} - {b} = {d:+.4f} [{lo:+.4f}, {hi:+.4f}]")
     # 'Can one end pick its partner' is NOT computed here any more. The first attempt scored the model on
     # (A, B') while comparing it with the measured contact of (A', B'), and fed it the distance of the
     # original pair although B' is not that far from A (astra, 652007069). The fault is not in the code but
