@@ -709,3 +709,9 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
 - Measured 2 h 02 min per 10,000 steps (10k saved 12:10:25, 20k 14:12:13): 30k ~16:15, **end ~20 Dec 04:30** (job
   comment updated). Kept checkpoints: 1k/5k/10k/20k/30k/50k/70k/90k (no 60k).
 - 14:22: no redesign commit on main or `origin/dna-builder` (last 10:37); builder's card lit. Look at its pane 14:30.
+- 14:25: **dna-builder's redesign commit is overdue**: nothing on main or `origin/dna-builder` since 10:37, its
+  working tree clean, its pane (tmux `kron-dna-builder:0.0`) idle since 10:53 with only a background wait for its
+  contact job. Asked in #kron-fm > JEPA (652166909, wait:, reply by 14:55): where it stands, when it lands; offered
+  to take the rebase. If nothing by 14:55: look at the pane again, then ask Anton whether the run waits or I build
+  the readout head from the builder's posted design (the model code is the builder's by the priming).
+- 64 bp run at step 91,900 at 14:22 (5.3-5.7 s a step); a background wait reads the 92,000 evaluation line.
