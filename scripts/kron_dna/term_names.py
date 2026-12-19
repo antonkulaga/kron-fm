@@ -138,8 +138,9 @@ def main(argv: list[str]) -> None:
     with open(out_tsv, "w") as f:
         f.write("folded\tchannels\tspellings\tn_spellings\tsources\tassays\n")
         for key, rec in sorted(named.items(), key=lambda kv: (-kv[1]["channels"], kv[0])):
+            assays = ",".join(sorted(a for a in rec["assays"] if a))
             f.write(f"{key}\t{rec['channels']}\t{' | '.join(sorted(rec['spellings']))}\t"
-                    f"{len(rec['spellings'])}\t{len(rec['sources'])}\t{','.join(sorted(a for a in rec['assays'] if a))}\n")
+                    f"{len(rec['spellings'])}\t{len(rec['sources'])}\t{assays}\n")
     multi = sum(1 for r in named.values() if len(r["spellings"]) > 1)
     print(f"skipped {skipped} NTv3 copies under tracks/: the same tracks are read from each genome's "
           f"ntv3/tracks.json, which names them")
