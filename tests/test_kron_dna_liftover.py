@@ -146,3 +146,38 @@ def test_lift_bed_uniform_uses_the_span_rule(tmp_path):
     assert LO.lift_bed(ch, rows)[1] == rows, "the exact rule refuses it"
     lifted, refused = LO.lift_bed(ch, rows, uniform=True, tol=0.5)
     assert lifted == [("chr1", 1150, 1260, "normal")] and refused == []
+
+
+def test_projection_returns_every_aligned_piece_and_counts_what_it_could_not_call(tmp_path):
+    """The rule for a long call: intersect it with each aligned block instead of lifting it whole. The
+    106.9 Mb `normal` segment then contributes its aligned interior, which neither map_interval nor
+    map_span could manage."""
+    ch = LO.load_chain(write(tmp_path))
+    pieces, uncalled = LO.project(ch, "chr1", 150, 250)
+    assert pieces == [("chr1", 1150, 1200), ("chr1", 1220, 1260)]
+    assert uncalled == 10, "the 10-base target gap at 200..210 is reported, not silently spanned"
+    assert sum(b - a for _, a, b in pieces) + uncalled == 250 - 150
+
+
+def test_projection_of_a_whole_chain_keeps_every_block(tmp_path):
+    ch = LO.load_chain(write(tmp_path))
+    pieces, uncalled = LO.project(ch, "chr1", 0, 1000)
+    assert pieces == [("chr1", 1100, 1200), ("chr1", 1220, 1270), ("chr1", 1275, 1305)]
+    assert uncalled == 1000 - (100 + 50 + 30)
+
+
+def test_a_cancelling_indel_passes_the_length_tolerance_and_is_caught_by_projection(tmp_path):
+    """astra's objection to the tolerance, as code (652241495). Here a 20-base target gap and a 20-base
+    query gap cancel: the span's ends line up and its length is unchanged, so any tolerance accepts it —
+    while 20 target bases in the middle have no alignment at all. Projection reports them as uncalled."""
+    text = "chain 9 chr1 1000 + 0 220 chr1 1000 + 0 220 1\n100\t20\t20\n100\n"
+    ch = LO.load_chain(write(tmp_path, text, "g.chain"))
+    assert LO.map_span(ch, "chr1", 0, 220, tol=0.0) == ("chr1", 0, 220), "the length is exactly preserved"
+    pieces, uncalled = LO.project(ch, "chr1", 0, 220)
+    assert uncalled == 20 and pieces == [("chr1", 0, 100), ("chr1", 120, 220)]
+
+
+def test_projection_of_an_empty_interval_or_an_unknown_chromosome(tmp_path):
+    ch = LO.load_chain(write(tmp_path))
+    assert LO.project(ch, "chr1", 150, 150) == ([], 0)
+    assert LO.project(ch, "chrZ", 0, 90) == ([], 90)

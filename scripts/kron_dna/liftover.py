@@ -104,6 +104,39 @@ def map_interval(chain: dict, chrom: str, start: int, end: int):
     return (a[2], a[3] + (start - a[0]), a[3] + (end - a[0]))
 
 
+def project(chain: dict, chrom: str, start: int, end: int) -> tuple[list, int]:
+    """Every **aligned piece** of a half-open hg19 interval, lifted exactly, with the bases left uncalled.
+
+    Returns ``([(q_chrom, q_start, q_end), ...], uncalled_bases)``. Each piece is the intersection of the
+    interval with one aligned chain block, so each is lifted by :func:`map_interval`'s own rule — same
+    length, same bases — and target gaps simply do not appear in the output.
+
+    **This is the right operation for a long call and it replaces the endpoint-with-tolerance idea**
+    (astra, 652241495). A tolerance on the span's length can be fooled: *a deletion and an insertion of
+    equal size cancel*, so the ends line up while interior hg38 bases have no hg19 call behind them at all.
+    Projecting block by block cannot do that — a base is in the output only if an aligned block put it
+    there. The 106.9 Mb ``normal`` segment then contributes its aligned interior without having to fit
+    inside one block, which neither :func:`map_interval` nor :func:`map_span` could manage.
+
+    ``uncalled_bases`` is the part of the interval no block covered, so a caller can account for what it
+    lost instead of discovering a smaller set later."""
+    if end <= start:
+        return ([], 0)
+    blocks = chain.get(chrom)
+    if not blocks:
+        return ([], end - start)
+    out, covered = [], 0
+    for t_lo, t_hi, q_name, q_lo in blocks:
+        if t_hi <= start:
+            continue
+        if t_lo >= end:
+            break
+        lo, hi = max(t_lo, start), min(t_hi, end)
+        out.append((q_name, q_lo + (lo - t_lo), q_lo + (hi - t_lo)))
+        covered += hi - lo
+    return (out, (end - start) - covered)
+
+
 def map_span(chain: dict, chrom: str, start: int, end: int, tol: float = 0.01):
     """``(q_chrom, q_start, q_end)`` for an interval **whose value is uniform across it**, or None.
 
@@ -117,7 +150,11 @@ def map_span(chain: dict, chrom: str, start: int, end: int, tol: float = 0.01):
     **and the lifted length is within ``tol`` of the original**. The length check is what stands in for the
     interior: a segment whose middle has been rearranged between assemblies does not come back the same
     size, and is refused. It is a weaker operation than :func:`map_interval` and is named differently so a
-    caller cannot reach for it by accident."""
+    caller cannot reach for it by accident.
+
+    **Prefer :func:`project` for a primary result.** This rule survives only as a sensitivity check: a
+    deletion and an insertion of equal size cancel in the length, so the tolerance can pass an interval
+    whose middle is not there (astra, 652241495)."""
     if end <= start:
         return None
     a_ = map_point(chain, chrom, start)
