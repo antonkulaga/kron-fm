@@ -154,6 +154,30 @@ def main(argv: list[str]) -> None:
     rng = np.random.default_rng(seed)
     draws = np.nanmean(per_window[rng.integers(0, len(per_window), size=(2000, len(per_window)))], 1)
 
+    # The same separations in bases at either cell size, or the two stores are scored on different questions
+    # and the comparison measures reach rather than representation (the lesson of astra 651947792).
+    import contact_agreement as CA                                               # noqa: E402
+    edges = [int(x) for x in o.get("bands_bases", "100000,200000,400000,600000,800000,1000000").split(",")]
+    bands = []
+    for lo, hi in CA.bands_in_bases(edges, stores.cell, stores.diagonals):
+        vals = []
+        for t, p in zip(t_he, preds):
+            if lo >= t.shape[1]:
+                continue
+            r, n = CB.ranking_at_fixed_distance(t[:, lo:hi], p[:, lo:hi], seed=seed)
+            if np.isfinite(r).any():
+                vals.append(float(np.nanmean(r)))
+        if not vals:
+            continue
+        v = np.asarray(vals)
+        d = v[rng.integers(0, v.size, size=(2000, v.size))].mean(1)
+        bands.append(dict(first_offset=int(lo), last_offset=int(hi - 1),
+                          first_bases=int(lo * stores.cell), last_bases=int((hi - 1) * stores.cell),
+                          windows=int(v.size), ranking=float(v.mean()),
+                          ci95=[float(np.quantile(d, 0.025)), float(np.quantile(d, 0.975))]))
+        print(f"  {lo * stores.cell / 1e6:5.2f}-{(hi - 1) * stores.cell / 1e6:5.2f} Mb apart: ranking "
+              f"{bands[-1]['ranking']:.4f} [{bands[-1]['ci95'][0]:.4f}, {bands[-1]['ci95'][1]:.4f}]")
+
     rec = dict(checkpoint=ckpt.name, trunk="frozen", stores=stores_file.name, maps=len(stores.names),
                cell=stores.cell, diagonals=stores.diagonals, take=take,
                cells_in_window=cells_in_window, reach_in_window=cells_in_window * stores.cell,
@@ -166,6 +190,7 @@ def main(argv: list[str]) -> None:
                ranking_at_fixed_distance=float(np.nanmean(per_window)),
                ranking_ci95=[float(np.quantile(draws, 0.025)), float(np.quantile(draws, 0.975))],
                ranking_per_map={n: float(v) for n, v in zip(stores.names, np.nanmean(rank, 0))},
+               ranking_by_separation=bands, ranking_band_edges_bases=edges,
                note="A fresh head on a frozen trunk, so the store is the only difference between two runs. "
                     "The window bounds the separations this run can teach, which is why the reach is "
                     "reported beside the result.")
