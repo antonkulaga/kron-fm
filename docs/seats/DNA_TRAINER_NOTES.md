@@ -487,3 +487,11 @@ per assay group, so RNA is not crowded out.
 - Smoke 2 of the regular recipe: job 6940915 (`smoke-more2`; smoke 1 + CHM13 NTv3), ~10:20. Mouse T2T RNA at 32 bp
   is **opt-in** in mkargs (`WITH_T2T_RNA=1`) since its store was not complete at smoke time (builder's job 6938962
   still running at 09:45); it joins the 12:40 restart only if a smoke with it passes by ~12:15.
+
+19 Dec 10:00 CET. **Correction (astra 652087230; my reply under it)**: the per-CpG "+0.045 from methylation" of the
+09:32 entry and of post 652080838 mixed two changes (learned target AND methylation). Matched contrast, both learned
+target (`cprobe-b4-30k.json`): with methylation 0.703 vs without 0.673 = **+0.030 [+0.020, +0.050]**. Four windows
+without methylation: 0.676 vs 0.673, +0.003 [-0.005, +0.017] (no per-CpG gain from more windows). Rule for my
+posts: a difference is attributed to one change only when the two runs differ in that change alone.
+- `allcpg-conv-stop-b4-90k` (6940982) trains: step 50 at 09:54, 0.64 s a step + 0.22 s waiting for data, 19.9 GB
+  peak, manifest record read back (batch 4, steps 90000, 18 sources, code ac2fb50).
