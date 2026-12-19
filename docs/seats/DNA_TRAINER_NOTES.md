@@ -665,3 +665,11 @@ small card, only after Anton's yes.
   plain "go": A now, B when the card frees, C later. Replaces the open item "heads trained on the JEPA encoder".
 - The state report keep `kron-dna-state` (`scratch/kron-dna/state.md`) was last written 13 Nov; the board and the
   milestones carry the state since. Item, `unattended`: rewrite it to today's runs or ask Anton to retire it.
+
+19 Dec 13:10 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1300.md`** (what runs, what
+is due at ~14:00 / ~14:30 / ~15:00 / ~16:45, the asks waiting on Anton with their defaults, what was posted since
+10:30). The old 64 bp run had reached step 91,400 when cancelled, so ~400 steps were redone from 91,000; its last
+evaluation, the baseline for the new run's first one: step 91,000, 1.639 bits/base on the 32 fixed windows. The next
+three runs and their devices: (1) the merged model's redesign, one ~7 h run on a small card after dna-builder's
+14:00 commit and a smoke; (2) heads on the frozen JEPA encoder, a small card, only on Anton's yes; (3) the
+fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anton's yes.
