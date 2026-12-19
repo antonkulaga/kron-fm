@@ -2739,6 +2739,29 @@ for first went in *attached to* the condemned metric, so deleting that metric to
 and the numbers I was actually reporting still had none. **When a fix lands inside a block that may later be
 removed, check afterwards that the other fix is still there** (50158ac).
 
+### A window picks its partner at 20 Mb: 0.655 (job 6938230, `results/contact-anchor-choice.md`, 0e764fc)
+
+`contact_anchor_choice.py`. One anchor, its two **real** partners at A − d and A + d, each with its own
+measured contact; the anchor is on both sides and the distance identical. 144 anchors, 8,703 choices past
+1 Mb, intervals resampling anchors.
+
+| Separation | Picks right |
+|---|---|
+| 1–1.9 Mb | 0.6388 [0.5536, 0.7310] |
+| 10–20 Mb | 0.6572 [0.5958, 0.7131] |
+| **past 1 Mb** | **0.6549 [0.6188, 0.6943]** |
+
+**I predicted this would fall well below the supplied-partner 0.6727, since its additive baseline was
+0.6266 and removing the anchor's propensity should have cost most of the score. It cost almost nothing.**
+So the representation carries *which* distant place a window touches, not mainly how much it touches
+anything. **This is the baseline a cross-window head must beat.**
+
+**⚠ An interval that does not contain its own point estimate is measuring something else** (b29a39b). I
+printed [0.4960, 0.5259] beside a reported 0.6265: the "interval" averaged a ranking computed *within* each
+window pair, a far harder statistic, since one pair holds few rows at a single separation. The fix is to
+resample the clusters and **recompute the reported statistic** over the rows they bring. **Check that an
+interval brackets its point estimate before publishing it** — it is a free test and it caught this.
+
 - **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
   artifacts agree too, and both are sequence-linked, so a model could score well on them.
 - **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
