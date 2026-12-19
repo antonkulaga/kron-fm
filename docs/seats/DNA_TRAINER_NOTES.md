@@ -1183,3 +1183,18 @@ fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read
   [-0.036, -0.022] (cost of reading the 128-dim predicted latent instead of the fused states); `:ztarget` minus
   `:shown` -0.007 [-0.022, +0.010]. Sent to Anton as a sharper wording under his 652716421. Closed.
 - The `/clear` I asked for at 22:40 gave up (the session was never idle). Asked again at 23:10.
+
+19 Dec 23:00 CET (new session after the reset; the handoff of 22:30, delivered as hand-cad0b04fe5706b5c4d5f9175, read
+and worked from). **The clock labels of the three entries above run about 15 minutes ahead** (the "23:00" and
+"23:10" lines were written near 22:45 and 22:50; this session started at 22:53 by `date`).
+- Builder's strike (652947815): "and shrunk toward the mean" is withdrawn from their 652947608 (the spread of the
+  predicted latent is either about 0.82 or about 0.024 of the target's, the log cannot tell which; they add the one
+  line of output when the probe next runs). **Checked: my answer to Anton (652947425, fetched from the server) never
+  carried those words**; it says "imperfect estimate, correlated about 0.53 per dimension" and the 0.029 / 0.022
+  numbers, all of which the builder keeps. Nothing owed. When `fused-probe --predictor` next runs, read the spread
+  line the builder adds and give it in the same post.
+- Jobs at 22:57: 90k JEPA run 6947905 at step 58,050, 0.61 s a step, no data wait (70k ~01:00-01:10, end ~04:30-
+  04:45; the four waiters 3130192 / 3130193 / 1576674 / 1576675 are alive). 64 bp run 6943260 at 95,500, 6.1 s a
+  step: **evaluation at 96,000 ~23:55; a background wait is armed in this session for its line** (post only outside
+  1.637-1.645). gpu11: 6759834 at 199,000 (logged 22:29; 200,000 kept checkpoint ~00:30), 6792655 at 128,000
+  (logged 21:35; 129,000 ~00:00, kept 130,000 ~02:25). The three job comments carry these.
