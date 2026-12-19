@@ -1223,3 +1223,26 @@ and worked from). **The clock labels of the three entries above run about 15 min
 - **Handoff for the reset of 00:35: `/data/uq2347/scratch/kron-dna/handoff-20dec-0035.md`.**
 - To file with the kit (idle turn): after a `/clear` with the base shown in five parts at the session's start, the
   next prompt's hook said "this session was never given the base".
+
+20 Dec 00:45 CET (new session after the reset; the handoff of 00:35, delivered as hand-eef2055dcd0e286b6e0d22b4, read and
+worked from).
+- Jobs at 00:36: 90k JEPA run 6947905 at step 67,500 (the four waiters alive); 64 bp run 6943260 at 96,100; suite
+  6954529 at 22 %. gpu11: 6759834 logged **200,000 at 00:36, fixed-window held-out 1.565** (193k-199k: 1.563-1.568),
+  6792655 logged **129,000 at 00:05, 1.696** (122k-128k: 1.695-1.698). Both inside their ranges: nothing posted.
+  Their job comments carry the next events (201,000 ~02:35 and kept 205k ~10:40; kept 130,000 ~02:30).
+- **The launcher cleanup is written ahead of the merge: commit b64c9f7 on branch `trainer-clear-run-paths`
+  (worktree `.worktrees/clear-run-paths`, on top of f77ca66).** 131 scripts and lists under `scripts/kron_dna/runs/`
+  plus the README: `$KRON_FM_DATA`, `$KRON_DNA_BENCH` (and `${KRON_DNA_BENCH}-build`), a new `$KRON_DNA_REPO` (the
+  checkout the jobs run from: `.venv`, `.worktrees/run-<commit>`), `$HOME`, `$USER`; a guard line as each script's
+  first command; `#SBATCH --output` relative to `$KRON_DNA_BENCH`; the lists carry the text `$KRON_FM_DATA` and
+  their readers fill it in with sed; `report_one.sh`'s Python line reads the environment. The scan reads `.py`,
+  `.sh`, `.sbatch`, `.txt`, `.md` (the builder's test: one constant, one loop line, a renamed test, a new planted
+  test; **tell the builder with the merge's `done:`**). Checked: putting the paths back gives the committed files
+  line for line save that one Python line; `bash -n` on 123 scripts; readers' output equal; the scan's 5 tests
+  pass, and fail when one original list is put back. **After the merge lands: `git cherry-pick b64c9f7` on main,
+  the scan test there (the main clone may hold untracked files the worktree lacks), push, remove the worktree and
+  the branch.** The scripts for the change are in this session's scratchpad only (not needed again).
+- Not in that commit: `docs/seats/*_NOTES.md` and `DNA_BUILDER.md` name the account and node names too (the notes
+  are the seats' state; the scan does not read `docs`). Left as it is; say it to Anton only if he asks what the
+  public repository still carries.
+- Kit report filed: #1379 ("never given the base" after a `/clear`). The to-file list is empty.
