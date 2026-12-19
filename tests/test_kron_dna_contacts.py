@@ -239,7 +239,7 @@ def test_a_pair_of_windows_reads_the_rectangle_between_them(tmp_path: Path) -> N
     # chrA from 0: cells 0.., and from 99,000 + 4,096: cells 24..
     got = s.pair(0, 99_000 + 4_096, 32_768, 128)
     assert got is not None
-    cells_a, cells_b, target = got
+    cells_a, cells_b, target, _ = got
     assert cells_a.shape == (256,) and cells_b.shape == (256,)
     assert target.shape[2] == 2
     n_a, n_b = target.shape[0], target.shape[1]
@@ -292,3 +292,34 @@ def test_a_pair_further_apart_than_the_store_reaches_is_all_missing(tmp_path: Pa
     s = C.ContactStores([store(tmp_path / "a", 1.0)], CONTIGS)
     far = s.pair(0, 99_000 + 60_000, 16_384, 128)             # about 32 cells apart, the store reaches 6
     assert far is not None and np.isnan(far[2]).all()
+
+
+def test_the_pair_hands_back_the_true_separation_of_every_cell_pair(tmp_path: Path) -> None:
+    """A caller cannot recompute this safely: deriving it from the two window offsets is right only when they
+    differ by a whole number of cells, which the first caller happened to satisfy."""
+    s = C.ContactStores([store(tmp_path / "a", 1.0)], CONTIGS)
+    got = s.pair(0, 12_345, 16_384, 128)                   # 12,345 is not a multiple of the 5,000-base cell
+    assert got is not None
+    cells_a, cells_b, target, sep = got
+    n_a, n_b = target.shape[0], target.shape[1]
+    assert sep.shape == (n_a, n_b)
+    # the separation must agree with the cell each window's bins were assigned, offset by the two first cells
+    first_a, first_b = 0, 12_345 // CELL                   # chrA starts at layout 0, both windows on chrA
+    for i in range(n_a):
+        for j in range(n_b):
+            assert sep[i, j] == (first_b + j) - (first_a + i), (i, j)
+
+
+def test_the_separation_is_what_decides_which_pairs_the_store_could_answer(tmp_path: Path) -> None:
+    s = C.ContactStores([store(tmp_path / "a", 1.0)], CONTIGS)
+    cells_a, cells_b, target, sep = s.pair(0, 20_000, 16_384, 128)
+    too_far = np.abs(sep) >= s.diagonals
+    assert np.isnan(target[too_far]).all(), "every pair past the reach is missing"
+    assert sep[0, 0] == 4, "20,000 bases on at 5,000-base cells is four cells on"
+
+
+def test_reversing_the_windows_negates_the_separation(tmp_path: Path) -> None:
+    s = C.ContactStores([store(tmp_path / "a", 1.0)], CONTIGS)
+    one = s.pair(0, 20_000, 16_384, 128)
+    other = s.pair(20_000, 0, 16_384, 128)
+    assert np.array_equal(one[3], -other[3].T)

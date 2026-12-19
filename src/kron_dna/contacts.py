@@ -66,12 +66,19 @@ class ContactStores:
         return cells, target
 
     def pair(self, at_a: int, at_b: int, take: int, bin: int
-             ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+             ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None:
         """The contacts **between two windows**, which ``window`` cannot give: for ``take`` bases at each of the
         layout offsets ``at_a`` and ``at_b``, read in bins of ``bin`` bases, returns ``cells_a``, ``cells_b``
         (each window's bin-to-cell map, as ``window`` returns it) and ``target`` ``[C_a, C_b, tracks]`` float32,
-        observed / expected for cell ``i`` of the first window against cell ``j`` of the second. NaN where the
-        two cells are further apart than the store reaches or either is masked.
+        observed / expected for cell ``i`` of the first window against cell ``j`` of the second, and
+        ``separation`` ``[C_a, C_b]`` int64, how many cells apart that pair is (signed: positive where the
+        second cell is the later one). NaN in the target where the two cells are further apart than the store
+        reaches or either is masked.
+
+        The separation is returned because a caller cannot reliably recompute it: it depends on where each
+        window's first base falls inside a cell, and deriving it from the two window offsets is right only
+        when they differ by a whole number of cells. That held for the first caller by accident, which is
+        reason enough to hand the true value back rather than let the next one assume it.
 
         None when either window is not inside one contig of a chromosome held, **or when the two are on
         different chromosomes**, where the store has nothing.
@@ -102,7 +109,7 @@ class ContactStores:
             got = np.full((n_a, n_b), np.nan, dtype=np.float32)
             got[ok] = np.asarray(m[flat_low, flat_dist], dtype=np.float32)
             target[:, :, t] = got
-        return cells_a - lo_a, cells_b - lo_b, target
+        return cells_a - lo_a, cells_b - lo_b, target, (cols - rows).astype(np.int64)
 
     def _span(self, at: int, take: int, bin: int) -> tuple[int, int, int, np.ndarray] | None:
         """The chromosome's first row in the stores, the window's first cell and number of cells on it, and each
