@@ -290,19 +290,28 @@ def main(argv: list[str]) -> None:
                diagonals=stores.diagonals, k=k, penalty=penalty,
                training_pairs=int(len(y)), held_out_pairs=int(len(hy)),
                held_out_pairs_beyond_1mb=int(beyond.sum()))
-    def per_window_pair(pred: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """One ranking per window pair, so the interval resamples window pairs and not cell pairs: the cell
-        pairs of one window pair share both windows and every cell in them (astra, 652005145)."""
-        vals, who = [], []
-        for g in np.unique(hpair[mask]):
-            m = mask & (hpair == g)
-            if m.sum() < 20:
-                continue
-            r = ranking_at_separation(pred[m], hy[m], hsep[m], seed=seed)
+    def cluster_interval(pred: np.ndarray, mask: np.ndarray, draws: int = 400
+                         ) -> tuple[float, float, int]:
+        """An interval on **the pooled ranking itself**, by resampling window pairs and recomputing it over
+        the rows they bring (astra, 652005145, for the clustering).
+
+        A first version averaged a ranking computed *within* each window pair, which is a different
+        statistic and a much harder one -- a single window pair holds few rows at any one separation -- so
+        its interval sat far below the pooled number it was printed beside. An interval must be of the
+        quantity reported, and the way to see that it is not is that it failed to contain it.
+        """
+        rows = {g: np.flatnonzero(mask & (hpair == g)) for g in np.unique(hpair[mask])}
+        groups = np.array(sorted(rows))
+        rng = np.random.default_rng(seed)
+        out = []
+        for _ in range(draws):
+            idx = np.concatenate([rows[g] for g in rng.choice(groups, size=len(groups), replace=True)])
+            r = ranking_at_separation(pred[idx], hy[idx], hsep[idx], seed=seed)
             if np.isfinite(r):
-                vals.append(r)
-                who.append(g)
-        return np.asarray(vals, dtype=np.float64), np.asarray(who, dtype=np.int64)
+                out.append(r)
+        if not out:
+            return float("nan"), float("nan"), len(groups)
+        return float(np.quantile(out, 0.025)), float(np.quantile(out, 0.975)), len(groups)
 
     everything = np.ones(len(hy), bool)
     for name, pred in (("additive", p_add), ("interaction", p_int), ("shuffled partner", p_sh)):
@@ -312,12 +321,11 @@ def main(argv: list[str]) -> None:
                                          if beyond.sum() >= 50 else float("nan")),
                      by_separation=banded(name, pred))
         for label, m in (("all", everything), ("beyond_1mb", beyond)):
-            v, who = per_window_pair(pred, m)
-            if v.size:
-                mean, lo, hi = by_window_pair(v, who, seed=seed)
-                entry[f"window_pairs_{label}"] = int(v.size)
-                entry[f"mean_over_window_pairs_{label}"] = mean
-                entry[f"ci95_{label}"] = [lo, hi]
+            if m.sum() < 50:
+                continue
+            lo, hi, n_groups = cluster_interval(pred, m)
+            entry[f"window_pairs_{label}"] = n_groups
+            entry[f"ci95_{label}"] = [lo, hi]
         out[name.replace(" ", "_")] = entry
     # 'Can one end pick its partner' is NOT computed here any more. The first attempt scored the model on
     # (A, B') while comparing it with the measured contact of (A', B'), and fed it the distance of the
