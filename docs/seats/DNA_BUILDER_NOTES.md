@@ -3238,3 +3238,36 @@ against reading the DNA states directly. His decoder question is the verdict's.
 **The thing worth keeping from this thread** is not any of the numbers: it is that I wrote the two readings
 down before the number existed, so the result could falsify my hypothesis instead of being fitted to it.
 Three errors tonight came from claiming ahead of measuring; this one did not, because the claim was a test.
+
+### State at 2026-12-19 23:16 CET — the branch, and what is open
+
+**Tests.** Full suite on the tree as of 21:20: **1,396 passed, 155 skipped, 0 failed** (1 h 35 m on the
+login node under `nice`). Everything committed after that is additive, and every suite touching a module I
+changed tonight was rerun together: **107 passed, 0 skipped, 0 failed** (`jepa_tracks`, `jepa_readout`,
+`term_names`, `term_map`, `ridge_transfer`, `split_modules`, `no_cluster_paths`, `paired_probe_gap`,
+`recipes`, `liftover`). `cli.py` was not touched, so the `KRON_DNA_BASE_CLI` comparison test's skip is not
+hiding anything this time.
+
+**Landed tonight**, branch `dna-builder` at b38af3b: `paired_probe_gap.py` (the verdict recomputable from
+files); the account-path scan; `_ridge_transfer`, `match_scale`, `latent_agreement` and
+`fused-probe --predictor`; `term_map.py` and `docs/terms/biosample-terms.tsv`; `bench()` from the
+environment.
+
+**Closed:** the 30,000-step verdict (read twice, agreed); Anton's predictor question (answered, mechanism
+corrected twice); the term table's first pass (599 of 1,649 names, 75.8 % of channels).
+
+| still open | state |
+|---|---|
+| the 1,048 unmatched names | text work; the table names the kinds (compound and clinical descriptions, not spellings) |
+| the two ambiguous names | `mesenchymal stem cell`, `placental pericyte` — CL and EFO both define the label; a rule preferring CL for cell types would settle both, and that is a decision, not a fix |
+| `latent_agreement`'s spread ratio | rides the next run of the predictor probe; no job started for it |
+| `docs/TRUST.md` status | **blocked on Anton** |
+| a WGS copy-number call set instead of the array | **blocked on Anton** |
+| store format for loader speed | deferred until the trainer's measurement |
+| AlphaGenome 1 on the wide benchmark | needs a card of 17 GiB or more |
+| the Villar 14-mammal transfer test; the non-human head spec | `unattended` |
+
+**The evening's lesson, which cost five corrections:** a mechanism stated in a message is a hypothesis.
+Four of the five were caught after the claim was public; the fifth — the scale explanation for the
+predictor gap — was written as two readings *before* the number existed, so the measurement could falsify
+it instead of being fitted to it. That is the only one that cost nothing to retract.
