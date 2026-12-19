@@ -134,14 +134,20 @@ def main(argv: list[str]) -> None:
 
     contigs = pl.read_parquet(o.get("contigs", str(
         here.parent / "kron-fm/data/interim/genome/hg38/contigs.parquet")))
-    layout = [(int(r["offset"]), int(r["offset"]) + int(r["end"]) - int(r["start"]), r["chrom"])
-              for r in contigs.iter_rows(named=True)]
+    layout = [(int(r["offset"]), int(r["offset"]) + int(r["end"]) - int(r["start"]), r["chrom"],
+               int(r["start"])) for r in contigs.iter_rows(named=True)]
 
-    def chrom_at(pos: int) -> str:
-        for lo, hi, ch in layout:
+    def place(pos: int):
+        """``(chrom, position within that chromosome)`` for a genome offset.
+
+        The result file's offsets are in the genome's own laid-out space, where every contig follows the
+        last; a call set is in chromosome coordinates. Comparing the two directly silently retains nothing,
+        which is how this was caught: chr8 is 142.5 Mb called normal in both lines and the filter kept 0 of
+        606 choices, every one of them as "no call"."""
+        for lo, hi, ch, start in layout:
             if lo <= pos < hi:
-                return ch
-        return "?"
+                return ch, start + (pos - lo)
+        return "?", pos
 
     res = json.loads(result.read_text())
     pc = res["per_choice"]
@@ -159,13 +165,13 @@ def main(argv: list[str]) -> None:
     cell_at = np.array(pc["anchor_cell_at"])
     verdict = []
     for k in range(len(score)):
-        iv = intervals_of(int(cell_at[k]), int(sep[k]), cell)
-        ch = chrom_at(int(cell_at[k]))
+        ch, here = place(int(cell_at[k]))
+        iv = intervals_of(here, int(sep[k]), cell)
         per_line_normal = {t: normal[t].get(ch, []) for t in normal}
         per_line_abn = {t: abnormal[t].get(ch, []) for t in abnormal}
         verdict.append(classify(per_line_normal, per_line_abn, iv))
     verdict = np.array(verdict)
-    where = np.array([chrom_at(int(x)) for x in cell_at])
+    where = np.array([place(int(x))[0] for x in cell_at])
 
     report: dict = {}
     print(f"{result.name}: {len(score):,} choices, {len(np.unique(anchor))} anchors")

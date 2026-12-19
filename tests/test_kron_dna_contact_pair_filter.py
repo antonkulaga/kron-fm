@@ -70,3 +70,24 @@ def test_a_locus_with_no_call_at_all_is_dropped_rather_than_assumed_neutral():
     """Absence of a call is not evidence of neutrality: sequence the assay never covered, or a chain gap,
     tells us nothing about its copy number, so it cannot be scored as copy-neutral."""
     assert PF.classify({"x": [], "y": []}, {"x": [], "y": []}, [(10, 20), (30, 40), (50, 60)]) == "no call"
+
+
+def test_a_genome_offset_is_not_a_chromosome_coordinate():
+    """The fault that made the first run keep nothing. A result file's offsets are in the genome's laid-out
+    space, where each contig follows the last; a copy-number call set is in chromosome coordinates. Compare
+    them directly and every locus falls outside every call, so the filter reports a clean, wrong zero."""
+    layout = [(0, 248_956_422, "chr1", 0), (248_956_422, 248_956_422 + 242_193_529, "chr2", 0)]
+
+    def place(pos):
+        for lo, hi, ch, start in layout:
+            if lo <= pos < hi:
+                return ch, start + (pos - lo)
+        return "?", pos
+
+    assert place(1_000_000) == ("chr1", 1_000_000)
+    assert place(248_956_422 + 5_000_000) == ("chr2", 5_000_000)
+    calls = [(4_000_000, 6_000_000)]                     # a chr2 call, in chr2 coordinates
+    ch, here = place(248_956_422 + 5_000_000)
+    assert PF.covered_by(calls, here, here + 100_000), "placed correctly, the locus is inside the call"
+    raw = 248_956_422 + 5_000_000
+    assert not PF.covered_by(calls, raw, raw + 100_000), "the raw offset is nowhere near it"
