@@ -49,10 +49,663 @@ scratch folder.
 
 ## Running
 
-- `kron-dna-syncodon-mlm` (6427115): SynCodonLM pretraining, `mlm`, 300k steps, one card, resumable,
-  `--max-hours 70`, comment set (eta 2026-11-13 07:40 CET by 4,490 steps/h). At each 25k snapshot: evaluate,
-  ClinVar and mRFP on it (75k due ~05:10 on 11 Nov).
+The live state is the status file (`<status file>`, bottom entries) and the latest handoff in
+`/data/uq2347/scratch/kron-dna/` (`handoff-13dec-0215.md` as of 13 Dec). As of 12 Dec 09:40 CET: 32bp-full and
+64bp-full restarts at 10k with the siteuse head (gpu13), frame+protein, 32bp 8 Dec and 128bp 6 Dec continuing;
+fine-tune (1) closing (compares of rounds 2/3); fine-tune (2) smoke pending; a main merge (builder + decisions
+ledger) under test.
+
+13 Dec 01:20 CET: astra's two launcher fixes made in `chipread/mkargs4.py` (only ARM=P) and `cr4.sbatch` (stop on failed
+or empty arguments, refuse a used OUT without RESUME=1, kept checkpoint named by the step read from the file); `.bak-13dec`
+beside them. Fine-tune (2) arm P submitted, job 6841024 (GPUrequeue gpu3, OUT `chipread/run4-P`), ETA ~04:15 CET from
+round 3's 2:15. Its report gives both labelled ChIP update counts (P smoke 7 in 10; C 2362 in 2500) and says P has
+2.19M trainable parameters against C's 1.07M, so a gain is the whole replacement's, not pre-pooling's alone (astra).
+13 Dec 01:40: board stalled since 12 Dec 12:52: gpu4 card 3 dead ("No CUDA GPUs are available"), one har/mfass shard lost
+per panel at scratch128-100k, scratch32h50-50k, framep14-340k. Reruns 6841025-30 (`panel/rerun_shard.sh` + `vb_one.sbatch`,
+gpu4 excluded); `submit_one.sh` now excludes gpu4; rigger told (#agent-chat>cluster). scratch32h50-30k also sits in
+`board/failed.txt` (all shards failed 11 Dec on gpu6): check whether it was rerun. Debt list posted to Anton in
+#kron-fm>daily 649635772: board ranking on shared rows + pair-trained apart + leave-one-test-out (astra 649440657) by
+07:00 CET, then HAR rank-ensemble (astra 649465519); wire-arch awaits builder; trainer-longrange to delete.
+Owed next: queue the 20k benchmarks of 32bp full (~10:57) and 64bp full (~11:57); read scratch128-100k,
+scratch32h50-50k and framep14-340k eval results into state and milestones.
+
+14 Dec 01:20 CET (after a second lost re-seat, 13 Dec ~11:00 to 14 Dec 01:00; kit #1253): **this pid holds the seat even when
+`/seats:seat` from another cwd says it does not; check `ListAgents` ("This session is kron-dna") and the card's pid.**
+Launched for dna-builder's list (649747496): 32full + 64full resume in place at 26k with the splice head on 686 species
+(`denovo/scratch{32,64}full-r25k.sbatch`, `denovo/splice-species-flags-nofalcon.txt`, switch `denovo/switch-full-at-26k.sh`,
+logs `switch{32,64}-26k.log`); frame + protein gets the same 691 at its next restart (not yet done; it can resume in place with builder e281886 `--xhead-species-added splice`). Splice head-only test
+from frame + protein 330k: F 6856848, F691 6856849 (`splicetower/run330-*`, mkargs arm F691). Fine-tune P2 6856851
+(`chipread/run4-P2`, XHEAD_LR=4e-4). CpG head (builder 649792242, code 8377989, `cpghead/`): smoke T 6856966; then arms T and
+P (XHID matches T's trainable count), 3k steps. Sync to main (649421472): notes pushed; 7 old branches + 143 worktrees to
+review/close by 12:00 CET (posted 649798578).
+01:40: resume in place refused (a head may not change store on resume, xheads.py StageState.activate), so 32full/64full
+moved to NEW dirs `N-SCRATCH{32,64}FULL-C16`, --init their C15 checkpoint-step26000.pt, --start-step 26000, cold optimizer:
+32 = 6857123 (gpu13 c1, 26100 clean, 8.6 s/step), 64 = 6857263 (gpu13 c0). Launchers take INIT and START from env now.
+auto_panel8.sh restarted (pid 1133444) with the C16 dirs mapped to the same labels. P2 resubmitted 6857192 (gpu2; first try died
+on a shared card: st.sbatch/cr4.sbatch pick the freest card without a flock claim, fix before their next use). CpG smoke 6857124.
+02:50: CpG arms done (T 6857341 in-log .577, P 6857342 .572; builder scoring 6858019). P2 done (6857192, in-log .4847 vs P .4837;
+builder's in-peak bench decides). Splice arms F/F691 finishing (~02:50), builder scores. Sync to main done (649812403): wire-arch landed
+8dae415, 6 branches closed, 50 worktrees removed. Clone user.email = the repo's noreply address (no account@host in new commits;
+history question is Anton's, 649811177). 2080 launchers pick cards via `scratch/kron-dna/pickcard.sh` (flock + claim).
+04:30: fine-tune (2) closed (builder 649827580, agreed): P2 at 4e-4 in peaks +0.010 [+0.008,+0.011], specific +0.005 vs run3-C;
+bar +0.03; stopped. Writer's items 7-11 answered (649824692; item 9 649825373; checkpoint rule 649827003); C4 seeds 1-2 running
+(`c4seeds/`, 8 jobs, rows to ft_c4_seeds.jsonl). Anton chose A (history left; noreply email set). LR test from 25k (astra 649818983)
+waits for Anton's yes.
+10:20: C16 full runs slowed from ~5 s/step to 18-34 s from step 29.1k (13 s at 29.5k, recovering); GPU idle, both processes wait
+on BeeGFS reads; the other three A100 runs checkpoint on time, so it is specific to C16 (the 686 splice stores read per draw are the
+suspect). Check at the 30k eval; if still slow, take it to dna-builder (store reads) before anything else. 7-day quota 95% (resets
+Fri 08:59): minimal turns. C4 seeds done (1% +0.383, 10% +0.320; posted 649866577). Research-format trial at 0.2 on branch
+`trial/research-format` (4327b59). CpG head first read: works, tower not clearly better (builder 649866877).
+16:15: loader fix f4a73d8 on main (astra-reviewed, parity test); full runs switch at 31k (`denovo/switch-full-code.sh`,
+code run-f8e601a-lf = f8e601a + the fix). Inspection (Anton 649944167; scripts diag/ablate.py classes/represet,
+diag/kron_inspect.py gates; outputs `scratch/kron-dna/inspect/`): repeats lower masked loss but it is local (represet:
+<= 0.001 bits beyond 8 kb); per-head median half-lives shorten with training in from-scratch runs, slow key dims stay
+(astra); DNase reset: full runs need >8 kb and >32 kb (-0.012/-0.007 r), frame+protein n.s. (650000102). Next: step 3
+(head mutes scored on DNase + genes) + astra's slow-dim selective test. AG2 chr8/9 on board with warning. /data slow from
+others' load (rigger 649987740); preload of species stores proposed after the 31k timings. Freed A100 gpu12 c0: used for
+inspection; LR test held (Anton: no controls); next-run choice open with Anton.
+21:00: frame + protein REFIT (Anton yes 650028017; D6): job 6867546, `refit/refit.sbatch` + `refit/mkargs.py` (the run's last
+args, --init 380k, new dir N-T64-FRAMEP-REFIT, xhead-weight 2.0, warmup 500, lr 1e-4, 10k), ~2.7 s/step. Paired check on
+quick2 (`refit/bench/`): at 2k DNase -0.015 [-0.019,-0.011], splice AP -0.031 vs 380k (650092671). `refit/bench/at5k.sh` runs the
+23:03: STOPPED at 5k by that rule: 5k still below 380k, DNase -0.012 [-0.016,-0.008], splice AP -0.023 [-0.029,-0.014] (650129815). Negative result for the paper; 380k stays the frame + protein checkpoint of record. checkpoint-step2000/5000.pt kept (checkpoint.pt resumes at 5k in place); gpu12 c0 free. In-log head scores
+are unpaired (different windows each eval) and noisy: never compare them across steps (astra 650081569). Run ledger:
+`scratch/kron-dna/ledger.tsv`. Board: AG2 chr8/9 shown with a warning; refit + C16 dirs mapped. vb_node4.sbatch keeps a complete
+shard on requeue (har-scratch32full-30k was dropped by a refused requeue); vb_one.sbatch still picks cards without a claim.
+Loader fix gave no measurable speed change (650058980).
 
 ## To file
 
-Nothing yet.
+- filed as kit #1358 (19 Dec 07:35). Was: the jobs watcher wakes the seat once per array TASK: nine
+  8-part binning arrays (72 tasks) gave 73 wakes in two minutes at their start and will give as many at their end,
+  each needing nothing. Wanted: one line per array (started, N of M done, ended with the failed tasks named).
+
+- filed as kit #1253 (14 Dec). Was: after a `/clear` 12 Dec ~10:40 CET, the re-seat `/seats:seat dna-trainer` ran with
+  the session's primary directory at `~/desk` and was refused ("no seat 'dna-trainer'"), though this pid held the
+  card; the resume hook did not punch it back in, and the session worked unseated ~15 h, letting the seat's own
+  wakes go as "for another seat" (astra's review, dna-builder's question, Anton's 20k question unanswered). Wanted:
+  punch-in by the holding pid's card, whatever the cwd; and a wake for a seat this pid holds never shown as "another
+  seat's".
+
+15 Dec 05:20 CET: multispecies splice read (Anton 650168759; posted 650192056). Paired quick2 (96 chr8/9 windows,
+`refit/bench/xb.sbatch` now takes CODE and XB_EXTRA; head-only checkpoints need code run-322e21a and `--dnase-head=`):
+head-only F vs F691 (691 species; full runs 686, no falcons) splice AP 0.5833 vs 0.5808, F691 -0.0025 [-0.0047,-0.0009] (no gain). Full runs splice AP 10k/20k/26k/35k:
+32 .238/.365/.435/.462, 64 .236/.392/.426/.467; 35k below the log(step) trend of 10-26k (~.50/.49); restart at 26k confounds.
+Paired 26k->35k: 32 +0.027 [+0.010,+0.042], 64 +0.041 [+0.026,+0.055] (real gain, no control). Refit stopped at 5k (650129815).
+
+15 Dec 17:45 CET. 24-track benchmark (Anton 650338406): current models have no 34-track head; builder's
+`track_bench_map.py` (a04558b) reads the tracks from the larger heads (map `scratch/kron-dna-build/track24/map.json`).
+Five leaders vs AlphaGenome 1, 41 windows: old6414-320k .657, framep14-380k .655, scratch32h50-70k .628, full runs 40k .577;
+AG1 .705; ahead only on ATAC. Board has a 24-track column (`board/tracks24.tsv`, render.py `trk`); auto_panel8.sh (pid 2733097) submits `eval2080/track24/track24.sbatch` per new checkpoint, `row.py` writes the row (reproduces builder: .655/6, .577/3, .628/5); the board reposts only when results.tsv changes.
+Context check (650438003, `track24/ctx-*.json`): cutting 1 Mb to 262 kb loses nothing on any assay; to 131 kb only RNA
+loses (.03-.07): the gap is local. Refit with finer labels (Anton 650359082/650359745): `scratch/kron-dna/refit32/`
+(mkargs.py adds tss890f, rna42rf, eclip1026f, spl216f on hg38 bin32 stores beside the old heads; smoke 6881564 passed
+with TOK=131072 WIN=131072 on a 2080 Ti). NOT launched: no free A100 (bp2260 holds gpu12); Anton said pause the 6 Dec
+64bp run (6759834, gpu11 c0) for it (650360896), but the session's permission check refused scancel+sbatch; commands in
+650435474. Out dir to use: N-T64-FRAMEP-FINE32, 10k steps (~7.5 h), 24-track check at 2k and 5k. Owed: why the 34-track
+head was removed; 24-track scoring in the automatic panel; AG2 rows on the board after builder's holdout check.
+
+18 Dec 21:50 CET (back after a blocked dialog, 15 Dec evening to 18 Dec 19:20). **Genome-and-tracks JEPA (D11, Anton
+651794832)**: `src/kron_dna/jtrack.py`, `scripts/kron_dna/jepa_tracks.py` (train, probe), 26 tests; scripts and trials in
+`scratch/kron-dna/jepatracks/` (jt.sbatch, probe.sbatch, probe_at.sh). 2080 Ti, 131 kb x 1: 0.70 s/step, 5 GB, no data wait;
+8,013 channels of 13 hg38 binned stores. What failed and why, in order: SIGReg alone is flat at collapse (trial 1, 2);
+regulariser on the prediction forces unit spread (trial 2); a covariance penalty shrinks the scale, use correlations
+(trial 4); DNA-side level terms with an MSE prediction give states below an untrained encoder's (trial 5, readout .02-.12
+vs floor .169); a correlation prediction loss learns (trial 6). Readout = ridge on frozen core states, 24 tracks, 41
+windows, 131 kb context: untrained .169; full64 10k .364, 20k .383, 80k .404; framep 380k .459; trial 2 control 2k .351;
+trial 6 at 1k: fixed .284, conv-stop .261, conv .192 (conv takes a shortcut: prediction-target correlation .95). Running:
+t6-{conv,conv-stop,fixed} and t7-{conv,fixed} (--dna-reg 0), 5k steps; probe_at.sh reads 2k and 5k automatically.
+**Board**: ranks on held-out columns (bind89, har89, mfass) since 18 Dec (Anton 651849763); render.py.bak-18dec-rank.
+**Mistake found by the writer (651850353)**: the 26k restart of both full runs dropped the pair loss (launcher took it
+from env CF, unset; I did not read the logged args back). All 12 launchers in `denovo/` now use `${CF?...}`. Leave off
+or restore: asked in human decisions (default: leave off). **Wide benchmark** (builder 651832252): predictions of four
+models + one-strand 24-track pass handed over (651845135); AlphaGenome 1 on it waits for a card >= 17 GiB.
+Head-only test (15 Dec): head not the limit (F +.004, N .508, W .524 vs .641 on 21 tracks). Refit32 launcher ready,
+never launched (no card; kit #1294: scancel of own job denied).
+
+18 Dec 22:35 CET. JEPA readouts (24 tracks, floor .169; posted in #kron-fm > JEPA 651856514, 651869387). At 5k steps:
+t7-fixed (control, --dna-reg 0) **.382**; t6-fixed .351; t6-conv-stop .350 (learned minus control -.0003 [-.015,+.010]:
+no gain from the learned track encoder); t7-conv .266; t6-conv .214 (not detached = shortcut, prediction-target corr .98).
+Supervised full64 on the same readout: 10k .364, 20k .383, 80k .404. Code main b7fea1e (track_kind core = one core, two
+entrances, Anton 651854373). Running: t7-conv-stop, t6-*-nosadl (SADL on/off), t8-core{,-stop} to 5k; long-fixed and
+long-conv-stop to 30k (jobs 6931848/49, readouts at 10k and 30k). `jepatracks/probe_when.sh NAME AGAINST LABEL=CKPT...`
+waits for checkpoints and submits the paired readout (six waiters running on haumea1; logs pw-*.log, results
+probe-<NAME>.json). Next (Anton, JEPA topic): merged design B (DNA + tracks in one model, hide by cell type and assay,
+tracks dropped entirely on genomes without them; scored channels held out of the input, astra); add mouse (2,668
+channels), then cattle (30) and rat (12) from `interim/genome/ntv3_*/ntv3` (dense, per base: needs a second reader
+path; I missed these stores at first, astra found them); methylation into the track table. Channel labels:
+`jepatracks/channel-labels.tsv` (human), `channel-labels-other-genomes.tsv`; builder maps biosample names to ontology
+terms. Board ranks on held-out columns. Pair loss in full runs off since 26k (asked: human decisions 651851721).
+
+18 Dec 23:30 CET. JEPA at 5k, further pairs: SADL off beats on in both matched pairs (control +.018 [+.011,+.027],
+learned detached +.011 [+.004,+.020]); SADL raises DNA-state rank ~60% (204 vs 122) (posted 651878226). Best-settings
+learned (t7-conv-stop) .376 vs control .382, -.005 [-.021,+.006]: the learned track encoder never beat the fixed
+projection in three pairs (651882237). Long runs to 30k: long-fixed 6931848 (SADL on), long-fixed-nosadl 6932171,
+long-conv-stop 6931849; waiters submit paired readouts at 10k and 30k (probe-long-*.json, probe-long-sadl-*.json).
+**Requirements from Anton tonight (JEPA topic):** (1) cross-species tracks in regular training too (651882991): next
+from-scratch recipe carries human, mouse, cattle (30 ch), rat (12 ch) and the 14 Villar liver sets; needs builder's
+harmonised term table and the NTv3 dense sets re-binned; post the full store list before launch; running models
+unchanged. (2) cell types harmonised across species, one shared cell-type vector (651882250). (3) merged DNA + tracks
+encoder with SADL (651854995). No current run trains on cattle, rat or the liver sets (checked manifests).
+
+19 Dec 00:00 CET. Usage window at 93 %: fewer turns until it resets. State for whoever resumes:
+- **Anton's requirements tonight** (he is angry that held data was unused): every species we hold tracks for goes into
+  the JEPA **by 19 Dec 14:00 CET** and into the next from-scratch KronGenome recipe; read every track at its finest
+  stored resolution (32 bp was his ceiling, not a target; 651886764); cross-species cell types harmonised
+  (dna-builder's term table); QC before a set enters a run; a 16 bp core was never tried (64, 32, 8 were) and he wants
+  it considered. `scripts/kron_dna/runs/store_audit.py` (8d77eea) runs before every launch; its table goes in the post.
+- **Code on main 671939e** (32 tests): TrackTable reads per-base stores and `finest` (each store at its own bin);
+  `jepa_tracks.py train --sources FILE --finest N`: several genomes, one track encoder + predictor per genome.
+  Source lists: `jepatracks/sources-all.json` (18 sources, read at 32 bp via the old --table-cell; superseded) and
+  `sources-all-finest.json` (human with the 8-bp sets + PRO-cap 448 ch, 8,461 channels = 35,126 columns; mouse mm39 at
+  32 bp; cattle and rat at 1 bp; 14 liver sets). Launcher `jepatracks/jts.sbatch` (env OUT ARGS CODE).
+- **Smokes pending**: 6932996/97 (all species at 32 bp, old code path) and 6933094/95 (finest; shows whether 35k
+  columns fit 11 GB and whether reading 8-bp sets starves the GPU). If finest fits: launch `long-all-fixed` and
+  `long-all-conv-stop` (30k steps, --dna-reg 0, --finest 8) and probe them against long-fixed (human only).
+  If it does not fit: --finest 16 or 32 for human, keep cattle/rat at 1.
+- **Readouts due** (waiters on haumea1, results in probe-*.json): merged (t8-core, t8-core-stop vs t6-fixed) ~00:15;
+  long-10k and long-sadl-10k ~01:00; long-30k and long-sadl-30k ~05:00. Post each in #kron-fm > JEPA with medals.
+- Not yet done: mouse methylation and human methylation in the table (MethylStore kind); 16 bp DNA-encoder arm (32 kb
+  windows on a 2080 Ti); merged design B (hide by cell type and assay). Open with Anton: pair loss in the full runs
+  (human decisions 651851721, default off); card for the next from-scratch run (pause the 8 Dec run; scancel is
+  denied to this session, kit #1294).
+
+19 Dec 01:50 CET. State after the night's first half:
+- **A100 freed on Anton's word (651912251, 651915364)**: stopped the 10 Dec 32 bp full run (6866232, gpu13 card 1) at
+  01:25; checkpoint.pt from 00:26 (~step 86,500) and checkpoint-step85000.pt kept, resumable. It was the weakest at
+  the same step (80k: bind89 0.631, HAR89 0.616, MFASS 0.354; 24 tracks 0.616). The 8 Dec run (6792655) was NOT
+  stopped; I had nominated it earlier on the wrong criterion (furthest along). scancel went through this time.
+- **itmz cap lesson**: the cap was full (320) with 97 higher-priority jobs of another user queued; cancel + resubmit
+  under itmz lost the 4 cores and the new job sat PENDING (AssocGrpCpuLimit) with the card idle. `--account=cluster
+  --partition=gpu1024` starts at once on gpu11-13 (AllowAccounts=ALL, preemption is by partition, so not preempted
+  there). Used for the JEPA; told astra and dna-builder.
+- **On gpu13 card 1**: `all-conv-stop-b4` (6934511, account cluster): all-species JEPA, learned detached target,
+  batch 4, 17.6 GB, 0.55 s a step + 0.6 s waiting for data (4 workers on 4 cores: more cores would nearly double
+  it). ~21 GB left on the card for astra's and dna-builder's paired-window / contact experiments, which have first
+  claim. Readouts scheduled (probe-all-b4-10k/30k.json, against all-conv-stop at the same step).
+- **Readouts in (24 tracks, floor 0.169; supervised 64 bp full 10k 0.364, 20k 0.383, 80k 0.404)**: human-only JEPA at
+  10k: fixed 0.393, learned 0.398 (+0.004 [-0.015, +0.018]); SADL off 0.392 (off minus on -0.001 [-0.017, +0.010]:
+  the 5k cost of SADL is gone). Merged one-core (tracks through the DNA core), 5k: 0.301 vs 0.351 matched fixed
+  (-0.050 [-0.063, -0.037]); not detached 0.215. Posted 651931376.
+- **Due**: all-species 10k readout ~02:15 (probe-all-10k.json: human-only vs all-species fixed and learned), long 30k
+  ~05:00, all-species 30k ~06:45, b4 10k ~05:00. In the next JEPA post correct one number: dog's held-out
+  correlation at 8,000 steps is 0.107 (I quoted 0.14, the 7,000-step value); cat 0.284.
+- **Arm names** (Anton did not follow "control"): "fixed target" and "learned target"; explain in plain words.
+- **Next builds**: per-CpG methylation reader for the track table (store: dna-builder's single-CpG set, pos.i64 +
+  values.f16; Anton: per CpG matters for ageing); 16 bp DNA-encoder arm; merged design B. Anton's wider thread
+  tonight (general chat): paired distant windows, contact head (plan docs/plans/contact-head-2026-12-19.md, 99f40a9;
+  src/kron_dna/contacts.py exists), knockout/CRISPRi screens as training data; astra and dna-builder run those
+  experiments, the head's training is the trainer's when it comes to a run.
+
+19 Dec 02:40 CET. Built and launched since 01:50 (code on main a593832, 35 jtrack tests):
+- **Per-CpG methylation in the track table** (`J.CpgSites`, store kind `cpg_sites`, opened when a folder has
+  cpg.json): dna-builder's single-CpG store `/data/uq2347/scratch/kron-dna-build/cpg-wreath-hg38` is the Wreath
+  compendium (296 WGBS profiles: BLUEPRINT 85+22, Loyfer GSE186458 82, ENCODE 61, GTEx 20, TCGA 9, ...; 28.5M sites;
+  fractions, NaN = no value; no read counts; source line says non-profit academic terms). NOT our 127 ENCODE
+  profiles; those and the 85 mouse ones exist only binned. Each site sits at its own base of the cell (64 x 296 =
+  18,944 columns), value = (fraction - profile mean) / profile spread, 0 = no CpG or not measured; these "signed"
+  columns skip log1p and RunningNorm (`JTrackConfig.signed`). Start-up statistics are streamed a window at a time
+  (8 windows of 54k columns at once OOMed an 11 GB card).
+- **`--cell`** (64/32/16/8) in `jepa_tracks.py train`; **`species-probe`**: per-genome held-out ridge readout on the
+  genome's own tracks (launcher `jepatracks/sprobe.sbatch`, env OUT ARGS CODE).
+- **Runs (all 30k steps, SADL on, --dna-reg 0, finest resolution, 18 sources)**:
+  `all-fixed` 6933256 / `all-conv-stop` 6933257 (gpu5; end ~06:15);
+  `all-conv-stop-b4` 6934679 (A100 gpu13 card 1, account cluster, batch 4, 8 cores, 0.70 s/step; 10k ~03:55, end ~08:00);
+  `allcpg-fixed` 6934876 / `allcpg-conv-stop` 6934877 (+ per-CpG methylation; 0.78 s/step; 10k ~04:45, end ~09:00);
+  `c16-fixed` 6934973 / `c16-conv-stop` 6934974 (16 bp encoder, 2 x 32 kb windows = half the DNA per step of the 64 bp
+  runs; 1.05 s/step, 7.0-7.6 GB; 10k ~05:45, end ~11:30). Human-only long-* runs end ~05:00.
+  Start-up of an 18-source run takes 8-10 minutes before step 1 (stores, validation windows, calibration).
+- **Readout waiters** (probe_when.sh, results probe-NAME.json): long-30k, long-sadl-30k, all-30k, all-b4-10k/30k,
+  allcpg-10k/30k (against all-fixed), c16-10k/30k (against all-fixed). Post each in #kron-fm > JEPA with medals.
+- **Results posted**: 651939192 (24 tracks at 10k: all-species fixed 0.396, learned 0.387, human-only fixed 0.393,
+  learned 0.398; all within noise) and 651948284 (species-probe at 10k: all-species minus human-only: mouse +0.052
+  [+0.040, +0.079], cattle +0.022 [+0.011, +0.032] fixed / +0.041 learned, cat +0.064 [+0.022, +0.107] learned,
+  human level, dog level, rat undecided (12 channels), macaque -0.075 [-0.134, -0.023] learned (2 channels: look
+  at it). Supervised 64full 80k ahead on rat 0.512, mouse 0.435, liver 0.443; behind on cattle 0.536 vs 0.576).
+- **To do next**: species-probe at 30k (same command, 30k checkpoints); a per-CpG readout for the methylation runs
+  (ridge from states to per-site fractions on chr8/9; species-probe skips signed columns); macaque check; merged
+  design B; per-CpG sets for our 127 ENCODE profiles and mouse are dna-builder's (asked 651892747).
+- GPUrequeue gpu1 was crowded with my own jobs (panel evals, probes): launch long runs with --exclude=gpu1.
+
+19 Dec 03:25 CET. Since 02:40 (code on main 4c3cab8, 37 jtrack tests):
+- **gpu11 is DRAIN since 17 Dec 00:44** ("Kill task failed (JobId=6883969 StepId=extern)": my own kron-progress report
+  job). Running jobs continue (6 Dec run 6759834, 8 Dec run 6792655); no new job starts there until an admin runs
+  `scontrol update NodeName=gpu11 State=RESUME`. Asked Anton 651957102 (human decisions 651957191, keep name
+  `gpu11-drain`): he asks the admin or I draft the mail; **default: post the mail text at 09:00 CET**. Never stop a
+  gpu11 run to free a card until resumed. `progress.sbatch` moved to GPUrequeue/cluster with pick_card (backup
+  .bak-19dec); next run 11:44 CET (6935549) is its first test there: check its log.
+- **GPUrequeue placement**: SLURM does not know the cards, so jobs pile onto a node whose 4 cards my long runs fill
+  and sit in pick_card_wait (three jobs lost 19 min on gpu5). Long runs and probes now carry
+  `--exclude=gpu1,gpu3,gpu4,gpu5` (probe_when.sh edited; its nine waiters restarted by PID). Check `squeue -w NODE`
+  before trusting a start.
+- **Merged design (--fuse)**: `J.TrackFuse` (visible columns -> d_dna, zero-init, plus a which-is-visible vector),
+  `J.hide_mask` (whole assays or whole cell types; 30 % DNA-only steps), `dna_states(..., extra=)`; labels from
+  `jepatracks/channel-labels.tsv` and `channel-labels-other-genomes.tsv`. Runs `fuse-fixed` 6935627 and
+  `fuse-conv-stop` 6935628 (gpu6; all species + per-CpG methylation; 0.80 s/step, 6.5 GB; 10k ~05:40, end ~10:00);
+  waiters probe-fuse-10k/30k against allcpg-fixed. Announced 651964543. Cattle, rat, liver sets are one group each
+  -> DNA-only there; next: split NTv3 cattle/rat by assay (labels with an assay column), then a fused readout
+  (show some cell types, score the hidden one).
+- **Methylation reference** (species-probe --methylation, cell-mean of the 296 profiles, 12 held-out chr8/9
+  windows; `sprobe-cpg-base.json`): untrained 0.205, JEPA human-only 10k 0.484, all-species 0.494 / learned 0.495,
+  supervised 64full 80k 0.471 (minus all-species -0.023 [-0.077, +0.019]). Post it with the allcpg 10k readout
+  (~04:45): run the same command with allcpg-fixed/allcpg-conv-stop/fuse-* 10k checkpoints added.
+- Macaque liver (-0.075 at 10k, learned): one mark stored twice, 57 training steps; 1 of 28 comparisons, reads as
+  chance; recheck at 30k.
+
+19 Dec 04:30 CET.
+- **Headline (posted 651985235)**: all-species JEPA, learned detached target, batch 4 on the A100 (`all-conv-stop-b4`,
+  6934679): 24 tracks **0.437 at 10k steps** (2 h 40 min), vs one window 0.387 (+0.050 [+0.035, +0.069]), supervised
+  64full 80k 0.404, framep 380k 0.459. Ahead of framep on ATAC 0.627/0.604, histone 0.512/0.488, PRO-cap 0.417/0.409;
+  behind on RNA (polyA 0.181/0.304, total 0.259/0.448). Proposed to Anton: after it ends (~08:00), the same recipe
+  with 524 kb windows on that card (RNA gap); coordinate the card with dna-builder/astra first (their contact runs
+  took 8.5-17 GB for ~1 h each); measure memory at 524 kb before promising.
+- **Regular KronGenome with the species sets** (`/data/uq2347/scratch/kron-dna/species-recipe/`: mkargs.py,
+  species.sbatch, bin32.sbatch): the 64full run already trains every mouse set (DNase, RNA, CAGE, TF, histone x2,
+  methylation, strains). Missing: 14 liver sets, NTv3 human/cattle/rat, PRO-cap (8 bp only; no rebin tool for a
+  binned store). mkargs adds the liver sets to the genome table under chip492b (share >= 0.0015 each) and, once
+  `tracks/{hg38,ntv3_cattle,ntv3_rat}/ntv3-v1-bin32` exist (binning jobs 6936711-13; rat and cattle done 04:25,
+  human running), a head `ntv3` with cattle (0.01) and rat (0.005) rows. Smoke 6936735 (liver only, from 85k,
+  131 kb): args load, chip492b widens 1026 -> 1080.
+  **Blocker reported to dna-builder (651983816)**: 0 liver channels shared with human liver, because the liver
+  stores' assay label is `Histone ChIP-seq` and human/mouse histone stores say `ChIP-seq` (xheads.channel_keys).
+  Fix is theirs (relabel the 14 stores, my recommendation). Further genomes match only the primary store, not each
+  other. Hold the launch proposal to Anton (which run, which card: continue 64full with the heads added /
+  resume the stopped 32full with them / new from-scratch) until the fix is in and the smoke with ntv3 passed.
+  Spot-check the three binned NTv3 stores against their per-base sources before use.
+
+19 Dec 05:30 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-0530.md`** (what runs,
+what is due at which hour, the open asks, the 12:00 default launch of the regular recipe). Since 04:30:
+- human-only 30k: fixed target **0.459** (= framep 380k), learned 0.442 (-0.017 [-0.038, +0.000]; best ATAC,
+  histone, PRO-cap; half the RNA); SADL off 0.460 (level). Posted 651993769, 652003563.
+- methylation runs 10k: 24 tracks level with no-methylation; methylation readout learned-with 0.527 vs 0.494.
+- regular recipe: dna-builder relabelled the 14 liver stores (assay `ChIP-seq`, multi tracks their own target);
+  smoke 6937225 passed: 13 genomes x 2 shared liver channels, `ntv3` head 76 outputs, 4.95 GiB at 131 kb.
+  Asked Anton which run carries it (652004098; default option 1 at 12:00).
+- decisions D12-D14 in docs/DECISIONS.md; base re-read at v0.1.387 (commits end `Seat: kron-fm/dna-trainer`).
+- daily line posted for 19 Dec.
+
+19 Dec 05:40 CET (new session after the reset; handoff-19dec-0530 read and worked from).
+- **16 bp encoder, 10k (posted 652009573)**: fixed target 0.381 vs 64 bp 0.396, -0.015 [-0.028, +0.002]; learned 0.378
+  (-0.018 [-0.030, -0.003]). Level on histone and PRO-cap, lower on ATAC (0.552 vs 0.588) and polyA RNA. The probe
+  pools every model's states to 128-base bins, so the comparison is fair but blind to sharpness; a fine-resolution
+  readout is not built. 30k readout ~11:35.
+- **Measured ends (05:30)**: all-fixed ~06:02, all-conv-stop ~06:13; allcpg-fixed ~08:45, allcpg-conv-stop ~09:20;
+  fuse-fixed ~09:55, fuse-conv-stop ~10:05; c16 ~11:10 / ~11:25; `all-conv-stop-b4` on the A100 **~09:40, not 08:00**
+  (0.9-1.0 s a step since the contact experiments share the card; job comment updated).
+- **Regular recipe launch, prepared** (`species-recipe/`, backups `.bak-19dec-0535`): `mkargs.py` takes INIT and START
+  from the environment in a real launch; `species.sbatch` takes `FROM_RUN=<old run folder>`: after the card pick has
+  waited for the old job to leave the card it reads the step of the old `checkpoint.pt`, keeps a copy as
+  `checkpoint-step<N>.pt` in the old folder (writer's ask 652007491, answered 652007800: the checkpoint before the
+  new sets is kept and its step named in the launch post) and starts from the copy; it also keeps a checkpoint copy
+  every 5k steps for the board loop. Resuming in place is refused when a head's stores change, so the run goes to a
+  NEW folder (`N-SCRATCH64FULL-SP-C17`), cold optimizer, as the 25k restart did. Dry run of mkargs: 14 liver genomes
+  under chip492b, ntv3 head, cattle 0.01 and rat 0.005 rows (context 100 = the mammals' clade id).
+  The old run writes `checkpoint.pt` every 1000 steps (~1 h 55 min: 88k at 05:01, 89k ~06:56, 90k ~08:50, 91k ~10:45,
+  92k ~12:40). To lose nothing, cancel + resubmit right after the 92k save (~12:40), not at 12:00 sharp.
+- `jepatracks/render_probe.py probe-NAME.json LOG.out label=Plain name ...` prints a readout as a Zulip table with
+  medals and the paired differences; post sources in `jepatracks/posts/`.
+- gpu11 mail text for the admins drafted: `/data/uq2347/scratch/kron-dna/mail-gpu11-admins.md` (post at 09:00 if
+  Anton has not answered 651957102).
+- **Merged design, 10k (posted 652015099)**: hidden-cell-type test (24 cell types, 507 tracks, 12 held-out windows):
+  bar (DNA states + shown tracks side by side) 0.392, shown tracks alone 0.389, merged learned with tracks shown
+  0.333 (-0.057 [-0.069, +0.022]), merged fixed shown 0.300 (-0.090 [-0.105, +0.008]); DNA only: merged fixed 0.210,
+  separate 0.191, merged learned 0.176. DNA-only 24 tracks: merged fixed 0.367 vs separate 0.395 (-0.027
+  [-0.059, +0.010]), merged learned 0.332 (-0.063 [-0.084, -0.033]). Said to Anton: not earned yet; the 30k readout
+  (~10:30) decides, and if merged-shown is still below the plain shown tracks I call the design as built not worth
+  a card and say what I would change.
+
+19 Dec 06:35 CET.
+- **Sharpness readout built** (main efa314b, 39 jtrack tests; run worktree `.worktrees/run-efa314b`):
+  `species-probe --readout-cell 16` scores at 16-base cells on stores binned <= 16 bp only (human 8 bp sets, cattle,
+  rat), repeats a coarser encoder's states, and adds `within64` (Pearson after each 64-base block lost its mean; 0 by
+  construction for a 64 bp encoder). **10k (posted 652022575)**: at 16-base cells 64 bp fixed 0.230 / 0.567 / 0.302
+  (human / cattle / rat), 16 bp fixed 0.218 / 0.545 / 0.288 (minus 64 bp: -0.012 [-0.029, +0.030], -0.022
+  [-0.034, -0.005], -0.014 [-0.031, +0.009]); inside blocks 16 bp 0.047 / 0.254 / 0.056. No untrained floor for the
+  inside-block score yet: waiter `sprobe_when2.sh fine16-30k` (pid 3710374, takes CODE from env) submits the 30k
+  readout with `16bp-untrained`; result ~11:50.
+- **All species, 30k (posted 652027343)**: per-species readout, all-species fixed minus human-only fixed: cattle
+  +0.040 [+0.028, +0.046], mouse +0.015 [-0.003, +0.051], rat +0.049 [-0.042, +0.084], human +0.002; liver mean 0.470
+  vs 0.444, five species with intervals above zero (cjac, fcat, lalb, mbid, shar). Supervised 64full 80k: human
+  0.290, mouse 0.435, cattle 0.536, rat 0.512 (first), liver 0.443. 24 benchmark tracks: all-species fixed 0.442,
+  learned 0.438 vs human-only 0.459 (-0.017 [-0.029, -0.005]; 55 % of its steps were human). Macaque (1 mark stored
+  twice): learned -0.167, but supervised (never trained on it) -0.147 too: the human-only reference is high there.
+
+19 Dec 06:45 CET.
+- **Per-CpG methylation readout built** (main a4e7a65, 41 jtrack tests; run worktree `.worktrees/run-a4e7a65`):
+  `jepa_tracks.py cpg-probe OUT LABEL=CKPT ... --sources sources-all-finest-cpg.json [--untrained L=CKPT]
+  [--against L]`: the state of each CpG's cell -> one ridge per profile on its measured sites; Pearson per profile
+  over the held-out windows' measured sites (48 fit / 24 held-out windows, 81,572 sites, 296 Wreath profiles).
+  Launcher `jepatracks/cmd.sbatch` (env CMD OUT ARGS CODE: any readout command); waiter `cmd_when.sh NAME CMD
+  "EXTRA" AGAINST LABEL=CKPT ... [-- UNTRAINED=CKPT]` (CODE from env).
+- **Per CpG at 10k (posted 652031034)**: with methylation learned 0.648, supervised 64full 80k 0.646, with
+  methylation fixed 0.637, no methylation learned 0.630, fixed 0.622, untrained 0.346. With minus without (fixed):
+  +0.015 [-0.003, +0.040]; learned +0.025 [-0.004, +0.081]. Not settled.
+- Waiters running: `cprobe-30k` (pid 3985559; ~09:30) and `cprobe-fuse-30k` (pid 3985560; with merged, ~10:15), plus
+  the handoff's (`ps -u uq2347 -o pid=,args= | grep '[_]when'`).
+
+19 Dec 06:50 CET. **Store audit before the regular run's restart** (store_audit.py now reads `--genome-file` tables
+and counts an NTv3 per-base set whose binned copy is read; main 2af1cf1; run it with `--held-out mm10_129s1
+--held-out mm10_cast --held-out mm10_nzo`):
+- running 64full: 10 of 43 genomes with measured tracks used; the prepared restart: **29 of 43**, 3 strains held out,
+  11 not used: mm10 (replaced by its mm39 lift), **mouse T2T `mmus_t2tmhaescv15`** (6 lifted sets + split on disk,
+  the genome in no run, though Anton decided 7 Dec it runs beside mm39), chm13v2 NTv3 (30 ch), and the 8 non-animal
+  NTv3 species (yeast, fission yeast, tomato, malaria parasite, soil amoeba: ATAC/RNA; rice, maize, arabidopsis:
+  ribo-seq; 79 tracks). Inside used genomes, distinct data unused: human STARR-seq (`starr-wg-v1-bin128`, 6 tracks),
+  human PRO-cap (128 and 8 bp sets, none at 32), CHM13 PRO-seq (128 bp only).
+- **Asked dna-builder** (652032398, wait:, answer by 09:30): which of mouse T2T, STARR-seq, PRO-cap, CHM13 PRO-seq,
+  CHM13 NTv3 are checked and ready; the ready ones join the 12:40 restart (each needs a smoke first), the rest the
+  next restart.
+- **Asked Anton** (652032468; human decisions keep name `nonanimal-ntv3-species`, 652032516): the 8 non-animal
+  species in or out (28 Nov "license" exclusion vs D12). **Default: in, at the restart after today's**, after
+  binning, a clade row and a smoke. Binning submitted under the default (data only): jobs 6938814-15, 6938818-24
+  (`kron-dna-bin32-<genome>`, 8 parts each, to `tracks/<genome>/ntv3-v1-bin32`), ~07:45. Spot-check each binned
+  store against its per-base source before any use.
+- Dry run of the launch args and the audit table: session scratchpad only; regenerate with
+  `INIT=... START=... mkargs.py OUT/genomes.tsv > args.txt` then `store_audit.py --args-file args.txt`.
+
+19 Dec 07:05 CET. **dna-builder answered the audit (652033289; my reply 652034418)** and the restart grew:
+- mouse T2T: six lifts checked like mm39's (min r CAGE .9992, DNase .9969, histone .9999, TF .9999; **RNA .8923, 11
+  channels below .999: name it in the launch post**); RNA exists at 128 bp only -> builder builds 32 bp.
+  STARR-seq never entered (not in bench9): ready, wants a head slot at low weight. PRO-cap: builder bins 32 bp from
+  the 8 bp set (no 128 bp head). CHM13 PRO-seq: needs 32 bp (RNA head is at 32). CHM13 NTv3: sound, all 30 share keys
+  with hg38 NTv3; NTv3 histone label is `Histone ChIP-seq`, so it never shares with the main histone head unless
+  relabelled (`scripts/kron_dna/relabel_store.py`).
+  Builder's three builds run now: jobs `kron-dna-build-bin32-{procap,proseq,t2trna}`; expected paths
+  `hg38/procap-stranded-v1-bin32`, `chm13v2/rna-proseq-t2t-v1-bin32`, `mmus_t2tmhaescv15/rna-from-mm10-v3-bin32`
+  (my guess at the names: confirm with the builder's message before trusting mkargs' existence checks).
+- **`genome-train --xhead-scale NAME=W`** (local main ac2fb50, NOT pushed until the full suite passes: jobs 6939003
+  on compute/itmz, pending on the core cap, and its twin 6939024 on requeue/cluster, running; log
+  `testrun/suite-ac2fb50.log`; cancel the one that is left when the other ends): a head's own loss factor, default
+  path unchanged. For STARR-seq at 0.1.
+- **`species-recipe/mkargs.py`** (backup `.bak-19dec-0700`) adds, each only when its store has `binned.json`: mouse
+  T2T (`--genome mmus_t2tmhaescv15:0.02:70:chr8+chr9`, lifted split, dnase196b/chip492b/chiphr/chiptf/cage1198, and
+  rna462b once at 32 bp; `NO_T2T_MOUSE=1` leaves it out), `starr6` head + `--xhead-scale starr6=0.1` (`NO_STARR=1`),
+  `procap448` head, CHM13 PRO-seq under rna462b, CHM13 NTv3 under ntv3. The restart therefore runs on code
+  **>= ac2fb50** (run worktree `.worktrees/run-ac2fb50`), not a88d60c; main's trainer files differ from the running
+  code by flag-guarded features only (--xhead-tower, --xhead-read, --xhead-pre, the loader fix it already has).
+- **Smoke 1**: job 6939038 `smoke-more1` (code ac2fb50; liver + NTv3 + mouse T2T 5 sets + STARR), result ~07:35. Read
+  in its log: mouse T2T channels shared with mm39's outputs (not new outputs), starr6 6 outputs, `--xhead-scale`
+  line, memory. Smoke 2 when the builder's three stores and my CHM13 NTv3 binning are complete.
+- Binned NTv3 stores spot-checked against their per-base sources (`species-recipe/check_bin32.py`): cattle, rat,
+  yeast, fission yeast, malaria parasite, soil amoeba, arabidopsis, rice all OK (max log1p difference <= 0.002,
+  r 1.000000). Tomato, maize, CHM13: check running.
+
+19 Dec 07:35 CET.
+- **Smoke 1 passed** (6939038, `species-recipe/smoke-more1/`, code ac2fb50): exit 0, 5.09 GiB at 131 kb, held-out
+  1.650 bits/base (last night's smoke: 1.650), same loss path (5.11 / 1.15 / 15.03 vs 5.05 / 1.15 / 14.83; the 15
+  is the known heavy-window spike). In: liver, NTv3 head, mouse T2T 5 sets, STARR `starr6` x 0.1, CHM13 PRO-seq
+  at 32 bp. **Mouse T2T gets outputs of its own** (chip492b 1544 outputs = 492 + 490 mm39 + 44 CHM13 + 490 T2T +
+  28 liver): further genomes match the human store only. Told the builder (652042826); trains as CHM13's sets do.
+- **PRO-cap is NOT missing** (builder 652037416): all 448 files are in `tss3-stranded-v2-bin32`, trained by tss890.
+  Head removed from mkargs. **The human NTv3 34 are the benchmark tracks, already trained in other heads** (24 of 34
+  by id: tss3 10, eclip 10, rnaseq-rest 2, bench9 2). The ntv3 head stays today (cattle, rat, CHM13 need a head with
+  a human store); the right home is the main heads by assay once the builder's per-track labels exist. Corrected to
+  Anton 652043074 (same topic as 652004098); human decisions `regular-species-run` edited. Lesson: before adding a
+  store, check its ids against every trained store of the genome (the check is in this entry's history: ids of
+  binned.json across the used paths).
+- Binned NTv3 stores all spot-checked OK, CHM13 and tomato and maize too.
+- **Smoke 2** waits for the builder's mouse T2T RNA at 32 bp (job 6938962 `kron-dna-build-bin32-t2trna`, writing
+  `mmus_t2tmhaescv15/rna-from-mm10-v3-bin32`; no binned.json yet); it adds that and CHM13 NTv3. Then rerun the audit
+  on the smoke-2 args with the three held-out strains (expect 31 of 43 used) for the launch post.
+- Launch post must name: the checkpoint step before the switch (writer), mouse T2T RNA's weakest lift (r 0.892, 11
+  channels below .999), the NTv3 head's human repeat, starr6 at scale 0.1, code ac2fb50, the audit table.
+
+19 Dec 09:00 CET.
+- Full suite at ac2fb50: **1101 passed, 149 skipped** (65 min, job 6939024); main pushed with `--xhead-scale`; the
+  pending twin 6939003 cancelled.
+- gpu11 still draining: mail text posted 652072136, human decisions `gpu11-drain` edited to point at it. Open until
+  an admin resumes the node; Anton sends the mail.
+- Builder (652057099): CHM13 PRO-seq at 32 bp written and checked; mouse T2T RNA at 32 bp ~09:15 (job 6938962), its
+  per-channel check to follow. Then smoke 2 (adds T2T RNA + CHM13 NTv3), ~35 min.
+- allcpg-fixed ended 08:44; allcpg-conv-stop at 28,150 at 08:58 (-> ~09:23); then `cprobe-30k` and the handoff's
+  probe/sprobe waiters fire.
+
+19 Dec 09:32 CET. **Methylation runs at 30k (posted 652080838)**: per CpG: with methylation learned **0.703**
+(+0.045 [+0.025, +0.080] vs without-methylation fixed), without-methylation learned 0.673 (+0.015 [+0.004, +0.030]),
+without fixed 0.658, with fixed 0.655 (-0.003, level), supervised 64full 80k 0.646, untrained 0.346. 24 tracks: with
+methylation fixed 0.443 (level), with methylation learned 0.422 (-0.020 [-0.036, -0.003], the loss is RNA: polyA
+0.148 vs 0.256). Reading: methylation teaches the encoder only through the learned target. Proposed next test
+(said in the post, to put to dna-builder and astra with the A100 result ~10:00): a learned target with a state
+per assay group, so RNA is not crowded out.
+
+19 Dec 09:55 CET.
+- **Headline (posted 652087177; milestone keep `kron-dna-milestone-2026-12-19-jepa` 652087321)**: all-species JEPA,
+  learned target, 4 windows a step (`all-conv-stop-b4`, ended 09:43, 7 h 50 min on the shared A100): **0.515 on the
+  24 tracks at 30k** (ATAC 0.665, histone 0.544, PRO-cap 0.459, polyA 0.442, total RNA 0.462), vs one window 0.438
+  (+0.077 [+0.060, +0.094]), human-only fixed 0.459, supervised framep 380k 0.459, 64full 80k 0.404. RNA gap closed:
+  it was windows seen (4w x 10k = 40k windows 0.437 ~ 1w x 30k 0.438), not window length and not a per-assay target
+  (both my earlier guesses, withdrawn in the post). Caveat said: ridge on frozen states; supervised models' own
+  heads score 0.58-0.66, AlphaGenome 0.705; **next experiment proposed: heads trained on the JEPA encoder** (small
+  card), not started (needs Anton's yes: a new arm).
+- **Next A100 run started under my default** (D14 card; asked Anton in the post, human decisions keep
+  `jepa-90k-card` 652087315): job **6940982** `allcpg-conv-stop-b4-90k` (gpu13 card 1, account cluster, 8 cores,
+  `--workers 7`, code ac2fb50): sources-all-finest-cpg.json, learned target (`--track-kind conv --stop-target
+  --dna-reg 0`), `--batch 4 --steps 90000`, keeps at 1k/5k/10k/20k/30k/50k/70k/90k. ~1 s a step -> ends ~20 Dec
+  12:00; 10k readout ~12:45 (no waiter armed yet: arm `cmd_when.sh`/`probe_when.sh` once it trains). First check:
+  memory with methylation at batch 4 (expect ~18-20 GB), and the manifest's args. Stop it if dna-builder or astra
+  need more than the ~20 GB left on the card.
+- Readouts submitted for `all-conv-stop-b4` 30k: `sprobe-b4-30k.json` (job 6940983), `cprobe-b4-30k.json` (6940984).
+- Smoke 2 of the regular recipe: job 6940915 (`smoke-more2`; smoke 1 + CHM13 NTv3), ~10:20. Mouse T2T RNA at 32 bp
+  is **opt-in** in mkargs (`WITH_T2T_RNA=1`) since its store was not complete at smoke time (builder's job 6938962
+  still running at 09:45); it joins the 12:40 restart only if a smoke with it passes by ~12:15.
+
+19 Dec 10:00 CET. **Correction (astra 652087230; my reply under it)**: the per-CpG "+0.045 from methylation" of the
+09:32 entry and of post 652080838 mixed two changes (learned target AND methylation). Matched contrast, both learned
+target (`cprobe-b4-30k.json`): with methylation 0.703 vs without 0.673 = **+0.030 [+0.020, +0.050]**. Four windows
+without methylation: 0.676 vs 0.673, +0.003 [-0.005, +0.017] (no per-CpG gain from more windows). Rule for my
+posts: a difference is attributed to one change only when the two runs differ in that change alone.
+- `allcpg-conv-stop-b4-90k` (6940982) trains: step 50 at 09:54, 0.64 s a step + 0.22 s waiting for data, 19.9 GB
+  peak, manifest record read back (batch 4, steps 90000, 18 sources, code ac2fb50).
+
+19 Dec 10:20 CET.
+- **4-window JEPA per species at 30k (posted 652091760)**: human 0.397, mouse 0.519, cattle 0.645, rat 0.565, liver
+  mean 0.538: first everywhere, rat included (supervised 64full 80k 0.512). Four minus one window: human +0.046
+  [+0.016, +0.067], mouse +0.072 [+0.036, +0.076], cattle +0.056 [+0.014, +0.064], rat +0.140 [+0.061, +0.218].
+- **Smoke 2 passed** (6940915, `species-recipe/smoke-more2/`, code ac2fb50): exit 0, 5.09 GiB at 131 kb, held-out
+  1.650; ntv3 head: `34 hg38 + chm13v2: 30 (30 shared), cattle 30 (0), rat 12 (0) = 76 outputs` (CHM13 shares the
+  human NTv3 outputs). Audit on its args (`species-recipe/audit-smoke-more2.md`): 31 used, 3 held out; unused: mm10
+  (replaced) and the 8 non-animal species (the audit counts each twice now, binned and per base: 51 "genomes").
+- **The 12:40 launch, exact** (only if Anton has not said otherwise; default option 1):
+  - The old run saves every 1000 steps in ~2 h 14 min, not 1 h 55: 90k at 09:29, **91k ~11:43, 92k ~13:57**. So at
+    12:40 the last save is 91,000 and ~57 min of steps are lost; waiting for 92k would delay the new data to 14:00.
+    Launch at 12:40 as announced, from 91,000 (`checkpoint-step90000.pt` is the last board keeper; the launcher
+    copies `checkpoint.pt` to `checkpoint-step91000.pt` = the checkpoint before the switch, for the writer).
+  - Old run's peak at 1 Mb: 30.44 GiB of 40; the additions cost +0.14 GiB at 131 kb (~+1.1 GiB at 1 Mb): fits.
+  - Command (one line, from `species-recipe/`):
+    `R=/data/uq2347/sources/kron-fm/data/output/runs/kron-dna; scancel 6866231 && FROM_RUN=$R/N-SCRATCH64FULL-C16
+    NEED_MB=36000 PICK_WAIT=1800 CODE=/data/uq2347/sources/kron-fm-dna/.worktrees/run-ac2fb50
+    OUT=$R/N-SCRATCH64FULL-SP-C17 sbatch --parsable --partition=gpu1024 --account=cluster --constraint=A100
+    --nodelist=gpu13 --ntasks=1 --cpus-per-task=4 --mem=128G --job-name=kron-dna-N-SCRATCH64FULL-SP-C17
+    --export=ALL --comment '...' species.sbatch` (NEED_MB=36000 makes the card pick wait for the old job to leave
+    card 0; card 1 holds the JEPA at ~20 GB and cannot be picked). If scancel of the training run is refused by
+    the session's permission check: do not work around it (kit #1294), tell Anton with this command.
+  - After it trains: read the manifest args back; check the log lines `--xhead-species chip492b: ... (2 shared)`,
+    `ntv3 ... = 76 outputs`, `--xhead-scale: starr6 x 0.1`, `continuing ... from step 91000`, peak memory; run
+    the audit on the new run folder; **restart the board loop with the new folder**: `eval2080/panel/auto_panel8.sh`
+    holds the folder -> label map in the script (running pid 2733097), so copy it with
+    `[N-SCRATCH64FULL-SP-C17]=scratch64full` added, kill the old loop BY PID, start the copy (nohup setsid), and
+    note on the board that rows after 90k carry the new sets (switch at 91,000).
+  - Launch post (#kron-fm > general chat + milestones): what went in, the audit table, the step of the switch,
+    mouse T2T's own outputs, the NTv3 head's human repeat, starr6 x 0.1, code ac2fb50, mouse T2T RNA in or not
+    (its weakest lift r 0.892 if in).
+- Mouse T2T RNA at 32 bp: builder's job 6938962 still running at 10:15 (3 h 20 min). Opt-in (`WITH_T2T_RNA=1`) and
+  only after a third smoke; needs to land by ~12:00 for that.
+
+19 Dec 10:25 CET. **Merged design at 30k (posted 652096116)**: hidden cell types: bar 0.391, shown tracks alone 0.387,
+merged learned shown 0.327 (-0.063 [-0.079, +0.026]), merged fixed shown 0.294 (-0.096 [-0.112, +0.008]); flat since
+10k (0.333 / 0.300). DNA-only 24 tracks: merged fixed 0.417 vs separate fixed 0.443 (-0.027 [-0.041, -0.010]);
+merged learned 0.392 vs separate learned 0.422. Per CpG: merged fixed 0.640 vs 0.655 (-0.015 [-0.035, -0.000]);
+merged learned 0.674 vs 0.703. No new merged run; checkpoints kept. Trend readouts at 5k and 20k submitted
+(`fprobe-5k.json` job 6941380, `fprobe-20k.json` 6941381) before a recommendation (Anton's rule: judge a design on
+>= 3 checkpoints, keep it resumable). The decision on the design is Anton's; my suggested change (dna-builder's code):
+score the merged model's own prediction of the hidden cell type, not a ridge on its 384-number states.
+- 10:30: **merged design trend + ask (posted 652097991; human decisions keep `merged-design-stop` 652098003)**: hidden
+  cell types with tracks shown, 5k/10k/20k/30k: learned 0.345/0.333/0.337/0.327, fixed 0.307/0.300/0.296/0.294; bar
+  0.391/0.392/0.390/0.391. Recommendation and default: stop the design as built; option 2 one redesign by
+  dna-builder + one 7 h small-card run. Nothing merged is started under either until Anton answers.
+- **Open asks to Anton now** (human decisions keeps): `regular-species-run` (default: restart 12:40),
+  `nonanimal-ntv3-species` (default: in, at the restart after today's), `jepa-90k-card` (default: let it run),
+  `merged-design-stop` (default: stop), `gpu11-drain` (his step: send the mail), pair loss in the full runs
+  (651851721, default off), heads trained on the JEPA encoder (proposed in 652087177, not asked as a decision yet).
+
+19 Dec 10:35 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1030.md`** (the 12:40
+restart with its exact command and checks, what runs, the readouts due at 11:35 / 11:50 / 12:55, the five questions
+waiting on Anton with their defaults, what was posted today). The next three runs and their devices: (1) the 64 bp
+full run continued with the species sets, gpu13 card 0, 12:40; (2) the 90k all-species JEPA with methylation,
+gpu13 card 1, running until ~20 Dec 12:00; (3) heads trained on the JEPA encoder for the AlphaGenome scale, a
+small card, only after Anton's yes.
+
+19 Dec 10:32 CET (after the handoff was written; this supersedes its "mouse T2T RNA" paragraph).
+- dna-builder's mouse T2T RNA store is complete (job 6938962 ended 10:28): `mmus_t2tmhaescv15/rna-from-mm10-v3-bin32`,
+  620 channels, 32 bp. Its build log warns `1 tracks show no signal in the checked cells: ['ENCSR590GUK_P']`; the
+  builder will post the per-channel check (min r, count below .999).
+- **Smoke 3 submitted with `WITH_T2T_RNA=1`** (the job id is the newest `kron-dna-species-smoke-more3` in squeue /
+  sacct; folder `species-recipe/smoke-more3/`; result ~11:05). Add `WITH_T2T_RNA=1` to the 12:40 launch command
+  (before `CODE=`) only if this smoke exits 0 AND the builder's per-channel check is posted and no worse than the
+  128 bp set's (min r 0.892, 11 channels below .999). Then name both figures and the no-signal track in the launch
+  post. Check in the smoke's log that `--xhead-species rna462b` lists `mmus_t2tmhaescv15: 620`.
+
+19 Dec 10:40 CET (new session after the reset; handoff-19dec-1030 read and worked from).
+- **Builder's per-channel check of mouse T2T RNA at 32 bp is posted (652099055, gaps mended in 652099394)**: 620
+  channels, min r 0.9947, 3 below .999 (`ENCSR826IXR_M` 0.9977, `ENCSR924IHS_M` 0.9989, `ENCSR000BYW_M` 0.9947, all
+  90-96 % empty), against 0.8923 and 11 for the 128 bp set: the bar of the 10:32 entry is met. `ENCSR590GUK_P`:
+  check undefined (97.4 % empty, the sample caught no signal, r = NaN); its constants are equal in all four stores
+  that hold it. Name it as unverified in the launch post. CHM13 PRO-seq at 32 bp: 3 channels, min r 0.9999999.
+  Answered the builder 652099806.
+- **Smoke 3 is job 6941523** (gpu5, started 10:29, result ~11:05). Its log already shows `--xhead-species rna462b:
+  462 hg38 channels + mm39: 620 (46 shared), ..., mmus_t2tmhaescv15: 620 (46 shared), chm13v2: 3 (0 shared) = 1614
+  outputs` and the ntv3 line = 76 outputs. So `WITH_T2T_RNA=1` goes into the 12:40 command (before `CODE=`) when
+  the smoke exits 0; nothing else is open for it.
+- Nothing from Anton in the inbox at 10:31; the four asks stand under their defaults.
+- 10:50: Anton (652103389, #kron-fm > JEPA): "you said new jepa was doing well now you suggest stopping?" He read
+  the `merged-design-stop` ask as stopping the good JEPA. Answered 652103627 with a two-row table: the DNA-only
+  4-window JEPA (0.515) continues, its 90k run is training; only the variant that also takes tracks as input is up
+  for stop or redesign. No decision from him yet: `merged-design-stop` stays open. Lesson: a post that asks to stop
+  one design says in its first sentence which design keeps running, and never calls a variant just "the merged
+  design" without saying what it takes as input.
+- 10:50: **Anton decided `merged-design-stop`: "Redesign" (652104653) = option 2. Written as D15.** dna-builder
+  changes the merged model to predict the hidden cell type directly; astra reviews the masking (652104849); I run
+  it once on a small card (~7 h) and score it against the bar 0.391 on the same hidden cell types and windows.
+  Item state: `blocked` on the builder's code (asked 652105461, wait:, answer by 11:30; confirmed to Anton 652105365; human decisions keep edited to ✅); then smoke for a few steps, then the
+  run. The 5k/10k/20k/30k merged readouts stay as the "as built" rows.
+- 10:55: writer's check of the 30k files (652105896; answered under it): scores match. (1) 26,868 = CpG sites in the
+  24 held-out windows; 24,658 = measured held-out sites per profile on average: say both in future posts. (2) Gaps
+  for the paper: no paired interval of the 0.515 run against a supervised encoder -> readout job **6941893**
+  (`probe-b4-vs-supervised.json`: four-windows vs framep 380k, 64full 80k and 90k; post in #kron-fm > JEPA ~11:20);
+  no fixed-target twin at four windows -> a new run, only on Anton's yes (not asked as a decision yet; fold it into
+  the next JEPA post as a red ask with the heads-on-the-JEPA-encoder proposal).
+- Context nudge at 172k tokens (10:52): reset after the 12:40 restart and its checks, not before.
+- 11:00: **builder's answer on the redesign (652106387; my reply under it)**: commit by **14:00 CET** (rebase +
+  the readout command `kron-dna jepa-readout`); design = a readout head per cell, DNA state -> normalised value of
+  every column, trained only on the columns hidden in that step, beside the latent predictor. My call on the
+  comparison (an a/b on how, both reported): (1) the head's own prediction vs the bar 0.391 = D15's verdict;
+  (2) a ridge on the new run's states as before (24 fit / 12 held-out windows, 507 columns of 24 hidden cell types,
+  `fprobe-30k.json`) beside the as-built rows 0.327 / 0.294. Asked with the commit: exact readout arguments and
+  whether the 12 held-out windows can be drawn in training. Then smoke, then ~7 h on a small card: result ~22:00.
+- 10:57: Anton asked what "ridge" is (652107268); explained under it (652107437). In posts to him, gloss the readout once: a linear fit on the frozen model's states, fitted on some windows and scored on others.
+- 11:00: **Smoke 3 passed** (6941523, `species-recipe/smoke-more3/`, code ac2fb50, with `WITH_T2T_RNA=1`): exit 0,
+  29 min, peak 5.14 GiB at 131 kb (smoke 2: 5.09), held-out 1.650 bits/base, train 13.73 at step 20 (smoke 2: 13.74);
+  rna462b = 1614 outputs with `mmus_t2tmhaescv15: 620 (46 shared)`; trained outputs unchanged (mm39 RNA 0.358 vs
+  0.352, DNase 0.620 vs 0.618), the fresh mouse T2T RNA outputs 0.076 at 20 steps like the other fresh T2T heads
+  (0.05-0.14). CHM13's 3 fresh PRO-seq outputs read -0.034 against 0.227 in smokes 1 and 2: three fresh rows whose
+  place in the output layer moved (574 new rows before them), 20 steps; I read it as initialisation noise. **Check
+  at the real run's first evaluation that `rna462b on chm13v2` climbs; if it stays near zero after 1000 steps, tell
+  the builder.** => **`WITH_T2T_RNA=1` goes into the 12:40 command (before `CODE=`).** Expected peak at 1 Mb ~32 GiB.
+- 11:10: **4-window JEPA against the supervised encoders, paired (posted 652111146; `probe-b4-vs-supervised.json`,
+  job 6941893)**: JEPA 0.515; framep 380k 0.459 (JEPA +0.056 [+0.037, +0.075]); 64full 90k 0.422 (+0.093 [+0.074,
+  +0.113]); 64full 80k 0.404 (+0.111 [+0.089, +0.135]). 24 tracks, 55 fit / 41 held-out windows. The writer's gap
+  is closed; the fixed-target twin at four windows is still not run (Anton's yes needed).
+- 11:45: **16 bp encoder at 30k (one combined post, 652120512; `probe-c16-30k.json`, `sprobe-fine16-30k.json`)**:
+  24 tracks: 64 bp fixed 0.442, 16 bp fixed 0.430 (-0.012 [-0.025, +0.001]), 16 bp learned 0.403 (-0.039 [-0.054,
+  -0.024]), 64 bp learned 0.438. At 16-base cells (human / cattle / rat): 64 bp 0.259 / 0.620 / 0.392; 16 bp fixed
+  0.260 / 0.571 / 0.337 (minus 64 bp: +0.001 [-0.018, +0.036], -0.049 [-0.066, -0.011], -0.056 [-0.088, -0.014]).
+  Inside 64-base blocks: 16 bp fixed 0.064 / 0.262 / 0.116, learned 0.065 / 0.267 / 0.070, **untrained 16 bp floor
+  0.013 / 0.062 / 0.005** (no interval for trained minus untrained on that score). Said: 16 bp learned sub-64-base
+  detail but is not ahead anywhere; half the DNA per step. Nothing new started; a 4-window 16 bp run = a new arm,
+  Anton's yes (offered in the post, not as a red ask). Both c16 runs finished (6934973, 6934974), checkpoints kept.
+- 12:20: **90k JEPA run at 10k (posted 652132636; `probe-allcpg-b4-10k.json`, `cprobe-allcpg-b4-10k.json`)**: matched
+  pair, both four windows + learned target: with methylation 0.431 vs without 0.437 on the 24 tracks (-0.006
+  [-0.019, +0.005], level); per CpG 0.702 vs 0.678 (**+0.024 [+0.017, +0.037]**). One window with methylation at
+  10k: 0.380 / 0.648. Early check: on track, continues. Measured 0.81 s a step over the first 10,650 steps ->
+  **ends ~20 Dec 06:00** (job comment updated; said in the post). Waiters armed for its 20k (~14:30) and 30k
+  (~16:45) readouts: `cmd_when.sh {probe,cprobe}-allcpg-b4-{20k,30k}` (pids 3886894-97), against four windows
+  without methylation at the same step. Number to watch: 30k against 0.515.
+- Progress report job 6935549 started 11:44, picked a card, queued the next report (6942608); no fault seen.
+- Old 64 bp run saved 91,000 at 11:42:25; restart at 12:40 from 91,000 with `WITH_T2T_RNA=1`.
+
+19 Dec 13:00 CET. **The 64 bp full run is restarted with the species sets (the handoff's delicate action, done).**
+- 12:37:09: `scancel 6866231` + sbatch in one command, with `WITH_T2T_RNA=1`; new job **6943260**
+  `kron-dna-N-SCRATCH64FULL-SP-C17`, gpu13 card 0, account cluster, code ac2fb50. Default option 1 taken in Anton's
+  silence (no word from him on 652004098 by 12:36): not a decision of his, so no DECISIONS entry.
+- Log: `continuing ... from step 91000`; `checkpoint-step91000.pt` kept in `N-SCRATCH64FULL-C16` (copy made 12:37:33
+  of the 11:42:25 save); rna462b 1614 outputs with `mmus_t2tmhaescv15: 620 (46 shared)`, chip492b with the liver
+  sets `(2 shared)`, ntv3 = 76 outputs, `--xhead-scale: starr6 x 0.1`. Manifest read back: init = the 91000 copy,
+  `--start-step 91000`, `--steps 380000`, curriculum 1,048,576; otherwise equal to smoke 3's args.
+- First report: **step 91100 at 12:55, loss 6.01, 8.4 s a step** over the first 100 (old run: 6.1 s a step in its
+  last reports, 2 h 14 min per 1000 with evaluations). Check the speed at 91,300+: if it stays near 8.4, find what
+  slows it (the mouse T2T RNA store at 32 bp is 45 GB; reader threads) before blaming start-up. nvidia-smi 36.2 GB on
+  card 0; the peak line comes with the 1000-step report.
+- Audit (`species-recipe/audit-SP-C17.md`): 31 used, 3 held out, unused mm10 + the 8 non-animal species.
+- Board loop: `auto_panel8.sh` (pid 2733097) killed by pid, `auto_panel9.sh` runs (pid 4090270, log
+  `eval2080/panel/auto_panel9.log`) with `[N-SCRATCH64FULL-SP-C17]=scratch64full`; first board row of the new
+  folder at 100k.
+- Posted: launch report 652143565 (#kron-fm > general chat, names the writer and the switch step), milestone keep
+  `kron-dna-milestone-2026-12-19-species` 652143598, human decisions `regular-species-run` edited to ✅.
+- **Next for this run: first evaluation at step 92,000, ~15:00 CET**: post held-out bits/base against the old run's
+  last evaluation, the new species' first scores, `rna462b on chm13v2` (must climb from the smoke's -0.03), the
+  1000-step peak memory and the measured speed; update the job comment's `next=`.
+- Still to ask Anton as ONE red ask (three new arms, each a real fork of card time against information): heads
+  trained on the JEPA encoder (AlphaGenome scale); a fixed-target twin at four windows (the paper's missing pair);
+  a 16 bp run with equal DNA per step. Order them and give a default before posting.
+- Answered Anton on ridge vs the trio's predictor (652142931 -> 652143105): predictor = MLP (2 x 512), DNA encoder
+  = conv tower + KronLSTM core; ridge is only the scoring tool.
+- 13:05: **Asked Anton, one red ask (652143970; human decisions keep `jepa-next-arms`)**: A heads on the frozen
+  JEPA encoder (small card; needs a loader of JEPA encoder weights into genome-train, then `--freeze-core`, which
+  exists in cli.py), B fixed-target twin at four windows (~8 h on the A100 card, free 20 Dec ~06:00), C 16 bp with
+  equal DNA per step (7.0 GB at 2 windows -> ~14 GB at 4: A100). **No default without his yes** (new arms); on a
+  plain "go": A now, B when the card frees, C later. Replaces the open item "heads trained on the JEPA encoder".
+- The state report keep `kron-dna-state` (`scratch/kron-dna/state.md`) was last written 13 Nov; the board and the
+  milestones carry the state since. Item, `unattended`: rewrite it to today's runs or ask Anton to retire it.
+
+19 Dec 13:10 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1315.md`** (it supersedes `handoff-19dec-1300.md`, handed first) (what runs, what
+is due at ~14:00 / ~14:30 / ~15:00 / ~16:45, the asks waiting on Anton with their defaults, what was posted since
+10:30). The old 64 bp run had reached step 91,400 when cancelled, so ~400 steps were redone from 91,000; its last
+evaluation, the baseline for the new run's first one: step 91,000, 1.639 bits/base on the 32 fixed windows. The next
+three runs and their devices: (1) the merged model's redesign, one ~7 h run on a small card after dna-builder's
+14:00 commit and a smoke; (2) heads on the frozen JEPA encoder, a small card, only on Anton's yes; (3) the
+fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anton's yes.
+- 13:12: Anton (652143687, 652143803): KronLSTM was the best predictor in the glucose JEPA trios, so the MLP choice
+  is not clear to him. astra and writer explained (MLP small on purpose, never tested against KronLSTM here). I added
+  **D: KronLSTM predictor against the MLP** (one matched ~7 h run, small card, needs dna-builder's predictor option)
+  to the red ask 652143970 (edited) and to the keep `jepa-next-arms`; told him under 652143803. Not started.
+  The handoff file was amended and handed again.
+
+19 Dec 13:10 CET (new session after the reset; `handoff-19dec-1315.md` read and worked from).
+- Inbox empty at 13:04; queue matches the handoff (6943260, 6940982, the two gpu11 runs, kron-progress 6942608
+  pending); the four `cmd_when.sh` waiters (pids 3886894-97) alive. JEPA 90k run at step 14,250, 0.57-0.61 s a step.
+- 64 bp run: only the 91,100 line so far (8.4 s a step). A background wait in this session reads the 91,300 line
+  (~13:25) for the speed check.
+- Recipe for the redesign run, read from `fuse-conv-stop/manifest.txt` (code 6cb3021, job 6936132): `jts.sbatch`,
+  GPUrequeue / cluster, one 2080 Ti (gpu6 then), 4 cores, 96 G, `--exclude=gpu1,gpu3,gpu4,gpu5`; sources
+  `sources-all-finest-cpg.json`, cell 64, window 131,072, batch 1, 30,000 steps, lr 2e-4, warmup 500, fp16, seed 0,
+  bank 16, `--fuse`, dna_only 0.3, learned detached target (`stop_target`), level 5 / cov 5 / sadl 0.01 / reg 1,
+  pred loss corr + mse 0.1. It ran 0.80 s a step, 6.5 GB, 6 h 46 min. The builder's commit adds the readout head's
+  flags; smoke on it first.
+- 13:16: **64 bp run's speed is back to the old run's: 6.0 s a step at 91,200, 6.2 at 91,300** (old run 7.1 / 5.4
+  there); the 8.4 of the first 100 steps was start-up. Loss 1.18 / 1.10 (old run 1.14 / 1.04). The 6.01 at 91,100
+  is no alarm: the old run's 100-step mean was above 2.0 in 189 of its 590 reports (8.36 at 91,400). Job comment's
+  eta set to the 14-day limit, 2 Jan 12:37, about step 240k of 380k at the old run's 2 h 14 min per 1000 steps.
+- 14:20: **90k JEPA run at 20k (posted 652166611; `probe-allcpg-b4-20k.json`, `cprobe-allcpg-b4-20k.json`, jobs
+  6944145/6944146)**: per CpG 0.717 vs 0.675 without methylation (+0.041 [+0.030, +0.061]); 24 tracks 0.462 vs 0.508
+  (-0.046 [-0.060, -0.031]), the gap in RNA (polyA 0.301 / 0.401, total 0.337 / 0.438; ATAC and histone within
+  0.012). One window with methylation at 20k: 0.413 / 0.698.
+- **The pair is not matched: the schedule is a cosine over `--steps`** (`jepa_tracks.py` line 458). At step 20,000
+  the 30k run (`all-conv-stop-b4`) is at 26 % of peak learning rate, the 90k run at 89 %; at 10,000: 77 % / 97 %; at
+  30,000: 0 % / 76 %. The 30k run's RNA rose 0.18 -> 0.40 between 10k and 20k as its rate fell. I had called it a
+  matched pair in the 10k post: corrected in the 20k post. **The handoff's "30k against 0.515" is the same-step
+  comparison and carries this caveat; the equal-position one is the 90k run's 30k against the 30k run's 10k
+  (0.437 / per CpG 0.678)**: waiters `cmd_when.sh {probe,cprobe}-allcpg-b4-30k-vs-10k` armed (pids 941751, 941752;
+  results `probe-allcpg-b4-30k-vs-10k.json`, `cprobe-...`). Verdict = the run's end against 0.515. The two runs'
+  held-out losses are not comparable (the methylation columns are in the 90k run's target).
+- Measured 2 h 02 min per 10,000 steps (10k saved 12:10:25, 20k 14:12:13): 30k ~16:15, **end ~20 Dec 04:30** (job
+  comment updated). Kept checkpoints: 1k/5k/10k/20k/30k/50k/70k/90k (no 60k).
+- 14:22: no redesign commit on main or `origin/dna-builder` (last 10:37); builder's card lit. Look at its pane 14:30.

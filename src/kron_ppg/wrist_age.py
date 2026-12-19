@@ -426,6 +426,7 @@ def export(run_dir: Path, out: Path | None = None, chunk: int = 25, window_s: fl
     """
     import time
 
+    import onnx
     import onnxruntime as ort
 
     from kron_ppg.model import PPGAgeClock
@@ -467,7 +468,14 @@ def export(run_dir: Path, out: Path | None = None, chunk: int = 25, window_s: fl
     age, took = app_run(session)
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
-    quantize_dynamic(str(out / "stream.onnx"), str(out / "stream.int8.onnx"), weight_type=QuantType.QInt8)
+    # int8 weights per output channel for the projections only; the age head, the input embedding and the
+    # recurrent gates (f_proj, b_proj) stay float32: quantizing every MatMul per tensor put the age 3.9-5.3 y
+    # off float32 on synthetic streams, this keeps it within 0.2 y on average (0.3 y at most) at 8.3 MB
+    keep = ("/head/", "/embed/", "f_proj", "b_proj")
+    exclude = [n.name for n in onnx.load(str(out / "stream.onnx")).graph.node
+               if n.op_type == "MatMul" and any(k in n.name for k in keep)]
+    quantize_dynamic(str(out / "stream.onnx"), str(out / "stream.int8.onnx"), weight_type=QuantType.QInt8,
+                     per_channel=True, op_types_to_quantize=["MatMul"], nodes_to_exclude=exclude)
     age8, took8 = app_run(ort.InferenceSession(str(out / "stream.int8.onnx"), opts, providers=["CPUExecutionProvider"]))
 
     class _Pool:
@@ -483,7 +491,13 @@ def export(run_dir: Path, out: Path | None = None, chunk: int = 25, window_s: fl
     record["app"] = {
         # the order the head was fitted with: prepare_signal's 0.5-8 Hz band, scale and gate, then the head's own
         # band (lowpass) over each whole window last
-        "recipe": f"band-pass 0.5-8 Hz, resample to {c.sample_rate:g} Hz, cut {window_s:g} s windows, robust-scale "
+        "recipe": "negate the Samsung SDK's green PPG (its value falls as blood volume rises); over the whole "
+                  "contiguous recording, before any windows are cut: interpolate gaps of up to 0.5 s linearly and "
+                  "mark longer gaps invalid (zero), subtract the median of the valid samples, band-pass 0.5-8 Hz "
+                  "with a zero-phase 2nd-order Butterworth (forward-backward second-order sections, 60 samples of "
+                  "odd padding at each end, as scipy's sosfiltfilt), resample to "
+                  f"{c.sample_rate:g} Hz (polyphase), then cut {window_s:g} s windows (dropping any that touch an "
+                  "invalid sample), robust-scale "
                   "each (median, IQR/1.349), drop windows the quality gate refuses (periodicity < 0.35 or any "
                   "|x| > 20)"
                   + (f", then remove every frequency above {cutoff:g} Hz from each kept window (FFT over the window)"
@@ -492,7 +506,8 @@ def export(run_dir: Path, out: Path | None = None, chunk: int = 25, window_s: fl
                   "recurrent_state/conv_state at each window's start, keep pool_sum/pool_count across windows; "
                   "the age after the last chunk is the person's estimate",
         "parity_vs_window_embedding_years": abs(age - reference),
-        "int8": {"graph": "stream.int8.onnx", "bytes": (out / "stream.int8.onnx").stat().st_size,
+        "int8": {"graph": "stream.int8.onnx", "float32_nodes": keep,
+                 "bytes": (out / "stream.int8.onnx").stat().st_size,
                  "age_vs_fp32_years": abs(age8 - age), "chunk_ms_median": 1000 * float(np.median(took8[1:]))},
         "parameters": int(sum(p.numel() for p in encoder.parameters())),
         "chunk_ms_median": 1000 * float(np.median(took[1:])), "threads": threads,

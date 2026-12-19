@@ -533,6 +533,26 @@ def test_a_head_cycle_trains_one_group_per_step_and_reads_only_its_stores(genome
         assert res.exit_code != 0 and why in MGT.flat(res.output + repr(res.exception)), bad
 
 
+def test_a_head_s_own_loss_scale_is_parsed_recorded_and_refused_when_wrong(genomes, tmp_path, monkeypatch):
+    """--xhead-scale NAME=W: parsed per head, said in the log and kept in the run record; a name that is no head, a
+    head given twice and a factor that is no number >= 0 are refused."""
+    from kron_dna import xheads as XH
+    assert XH.parse_scales(["a=0.1", "b = 2"], ["a", "b", "c"]) == {"a": 0.1, "b": 2.0}
+    assert XH.parse_scales([], ["a"]) == {}
+    for bad, why in ((["x=1"], "not a head"), (["a"], "not NAME=W"), (["a=1", "a=2"], "given twice"),
+                     (["a=-1"], ">= 0"), (["a=much"], ">= 0")):
+        with pytest.raises(ValueError, match=why):
+            XH.parse_scales(bad, ["a", "b"])
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    out = tmp_path / "scaled"
+    res, _ = run(cli, monkeypatch, root, out, child + ["--xhead-scale", "dnase=0.1"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "--xhead-scale: dnase x 0.1" in MGT.flat(res.output)
+    assert json.loads((out / "run_record.json").read_text())["xheads"]["scale"] == {"dnase": 0.1}
+    res, _ = run(cli, monkeypatch, root, tmp_path / "bad", child + ["--xhead-scale", "nohead=0.1"])
+    assert res.exit_code != 0 and "not a head" in MGT.flat(res.output + repr(res.exception))
+
+
 def test_a_head_in_fewer_groups_gets_its_loss_scaled():
     from kron_dna import xheads as XH
     g = XH.parse_cycle("a,b;a;c", ["a", "b", "c"])
@@ -836,3 +856,25 @@ def test_a_plain_resume_takes_a_genome_added_to_the_splice_head_only_when_told(g
     assert end["config"]["xheads"] == mid["config"]["xheads"]            # shared channels: the same outputs
     g = pl.read_csv(out / "xheads_genomes.csv")
     assert g.filter((pl.col("head") == "splice") & (pl.col("genome") == "gB")).height > 0
+
+
+def test_a_further_genome_without_some_heads_stores_trains_those_heads_on_the_primary_only(genomes, tmp_path,
+                                                                                            monkeypatch):
+    """(14 Dec, astra's loading audit) gB has a splice store and no DNase store: its rows build no DNase targets
+    (None in the batch, no zeros window), the run trains, the DNase head still trains on the primary's rows, and
+    the splice head on both. The weights are those of the old zeros path (checked by running this test on both)."""
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    lab_h = splice_labels(tmp_path, genomes["hgt"], "lab_h")
+    lab_b = splice_labels(tmp_path, genomes["gB"], "lab_b")
+    args = [a if a != "splice:2" else f"splice:{lab_h}" for a in child] + [
+        "--genome", "gB:0.5:0", "--xhead-only", "0", "--xhead-species", f"splice=gB:{lab_b}", "--stop-step", "10"]
+    out = tmp_path / "mixed"
+    res, _ = run(cli, monkeypatch, root, out, args)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    x = pl.read_csv(out / "xheads.csv")
+    assert x.filter(pl.col("head") == "dnase")["updates"].max() > 0
+    assert x.filter(pl.col("head") == "splice")["updates"].max() > 0
+    e = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    for k_, v_ in e["model"].items():
+        if torch.is_floating_point(v_):
+            assert torch.isfinite(v_).all(), k_

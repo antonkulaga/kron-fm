@@ -139,6 +139,9 @@ def cmd_classes(a):
     acc = {c: [0.0, 0, 0] for c in range(7)}
     rep_acc, cpg = {v: [0.0, 0] for v in (0, 1)}, {v: [0.0, 0] for v in (0, 1)}
     gc_acc, allbits, per_win, t0 = {q: [0.0, 0] for q in range(4)}, [], [], time.time()
+    # (14 Dec, KronLSTM paper's weak spot: recall falls when the same key recurs) loss by the repeat density of the
+    # 64 kb before each masked base (quartiles of the share of repeat bases there), repeats and the rest apart
+    dens_acc = {(q, v): [0.0, 0] for q in range(4) for v in (0, 1)}
     for w, row in enumerate(win.iter_rows(named=True)):
         off = int(row["bases_offset"])
         codes = gen.codes(row["chrom"], row["start"] - FL, row["end"] + FL)
@@ -149,6 +152,10 @@ def cmd_classes(a):
         cp[:-1] |= dinuc
         cp[1:] |= dinuc
         ws, wn = 0.0, 0
+        wr = {v: [0.0, 0] for v in (0, 1)}
+        rep_ctx = gen.repeat[off - 65536:off + WIN] > 0 if off >= 65536 else np.concatenate(
+            [np.zeros(65536 - off, bool), gen.repeat[0:off + WIN] > 0])
+        dens = (np.cumsum(rep_ctx)[65536:65536 + WIN] - np.cumsum(rep_ctx)[0:WIN]) / 65536.0
         for k in range(a.passes):
             pos, bits, hit = r.masked(codes, 1000 * w + k)
             for c in range(7):
@@ -156,12 +163,18 @@ def cmd_classes(a):
                 acc[c][0] += bits[m].sum(); acc[c][1] += m.sum(); acc[c][2] += hit[m].sum()
             for v in (0, 1):
                 m = rp[pos] == v; rep_acc[v][0] += bits[m].sum(); rep_acc[v][1] += m.sum()
+                wr[v][0] += bits[m].sum(); wr[v][1] += m.sum()
+                dq = np.clip((dens[pos] * 4).astype(int), 0, 3)
+                for qd in range(4):
+                    md = m & (dq == qd); dens_acc[(qd, v)][0] += bits[md].sum(); dens_acc[(qd, v)][1] += md.sum()
                 m = cp[pos] == v; cpg[v][0] += bits[m].sum(); cpg[v][1] += m.sum()
             q = np.clip((gc[pos] * 4).astype(int), 0, 3)
             for v in range(4):
                 m = q == v; gc_acc[v][0] += bits[m].sum(); gc_acc[v][1] += m.sum()
             ws += bits.sum(); wn += bits.size; allbits.append(bits.astype(np.float16))
-        per_win.append(dict(window=row["window_id"], chrom=row["chrom"], start=row["start"], bits=ws / wn))
+        per_win.append(dict(window=row["window_id"], chrom=row["chrom"], start=row["start"], bits=ws / wn,
+                            repeat_share=float(rp.mean()), bits_repeat=wr[1][0] / max(wr[1][1], 1),
+                            bits_other=wr[0][0] / max(wr[0][1], 1)))
         if w % 8 == 0:
             print(f"window {w + 1}/{win.height} {ws / wn:.3f} bits, {time.time() - t0:.0f} s", flush=True)
     ab = np.concatenate(allbits).astype(np.float32); tot = ab.sum(); srt = np.sort(ab)[::-1]
@@ -171,6 +184,8 @@ def cmd_classes(a):
                               share_of_loss=v[0] / tot) for c, v in acc.items()],
                by_repeat=[dict(repeat=bool(v), bits=x[0] / max(x[1], 1), n=int(x[1])) for v, x in rep_acc.items()],
                by_gc=[dict(gc=f"{25 * v}-{25 * v + 25}%", bits=x[0] / max(x[1], 1), n=int(x[1])) for v, x in gc_acc.items()],
+               by_context_repeat_density=[dict(density=f"{25 * q}-{25 * q + 25}% of the prior 64 kb", repeat=bool(v),
+                                               bits=x[0] / max(x[1], 1), n=int(x[1])) for (q, v), x in dens_acc.items()],
                by_cpg=[dict(cpg=bool(v), bits=x[0] / max(x[1], 1), n=int(x[1])) for v, x in cpg.items()],
                loss_concentration={f"top{p}%": float(srt[:int(len(srt) * p / 100)].sum() / tot) for p in (1, 5, 10, 25)},
                per_window=per_win)
@@ -312,6 +327,9 @@ def cmd_reset(a):
     win, gen, r = windows(a.bench, a.windows), Genome(), Runner(a.ckpt, heads=("dnase",))
     ds, consts = _dnase_setup(a, r)
     tgt = np.load(f"{a.bench}/target_dnase_128.npy")[:win.height]
+    if getattr(a, "chroms", None):                   # (14 Dec, astra 650000447) one chromosome's windows apart
+        keep_ = np.array([c in a.chroms for c in win["chrom"].to_list()])
+        win, tgt = win.filter(pl.Series(keep_)), tgt[keep_]
     rows = [gen.codes(row["chrom"], row["start"] - FL, row["end"] + FL) for row in win.iter_rows(named=True)]
     base = _condition(r, gen, rows, ds, consts)
     res = dict(ckpt=a.ckpt, windows=win.height, base_dnase_r=_pooled_r(tgt, base[0]), base_bits=float(base[1].mean()), reach={})
@@ -322,6 +340,68 @@ def cmd_reset(a):
         res["reach"][str(reach)] = _paired(tgt, base, _condition(r, gen, rows, ds, consts, seg_fn=lambda: seg))
         print(reach, json.dumps(res["reach"][str(reach)]), flush=True)
     json.dump(res, open(a.out, "w"), indent=1)
+
+
+def cmd_represet(a):
+    """(14 Dec, astra 649962347) does the core read earlier copies of a repeat, or are repeat positions just easier?
+    The same masked positions are scored with the whole 1 Mb history and with the core's recurrence restarted REACH
+    bases before and after the central window (``reset``'s segments; local context and the conv path unchanged).
+    The paired loss change is reported for repeat and other positions, by the repeat share of the cut history (the
+    64 kb beyond the reset on the left): if distant copies help, cutting them costs more where that history is
+    repeat-rich. Windows are resampled together for the intervals."""
+    win, gen, r = windows(a.bench, a.windows), Genome(), Runner(a.ckpt)
+    reach = a.reach
+    bins = CTX // r.unit
+    lo, hi = (FL - reach) // r.unit, (FL + WIN + reach) // r.unit
+    seg = torch.zeros(1, bins, dtype=torch.long, device=r.dev); seg[:, lo:hi] = 1; seg[:, hi:] = 2
+    per = []                                         # per window: {(group): [sum of delta bits, n]}
+    for w, row in enumerate(win.iter_rows(named=True)):
+        off = int(row["bases_offset"])
+        codes = gen.codes(row["chrom"], row["start"] - FL, row["end"] + FL)
+        rp = gen.repeat[off:off + WIN] > 0
+        c0 = max(off - reach - 65536, 0)
+        hist = float((gen.repeat[c0:off - reach] > 0).mean()) if off - reach > c0 else 0.0
+        acc = {}
+        for k in range(a.passes):
+            g = torch.Generator(device=r.dev).manual_seed(1000 * w + k)
+            seq = torch.from_numpy(codes).to(r.dev)
+            inp, lab = G.mask_bases(seq[FL:FL + WIN], 0.15, generator=g)
+            s2 = seq.clone(); s2[FL:FL + WIN] = inp
+            m = lab >= 0
+            bits = []
+            for sg in (None, seg):
+                lg = r.run(s2, sg)
+                bits.append(F.cross_entropy(lg[m], lab[m], reduction="none") / np.log(2))
+            d = (bits[1] - bits[0]).cpu().numpy()
+            pos = m.nonzero().squeeze(1).cpu().numpy()
+            for rv in (0, 1):
+                mm = rp[pos] == rv
+                x = acc.setdefault(rv, [0.0, 0, 0.0]); x[0] += float(d[mm].sum()); x[1] += int(mm.sum())
+                x[2] += float(bits[0].cpu().numpy()[mm].sum())
+        per.append(dict(window=row["window_id"], history_repeat_share=hist,
+                        **{f"{'repeat' if rv else 'other'}_{key}": v for rv, x in acc.items()
+                           for key, v in (("delta_bits", x[0] / max(x[1], 1)), ("n", x[1]), ("bits", x[2] / max(x[1], 1)))}))
+        if w % 8 == 0:
+            print(f"window {w + 1}/{win.height}", flush=True)
+    hs = np.array([p["history_repeat_share"] for p in per]); cut = np.median(hs)
+    rng = np.random.default_rng(0)
+    out = []
+    for grp, sel in (("repeat-rich history", hs > cut), ("repeat-poor history", hs <= cut)):
+        idx = np.flatnonzero(sel)
+        for kind in ("repeat", "other"):
+            dv = np.array([per[i][f"{kind}_delta_bits"] for i in idx]); nv = np.array([per[i][f"{kind}_n"] for i in idx])
+            mean = float((dv * nv).sum() / max(nv.sum(), 1))
+            boots = []
+            for _ in range(1000):
+                b = rng.integers(0, len(idx), len(idx))
+                boots.append((dv[b] * nv[b]).sum() / max(nv[b].sum(), 1))
+            out.append(dict(history=grp, positions=kind, windows=int(len(idx)), delta_bits=mean,
+                            ci95=[float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))]))
+    res = dict(ckpt=a.ckpt, step=int(r.state.get("step", -1)), reach=reach, windows=win.height, passes=a.passes,
+               median_history_repeat_share=float(cut), groups=out, per_window=per)
+    json.dump(res, open(a.out, "w"), indent=1)
+    for o in out:
+        print(json.dumps(o), flush=True)
 
 
 def cmd_cpg(a):
@@ -437,6 +517,8 @@ def cmd_flanks(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("represet"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("out")
+    p.add_argument("--reach", type=int, default=8192); p.add_argument("--windows", type=int, default=0); p.add_argument("--passes", type=int, default=1)
     p = sub.add_parser("classes"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("genes")
     p.add_argument("out"); p.add_argument("--passes", type=int, default=4); p.add_argument("--limit", type=int, default=0)
     for name, n in (("core", 6), ("layers", 32), ("skips", 6)):
@@ -446,6 +528,7 @@ def main():
     p.add_argument("--sets", nargs="+", default=["1-5", "7-9", "0-9"]); p.add_argument("--windows", type=int, default=32)
     p = sub.add_parser("reset"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("out")
     p.add_argument("--reach", nargs="+", type=int, default=[8192, 32768, 131072]); p.add_argument("--windows", type=int, default=32)
+    p.add_argument("--chroms", nargs="+", default=None, help="only these chromosomes' windows (after --windows)")
     p = sub.add_parser("cpg"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("out")
     p.add_argument("--windows", type=int, default=32); p.add_argument("--passes", type=int, default=2)
     p = sub.add_parser("spans"); p.add_argument("ckpt"); p.add_argument("bench"); p.add_argument("out")
@@ -455,7 +538,7 @@ def main():
     p.add_argument("--keep", nargs="+", type=int, default=[0, 32768, 131072]); p.add_argument("--windows", type=int, default=32)
     a = ap.parse_args()
     dict(classes=cmd_classes, core=cmd_core, layers=cmd_layers, skips=cmd_skips, joint=cmd_joint, reset=cmd_reset,
-         cpg=cmd_cpg, spans=cmd_spans, flanks=cmd_flanks)[a.cmd](a)
+         cpg=cmd_cpg, spans=cmd_spans, flanks=cmd_flanks, represet=cmd_represet)[a.cmd](a)
 
 
 if __name__ == "__main__":
