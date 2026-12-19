@@ -204,3 +204,30 @@ encoder with SADL (651854995). No current run trains on cattle, rat or the liver
   windows on a 2080 Ti); merged design B (hide by cell type and assay). Open with Anton: pair loss in the full runs
   (human decisions 651851721, default off); card for the next from-scratch run (pause the 8 Dec run; scancel is
   denied to this session, kit #1294).
+
+19 Dec 01:50 CET. State after the night's first half:
+- **A100 freed on Anton's word (651912251, 651915364)**: stopped the 10 Dec 32 bp full run (6866232, gpu13 card 1) at
+  01:25; checkpoint.pt from 00:26 (~step 86,500) and checkpoint-step85000.pt kept, resumable. It was the weakest at
+  the same step (80k: bind89 0.631, HAR89 0.616, MFASS 0.354; 24 tracks 0.616). The 8 Dec run (6792655) was NOT
+  stopped; I had nominated it earlier on the wrong criterion (furthest along). scancel went through this time.
+- **itmz cap lesson**: the cap was full (320) with 97 higher-priority jobs of another user queued; cancel + resubmit
+  under itmz lost the 4 cores and the new job sat PENDING (AssocGrpCpuLimit) with the card idle. `--account=cluster
+  --partition=gpu1024` starts at once on gpu11-13 (AllowAccounts=ALL, preemption is by partition, so not preempted
+  there). Used for the JEPA; told astra and dna-builder.
+- **On gpu13 card 1**: `all-conv-stop-b4` (6934511, account cluster): all-species JEPA, learned detached target,
+  batch 4, 17.6 GB, 0.55 s a step + 0.6 s waiting for data (4 workers on 4 cores: more cores would nearly double
+  it). ~21 GB left on the card for astra's and dna-builder's paired-window / contact experiments, which have first
+  claim. Readouts scheduled (probe-all-b4-10k/30k.json, against all-conv-stop at the same step).
+- **Readouts in (24 tracks, floor 0.169; supervised 64 bp full 10k 0.364, 20k 0.383, 80k 0.404)**: human-only JEPA at
+  10k: fixed 0.393, learned 0.398 (+0.004 [-0.015, +0.018]); SADL off 0.392 (off minus on -0.001 [-0.017, +0.010]:
+  the 5k cost of SADL is gone). Merged one-core (tracks through the DNA core), 5k: 0.301 vs 0.351 matched fixed
+  (-0.050 [-0.063, -0.037]); not detached 0.215. Posted 651931376.
+- **Due**: all-species 10k readout ~02:15 (probe-all-10k.json: human-only vs all-species fixed and learned), long 30k
+  ~05:00, all-species 30k ~06:45, b4 10k ~05:00. In the next JEPA post correct one number: dog's held-out
+  correlation at 8,000 steps is 0.107 (I quoted 0.14, the 7,000-step value); cat 0.284.
+- **Arm names** (Anton did not follow "control"): "fixed target" and "learned target"; explain in plain words.
+- **Next builds**: per-CpG methylation reader for the track table (store: dna-builder's single-CpG set, pos.i64 +
+  values.f16; Anton: per CpG matters for ageing); 16 bp DNA-encoder arm; merged design B. Anton's wider thread
+  tonight (general chat): paired distant windows, contact head (plan docs/plans/contact-head-2026-12-19.md, 99f40a9;
+  src/kron_dna/contacts.py exists), knockout/CRISPRi screens as training data; astra and dna-builder run those
+  experiments, the head's training is the trainer's when it comes to a run.
