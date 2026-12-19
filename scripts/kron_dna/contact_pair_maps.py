@@ -169,13 +169,13 @@ def main(argv: list[str]) -> None:
         left, right = side(a, a - step, s_anchor), side(a, a + step, s_anchor)
         if left is None or right is None:
             continue
-        rows.append((left, right))
+        rows.append((a, left, right))
     print(f"{len(rows)} held-out anchors in {time.time() - t0:.0f} s", flush=True)
     if not rows:
         raise SystemExit("no anchor with a partner on both sides")
 
     score, sep_keep, anchor_of, agree_score = [], [], [], []
-    for n, (L, R) in enumerate(rows):
+    for n, (_at, L, R) in enumerate(rows):
         key = {(int(c), int(abs(s))): k for k, (c, s) in enumerate(zip(L["anchor"], L["sep"]))}
         idx_l, idx_r = [], []
         for k, (c, s) in enumerate(zip(R["anchor"], R["sep"])):
@@ -224,8 +224,12 @@ def main(argv: list[str]) -> None:
         cell=stores.cell, anchors=int(len(np.unique(anchor_of))), choices=int(len(score)),
         score=overall, ci95=[lo, hi], null=0.5, min_gap=min_gap, agreeing_choices=int(len(agree)),
         score_where_they_agree=float(agree.mean()) if len(agree) else float("nan"), by_separation=bands,
+        # the anchor's index AND where it is: without the base offset a result cannot be re-sliced by
+        # chromosome or by region, which is half of what keeping the rows is for (caught 19 Dec, when the
+        # copy-neutral subset turned out to be "chr8 only" and the finished runs could not answer it)
         per_choice=dict(score=[float(x) for x in score], separation_cells=[int(x) for x in sep_keep],
-                        anchor=[int(x) for x in anchor_of]),
+                        anchor=[int(x) for x in anchor_of],
+                        anchor_at=[int(rows[int(x)][0]) for x in anchor_of]),
         note="Choices where the two maps disagree about which of an anchor's two equidistant partners it "
              "touches more. A predictor whose answer does not depend on which map it is asked about gives "
              "both maps the same ordering, so on a disagreeing choice it is right on exactly one: it scores "

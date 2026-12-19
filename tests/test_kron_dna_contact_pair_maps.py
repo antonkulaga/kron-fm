@@ -93,3 +93,17 @@ def test_the_gap_must_be_real_in_both_maps_not_just_one():
     ya_y, yb_y = np.array([2.0]), np.array([1.99])   # a wobble in map Y, pointing the other way
     assert PM.disagreeing(ya_x, yb_x, ya_y, yb_y).tolist() == [True]
     assert PM.disagreeing(ya_x, yb_x, ya_y, yb_y, min_gap=0.1).tolist() == [False]
+
+
+def test_a_result_can_be_resliced_by_region_from_its_own_rows():
+    """What the anchor's base offset is for. A result that records only the anchor's *index* cannot answer
+    "what does this look like on chr8 alone" — which is exactly what was asked of the finished runs on
+    19 Dec, when the copy-neutral subset turned out to be one chromosome. With the offset, the slice is
+    arithmetic on the file; without it, the card runs again."""
+    rows = dict(score=[1.0, 0.0, 1.0, 0.5], anchor=[0, 0, 1, 1],
+                anchor_at=[1_000_000, 1_000_000, 300_000_000, 300_000_000])
+    at = np.array(rows["anchor_at"])
+    score = np.array(rows["score"])
+    first = (at < 250_000_000)                       # a contig boundary, as a genome layout gives one
+    assert score[first].tolist() == [1.0, 0.0] and score[~first].tolist() == [1.0, 0.5]
+    assert score[first].mean() == 0.5 and score[~first].mean() == 0.75
