@@ -466,3 +466,24 @@ methylation fixed 0.443 (level), with methylation learned 0.422 (-0.020 [-0.036,
 0.148 vs 0.256). Reading: methylation teaches the encoder only through the learned target. Proposed next test
 (said in the post, to put to dna-builder and astra with the A100 result ~10:00): a learned target with a state
 per assay group, so RNA is not crowded out.
+
+19 Dec 09:55 CET.
+- **Headline (posted 652087177; milestone keep `kron-dna-milestone-2026-12-19-jepa` 652087321)**: all-species JEPA,
+  learned target, 4 windows a step (`all-conv-stop-b4`, ended 09:43, 7 h 50 min on the shared A100): **0.515 on the
+  24 tracks at 30k** (ATAC 0.665, histone 0.544, PRO-cap 0.459, polyA 0.442, total RNA 0.462), vs one window 0.438
+  (+0.077 [+0.060, +0.094]), human-only fixed 0.459, supervised framep 380k 0.459, 64full 80k 0.404. RNA gap closed:
+  it was windows seen (4w x 10k = 40k windows 0.437 ~ 1w x 30k 0.438), not window length and not a per-assay target
+  (both my earlier guesses, withdrawn in the post). Caveat said: ridge on frozen states; supervised models' own
+  heads score 0.58-0.66, AlphaGenome 0.705; **next experiment proposed: heads trained on the JEPA encoder** (small
+  card), not started (needs Anton's yes: a new arm).
+- **Next A100 run started under my default** (D14 card; asked Anton in the post, human decisions keep
+  `jepa-90k-card` 652087315): job **6940982** `allcpg-conv-stop-b4-90k` (gpu13 card 1, account cluster, 8 cores,
+  `--workers 7`, code ac2fb50): sources-all-finest-cpg.json, learned target (`--track-kind conv --stop-target
+  --dna-reg 0`), `--batch 4 --steps 90000`, keeps at 1k/5k/10k/20k/30k/50k/70k/90k. ~1 s a step -> ends ~20 Dec
+  12:00; 10k readout ~12:45 (no waiter armed yet: arm `cmd_when.sh`/`probe_when.sh` once it trains). First check:
+  memory with methylation at batch 4 (expect ~18-20 GB), and the manifest's args. Stop it if dna-builder or astra
+  need more than the ~20 GB left on the card.
+- Readouts submitted for `all-conv-stop-b4` 30k: `sprobe-b4-30k.json` (job 6940983), `cprobe-b4-30k.json` (6940984).
+- Smoke 2 of the regular recipe: job 6940915 (`smoke-more2`; smoke 1 + CHM13 NTv3), ~10:20. Mouse T2T RNA at 32 bp
+  is **opt-in** in mkargs (`WITH_T2T_RNA=1`) since its store was not complete at smoke time (builder's job 6938962
+  still running at 09:45); it joins the 12:40 restart only if a smoke with it passes by ~12:15.
