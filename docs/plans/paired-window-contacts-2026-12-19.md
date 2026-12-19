@@ -72,6 +72,27 @@ not as a ceiling, which it is not (astra, 651949216).
 ordinary context, where the single-window path already works, and pooling those into one number would let
 them carry the headline for a loader whose entire reason to exist is the range beyond them.
 
+## The screen has been run, and it passes (2026-12-19 05:30, job 6937289)
+
+`results/contact-partner-probe.md` in the paper repo. On 20,074 held-out cell pairs more than 1 Mb apart,
+one map (`intact-gm12878-100kb`), frozen trunk, ranking at a fixed separation:
+
+| | additive | **interaction** | shuffled partner |
+|---|---|---|---|
+| past 1 Mb | 0.6266 | **0.6735** | 0.5309 |
+
+The interaction model beats both, in every band out to 20 Mb, which is the condition for building the head.
+
+**Two things this changes in the plan below.**
+
+1. **The head's baseline is the additive model, not chance.** 0.627 of the 0.674 is available without any
+   interaction between the two ends: most of what is predictable is per-cell propensity. A cross-window head
+   that scores 0.65 would be worse than a linear probe on one end at a time.
+2. **The measure to build against is "pick the partner", not "score the pair"** (astra, 652005145). The
+   ranking above compares two pairs whose A cells differ, so A's own propensity helps it. Holding A fixed and
+   giving it its true partner against a decoy at the same separation removes that, and is the question a
+   loader has to answer to be worth anything. It is measured in the same script and reported beside the rest.
+
 ## What I would check before building any of it
 
 1. **Does the trunk's representation of a window carry anything about a partner 10 Mb away?** The cheapest
