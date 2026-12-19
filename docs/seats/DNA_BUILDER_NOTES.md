@@ -2831,3 +2831,26 @@ model's own head instead of a ridge.
 - **The rows are kept** (`per_target`, `target_columns`, `target_cell_types` in the result JSON, plus each row's
   bootstrap interval): a pooling by cell type, by band of targets or over resampled windows is answered from the
   file, with no second run on a card.
+
+## The paired loader, piece four (19 Dec)
+
+`scripts/kron_dna/contact_pair_score.py` (cd77eee, 6 tests): the anchor-choice measure read by a **trained**
+`ContactPairHead` instead of a ridge on pooled states. All four pieces now exist:
+
+| piece | file | state |
+|---|---|---|
+| the pair loader | `src/kron_dna/contacts.py` `ContactStores.pair` | built, tested |
+| the head | `src/kron_dna/contacts.py` `ContactPairHead` | built, tested |
+| the sampler and training | `scripts/kron_dna/contact_pair_train.py` | built, tested, **never run** |
+| the measure on a trained head | `scripts/kron_dna/contact_pair_score.py` | built, tested, **nothing to score yet** |
+
+**The bar is 0.6549 past 1 Mb and +0.0946 over the additive control**, from the ridge on the same trunk
+(`results/contact-anchor-choice.md`). The script refits that control on its own training anchors and prints
+whether both were cleared. A head under the ridge has not earned the loader.
+
+**The head cannot answer "the one on the left."** Its pair term is `l_a ⊗ r_b + l_b ⊗ r_a` and the distance
+enters as `|separation|`, so its score is the same whichever window is called the anchor — and a head that
+reads only the distance ties at exactly a half on this measure. Both are tests, not arguments.
+
+**Next on this thread:** train one head (`contact_pair_train.py` has never been run end to end on real data,
+so expect the first run to be a smoke run), then score it.
