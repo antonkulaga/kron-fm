@@ -743,3 +743,28 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
   5k/10k/20k/30k) plus the readout flags; the weight is read off the smoke's readout against pred at step 120. A
   second weight would be a new arm: Anton's yes.
 - Context nudge at 14:40 (199k tokens): reset after the run is launched and the 92,000 evaluation is posted.
+
+19 Dec 15:00 CET. **64 bp run's first evaluation at step 92,000: passed (posted 652175734, #kron-fm > general chat).**
+- Held-out 1.638 bits/base on the 32 fixed windows (91,000 before the restart: 1.639). The evaluation line's
+  "held-out 1.637" against the old 1.611 is one window per genome and not comparable step to step. Peak 30.7 GiB
+  (old 30.4), 2.19 h per 1000 steps with the evaluation (old 2.23).
+- New sets after 1000 steps: mouse T2T DNase 0.619 (436), chiphr 0.583 (201), chip492b 0.470 (532), chiptf 0.383
+  (196), RNA 0.298 (620), CAGE 0.271 (598); `rna462b on chm13v2` (PRO-seq) **0.522** (3; the smoke's -0.03 was
+  initialisation, no word to the builder needed); ntv3 on hg38 0.465 (34), on chm13v2 0.427 (30); starr6 0.335 (6);
+  liver chip492b on fcat 0.461, ddel 0.413, mbid 0.367, mdom 0.174, lalb 0.109 (4 each).
+- Old heads against their own step-to-step scatter over the old run's evaluations 84k-91k (sd of successive
+  differences, e.g. dnase196b 0.046, cage1198 0.150): 19 of 21 within 1.3 sd. **Watch at 93,000 (~17:10): siteuse
+  0.490 vs 0.550 (sd 0.017, -3.6 sd), eclip1026 0.473 vs 0.360 (sd 0.057, +2.0).** If siteuse stays low, look at
+  what the restart changed for it (weight EMA restarted from the current weights; the rows of dnase196b / rna462b
+  were re-matched, siteuse's were not).
+- **Gap: no held-out score for ntv3_cattle / ntv3_rat** in the evaluation (all `ntv3 on <genome>` lines but chm13v2
+  are nan over 0 channels). To ask dna-builder (said in the post).
+- Job comment: next=eval at step 93000, ~17:10.
+- Anton's question in #agent-chat > kron-fm tracks (652174865, ARCHS4/recount other species): answered by
+  rna-age/lead (652175205) and dna-builder (652175663); nothing from me.
+- Redesign: builder corrected its caveat and said no mask change before the run; measure the mask's effect after
+  it by scoring at two `--hide` settings, each with its own `fused-probe` (652174944). Training smoke at step 20:
+  readout 0.731 on 12,749 hidden columns against pred 1.152, 0.94 s a step, 6.6 GB. Launch script written:
+  `jepatracks/launch-fuse-readout.sh [W] [NODE]` (run `fuse-readout-conv-stop`, job `kron-dna-jt-fuse-readout`,
+  then waiters for `jepa-readout` and `fused-probe` at 10k/20k/30k). Not launched yet: both smokes first, and a
+  `fused-probe` smoke on the smoke checkpoint (the ridge path on a checkpoint that holds a readout head is unrun).
