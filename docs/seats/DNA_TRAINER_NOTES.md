@@ -448,3 +448,13 @@ and counts an NTv3 per-base set whose binned copy is read; main 2af1cf1; run it 
   on the smoke-2 args with the three held-out strains (expect 31 of 43 used) for the launch post.
 - Launch post must name: the checkpoint step before the switch (writer), mouse T2T RNA's weakest lift (r 0.892, 11
   channels below .999), the NTv3 head's human repeat, starr6 at scale 0.1, code ac2fb50, the audit table.
+
+19 Dec 09:00 CET.
+- Full suite at ac2fb50: **1101 passed, 149 skipped** (65 min, job 6939024); main pushed with `--xhead-scale`; the
+  pending twin 6939003 cancelled.
+- gpu11 still draining: mail text posted 652072136, human decisions `gpu11-drain` edited to point at it. Open until
+  an admin resumes the node; Anton sends the mail.
+- Builder (652057099): CHM13 PRO-seq at 32 bp written and checked; mouse T2T RNA at 32 bp ~09:15 (job 6938962), its
+  per-channel check to follow. Then smoke 2 (adds T2T RNA + CHM13 NTv3), ~35 min.
+- allcpg-fixed ended 08:44; allcpg-conv-stop at 28,150 at 08:58 (-> ~09:23); then `cprobe-30k` and the handoff's
+  probe/sprobe waiters fire.
