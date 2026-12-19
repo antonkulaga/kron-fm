@@ -678,3 +678,15 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
   **D: KronLSTM predictor against the MLP** (one matched ~7 h run, small card, needs dna-builder's predictor option)
   to the red ask 652143970 (edited) and to the keep `jepa-next-arms`; told him under 652143803. Not started.
   The handoff file was amended and handed again.
+
+19 Dec 13:10 CET (new session after the reset; `handoff-19dec-1315.md` read and worked from).
+- Inbox empty at 13:04; queue matches the handoff (6943260, 6940982, the two gpu11 runs, kron-progress 6942608
+  pending); the four `cmd_when.sh` waiters (pids 3886894-97) alive. JEPA 90k run at step 14,250, 0.57-0.61 s a step.
+- 64 bp run: only the 91,100 line so far (8.4 s a step). A background wait in this session reads the 91,300 line
+  (~13:25) for the speed check.
+- Recipe for the redesign run, read from `fuse-conv-stop/manifest.txt` (code 6cb3021, job 6936132): `jts.sbatch`,
+  GPUrequeue / cluster, one 2080 Ti (gpu6 then), 4 cores, 96 G, `--exclude=gpu1,gpu3,gpu4,gpu5`; sources
+  `sources-all-finest-cpg.json`, cell 64, window 131,072, batch 1, 30,000 steps, lr 2e-4, warmup 500, fp16, seed 0,
+  bank 16, `--fuse`, dna_only 0.3, learned detached target (`stop_target`), level 5 / cov 5 / sadl 0.01 / reg 1,
+  pred loss corr + mse 0.1. It ran 0.80 s a step, 6.5 GB, 6 h 46 min. The builder's commit adds the readout head's
+  flags; smoke on it first.
