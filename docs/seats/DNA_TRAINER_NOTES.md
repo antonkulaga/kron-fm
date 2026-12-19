@@ -364,3 +364,16 @@ what is due at which hour, the open asks, the 12:00 default launch of the regula
   0.290, mouse 0.435, cattle 0.536, rat 0.512 (first), liver 0.443. 24 benchmark tracks: all-species fixed 0.442,
   learned 0.438 vs human-only 0.459 (-0.017 [-0.029, -0.005]; 55 % of its steps were human). Macaque (1 mark stored
   twice): learned -0.167, but supervised (never trained on it) -0.147 too: the human-only reference is high there.
+
+19 Dec 06:50 CET.
+- **Per-CpG methylation readout built** (main a4e7a65, 41 jtrack tests; run worktree `.worktrees/run-a4e7a65`):
+  `jepa_tracks.py cpg-probe OUT LABEL=CKPT ... --sources sources-all-finest-cpg.json [--untrained L=CKPT]
+  [--against L]`: the state of each CpG's cell -> one ridge per profile on its measured sites; Pearson per profile
+  over the held-out windows' measured sites (48 fit / 24 held-out windows, 81,572 sites, 296 Wreath profiles).
+  Launcher `jepatracks/cmd.sbatch` (env CMD OUT ARGS CODE: any readout command); waiter `cmd_when.sh NAME CMD
+  "EXTRA" AGAINST LABEL=CKPT ... [-- UNTRAINED=CKPT]` (CODE from env).
+- **Per CpG at 10k (posted 652031034)**: with methylation learned 0.648, supervised 64full 80k 0.646, with
+  methylation fixed 0.637, no methylation learned 0.630, fixed 0.622, untrained 0.346. With minus without (fixed):
+  +0.015 [-0.003, +0.040]; learned +0.025 [-0.004, +0.081]. Not settled.
+- Waiters running: `cprobe-30k` (pid 3985559; ~09:30) and `cprobe-fuse-30k` (pid 3985560; with merged, ~10:15), plus
+  the handoff's (`ps -u uq2347 -o pid=,args= | grep '[_]when'`).
