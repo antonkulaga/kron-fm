@@ -806,3 +806,16 @@ cluster), out `jepatracks/fuse-readout-conv-stop`, code 70bec7b (`.worktrees/run
 - 15:09: builder landed the cattle/rat fallback, **c0918c5 on `dna-builder`** (652178642): per row, each genome's
   own held-out code (4, else 3), with a start-up line `NTv3 held-out score reads: ...`. For the 64 bp run's next
   restart: run worktree at a commit that holds it, a smoke first; report cattle/rat with the asterisk.
+
+19 Dec 15:20 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1520.md`** (what runs, the
+waiters, what is due at ~16:15 / ~17:10 / ~17:25 / ~19:45 / ~22:15 / 04:30, the asks waiting on Anton).
+- The redesign run trains: step 50 at 15:10, 0.82 s a step, 6.8 GB, readout 0.815 on ~20,000 hidden columns, pred
+  1.124; manifest read back (code 70bec7b, readout_weight 1.0, readout_cells 256, otherwise `fuse-conv-stop`'s
+  record). Announced 652180453 (#kron-fm > JEPA) with the result time ~22:15 and the 0.327 floor. Job comment:
+  eta 22:00, next=readouts at step 10000 ~17:25, cuda=0.
+- Final readouts of the 90k run armed: `cmd_when.sh {probe,cprobe}-allcpg-b4-90k` (pids 1576674/75), against the
+  30k run's end (0.515).
+- The next three runs and their devices: (1) heads on the frozen JEPA encoder and (2) the KronLSTM-predictor twin,
+  a small card each, (3) the fixed-target twin at four windows on gpu13 card 1 from ~20 Dec 04:30: all three only
+  on Anton's yes to `jepa-next-arms`.
+- Items, `unattended`: merge `dna-builder` into main (tests, push); rewrite or retire the `kron-dna-state` keep.
