@@ -715,3 +715,7 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
   to take the rebase. If nothing by 14:55: look at the pane again, then ask Anton whether the run waits or I build
   the readout head from the builder's posted design (the model code is the builder's by the priming).
 - 64 bp run at step 91,900 at 14:22 (5.3-5.7 s a step); a background wait reads the 92,000 evaluation line.
+- 14:27: **builder answered (652167765): rebase done 14:25 (origin/main merged into `dna-builder`), the readout
+  head is being written, new time 16:30 CET.** Replied under it: smoke ~16:45, the 7 h run's result ~00:15 on
+  20 Dec; asked again for the readout arguments and whether the 12 held-out windows stay out of training. If no
+  commit by 16:45, look at its pane before asking.
