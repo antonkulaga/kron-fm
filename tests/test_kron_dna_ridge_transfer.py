@@ -127,3 +127,28 @@ def test_coverage_and_the_visible_mask_are_the_same_width_for_this_config():
     cov = torch.ones(1, sum(c.channels), dtype=torch.bool)
     vis = torch.zeros(sum(c.channels), dtype=torch.bool)
     assert (cov & ~vis).shape == (1, 4), "no broadcasting: one row, one entry per channel"
+
+
+def test_a_mask_the_target_encoder_never_saw_is_refused():
+    """Job 6951931, as a test. The readout verdict hides 24 cell types of 1,248 -- 507 of 54,070 columns --
+    and at that mask the target encoder's input is almost all zero. A decoder fitted on its output then
+    reads the predictor's ordinary latent at 0.08 while the same latent decodes to 0.32 through its own,
+    which is a fact about the mask and not about the predictor."""
+    ok, why = JT.target_mask_fits_training(507, 54_070)
+    assert not ok
+    assert "0.94%" in why and "hide_mask" in why and "--hide" in why
+
+
+def test_the_mask_the_thirty_per_cent_run_uses_is_accepted():
+    ok, why = JT.target_mask_fits_training(17_223, 54_070)
+    assert ok and "31.9%" in why
+
+
+def test_the_edges_of_what_training_shows_the_target_encoder():
+    """hide_mask shows between about a fifth and all of the columns, so hiding almost everything is as
+    unlike training as hiding almost nothing."""
+    assert JT.target_mask_fits_training(10, 100)[0]
+    assert not JT.target_mask_fits_training(9, 100)[0]
+    assert JT.target_mask_fits_training(95, 100)[0]
+    assert not JT.target_mask_fits_training(96, 100)[0]
+    assert not JT.target_mask_fits_training(0, 100)[0]

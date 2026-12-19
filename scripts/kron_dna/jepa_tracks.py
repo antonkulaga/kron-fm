@@ -986,6 +986,28 @@ def _ridge(x: torch.Tensor, y: torch.Tensor, n_fit: int, dev) -> tuple[np.ndarra
     return r.cpu().numpy(), mom.cpu().numpy(), best[1]
 
 
+def target_mask_fits_training(hidden: int, total: int, lo: float = 0.10, hi: float = 0.95) -> tuple[bool, str]:
+    """Whether a probe's hidden fraction is one the **target track encoder** was ever trained on.
+
+    Learned the hard way on job 6951931. A row that runs the target encoder (``:ztarget``, and anything read
+    through its decoder) is only meaningful on a mask the encoder has met: :func:`jtrack.hide_mask` shows a
+    step a share of the groups drawn uniformly between 0.2 and 0.8, or nothing at all on a DNA-only step, so
+    the target encoder reads roughly a fifth to all of the columns. The readout verdict hides 24 cell types
+    of 1,248 — **0.94 % of the columns** — and at that mask the encoder's input is almost entirely zero and
+    its output is out of distribution. The decoder fitted on it then reads the predictor's ordinary latent at
+    0.08 while the same latent decodes to 0.32 through its own, which says nothing about the predictor.
+
+    The readout rows are unaffected: they read DNA states, which do not care how much is hidden. This is only
+    about rows that run the target encoder."""
+    frac = hidden / max(total, 1)
+    if lo <= frac <= hi:
+        return True, f"{hidden:,} of {total:,} columns hidden ({frac:.1%})"
+    return False, (f"{hidden:,} of {total:,} columns hidden ({frac:.2%}): the target track encoder is trained "
+                   f"on masks between about 20 % and all of the columns (jtrack.hide_mask), so at this mask "
+                   f"its output is out of distribution and a decoder fitted on it measures the mask, not the "
+                   f"predictor. Use --hide to hide between {lo:.0%} and {hi:.0%} of the columns")
+
+
 def _ridge_transfer(x: torch.Tensor, y: torch.Tensor, n_fit: int, dev, x2: torch.Tensor) -> tuple:
     """:func:`_ridge`'s fit, scored on **two** feature sets: the one it was fitted on and ``x2``.
 
@@ -1087,6 +1109,11 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
         tcols = np.sort(rng.choice(tcols, max_targets, replace=False))
     print(f"{source}: {line}; hidden: {len(chosen)} cell types, {int(hidden.sum())} columns ({len(tcols)} read "
           f"out); shown: {int((~hidden).sum())} columns", flush=True)
+    if predictor:
+        ok, why = target_mask_fits_training(int(hidden.sum()), len(hidden))
+        if not ok:
+            raise typer.BadParameter(why)
+        print(f"target encoder's mask: {why}", flush=True)
     offs = ([o for o in (src.draw(rng, True) for _ in range(fit_windows)) if o is not None],
             [o for o in (src.draw(rng, False) for _ in range(held_windows)) if o is not None])
     n_fit = len(offs[0])
