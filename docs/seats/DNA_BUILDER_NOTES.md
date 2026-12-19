@@ -2499,3 +2499,43 @@ Built today on requests from Anton's threads (trainer runs them):
 - **Next:** AlphaGenome 1 on this benchmark (needs a card with 17 GiB) → the by-assay table with family
   intervals that the writer asked for. Then the Villar 14-mammal transfer test, the non-human head
   specification for the trainer, and the 1,706-name term table.
+
+## The contact head, measured (2026-12-19, 01:45–02:20 CET)
+
+Anton freed a card for experiments (651912251: "I find both new JEPA and paired stuff very promising ... in
+many cases you call something negative result just because the method is not optimized"). The trainer stopped
+the 10 Dec 32 bp run and left **about 21 GB free on one card beside the all-species JEPA**. The queue details
+are in the site's own notes, not here.
+
+- **A contact head is already trained, and my plan said otherwise.** Astra was right (651912640): the 8 Dec
+  32 bp run (job 6792655, `scratch32f-h50-s3.sbatch`) carries 116 maps at `--contact-weight 0.5` and logs
+  `contact head: train MSE 0.2432`. Checkpoints at `N-SCRATCH32F-H50-S3-C15/checkpoint-step*.pt`. The plan is
+  corrected (5673742). **Nothing scored it held out** — `cli.py` computes the contact loss under
+  `model.training` only, so there was never an eval-time number.
+- **`scripts/kron_dna/contact_null.py`** (5673742, 9 tests): the two predictors that use no model — a constant,
+  and the mean of the target at each separation fitted on other chromosomes. **Run this before believing any
+  contact loss.** On 40 held-out windows: constant 0.2657, distance 0.2543. **The whole range between knowing
+  nothing and knowing distance is 0.011, 4% of the target's variance** — that is the scale a contact MSE lives
+  on, and why 0.2432 alone said nothing.
+- **`scripts/kron_dna/contact_bench.py`** (e588457, 8 tests): a checkpoint scored on held-out windows against
+  both nulls, plus **ranking with the separation held fixed**, which distance cannot win — a distance-only
+  predictor ties on every sampled pair and scores exactly 0.5, and a test holds it to that. The model-loading
+  recipe is `genome_clinvar`'s: `state = torch.load(...)`, `G.KronGenome(G.KronGenomeConfig(**state["config"]))`,
+  then `model(seq, seg)` → `(logits, core, tracks)` and `model.contact_head(core.float(), cells, n_cells)`;
+  **the contact head's bin is `2 ** config.n_down`** (32 here), which is what `stores.window(at, take, bin)`
+  must be given or the cells do not line up with the core.
+- **First held-out result, step 115000, 20 windows (job 6934648):** constant 0.2772, distance 0.2648, **model
+  0.2595 (−0.0053 [−0.0072, −0.0032] against distance, 100% of draws)**; **ranking at a fixed separation
+  0.5439 [0.5340, 0.5546]** against 0.5 chance. **The head has learned something real beyond distance, and the
+  size of it is small.** The gain over distance is 43% of the size of the gain distance buys over nothing.
+- **Absolute MSEs are not comparable between runs with different `windows=`** — `windows_on` draws a different
+  sample, and 20 windows gave 0.2648 for the distance null where 40 gave 0.2543. Only the paired differences
+  inside one run are comparable. Say so whenever two of these numbers are set side by side.
+- **What the normalisation leaves behind** (`results/contact-null.md` in the paper repo, 8e2f3bd): the share of
+  pairs with no read climbs **0.148 → 0.670** from short range to a megabyte, the variance 0.136 → 0.395. That
+  is a property of the 5 kb cell. **100 kb cells reach 20 Mb at the same 201 diagonals with 400× more reads per
+  cell** — the measured case for the re-export, which is config only.
+- **Use `python -u` in a job** whose progress you want to watch: the null job printed nothing for four minutes
+  because stdout was buffered until exit.
+- **Running:** job 6934710, the same measurement at steps 85k/95k/110k/115k, 40 windows — is the head still
+  learning? Job 6934712, one `.hic` at 100 kb / 20 Mb on chr8, does `prep_hic.py` take it and at what cost.
