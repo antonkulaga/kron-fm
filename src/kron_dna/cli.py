@@ -2171,7 +2171,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         from pathlib import Path as _Path
         nd = _Path(ntv3_dir)
         want_assays = None if ntv3_assays.strip() == "all" else {a.strip() for a in ntv3_assays.split(",")}
-        sel = [t for t in _json.load(open(nd / "tracks.json"))["tracks"]
+        nj = _json.load(open(nd / "tracks.json"))
+        sel = [t for t in nj["tracks"]
                if want_assays is None or t["assay"] in want_assays]
         if not sel:
             raise typer.BadParameter(f"--ntv3-assays {ntv3_assays!r} selected no track")
@@ -2225,9 +2226,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     split=np.memmap(nd / "split.u8", dtype=np.uint8, mode="r"),
                     scales=np.array([t["log1p_scale"] for t in sel], dtype=np.float32))
         ntv3["n_h"] = len(ids)                                  # the human channels come first
-        # which split code this genome's held-out bases carry: 4 where it was prepared with KronGenome's
-        # held-out chromosomes, else 3, NTv3's own test regions, which training does not touch either
-        ntv3["held_code"] = 4 if bool((np.asarray(ntv3["split"][::1024]) == 4).any()) else 3
+        # which split code this genome's held-out bases carry, read from the manifest the preparation
+        # wrote: 4 where it declares held-out chromosomes, else 3, NTv3's own test regions, which training
+        # does not touch either. The manifest is the declaration; sampling split.u8 for a 4 would be a guess
+        # about a file 2.6 GB long, and it put a read into the start-up path that nothing else needed.
+        # the manifest the preparation wrote, not a sample of a file gigabytes long; silent means 4, as
+        # before. The extra genomes below sample too, because their split is sampled for test anchors anyway.
+        ntv3["held_code"] = XH.held_code_of(nj.get("held_out_chroms"))
         ntv3["extra"] = []
         for xname in [x.strip() for x in ntv3_extra.split(",") if x.strip()]:
             xsrc = interim_dir("genome", xname)
@@ -2249,6 +2254,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             # contig each lies in (windows are placed inside one contig, as everywhere else)
             xs_sample = np.asarray(xsplit[::1024])
             tpos = np.flatnonzero(xs_sample == 3).astype(np.int64) * 1024
+            xtf = xsrc / "ntv3" / "tracks.json"                        # its held-out chromosomes, declared
+            xtj = _json.load(open(xtf)) if xtf.exists() else {}
             x_off, x_len = xt["offset"].to_numpy(), xt["len"].to_numpy()
             order = np.argsort(x_off)
             x_off, x_len = x_off[order], x_len[order]
@@ -2261,7 +2268,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 dense=np.memmap(xsrc / "ntv3" / "dense.u8", dtype=np.uint8, mode="r",
                                 shape=(int(xj["total_bases"]), int(xj["n_tracks"]))),
                 test_pos=tpos[inside], test_off=x_off[jx[inside]], test_len=x_len[jx[inside]],
-                held_code=4 if bool((xs_sample == 4).any()) else 3,
+                held_code=XH.held_code_of(xtj.get("held_out_chroms"), bool((xs_sample == 4).any())),
                 train_bases=float(x_len.sum())))
             ntv3["ids"] = ntv3["ids"] + [f"{xname}:{i_}" for i_ in xids]
             ntv3["swap"] = np.concatenate([ntv3["swap"], lo_ + xswap])

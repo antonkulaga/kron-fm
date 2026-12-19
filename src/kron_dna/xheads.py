@@ -836,6 +836,26 @@ def signal_of(pred: torch.Tensor, nonzero_mean: torch.Tensor, is_rna: torch.Tens
     return torch.log1p((x * nonzero_mean).clamp_min(0))
 
 
+def held_code_of(declared, has_four: bool | None = None) -> int:
+    """Which split code a genome's held-out bases carry: 4, KronGenome's held-out chromosomes, or 3, NTv3's
+    own test regions, which training does not touch either.
+
+    ``declared``: the store manifest's ``held_out_chroms`` — a list, empty when the preparation held nothing
+    out, or **None** when the manifest does not say. ``has_four``: whether the split file actually carries a
+    4, or None when that has not been looked at.
+
+    The manifest is the declaration and the split file is its consequence, so **the manifest wins where it
+    speaks**: an empty list is the fact that none were held out, where a sample finding no 4 is an inference
+    about every byte it did not look at.
+
+    **Where nothing declares and nothing has been looked at, the answer is 4** — exactly what every run did
+    before this fallback existed. Silence is not a reason to change a genome's score; the fallback is for
+    genomes whose manifest says, in as many words, that nothing was held out."""
+    if declared is not None:
+        return 4 if declared else 3
+    return 4 if has_four is None else (4 if has_four else 3)
+
+
 def held_out_mask(split: torch.Tensor, species: list, code_of: dict) -> torch.Tensor:
     """``[B, L]`` 0/1: the positions the **evaluation** scores — each row's own genome's held-out code.
 
