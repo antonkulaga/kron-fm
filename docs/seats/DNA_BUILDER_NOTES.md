@@ -2537,5 +2537,36 @@ are in the site's own notes, not here.
   cell** — the measured case for the re-export, which is config only.
 - **Use `python -u` in a job** whose progress you want to watch: the null job printed nothing for four minutes
   because stdout was buffered until exit.
-- **Running:** job 6934710, the same measurement at steps 85k/95k/110k/115k, 40 windows — is the head still
-  learning? Job 6934712, one `.hic` at 100 kb / 20 Mb on chr8, does `prep_hic.py` take it and at what cost.
+- **The head plateaus at step 25,000** (jobs 6934710, 6934795; eleven checkpoints, same 40 windows). The MSE
+  gain over distance is −0.007 at step 25k and −0.007 at step 120k; the ranking moves 0.528 → 0.536 across
+  95,000 steps, inside its own intervals throughout. **"Under-trained" is ruled out.**
+- **`scripts/kron_dna/contact_agreement.py`** (13fbf3d, 7 tests) answers why, and it is the night's real
+  finding. What two maps of different biosamples disagree on is biology the DNA does not carry, or noise;
+  a sequence model predicts neither, so **the agreement between maps is a ceiling on any such model**. The
+  separation is held fixed inside every correlation (a test builds two maps that are pure functions of the
+  diagonal and checks the measure returns nothing for them). On the eleven deepest maps:
+
+  | Separation | 5 kb cells | Separation | 100 kb cells |
+  |---|---|---|---|
+  | 0.13–0.25 Mb | +0.403 | 0.1–2.5 Mb | +0.746 |
+  | 0.63–0.75 Mb | +0.090 | 7.6–10 Mb | +0.329 |
+  | 0.88–1.00 Mb | **+0.026** | 17.6–20 Mb | +0.274 |
+
+  **At the far end of what the runs train on, the maps agree on nothing.** Half the target is unlearnable and
+  the head spends capacity there. At 100 kb the same contacts are shared out to 20 Mb, better at 10–20 Mb than
+  the 5 kb maps manage at 0.6–1 Mb. Written up as `results/contact-ceiling.md` (paper repo, f738f18).
+- **I was wrong about astra's paired-window loader and said so.** I argued it was unnecessary because every
+  labelled pair sits within 1 Mb and so inside one window — true of the 5 kb stores only. With the 100 kb
+  stores a labelled pair can be 20 Mb apart and **no single window of this model holds both ends**. The loader
+  is the only way to use that data. The stores were the missing piece, not the argument.
+- **Caveat to carry with the ceiling:** agreement between maps is not proof of biology. Shared mappability and
+  copy-number artifacts agree too, and both are sequence-linked, so a model could score well on them. The
+  ceiling bounds what is predictable, not what is interesting.
+- **The enhancer–gene benchmark reverses with power** (`enhancer_gene_power.py`, 01f3e14, 10 tests; job
+  6934799). On all 12,839 pairs with 604 positives, **distance beats the ABC share form by 0.067 [−0.100,
+  −0.036]**, where the 73-positive `pair_test` split had it +0.022 the other way. No split resolves a
+  difference of 0.022 — the narrowest half-width is 0.032. And the cell types disagree outside noise: distance
+  wins on K562 (83% of the set), the share form wins on HCT116 (139 pairs) with both intervals clear of zero.
+  **Stop treating this benchmark as the contact head's target.** Recorded as cd49cee.
+- **Next:** train a contact head on the eleven 100 kb stores and run `contact_bench` on it — about one
+  card-hour, and the first contact experiment that knows the ceiling it aims at.
