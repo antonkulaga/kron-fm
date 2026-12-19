@@ -348,3 +348,19 @@ what is due at which hour, the open asks, the 12:00 default launch of the regula
   [-0.059, +0.010]), merged learned 0.332 (-0.063 [-0.084, -0.033]). Said to Anton: not earned yet; the 30k readout
   (~10:30) decides, and if merged-shown is still below the plain shown tracks I call the design as built not worth
   a card and say what I would change.
+
+19 Dec 06:35 CET.
+- **Sharpness readout built** (main efa314b, 39 jtrack tests; run worktree `.worktrees/run-efa314b`):
+  `species-probe --readout-cell 16` scores at 16-base cells on stores binned <= 16 bp only (human 8 bp sets, cattle,
+  rat), repeats a coarser encoder's states, and adds `within64` (Pearson after each 64-base block lost its mean; 0 by
+  construction for a 64 bp encoder). **10k (posted 652022575)**: at 16-base cells 64 bp fixed 0.230 / 0.567 / 0.302
+  (human / cattle / rat), 16 bp fixed 0.218 / 0.545 / 0.288 (minus 64 bp: -0.012 [-0.029, +0.030], -0.022
+  [-0.034, -0.005], -0.014 [-0.031, +0.009]); inside blocks 16 bp 0.047 / 0.254 / 0.056. No untrained floor for the
+  inside-block score yet: waiter `sprobe_when2.sh fine16-30k` (pid 3710374, takes CODE from env) submits the 30k
+  readout with `16bp-untrained`; result ~11:50.
+- **All species, 30k (posted 652027343)**: per-species readout, all-species fixed minus human-only fixed: cattle
+  +0.040 [+0.028, +0.046], mouse +0.015 [-0.003, +0.051], rat +0.049 [-0.042, +0.084], human +0.002; liver mean 0.470
+  vs 0.444, five species with intervals above zero (cjac, fcat, lalb, mbid, shar). Supervised 64full 80k: human
+  0.290, mouse 0.435, cattle 0.536, rat 0.512 (first), liver 0.443. 24 benchmark tracks: all-species fixed 0.442,
+  learned 0.438 vs human-only 0.459 (-0.017 [-0.029, -0.005]; 55 % of its steps were human). Macaque (1 mark stored
+  twice): learned -0.167, but supervised (never trained on it) -0.147 too: the human-only reference is high there.
