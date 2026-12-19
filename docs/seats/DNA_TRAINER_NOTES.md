@@ -1002,3 +1002,18 @@ merge. The 64 bp run's next restart may use the held-out fallback, after a smoke
   step). The old run had one such run of three (from 82,400, max 46.6) and two runs of two; no NaN. Watch 93,500 and
   later: four in a row would be new, and goes into the 94,000 line together with the fixed-window loss.
 - State report rewritten to 18:05 (keep 639445639 edited).
+
+19 Dec 18:45 CET. **Anton asked why the 90k JEPA run comes later (652239468); answered 652239902.**
+- Read rates measured at 18:40 over 20 s (`/proc/PID/io`): the 90k run 353 MB/s (11 TB since its start, about
+  330 MB a step), the redesign run 103 MB/s, the 64 bp run 44 MB/s. The 90k run made 0.75 s a step this morning
+  (about 440 MB/s); since about 15:00 it waits 0.2-0.7 s a step for data when alone on the card. The redesign run
+  started 15:05 and reads the same stores: **likely cause, my own three runs share the storage's read rate**
+  (a reading from timing and sums, said as such). Second cause: the builder's contact jobs on the card (1.07 s a
+  step against 0.62).
+- 18:00 -> 18:40: steps 33,650 -> 35,800, 1.12 s a step.
+- **Check at ~22:00, when the redesign run ends: does the 90k run return to about 0.75 s a step?** Yes: end
+  ~20 Dec 07:00 (50k ~22:40, 70k ~02:50). No: end ~12:00 (50k ~23:00-23:15, 70k ~05:10-05:40). **Say which in the
+  22:15 post** (promised to Anton), update the job comment and the state report.
+- Item, before the next all-species JEPA arm: cut the loader's reads per step with the builder (330 MB for four
+  windows). Not filed yet; raise it with the builder after tonight's verdict.
+- Context nudge at 18:05 (173k tokens): reset after the 22:15 post, with a handoff.
