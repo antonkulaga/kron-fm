@@ -783,6 +783,99 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
                    models=res), open(out, "w"), indent=1)
 
 
+@app.command("cpg-probe")
+def cpg_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT"),
+              sources: Path = typer.Option(..., help="the genomes and their track stores, as for train"),
+              source: str = typer.Option("human", help="the genome of --sources whose per-CpG store is read out"),
+              untrained: list[str] = typer.Option([], help="LABEL=CHECKPOINT: that architecture, fresh weights"),
+              fit_windows: int = 48, held_windows: int = 24, window: int = 131072,
+              min_sites: int = typer.Option(200, help="a profile counts with at least this many measured held-out "
+                                                 "sites"),
+              against: str = typer.Option("", help="a label: paired differences to it"),
+              dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
+    """Methylation per single CpG (Anton, 18 Dec: "per CpG as it is important for aging"): for every CpG site of
+    the windows, the frozen DNA encoder's state of the site's cell, and one ridge per methylation profile from
+    that state to the site's standardised fraction, fitted on the profile's measured sites of the training
+    part's windows and scored on those of the held-out part's: per profile Pearson over all its measured held-out
+    sites, mean over profiles. The windows are drawn once, so every checkpoint reads the same sites. Two sites of
+    one cell get the same state from an encoder that steps at that cell, so this is also what such an encoder
+    cannot tell apart."""
+    dev = torch.device("cuda")
+    torch.cuda.init()
+    rng = np.random.default_rng(30_000 + seed)
+    sp = next((s_ for s_ in json.load(open(sources)) if s_["name"] == source), None)
+    if sp is None:
+        raise typer.BadParameter(f"--source {source}: not in {sources}")
+    cpg = [s_ for s_ in sp["stores"] if (Path(s_.split(":", 1)[1]) / "cpg.json").exists()]
+    if not cpg:
+        raise typer.BadParameter(f"{source}: no per-CpG store (a folder with cpg.json) among its stores")
+    src = Source({**{k_: v for k_, v in sp.items() if k_ != "finest"}, "stores": cpg[:1]}, 64, window, 64)
+    st = src.table.stores[0]
+    offs = [o for o in (src.draw(rng, True) for _ in range(fit_windows)) if o is not None]
+    n_fit = len(offs)
+    offs += [o for o in (src.draw(rng, False) for _ in range(held_windows)) if o is not None]
+    if n_fit < 10 or len(offs) - n_fit < 2:
+        raise typer.BadParameter(f"{source}: {n_fit} fitting and {len(offs) - n_fit} held-out windows drawn")
+    codes, bases, zs, wins = [], [], [], []
+    for i, o in enumerate(offs):
+        base, z = st.sites(o, window)
+        codes.append(np.asarray(src.gen.bases[o:o + window]).astype(np.int64))
+        bases.append(torch.from_numpy(base.astype(np.int64)))
+        zs.append(torch.from_numpy(z))
+        wins.append(torch.full((len(base),), i, dtype=torch.long))
+    z, win = torch.cat(zs).to(dev), torch.cat(wins).to(dev)
+    print(f"{source}: {n_fit} fitting and {len(offs) - n_fit} held-out windows, {len(win)} CpG sites "
+          f"({int((win >= n_fit).sum())} held out), {z.shape[1]} profiles, "
+          f"{float((z != 0).float().mean()):.2f} of the values measured", flush=True)
+    res, moments = {}, {}
+    for spec, fresh in [(c, False) for c in checkpoints] + [(c, True) for c in untrained]:
+        label, path = spec.split("=", 1)
+        torch.manual_seed(seed)
+        model, cell, step, kind = load_dna(path, fresh, dev)
+        feats = []
+        with torch.no_grad(), autocast_of(dtype):
+            for c, base in zip(codes, bases):
+                h = J.dna_states(model, torch.from_numpy(c).to(dev)[None])[0].float()
+                feats.append(h[(base // cell).to(dev)])
+        del model
+        torch.cuda.empty_cache()
+        got = J.cpg_readout(torch.cat(feats), z, win, n_fit)
+        m = got["moments"]                                                    # [held windows, profiles, 6]
+        live = got["fitted"] & (m[..., 5].sum(0) >= min_sites)
+        r = J.pearson_from_moments(m.sum(0))[live]
+        moments[label] = m[:, live] if against else None
+        res[label] = dict(checkpoint=path, kind=kind, step=step, fresh=fresh, cell=cell, pearson=float(r.mean()),
+                          profiles=int(live.sum()), median=float(np.median(r)),
+                          sites=int(m[..., 5].sum(0)[live].mean()))
+        res[label]["_live"] = live
+        print(f"{label}: step {step}, {kind}{' (fresh weights)' if fresh else ''}, {cell}-base cells: per CpG "
+              f"{r.mean():.4f} (median profile {np.median(r):.4f}; {int(live.sum())} profiles, "
+              f"{res[label]['sites']} measured held-out sites each on average)", flush=True)
+    if against:
+        brng = np.random.default_rng(seed)
+        ref = J.pearson_from_moments
+        for label in res:
+            if label == against:
+                continue
+            both = res[label]["_live"] & res[against]["_live"]            # the profiles both readouts count
+            a = moments[label][:, both[res[label]["_live"]]]
+            b = moments[against][:, both[res[against]["_live"]]]
+            idx = brng.integers(0, len(a), (draws, len(a)))
+            dd = (ref(a[idx].sum(1)) - ref(b[idx].sum(1))).mean(1)
+            lo, hi = np.percentile(dd, [2.5, 97.5])
+            point = float((ref(a.sum(0)) - ref(b.sum(0))).mean())
+            res[label]["minus_" + against] = [point, float(lo), float(hi)]
+            print(f"{label} minus {against}: {point:+.4f} [{lo:+.4f}, {hi:+.4f}]", flush=True)
+    for v in res.values():
+        v.pop("_live")
+    json.dump(dict(source=source, store=cpg[0], window=window, fit_windows=n_fit, held_windows=len(offs) - n_fit,
+                   sites=int(len(win)), min_sites=min_sites,
+                   score="per CpG site: one ridge per methylation profile from the frozen DNA state of the site's "
+                         "cell to the site's standardised fraction, on measured sites only; per profile Pearson "
+                         "over its measured sites of the held-out windows; mean over profiles",
+                   models=res), open(out, "w"), indent=1)
+
+
 def _ridge(x: torch.Tensor, y: torch.Tensor, n_fit: int, dev) -> tuple[np.ndarray, np.ndarray, float]:
     """A ridge readout from ``x [W, cells, d]`` to ``y [W, cells, T]``: fitted on the first ``n_fit`` windows (the
     strength chosen on every fifth of them), scored on the rest. Returns per target Pearson over the held-out

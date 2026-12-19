@@ -740,3 +740,62 @@ def within_block_pearson(p: torch.Tensor, t: torch.Tensor, k: int) -> torch.Tens
 
     p, t = res(p), res(t)
     return (p * t).sum(0) / (p.norm(dim=0) * t.norm(dim=0)).clamp_min(1e-12)
+
+
+def pearson_from_moments(m) -> np.ndarray:
+    """Pearson from sums ``[..., 6]``: of the prediction, the target, their squares, their product, and the count
+    (windows are added up before this, so a bootstrap resamples windows)."""
+    sx, sy, sxx, syy, sxy, n = np.moveaxis(np.asarray(m, dtype=np.float64), -1, 0)
+    return (n * sxy - sx * sy) / np.sqrt(np.maximum((n * sxx - sx ** 2) * (n * syy - sy ** 2), 1e-30))
+
+
+def cpg_readout(x: torch.Tensor, z: torch.Tensor, win: torch.Tensor, n_fit: int,
+                alphas: tuple = (1e-3, 1e-2, 1e-1, 1.0, 10.0), min_fit: int = 100) -> dict:
+    """Methylation read out per single CpG. ``x [N, d]``: for each site the DNA state of its cell; ``z [N, P]``: the
+    site's standardised fraction in each profile, 0 where the profile did not measure it (:class:`CpgSites`);
+    ``win [N]``: the window a site came from, the first ``n_fit`` windows for fitting, the rest held out.
+    One ridge per profile, on that profile's measured sites only (an unmeasured site is no zero to learn); its
+    strength chosen on every fifth fitting window. Returns ``moments [held windows, P, 6]`` of prediction and
+    target over each held-out window's measured sites (:func:`pearson_from_moments`), ``alpha [P]`` and
+    ``fitted [P]`` (False: fewer than ``min_fit`` measured fitting sites, left out)."""
+    x, z = x.float(), z.float()
+    measured = z != 0
+    fit = win < n_fit
+    dev_rows = fit & (win % 5 == 0)
+    tr = fit & ~dev_rows
+    held = ~fit
+    mu, sd = x[fit].mean(0), x[fit].std(0).clamp_min(1e-6)
+    xs = (x - mu) / sd
+    n_held = int(win.max()) + 1 - n_fit
+    n_prof, d = z.shape[1], xs.shape[1]
+    eye = torch.eye(d, device=xs.device, dtype=xs.dtype)
+    mom = torch.zeros(n_held, n_prof, 6, dtype=torch.float64, device=xs.device)
+    alpha = torch.zeros(n_prof)
+    fitted = torch.zeros(n_prof, dtype=torch.bool)
+
+    def weights(rows: torch.Tensor, p: int, a: float) -> tuple[torch.Tensor, torch.Tensor]:
+        xr, yr = xs[rows], z[rows, p]
+        ym = yr.mean()
+        xtx = xr.T @ xr
+        return torch.linalg.solve(xtx + a * xtx.diagonal().mean() * eye, xr.T @ (yr - ym)), ym
+
+    for p in range(n_prof):
+        mp = measured[:, p]
+        if int((tr & mp).sum()) < min_fit or int((dev_rows & mp).sum()) < 10 or not bool((held & mp).any()):
+            continue
+        best = (-2.0, alphas[0])
+        dv = dev_rows & mp
+        for a in alphas:
+            w, ym = weights(tr & mp, p, a)
+            pr, tg = xs[dv] @ w + ym, z[dv, p]
+            pr, tg = pr - pr.mean(), tg - tg.mean()
+            r = float((pr * tg).sum() / (pr.norm() * tg.norm()).clamp_min(1e-12))
+            if r > best[0]:
+                best = (r, a)
+        w, ym = weights(fit & mp, p, best[1])
+        hm = held & mp
+        pr, tg = (xs[hm] @ w + ym).double(), z[hm, p].double()
+        mom[:, p].index_add_(0, win[hm] - n_fit, torch.stack([pr, tg, pr * pr, tg * tg, pr * tg,
+                                                              torch.ones_like(pr)], -1))
+        alpha[p], fitted[p] = best[1], True
+    return dict(moments=mom.cpu().numpy(), alpha=alpha.numpy(), fitted=fitted.numpy())

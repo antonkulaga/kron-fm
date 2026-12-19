@@ -643,3 +643,31 @@ def test_within_block_pearson_is_zero_for_a_block_constant_prediction_and_one_fo
     assert (J.within_block_pearson(t, t, 4) - 1).abs().max() < 1e-5
     r = J.within_block_pearson((2 * level + shape).reshape(200, 3), t, 4)  # a wrong level does not cost it
     assert (r - 1).abs().max() < 1e-5
+
+
+def test_cpg_readout_fits_each_profile_on_its_measured_sites_and_scores_the_held_out_windows():
+    torch.manual_seed(0)
+    n_win, per, d = 12, 300, 6
+    x = torch.randn(n_win * per, d)
+    win = torch.arange(n_win).repeat_interleave(per)
+    w = torch.randn(d, 3)
+    z = x @ w + 0.1 * torch.randn(n_win * per, 3)
+    z[:, 2] = torch.randn(n_win * per)                             # a profile the states say nothing about
+    z[torch.rand(n_win * per) < 0.5, 1] = 0                        # half of profile 1 is not measured
+    never = torch.zeros(n_win * per, 1)                            # a profile with no measured site
+    out = J.cpg_readout(x, torch.cat([z, never], 1), win, n_fit=8)
+    assert out["moments"].shape == (4, 4, 6) and out["fitted"].tolist() == [True, True, True, False]
+    r = J.pearson_from_moments(out["moments"].sum(0))
+    assert r[0] > 0.98 and r[1] > 0.98 and abs(r[2]) < 0.15
+    held = win >= 8
+    assert out["moments"][..., 5].sum(0)[0] == int(held.sum())                       # every held-out site counted
+    assert out["moments"][..., 5].sum(0)[1] == int((held & (z[:, 1] != 0)).sum())    # the measured ones only
+
+
+def test_pearson_from_moments_is_the_pearson_of_the_pooled_rows():
+    torch.manual_seed(1)
+    a, b = torch.randn(50).double(), torch.randn(50).double()
+    m = torch.stack([a, b, a * a, b * b, a * b, torch.ones_like(a)], -1).reshape(5, 10, 6).sum(1)   # five windows
+    want = float(torch.corrcoef(torch.stack([a, b]))[0, 1])
+    assert abs(float(J.pearson_from_moments(m.sum(0).numpy())) - want) < 1e-9
+
