@@ -458,3 +458,11 @@ and counts an NTv3 per-base set whose binned copy is read; main 2af1cf1; run it 
   per-channel check to follow. Then smoke 2 (adds T2T RNA + CHM13 NTv3), ~35 min.
 - allcpg-fixed ended 08:44; allcpg-conv-stop at 28,150 at 08:58 (-> ~09:23); then `cprobe-30k` and the handoff's
   probe/sprobe waiters fire.
+
+19 Dec 09:32 CET. **Methylation runs at 30k (posted 652080838)**: per CpG: with methylation learned **0.703**
+(+0.045 [+0.025, +0.080] vs without-methylation fixed), without-methylation learned 0.673 (+0.015 [+0.004, +0.030]),
+without fixed 0.658, with fixed 0.655 (-0.003, level), supervised 64full 80k 0.646, untrained 0.346. 24 tracks: with
+methylation fixed 0.443 (level), with methylation learned 0.422 (-0.020 [-0.036, -0.003], the loss is RNA: polyA
+0.148 vs 0.256). Reading: methylation teaches the encoder only through the learned target. Proposed next test
+(said in the post, to put to dna-builder and astra with the A100 result ~10:00): a learned target with a state
+per assay group, so RNA is not crowded out.
