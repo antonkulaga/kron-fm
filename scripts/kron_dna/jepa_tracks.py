@@ -655,11 +655,16 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
                   max_channels: int = typer.Option(512, help="channels read out per genome (a fixed random subset "
                                                              "of a larger table)"),
                   against: str = typer.Option("", help="a label: paired differences to it"),
+                  readout_cell: int = typer.Option(64, help="bases per cell of the readout (64, 32, 16 or 8). Below "
+                                                   "64 it is the sharpness test: only stores binned at this cell "
+                                                   "or finer are read out, a coarser encoder's states are repeated "
+                                                   "over its cells, and beside the Pearson at this cell the part "
+                                                   "inside each 64-base block is scored (`within64`)"),
                   methylation: bool = typer.Option(False, help="read out the per-CpG methylation stores instead "
                                                                "(a cell's mean over its measured sites, each "
                                                                "profile standardised; cells without a site left out)"),
                   dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
-    """Per genome of ``--sources``: a ridge readout from the frozen DNA encoder's states (64-base cells) to that
+    """Per genome of ``--sources``: a ridge readout from the frozen DNA encoder's states (on ``--readout-cell``) to that
     genome's own tracks (log1p of the table at the cell), fitted on windows of its training part and scored on
     windows of its held-out part: per channel Pearson over all held-out cells, mean over channels. The windows
     and channels are drawn once, so every checkpoint reads the same ones. A genome without a held-out part
@@ -669,7 +674,7 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
     rng = np.random.default_rng(20_000 + seed)
     data, skipped = {}, []
     for sp in json.load(open(sources)):
-        src = Source({k_: v for k_, v in sp.items() if k_ != "finest"}, 64, window, 64)   # the table at the cell
+        src = Source({k_: v for k_, v in sp.items() if k_ != "finest"}, readout_cell, window, readout_cell)   # the table at the cell
         offs_f = [o for o in (src.draw(rng, True) for _ in range(fit_windows)) if o is not None]
         offs_h = ([o for o in (src.draw(rng, False) for _ in range(held_windows)) if o is not None]
                   if src.val else [])
@@ -677,7 +682,8 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
             skipped.append(sp["name"])
             continue
         is_signed = np.repeat(np.array(src.table.signed), src.table.features)
-        cols = np.flatnonzero(is_signed if methylation else ~is_signed)
+        sharp = np.repeat(np.array(src.table.bins) <= readout_cell, src.table.features)   # at 64: every store
+        cols = np.flatnonzero(is_signed if methylation else ~is_signed & (sharp | (readout_cell >= 64)))
         if not len(cols):
             skipped.append(sp["name"])
             continue
@@ -704,7 +710,7 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
             with torch.no_grad(), autocast_of(dtype):
                 for c in d["codes"]:
                     h = J.dna_states(model, torch.from_numpy(c).to(dev)[None])[0].float()
-                    feats.append(h.reshape(d["cells"], 64 // cell, -1).mean(1).cpu())
+                    feats.append(J.states_at_cell(h, cell, readout_cell).cpu())
             x = torch.stack(feats)
             nf = d["n_fit"]
             fit, held = list(range(nf)), list(range(nf, len(feats)))
@@ -734,12 +740,17 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
             per_window[label][name] = mom[:, live].cpu().numpy()                    # [windows, T, 6]: with the count
             res[label]["by_genome"][name] = dict(pearson=float(r.mean()), channels=int(live.sum()),
                                                  held_windows=len(held), alpha=best[1])
+            if readout_cell < 64 and not methylation:      # every cell is kept, so the rows are whole 64-base blocks
+                res[label]["by_genome"][name]["within64"] = float(
+                    J.within_block_pearson(p, t, 64 // readout_cell)[live].nan_to_num(0).mean())
         del model
         torch.cuda.empty_cache()
         g = res[label]["by_genome"]
         liver = [v["pearson"] for k_, v in g.items() if k_.startswith("liver_")]
         print(f"{label}: step {step}, {kind}{' (fresh weights)' if fresh else ''}: "
-              + ", ".join(f"{k_} {v['pearson']:.3f}" for k_, v in g.items() if not k_.startswith("liver_"))
+              + ", ".join(f"{k_} {v['pearson']:.3f}" + (f" (inside 64-base blocks {v['within64']:.3f})"
+                                                         if "within64" in v else "")
+                          for k_, v in g.items() if not k_.startswith("liver_"))
               + (f", liver sets mean {np.mean(liver):.3f} (" + ", ".join(
                   f"{k_[6:]} {v['pearson']:.3f}" for k_, v in g.items() if k_.startswith("liver_")) + ")"
                  if liver else ""), flush=True)
@@ -766,7 +777,8 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
                 f"{k_} {v[0]:+.3f} [{v[1]:+.3f}, {v[2]:+.3f}]" for k_, v in diffs.items()
                 if not k_.startswith("liver_")), flush=True)
     json.dump(dict(window=window, fit_windows=fit_windows, held_windows=held_windows, left_out=skipped,
-                   score="per genome: ridge readout on frozen DNA states (64-base cells) to its own tracks; per "
+                   readout_cell=readout_cell,
+                   score=f"per genome: ridge readout on frozen DNA states ({readout_cell}-base cells) to its own tracks; per "
                          "channel Pearson of log1p over all cells of its held-out windows; mean over channels",
                    models=res), open(out, "w"), indent=1)
 

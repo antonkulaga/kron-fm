@@ -623,3 +623,23 @@ def test_checkpoint_round_trip(tmp_path):
     trk2 = J.TrackEncoder(J.JTrackConfig(**s["jt"]))
     trk2.load_state_dict(s["track"])
     assert not (tmp_path / "ck.pt.tmp").exists()
+
+
+def test_states_at_cell_averages_a_finer_encoder_and_repeats_a_coarser_one():
+    h = torch.arange(8.0).reshape(4, 2)
+    assert J.states_at_cell(h, 16, 16) is h
+    assert torch.equal(J.states_at_cell(h, 16, 32), torch.tensor([[1.0, 2.0], [5.0, 6.0]]))
+    up = J.states_at_cell(h, 64, 16)
+    assert up.shape == (16, 2) and torch.equal(up[:4], h[:1].expand(4, 2)) and torch.equal(up[12:], h[3:].expand(4, 2))
+
+
+def test_within_block_pearson_is_zero_for_a_block_constant_prediction_and_one_for_the_block_s_shape():
+    torch.manual_seed(0)
+    level = torch.randn(50, 1, 3).expand(50, 4, 3)                # what a 64-base state can say: one value a block
+    shape = torch.randn(50, 4, 3)
+    t = (level + shape).reshape(200, 3)
+    flat = level.reshape(200, 3)
+    assert J.within_block_pearson(flat, t, 4).abs().max() < 1e-6          # no residual, score 0
+    assert (J.within_block_pearson(t, t, 4) - 1).abs().max() < 1e-5
+    r = J.within_block_pearson((2 * level + shape).reshape(200, 3), t, 4)  # a wrong level does not cost it
+    assert (r - 1).abs().max() < 1e-5

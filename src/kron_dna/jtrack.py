@@ -715,3 +715,28 @@ def save_checkpoint(path: str | Path, *, dna_config: dict, jt: JTrackConfig, dna
     tmp = Path(str(path) + ".tmp")
     torch.save(state, tmp)
     tmp.replace(path)
+
+
+def states_at_cell(h: torch.Tensor, model_cell: int, cell: int) -> torch.Tensor:
+    """States ``[cells, d]`` of an encoder stepping at ``model_cell`` bases, on cells of ``cell`` bases: averaged
+    where the encoder is finer, repeated where it is coarser (a 64-base state then stands for each of its 16-base
+    cells, which is all such an encoder can say about them)."""
+    if model_cell == cell:
+        return h
+    if model_cell < cell:
+        return h.reshape(-1, cell // model_cell, h.shape[-1]).mean(1)
+    return h.repeat_interleave(model_cell // cell, 0)
+
+
+def within_block_pearson(p: torch.Tensor, t: torch.Tensor, k: int) -> torch.Tensor:
+    """Per track, Pearson of ``p`` and ``t`` ``[N, T]`` after each block of ``k`` consecutive rows has lost its own
+    mean: what is left is the shape inside a block (k cells of 16 bases inside 64), which a prediction that is
+    constant over a block cannot follow (its residual is zero, its score 0)."""
+    n = (p.shape[0] // k) * k
+
+    def res(a: torch.Tensor) -> torch.Tensor:
+        b = a[:n].reshape(-1, k, a.shape[-1])
+        return (b - b.mean(1, keepdim=True)).reshape(n, -1)
+
+    p, t = res(p), res(t)
+    return (p * t).sum(0) / (p.norm(dim=0) * t.norm(dim=0)).clamp_min(1e-12)
