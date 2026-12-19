@@ -881,3 +881,12 @@ size is read from its manifest (`n-down`), never from its folder name.
 - Suite job 6944797 ended FAILED as recorded at 16:30 (the one test); nothing merged.
 - Context nudge at 16:30 (171k tokens): reset after the 30k / 93,000 / 10k results are posted (~17:30), with a
   handoff.
+
+19 Dec 16:40 CET. **Builder's fix 4951b53 (652204783): the held-out code is read from the store's
+`ntv3/tracks.json` (`held_out_chroms`), a manifest without the field stays at code 4; cattle / rat declare `[]`
+and get code 3.** The failed test and `test_kron_dna_xhead_held_code.py` pass on the new test merge **6c992ca**
+(main a6e8062 + 4951b53, `.worktrees/merge-4951b53`). Full suite resubmitted: **6945889**
+`kron-dna-pytest-merge-4951b53` (requeue / cluster, `testrun/suite-merge-4951b53.sbatch`, log
+`testrun/suite-merge-4951b53.log`), result ~17:50. Clean: on main `git merge --no-ff origin/dna-builder` at
+4951b53 (if the builder pushed more since, merge the commit 4951b53 itself), check `git diff 6c992ca HEAD --stat`
+shows `docs/seats` only, push, tell the builder, remove the worktree.
