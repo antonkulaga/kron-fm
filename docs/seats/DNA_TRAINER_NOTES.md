@@ -553,3 +553,13 @@ waiting on Anton with their defaults, what was posted today). The next three run
 full run continued with the species sets, gpu13 card 0, 12:40; (2) the 90k all-species JEPA with methylation,
 gpu13 card 1, running until ~20 Dec 12:00; (3) heads trained on the JEPA encoder for the AlphaGenome scale, a
 small card, only after Anton's yes.
+
+19 Dec 10:32 CET (after the handoff was written; this supersedes its "mouse T2T RNA" paragraph).
+- dna-builder's mouse T2T RNA store is complete (job 6938962 ended 10:28): `mmus_t2tmhaescv15/rna-from-mm10-v3-bin32`,
+  620 channels, 32 bp. Its build log warns `1 tracks show no signal in the checked cells: ['ENCSR590GUK_P']`; the
+  builder will post the per-channel check (min r, count below .999).
+- **Smoke 3 submitted with `WITH_T2T_RNA=1`** (the job id is the newest `kron-dna-species-smoke-more3` in squeue /
+  sacct; folder `species-recipe/smoke-more3/`; result ~11:05). Add `WITH_T2T_RNA=1` to the 12:40 launch command
+  (before `CODE=`) only if this smoke exits 0 AND the builder's per-channel check is posted and no worse than the
+  128 bp set's (min r 0.892, 11 channels below .999). Then name both figures and the no-signal track in the launch
+  post. Check in the smoke's log that `--xhead-species rna462b` lists `mmus_t2tmhaescv15: 620`.
