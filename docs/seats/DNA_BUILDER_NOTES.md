@@ -2863,3 +2863,26 @@ reads only the distance ties at exactly a half on this measure. Both are tests, 
 
 **Next on this thread:** train one head (`contact_pair_train.py` has never been run end to end on real data,
 so expect the first run to be a smoke run), then score it.
+
+### The loader's first end-to-end run (19 Dec, job 6944526)
+
+Train → head → score works. 436 windows of chr1–chr2 tiled through the frozen trunk (one pass each) gave
+7,504 labelled window pairs out to 20 Mb; 5,457 trained on, 137 held back **by whole windows**, 1,910
+straddling pairs dropped; 200 steps; scored on 33 held-out anchors.
+
+| past 1 Mb | head, 200 steps | the ridge bar |
+|---|---|---|
+| picks the right partner | 0.5947 [0.5308, 0.6605] | **0.6549** |
+| paired gain over additive | +0.0615 [+0.0052, +0.1147] | **+0.0946** |
+
+**The interval contains the bar, so the run settles nothing** — 33 anchors against the ridge's 200. My own
+script first printed "not cleared" from the point estimate alone; fixed in 477dbb2 (`against_bar` gives
+above / below / does not settle, and an interval touching the bar has not cleared it). **A point below a bar
+is not evidence of being below it** — the same error as reading a wide interval as a negative result.
+
+**Not nothing:** the paired gain **+0.0615 [+0.0052, +0.1147] is clear of zero**, so at 200 steps the head
+already carries something about *which* anchor goes with *which* partner, past the candidates' own
+stickiness. **Noise:** every band's gain interval includes zero; 1–1.9 Mb at +0.1776 [−0.0068, +0.4309] is
+not a finding.
+
+**Running:** job 6944735, chr1–chr5, 4,000 steps, scored with the same 400/200 anchors as the bar.
