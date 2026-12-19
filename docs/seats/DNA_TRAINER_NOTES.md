@@ -231,3 +231,33 @@ encoder with SADL (651854995). No current run trains on cattle, rat or the liver
   tonight (general chat): paired distant windows, contact head (plan docs/plans/contact-head-2026-12-19.md, 99f40a9;
   src/kron_dna/contacts.py exists), knockout/CRISPRi screens as training data; astra and dna-builder run those
   experiments, the head's training is the trainer's when it comes to a run.
+
+19 Dec 02:40 CET. Built and launched since 01:50 (code on main a593832, 35 jtrack tests):
+- **Per-CpG methylation in the track table** (`J.CpgSites`, store kind `cpg_sites`, opened when a folder has
+  cpg.json): dna-builder's single-CpG store `/data/uq2347/scratch/kron-dna-build/cpg-wreath-hg38` is the Wreath
+  compendium (296 WGBS profiles: BLUEPRINT 85+22, Loyfer GSE186458 82, ENCODE 61, GTEx 20, TCGA 9, ...; 28.5M sites;
+  fractions, NaN = no value; no read counts; source line says non-profit academic terms). NOT our 127 ENCODE
+  profiles; those and the 85 mouse ones exist only binned. Each site sits at its own base of the cell (64 x 296 =
+  18,944 columns), value = (fraction - profile mean) / profile spread, 0 = no CpG or not measured; these "signed"
+  columns skip log1p and RunningNorm (`JTrackConfig.signed`). Start-up statistics are streamed a window at a time
+  (8 windows of 54k columns at once OOMed an 11 GB card).
+- **`--cell`** (64/32/16/8) in `jepa_tracks.py train`; **`species-probe`**: per-genome held-out ridge readout on the
+  genome's own tracks (launcher `jepatracks/sprobe.sbatch`, env OUT ARGS CODE).
+- **Runs (all 30k steps, SADL on, --dna-reg 0, finest resolution, 18 sources)**:
+  `all-fixed` 6933256 / `all-conv-stop` 6933257 (gpu5; end ~06:15);
+  `all-conv-stop-b4` 6934679 (A100 gpu13 card 1, account cluster, batch 4, 8 cores, 0.70 s/step; 10k ~03:55, end ~08:00);
+  `allcpg-fixed` 6934876 / `allcpg-conv-stop` 6934877 (+ per-CpG methylation; 0.78 s/step; 10k ~04:45, end ~09:00);
+  `c16-fixed` 6934973 / `c16-conv-stop` 6934974 (16 bp encoder, 2 x 32 kb windows = half the DNA per step of the 64 bp
+  runs; 1.05 s/step, 7.0-7.6 GB; 10k ~05:45, end ~11:30). Human-only long-* runs end ~05:00.
+  Start-up of an 18-source run takes 8-10 minutes before step 1 (stores, validation windows, calibration).
+- **Readout waiters** (probe_when.sh, results probe-NAME.json): long-30k, long-sadl-30k, all-30k, all-b4-10k/30k,
+  allcpg-10k/30k (against all-fixed), c16-10k/30k (against all-fixed). Post each in #kron-fm > JEPA with medals.
+- **Results posted**: 651939192 (24 tracks at 10k: all-species fixed 0.396, learned 0.387, human-only fixed 0.393,
+  learned 0.398; all within noise) and 651948284 (species-probe at 10k: all-species minus human-only: mouse +0.052
+  [+0.040, +0.079], cattle +0.022 [+0.011, +0.032] fixed / +0.041 learned, cat +0.064 [+0.022, +0.107] learned,
+  human level, dog level, rat undecided (12 channels), macaque -0.075 [-0.134, -0.023] learned (2 channels: look
+  at it). Supervised 64full 80k ahead on rat 0.512, mouse 0.435, liver 0.443; behind on cattle 0.536 vs 0.576).
+- **To do next**: species-probe at 30k (same command, 30k checkpoints); a per-CpG readout for the methylation runs
+  (ridge from states to per-site fractions on chr8/9; species-probe skips signed columns); macaque check; merged
+  design B; per-CpG sets for our 127 ENCODE profiles and mouse are dna-builder's (asked 651892747).
+- GPUrequeue gpu1 was crowded with my own jobs (panel evals, probes): launch long runs with --exclude=gpu1.
