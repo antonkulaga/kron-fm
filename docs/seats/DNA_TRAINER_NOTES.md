@@ -286,3 +286,24 @@ encoder with SADL (651854995). No current run trains on cattle, rat or the liver
   (~04:45): run the same command with allcpg-fixed/allcpg-conv-stop/fuse-* 10k checkpoints added.
 - Macaque liver (-0.075 at 10k, learned): one mark stored twice, 57 training steps; 1 of 28 comparisons, reads as
   chance; recheck at 30k.
+
+19 Dec 04:30 CET.
+- **Headline (posted 651985235)**: all-species JEPA, learned detached target, batch 4 on the A100 (`all-conv-stop-b4`,
+  6934679): 24 tracks **0.437 at 10k steps** (2 h 40 min), vs one window 0.387 (+0.050 [+0.035, +0.069]), supervised
+  64full 80k 0.404, framep 380k 0.459. Ahead of framep on ATAC 0.627/0.604, histone 0.512/0.488, PRO-cap 0.417/0.409;
+  behind on RNA (polyA 0.181/0.304, total 0.259/0.448). Proposed to Anton: after it ends (~08:00), the same recipe
+  with 524 kb windows on that card (RNA gap); coordinate the card with dna-builder/astra first (their contact runs
+  took 8.5-17 GB for ~1 h each); measure memory at 524 kb before promising.
+- **Regular KronGenome with the species sets** (`/data/uq2347/scratch/kron-dna/species-recipe/`: mkargs.py,
+  species.sbatch, bin32.sbatch): the 64full run already trains every mouse set (DNase, RNA, CAGE, TF, histone x2,
+  methylation, strains). Missing: 14 liver sets, NTv3 human/cattle/rat, PRO-cap (8 bp only; no rebin tool for a
+  binned store). mkargs adds the liver sets to the genome table under chip492b (share >= 0.0015 each) and, once
+  `tracks/{hg38,ntv3_cattle,ntv3_rat}/ntv3-v1-bin32` exist (binning jobs 6936711-13; rat and cattle done 04:25,
+  human running), a head `ntv3` with cattle (0.01) and rat (0.005) rows. Smoke 6936735 (liver only, from 85k,
+  131 kb): args load, chip492b widens 1026 -> 1080.
+  **Blocker reported to dna-builder (651983816)**: 0 liver channels shared with human liver, because the liver
+  stores' assay label is `Histone ChIP-seq` and human/mouse histone stores say `ChIP-seq` (xheads.channel_keys).
+  Fix is theirs (relabel the 14 stores, my recommendation). Further genomes match only the primary store, not each
+  other. Hold the launch proposal to Anton (which run, which card: continue 64full with the heads added /
+  resume the stopped 32full with them / new from-scratch) until the fix is in and the smoke with ntv3 passed.
+  Spot-check the three binned NTv3 stores against their per-base sources before use.
