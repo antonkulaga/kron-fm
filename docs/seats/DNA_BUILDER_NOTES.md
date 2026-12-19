@@ -2986,3 +2986,27 @@ subsets, the agreeing one easier).
 chr8+chr9 cells is **30.8 % in every intact map and 31.2 % in K562**. Masking is therefore a genome
 property, shared, and K562 is barely worse — so balancing did not fail on the held-out chromosomes and the
 copy-neutral filter is not obviously doomed before it is tried.
+
+### ⚠ The two-map result reversed on the copy-neutral chromosome (19 Dec evening, job 6947222)
+
+ENCODE aCGH (`ENCFF486MJU` K562, `ENCFF704XXY` GM12878, `ENCFF864ISC` IMR-90; all hg19, one pipeline) calls
+**chr8 `normal` over its whole length in all three lines**; chr9 is where K562 is abnormal and where the
+normal lines cover only ~16 %. A whole-chromosome call needs **no liftover** — there is no boundary for a
+coordinate conversion to misplace.
+
+| | chr8+chr9 | **chr8 only** | chr9 only |
+|---|---|---|---|
+| GM12878 vs K562 | 0.5348 [0.5162, 0.5572] | **0.5149 [0.4971, 0.5353]** | 0.5546 [0.5238, 0.5895] |
+| GM12878 vs IMR90 | 0.5077 [0.4849, 0.5295] | 0.5257 [0.4974, 0.5555] | 0.4843 [0.4478, 0.5159] |
+
+**The 0.5348 is carried by chr9. On chr8 the discrimination is not demonstrated.** So **the evidence that
+the head reads anything cell-type-specific does not survive the control.** Not proof of copy number: paired
+on shared anchors the K562-minus-IMR90 difference is +0.0021 [−0.0210, +0.0265] on chr8 and
++0.0372 [−0.0150, +0.0877] on chr9 — suggestive, unestablished, 47 anchors.
+
+**Unaffected:** the head still beats the ridge probe by +0.0234 [+0.0034, +0.0437] over two seeds. That is
+about the estimator, not about biology.
+
+**Next (astra's, 652230233):** the segment-level version — the anchor **and both candidate intervals**
+inside explicit `normal` calls in both lines, which *does* need an hg19→hg38 liftover. chr8 `normal` by
+aCGH is "no catalogued aberration", not verified CN = 2.
