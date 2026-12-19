@@ -1112,6 +1112,11 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                 raise typer.BadParameter(f"{label}: no predictor in the checkpoint")
             if enc is None:
                 raise typer.BadParameter(f"{label}: --predictor needs the track encoder that defines the latent")
+            if 2 ** dna.config.n_down != src.table.cell:
+                raise typer.BadParameter(
+                    f"{label}: --predictor compares the predictor's latent with the target encoder's, and "
+                    f"training only ever aligns them when the two step together; this model steps at "
+                    f"{2 ** dna.config.n_down} bases and the table is read at {src.table.cell}")
             pred_m = J.Predictor(J.JTrackConfig(**s["sources"][source]))
             pred_m.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["pred"].items()
                                     if k_.startswith(source + ".")})
@@ -1158,9 +1163,13 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                             if cov_.shape[-1] != vis.shape[-1]:
                                 raise RuntimeError(f"coverage is {cov_.shape[-1]} wide and the visible mask "
                                                    f"{vis.shape[-1]}: they would broadcast, not line up")
+                            # the predictor's latent is on the DNA encoder's grid, so it is pooled to the
+                            # table's cell as the states are; the target encoder's latent is already on the
+                            # table's grid and is taken as it is. Pooling it too would average pairs of its
+                            # cells together whenever the model steps finer than the table.
                             feats.setdefault(f"{label}:zpred", []).append(pool(pred_m(hd)))
                             feats.setdefault(f"{label}:ztarget", []).append(
-                                pool(enc(xn, cov_ & ~vis, normalised=True)[1]))
+                                enc(xn, cov_ & ~vis, normalised=True)[1][0].float().cpu())
         del x_, xn0
     y = torch.stack(ys)
     print(f"{len(offs[0])} fit and {len(offs[1])} held-out windows read in {time.time() - t0:.0f} s", flush=True)
