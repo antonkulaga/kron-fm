@@ -152,3 +152,61 @@ def test_the_edges_of_what_training_shows_the_target_encoder():
     assert JT.target_mask_fits_training(95, 100)[0]
     assert not JT.target_mask_fits_training(96, 100)[0]
     assert not JT.target_mask_fits_training(0, 100)[0]
+
+
+def test_rescaling_restores_what_a_frozen_decoder_loses_to_a_per_dimension_affine_shift():
+    """The case that matters: the predictor is trained with a per-dimension correlation loss, which is
+    invariant to scale and offset, so the prediction may carry the target's directions at another scale.
+    A frozen decoder cannot rescale, so it scores badly; after each latent is put on its own scale the
+    same decoder reads it as well as the original."""
+    x, y = make()
+    # scales spanning orders of magnitude, which is the regime training can produce: the regularisers hold
+    # the *target* latent's spread at 1, while nothing acts on the prediction, so a dimension whose target
+    # is barely predictable may sit near the mean and one that is predictable may not.
+    scale = torch.exp(torch.linspace(torch.tensor(0.01).log(), torch.tensor(100.0).log(), x.shape[-1]))
+    shifted = x * scale + 7.0
+    r1, _, _, r2, _ = JT._ridge_transfer(x, y, 6, CPU, shifted)
+    assert r2.mean() < r1.mean() - 0.3, "the frozen decoder loses heavily to a wide affine difference"
+    _, _, _, r3, _ = JT._ridge_transfer(x, y, 6, CPU, JT.match_scale(x, shifted, 6))
+    assert r3.mean() == pytest.approx(r1.mean(), abs=1e-3), "rescaled, the same decoder reads it again"
+
+
+def test_how_much_a_frozen_decoder_loses_depends_on_how_wide_the_scales_are():
+    """Keeps me honest about the size of the effect, which I overstated in chat before measuring it: a
+    modest per-dimension scale difference costs a frozen decoder very little, and only a spread over orders
+    of magnitude costs it a lot. So the rescaled row is a measurement, not a known answer."""
+    x, y = make()
+    got = {}
+    for lo, hi in ((0.5, 2.0), (0.01, 100.0)):
+        s = torch.exp(torch.linspace(torch.tensor(lo).log(), torch.tensor(hi).log(), x.shape[-1]))
+        r1, _, _, r2, _ = JT._ridge_transfer(x, y, 6, CPU, x * s + 7.0)
+        got[hi] = (float(r1.mean()), float(r2.mean()))
+    assert got[2.0][0] - got[2.0][1] < 0.12, "half to double costs little"
+    assert got[100.0][0] - got[100.0][1] > 0.4, "a hundredfold spread costs a great deal"
+
+
+def test_rescaling_cannot_rescue_a_latent_that_is_simply_rotated():
+    """It must not launder a real coordinate mismatch: a rotation is not a per-dimension affine map, and
+    rescaling leaves it as badly read as before."""
+    x, y = make()
+    g = torch.Generator().manual_seed(5)
+    q, _ = torch.linalg.qr(torch.randn(x.shape[-1], x.shape[-1], generator=g))
+    r1, _, _, r2, _ = JT._ridge_transfer(x, y, 6, CPU, x @ q)
+    _, _, _, r3, _ = JT._ridge_transfer(x, y, 6, CPU, JT.match_scale(x, x @ q, 6))
+    assert r3.mean() < r1.mean() - 0.1 and abs(float(r3.mean() - r2.mean())) < 0.25
+
+
+def test_the_scale_map_reads_only_the_fit_windows():
+    """Held-out windows must not enter the map, or the comparison leaks. Changing them alone leaves the
+    rescaled fit rows untouched."""
+    x, y = make()
+    other = x.clone()
+    other[6:] = other[6:] * 3.0 + 1.0           # only the held-out windows differ
+    a, b = JT.match_scale(x, x, 6), JT.match_scale(x, other, 6)
+    assert torch.allclose(a[:6], b[:6], atol=1e-5)
+
+
+def test_the_scale_map_refuses_shapes_that_do_not_correspond():
+    x, _ = make()
+    with pytest.raises(ValueError, match="differ in shape"):
+        JT.match_scale(x, x[:, :, :-1], 6)

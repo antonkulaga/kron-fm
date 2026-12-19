@@ -1008,6 +1008,28 @@ def target_mask_fits_training(hidden: int, total: int, lo: float = 0.10, hi: flo
                    f"predictor. Use --hide to hide between {lo:.0%} and {hi:.0%} of the columns")
 
 
+def match_scale(x: torch.Tensor, x2: torch.Tensor, n_fit: int) -> torch.Tensor:
+    """``x2`` put on ``x``'s per-dimension mean and spread, both measured on the **fit windows only**.
+
+    Why a frozen decoder needs this to be fair to the JEPA predictor. The prediction is trained with
+    ``--pred-loss corr``: one minus the per-dimension Pearson correlation with the target, plus a tenth of
+    the squared distance. :func:`jtrack.dim_pearson` is **invariant to per-dimension scale and offset**, so
+    the term doing almost all the work never asks the prediction to match the target's scale or mean in any
+    dimension. A decoder fitted on the target has fixed weights and cannot rescale what it is handed, so
+    that unpenalised affine difference passes straight into the score — which says the objective did not
+    ask for something, not that the prediction landed nowhere.
+
+    Rescaling first leaves the decoder's weights exactly as they were and asks the narrower question the
+    objective did ask: is the prediction in the target's *directions*. The statistics come from the fit
+    windows alone, never the held-out ones, so nothing about the scored windows enters the map."""
+    if x.shape != x2.shape:
+        raise ValueError(f"the two feature sets differ in shape: {tuple(x.shape)} and {tuple(x2.shape)}")
+    flat = lambda a: a[:n_fit].reshape(-1, a.shape[-1]).float()                 # noqa: E731
+    mu, sd = flat(x).mean(0), flat(x).std(0).clamp_min(1e-6)
+    mu2, sd2 = flat(x2).mean(0), flat(x2).std(0).clamp_min(1e-6)
+    return ((x2.float() - mu2) / sd2) * sd + mu
+
+
 def _ridge_transfer(x: torch.Tensor, y: torch.Tensor, n_fit: int, dev, x2: torch.Tensor) -> tuple:
     """:func:`_ridge`'s fit, scored on **two** feature sets: the one it was fitted on and ``x2``.
 
@@ -1214,15 +1236,22 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
             continue
         # the same decoder twice: fitted on the target encoder's latents, read on those and on the
         # predictor's. ``:zpred`` above already has its own decoder, which answers a different question.
+        zt_, zp_ = torch.stack(feats[f"{label}:ztarget"]), torch.stack(feats[f"{label}:zpred"])
         name = f"{label}:zpred-via-ztarget"
-        r1, m1, alpha, r2, m2 = _ridge_transfer(torch.stack(feats[f"{label}:ztarget"]), y, n_fit, dev,
-                                                torch.stack(feats[f"{label}:zpred"]))
+        r1, m1, alpha, r2, m2 = _ridge_transfer(zt_, y, n_fit, dev, zp_)
         if not np.allclose(r1, per_target[f"{label}:ztarget"], atol=1e-5):
             raise RuntimeError(f"{label}: the transfer's own fit disagrees with the plain ridge on :ztarget")
         res[name], moms[name] = dict(pearson=float(r2.mean()), alpha=alpha), m2
         per_target[name] = [float(v) for v in r2]
         print(f"{name}: hidden cell types {r2.mean():.4f} "
               f"(the same decoder on :ztarget gives {r1.mean():.4f})", flush=True)
+        # and the same decoder weights after each latent is put on its own per-dimension scale, which is
+        # the question `--pred-loss corr` actually asked: the prediction in the target's directions
+        scaled = f"{label}:zpred-via-ztarget-rescaled"
+        _, _, _, r3, m3 = _ridge_transfer(zt_, y, n_fit, dev, match_scale(zt_, zp_, n_fit))
+        res[scaled], moms[scaled] = dict(pearson=float(r3.mean()), alpha=alpha), m3
+        per_target[scaled] = [float(v) for v in r3]
+        print(f"{scaled}: hidden cell types {r3.mean():.4f}", flush=True)
     if against:
         brng = np.random.default_rng(seed)
 
