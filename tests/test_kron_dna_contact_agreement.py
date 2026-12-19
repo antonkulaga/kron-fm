@@ -86,6 +86,40 @@ def test_a_band_holding_no_separation_this_store_can_express_is_dropped_rather_t
     assert CA.bands_in_bases([100_000, 102_000], cell=100_000, diagonals=201) == [(1, 2)]
 
 
+def test_the_per_pair_table_is_symmetric_and_scores_each_pair_once():
+    rng = np.random.default_rng(3)
+    t = rng.normal(size=(40, 2, 3))
+    agree, zeros = CA.by_pair_on(t, 0, 2)
+    assert agree.shape == (3, 3) and np.isnan(np.diag(agree)).all()
+    assert np.allclose(agree, agree.T, equal_nan=True)
+    assert np.allclose(zeros, zeros.T, equal_nan=True)
+
+
+def test_the_per_pair_table_counts_how_thin_the_two_maps_are_where_they_are_compared():
+    """Two maps, one all zeros and one all ones, over cells with spread elsewhere: half the compared values
+    are a measured zero, which is what the depth test reads."""
+    t = np.zeros((30, 1, 2))
+    t[:, 0, 0] = 0.0
+    t[:, 0, 1] = np.arange(30, dtype=float)
+    agree, zeros = CA.by_pair_on(t, 0, 1)
+    assert np.isclose(zeros[0, 1], (30 + 1) / 60), "every value of the first map and the one zero of the second"
+    assert np.isnan(agree[0, 1]), "neither map varies, so there is no correlation to report"
+
+
+def test_a_pair_too_thin_to_correlate_still_reports_its_depth():
+    """The pair that cannot be scored is the most important one for the depth test, so losing its zero share
+    would bias the very comparison the table exists for."""
+    t = np.zeros((30, 1, 2))
+    agree, zeros = CA.by_pair_on(t, 0, 1)
+    assert np.isnan(agree[0, 1]) and zeros[0, 1] == 1.0
+
+
+def test_a_pair_with_no_cells_at_all_is_left_out_of_both_tables():
+    t = np.full((30, 1, 2), np.nan)
+    agree, zeros = CA.by_pair_on(t, 0, 1)
+    assert np.isnan(agree[0, 1]) and np.isnan(zeros[0, 1])
+
+
 def test_the_bands_start_past_the_diagonal_a_cell_shares_with_itself():
     bands = CA.bands_of(201, 8)
     assert bands[0][0] == 1, "diagonal 0 is a cell with itself and every map agrees on it trivially"

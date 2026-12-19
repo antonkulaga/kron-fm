@@ -32,6 +32,39 @@ import numpy as np
 import polars as pl
 
 
+def by_pair_on(target: np.ndarray, lo: int, hi: int, min_cells: int = 20
+               ) -> tuple[np.ndarray, np.ndarray]:
+    """Per pair of maps (a, b) in order: the mean correlation over the band's diagonals, and the share of the
+    pair's values that are a measured zero -- how thin the two maps are where they are being compared.
+
+    This is what tells sampling from biology (astra, 651944149): pooling both reduces sampling noise and
+    averages away real fine-scale differences, and the pooled-against-fine numbers alone cannot say which. If
+    the fine-scale disagreement is sampling, **the pairs with fewer zeros must agree more**; if it is biology,
+    their depth should not matter.
+    """
+    k = target.shape[2]
+    agree = np.full((k, k), np.nan)
+    zeros = np.full((k, k), np.nan)
+    for a in range(k):
+        for b in range(a + 1, k):
+            r, z, n = [], 0, 0
+            for d in range(lo, min(hi, target.shape[1])):
+                v = target[:, d, :]
+                m = ~np.isnan(v[:, a]) & ~np.isnan(v[:, b])
+                if int(m.sum()) < min_cells:
+                    continue
+                x, y = v[m, a], v[m, b]
+                z += int((x == 0).sum() + (y == 0).sum())
+                n += 2 * int(m.sum())
+                if x.std() > 0 and y.std() > 0:
+                    r.append(float(np.corrcoef(x, y)[0, 1]))
+            if n:                        # the depth is recorded whenever the band had cells to compare, even
+                zeros[a, b] = zeros[b, a] = z / n     # when neither map varied enough to correlate: a pair too
+            if r:                                     # thin to score is the most important one for this test
+                agree[a, b] = agree[b, a] = float(np.mean(r))
+    return agree, zeros
+
+
 def correlations_on(target: np.ndarray, lo: int, hi: int, min_cells: int = 20) -> np.ndarray:
     """Every pair of maps' Pearson correlation on one window's diagonals ``lo .. hi - 1``: the values along one
     diagonal, across cells, of map a against map b, pooled over the diagonals of the band. A diagonal with fewer
