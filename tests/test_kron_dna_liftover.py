@@ -4,6 +4,7 @@ the real file."""
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
@@ -101,7 +102,10 @@ def test_lift_bed_carries_the_extra_fields_and_hands_back_what_it_refused(tmp_pa
 def test_the_real_chain_file_s_first_block_reads_as_its_header_says():
     """One block of the file we actually hold, so the parser is checked against the real thing and not only
     against chains this test wrote."""
-    p = Path("/data/uq2347/sources/kron-fm/data/input/eval/vexseq/hg19ToHg38.over.chain.gz")
+    # The chain file is data, not code, so it is found beside the clone rather than named by an absolute
+    # path: a public file should not carry one machine's account or layout. KRON_DNA_CHAIN overrides.
+    p = Path(os.environ.get("KRON_DNA_CHAIN") or
+             Path(__file__).resolve().parents[2] / "kron-fm/data/input/eval/vexseq/hg19ToHg38.over.chain.gz")
     if not p.exists():
         import pytest
         pytest.skip("the hg19->hg38 chain is not in this clone")
