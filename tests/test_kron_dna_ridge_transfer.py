@@ -1,10 +1,15 @@
-"""_ridge_transfer: one fitted decoder read on two feature sets, for isolating the JEPA predictor.
+"""Helpers of ``scripts/kron_dna/jepa_tracks.py`` that run without a card.
 
-The predictor's loss is only visible with the decoder held fixed, so the arithmetic that matters here is
-that the second feature set is scored with the **first one's** weights, means and scales -- not refitted."""
+``_ridge_transfer``: one fitted decoder read on two feature sets, for isolating the JEPA predictor. The
+predictor's loss is only visible with the decoder held fixed, so the arithmetic that matters is that the
+second feature set is scored with the **first one's** weights, means and scales -- not refitted.
+
+``bench``: where the 24-track benchmark fixtures are, from the environment rather than from a committed
+path."""
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 
 import numpy as np
@@ -75,3 +80,26 @@ def test_the_moments_pool_to_the_reported_correlation():
     x, y = make()
     _, _, _, r2, m2 = JT._ridge_transfer(x, y, 6, CPU, x @ torch.eye(x.shape[-1]))
     assert np.allclose(JT.pearson_of_sums(m2.sum(0)), r2, atol=1e-5)
+
+
+def test_the_benchmark_directory_comes_from_the_environment(monkeypatch):
+    monkeypatch.setenv(JT.BENCH_ENV, "/somewhere/else")
+    assert JT.bench() == "/somewhere/else"
+
+
+def test_without_it_the_failure_names_the_variable_and_what_it_should_hold(monkeypatch):
+    """A path that is not there should say so at once, not several lines later as a missing file: the
+    fixtures live in a scratch tree that only one machine has, and a reader needs to be told which."""
+    monkeypatch.delenv(JT.BENCH_ENV, raising=False)
+    with pytest.raises(RuntimeError, match=JT.BENCH_ENV):
+        JT.bench()
+    monkeypatch.setenv(JT.BENCH_ENV, "")
+    with pytest.raises(RuntimeError, match="v21/trackeval"):
+        JT.bench()
+
+
+def test_the_module_holds_no_path_of_its_own():
+    """What the scan found: the directory used to be a constant in this file's source."""
+    src = (Path(__file__).resolve().parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py").read_text()
+    assert Path.home().name not in src
+    assert os.environ.get("HOSTNAME", "\x00") not in src

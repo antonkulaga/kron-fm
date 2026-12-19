@@ -27,6 +27,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import os
 import queue
 import shlex
 import subprocess
@@ -45,7 +46,21 @@ from kron_dna import genome as G
 from kron_dna import jtrack as J
 
 app = typer.Typer(add_completion=False, pretty_exceptions_enable=False)
-BENCH = "/data/uq2347/scratch/kron-dna"
+BENCH_ENV = "KRON_DNA_BENCH"
+
+
+def bench() -> str:
+    """The directory holding the 24-track benchmark fixtures (``v21/trackeval``, ``track24``), from
+    ``$KRON_DNA_BENCH``; the first-frame ids are in its sibling ``<bench>-build``, as before.
+
+    It is a scratch tree belonging to one machine, so it is read from the environment instead of being
+    written into a tracked file: this repository is public and a committed account or private absolute
+    path discloses the shape of our cluster. Unset, this says so rather than failing later on a path that
+    does not exist (``tests/test_kron_dna_no_cluster_paths.py`` is what found it)."""
+    v = os.environ.get(BENCH_ENV)
+    if not v:
+        raise RuntimeError(f"set {BENCH_ENV} to the directory holding v21/trackeval and track24")
+    return v
 HELD = ("chr8", "chr9")
 
 
@@ -628,13 +643,14 @@ def probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
           dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
     dev = torch.device("cuda")
     torch.cuda.init()
-    win = pl.read_csv(f"{BENCH}/v21/trackeval/windows.csv").to_dicts()
-    ids = json.load(open(f"{BENCH}-build/track24/first-framep.json"))
+    b = bench()
+    win = pl.read_csv(f"{b}/v21/trackeval/windows.csv").to_dicts()
+    ids = json.load(open(f"{b}-build/track24/first-framep.json"))
     held, names = ids["windows"], ids["tracks"]
-    trows = list(csv.DictReader(open(f"{BENCH}/v21/trackeval/tracks.csv")))
+    trows = list(csv.DictReader(open(f"{b}/v21/trackeval/tracks.csv")))
     chan = {r["file_id"]: int(r["channel"]) for r in trows}
     assay = np.array([{r["file_id"]: r["assay"] for r in trows}[n] for n in names])
-    target = torch.from_numpy(np.log1p(np.load(f"{BENCH}/track24/target_128bp.npy")[:, :, [chan[n] for n in names]]
+    target = torch.from_numpy(np.log1p(np.load(f"{b}/track24/target_128bp.npy")[:, :, [chan[n] for n in names]]
                                        .astype(np.float32)))                    # [96, 1024, 24]
     fit = [i for i in range(len(win)) if i not in set(held)]
     dev_w = fit[::5]

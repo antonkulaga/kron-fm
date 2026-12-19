@@ -18,14 +18,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LOOK_IN = ("scripts", "src", "tests")
 
-# 19 Dec 2026: jepa_tracks.py's BENCH constant holds a scratch directory. It is left for now because the
-# redesign run's probe reads it tonight and changing a path constant under a run in flight is the fault
-# that cost a cancelled job this morning. To be taken off this list once that run's verdict is read.
+# jepa_tracks.py came off this list the same evening, once the redesign run's verdict had been read: its
+# BENCH constant is now `bench()`, from $KRON_DNA_BENCH.
 #
 # The eight under scripts/kron_dna/runs/ are the dna-trainer's launchers and board (df1adaf, 11 Dec), not
 # this seat's files to edit. Reported to that seat; they come off as that seat clears them.
 KNOWN = {
-    "scripts/kron_dna/jepa_tracks.py",
     "scripts/kron_dna/runs/agboard/eqtl_ag.py",
     "scripts/kron_dna/runs/agboard/eqtl_ours.py",
     "scripts/kron_dna/runs/agboard/prep.py",
