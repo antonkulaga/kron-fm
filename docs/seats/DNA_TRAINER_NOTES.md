@@ -666,7 +666,7 @@ small card, only after Anton's yes.
 - The state report keep `kron-dna-state` (`scratch/kron-dna/state.md`) was last written 13 Nov; the board and the
   milestones carry the state since. Item, `unattended`: rewrite it to today's runs or ask Anton to retire it.
 
-19 Dec 13:10 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1300.md`** (what runs, what
+19 Dec 13:10 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1315.md`** (it supersedes `handoff-19dec-1300.md`, handed first) (what runs, what
 is due at ~14:00 / ~14:30 / ~15:00 / ~16:45, the asks waiting on Anton with their defaults, what was posted since
 10:30). The old 64 bp run had reached step 91,400 when cancelled, so ~400 steps were redone from 91,000; its last
 evaluation, the baseline for the new run's first one: step 91,000, 1.639 bits/base on the 32 fixed windows. The next
