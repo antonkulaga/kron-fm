@@ -847,3 +847,26 @@ waiters, what is due at ~16:15 / ~17:10 / ~17:25 / ~19:45 / ~22:15 / 04:30, the 
   resubmitted there. Said in the state report under the `gpu11-drain` ask. Item, `waits until` 21 Dec morning:
   if the node is still draining, ask Anton where the 128 bp run continues (a card of gpu12/gpu13 against the
   JEPA arms, or it waits), leading with the date.
+
+19 Dec 16:30 CET.
+- **Merge of `dna-builder` held by one test.** Suite 6944797 on da7ed48 (main + 1ca87ef): 1337 passed, **1 failed**,
+  150 skipped (68 min; `testrun/suite-merge-1ca87ef.log`):
+  `tests/test_kron_dna_multigenome.py::test_default_path_draws_what_3c90c8c_draws[ntv3-extra]`. Cause by running the
+  test at both commits: passes at c0918c5^ (81a6520), fails at **c0918c5** (the held-out fallback): with
+  `--ntv3-extra` there is a new first read of the primary's `ntv3/split.u8` (the start-up sample that sets
+  `held_code`) and one more forward pass (the extra genome now scored on code 3). The test is skipped without
+  `KRON_DNA_BASE_CLI` (the old CLI file), so the builder's runs did not see it. Sent to the builder (652202628,
+  wait:, #kron-fm > general chat) with the reproduce line: its call whether the test's case or the code changes.
+  **When the fix is on `dna-builder`**: remove `.worktrees/merge-1ca87ef`, make the test merge at the new head,
+  rerun the suite (copy `testrun/suite-merge-1ca87ef.sbatch` with the new names, requeue / cluster), then merge
+  on main and push. The builder also added e88a8c6 since (`--grad-probe-every`, a gradient-norm diagnostic for
+  the readout weight; astra 652182472: keep 1.0 as the starting value; a weight is chosen on validation regions,
+  the 12 held-out windows are spent once on the reported comparison).
+- **Writer's request answered (652201707 -> 652202195)**: Table 7's four newest checkpoints by assay. New script
+  `eval2080/track24/row_by_assay.py OUT.tsv LABEL=PRED.npy ...` (same score as `row.py`; reproduces the board's
+  means and tracks ahead), output `eval2080/track24/by-assay-19dec.tsv`. Corrected the writer's name: the 6 Dec
+  run is the 128 bp run.
+- Builder's info 652182620: the NTv3 cattle / rat stores record `held_out_chroms: []` in `ntv3/tracks.json`; a
+  held-out chromosome for them would be set there and the split rebuilt. Not asked of Anton.
+- gpu13 card 1 shared again: builder's 6945627 (`pair-seed1`, until ~17:10), after 6944735 ended 16:05. The 90k
+  JEPA run runs 1.1 s a step meanwhile: 30k ~16:55, end ~05:10 (job comment).
