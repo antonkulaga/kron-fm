@@ -823,3 +823,27 @@ waiters, what is due at ~16:15 / ~17:10 / ~17:25 / ~19:45 / ~22:15 / 04:30, the 
   (its comment): card 1 at 37.4 of 41 GB (JEPA ~20 GB + ~17 GB), inside the `jepa-90k-card` default (~18 GB left
   for the builder / astra). If 6940982 dies out of memory: resubmit with the same OUT (it resumes from
   `checkpoint.pt`, saved every 250 steps) once the builder's job is off the card, and say so to the builder.
+
+19 Dec 15:30 CET (new session after the reset; `handoff-19dec-1520.md` read and worked from).
+- Inbox empty at 15:15; queue and the twelve `cmd_when.sh` waiters match the handoff.
+- **90k JEPA run slowed by the shared card**: 1.06-1.10 s a step while dna-builder's 6944735 computes on gpu13
+  card 1 (0.59-0.63 when it pauses), 37.4 of 41 GB. At 15:16 it was at step 24,450: **30k ~16:50, end ~20 Dec
+  05:10** (job comment updated). Inside D14 (the contact experiments have first claim on the card): nothing asked.
+- 64 bp run: step 92,200 at 15:12, 6.0 s a step; the 10.69 loss at 92,100 is ordinary (the old run's 100-step mean
+  was 10 or more in 151 of 544 reports).
+- **Merge of `dna-builder` into main, started**: test merge da7ed48 = origin/main a7b5207 + origin/dna-builder
+  1ca87ef (67 files, no conflict, no dependency change) in `.worktrees/merge-1ca87ef` (detached); full suite job
+  **6944797** `kron-dna-pytest-merge-1ca87ef` (requeue / cluster, 16 cores; `testrun/suite-merge-1ca87ef.sbatch`,
+  log `testrun/suite-merge-1ca87ef.log`; the last suite took 65 min: 1101 passed, 149 skipped at ac2fb50). When it
+  passes: on main `git merge --no-ff origin/dna-builder` at the same builder commit (main has only notes commits
+  on top, check `git diff da7ed48 HEAD --stat` shows `docs/seats` only), push, tell the builder, remove the
+  worktree. Builder commits after 1ca87ef wait for the next merge.
+- **State report rewritten** (`scratch/kron-dna/state.md`, keep `kron-dna-state` edited in place, 639445639; the
+  13 Nov text is `state.md.bak-13nov`). Update it at each landed result tonight (the table's "next result" column).
+- Job comments of the two gpu11 runs refreshed from their kept checkpoints' times: 32 bp 8 Dec run at 125k, 2.4 h
+  per 1000 steps; 128 bp 6 Dec run at 195k, 2.0 h per 1000.
+- **Time limits on the draining node**: the 128 bp run (6759834) ends at its 14-day limit **21 Dec 21:07** (about
+  step 222k), the 32 bp run (6792655) **23 Dec 23:17** (about step 167k). While gpu11 drains neither can be
+  resubmitted there. Said in the state report under the `gpu11-drain` ask. Item, `waits until` 21 Dec morning:
+  if the node is still draining, ask Anton where the 128 bp run continues (a card of gpu12/gpu13 against the
+  JEPA arms, or it waits), leading with the date.
