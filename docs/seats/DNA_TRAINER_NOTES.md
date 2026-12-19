@@ -1177,3 +1177,9 @@ fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read
   0.161 is agreement about coordinates and bears on nothing this model does). **Anton answered under his
   652716421** with the 0.022, the verdict's decoder numbers and the directions finding. Nothing owed on the
   predictor measurement.
+- 23:10: builder's read of the fourth row (652947058): not scale, and no rotation either; **the predicted latent is
+  an imperfect estimate of the target latent, about 0.53 per-dimension correlation at 30k** (train log: pred
+  0.53-0.56 = (1 - mean Pearson) + 0.1 x mse 0.80-0.86). Cleaner number to quote: `:zpred` minus `:shown` -0.029
+  [-0.036, -0.022] (cost of reading the 128-dim predicted latent instead of the fused states); `:ztarget` minus
+  `:shown` -0.007 [-0.022, +0.010]. Sent to Anton as a sharper wording under his 652716421. Closed.
+- The `/clear` I asked for at 22:40 gave up (the session was never idle). Asked again at 23:10.
