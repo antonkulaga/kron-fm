@@ -228,7 +228,13 @@ def train(out: Path,
                                                          "columns the step hid alone, so the model predicts the "
                                                          "hidden cell types' measurements through its own weights "
                                                          "and no ridge is fitted afterwards. 0: no readout head"),
-          grad_probe_every: int = typer.Option(0, help="with --readout-weight: every N steps, report the norm of each loss term's gradient on the DNA encoder's own parameters, from the same batch (astra, 652182472: a term's size does not say what it does to the shared encoder). Costs two extra backward passes on that step. A diagnostic to read beside a validation score, never a target to tune to. 0: off"),
+          grad_probe_every: int = typer.Option(0, help="with --readout-weight: every N steps, report the "
+                                                     "norm of each loss term's gradient on the DNA "
+                                                     "encoder's own parameters, from the same batch "
+                                                     "(astra, 652182472: a term's size does not say what "
+                                                     "it does to the shared encoder). Two extra backward "
+                                                     "passes on that step. A diagnostic to read beside a "
+                                                     "validation score, never a target to tune to. 0: off"),
           readout_cells: int = typer.Option(0, help="with --readout-weight: score the readout on this many cells "
                                                     "drawn from each window, not all of them (a table with 54,000 "
                                                     "columns answers 2,048 cells at once only on a large card). "
