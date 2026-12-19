@@ -694,3 +694,18 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
   there); the 8.4 of the first 100 steps was start-up. Loss 1.18 / 1.10 (old run 1.14 / 1.04). The 6.01 at 91,100
   is no alarm: the old run's 100-step mean was above 2.0 in 189 of its 590 reports (8.36 at 91,400). Job comment's
   eta set to the 14-day limit, 2 Jan 12:37, about step 240k of 380k at the old run's 2 h 14 min per 1000 steps.
+- 14:20: **90k JEPA run at 20k (posted 652166611; `probe-allcpg-b4-20k.json`, `cprobe-allcpg-b4-20k.json`, jobs
+  6944145/6944146)**: per CpG 0.717 vs 0.675 without methylation (+0.041 [+0.030, +0.061]); 24 tracks 0.462 vs 0.508
+  (-0.046 [-0.060, -0.031]), the gap in RNA (polyA 0.301 / 0.401, total 0.337 / 0.438; ATAC and histone within
+  0.012). One window with methylation at 20k: 0.413 / 0.698.
+- **The pair is not matched: the schedule is a cosine over `--steps`** (`jepa_tracks.py` line 458). At step 20,000
+  the 30k run (`all-conv-stop-b4`) is at 26 % of peak learning rate, the 90k run at 89 %; at 10,000: 77 % / 97 %; at
+  30,000: 0 % / 76 %. The 30k run's RNA rose 0.18 -> 0.40 between 10k and 20k as its rate fell. I had called it a
+  matched pair in the 10k post: corrected in the 20k post. **The handoff's "30k against 0.515" is the same-step
+  comparison and carries this caveat; the equal-position one is the 90k run's 30k against the 30k run's 10k
+  (0.437 / per CpG 0.678)**: waiters `cmd_when.sh {probe,cprobe}-allcpg-b4-30k-vs-10k` armed (pids 941751, 941752;
+  results `probe-allcpg-b4-30k-vs-10k.json`, `cprobe-...`). Verdict = the run's end against 0.515. The two runs'
+  held-out losses are not comparable (the methylation columns are in the 90k run's target).
+- Measured 2 h 02 min per 10,000 steps (10k saved 12:10:25, 20k 14:12:13): 30k ~16:15, **end ~20 Dec 04:30** (job
+  comment updated). Kept checkpoints: 1k/5k/10k/20k/30k/50k/70k/90k (no 60k).
+- 14:22: no redesign commit on main or `origin/dna-builder` (last 10:37); builder's card lit. Look at its pane 14:30.
