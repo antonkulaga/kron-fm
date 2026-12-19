@@ -290,12 +290,35 @@ def main(argv: list[str]) -> None:
                diagonals=stores.diagonals, k=k, penalty=penalty,
                training_pairs=int(len(y)), held_out_pairs=int(len(hy)),
                held_out_pairs_beyond_1mb=int(beyond.sum()))
+    def per_window_pair(pred: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """One ranking per window pair, so the interval resamples window pairs and not cell pairs: the cell
+        pairs of one window pair share both windows and every cell in them (astra, 652005145)."""
+        vals, who = [], []
+        for g in np.unique(hpair[mask]):
+            m = mask & (hpair == g)
+            if m.sum() < 20:
+                continue
+            r = ranking_at_separation(pred[m], hy[m], hsep[m], seed=seed)
+            if np.isfinite(r):
+                vals.append(r)
+                who.append(g)
+        return np.asarray(vals, dtype=np.float64), np.asarray(who, dtype=np.int64)
+
+    everything = np.ones(len(hy), bool)
     for name, pred in (("additive", p_add), ("interaction", p_int), ("shuffled partner", p_sh)):
-        out[name.replace(" ", "_")] = dict(
-            ranking_all=ranking_at_separation(pred, hy, hsep, seed=seed),
-            ranking_beyond_1mb=(ranking_at_separation(pred[beyond], hy[beyond], hsep[beyond], seed=seed)
-                                if beyond.sum() >= 50 else float("nan")),
-            by_separation=banded(name, pred))
+        entry = dict(ranking_all=ranking_at_separation(pred, hy, hsep, seed=seed),
+                     ranking_beyond_1mb=(ranking_at_separation(pred[beyond], hy[beyond], hsep[beyond],
+                                                               seed=seed)
+                                         if beyond.sum() >= 50 else float("nan")),
+                     by_separation=banded(name, pred))
+        for label, m in (("all", everything), ("beyond_1mb", beyond)):
+            v, who = per_window_pair(pred, m)
+            if v.size:
+                mean, lo, hi = by_window_pair(v, who, seed=seed)
+                entry[f"window_pairs_{label}"] = int(v.size)
+                entry[f"mean_over_window_pairs_{label}"] = mean
+                entry[f"ci95_{label}"] = [lo, hi]
+        out[name.replace(" ", "_")] = entry
     # 'Can one end pick its partner' is NOT computed here any more. The first attempt scored the model on
     # (A, B') while comparing it with the measured contact of (A', B'), and fed it the distance of the
     # original pair although B' is not that far from A (astra, 652007069). The fault is not in the code but
@@ -310,7 +333,9 @@ def main(argv: list[str]) -> None:
     out_json.write_text(json.dumps(out, indent=1))
     for name in ("additive", "interaction", "shuffled_partner"):
         r = out[name]
-        print(f"{name:<18} every separation {r['ranking_all']:.4f}   past 1 Mb {r['ranking_beyond_1mb']:.4f}")
+        ci = r.get("ci95_beyond_1mb", [float("nan")] * 2)
+        print(f"{name:<18} every separation {r['ranking_all']:.4f}   past 1 Mb {r['ranking_beyond_1mb']:.4f}"
+              f"   [{ci[0]:.4f}, {ci[1]:.4f}] over {r.get('window_pairs_beyond_1mb', 0)} window pairs")
 
 
 if __name__ == "__main__":
