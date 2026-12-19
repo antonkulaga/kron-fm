@@ -610,3 +610,7 @@ small card, only after Anton's yes.
   place in the output layer moved (574 new rows before them), 20 steps; I read it as initialisation noise. **Check
   at the real run's first evaluation that `rna462b on chm13v2` climbs; if it stays near zero after 1000 steps, tell
   the builder.** => **`WITH_T2T_RNA=1` goes into the 12:40 command (before `CODE=`).** Expected peak at 1 Mb ~32 GiB.
+- 11:10: **4-window JEPA against the supervised encoders, paired (posted 652111146; `probe-b4-vs-supervised.json`,
+  job 6941893)**: JEPA 0.515; framep 380k 0.459 (JEPA +0.056 [+0.037, +0.075]); 64full 90k 0.422 (+0.093 [+0.074,
+  +0.113]); 64full 80k 0.404 (+0.111 [+0.089, +0.135]). 24 tracks, 55 fit / 41 held-out windows. The writer's gap
+  is closed; the fixed-target twin at four windows is still not run (Anton's yes needed).
