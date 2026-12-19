@@ -690,3 +690,7 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
   bank 16, `--fuse`, dna_only 0.3, learned detached target (`stop_target`), level 5 / cov 5 / sadl 0.01 / reg 1,
   pred loss corr + mse 0.1. It ran 0.80 s a step, 6.5 GB, 6 h 46 min. The builder's commit adds the readout head's
   flags; smoke on it first.
+- 13:16: **64 bp run's speed is back to the old run's: 6.0 s a step at 91,200, 6.2 at 91,300** (old run 7.1 / 5.4
+  there); the 8.4 of the first 100 steps was start-up. Loss 1.18 / 1.10 (old run 1.14 / 1.04). The 6.01 at 91,100
+  is no alarm: the old run's 100-step mean was above 2.0 in 189 of its 590 reports (8.36 at 91,400). Job comment's
+  eta set to the 14-day limit, 2 Jan 12:37, about step 240k of 380k at the old run's 2 h 14 min per 1000 steps.
