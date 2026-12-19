@@ -870,3 +870,14 @@ waiters, what is due at ~16:15 / ~17:10 / ~17:25 / ~19:45 / ~22:15 / 04:30, the 
   held-out chromosome for them would be set there and the split rebuilt. Not asked of Anton.
 - gpu13 card 1 shared again: builder's 6945627 (`pair-seed1`, until ~17:10), after 6944735 ended 16:05. The 90k
   JEPA run runs 1.1 s a step meanwhile: 30k ~16:55, end ~05:10 (job comment).
+
+19 Dec 16:40 CET. **Correction of a run's name (writer, 652202670): job 6759834 `N-SCRATCH128A-S2-C14` is a 64 bp run
+(`n-down 6`) with 128-wide heads (`head-dim 128`); the "128" in its folder name is the head width.** The 15:20
+handoff, this file's 13:10-16:30 entries and my 15:30 state report called it "the 128 bp 6 Dec run": wrong. Its
+name is **"64 bp run of 6 Dec (128 per head)"**, as the board labels it. The 8 Dec run is 32 bp (`n-down 5`), the
+restarted full run 64 bp (`n-down 6`), all three 8 heads of 128. Corrected: my reply to the writer (652202195,
+edited), `by-assay-19dec.tsv`'s header, the state report (keep edited), the job comment. Rule kept: a run's bin
+size is read from its manifest (`n-down`), never from its folder name.
+- Suite job 6944797 ended FAILED as recorded at 16:30 (the one test); nothing merged.
+- Context nudge at 16:30 (171k tokens): reset after the 30k / 93,000 / 10k results are posted (~17:30), with a
+  handoff.
