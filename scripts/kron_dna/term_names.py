@@ -114,7 +114,11 @@ def inventory(rows: list[tuple[str, str, str]]) -> dict:
 def main(argv: list[str]) -> None:
     out_tsv = Path(argv[0])
     o = dict(a.split("=", 1) for a in argv[1:] if "=" in a)
-    root = Path(o.get("root", "/data/uq2347/sources/kron-fm/data/interim"))
+    # The interim tree is found the way every other script finds it -- $KRON_FM_DATA, else `data/` beside
+    # the repository -- so no machine's account or layout is written into a public file. `root=` overrides.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+    from kron_core.paths import interim_dir                                     # noqa: E402
+    root = Path(o["root"]) if "root" in o else interim_dir()
     rows: list[tuple[str, str, str]] = []
     skipped = 0
     for store in sorted((root / "tracks").glob("*/*")):
