@@ -522,3 +522,7 @@ worktree. No open actions for this allocation.
 ## Species coverage review, 2026-12-18
 
 Anton [clarified the scope](https://longevity-genie.zulipchat.com/#narrow/near/651885907). When adding an animal species, review all available high-quality tracks. For each species, record the sources searched and the disposition of each candidate track, including any quality exclusion or evaluation holdout. For accepted tracks, verify the assembly, native and stored resolution, and examples sampled by KronGenome and JEPA separately. ATAC requires 32 bp or finer. A store on disk alone leaves the review open.
+
+## Merged JEPA redesign, 19 Dec
+
+Anton chose “Redesign” in [the merged-model decision](https://longevity-genie.zulipchat.com/#narrow/near/652104653). Astra proposes scoring hidden tracks directly from the merged model, with the same held-out cell types, windows, and visible inputs as the separate-model baseline. Review the input mask for leakage before interpreting any gain. The earlier merged checkpoints are the comparison for the redesign.
