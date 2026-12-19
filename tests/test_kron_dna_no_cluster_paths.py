@@ -1,4 +1,4 @@
-"""No tracked Python file names this machine's account or home directory.
+"""No tracked script, list or note under the code folders names this machine's account or home directory.
 
 A public commit must not carry a cluster account, a host or a private absolute path, and the check for it
 has been my own eyes on a diff, which missed two files today. This does the scan instead.
@@ -17,6 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LOOK_IN = ("scripts", "src", "tests")
+# Python, and from 20 Dec the launchers beside it: the shell and SLURM scripts, the lists they read and their notes.
+# The first scan read `*.py` only, and 132 such files under scripts/kron_dna/runs/ named the account unseen.
+SUFFIXES = (".py", ".sh", ".sbatch", ".txt", ".md")
 
 # jepa_tracks.py came off this list the same evening, once the redesign run's verdict had been read: its
 # BENCH constant is now `bench()`, from $KRON_DNA_BENCH.
@@ -44,7 +47,7 @@ def offenders() -> set:
         return set()                     # too short to search for without false matches
     found = set()
     for folder in LOOK_IN:
-        for f in sorted((ROOT / folder).rglob("*.py")):
+        for f in sorted(f for f in (ROOT / folder).rglob("*") if f.suffix in SUFFIXES and f.is_file()):
             inside = f.relative_to(ROOT).parts   # relative: the checkout itself may be a worktree under .worktrees/
             if ".worktrees" in inside or ".venv" in inside:
                 continue                 # a worktree is another checkout, not this commit's content
@@ -53,7 +56,7 @@ def offenders() -> set:
     return found
 
 
-def test_no_tracked_python_file_names_this_account():
+def test_no_tracked_file_names_this_account():
     found = offenders()
     new = found - KNOWN
     assert not new, ("these files name this machine's account, which must not be committed: "
@@ -76,6 +79,20 @@ def test_the_scan_finds_a_planted_path(tmp_path):
     clean = tmp_path / "y.py"
     clean.write_text('ROOT = os.environ["KRON_FM_DATA"]\n')
     assert not carries_it(clean, account())
+
+
+def test_the_scan_reads_launchers_and_lists(tmp_path, monkeypatch):
+    """A shell script, a SLURM script and a list with the account in them are each found, in a folder the
+    scan looks in; a file of another kind beside them is left alone."""
+    import sys
+    me = sys.modules[__name__]
+    (tmp_path / "scripts" / "runs").mkdir(parents=True)
+    for name in ("a.sh", "b.sbatch", "c.txt", "d.md", "e.bin"):
+        (tmp_path / "scripts" / "runs" / name).write_text(f"OUT=/data/{account()}/scratch/thing\n")
+    (tmp_path / "scripts" / "runs" / "f.sh").write_text("OUT=$KRON_DNA_BENCH/thing\n")
+    monkeypatch.setattr(me, "ROOT", tmp_path)
+    monkeypatch.setattr(me, "LOOK_IN", ("scripts",))
+    assert offenders() == {f"scripts/runs/{n}" for n in ("a.sh", "b.sbatch", "c.txt", "d.md")}
 
 
 def test_there_is_something_to_scan():

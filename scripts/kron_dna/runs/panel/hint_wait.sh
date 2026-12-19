@@ -1,6 +1,7 @@
 #!/bin/bash
 # (4 Dec) waits for the hint pilot's kept checkpoints (155k, 160k), stable 3 min, then submits genes_hint.sbatch on 3 2080 Ti cards (each takes the freest card of its node; submissions 2 min apart)
-R=/data/uq2347/sources/kron-fm/data/output/runs/kron-dna/N-T64-C14-HINT; cd /data/uq2347/scratch/kron-dna/eval2080/panel
+: "${KRON_FM_DATA:?}" "${KRON_DNA_BENCH:?}"   # the folders this script reads: scripts/kron_dna/runs/README.md
+R=$KRON_FM_DATA/output/runs/kron-dna/N-T64-C14-HINT; cd $KRON_DNA_BENCH/eval2080/panel
 for K in 155000 160000; do
   F=$R/checkpoint-step$K.pt
   until [ -e $F ] && [ "$(stat -c %s $F)" = "$(stat -c %s $R/checkpoint.pt)" ]; do sleep 60; done

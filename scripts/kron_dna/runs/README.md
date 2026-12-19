@@ -1,9 +1,25 @@
 # KronGenome runs: launchers, panels and the benchmark board
 
 The scripts the DNA trainer seat used to launch, evaluate and rank the KronGenome runs, copied from the cluster's
-scratch folder (`/data/uq2347/scratch/kron-dna`) so each number on the genomic-benchmarks board can be traced to a
-script and a commit. They are SLURM jobs for the haumea cluster and carry its paths; each file's header comments say
-what it is for and when it changed (dated, with the message that asked for it).
+scratch folder so each number on the genomic-benchmarks board can be traced to a script and a commit. They are SLURM
+jobs written for one cluster; each file's header comments say what it is for and when it changed (dated, with the
+message that asked for it).
+
+## The folders the scripts read
+
+No script names a machine's account or home directory (`tests/test_kron_dna_no_cluster_paths.py` scans this folder).
+A script that needs a folder reads it from the environment and stops at its first command when it is missing:
+
+| variable | what it points to |
+|---|---|
+| `KRON_FM_DATA` | kron-fm's data folder, the one `kron_core.paths` reads: `interim/` holds the genomes and track stores, `output/runs/kron-dna/` the runs |
+| `KRON_DNA_BENCH` | the scratch folder of the launchers, panels and benchmark outputs (`denovo/`, `eval2080/`, `agboard/`); its sibling `${KRON_DNA_BENCH}-build` holds the builds |
+| `KRON_DNA_REPO` | the kron-fm checkout the jobs run from: its `.venv` and the per-commit code under `.worktrees/run-<commit>` |
+
+`#SBATCH --output` reads no variable, so each log path is written relative to `$KRON_DNA_BENCH`: submit from that
+folder, or pass `--output=$KRON_DNA_BENCH/<path>` to `sbatch`. The lists under `launchers/` (`contacts-*.txt`,
+`frame-species-flags*.txt`, `cf-s2.txt`) carry the text `$KRON_FM_DATA` in each path, and a launcher fills it in
+as it reads a list.
 
 | folder | what |
 |---|---|

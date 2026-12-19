@@ -1,11 +1,12 @@
 #!/bin/bash
 # one model through one panel test (env CKPT, LABEL); same SARGS as submit_panel.sh
+: "${KRON_FM_DATA:?}" "${KRON_DNA_BENCH:?}" "${KRON_DNA_REPO:?}"   # the folders this script reads: scripts/kron_dna/runs/README.md
 set -euo pipefail
-B=$1; V=/data/uq2347/sources/kron-fm/data/interim/eval
-export EW=/data/uq2347/sources/kron-fm-dna/.worktrees/run-headprobe
-case $LABEL in *14-*) EW=/data/uq2347/sources/kron-fm-dna/.worktrees/run-species ;; esac   # (4 Dec) C14 checkpoints carry xhead_hints, which the older code cannot load
-case $LABEL in scratch8bp*|scratch32h50*) EW=/data/uq2347/sources/kron-fm-dna/.worktrees/run-e8677c6 ;; framep14-*|scratch*) EW=/data/uq2347/sources/kron-fm-dna/.worktrees/run-cb41d1d ;; esac   # (6 Dec) checkpoints from 8700818 on save layer_heads (4190cbc), which the run-species code cannot load; cb41d1d contains it
-case $LABEL in scratch32h50-2[1-9]k|scratch32h50-[3-9][0-9]k|scratch32h50-[1-9][0-9][0-9]k) EW=/data/uq2347/sources/kron-fm-dna/.worktrees/run-2810412 ;; scratch32full*|scratch64full*) EW=/data/uq2347/sources/kron-fm-dna/.worktrees/run-548abaa ;; esac   # (11 Dec pm) 548abaa contains f8e601a and has --both-strands   # (11 Dec) 32bp 8 Dec stage 3 (from 20k) trained on 2810412, 32bp full on f8e601a: e8677c6 cannot load their configs
+B=$1; V=$KRON_FM_DATA/interim/eval
+export EW=$KRON_DNA_REPO/.worktrees/run-headprobe
+case $LABEL in *14-*) EW=$KRON_DNA_REPO/.worktrees/run-species ;; esac   # (4 Dec) C14 checkpoints carry xhead_hints, which the older code cannot load
+case $LABEL in scratch8bp*|scratch32h50*) EW=$KRON_DNA_REPO/.worktrees/run-e8677c6 ;; framep14-*|scratch*) EW=$KRON_DNA_REPO/.worktrees/run-cb41d1d ;; esac   # (6 Dec) checkpoints from 8700818 on save layer_heads (4190cbc), which the run-species code cannot load; cb41d1d contains it
+case $LABEL in scratch32h50-2[1-9]k|scratch32h50-[3-9][0-9]k|scratch32h50-[1-9][0-9][0-9]k) EW=$KRON_DNA_REPO/.worktrees/run-2810412 ;; scratch32full*|scratch64full*) EW=$KRON_DNA_REPO/.worktrees/run-548abaa ;; esac   # (11 Dec pm) 548abaa contains f8e601a and has --both-strands   # (11 Dec) 32bp 8 Dec stage 3 (from 20k) trained on 2810412, 32bp full on f8e601a: e8677c6 cannot load their configs
 case $B in
   asb)    n=8; A="--variants $V/adastra-asb-v1/variants.parquet --head chiptf --where match='tf_cell' --dtype fp16" ;;
   eqtl)   n=8; A="--variants $V/gtex-finemap-v1/pairs.parquet --head dnase196b --read-col pos --flank 320 --dtype fp16" ;;
@@ -20,9 +21,9 @@ if [ "${ONE:-0}" = 1 ] && [ "${ONESTRAND_DONE:-0}" = 0 ]; then
   ONESTRAND_DONE=1 OUTB=asb1s bash "$0" "$B"; fi
 [ "${OUTB:-}" = asb1s ] && BS=""
 A="$A$BS"
-export OUT=/data/uq2347/scratch/kron-dna/eval2080/vb/${OUTB:-$B}-$LABEL N=$n SARGS="$LABEL=$CKPT $A"; mkdir -p $OUT
+export OUT=$KRON_DNA_BENCH/eval2080/vb/${OUTB:-$B}-$LABEL N=$n SARGS="$LABEL=$CKPT $A"; mkdir -p $OUT
 for ((f = 0; f < n; f += 4)); do
   FIRST=$f sbatch --parsable --exclusive --export=ALL --job-name=kron-dna-$B-$LABEL --constraint=gpu --nice=50 \
     --comment "seat=kron-fm/dna-trainer; what=auto variant panel $B, $LABEL, shards $f-$((f+3)) of $n, 4 x 2080 Ti; eta=?; cuda=0-3" \
-    /data/uq2347/scratch/kron-dna/eval2080/vb_node4.sbatch
+    $KRON_DNA_BENCH/eval2080/vb_node4.sbatch
 done
