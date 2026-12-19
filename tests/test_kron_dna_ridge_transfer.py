@@ -210,3 +210,42 @@ def test_the_scale_map_refuses_shapes_that_do_not_correspond():
     x, _ = make()
     with pytest.raises(ValueError, match="differ in shape"):
         JT.match_scale(x, x[:, :, :-1], 6)
+
+
+def test_the_spread_ratio_separates_the_two_predictions_one_pair_of_numbers_allows():
+    """Why this exists. A correlation and a squared distance together do not say which prediction you
+    have: with a unit-variance target, mse = v + 1 - 2r*sqrt(v), so r = 0.53 with mse = 0.86 is satisfied
+    by v = 0.82 and by v = 0.024 alike. One is a noisy prediction at nearly the target's spread; the other
+    has mostly given up. The ratio of spreads tells them apart, and I asserted which one it was in chat
+    before measuring it."""
+    g = torch.Generator().manual_seed(1)
+    zt = torch.randn(8, 500, 4, generator=g)
+    noise = torch.randn(8, 500, 4, generator=g)
+    r = 0.53
+    loud = (r * zt + (1 - r ** 2) ** 0.5 * noise)                 # same spread, correlation r
+    quiet = loud * (0.024 ** 0.5 / loud.std())                    # the same correlation, almost no spread
+    a, b = JT.latent_agreement(zt, loud, 2), JT.latent_agreement(zt, quiet, 2)
+    assert a["corr"] == pytest.approx(b["corr"], abs=0.03), "the correlation cannot tell them apart"
+    assert a["spread_ratio"] > 0.8 and b["spread_ratio"] < 0.3, "the spread ratio can"
+
+
+def test_a_perfect_prediction_reads_as_one_and_an_empty_one_as_zero():
+    g = torch.Generator().manual_seed(2)
+    zt = torch.randn(6, 300, 3, generator=g)
+    same = JT.latent_agreement(zt, zt.clone(), 2)
+    assert same["corr"] == pytest.approx(1.0, abs=1e-5)
+    assert same["spread_ratio"] == pytest.approx(1.0, abs=1e-5) and same["mse"] == pytest.approx(0.0, abs=1e-6)
+    flat = JT.latent_agreement(zt, torch.zeros_like(zt), 2)
+    assert flat["corr"] == pytest.approx(0.0, abs=1e-6) and flat["spread_ratio"] == pytest.approx(0.0)
+
+
+def test_only_the_held_out_windows_are_described():
+    """It describes what was scored, so changing the fit windows alone must not move it."""
+    g = torch.Generator().manual_seed(4)
+    zt = torch.randn(6, 200, 3, generator=g)
+    zp = 0.5 * zt + 0.5 * torch.randn(6, 200, 3, generator=g)
+    before = JT.latent_agreement(zt, zp, 2)
+    zt2, zp2 = zt.clone(), zp.clone()
+    zt2[:2] *= 9.0
+    zp2[:2] = torch.randn(2, 200, 3, generator=g)
+    assert JT.latent_agreement(zt2, zp2, 2)["corr"] == pytest.approx(before["corr"], abs=1e-6)

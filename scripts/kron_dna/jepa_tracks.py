@@ -1008,6 +1008,29 @@ def target_mask_fits_training(hidden: int, total: int, lo: float = 0.10, hi: flo
                    f"predictor. Use --hide to hide between {lo:.0%} and {hi:.0%} of the columns")
 
 
+def latent_agreement(zt: torch.Tensor, zp: torch.Tensor, n_fit: int) -> dict:
+    """How the predicted latent stands to the target one, per dimension, on the **held-out** windows.
+
+    Two numbers the decoder rows cannot separate. The training log gives the mean per-dimension correlation
+    (for ``--pred-loss corr``, ``pred = (1 - that) + 0.1 * mse``), but a correlation and a squared distance
+    together leave two very different predictions fitting the same pair: with a unit-variance target,
+    ``mse = v + 1 - 2r*sqrt(v)``, so r = 0.53 with mse = 0.86 is satisfied by **v = 0.82 and by v = 0.024**
+    alike — a prediction with nearly the target's spread and half its correlation, or one that has mostly
+    given up and sits near the mean. They mean different things and the ratio of spreads tells them apart.
+
+    ``corr``: the mean over dimensions of the correlation between the two latents over the held-out cells.
+    ``spread_ratio``: the mean over dimensions of the predicted latent's standard deviation divided by the
+    target's. ``mse``: their mean squared difference, as training measures it."""
+    a = zt[n_fit:].reshape(-1, zt.shape[-1]).float()
+    b = zp[n_fit:].reshape(-1, zp.shape[-1]).float()
+    sa, sb = a.std(0), b.std(0)
+    r = pooled_pearson(b, a).nan_to_num(0)
+    return dict(corr=float(r.mean()),
+                spread_ratio=float((sb / sa.clamp_min(1e-12)).mean()),
+                sd_target=float(sa.mean()), sd_pred=float(sb.mean()),
+                mse=float((b - a).pow(2).mean()))
+
+
 def match_scale(x: torch.Tensor, x2: torch.Tensor, n_fit: int) -> torch.Tensor:
     """``x2`` put on ``x``'s per-dimension mean and spread, both measured on the **fit windows only**.
 
@@ -1225,7 +1248,7 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     for label, _, _, _, _, _ in models:       # DNA states next to the shown tracks, side by side, with no merging
         feats[f"{label}:dna+tracks"] = [torch.cat([a_, b_], -1) for a_, b_ in zip(feats[f"{label}:dna"],
                                                                                  feats["tracks-only"])]
-    res, moms, per_target = {}, {}, {}
+    res, moms, per_target, agree = {}, {}, {}, {}
     for name, f in feats.items():
         r, mom, alpha = _ridge(torch.stack(f), y, n_fit, dev)
         res[name], moms[name] = dict(pearson=float(r.mean()), alpha=alpha), mom
@@ -1252,6 +1275,10 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
         res[scaled], moms[scaled] = dict(pearson=float(r3.mean()), alpha=alpha), m3
         per_target[scaled] = [float(v) for v in r3]
         print(f"{scaled}: hidden cell types {r3.mean():.4f}", flush=True)
+        agree[label] = latent_agreement(zt_, zp_, n_fit)
+        print(f"{label}: latents, per dimension on the held-out windows: correlation "
+              f"{agree[label]['corr']:.3f}, spread of the prediction over the target's "
+              f"{agree[label]['spread_ratio']:.3f}, mse {agree[label]['mse']:.3f}", flush=True)
     if against:
         brng = np.random.default_rng(seed)
 
@@ -1272,7 +1299,7 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                    steps={m[0]: m[4] for m in models}, rows=res,
                    target_columns=[int(c_) for c_ in tcols],
                    target_cell_types=[int(g_) for g_ in by_cell[tcols]],
-                   per_target=per_target,
+                   per_target=per_target, latent_agreement=agree,
                    note="per_target holds each row's correlation, in the order of target_columns, so a "
                         "readout and a ridge scored on the same draws can be compared target by target "
                         "instead of as two overlapping intervals"
