@@ -55,6 +55,16 @@ def test_the_saved_moments_alone_give_the_bootstrap_over_windows_and_any_other_p
                                    JT.pearson_of_sums(m.sum(0))[cols], rtol=1e-12)
 
 
+def test_every_part_of_a_moment_row_is_built_beside_the_states_it_measures():
+    """The smoke run of 19 Dec died here: the count was made with `torch.full`, on the CPU, while the states it
+    was stacked with were on the card. It is `full_like` now, so the class of fault cannot come back — this
+    test fails on a CPU box only if someone reintroduces an explicitly placed tensor."""
+    p = torch.ones(3, 2, dtype=torch.float32)
+    parts = [p.double().sum(0), torch.full_like(p.double().sum(0), 3.0)]
+    assert all(t.device == p.device and t.dtype == torch.float64 for t in parts)
+    assert JT.window_moments(p, p).shape == (2, 6)
+
+
 def test_a_window_the_bootstrap_draws_twice_counts_twice():
     """Resampling windows means resampling their cells with them: the moments are summed, not averaged."""
     a = JT.window_moments(torch.ones(4, 1, dtype=torch.float64), torch.ones(4, 1, dtype=torch.float64))

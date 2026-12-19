@@ -1077,8 +1077,9 @@ def window_moments(p: torch.Tensor, y: torch.Tensor) -> np.ndarray:
     against its target ``y``. Kept per window and per target, so a reviewer can pool them differently — by cell
     type, by target, over resampled windows — without the model (``save-the-rows-a-reviewer-may-reslice``)."""
     p, y = p.double(), y.double()
-    n = torch.full((p.shape[1],), float(p.shape[0]), dtype=torch.float64)
-    return torch.stack([p.sum(0), y.sum(0), (p * p).sum(0), (y * y).sum(0), (p * y).sum(0), n], -1).cpu().numpy()
+    sx = p.sum(0)
+    n = torch.full_like(sx, float(p.shape[0]))      # full_like, not full: on a card the rest of the row is there
+    return torch.stack([sx, y.sum(0), (p * p).sum(0), (y * y).sum(0), (p * y).sum(0), n], -1).cpu().numpy()
 
 
 def pearson_of_sums(m: np.ndarray) -> np.ndarray:
