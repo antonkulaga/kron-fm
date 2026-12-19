@@ -890,3 +890,16 @@ and get code 3.** The failed test and `test_kron_dna_xhead_held_code.py` pass on
 `testrun/suite-merge-4951b53.log`), result ~17:50. Clean: on main `git merge --no-ff origin/dna-builder` at
 4951b53 (if the builder pushed more since, merge the commit 4951b53 itself), check `git diff 6c992ca HEAD --stat`
 shows `docs/seats` only, push, tell the builder, remove the worktree.
+
+19 Dec 17:00 CET. **90k JEPA run at 30k (posted 652211367, #kron-fm > JEPA; jobs 6946044-47, results
+`probe-` / `cprobe-allcpg-b4-30k.json` and `...-30k-vs-10k.json`).**
+- Same step, against the finished 30k run's end: per CpG **0.747 vs 0.676** (+0.071 [+0.052, +0.097]); 24 tracks
+  0.492 vs 0.515 (-0.023 [-0.036, -0.009]); by assay ATAC 0.659 / 0.665, histone 0.543 / 0.544, PRO-cap 0.434 /
+  0.459, polyA 0.399 / 0.442, total RNA 0.401 / 0.462. One window with methylation at 30k: 0.422 / per CpG 0.703.
+- Equal position in the schedule, against the 30k run's 10k: 24 tracks 0.492 vs 0.437 (+0.055 [+0.031, +0.079]),
+  per CpG 0.747 vs 0.678 (+0.069 [+0.046, +0.101]); said with its caveat (three times the steps).
+- The run's trend at 10k / 20k / 30k: 24 tracks 0.431 / 0.462 / 0.492; per CpG 0.702 / 0.717 / 0.747; polyA 0.169 /
+  0.301 / 0.399.
+- **Readouts armed at 50k (~21:10) and 70k (~01:15)** against the 30k run's end: `cmd_when.sh {probe,cprobe}-allcpg-b4-
+  {50k,70k}` (pids 3130190-93; CODE `.worktrees/run-ac2fb50`). One line each in JEPA when they land; the verdict is
+  the end (~05:10) against 0.515. Job comment: next=readout at step 50000, ~21:10.
