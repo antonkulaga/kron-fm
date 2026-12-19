@@ -115,6 +115,10 @@ Loader fix gave no measurable speed change (650058980).
 
 ## To file
 
+- (19 Dec, to file with report-to-kit at an idle turn) the jobs watcher wakes the seat once per array TASK: nine
+  8-part binning arrays (72 tasks) gave 73 wakes in two minutes at their start and will give as many at their end,
+  each needing nothing. Wanted: one line per array (started, N of M done, ended with the failed tasks named).
+
 - filed as kit #1253 (14 Dec). Was: after a `/clear` 12 Dec ~10:40 CET, the re-seat `/seats:seat dna-trainer` ran with
   the session's primary directory at `~/desk` and was refused ("no seat 'dna-trainer'"), though this pid held the
   card; the resume hook did not punch it back in, and the session worked unseated ~15 h, letting the seat's own
