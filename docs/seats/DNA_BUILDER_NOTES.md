@@ -2591,6 +2591,29 @@ are in the site's own notes, not here.
     collapse is sampling, not all** — the shortfall is where genuine fine-scale difference sits.
   - Cautions kept with it: the thinnest maps may also be biologically atypical, and the zero share is computed
     from the same values being correlated.
+- **The split-half replicate** (`prep_hic.py --split-half`, 58b8edf/08977b8; jobs 6935192, 6935244). Every
+  read to one of two sides by a fair coin, so two halves of one library differ by read sampling alone. They
+  are **random halves, not technical replicates** — they share preparation, mapping and batch effects.
+  Three libraries at 5 kb, chr8/9, every store a half so every comparison is at one sampling fraction:
+
+  | Separation | Within a library | Across libraries | Gap |
+  |---|---|---|---|
+  | 0.1–0.2 Mb | +0.372 | +0.288 | +0.084 |
+  | 0.8–1.0 Mb | **+0.063** | +0.034 | +0.029 |
+
+  **Split-half repeatability at 5 kb past 0.8 Mb is low**, and the small within-against-across gap says most
+  of the fine-scale disagreement between biosamples is sampling, not biology.
+- **⚠ The pattern to watch, twice in one night: a sound measurement with a stronger sentence on top of it.**
+  Both caught by astra, both withdrawn.
+  1. "Pooling cuts independent noise by 400, so r should reach 0.95" — assumed errors independent between
+     neighbouring fine bins, which they need not be (651946092).
+  2. "No model could correlate much above +0.06 there" — **wrong by a factor of four.** +0.063 is between two
+     *noisy* halves; the correlation of either with the signal is `√r` ≈ 0.25 in the equal-variance
+     independent-error model (651949216). The repeatability between two noisy measurements is never a ceiling
+     on a predictor of the signal.
+
+  **The fix is the same both times: state what was measured, and stop where a model of the noise would be
+  needed to go further.** Also: halving matches the sampling *fraction*, not absolute reads.
 - **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
   artifacts agree too, and both are sequence-linked, so a model could score well on them.
 - **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
