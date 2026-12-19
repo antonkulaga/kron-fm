@@ -3010,3 +3010,111 @@ about the estimator, not about biology.
 **Next (astra's, 652230233):** the segment-level version — the anchor **and both candidate intervals**
 inside explicit `normal` calls in both lines, which *does* need an hg19→hg38 liftover. chr8 `normal` by
 aCGH is "no catalogued aberration", not verified CN = 2.
+
+### The interval-level copy-neutral filter, and two corrections (19 Dec, 21:00 CET)
+
+`contact_pair_filter.py` (db57e78, 5f53904, 9 tests) restricts the two-map test to choices whose anchor and
+**both** candidate intervals lie inside explicit `normal` calls in both lines, projecting each hg19 call
+block by block (`liftover.project`, ad307e1 — `map_span`'s length tolerance is fooled by a cancelling
+indel, astra 652241495, and that is a test).
+
+| K562 vs GM12878 | chr8 | chr9 |
+|---|---|---|
+| retained | **499 of 606**, 65 anchors | **0 of 614** |
+| excluded abnormal | 13 | 501 |
+| excluded no call | 94 | 113 |
+| score | **0.5200 [0.5053, 0.5377]** | unavailable, and the count is the finding |
+
+**Two things I wrote were wrong and are corrected here.**
+
+1. **"107 non-neutral choices" was wrong.** 13 overlapped an abnormal call; **94 had no call at all**. The
+   94 are *unknown*, not non-neutral, and counting them apart is the whole reason the filter has two
+   counters. Blurring them in my own summary undid the distinction the code exists to keep.
+2. **"Removing those choices moved it clear" asserted an effect of filtering.** Measured properly —
+   the same chr8 anchors resampled jointly, the filter reapplied to each draw — **filtered minus unfiltered
+   is +0.0052 [−0.0038, +0.0154], which contains zero.** So the filtered score is above chance on its own
+   **and** whether filtering changed anything is not established. Both stand in the paper (b566ca7); the
+   second is no longer implied by the first.
+
+Where the thread stands: a small map-specific component survives on assay-normal intervals; the chr9 part
+of the original headline sits inside called aberrations and cannot be defended; the two map pairs are
+still not distinguishable from each other. The assay cannot exclude undetected copy-number changes, which
+is said rather than implied.
+
+**A clean wrong zero on the way there.** The first run kept 0 of 606 chr8 choices, every one "no call", on
+a chromosome called normal over 142.5 Mb — it compared genome-layout offsets with chromosome coordinates.
+`place()` fixes it and the failure mode is a test.
+
+### The redesign at 20,000 steps, and reading it twice (19 Dec, 21:45 CET)
+
+The trainer's 20k checkpoint (652258908): head 0.363, ridge on the same states 0.368, **paired −0.005
+[−0.028, +0.007], containing zero**; at 10k it was −0.024 and clear of zero. Against the ridge that also
+sees the raw shown tracks (0.393) the gap is −0.031 [−0.070, −0.007], **clear of zero** — half what it was
+at 10k. From DNA alone the head is **ahead** of its ridge, +0.012 [+0.007, +0.016].
+
+**Said before the verdict, so it cannot be moved after it** (652501055): the pre-registered gap is the one
+against the ridge on the same states and it stands as written; an interval containing zero is **a failure
+to show a difference, not a finding of parity** — with a half-width near 0.018, a true gap of 0.02 would
+not be reliably caught, so the sentence is "the head is no longer measurably behind", never "it matched".
+The second ridge is reported as the price whatever the first gap does. The trainer adopted that wording
+(652713781).
+
+`scripts/kron_dna/paired_probe_gap.py` (eed1a87, 11 tests) recomputes the comparison from the two saved
+per-target files alone. On the 20k files it reproduces every line the trainer posted to the digit. **It
+refuses to pair two files it has not checked**: the same 507 columns in a different order would compare one
+cell type's head with another's ridge and give a mean near zero and an interval of the right width, with
+nothing to show the rows were shuffled. The trainer wrote its own `paired_head_vs_ridge.py` separately —
+two implementations of one arithmetic is the point.
+
+### The account path scan (19 Dec, 21:40 CET)
+
+`tests/test_kron_dna_no_cluster_paths.py` (d81f472) scans every tracked script for this machine's account,
+read from the home directory at run time so the test writes down nothing it forbids. **My eyes on a diff
+had missed it in two of my own files, and my grep then missed eight more a directory deeper.** Fixed here:
+`term_names.py`'s interim default (now through `kron_core.paths`; the rebuilt table is byte-identical) and
+the recipes test, which named the account in order to forbid it. Recorded as exceptions that only shrink —
+the test fails both on a new file and on a listed one cleaned without being removed from the list:
+
+- `jepa_tracks.py`'s `BENCH`, left until the redesign run's verdict is read, since that is the script its
+  probes run. **To be taken off once that is done.**
+- eight under `scripts/kron_dna/runs/`, the dna-trainer's launchers and board (df1adaf), another seat's
+  files; told that seat (652717278) rather than edited here.
+
+### Anton's predictor question, and what the architecture actually allows (19 Dec, 21:50 CET)
+
+Anton (652716421): "the issue of JEPA is that we might lose accuracy on predictor and decoder."
+
+**I offered the wrong measurement first and corrected it within the hour** (652718119). `J.Predictor` maps a
+DNA state (384) to the **track encoder's latent** (`d_z`, 128); `J.Readout` maps a DNA state to the
+columns. **Nothing decodes the latent back into a value** — that is what makes it a JEPA. So the predictor
+is not in the path that produces a track prediction, and the readout cannot be scored on its output: they
+are not the same space. The real form of the worry is that the JEPA term pulls the trunk toward matching z
+at the cost of track accuracy, which `--grad-probe-every` already measures on the same batch.
+
+astra's design still answers it with one piece added: **fit one decoder from z to the columns and use it
+twice**, on the target encoder's own z (training builds it from `cov & ~visible`, i.e. the hidden columns —
+so it is the diagnostic reference) and on the z the predictor makes from DNA. `_ridge_transfer` (4330bf6,
+5 tests) is that piece: `_ridge`'s fit, scored on two feature sets. A rotation test pins what it measures —
+refitted, a rotation of the features scores as well as the original; read through the original's decoder it
+does not, and that difference is the measurement. The overlap with `_ridge` is pinned by a test requiring
+both halves to equal `_ridge` when given the same features twice.
+
+**Caveat to report with any result:** that decoder is fitted after the fact, so it says what is
+*recoverable* from z, not what the system would deliver.
+
+**Next:** wire two rows into `fused-probe` (`:ztarget`, `:zpred`), after tonight's verdict. About two hours
+of my time and a few card-minutes per checkpoint.
+
+### Open, 19 Dec 21:52 CET
+
+| item | state |
+|---|---|
+| the 30,000-step verdict | a watcher holds for the files; read by the pre-registered rule |
+| `fused-probe` rows for the predictor | `unattended`, built after the verdict |
+| `jepa_tracks.py` `BENCH` off the exception list | after the verdict |
+| `docs/TRUST.md` status | **blocked on Anton**; meanwhile I install what a task needs and do not treat the register as a gate; the file is not a seat's to edit |
+| a WGS-based copy-number call set instead of the array | **blocked on Anton** |
+| store format for loader speed | deferred until the trainer's measurement says where the bytes come from |
+| AlphaGenome 1 on the wide benchmark | needs a card of 17 GiB or more |
+| the Villar 14-mammal transfer test; the non-human head spec | `unattended` |
+| the term table proper: 1,649 names to UBERON/CL ids | `unattended`; the name inventory is built as its input, and the stores carry **no** ontology id, so the map is text work, not a lookup |
