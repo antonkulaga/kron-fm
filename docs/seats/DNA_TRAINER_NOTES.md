@@ -594,3 +594,10 @@ small card, only after Anton's yes.
   no fixed-target twin at four windows -> a new run, only on Anton's yes (not asked as a decision yet; fold it into
   the next JEPA post as a red ask with the heads-on-the-JEPA-encoder proposal).
 - Context nudge at 172k tokens (10:52): reset after the 12:40 restart and its checks, not before.
+- 11:00: **builder's answer on the redesign (652106387; my reply under it)**: commit by **14:00 CET** (rebase +
+  the readout command `kron-dna jepa-readout`); design = a readout head per cell, DNA state -> normalised value of
+  every column, trained only on the columns hidden in that step, beside the latent predictor. My call on the
+  comparison (an a/b on how, both reported): (1) the head's own prediction vs the bar 0.391 = D15's verdict;
+  (2) a ridge on the new run's states as before (24 fit / 12 held-out windows, 507 columns of 24 hidden cell types,
+  `fprobe-30k.json`) beside the as-built rows 0.327 / 0.294. Asked with the commit: exact readout arguments and
+  whether the 12 held-out windows can be drawn in training. Then smoke, then ~7 h on a small card: result ~22:00.
