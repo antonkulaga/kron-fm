@@ -307,3 +307,14 @@ encoder with SADL (651854995). No current run trains on cattle, rat or the liver
   other. Hold the launch proposal to Anton (which run, which card: continue 64full with the heads added /
   resume the stopped 32full with them / new from-scratch) until the fix is in and the smoke with ntv3 passed.
   Spot-check the three binned NTv3 stores against their per-base sources before use.
+
+19 Dec 05:30 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-0530.md`** (what runs,
+what is due at which hour, the open asks, the 12:00 default launch of the regular recipe). Since 04:30:
+- human-only 30k: fixed target **0.459** (= framep 380k), learned 0.442 (-0.017 [-0.038, +0.000]; best ATAC,
+  histone, PRO-cap; half the RNA); SADL off 0.460 (level). Posted 651993769, 652003563.
+- methylation runs 10k: 24 tracks level with no-methylation; methylation readout learned-with 0.527 vs 0.494.
+- regular recipe: dna-builder relabelled the 14 liver stores (assay `ChIP-seq`, multi tracks their own target);
+  smoke 6937225 passed: 13 genomes x 2 shared liver channels, `ntv3` head 76 outputs, 4.95 GiB at 131 kb.
+  Asked Anton which run carries it (652004098; default option 1 at 12:00).
+- decisions D12-D14 in docs/DECISIONS.md; base re-read at v0.1.387 (commits end `Seat: kron-fm/dna-trainer`).
+- daily line posted for 19 Dec.
