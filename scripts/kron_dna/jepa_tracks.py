@@ -813,7 +813,9 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     (log1p, the table's columns) from: its DNA states with nothing shown (``LABEL:dna``), and, for a merged
     checkpoint, its states with the other tracks shown (``LABEL:shown``). ``tracks-only``: the same readout from a
     fixed random projection of the shown tracks to as many numbers as the states have, with no model: what the
-    other cell types say by themselves. Fitted on windows of the training part, scored on held-out ones."""
+    other cell types say by themselves. ``LABEL:dna+tracks``: the DNA states and that projection side by side, what
+    a model gains from the shown tracks without merging them. The merged design earns its place when ``shown``
+    is above ``dna+tracks``. Fitted on windows of the training part, scored on held-out ones."""
     dev = torch.device("cuda")
     torch.cuda.init()
     rng = np.random.default_rng(30_000 + seed)
@@ -884,6 +886,9 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
         del x_, xn0
     y = torch.stack(ys)
     print(f"{len(offs[0])} fit and {len(offs[1])} held-out windows read in {time.time() - t0:.0f} s", flush=True)
+    for label, _, _, _, _ in models:          # DNA states next to the shown tracks, side by side, with no merging
+        feats[f"{label}:dna+tracks"] = [torch.cat([a_, b_], -1) for a_, b_ in zip(feats[f"{label}:dna"],
+                                                                                 feats["tracks-only"])]
     res, moms = {}, {}
     for name, f in feats.items():
         r, mom, alpha = _ridge(torch.stack(f), y, n_fit, dev)
