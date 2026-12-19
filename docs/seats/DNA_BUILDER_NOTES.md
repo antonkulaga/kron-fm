@@ -2715,6 +2715,30 @@ have stopped the cross-window head for the price of an afternoon and did not, **
 - **`ContactStores.pair()` now returns the separation** (be6b9f9): deriving it from the two window offsets
   is right only when they differ by a whole number of cells, which the first sampler arranged by accident.
 
+### The "pick the partner" metric that could not work (astra 652005145, 652007069)
+
+**Astra's distinction, and it is the one that matters for the loader:** the probe scores a partner that is
+**supplied**; whether a window can **pick** its partner out of candidates is a different and harder
+question. The supplied-partner ranking compares two pairs whose anchors differ, so the anchor's own
+propensity to contact helps it.
+
+**My first answer to it was unsound at the root and I shipped it.** It took a decoy partner B′ from another
+window pair, scored the model on (A, B′), and compared that with the measured contact of **(A′, B′)** —
+while feeding the model the original pair's distance although B′ is not that far from A. Astra found the
+label mismatch; the deeper fault is that **a decoy has no measured contact with the anchor at all**, so
+there was never anything to compare against. **Deleted, not patched** (8a31ebb), with a comment where it was.
+
+**The sound form is `contact_anchor_choice.py`:** for anchor cell A and separation d, the cells at **A − d
+and A + d**. Both have a real measured contact with A, both are exactly d away, **A is on both sides**, so
+neither distance nor the anchor's propensity can decide it. Costs three windows per anchor. Astra's
+regression test is in it: a case where the anchor's own contacts order one way and the partners' foreign
+contacts order the other, asserting 1.0 with the right label and 0.0 with the wrong one.
+
+**⚠ A correction applied in the wrong place quietly undid another.** The window-pair bootstrap astra asked
+for first went in *attached to* the condemned metric, so deleting that metric took the intervals with it —
+and the numbers I was actually reporting still had none. **When a fix lands inside a block that may later be
+removed, check afterwards that the other fix is still there** (50158ac).
+
 - **Caveat to carry:** agreement between maps is not proof of biology. Shared mappability and copy-number
   artifacts agree too, and both are sequence-linked, so a model could score well on them.
 - **Also astra's, and fair:** every model number measured tonight is the **existing in-window head** on 5 kb
