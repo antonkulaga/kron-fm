@@ -572,6 +572,9 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
                   max_channels: int = typer.Option(512, help="channels read out per genome (a fixed random subset "
                                                              "of a larger table)"),
                   against: str = typer.Option("", help="a label: paired differences to it"),
+                  methylation: bool = typer.Option(False, help="read out the per-CpG methylation stores instead "
+                                                               "(a cell's mean over its measured sites, each "
+                                                               "profile standardised; cells without a site left out)"),
                   dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
     """Per genome of ``--sources``: a ridge readout from the frozen DNA encoder's states (64-base cells) to that
     genome's own tracks (log1p of the table at the cell), fitted on windows of its training part and scored on
@@ -590,16 +593,22 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
         if len(offs_f) < 5 or len(offs_h) < 2:
             skipped.append(sp["name"])
             continue
-        cols = np.flatnonzero(~np.repeat(np.array(src.table.signed), src.table.features))
+        is_signed = np.repeat(np.array(src.table.signed), src.table.features)
+        cols = np.flatnonzero(is_signed if methylation else ~is_signed)
+        if not len(cols):
+            skipped.append(sp["name"])
+            continue
         if len(cols) > max_channels:
             cols = np.sort(rng.choice(cols, max_channels, replace=False))
         read = [src.read(o, False) for o in offs_f + offs_h]
-        y = torch.from_numpy(np.log1p(np.stack([r[1][:, cols] for r in read]).clip(min=0)))   # [W, cells, T]
+        raw = np.stack([r[1][:, cols] for r in read])                                          # [W, cells, T]
+        y = torch.from_numpy(raw if methylation else np.log1p(raw.clip(min=0)))
+        keep = (y != 0).any(-1) if methylation else torch.ones(y.shape[:2], dtype=torch.bool)  # [W, cells]
         codes = [r[0] for r in read]
-        data[sp["name"]] = dict(codes=codes, y=y, n_fit=len(offs_f), cells=y.shape[1])
+        data[sp["name"]] = dict(codes=codes, y=y, keep=keep, n_fit=len(offs_f), cells=y.shape[1])
         print(f"{sp['name']}: {len(offs_f)} fit and {len(offs_h)} held-out windows, {len(cols)} channels", flush=True)
     if skipped:
-        print("no held-out part, left out: " + ", ".join(skipped), flush=True)
+        print("no held-out part or no such tracks, left out: " + ", ".join(skipped), flush=True)
     res, per_window = {}, {}
     for spec, fresh in [(c, False) for c in checkpoints] + [(c, True) for c in untrained]:
         label, path = spec.split("=", 1)
@@ -618,7 +627,8 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
             fit, held = list(range(nf)), list(range(nf, len(feats)))
             dev_w = fit[::5]
             tr_w = [i for i in fit if i not in set(dev_w)]
-            flat = lambda a, idx: a[idx].reshape(-1, a.shape[-1]).to(dev).float()   # noqa: E731
+            keep = d["keep"]
+            flat = lambda a, idx: a[idx][keep[idx]].to(dev).float()                 # noqa: E731  the kept cells
             mu, sd = flat(x, fit).mean(0), flat(x, fit).std(0).clamp_min(1e-6)
             norm = lambda idx: (flat(x, idx) - mu) / sd                             # noqa: E731
             yt = d["y"]
@@ -631,12 +641,14 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
                     best = (r, a)
             ymean = flat(yt, fit).mean(0)
             w_ = _solve(norm(fit), flat(yt, fit) - ymean, best[1])
-            p = (norm(held) @ w_ + ymean).reshape(len(held), d["cells"], -1)
-            t = yt[held].to(dev).float()
-            live = (t.reshape(-1, t.shape[-1]).std(0) > 1e-6)                       # a channel with signal there
-            r = pooled_pearson(p.reshape(-1, p.shape[-1]), t.reshape(-1, t.shape[-1]))[live]
-            mom = torch.stack([p.sum(1), t.sum(1), (p * p).sum(1), (t * t).sum(1), (p * t).sum(1)], -1)
-            per_window[label][name] = mom[:, live].cpu().numpy()
+            p, t = norm(held) @ w_ + ymean, flat(yt, held)                          # [kept cells, T]
+            live = t.std(0) > 1e-6                                                  # a channel with signal there
+            r = pooled_pearson(p, t)[live]
+            bounds = np.concatenate([[0], np.cumsum([int(keep[i].sum()) for i in held])])
+            mom = torch.stack([torch.stack([q.sum(0) for q in (pw, tw, pw * pw, tw * tw, pw * tw,
+                                                               torch.ones_like(pw))], -1)
+                               for pw, tw in ((p[a_:b_], t[a_:b_]) for a_, b_ in zip(bounds[:-1], bounds[1:]))])
+            per_window[label][name] = mom[:, live].cpu().numpy()                    # [windows, T, 6]: with the count
             res[label]["by_genome"][name] = dict(pearson=float(r.mean()), channels=int(live.sum()),
                                                  held_windows=len(held), alpha=best[1])
         del model
@@ -651,8 +663,8 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
     if against:
         brng = np.random.default_rng(seed)
 
-        def r_of(m, n):
-            sx, sy, sxx, syy, sxy = np.moveaxis(m, -1, 0)
+        def r_of(m):
+            sx, sy, sxx, syy, sxy, n = np.moveaxis(m, -1, 0)
             return (n * sxy - sx * sy) / np.sqrt(np.maximum((n * sxx - sx ** 2) * (n * syy - sy ** 2), 1e-30))
 
         for label in res:
@@ -662,8 +674,7 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
             for name, d in data.items():
                 a, b = per_window[label][name], per_window[against][name]
                 idx = brng.integers(0, len(a), (draws, len(a)))
-                n = len(a) * d["cells"]
-                dd = (r_of(a[idx].sum(1), n) - r_of(b[idx].sum(1), n)).mean(1)
+                dd = (r_of(a[idx].sum(1)) - r_of(b[idx].sum(1))).mean(1)
                 lo, hi = np.percentile(dd, [2.5, 97.5])
                 point = res[label]["by_genome"][name]["pearson"] - res[against]["by_genome"][name]["pearson"]
                 diffs[name] = [float(point), float(lo), float(hi)]
