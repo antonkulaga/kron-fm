@@ -1220,5 +1220,6 @@ and worked from). **The clock labels of the three entries above run about 15 min
   the README) still name the cluster account**; the scan reads `*.py` only. Clear them the same way and widen the
   scan to those suffixes in the same commit. The live copies in the scratch folder are separate files and are not
   touched by this.
+- **Handoff for the reset of 00:35: `/data/uq2347/scratch/kron-dna/handoff-20dec-0035.md`.**
 - To file with the kit (idle turn): after a `/clear` with the base shown in five parts at the session's start, the
   next prompt's hook said "this session was never given the base".
