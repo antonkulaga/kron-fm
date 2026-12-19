@@ -205,11 +205,17 @@ def main(argv: list[str]) -> None:
         if m.sum() < 50:
             continue
         mean_b, l, h = PP.by_window_pair(outcome[m], anchor_of[m], seed=seed)
+        # the gain in this band on its own: a pooled interval over everything past 1 Mb does not license a
+        # claim about the 20 Mb endpoint (astra, 652075798)
+        add_b, al, ah = PP.by_window_pair(out_add[m], anchor_of[m], seed=seed)
+        g_b, gl, gh = PP.by_window_pair((outcome - out_add)[m], anchor_of[m], seed=seed)
         rows.append(dict(first_cells=a_lo, last_cells=a_hi - 1, first_bases=a_lo * stores.cell,
                          last_bases=(a_hi - 1) * stores.cell, choices=int(m.sum()),
-                         share=mean_b, ci95=[l, h]))
+                         share=mean_b, ci95=[l, h], additive_share=add_b, additive_ci95=[al, ah],
+                         paired_gain=g_b, paired_gain_ci95=[gl, gh]))
         print(f"  {a_lo * stores.cell / 1e6:6.2f}-{(a_hi - 1) * stores.cell / 1e6:6.2f} Mb: "
-              f"{mean_b:.4f} [{l:.4f}, {h:.4f}] over {int(m.sum()):,} choices")
+              f"{mean_b:.4f} [{l:.4f}, {h:.4f}] vs additive {add_b:.4f}; "
+              f"gain {g_b:+.4f} [{gl:+.4f}, {gh:+.4f}] over {int(m.sum()):,} choices")
 
     beyond = separation * stores.cell > 1_000_000
     b_mean, b_lo, b_hi = (PP.by_window_pair(outcome[beyond], anchor_of[beyond], seed=seed)
@@ -226,6 +232,10 @@ def main(argv: list[str]) -> None:
                                                   seed=seed)
                                 if beyond.sum() >= 50 else (float("nan"),) * 3),
         choices_beyond_1mb=int(beyond.sum()), by_separation=rows,
+        per_choice=dict(outcome_interaction=[float(x) for x in outcome],
+                        outcome_additive=[float(x) for x in out_add],
+                        separation_cells=[int(x) for x in separation],
+                        anchor=[int(x) for x in anchor_of]),
         note="One anchor, its two real partners at the same distance on either side, each with its own "
              "measured contact. The anchor is on both sides and the distance is identical, so neither the "
              "anchor's propensity nor distance can decide it. Intervals resample anchors."), indent=1))
