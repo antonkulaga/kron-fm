@@ -921,3 +921,13 @@ shows `docs/seats` only, push, tell the builder, remove the worktree.
 - Script: `species-recipe/heads_vs_old.py OLD.out NEW.out` (fixed-window series, each head at 91k / 92k / 93k against
   the old run's step-to-step sd; edit the step numbers in it for later evaluations).
 - Job comment: next=eval at step 94000, ~19:00.
+
+19 Dec 17:35 CET. **Redesign at 10k (posted in #kron-fm > JEPA; jobs 6946454 / 6946455).**
+- Head's own answer (`readout-fuse-readout-10k.json`): `redesign:shown` **0.328 [0.180, 0.374]** against the bar
+  0.391; `redesign:dna` 0.198; shown minus dna +0.130 [+0.057, +0.141]. (120-step smoke: 0.154 / 0.036.)
+- Ridge on its states (`fprobe-fuse-readout-10k.json`): `redesign:shown` 0.352 (floor 0.327; as built 0.333 at
+  10k), dna 0.194, dna+tracks 0.390, tracks-only 0.387.
+- Early check passed: shown clearly above dna and rising; training readout loss 0.56 at step 8,600 (0.8 at the
+  start), pred 0.60. Job comment: next=readouts at step 20000, ~19:45.
+- gpu13 card 1: builder's 6946224 (`pair-maps`, until ~18:40) shares it; the 90k run's 50k readout may slip to
+  ~21:30.
