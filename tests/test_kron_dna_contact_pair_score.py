@@ -108,3 +108,14 @@ def test_a_head_that_only_reads_the_distance_ties_at_a_half():
     R = PS.rows_of(t_r, sep_r, PS.head_scores(head, xa, xr, sep_r))
     got = AC.choice_rows(L["sep"], L["y"], L["pred"], R["sep"], R["y"], R["pred"], L["anchor"], R["anchor"])
     assert got["rows"] > 0 and got["share"] == 0.5
+
+
+def test_the_bar_is_read_off_the_interval_and_not_off_the_point_estimate():
+    """The first run (19 Dec, job 6944526) printed "not cleared" for 0.5947 against a bar of 0.6549, from 33
+    anchors whose interval was [0.5308, 0.6605] — which contains the bar. A point below a bar is not evidence
+    of being below it, and a verdict that says so invites the reading the interval exists to prevent."""
+    assert "does not settle" in PS.against_bar(0.5947, 0.5308, 0.6605, 0.6549, "accuracy")
+    assert "clears the bar" in PS.against_bar(0.70, 0.66, 0.75, 0.6549, "accuracy")
+    assert "is below the bar" in PS.against_bar(0.52, 0.49, 0.56, 0.6549, "accuracy")
+    touching = PS.against_bar(0.60, 0.6549, 0.70, 0.6549, "accuracy")   # a bound exactly on the bar
+    assert "does not settle" in touching, "an interval whose end touches the bar has not cleared it"

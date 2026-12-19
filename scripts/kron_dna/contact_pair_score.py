@@ -56,6 +56,20 @@ def head_scores(head, x_a: np.ndarray, x_b: np.ndarray, sep: np.ndarray, track: 
     return out[0, :, :, track].float().cpu().numpy()
 
 
+def against_bar(value: float, lo: float, hi: float, bar: float, name: str) -> str:
+    """How a measurement stands against a bar, **read off the interval and not the point estimate**.
+
+    The first run of this script printed "not cleared" because 0.5947 is below 0.6549, from 33 anchors whose
+    interval was [0.5308, 0.6605] — which contains the bar. That line invites exactly the reading the interval
+    exists to prevent: a point below a bar is not evidence of being below it."""
+    if lo > bar:
+        return f"{name} {value:.4f} [{lo:.4f}, {hi:.4f}] clears the bar {bar:.4f}: the interval is above it"
+    if hi < bar:
+        return f"{name} {value:.4f} [{lo:.4f}, {hi:.4f}] is below the bar {bar:.4f}: the interval is below it"
+    return (f"{name} {value:.4f} [{lo:.4f}, {hi:.4f}] does not settle the bar {bar:.4f}: the interval contains "
+            f"it, so this run says neither that it clears nor that it misses")
+
+
 def rows_of(target: np.ndarray, separation: np.ndarray, pred: np.ndarray) -> dict:
     """One side's rows for :func:`contact_anchor_choice.choice_rows`: the anchor cell, the signed separation,
     the measured contact as ``log1p(max(observed/expected, 0))`` and the head's score, for every cell pair the
@@ -258,8 +272,9 @@ def main(argv: list[str]) -> None:
     if enough:
         print(f"past 1 Mb, additive control: {b_add[0]:.4f} [{b_add[1]:.4f}, {b_add[2]:.4f}]")
         print(f"past 1 Mb, **paired gain: {b_gain[0]:+.4f} [{b_gain[1]:+.4f}, {b_gain[2]:+.4f}]**")
-        print(f"the bar from the ridge on the same trunk: 0.6549, gain +0.0946 — "
-              f"{'cleared' if b_mean > 0.6549 and b_gain[0] > 0.0946 else 'not cleared'} on both")
+        print("against the ridge on the same trunk (results/contact-anchor-choice.md):")
+        print("  " + against_bar(b_mean, b_lo, b_hi, 0.6549, "accuracy past 1 Mb"))
+        print("  " + against_bar(b_gain[0], b_gain[1], b_gain[2], 0.0946, "paired gain past 1 Mb"))
 
 
 if __name__ == "__main__":
