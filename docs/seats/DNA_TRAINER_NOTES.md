@@ -658,3 +658,10 @@ small card, only after Anton's yes.
   a 16 bp run with equal DNA per step. Order them and give a default before posting.
 - Answered Anton on ridge vs the trio's predictor (652142931 -> 652143105): predictor = MLP (2 x 512), DNA encoder
   = conv tower + KronLSTM core; ridge is only the scoring tool.
+- 13:05: **Asked Anton, one red ask (652143970; human decisions keep `jepa-next-arms`)**: A heads on the frozen
+  JEPA encoder (small card; needs a loader of JEPA encoder weights into genome-train, then `--freeze-core`, which
+  exists in cli.py), B fixed-target twin at four windows (~8 h on the A100 card, free 20 Dec ~06:00), C 16 bp with
+  equal DNA per step (7.0 GB at 2 windows -> ~14 GB at 4: A100). **No default without his yes** (new arms); on a
+  plain "go": A now, B when the card frees, C later. Replaces the open item "heads trained on the JEPA encoder".
+- The state report keep `kron-dna-state` (`scratch/kron-dna/state.md`) was last written 13 Nov; the board and the
+  milestones carry the state since. Item, `unattended`: rewrite it to today's runs or ask Anton to retire it.
