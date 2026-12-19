@@ -622,3 +622,12 @@ small card, only after Anton's yes.
   0.013 / 0.062 / 0.005** (no interval for trained minus untrained on that score). Said: 16 bp learned sub-64-base
   detail but is not ahead anywhere; half the DNA per step. Nothing new started; a 4-window 16 bp run = a new arm,
   Anton's yes (offered in the post, not as a red ask). Both c16 runs finished (6934973, 6934974), checkpoints kept.
+- 12:20: **90k JEPA run at 10k (posted 652132636; `probe-allcpg-b4-10k.json`, `cprobe-allcpg-b4-10k.json`)**: matched
+  pair, both four windows + learned target: with methylation 0.431 vs without 0.437 on the 24 tracks (-0.006
+  [-0.019, +0.005], level); per CpG 0.702 vs 0.678 (**+0.024 [+0.017, +0.037]**). One window with methylation at
+  10k: 0.380 / 0.648. Early check: on track, continues. Measured 0.81 s a step over the first 10,650 steps ->
+  **ends ~20 Dec 06:00** (job comment updated; said in the post). Waiters armed for its 20k (~14:30) and 30k
+  (~16:45) readouts: `cmd_when.sh {probe,cprobe}-allcpg-b4-{20k,30k}` (pids 3886894-97), against four windows
+  without methylation at the same step. Number to watch: 30k against 0.515.
+- Progress report job 6935549 started 11:44, picked a card, queued the next report (6942608); no fault seen.
+- Old 64 bp run saved 91,000 at 11:42:25; restart at 12:40 from 91,000 with `WITH_T2T_RNA=1`.
