@@ -3154,3 +3154,48 @@ Posted as 652933159. Both reads agree to the digit.
 **Closed with it:** `jepa_tracks.py`'s `BENCH` is now `bench()` from `$KRON_DNA_BENCH` (bd562e9, 3 tests), so
 the account scan's exception list holds only the trainer's eight files. A run pulling past bd562e9 sets
 that variable in its launcher; told the trainer (652934248).
+
+### The JEPA predictor, isolated — and three mistakes of mine that are now guards (2026-12-19 22:39 CET)
+
+Anton (652716421): "we might lose accuracy on predictor and decoder". The predictor cannot be scored with
+the readout head — `J.Predictor` maps a DNA state to the **track encoder's latent** and `J.Readout` maps a
+DNA state to the columns, and **nothing decodes the latent back into a value**. astra's design answers it:
+fit one decoder from the latent to the hidden columns and read it twice. `_ridge_transfer` (4330bf6) is
+that piece; `fused-probe --predictor` (a5c0280) the rows.
+
+**The in-distribution result** (job 6952080, 30 % mask, 512 targets over 316 cell types, 30k checkpoint):
+
+| read by a ridge decoder | score ↑ | paired against :ztarget |
+|---|---|---|
+| `:ztarget` — the reference, from the **measured** hidden tracks | 0.528 | — |
+| `:zpred`, **its own** decoder | 0.506 | **−0.022 [−0.037, −0.009]** |
+| `:zpred-via-ztarget`, the **frozen** decoder | 0.367 | −0.161 [−0.181, −0.142] |
+| `:shown`, the fused states the head reads | 0.534 | +0.006 |
+
+**The content survives the predictor almost whole: −0.022.** That is the predictor's loss in the only
+sense anything downstream could feel — whatever consumed the latent could be trained to read it. **The
+0.161 is a different quantity and does not bear on Anton's question**: it is what you lose reading one
+latent through a decoder fitted on another, and nothing in this model does that. Cause not named: it could
+be per-dimension scale (which `--pred-loss corr` never penalises), a rotation, or the trainer's sharper
+third — a ridge fitted on 24 windows of one latent is simply mis-regularised for another distribution.
+`:zpred-via-ztarget-rescaled` (cf2256d) separates the first from the rest; rerun pending.
+
+**Three mistakes, each now something that fails loudly.**
+
+1. **Grid** (cc86ff4): I pooled the target latent as if it were on the DNA encoder's grid. It is on the
+   table's. A no-op at 64 bases, wrong at 32. `--predictor` now refuses a model that steps finer than the
+   table.
+2. **Mask** (38fb302): I specified the probe at the *readout verdict's* mask — 507 of 54,070 columns,
+   **0.94 %** — while `hide_mask` shows a step 20–80 % of the groups (the training log: 0.33 of the columns
+   on average). The target encoder read an almost empty input it had never seen; `:zpred` through its own
+   decoder came out **above** the `:ztarget` it was meant to be a degraded copy of, which is impossible and
+   is how the fault was spotted. Job 6951931's rows were posted before my hold reached the trainer and were
+   retracted. `--predictor` now refuses a hidden fraction outside 10–95 %.
+3. **Overclaiming a cause** (cf2256d): I wrote that `corr`'s scale invariance "is enough to produce a large
+   drop" before measuring it. Measured on synthetic features: half-to-double costs a frozen decoder 0.08, a
+   hundredth-to-a-hundred costs 0.64. The mechanism is real, **the size is empirical**, and that is now a
+   test rather than a sentence.
+
+The shape of all three: **a claim about the measurement made ahead of the measurement.** The first two cost
+a wrong number that had to be retracted in public; the third cost only a correction, because the test came
+before anyone used it. Related: `read-the-baseline-before-discounting-it`, `a-search-summary-is-not-a-source`.
