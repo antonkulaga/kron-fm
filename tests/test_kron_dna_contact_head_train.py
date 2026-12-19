@@ -67,8 +67,9 @@ def test_training_lowers_the_loss_on_a_target_the_states_determine():
         targets.append(t)
     torch.manual_seed(0)
     head = ContactHead(d, 16, diags, tracks)
-    curve = HT.train_head(head, states, targets, steps=200, batch=4, lr=0.02,
-                          device=torch.device("cpu"), report=50)
+    out = HT.train_head(head, states, targets, steps=200, batch=4, lr=0.02,
+                        device=torch.device("cpu"), report=50)
+    curve = out["train"]
     assert len(curve) == 4
     assert curve[-1] < curve[0] * 0.5, f"the loss should fall: {curve}"
 
@@ -85,6 +86,40 @@ def test_windows_of_different_lengths_train_together_without_the_padding_being_s
     torch.manual_seed(0)
     head = ContactHead(d, 8, diags, tracks)
     curve = HT.train_head(head, states, targets, steps=100, batch=3, lr=0.05,
-                          device=torch.device("cpu"), report=50)
+                          device=torch.device("cpu"), report=50)["train"]
     assert curve[-1] < curve[0], f"a constant target must be learnable: {curve}"
     assert curve[-1] < 0.05, "with the padding dropped the head should reach the constant"
+
+
+def test_the_head_kept_is_the_one_with_the_best_validation_loss_not_the_last():
+    """A head on a frozen trunk overfits fast, and the first run of this script reached a training loss nine
+    times below its held-out one. Training on two windows while validating on another makes the last step
+    worse than an earlier one, and the head that comes back must be the earlier one."""
+    rng = np.random.default_rng(7)
+    d, c, tracks, diags = 6, 4, 1, 2
+    def make(n, scale):
+        st = [rng.normal(size=(c, d)).astype(np.float32) for _ in range(n)]
+        tg = [np.full((c, diags, tracks), scale) for _ in st]
+        return st, tg
+    s_tr, t_tr = make(2, 1.0)                      # memorisable
+    s_va, t_va = make(6, -1.0)                     # a different constant: fitting the two hurts here
+    torch.manual_seed(0)
+    head = ContactHead(d, 8, diags, tracks)
+    out = HT.train_head(head, s_tr, t_tr, steps=300, batch=2, lr=0.05, device=torch.device("cpu"),
+                        report=25, val=(s_va, t_va))
+    assert out["validation"], "a validation curve must be measured when validation windows are given"
+    assert out["best_step"] is not None and out["best_validation"] == min(out["validation"])
+    assert out["best_step"] < 300, "the best step should be before the end when training overfits"
+    kept = HT.validation_loss(head.eval(), s_va, t_va, torch.device("cpu"))
+    assert abs(kept - out["best_validation"]) < 1e-5, "the parameters of the best step must be restored"
+    assert kept < out["validation"][-1], "the kept head must beat the last step it reached"
+
+
+def test_without_validation_windows_nothing_is_restored_and_the_curve_is_empty():
+    rng = np.random.default_rng(8)
+    states = [rng.normal(size=(3, 5)).astype(np.float32) for _ in range(4)]
+    targets = [np.full((3, 2, 1), 0.3) for _ in states]
+    torch.manual_seed(0)
+    out = HT.train_head(ContactHead(5, 8, 2, 1), states, targets, steps=50, batch=2, lr=0.01,
+                        device=torch.device("cpu"), report=25)
+    assert out["validation"] == [] and out["best_validation"] is None and out["best_step"] is None

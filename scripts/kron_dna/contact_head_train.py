@@ -62,34 +62,75 @@ def cell_states(model, stores, bases: np.ndarray, offsets: list[int], take: int,
     return states, targets
 
 
+def batch_of(states: list[np.ndarray], targets: list[np.ndarray], pick) -> tuple[torch.Tensor, torch.Tensor, int]:
+    """One padded batch: the states and targets of the windows ``pick``, padded to the longest of them. The
+    padding's target is NaN, which the contact loss drops, so it is never scored."""
+    c = max(states[k].shape[0] for k in pick)
+    s = torch.zeros((len(pick), c, states[0].shape[1]))
+    t = torch.full((len(pick), c, targets[0].shape[1], targets[0].shape[2]), float("nan"))
+    for j, k in enumerate(pick):
+        s[j, :states[k].shape[0]] = torch.from_numpy(states[k]).float()
+        t[j, :targets[k].shape[0]] = torch.from_numpy(targets[k]).float()
+    return s, t, c
+
+
+def validation_loss(head, states: list[np.ndarray], targets: list[np.ndarray], device: torch.device,
+                    batch: int = 8) -> float:
+    """The contact loss over every validation window, in batches, with no gradient."""
+    from kron_dna.contacts import contact_loss
+    out = []
+    with torch.no_grad():
+        for a in range(0, len(states), batch):
+            pick = list(range(a, min(a + batch, len(states))))
+            s, t, c = batch_of(states, targets, pick)
+            out.append(float(contact_loss(head(*as_core(s.to(device)), c), t.to(device))))
+    return float(np.mean(out)) if out else float("nan")
+
+
 def train_head(head, states: list[np.ndarray], targets: list[np.ndarray], steps: int, batch: int,
-               lr: float, device: torch.device, seed: int = 0, report: int = 200) -> list[float]:
-    """Train ``head`` on the cached states with Adam and the contact loss; the mean loss every ``report``
-    steps. Windows are drawn with replacement, and a batch is padded to its longest window with NaN targets so
-    the loss ignores the padding."""
+               lr: float, device: torch.device, seed: int = 0, report: int = 200,
+               val: tuple[list[np.ndarray], list[np.ndarray]] | None = None) -> dict:
+    """Train ``head`` on the cached states with Adam and the contact loss, drawing windows with replacement.
+
+    With ``val``, the loss on held-back windows is measured every ``report`` steps and **the parameters of
+    the best such step are restored at the end**. A head on a frozen trunk overfits fast -- 300 windows and
+    4,000 steps of batch 8 is a hundred passes over each window, and the first run of this script reached a
+    training loss nine times below its held-out one -- so without this the result says how well the head
+    memorised the training windows, not what the representation carries.
+    """
     from kron_dna.contacts import contact_loss
     opt = torch.optim.Adam(head.parameters(), lr=lr)
     rng = np.random.default_rng(seed)
-    curve, run = [], []
+    curve, val_curve, run = [], [], []
+    best, best_at, best_state = float("inf"), 0, None
     for step in range(steps):
         pick = rng.integers(0, len(states), size=min(batch, len(states)))
-        c = max(states[k].shape[0] for k in pick)
-        s = torch.zeros((len(pick), c, states[0].shape[1]))
-        t = torch.full((len(pick), c, targets[0].shape[1], targets[0].shape[2]), float("nan"))
-        for j, k in enumerate(pick):
-            s[j, :states[k].shape[0]] = torch.from_numpy(states[k]).float()
-            t[j, :targets[k].shape[0]] = torch.from_numpy(targets[k]).float()
-        core, cells = as_core(s.to(device))
-        loss = contact_loss(head(core, cells, c), t.to(device))
+        s, t, c = batch_of(states, targets, pick)
+        loss = contact_loss(head(*as_core(s.to(device)), c), t.to(device))
         opt.zero_grad()
         loss.backward()
         opt.step()
         run.append(float(loss.detach()))
         if (step + 1) % report == 0:
             curve.append(float(np.mean(run)))
-            print(f"  step {step + 1:6,}  loss {curve[-1]:.4f}")
             run = []
-    return curve
+            if val is not None:
+                head.eval()
+                v = validation_loss(head, val[0], val[1], device, batch)
+                head.train()
+                val_curve.append(v)
+                if v < best:
+                    best, best_at = v, step + 1
+                    best_state = {k: p.detach().clone() for k, p in head.state_dict().items()}
+                print(f"  step {step + 1:6,}  train {curve[-1]:.4f}  validation {v:.4f}"
+                      f"{'  <- best' if best_at == step + 1 else ''}")
+            else:
+                print(f"  step {step + 1:6,}  loss {curve[-1]:.4f}")
+    if best_state is not None:
+        head.load_state_dict(best_state)
+        print(f"  kept the head from step {best_at:,}, validation {best:.4f}")
+    return dict(train=curve, validation=val_curve, best_validation=best if val is not None else None,
+                best_step=best_at if val is not None else None)
 
 
 def main(argv: list[str]) -> None:
@@ -133,8 +174,12 @@ def main(argv: list[str]) -> None:
                              take, device)
     print(f"{len(s_tr)} training and {len(s_he)} held-out windows cached in {time.time() - t0:.0f} s")
 
+    n_val = max(int(round(len(s_tr) * float(o.get("val_share", 0.15)))), 1)
+    s_va, t_va = s_tr[:n_val], t_tr[:n_val]                  # windows held back from training, not the test set
+    s_tr, t_tr = s_tr[n_val:], t_tr[n_val:]
+    print(f"{len(s_tr)} windows to train on, {len(s_va)} held back to choose the step")
     head = ContactHead(s_tr[0].shape[1], width, stores.diagonals, len(stores.names)).to(device)
-    curve = train_head(head, s_tr, t_tr, steps, batch, lr, device, seed)
+    curves = train_head(head, s_tr, t_tr, steps, batch, lr, device, seed, val=(s_va, t_va))
 
     head.eval()
     preds = []
@@ -182,7 +227,9 @@ def main(argv: list[str]) -> None:
                cell=stores.cell, diagonals=stores.diagonals, take=take,
                cells_in_window=cells_in_window, reach_in_window=cells_in_window * stores.cell,
                train_windows=len(s_tr), held_out_windows=len(s_he), steps=steps, batch=batch, lr=lr,
-               width=width, loss_curve=curve,
+               width=width, loss_curve=curves["train"], validation_curve=curves["validation"],
+               best_validation=curves["best_validation"], best_step=curves["best_step"],
+               validation_windows=len(s_va),
                mse_model=float(np.nanmean(mse_model)),
                model_minus_distance=vs_dist[0], model_minus_distance_ci95=[vs_dist[1], vs_dist[2]],
                share_of_draws_better_than_distance=vs_dist[3],
