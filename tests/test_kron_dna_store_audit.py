@@ -45,3 +45,23 @@ def test_audit_marks_used_held_out_and_missing(tmp_path):
     by = {r[0]: r for r in rows}
     assert by["hg38"][1:3] == (2, 1) and by["hg38"][4] == ""
     assert by["ntv3_cattle (NTv3)"][4] == "ntv3 (30 channels)"
+
+
+def test_a_set_that_enters_by_the_genome_table_counts_and_a_binned_ntv3_copy_counts_for_its_per_base_set(tmp_path):
+    tracks, genomes = make(tmp_path)
+    table = tmp_path / "genomes.tsv"
+    binned = tracks / "ntv3_cattle" / "ntv3-v1-bin32"
+    binned.mkdir(parents=True)
+    json.dump({"ids": ["a", "b"]}, open(binned / "binned.json", "w"))
+    table.write_text("# a comment\ngenome\tshare\thead\tstore\n"
+                     "rat\t0.1\tgenes,chip\tgene-labels,liver\n"
+                     f"ntv3_cattle\t0.1\tntv3\t{binned}\n"
+                     "cow\t0.1\t-\t-\n")
+    text = f"--xhead atac105:{tracks}/hg38/atac-bin32 --genome-file {table} --steps 5"
+    got = A.table_paths(text, tracks)
+    assert got == {f"{tracks}/rat/gene-labels", f"{tracks}/rat/liver", str(binned)}
+    rows, missing = A.audit(A.on_disk(tracks, genomes), A.used_paths(text) | got, {"strain_x"})
+    state = {r[0]: r[3] for r in rows}
+    assert state["rat"] == "used" and state["ntv3_cattle"] == "used" and state["ntv3_cattle (NTv3)"] == "used"
+    assert missing == []
+

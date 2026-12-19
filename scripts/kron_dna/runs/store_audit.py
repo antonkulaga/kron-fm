@@ -7,7 +7,8 @@ nothing compared the disk with the recipe).
 Disk: every folder under ``interim/tracks/<genome>/`` that holds measured signal (``binned.json``, ``methyl.json``,
 ``dense.json`` or ``values.json``; gene and splice label sets are not tracks), and the NTv3 collection's per-base
 sets under ``interim/genome/<genome>/ntv3``. A set counts as used when its path is in the last ``args:`` line of a
-run's ``manifest.txt`` (or in ``--args-file``, a recipe not yet launched). Per genome: sets on disk, sets used, and
+run's ``manifest.txt`` (or in ``--args-file``, a recipe not yet launched), or in a genome table that line names
+(``--genome-file``); an NTv3 per-base set also when a binned copy of it (``tracks/<genome>/ntv3-*``) is. Per genome: sets on disk, sets used, and
 for a genome with none used its largest set. ``--held-out``: genomes left out on purpose (a test), reported apart.
 Exit status 1 when a genome with measured tracks is used by no run and is not held out: run it before a launch and
 put its table in the launch post.
@@ -52,11 +53,37 @@ def used_paths(text: str) -> set[str]:
     return {m.rstrip("'\"") for m in re.findall(r"/[^\s:='\"]+", text)}
 
 
+def table_paths(text: str, tracks: Path) -> set[str]:
+    """The stores a launch reads through its genome tables (``--genome-file FILE``: tab-separated rows with a
+    ``genome`` and a ``store`` column, several stores comma-separated, ``-`` for none): a store named without a
+    folder is that genome's ``tracks/<genome>/<name>``. Without this a set that enters by the table reads as
+    unused (19 Dec: the 14 liver sets and the binned NTv3 sets of cattle and rat did)."""
+    out: set[str] = set()
+    for f in re.findall(r"--genome-file[ =]+['\"]?([^\s'\"]+)", text):
+        head = None
+        for line in Path(f).read_text().splitlines():
+            if not line.strip() or line.startswith("#"):
+                continue
+            c = line.split("\t")
+            if c[0] == "genome":
+                head = c
+                continue
+            if head is None or "store" not in head:
+                continue
+            r = dict(zip(head, c + [""] * (len(head) - len(c))))
+            for st in r["store"].split(","):
+                if st and st != "-":
+                    out.add(st if st.startswith("/") else str(tracks / r["genome"] / st))
+    return out
+
+
 def audit(disk: dict[str, list[Path]], used: set[str], held_out: set[str]) -> tuple[list[tuple], list[str]]:
     rows, missing = [], []
     for g, stores in disk.items():
         n_used = sum(str(s) in used for s in stores)
         name = g.split(" ")[0]
+        if g.endswith(" (NTv3)") and not n_used:        # the per-base set counts when a binned copy of it is read
+            n_used = sum("/" + name + "/ntv3-" in u for u in used)
         state = "used" if n_used else ("held out" if name in held_out else "NOT USED")
         big = max(stores, key=channels)
         rows.append((g, len(stores), n_used, state, "" if n_used else f"{big.name} ({channels(big)} channels)"))
@@ -76,7 +103,7 @@ def main(runs: list[Path] = typer.Argument(None, help="run directories (their la
     if not text:
         raise typer.BadParameter("give a run directory or --args-file")
     disk = on_disk(interim_dir("tracks"), interim_dir("genome"))
-    rows, missing = audit(disk, used_paths(text), set(held_out))
+    rows, missing = audit(disk, used_paths(text) | table_paths(text, interim_dir("tracks")), set(held_out))
     print("| genome | track sets on disk | used | state | largest unused set |\n|---|---|---|---|---|")
     for r in rows:
         print("| " + " | ".join(str(x) for x in r) + " |")
