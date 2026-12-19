@@ -2937,3 +2937,30 @@ revision's file — so my green run had never run it. The trainer's full suite b
 **Set `KRON_DNA_BASE_CLI=/data/uq2347/scratch/kron-dna/testrun/cli/cli_3c90c8c.py` before calling any
 `cli.py` change clean**, and read the skip count, not just the pass count:
 [[a-skipped-test-reads-like-a-passing-one]].
+
+### Planned: the copy-number subset test for the two-map result (astra, 652220320 / 652222389)
+
+**Why.** `contact_pair_maps.py` shows the head discriminates GM12878 from K562 (0.5348 [0.5162, 0.5572]).
+That excludes a map-**blind** predictor and so excludes anything the two maps share. **It does not exclude a
+map-specific artifact, and copy number is exactly one**: K562 is heavily aneuploid, GM12878 is not. I first
+wrote that copy number was excluded, which was backwards — a map-specific difference is what *moves* the
+number. Withdrawn, record corrected (paper `ab00536`).
+
+**What weakens it already, from the stores' own metadata:** both maps are `norm: SCALE`, matrix-balanced, so
+every bin's marginal is forced to a constant and the first-order copy-number effect is gone before we see
+them. Not removed: structure inside an amplified region, novel adjacencies at breakpoints, and regions where
+balancing misbehaves on extreme coverage. K562 has all three.
+
+**The test astra specified**, which we cannot run until the calls are fetched (we hold none):
+
+1. K562 ploidy segments: Zhou et al., https://pmc.ncbi.nlm.nih.gov/articles/PMC6396411/
+2. NA12878 CNV calls: https://pmc.ncbi.nlm.nih.gov/articles/PMC3227574/
+3. **Check the assemblies before intersecting** — expect hg19 and a liftover to hg38.
+4. Prespecified subset: the anchor **and both candidate bins** copy-neutral, in both lines.
+5. **Label it for what it is.** With only a variant list for NA12878, the subset is
+   **"K562 CN=2, no catalogued NA12878 CNV"** — *not* "diploid in both", which needs an explicit call
+   covering every bin in both lines. Leave uncallable regions out.
+6. **Report the surviving anchor count before looking at accuracy.** If few survive, the answer is
+   inconclusive and that is the result.
+
+**State:** `unattended`, about a day. Everything else on this thread is measured.
