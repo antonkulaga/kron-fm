@@ -836,6 +836,27 @@ def signal_of(pred: torch.Tensor, nonzero_mean: torch.Tensor, is_rna: torch.Tens
     return torch.log1p((x * nonzero_mean).clamp_min(0))
 
 
+def held_out_mask(split: torch.Tensor, species: list, code_of: dict) -> torch.Tensor:
+    """``[B, L]`` 0/1: the positions the **evaluation** scores — each row's own genome's held-out code.
+
+    ``split`` ``[B, L]`` the per-base split codes, ``species`` one entry per row (``-1`` the primary genome,
+    else the index of an ``--ntv3-extra`` species), ``code_of`` species -> the code that genome's held-out
+    bases carry. The primary carries **4**, KronGenome's held-out chromosomes. A genome prepared without
+    them — ``ntv3_cattle`` and ``ntv3_rat`` have codes 1, 2 and 3 only — carries **3**, NTv3's own test
+    regions, which training never touches either (training runs on code 1).
+
+    Why it is per row and not one code for the batch: a human window drawn outside chr8/chr9 has no code 4,
+    and must go on contributing nothing. Falling back for *it* would quietly add NTv3's test regions to the
+    human score and break every comparison with a past evaluation.
+
+    A code-3 score is a **weaker** held-out than a whole chromosome: NTv3's test regions are scattered, so
+    training windows sit right beside them. The caller says which code each genome was scored on, and the two
+    numbers do not belong in one column (19 Dec, the trainer: cattle and rat read `nan over 0 of 76 channels`
+    because the evaluation asked every genome for code 4)."""
+    codes = torch.tensor([int(code_of[int(s)]) for s in species], device=split.device).to(split.dtype)
+    return (split == codes[:, None]).float()
+
+
 def supervised(split: torch.Tensor, center: float = 1.0, skip: torch.Tensor | None = None) -> torch.Tensor:
     """``[B, L]`` 0/1: the positions a head trains on - the genome's training split (code 1, which leaves the
     held-out chromosomes and the benchmark's own validation and test regions out), the central ``center`` fraction
