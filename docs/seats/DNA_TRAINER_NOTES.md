@@ -985,3 +985,20 @@ over DNA alone stands by itself.
   about 1.1-1.2 s a step with or without the builder on the card. Re-measure after the merge; if it holds, the 50k
   readout is ~23:15 and the end ~20 Dec midday: update the job comment and the estimates then, and look for the
   cause (pid 354726 on the node, 8 CPUs).
+
+19 Dec 18:05 CET. **`dna-builder` at 4951b53 merged into main and pushed: ca2a1bf.** Suite 6945889 on the test
+merge 6c992ca: **1350 passed, 150 skipped, 0 failed** (79 min). `git diff 6c992ca ca2a1bf` is this notes file only.
+Builder told (652227834, under its fix message 652204783); `.worktrees/merge-4951b53` removed. The branch is at
+4b24ef6 since: those commits (term_names, `fused-probe` per-target rows 5f6467c, later ones) wait for the next
+merge. The 64 bp run's next restart may use the held-out fallback, after a smoke.
+- **90k JEPA run, estimate moved by seven hours (posted 652228674, #kron-fm > JEPA; job comment; state report).**
+  Measured at 18:00: 0.63 s a step + 0.5-0.7 s waiting for data when alone on the card, 1.07 + 0.00 when the
+  builder shares it, so about 1.15-1.2 s a step either way (0.69-0.86 up to step 22k). The seven loader threads sit
+  at 15-30 % CPU each and the process reads about 300 MB a second from /data (BeeGFS; 11 TB read since the start,
+  about 330 MB a step): the file system is the limit, nothing to change in a running job. **50k ~23:15, 70k
+  ~05:40, end ~20 Dec 12:00.** For a later run: the loader's reads per step are worth a look before the next
+  all-species JEPA arm (an item for the builder or me, not filed yet).
+- **64 bp run, three 100-step reports in a row at 25 or more**: 93,200 25.3, 93,300 29.1, 93,400 41.4 (7.5 s a
+  step). The old run had one such run of three (from 82,400, max 46.6) and two runs of two; no NaN. Watch 93,500 and
+  later: four in a row would be new, and goes into the 94,000 line together with the fixed-window loss.
+- State report rewritten to 18:05 (keep 639445639 edited).
