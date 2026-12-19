@@ -185,7 +185,29 @@ class Hic:
         raise ValueError(f"block layout {kind}")
 
 
-def band(hic: Hic, i: int, size: int, diags: int, vector: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
+def split_counts(counts: np.ndarray, seed: int, which: int, stream: int = 0) -> np.ndarray:
+    """One half of a library: every read of every pair sent to side 0 or side 1 by a fair coin, so the two
+    halves are **independent sub-libraries of the same biosample** and sum back to the original counts.
+
+    This is how a technical replicate is made from a ``.hic`` we hold, there being no replicate pair in the
+    stores (the same biosample appears only under different assays). Two halves of one file differ only by
+    sampling, so what they disagree about at a separation is sampling and nothing else -- which is the
+    measurement that says how much of the fine-scale disagreement between *biosamples* is sampling too
+    (astra, 651946092).
+
+    ``stream`` makes each block's draw its own, so the halves are the same however the blocks are read.
+    """
+    if which not in (0, 1):
+        raise ValueError(f"a half is 0 or 1, not {which}")
+    n = np.rint(np.asarray(counts, dtype=np.float64)).astype(np.int64)
+    if (n < 0).any():
+        raise ValueError("a negative count cannot be split")
+    first = np.random.default_rng([seed, stream]).binomial(n, 0.5)
+    return (first if which == 0 else n - first).astype(np.float64)
+
+
+def band(hic: Hic, i: int, size: int, diags: int, vector: np.ndarray | None = None,
+         split: tuple[int, int] | None = None) -> tuple[np.ndarray, dict]:
     """Raw counts of chromosome ``i`` as ``[cells, diags]`` (row c, column d: the pair (c, c + d)). With ``vector``
     (the check) every block is read, also those far from the diagonal, and the second value holds ``sum`` (the
     counts read, a pair off the diagonal twice), ``file`` (the file's own sum) and ``spread`` (of the row sums of
@@ -204,10 +226,12 @@ def band(hic: Hic, i: int, size: int, diags: int, vector: np.ndarray | None = No
         depth = int(math.log2(1 + (diags - 1) / math.sqrt(2) / m["block_bins"]))
         blocks = blocks[blocks["n"] // m["columns"] <= depth]
     total = 0.0
-    for b in blocks:
+    for nb, b in enumerate(blocks):
         if b["size"] == 0:
             continue
         x, y, c = hic.records(int(b["pos"]), int(b["size"]))
+        if split is not None:
+            c = split_counts(c, split[0], split[1], stream=(i << 20) + nb)
         lo, d = np.minimum(x, y), np.abs(x - y)
         if everything:
             total += float(c.sum() + c[d > 0].sum())
@@ -257,6 +281,13 @@ def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, nor
          chroms: str = typer.Option("", help="comma separated; default chr1..chr22, chrX"),
          expected_without: str = typer.Option("", help="comma separated chromosomes kept out of the expected curve "
                                                         "(the held-out ones, e.g. chr8,chr9); default: none"),
+         split_half: int = typer.Option(-1, help="write one half of the library instead of all of it: every "
+                                                 "read goes to side 0 or side 1 by a fair coin, so the two "
+                                                 "halves are independent sub-libraries of the same biosample "
+                                                 "and their disagreement is sampling alone. -1: the whole "
+                                                 "library, as before"),
+         split_seed: int = typer.Option(0, help="with --split-half: the coin's seed; both halves of one "
+                                               "replicate pair must share it"),
          check: bool = typer.Option(False, help="read every block and compare with the file's own sums and curve")) -> None:
     hic = Hic(hic_path)
     if bin not in hic.resolutions:
@@ -264,18 +295,23 @@ def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, nor
     names = [c for c in chroms.split(",") if c] or [f"chr{k}" for k in range(1, 23)] + ["chrX"]
     diags = reach // bin + 1
     without = {c for c in (expected_without if isinstance(expected_without, str) else "").split(",") if c}
+    half = split_half if isinstance(split_half, int) else -1       # called directly, not through typer
+    seed_ = split_seed if isinstance(split_seed, int) else 0
+    if half not in (-1, 0, 1):
+        raise typer.BadParameter("--split-half is 0 or 1, or -1 for the whole library")
+    split = None if half < 0 else (int(seed_), int(half))
     maps, rows, sums = {}, [], {}
     num, den = np.zeros(diags), np.zeros(diags)
     for name in names:
         i = hic.index_of(name)
         if norm == "NONE":
-            vector = covered(band(hic, i, bin, diags)[0])
+            vector = covered(band(hic, i, bin, diags, split=split)[0])
         elif (norm, i, "BP", bin) not in hic.norms:
             raise typer.BadParameter(f"no {norm} vector for {name} at {bin}; the file has "
                                      f"{sorted({k[0] for k in hic.norms})}")
         else:
             vector = hic.norm_vector(norm, i, bin)
-        counts, sums[name] = band(hic, i, bin, diags, vector if check else None)
+        counts, sums[name] = band(hic, i, bin, diags, vector if check else None, split=split)
         m = normalise(counts, vector)
         maps[name] = m
         if in_curve(name, without):                                    # the curve comes from the autosomes
@@ -307,6 +343,12 @@ def main(hic_path: Path, out: Path, bin: int = 5000, reach: int = 1_000_000, nor
                        "column d = the pair (i, i + d)",
                 expected="mean normalised contact per distance over unmasked pairs of the autosomes read"
                          + (f", without {sorted(without)}" if without else ""))
+    if split is not None:                   # a half library is never mistaken for the whole one downstream
+        info["split_half"] = split[1]
+        info["split_seed"] = split[0]
+        info["split_note"] = ("one half of the library, every read sent to a side by a fair coin; the other "
+                              "half is the same seed with the other side, and the two are independent "
+                              "sub-libraries of one biosample")
     if check:
         info["sum_read_over_file"] = {k: round(v["sum"] / v["file"], 6) for k, v in sums.items() if v["file"]}
         info["row_sum_spread"] = {k: float(f"{v['spread']:.3g}") for k, v in sums.items()}
