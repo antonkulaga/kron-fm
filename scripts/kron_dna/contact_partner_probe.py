@@ -183,11 +183,10 @@ def main(argv: list[str]) -> None:
             got = stores.pair(a, b, take, unit)
             if got is None:
                 continue
-            target = got[2][:, :, track]
-            n_a, n_b = target.shape
-            if min(n_a, n_b, sa.shape[0], sb.shape[0]) == 0:
+            target, separation = got[2][:, :, track], got[3]
+            if min(target.shape[0], target.shape[1], sa.shape[0], sb.shape[0]) == 0:
                 continue
-            n_a, n_b = min(n_a, sa.shape[0]), min(n_b, sb.shape[0])
+            n_a, n_b = min(target.shape[0], sa.shape[0]), min(target.shape[1], sb.shape[0])
             i, j = np.indices((n_a, n_b))
             ok = ~np.isnan(target[:n_a, :n_b])
             if not ok.any():
@@ -195,7 +194,9 @@ def main(argv: list[str]) -> None:
             ii, jj = i[ok], j[ok]
             xa.append(sa[ii])
             xb.append(sb[jj])
-            sep.append((b // stores.cell - a // stores.cell) + (jj - ii))
+            # the store's own separation, never recomputed from the window offsets: that is right only when
+            # they differ by a whole number of cells, which this sampler happens to arrange and need not
+            sep.append(separation[:n_a, :n_b][ok])
             y.append(np.log1p(np.clip(target[:n_a, :n_b][ok].astype(np.float64), 0.0, None)))
         if not xa:
             raise SystemExit("no labelled cell pair at all: check the stores' reach against the separations drawn")
