@@ -778,3 +778,21 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
   the 20-step reports against pred 1.02-1.15, held-out readout 1.04 (DNA alone). **Weight 1.0** (same scale as
   pred at the full window; the builder's 0.3 was at a 32 kb window). Scoring smoke 6944525 and ridge smoke 6944591
   (`fused-probe` on the smoke checkpoint) run on gpu1.
+
+19 Dec 15:05 CET. **The redesign run is launched: job 6944664 `kron-dna-jt-fuse-readout`, gpu1 (GPUrequeue, account
+cluster), out `jepatracks/fuse-readout-conv-stop`, code 70bec7b (`.worktrees/run-70bec7b`), weight 1.0, 256 cells.**
+- Launched by `jepatracks/launch-fuse-readout.sh 1.0` (first try died silently at `source ~/.bashrc` under
+  `set -eu` before submitting anything; the script now sources first, as the sbatch scripts do).
+- Args: `--sources sources-all-finest-cpg.json --finest 8 --track-kind conv --stop-target --dna-reg 0 --fuse
+  --labels channel-labels.tsv --labels channel-labels-other-genomes.tsv --readout-weight 1.0 --readout-cells 256
+  --steps 30000 --eval-every 1000 --keep 5000,10000,20000,30000`. Expected 0.79 s a step, 6.9 GB: **ends ~22:05**,
+  10k ~17:25, 20k ~19:45.
+- Waiters (pids 1470079-84): `cmd_when.sh {readout,fprobe}-fuse-readout-{10k,20k,30k}` -> results
+  `readout-fuse-readout-NNk.json` (rows `redesign:shown` = the D15 number against the bar 0.391, `redesign:dna`)
+  and `fprobe-fuse-readout-NNk.json` (the ridge on the new run's states: `redesign:shown` beside the as-built
+  0.327 learned / 0.294 fixed, `redesign:dna+tracks`).
+- Scoring smoke 6944525 passed (exit 0, 5 min, 12 held-out windows in 276 s): same hidden line as
+  `fprobe-30k` ("24 cell types, 507 columns (507 read out)"); a 120-step head reads shown 0.154, dna 0.036 (a smoke,
+  not a result). Ridge smoke 6944591 (`fused-probe` on the smoke checkpoint) still running at launch.
+- After the 30k readouts: score the mask's effect at a second `--hide` setting (hidden share ~30 %), each side
+  with its own `fused-probe`, never compared across the two settings (builder, 652174944).
