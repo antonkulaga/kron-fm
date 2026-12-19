@@ -341,3 +341,10 @@ what is due at which hour, the open asks, the 12:00 default launch of the regula
   medals and the paired differences; post sources in `jepatracks/posts/`.
 - gpu11 mail text for the admins drafted: `/data/uq2347/scratch/kron-dna/mail-gpu11-admins.md` (post at 09:00 if
   Anton has not answered 651957102).
+- **Merged design, 10k (posted 652015099)**: hidden-cell-type test (24 cell types, 507 tracks, 12 held-out windows):
+  bar (DNA states + shown tracks side by side) 0.392, shown tracks alone 0.389, merged learned with tracks shown
+  0.333 (-0.057 [-0.069, +0.022]), merged fixed shown 0.300 (-0.090 [-0.105, +0.008]); DNA only: merged fixed 0.210,
+  separate 0.191, merged learned 0.176. DNA-only 24 tracks: merged fixed 0.367 vs separate 0.395 (-0.027
+  [-0.059, +0.010]), merged learned 0.332 (-0.063 [-0.084, -0.033]). Said to Anton: not earned yet; the 30k readout
+  (~10:30) decides, and if merged-shown is still below the plain shown tracks I call the design as built not worth
+  a card and say what I would change.
