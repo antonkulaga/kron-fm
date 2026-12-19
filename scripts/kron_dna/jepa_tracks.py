@@ -771,5 +771,143 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
                    models=res), open(out, "w"), indent=1)
 
 
+def _ridge(x: torch.Tensor, y: torch.Tensor, n_fit: int, dev) -> tuple[np.ndarray, np.ndarray, float]:
+    """A ridge readout from ``x [W, cells, d]`` to ``y [W, cells, T]``: fitted on the first ``n_fit`` windows (the
+    strength chosen on every fifth of them), scored on the rest. Returns per target Pearson over the held-out
+    cells, the per-window moments ``[held, T, 6]`` for paired resampling, and the strength."""
+    w_all = list(range(x.shape[0]))
+    fit, held = w_all[:n_fit], w_all[n_fit:]
+    dev_w = fit[::5]
+    tr_w = [i for i in fit if i not in set(dev_w)]
+    flat = lambda a, idx: a[idx].reshape(-1, a.shape[-1]).to(dev).float()       # noqa: E731
+    mu, sd = flat(x, fit).mean(0), flat(x, fit).std(0).clamp_min(1e-6)
+    norm = lambda idx: (flat(x, idx) - mu) / sd                                 # noqa: E731
+    ymean = flat(y, tr_w).mean(0)
+    best = (-2.0, 1e-2)
+    for a in (1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0):
+        w_ = _solve(norm(tr_w), flat(y, tr_w) - ymean, a)
+        r = float(pooled_pearson(norm(dev_w) @ w_ + ymean, flat(y, dev_w)).nan_to_num(0).mean())
+        if r > best[0]:
+            best = (r, a)
+    ymean = flat(y, fit).mean(0)
+    w_ = _solve(norm(fit), flat(y, fit) - ymean, best[1])
+    p = (norm(held) @ w_ + ymean).reshape(len(held), x.shape[1], -1)
+    t = y[held].to(dev).float()
+    r = pooled_pearson(p.reshape(-1, p.shape[-1]), t.reshape(-1, t.shape[-1])).nan_to_num(0)
+    mom = torch.stack([p.sum(1), t.sum(1), (p * p).sum(1), (t * t).sum(1), (p * t).sum(1),
+                       torch.full_like(p.sum(1), float(x.shape[1]))], -1)
+    return r.cpu().numpy(), mom.cpu().numpy(), best[1]
+
+
+@app.command("fused-probe")
+def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT (JEPA runs)"),
+                sources: Path = typer.Option(..., help="the genomes and their track stores, as for train"),
+                labels: list[Path] = typer.Option(..., help="the channels' cell types, as for train --fuse"),
+                source: str = typer.Option("human", help="the genome to test on"),
+                hide: int = typer.Option(24, help="cell types hidden whole (drawn among those with 2 to 400 columns)"),
+                finest: int = 8, fit_windows: int = 24, held_windows: int = 12, window: int = 131072,
+                max_targets: int = 512, against: str = typer.Option("", help="a row's name: paired differences"),
+                dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
+    """Filling in hidden cell types (the merged design's own test). On one genome, ``--hide`` whole cell types are
+    hidden and every other track is shown. Per checkpoint, a ridge readout to the hidden cell types' tracks
+    (log1p, the table's columns) from: its DNA states with nothing shown (``LABEL dna``), and, for a merged
+    checkpoint, its states with the other tracks shown (``LABEL shown``). ``tracks only``: the same readout from a
+    fixed random projection of the shown tracks to as many numbers as the states have, with no model: what the
+    other cell types say by themselves. Fitted on windows of the training part, scored on held-out ones."""
+    dev = torch.device("cuda")
+    torch.cuda.init()
+    rng = np.random.default_rng(30_000 + seed)
+    sp = next(x for x in json.load(open(sources)) if x["name"] == source)
+    src = Source(sp, finest, window, 64)
+    groups, line = groupings_of(sp, src.table, read_labels(labels))
+    if len(groups) < 2:
+        raise typer.BadParameter(f"{source}: no cell-type labels")
+    by_cell = groups[1]
+    signed = np.repeat(np.array(src.table.signed), src.table.features)
+    # a cell type that can be hidden: a few channels (2 to 400 columns), none of them signed (methylation is
+    # read out by its own command), so never a whole unlabelled store
+    ok = [int(g_) for g_ in np.unique(by_cell)
+          if 2 <= int((by_cell == g_).sum()) <= 400 and not signed[by_cell == g_].any()]
+    chosen = np.sort(rng.choice(ok, min(hide, len(ok)), replace=False))
+    hidden = np.isin(by_cell, chosen)
+    vis = torch.from_numpy(~hidden).to(dev)
+    tcols = np.flatnonzero(hidden)
+    if len(tcols) > max_targets:
+        tcols = np.sort(rng.choice(tcols, max_targets, replace=False))
+    print(f"{source}: {line}; hidden: {len(chosen)} cell types, {int(hidden.sum())} columns ({len(tcols)} read "
+          f"out); shown: {int((~hidden).sum())} columns", flush=True)
+    offs = ([o for o in (src.draw(rng, True) for _ in range(fit_windows)) if o is not None],
+            [o for o in (src.draw(rng, False) for _ in range(held_windows)) if o is not None])
+    n_fit = len(offs[0])
+    models = []
+    for spec in checkpoints:
+        label, path = spec.split("=", 1)
+        s = torch.load(path, map_location="cpu", weights_only=False)
+        dna = G.KronGenome(G.KronGenomeConfig(**s["dna_config"]))
+        dna.load_state_dict(s["dna"])
+        dna = dna.to(dev).eval()
+        enc = fuse_m = None
+        if "fuse" in s:
+            enc = J.TrackEncoder(J.JTrackConfig(**s["sources"][source]))
+            enc.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["track"].items()
+                                 if k_.startswith(source + ".")})
+            fuse_m = J.TrackFuse(src.table.n, dna.config.d_model)
+            fuse_m.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["fuse"].items()
+                                    if k_.startswith(source + ".")})
+            enc, fuse_m = enc.to(dev).eval(), fuse_m.to(dev).eval()
+        models.append((label, dna, enc, fuse_m, int(s["step"])))
+    norm_enc = next((m[2] for m in models if m[2] is not None), None)
+    if norm_enc is None:
+        raise typer.BadParameter("no merged checkpoint among them: nothing to show tracks to")
+    d = models[0][1].config.d_model
+    g = torch.Generator().manual_seed(seed)
+    proj = (torch.randn(src.table.n, d, generator=g) / math.sqrt(src.table.n)).to(dev)
+    feats: dict = {}
+    ys = []
+    t0 = time.time()
+    for o in offs[0] + offs[1]:
+        codes, x, _ = src.read(o, False)
+        ys.append(torch.from_numpy(np.log1p(x[:, tcols].clip(min=0))))
+        c_, x_ = torch.from_numpy(codes).to(dev)[None], torch.from_numpy(x).to(dev)[None]
+        with torch.no_grad():
+            xn0 = norm_enc.normalised(x_)
+            feats.setdefault("tracks only", []).append(((xn0 * vis) @ proj)[0].float().cpu())
+            for label, dna, enc, fuse_m, _ in models:
+                cell = 2 ** dna.config.n_down
+                pool = lambda h: h[0].float().reshape(-1, 64 // cell, h.shape[-1]).mean(1).cpu()   # noqa: E731
+                with autocast_of(dtype):
+                    feats.setdefault(f"{label} dna", []).append(pool(J.dna_states(dna, c_)))
+                    if fuse_m is not None:
+                        xn = enc.normalised(x_)
+                        feats.setdefault(f"{label} shown", []).append(
+                            pool(J.dna_states(dna, c_, extra=fuse_m(xn, vis))))
+        del x_, xn0
+    y = torch.stack(ys)
+    print(f"{len(offs[0])} fit and {len(offs[1])} held-out windows read in {time.time() - t0:.0f} s", flush=True)
+    res, moms = {}, {}
+    for name, f in feats.items():
+        r, mom, alpha = _ridge(torch.stack(f), y, n_fit, dev)
+        res[name], moms[name] = dict(pearson=float(r.mean()), alpha=alpha), mom
+        print(f"{name}: hidden cell types {r.mean():.4f}", flush=True)
+    if against:
+        brng = np.random.default_rng(seed)
+
+        def r_of(m):
+            sx, sy, sxx, syy, sxy, n = np.moveaxis(m, -1, 0)
+            return (n * sxy - sx * sy) / np.sqrt(np.maximum((n * sxx - sx ** 2) * (n * syy - sy ** 2), 1e-30))
+
+        idx = brng.integers(0, len(offs[1]), (draws, len(offs[1])))
+        for name in res:
+            if name == against:
+                continue
+            dd = (r_of(moms[name][idx].sum(1)) - r_of(moms[against][idx].sum(1))).mean(1)
+            lo, hi = np.percentile(dd, [2.5, 97.5])
+            res[name]["minus_" + against] = [res[name]["pearson"] - res[against]["pearson"], float(lo), float(hi)]
+            print(f"{name} minus {against}: {res[name]['minus_' + against][0]:+.4f} [{lo:+.4f}, {hi:+.4f}]", flush=True)
+    json.dump(dict(source=source, hidden_cell_types=len(chosen), hidden_columns=int(hidden.sum()),
+                   targets=len(tcols), fit_windows=n_fit, held_windows=len(offs[1]),
+                   steps={m[0]: m[4] for m in models}, rows=res), open(out, "w"), indent=1)
+
+
 if __name__ == "__main__":
     app()
