@@ -3118,3 +3118,39 @@ of my time and a few card-minutes per checkpoint.
 | AlphaGenome 1 on the wide benchmark | needs a card of 17 GiB or more |
 | the Villar 14-mammal transfer test; the non-human head spec | `unattended` |
 | the term table proper: 1,649 names to UBERON/CL ids | `unattended`; the name inventory is built as its input, and the stores carry **no** ontology id, so the map is text work, not a lookup |
+
+### ⚖ The 30,000-step verdict, read twice (2026-12-19 22:03 CET)
+
+Four files, jobs ended 21:55 and 21:56 CET. My read is `paired_probe_gap.py`; the trainer's is its own
+`paired_head_vs_ridge.py`, written separately.
+
+| 24 hidden cell types, 507 columns | head ↑ | ridge ↑ | paired ↑ |
+|---|---|---|---|
+| **head vs the ridge on its own states** | **0.3728** | 0.3702 | **+0.0026 [−0.0118, +0.0112]**, contains zero |
+| vs the ridge on DNA states **and raw shown tracks** | 0.3728 | 0.3937 | −0.0209 [−0.0591, +0.0032], contains zero |
+| from DNA alone | **0.2642** | 0.2557 | +0.0085 [+0.0033, +0.0118], clear of zero |
+| shown minus DNA alone | 0.3728 | 0.2642 | +0.1087 [+0.0884, +0.1392], clear of zero |
+
+| 30 % mask: 512 targets over 316 cell types | head ↑ | ridge ↑ | paired ↑ |
+|---|---|---|---|
+| head vs the ridge on its own states | 0.5279 | **0.5344** | **−0.0065 [−0.0107, −0.0018]**, clear of zero, below |
+| vs the ridge on states and raw tracks | 0.5279 | **0.6279** | −0.1000 [−0.1186, −0.0822], clear of zero, below |
+
+**By the pre-registered rule the redesign delivers**, and the bar was not moved: the gap went −0.024 clear
+of zero (10k), −0.005 containing zero (20k), +0.0026 containing zero (30k).
+
+**And the honest verdict is more than that, because the two masks disagree and the disagreement is power.**
+The headline test resamples **24** cell types and cannot resolve below about 0.011. The 30 % mask resamples
+**316** and resolves 0.0065 — and finds the head behind by that much. So: *the head is behind its own ridge
+by something small, around 0.006, which the headline test is not sharp enough to see.* Reporting only the
+first would be reporting the weaker instrument because it gave the friendlier answer.
+
+The price named in advance moved the same way: on the headline test the merge is 0.021 behind side-by-side
+with an interval containing zero (from −0.031 clear of zero at 20k), but on the 30 % mask it is **0.100
+behind, clear of zero**. The merge still loses substantially to keeping the shown tracks beside the states.
+
+Posted as 652933159. Both reads agree to the digit.
+
+**Closed with it:** `jepa_tracks.py`'s `BENCH` is now `bench()` from `$KRON_DNA_BENCH` (bd562e9, 3 tests), so
+the account scan's exception list holds only the trainer's eight files. A run pulling past bd562e9 sets
+that variable in its launcher; told the trainer (652934248).
