@@ -365,7 +365,7 @@ what is due at which hour, the open asks, the 12:00 default launch of the regula
   learned 0.438 vs human-only 0.459 (-0.017 [-0.029, -0.005]; 55 % of its steps were human). Macaque (1 mark stored
   twice): learned -0.167, but supervised (never trained on it) -0.147 too: the human-only reference is high there.
 
-19 Dec 06:50 CET.
+19 Dec 06:45 CET.
 - **Per-CpG methylation readout built** (main a4e7a65, 41 jtrack tests; run worktree `.worktrees/run-a4e7a65`):
   `jepa_tracks.py cpg-probe OUT LABEL=CKPT ... --sources sources-all-finest-cpg.json [--untrained L=CKPT]
   [--against L]`: the state of each CpG's cell -> one ridge per profile on its measured sites; Pearson per profile
@@ -378,7 +378,7 @@ what is due at which hour, the open asks, the 12:00 default launch of the regula
 - Waiters running: `cprobe-30k` (pid 3985559; ~09:30) and `cprobe-fuse-30k` (pid 3985560; with merged, ~10:15), plus
   the handoff's (`ps -u uq2347 -o pid=,args= | grep '[_]when'`).
 
-19 Dec 07:05 CET. **Store audit before the regular run's restart** (store_audit.py now reads `--genome-file` tables
+19 Dec 06:50 CET. **Store audit before the regular run's restart** (store_audit.py now reads `--genome-file` tables
 and counts an NTv3 per-base set whose binned copy is read; main 2af1cf1; run it with `--held-out mm10_129s1
 --held-out mm10_cast --held-out mm10_nzo`):
 - running 64full: 10 of 43 genomes with measured tracks used; the prepared restart: **29 of 43**, 3 strains held out,
