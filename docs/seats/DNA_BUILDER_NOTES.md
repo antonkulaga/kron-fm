@@ -3506,3 +3506,17 @@ frozen with its logged predictions, which the scorer refuses; nothing new is sco
 | our other leaders on v2 | their predictions are unchanged (targets identical), so `track-wide-ours-paired.json` stands |
 | `track_bench_ag.py` still stores log1p for `track_bench.py`, which wants it | left; the two conventions now differ by a declared field, and the scorer that logs refuses the other |
 | CAGE matching by biosample name (12 of 1,198 channels of the FANTOM5 head) | the term table's work, unchanged |
+
+### The shared rows replayed: the per-row gap is the target's copy (2026-12-20 09:57 CET)
+
+astra (653156813) asked that the 0.083 gap on ENCSR799DGV_P be replayed on identical bins and mask before
+the two paths are called interchangeable per track. **They are not, and the difference is the target.**
+With the narrow panel's 1-bp target rebinned onto the wide grid: narrow/narrow 0.814, wide/wide 0.731, wide
+prediction against the **narrow** target **0.814**, narrow prediction against the wide target 0.745, the two
+targets against each other 0.957. The prediction run and the grid change nothing. Over the ten shared
+PRO-cap rows the two targets correlate 0.913–0.985; ATAC and RNA 0.999–1.000. `numpy.corrcoef` agrees with
+the scorer to three decimals on all 15 rows. Paper repository 18fa4fd; `scorer-check/replay.py`.
+
+**Open, small:** why the store's copy of a PRO-cap experiment differs from the NTv3 benchmark's (not
+traced: a different clip, the quantisation, or a different file are all candidates and none is measured).
+It bears on which target the paper's PRO-cap numbers rest on. The trainer's `trackeval.py` was not replayed.
