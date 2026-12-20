@@ -1293,3 +1293,15 @@ and worked from; clock checked with `date`).
   130,000 together (~02:30-02:40; post only outside 1.563-1.568 and 1.695-1.698).
 - Next, unchanged: 90k JEPA end ~04:30, end readouts ~04:45, then the verdict post in #kron-fm > JEPA, the state
   report, the ledger, and the word to the builder that gpu13 card 1 is free.
+
+20 Dec 02:40 CET.
+- **64 bp run of 6 Dec (6759834), 201,000: fixed-window held-out 1.561**, 0.002 below its readings of 193k-200k
+  (1.563-1.568), so posted as one reading (653019626, general chat). **Next: 202,000 ~04:35; post only outside
+  1.561-1.568.** 32 bp run of 8 Dec (6792655), 130,000: 1.697, inside 1.695-1.698, nothing posted; its "kept
+  checkpoint-step130000.pt" line was not in the log at 02:35 (it follows the full evaluation): look at the next
+  wake. Next 131,000 ~04:55. Both job comments updated.
+- 64 bp full run 6943260 at 96,900 at 02:33 (8.4 s a step): 97,000 ~02:50, the wait is still armed; comment updated.
+- The 200k panel of the 64 bp run of 6 Dec finished all shards (COMPLETED) by 01:56; `results.tsv` has its row and
+  the board was re-posted at 02:05 (653007418).
+- Builder's 653003424: keeps my wording of the scan test; their 9307c66 counts files per suffix. Next merge when
+  they ask: e5c9e47, 644f1c2, 9307c66 and their merge a729cc9.
