@@ -3732,3 +3732,39 @@ file; that choice is the trainer's and the benchmark's, not a defect of the stor
   jobs went to the group's account with `--nice=100` on the CPU partition, because my own tss3 jobs fill the two
   nodes of the short partition; the group ran 48 of its 320 cores at submission.
 - A background wait of this session ends when 6962890 leaves the queue or any of the seven jobs fails.
+
+### The ten-row test on `tss3-stranded-v4-bin32`, against the reading written before it (2026-12-20 13:15 CET)
+
+`scorer-check/procap_trace_v4.py` (the same code reproduces the morning's column on the store in use, to four
+decimals). Store target on the wide grid against the NTv3 1-bp target binned by the wide rule, log1p Pearson,
+41 windows; then the same against the plain mean; then store total over NTv3 total.
+
+| row | store in use | v4 | v4 against plain mean | total ratio | files in v4 |
+|---|---|---|---|---|---|
+| ENCSR114HGS_P | 0.9153 | **1.0000** | 0.9979 | 1.010 | 2 |
+| ENCSR114HGS_M | 0.9274 | **1.0000** | 0.9976 | 1.004 | 2 |
+| ENCSR935RNW_P | 0.9900 | **1.0000** | 0.9897 | 1.015 | 2 |
+| ENCSR935RNW_M | 0.9910 | **1.0000** | 0.9880 | 1.021 | 2 |
+| ENCSR100LIJ_P | 0.9962 | **1.0000** | 0.9855 | 1.028 | 2 |
+| ENCSR100LIJ_M | 0.9965 | 0.9999 | 0.9823 | 1.021 | 2 |
+| ENCSR799DGV_M | 0.9914 | 0.9984 | 0.9906 | 1.156 | 4 |
+| ENCSR799DGV_P | 0.9667 | 0.9943 | 0.9870 | 0.949 | 4 |
+| ENCSR046BCI_M | **0.9986** | 0.9958 | 0.9739 | 1.360 | 2 |
+| ENCSR046BCI_P | 0.9827 | 0.9914 | 0.9581 | 2.138 | 2 |
+
+- **Reading A, at least 8 of 10 at 0.995 or more: met, exactly 8.** Six rows read 0.9999 to 1.0000 with totals
+  within 3 %: on those the panel's target and ours are now the same files.
+- **"No row lower than today": failed on one row**, ENCSR046BCI_M, by 0.003.
+- **ENCSR799DGV, expected to rise and stay under 0.995:** the plus strand did (0.9943); the minus strand rose
+  to 0.9984, over the line I drew. Half right.
+- **ENCSR046BCI is another run, not another replicate.** ENCODE holds two processing runs of it: one of 2022,
+  now archived, with two files per replicate and strand, and one of October 2025 with one file per replicate,
+  which v4 takes (released, newest). The panel was built before that run existed, and the totals (1.36 and 2.14
+  times the panel's) say its target is not our two files. Which of the 2022 files it averaged I did not
+  search: nothing in our store would change with the answer.
+- **The sampled build check** (cells against the files read again): min 1.0000, median 1.0000 over the channels
+  with signal in the sampled cells; 187 sparse channels had none there, against 250 in the store in use.
+- **What this does not say:** whether a head trained on v4 scores higher on the panel. Only a run does.
+- The assemble job 6962890 was cancelled by me after it wrote the store's record: what remained was the
+  one-at-a-time source check, replaced by the array 6963946 (8 parts, `check_stranded_store.py source --part`,
+  ffbd7dd, from the worktree `.worktrees/run-reps2`).
