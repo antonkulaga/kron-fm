@@ -1702,3 +1702,15 @@ under home; and the time in my first post is corrected there (11:11).
 - All three waits of the session before the reset have reported. Armed now, all this session's: 103,000 of the
   64 bp full run (~14:05), 208,000 of the 64 bp run of 6 Dec (~14:00), 136,000 of the 32 bp run (~14:40), the
   panel submit.
+
+20 Dec 13:13 CET. **Correction: the 32 bp run's kept 135,000 checkpoint gets no panel.**
+- `checkpoint-step135000.pt` was kept at 12:47, and the panel loop submitted nothing by 13:12. Read in
+  `auto_panel9.sh`: it takes only checkpoints at multiples of 10,000 (`[ $((s % 10000)) -eq 0 ] || continue`),
+  and `auto_panel.done` holds this run's labels at 10k to 130k in steps of 10k, none at a 5k step. So "then its
+  panel by itself" in the handoff of 10:57, in the entries of 10:47 and 12:44 above and in the job comment was
+  wrong. **The run's next panel is for the kept 140,000 checkpoint, about 22:30** (five more thousands at about
+  1 h 57 min each from 12:42); the comment says so now. The 45-minute wait on the submit line (task bias1sr8v)
+  runs out at about 13:30 by itself and needs nothing.
+- Kit moved to v0.1.396 (release post 653223281, `Claude-seats: now`): `move-to-tag.py --take v0.1.396` exit 0
+  at 13:14; the third such move today (394, 395, 396).
+- kron-progress ran at 11:45 and resubmitted itself (6963185 pending).
