@@ -1575,3 +1575,22 @@ window-resampled interval exists for this pair (the probe would have to score bo
 - All three waits of the session before the reset have reported; the three armed now are this session's
   (102,000 ~12:25, 135,000 ~12:45, 207,000 ~12:25).
 - 100k panel at 10:50: only the two-strand asb 6960946 still runs (6960945 done 10:45, exit 0).
+
+20 Dec 10:56 CET. **The 100k row of the 64 bp full run is on the board (recorded 10:53, board post 653177074);
+milestone posted 653177656 (#kron-fm > milestones, keep `kron-dna-milestone-2026-12-20-100k`, source
+`$KRON_DNA_BENCH/milestone-100k-species.md`); state report rewritten and re-kept (backup
+`state.md.bak-20dec-1055`).**
+- Row at 100k against 90k (higher is better save the loss): binding 0.653 / 0.646, binding chr8/9 0.632 / 0.647,
+  HAR 0.659 / 0.662, HAR chr8/9 0.684 / 0.730, vexseq 0.354 / 0.338 (not a board column), eQTL 0.567 / 0.571, MFASS
+  0.361 / 0.364; genic F1 3 species 0.818 / 0.787 and 6 short-lived 0.699 / 0.679, both the run's highest; 24
+  tracks 0.610 / 0.620; fixed-window held-out 1.634 / 1.637 (lower is better).
+- Said in the milestone: led with gene finding and the loss; both chr8/9 columns are lower, by amounts this run
+  moved between earlier checkpoints (HAR chr8/9 -0.092 from 60k to 70k, +0.050 from 80k to 90k; binding chr8/9 up
+  to 0.027 since 20k), so one row does not say whether the species sets cost anything there; every 90k-to-100k
+  difference carries both the steps and the new data; the row was scored on ac2fb50, with the two checks of
+  09:15 and 10:15 named. **Next for this run: kept 110,000 ~21 Dec 03:40, its board row ~06:00; read the chr8/9
+  columns there against 90k and 100k before any word on a cost.**
+- The 100k panel's last job, asb 6960946, ended 10:50 (exit 0). All its jobs are out of the queue.
+- The next three runs and their devices, all only on Anton's yes (asked again 653164735): (1) heads on the frozen
+  90k JEPA encoder, a 2080 Ti card; (2) the fixed-target twin at four windows, gpu13 card 1; (3) the KronLSTM
+  predictor against the MLP, a 2080 Ti card, once the builder has the option.
