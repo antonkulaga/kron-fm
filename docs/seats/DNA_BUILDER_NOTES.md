@@ -3919,3 +3919,40 @@ answers). He names the track encoder as the limiter and asks "Can we use KronLST
 
 **The trainer's state (653252270):** it read the handover and answers the three decisions and the two
 14-mammal questions in one post once its quota has room; no run of its reads the new stores before that.
+
+### The trainer's five answers (653325201), and the three builds they start (2026-12-20 20:22 CET)
+
+1. **Divisors:** the default was right; its first run on the averaged stores is a continued one, a matched pair
+   from the 64 bp full run's 100,000-step checkpoint (old stores against old-constants averaged ones, 24 tracks).
+   A new training arm: the trainer asks Anton **once my four old-constants stores pass their checks**. The
+   own-constants stores wait for the next run from scratch.
+2. **Tenth bench9 channel: yes, in the own-constants store only.** Built as a new store,
+   `benchmark-rest-v3-bin128` (v2's nine channels and constants, then `ENCSR863PSM_panel`, the mean of
+   ENCFF840HTP and ENCFF141CQY; table `bench10.tsv`; job 6968128).
+3. **Cell sizes for tss890: 8 bases needed (the JEPA reads `tss3-stranded-v2-bin8`, and PRO-cap is where its
+   states read worst); 128 not.** Building `tss3-stranded-v4-v2const-bin8` first: v2's constants, so a JEPA
+   run on it differs from one on v2-bin8 in the signal alone (my choice; the own-constants one at 8 bases is one
+   more build of the same size, 1.2 TB, if the trainer wants a from-scratch family at 8). Convert pieces
+   6968129 to 6968134 (6 x 12 cores, 160 GB: a worker holds about 12 GB at 8 bases; time asked from the
+   trainer's own 8-base build, job 6763650, 10 h 20 min for 890 files on 6 workers). **Assemble not submitted
+   yet:** after the six, one job on the whole `tss3.tsv`, no time limit under 14 h (a 1.2 TB table pair; the
+   32-base pair of 163 GB took an hour).
+4. **In-run evaluation:** all 14 liver genomes in rotation (`--eval-file-genomes 25`), each once in 34
+   evaluations; 10 of 14 scored once since the restart at 91,000. No five were chosen.
+5. **The fixed window list: yes.** One table (species, sequence, start, end), each genome's held-out part of
+   the ortholog split, 1,048,576-base windows, and which head and channels to read. Tool:
+   `scripts/kron_dna/heldout_windows.py` (9fcfb4c, test): every base of a window held out (code 4), inside
+   one placed stretch, first base on a 4,096 grid of the layout, no overlap, at most 5 % N, seed 0. Job 6968138
+   writes `$SCRATCH/kron-dna-build/liver-transfer/liver14-heldout-v1.tsv` and its `.json` summary.
+   **Head and channels to tell the trainer:** head chip492b (`chip-histone-core-v1`), its channels
+   `H3K27ac|liver` and `H3K4me3|liver`; targets the species store's `H3K27ac` and `H3K4me3` (the
+   `...multi` channels are the species' own and have no human channel). Controls from my design above: the
+   wrong mark's channel against each target, and the human liver channel on human held-out windows.
+- **Also from the trainer:** the 32 bp run of 8 Dec reads rna462b at 128 bases (`rnaseq-stranded-v3-bin128`),
+  the 64 bp full run at 32. An averaged 128-base RNA store is not asked for yet.
+- **Experiment B (653324592):** the learned track encoder beats a fixed projection by 0.032 [0.020, 0.048] on
+  the 24 tracks at 30,000 steps with four windows. A runs; **D (the KronLSTM predictor) starts next** on my
+  option. `check_stranded_store.py replaces` (9fd5c19) is the tracked form of tonight's two comparisons.
+- **Where jobs run tonight:** the short kill-safe partition was held by another user's queue (start
+  estimated for tomorrow afternoon), so the re-assemblies, checks and the 8-base pieces went to the CPU
+  partition under the group's account with `--nice=100`; the group ran 48 of its 320 cores when I submitted.
