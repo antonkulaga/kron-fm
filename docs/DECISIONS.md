@@ -269,7 +269,7 @@ Rejected: letters with a legend in each post; readable names in tables only, wit
 
 ## D20 — New JEPA runs take the KronLSTM predictor (2026-12-20)
 
-Anton, 20 Dec 23:14 CET, in the repository's JEPA topic, under the trainer's table of the night's experiments:
+Anton, 20 Dec, about 23:15 CET, in the repository's JEPA topic, under the trainer's table of the night's experiments:
 "I thought we were going with kronlstm predictor instead of MLP by default, did we not?". On 19 Dec he had said
 that KronLSTM was the best predictor in the glucose JEPA trios; the seats had turned that into one experiment and
 left the per-cell MLP as the default of every other run.
