@@ -4066,3 +4066,87 @@ trainer: its three head shapes are fine; 16 heads of 64 measured at 0.37 s a ste
 answers the trainer's go request for the continuation on the averaged stores (my reading, not checked against
 the thread); 32-base cells in the JEPA are `--cell 32`, an option that exists: the trainer's to run. Nothing
 of mine is owed unless the trainer asks.
+
+### Anton's rule on the mitogenomes (D18), the roster of record, the three scripts (2026-12-20 22:31 CET)
+
+**Anton, 653342871:** "if genome is in validation it is in validation togethe with mito, if it is in training it
+must also get mito with it". Written as **D18** in `docs/DECISIONS.md` (485e48f; D17 is on main, D16 on this
+branch, so the merge of the ledger conflicts at its end: keep both). The human-decisions post 653342273 is
+edited with ✅ in front. Answered under his message (653343571) and to astra (653343603).
+
+**What it means, read from the run:** the 64 bp full run (`N-SCRATCH64FULL-SP-C17`) trains on 862 nuclear
+genomes (`run_record.json`: hg38 as primary, 33 by flag, 828 from its `genomes.tsv`, md5 244d8694...), every
+one with a share above zero; validation is contigs held out inside a genome. So no roster species is in
+validation as a whole, and every record of a roster species trains. Species without a nuclear genome in the
+runs keep the old split by order. **The roster of record is that run record**, not my 829 of 3 Dec nor
+astra's 826; astra audits against it (653343702).
+
+**The store's builder, found:** `genome-prepare-mito` in `cli.py` (a RefSeq mitochondrion `.gbff.gz`,
+orders held out by md5 of the order name modulo 10, a record held out when its lineage names such an order).
+The flat file it read is not under `input/` any more. The trainer's loader reads `contigs.parquet` and
+splits on `held_out` (`cli.py`, the `mito_idx` lines): extra columns do not disturb it (read, not run).
+
+**Three scripts, each with a test (not yet committed when this was written; see the next entry):**
+- `scripts/kron_dna/mito_roster.py`: roster against store at species rank of NCBI's taxonomy; asks NCBI for
+  each assembly's taxon and its own mitochondrial record and for the store accessions' taxa; answers cached.
+  Genomes without an assembly accession get a Latin name by hand (`BY_HAND`), resolved in the taxonomy.
+- `scripts/kron_dna/mito_fetch.py`: per species without a store record: the assembly's own record, then
+  MitoAge's RefSeq accession, then a RefSeq search, then a GenBank search ("complete" in the title); the
+  longest wins; `candidates.json`, `chosen.tsv`, `fetched.tsv` with md5 and fetch time.
+- `scripts/kron_dna/mito_store_v2.py`: old rows and bases unchanged and first, new records appended;
+  columns `held_out` (D18), `held_out_v1`, `source`, `species_taxid`, `roster_genomes`; a manifest with
+  the moved records, new genetic codes, equal sequences across the split, roster genomes still without.
+
+**Work folder:** `$SCRATCH/kron-dna-build/mito-v2/` (the run record and genome table copied in, astra's
+`coverage.tsv`, NCBI's taxonomy dump of 20 Dec, md5 2d55b783...; `roster-v1/` is the reconciliation).
+
+**Also done this hour:**
+- Ortholog table read: 123 mammals, median 16,454 one-to-one orthologs a genome, 4,819 human genes with a
+  window in all 123, 14,989 in nine of ten, 16,747 in half. Posted in 653343571; paper repository 564a874.
+- Depth and head-layout smoke (6969033) ended: 12 layers 779 ms against 615 ms a step, 15 layers 945 ms,
+  16 heads of 64 369 ms, 4 heads of 256 1,425 ms. Paper repository 35ef097. Worktrees `run-orth` and
+  `run-pred` removed; `run-const` stays while 6968139 runs.
+- The trainer's note 653344571: the JEPA run record lacked the target width. `d_z`, `weight_decay` and
+  `clip` added to the record, and a test that every option of `train` is in the record or in a named list
+  of options that change no weight.
+
+### The roster reconciled by taxon and posted; the fetch running (2026-12-20 22:43 CET)
+
+**Commits on dna-builder (pushed up to f549c30; the later ones not yet):** 485e48f D18; c666b45
+`mito_longevity_table.py`; f549c30 the JEPA record fields (`d_z`, `weight_decay`, `clip`) and their guard
+test, answered to the trainer in 653346038 (69 tests, none skipped); de79808 `mito_roster.py`.
+`mito_fetch.py`, `mito_store_v2.py` and their tests are written and pass (14 tests) but are **uncommitted**
+until each has run on the real data.
+
+**Reconciliation (`mito-v2/roster-v1/roster.tsv`, md5 aa1a6bea..., `summary.json`; paper repository
+596d725; posted with the file as 653347271 under astra's 653343702):** 862 genomes, 850 species. By species:
+487 in the store's training part, 63 held-out only (64 genomes: Carnivora 27, Passeriformes 24, and eight
+more over eight orders), 35 missing with a mitochondrial record in their own assembly, 3 missing that MitoAge
+names (anole, a lamprey, loggerhead turtle), 262 to search. Matching by taxon found nothing that matching by
+name had missed. `bflo_bbhap` is a hybrid taxon; the store has *Branchiostoma floridae*: decide by hand
+when the store is built. 316 of 843 assemblies carry a mitochondrial record of their own, 279 of those
+records are in the store already. The three lists by name: astra's 826 = the table's 828 without
+`ntv3_cattle` and `ntv3_rat`; my 829 = 824 of the table plus five falcon genomes dropped on 6 Dec.
+
+**Running in this session (background task, not a SLURM job): `mito_fetch.py`** into `mito-v2/fetch-v1/`
+(`candidates.json` grows per species, so a rerun of the same command continues; log `mito-v2/fetch-v1.err`).
+First 23 species: 11 from a GenBank search (several are the assembly's own animal, a CM accession NCBI's
+sequence report did not list), 3 assembly, 1 MitoAge, **8 with no record at all**. If a third stay without:
+the next source is the assembly itself (its unplaced scaffolds searched with the nearest relative's
+mitogenome as bait), then nothing: listed with the reason. A relative's mitogenome in place of the species'
+own is a different thing and would be Anton's call.
+
+**Then:** `mito_store_v2.py NEW --old interim/genome/mito --roster ... --fetched ... --gb ...` into
+`interim/genome/mito-v2`; read its manifest (moved records, new genetic codes against the old eleven, equal
+sequences across the split); post the fetched table and the manifest to astra and the trainer; commit both
+scripts; copy `fetched.tsv` and the manifest to the paper repository.
+
+**Mitochondrial longevity table, built:** `$SCRATCH/kron-dna-build/longevity/mito-longevity-v1.tsv` and
+`.json`: 2,310 MitoAge species with their store sequence (6 lack their accession in the store, 19 retired
+left out), 1,405 with adult weight, 394 held out in v1, 371 records with N. Offsets hold in `mito-v2` (old
+rows first, unchanged). Not yet posted, not in the paper repository; scoring it is an evaluation to agree
+with the trainer.
+
+**Still owed from before:** the 8-base store (assemble 6968139 running): identity, `replaces`, source
+check in parts, a line to the trainer; then remove `.worktrees/run-const`. The daily line at the first
+turn of 21 Dec.
