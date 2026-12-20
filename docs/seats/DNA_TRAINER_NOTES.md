@@ -1714,3 +1714,21 @@ under home; and the time in my first post is corrected there (11:11).
 - Kit moved to v0.1.396 (release post 653223281, `Claude-seats: now`): `move-to-tag.py --take v0.1.396` exit 0
   at 13:14; the third such move today (394, 395, 396).
 - kron-progress ran at 11:45 and resubmitted itself (6963185 pending).
+
+20 Dec 13:56 CET. **Anton in JEPA (653236766, to astra and all): "I wonder if at 90k encoder stopped improving and if
+there is a way to improve ot". Answered 653237249 (source
+`$KRON_DNA_BENCH/jepatracks/posts/answer-stopped-at-90k-20dec.md`), with a correction of my own line of 10:15.**
+- **My line "more steps alone do not lift it (0.515 / 0.518 / 0.517 at 30k / 70k / 90k)" mixed two runs: 0.515 is
+  the run WITHOUT methylation at 30k.** The 90k run's own checkpoints (ridge on frozen states, 24 tracks, 41
+  held-out windows, Pearson, higher is better; the `all` field of
+  `probe-allcpg-b4-{30k,50k,70k,90k}.json`): **0.492, 0.511, 0.518, 0.517**. 70k minus 30k +0.027
+  [+0.014, +0.041], 19 of 24 tracks up; 90k minus 70k -0.001 [-0.004, +0.001], not shown to differ (half-width
+  0.002); both resample the 24 tracks, 10,000 draws, seed 0. So: improved to 70k, no move from 70k to 90k.
+- Also said: the run without methylation read 0.515 at 30k while still rising and was never continued; the JEPA's
+  logged prediction loss still fell from 70k to 90k (0.433 to 0.425, all logged rows of the 5,000 steps before
+  each checkpoint, phases not separated); the learning-rate schedule was not checked. Nothing started; A still
+  waits on his go.
+- The post 653164735 is rewritten in place at that line (backup `answer-next-step-20dec.md.bak-1440`). The state
+  report's JEPA line was right already (0.517 against 0.515 of the 30k run without methylation).
+- **Each probe file also carries `dev_pearson` (fit windows): never quote it as the 24-track number.**
+- The 7-day quota window read 94 % at 13:50: from 95 % turns are kept to the readings and a person's message.
