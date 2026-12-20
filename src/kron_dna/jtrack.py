@@ -59,6 +59,14 @@ class JTrackConfig:
     track_layers: int = 3       # conv: residual blocks, kernel 5, dilations 1, 2, 4, ...
     pred_hidden: int = 512
     pred_layers: int = 2        # hidden layers of the per-cell predictor
+    pred_kind: str = "mlp"      # "mlp": per cell, the two lines above; "kronlstm": the predictor reads along the
+                                # window (Anton, 20 Dec: "Can we use KronLSTM there"; the trainer's experiment D): a
+                                # linear map to pred_width, pred_blocks bidirectional KronLSTM blocks with weights
+                                # of their own, each row its own segment, a norm and a linear map to d_z
+    pred_width: int = 128       # kronlstm: the blocks' width. Narrow by default, so that what the prediction
+                                # needs still has to be in the DNA encoder's states
+    pred_blocks: int = 2        # kronlstm: the number of blocks
+    pred_heads: int = 4         # kronlstm: heads per block; pred_width / pred_heads must lie in [16, 256]
     seed: int = 0               # of the fixed projection
 
     def to_dict(self) -> dict:
@@ -403,19 +411,48 @@ def hide_mask(groupings: list, rng: np.random.Generator, dna_only: float = 0.3) 
 
 
 class Predictor(nn.Module):
-    """Per cell: DNA state -> predicted track state. Small on purpose: what the prediction needs has to be in the
-    DNA encoder's states."""
+    """DNA states -> predicted track states, ``[B, cells, d_dna]`` -> ``[B, cells, d_z]``.
+
+    ``pred_kind`` "mlp": per cell. Small on purpose: what the prediction needs has to be in the DNA encoder's
+    states.
+
+    ``pred_kind`` "kronlstm": the predictor reads along the window, forward and backward, with weights of its
+    own: a cell's prediction may use the DNA states of the cells around it. What that can buy is a target the
+    track encoder computes from its own neighbourhood (at three layers its convolutions reach 14 cells to each
+    side, and their group norm reads the whole window) and a single DNA state does not hold; what it can cost is the reason for the small predictor, since work the predictor does along
+    the window need not be in the DNA encoder's states, which are what every readout reads. So a run with it
+    is judged on the frozen DNA states' readout against its per-cell twin, never on its own prediction loss,
+    which a wider predictor lowers by construction."""
 
     def __init__(self, c: JTrackConfig) -> None:
         super().__init__()
-        layers, d = [], c.d_dna
-        for _ in range(c.pred_layers):
-            layers += [nn.Linear(d, c.pred_hidden), nn.GELU()]
-            d = c.pred_hidden
-        self.net = nn.Sequential(*layers, nn.Linear(d, c.d_z))
+        self.kind = c.pred_kind
+        if c.pred_kind == "mlp":
+            layers, d = [], c.d_dna
+            for _ in range(c.pred_layers):
+                layers += [nn.Linear(d, c.pred_hidden), nn.GELU()]
+                d = c.pred_hidden
+            self.net = nn.Sequential(*layers, nn.Linear(d, c.d_z))
+        elif c.pred_kind == "kronlstm":
+            from kron_core.bidirectional import BiKronLSTMBlock
+
+            self.inp = nn.Linear(c.d_dna, c.pred_width)
+            self.blocks = nn.ModuleList(BiKronLSTMBlock(c.pred_width, c.pred_heads, 3 * c.pred_width, 0.0, i)
+                                        for i in range(c.pred_blocks))
+            self.norm = nn.RMSNorm(c.pred_width, eps=1e-5)
+            self.out = nn.Linear(c.pred_width, c.d_z)
+        else:
+            raise ValueError(f"pred_kind must be mlp or kronlstm, got {c.pred_kind!r}")
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
-        return self.net(h)
+        if self.kind == "mlp":
+            return self.net(h)
+        b, cells = h.shape[0], h.shape[1]
+        cu = torch.arange(0, b * cells + 1, cells, device=h.device, dtype=torch.int32)   # each row its own segment
+        x = self.inp(h)
+        for block in self.blocks:
+            x = block(x, cu)
+        return self.out(self.norm(x))
 
 
 class Readout(nn.Module):

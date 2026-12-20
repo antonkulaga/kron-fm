@@ -371,6 +371,44 @@ def test_core_kind_sends_the_tracks_through_the_dna_encoder_s_core():
     assert {n.split(".")[0] for n, _ in enc.named_parameters()} == {"inp", "out"}     # no core of its own
 
 
+def test_the_kronlstm_predictor_reads_along_the_window_and_never_across_rows(monkeypatch):
+    """``pred_kind`` "kronlstm": a cell's prediction changes with the DNA states of other cells of its window, in
+    both directions, and with nothing in another row; the per-cell predictor reads its own cell alone, and its
+    parameter names are the ones a checkpoint written before the option holds."""
+    import kron_core.blocks
+    from kron_core.testing import CausalMixer
+
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", CausalMixer)      # the CPU stand-in, as the model tests'
+    torch.manual_seed(0)
+    c = J.JTrackConfig(channels=[3], d_dna=12, d_z=4, pred_kind="kronlstm", pred_width=32, pred_blocks=2,
+                       pred_heads=2)
+    pred = J.Predictor(c).eval()
+    h = torch.randn(2, 10, 12)
+    z = pred(h)
+    assert z.shape == (2, 10, 4)
+    for cell in (2, 7):                                     # one cell of row 0 changed
+        h2 = h.clone()
+        h2[0, cell] += 1.0
+        moved = (pred(h2) - z).abs().amax(-1) > 1e-6        # [rows, cells]
+        assert bool(moved[0, :cell].any()) and bool(moved[0, cell + 1:].any())      # read from both sides
+        assert not bool(moved[1].any())                                             # the other row: its own segment
+    assert {n.split(".")[0] for n, _ in pred.named_parameters()} == {"inp", "blocks", "norm", "out"}
+    assert len(pred.blocks) == 2 and pred.blocks[0].mixer_norm.weight.shape == (32,)
+    # the per-cell predictor: the same change moves that cell alone, and the default config still builds it
+    mlp = J.Predictor(J.JTrackConfig(channels=[3], d_dna=12, d_z=4)).eval()
+    assert J.JTrackConfig().pred_kind == "mlp" and {n.split(".")[0] for n, _ in mlp.named_parameters()} == {"net"}
+    h2 = h.clone()
+    h2[0, 2] += 1.0
+    moved = (mlp(h2) - mlp(h)).abs().amax(-1) > 1e-6
+    assert moved.sum() == 1 and bool(moved[0, 2])
+    # a config saved before the option (no pred_kind among its keys) gives the per-cell predictor
+    old = {k: v for k, v in J.JTrackConfig(channels=[3], d_dna=12, d_z=4).to_dict().items()
+           if not k.startswith(("pred_kind", "pred_width", "pred_blocks", "pred_heads"))}
+    assert J.Predictor(J.JTrackConfig(**old)).state_dict().keys() == mlp.state_dict().keys()
+    with pytest.raises(ValueError, match="mlp or kronlstm"):
+        J.Predictor(J.JTrackConfig(channels=[3], pred_kind="attention"))
+
+
 def test_core_states_gives_each_row_its_own_segment():
     seen = {}
 

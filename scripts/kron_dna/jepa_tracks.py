@@ -259,6 +259,14 @@ def train(out: Path,
           steps: int = 20000, window: int = 131072, batch: int = 1,
           lr: float = 2e-4, warmup: int = 500, weight_decay: float = 0.01, clip: float = 1.0,
           d_z: int = 128, track_width: int = 256, track_layers: int = 3,
+          pred_kind: str = typer.Option("mlp", help="the predictor: mlp (per cell: a DNA state gives its cell's "
+                                                    "track state) | kronlstm (it reads along the window: "
+                                                    "--pred-blocks bidirectional KronLSTM blocks of its own at "
+                                                    "--pred-width). Judge a kronlstm run on the frozen DNA states' "
+                                                    "readout against its mlp twin, not on its prediction loss"),
+          pred_width: int = typer.Option(128, help="--pred-kind kronlstm: the blocks' width"),
+          pred_blocks: int = typer.Option(2, help="--pred-kind kronlstm: the number of blocks"),
+          pred_heads: int = typer.Option(4, help="--pred-kind kronlstm: heads per block (width / heads in 16..256)"),
           reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0, cov_weight: float = 5.0,
           pred_loss: str = typer.Option("corr", help="corr (1 - per-dimension correlation, plus --mse-weight times "
                                                  "the squared distance) | mse"),
@@ -294,7 +302,8 @@ def train(out: Path,
     jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
                              sub=1, track_kind=track_kind, track_width=track_width,
-                             track_layers=track_layers, seed=seed) for n, s_ in srcs.items()}
+                             track_layers=track_layers, pred_kind=pred_kind, pred_width=pred_width,
+                             pred_blocks=pred_blocks, pred_heads=pred_heads, seed=seed) for n, s_ in srcs.items()}
     dna = G.KronGenome(dcfg).to(dev)
     dna.checkpoint_core = checkpoint_core
     trk = torch.nn.ModuleDict({n: J.TrackEncoder(jts[n]) for n in names}).to(dev)       # one track encoder and
@@ -348,6 +357,8 @@ def train(out: Path,
                   dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
                   readout_weight=readout_weight, readout_cells=readout_cells,
+                  predictor=dict(kind=pred_kind, **(dict(width=pred_width, blocks=pred_blocks, heads=pred_heads)
+                                                    if pred_kind != "mlp" else {})),
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
@@ -364,7 +375,9 @@ def train(out: Path,
                                    f"{srcs[n].share:g}" for i, n in enumerate(names))
         + f"; stores read down to {finest} bases; {cell}-base cells; DNA encoder {record['parameters']['dna'] / 1e6:.1f} M, track "
           f"encoders {record['parameters']['track'] / 1e6:.2f} M ({track_kind}), predictors "
-          f"{record['parameters']['pred'] / 1e6:.2f} M, embedding linear"
+          f"{record['parameters']['pred'] / 1e6:.2f} M ("
+          + ("per cell" if pred_kind == "mlp" else f"{pred_blocks} KronLSTM blocks at {pred_width} along the window")
+          + "), embedding linear"
         + (f", readout {sum(q_.numel() for q_ in reads.parameters()) / 1e6:.2f} M at weight {readout_weight:g}"
            + (f" on {readout_cells} cells a window" if readout_cells else "") if readout_weight else "")
         + f"; windows of {window} bases x {batch}")
