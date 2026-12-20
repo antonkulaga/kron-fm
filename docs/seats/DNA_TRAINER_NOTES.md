@@ -1498,3 +1498,19 @@ the entry above.**
 - They rebuild the map with strand and will ask for a card (about 10 minutes, 17 GiB free): gpu13 card 1 has had no
   job of ours since 04:48.
 - 100k panel: vexseq 6960948 done 09:26 (all shards exit 0), eqtl 6960949 started 09:27 on the node it freed.
+
+20 Dec 09:54 CET.
+- **eqtl at 100k, shards 0 to 3 of 8 (6960949, done 09:50, all exit 0): the same 196 `dnase196b` channels in the
+  same order as at 90k**; the `index.json` of each shard differs from its 90k one only in commit, label, seconds,
+  source and step (compared with a small script, `.venv/bin/python -I`). Shards 4 to 7 (6960950) started 09:50,
+  about 24 minutes: **compare them the same way at its end, then the eqtl column is read like the earlier rows.**
+- **The builder's wide benchmark, both defects removed (653156607, their job 6961139 on gpu13 card 1, 09:31 to
+  09:40; the card has no job again): AlphaGenome 1 leads.** 3,728 channels on 41 windows, Pearson, higher is
+  better: AlphaGenome 1 0.607, frame + protein 380k 0.571, ours minus AlphaGenome -0.036 [-0.047, -0.025]. Clear
+  of zero for AlphaGenome on DNase, RNA-seq, histone and TF ChIP; CAGE and PRO-cap not shown to differ; ATAC ours
+  +0.032 [+0.007, +0.051]. The wide benchmark and the 24-track panel now agree. The splice row stays provisional:
+  never quote it. Their numbers, their files (paper repository f473341 and what follows): I quote none of it on
+  my own.
+- 64 bp full run looked at 09:34 while their job ran beside it: stepping (100,600 at 09:32, 4.7 s a step), card 0
+  in use. Single-step training losses above 10 appear in every thousand steps since 91k (2 to 5 of 9 logged lines),
+  so the 28.4 and 27.1 after 100k are no change.
