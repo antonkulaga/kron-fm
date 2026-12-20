@@ -50,7 +50,7 @@ scratch folder.
 ## Running
 
 The live state is the status file (`<status file>`, bottom entries) and the latest handoff in
-`/data/uq2347/scratch/kron-dna/` (`handoff-13dec-0215.md` as of 13 Dec). As of 12 Dec 09:40 CET: 32bp-full and
+`$KRON_DNA_BENCH/` (`handoff-13dec-0215.md` as of 13 Dec). As of 12 Dec 09:40 CET: 32bp-full and
 64bp-full restarts at 10k with the siteuse head (gpu13), frame+protein, 32bp 8 Dec and 128bp 6 Dec continuing;
 fine-tune (1) closing (compares of rounds 2/3); fine-tune (2) smoke pending; a main merge (builder + decisions
 ledger) under test.
@@ -238,7 +238,7 @@ encoder with SADL (651854995). No current run trains on cattle, rat or the liver
 
 19 Dec 02:40 CET. Built and launched since 01:50 (code on main a593832, 35 jtrack tests):
 - **Per-CpG methylation in the track table** (`J.CpgSites`, store kind `cpg_sites`, opened when a folder has
-  cpg.json): dna-builder's single-CpG store `/data/uq2347/scratch/kron-dna-build/cpg-wreath-hg38` is the Wreath
+  cpg.json): dna-builder's single-CpG store `${KRON_DNA_BENCH}-build/cpg-wreath-hg38` is the Wreath
   compendium (296 WGBS profiles: BLUEPRINT 85+22, Loyfer GSE186458 82, ENCODE 61, GTEx 20, TCGA 9, ...; 28.5M sites;
   fractions, NaN = no value; no read counts; source line says non-profit academic terms). NOT our 127 ENCODE
   profiles; those and the 85 mouse ones exist only binned. Each site sits at its own base of the cell (64 x 296 =
@@ -298,7 +298,7 @@ encoder with SADL (651854995). No current run trains on cattle, rat or the liver
   behind on RNA (polyA 0.181/0.304, total 0.259/0.448). Proposed to Anton: after it ends (~08:00), the same recipe
   with 524 kb windows on that card (RNA gap); coordinate the card with dna-builder/astra first (their contact runs
   took 8.5-17 GB for ~1 h each); measure memory at 524 kb before promising.
-- **Regular KronGenome with the species sets** (`/data/uq2347/scratch/kron-dna/species-recipe/`: mkargs.py,
+- **Regular KronGenome with the species sets** (`$KRON_DNA_BENCH/species-recipe/`: mkargs.py,
   species.sbatch, bin32.sbatch): the 64full run already trains every mouse set (DNase, RNA, CAGE, TF, histone x2,
   methylation, strains). Missing: 14 liver sets, NTv3 human/cattle/rat, PRO-cap (8 bp only; no rebin tool for a
   binned store). mkargs adds the liver sets to the genome table under chip492b (share >= 0.0015 each) and, once
@@ -312,7 +312,7 @@ encoder with SADL (651854995). No current run trains on cattle, rat or the liver
   resume the stopped 32full with them / new from-scratch) until the fix is in and the smoke with ntv3 passed.
   Spot-check the three binned NTv3 stores against their per-base sources before use.
 
-19 Dec 05:30 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-0530.md`** (what runs,
+19 Dec 05:30 CET. **State for a reset: read `$KRON_DNA_BENCH/handoff-19dec-0530.md`** (what runs,
 what is due at which hour, the open asks, the 12:00 default launch of the regular recipe). Since 04:30:
 - human-only 30k: fixed target **0.459** (= framep 380k), learned 0.442 (-0.017 [-0.038, +0.000]; best ATAC,
   histone, PRO-cap; half the RNA); SADL off 0.460 (level). Posted 651993769, 652003563.
@@ -343,7 +343,7 @@ what is due at which hour, the open asks, the 12:00 default launch of the regula
   92k ~12:40). To lose nothing, cancel + resubmit right after the 92k save (~12:40), not at 12:00 sharp.
 - `jepatracks/render_probe.py probe-NAME.json LOG.out label=Plain name ...` prints a readout as a Zulip table with
   medals and the paired differences; post sources in `jepatracks/posts/`.
-- gpu11 mail text for the admins drafted: `/data/uq2347/scratch/kron-dna/mail-gpu11-admins.md` (post at 09:00 if
+- gpu11 mail text for the admins drafted: `$KRON_DNA_BENCH/mail-gpu11-admins.md` (post at 09:00 if
   Anton has not answered 651957102).
 - **Merged design, 10k (posted 652015099)**: hidden-cell-type test (24 cell types, 507 tracks, 12 held-out windows):
   bar (DNA states + shown tracks side by side) 0.392, shown tracks alone 0.389, merged learned with tracks shown
@@ -380,7 +380,7 @@ what is due at which hour, the open asks, the 12:00 default launch of the regula
   methylation fixed 0.637, no methylation learned 0.630, fixed 0.622, untrained 0.346. With minus without (fixed):
   +0.015 [-0.003, +0.040]; learned +0.025 [-0.004, +0.081]. Not settled.
 - Waiters running: `cprobe-30k` (pid 3985559; ~09:30) and `cprobe-fuse-30k` (pid 3985560; with merged, ~10:15), plus
-  the handoff's (`ps -u uq2347 -o pid=,args= | grep '[_]when'`).
+  the handoff's (`ps -u $USER -o pid=,args= | grep '[_]when'`).
 
 19 Dec 06:50 CET. **Store audit before the regular run's restart** (store_audit.py now reads `--genome-file` tables
 and counts an NTv3 per-base set whose binned copy is read; main 2af1cf1; run it with `--held-out mm10_129s1
@@ -511,8 +511,8 @@ posts: a difference is attributed to one change only when the two runs differ in
     copies `checkpoint.pt` to `checkpoint-step91000.pt` = the checkpoint before the switch, for the writer).
   - Old run's peak at 1 Mb: 30.44 GiB of 40; the additions cost +0.14 GiB at 131 kb (~+1.1 GiB at 1 Mb): fits.
   - Command (one line, from `species-recipe/`):
-    `R=/data/uq2347/sources/kron-fm/data/output/runs/kron-dna; scancel 6866231 && FROM_RUN=$R/N-SCRATCH64FULL-C16
-    NEED_MB=36000 PICK_WAIT=1800 CODE=/data/uq2347/sources/kron-fm-dna/.worktrees/run-ac2fb50
+    `R=$KRON_FM_DATA/output/runs/kron-dna; scancel 6866231 && FROM_RUN=$R/N-SCRATCH64FULL-C16
+    NEED_MB=36000 PICK_WAIT=1800 CODE=$KRON_DNA_REPO/.worktrees/run-ac2fb50
     OUT=$R/N-SCRATCH64FULL-SP-C17 sbatch --parsable --partition=gpu1024 --account=cluster --constraint=A100
     --nodelist=gpu13 --ntasks=1 --cpus-per-task=4 --mem=128G --job-name=kron-dna-N-SCRATCH64FULL-SP-C17
     --export=ALL --comment '...' species.sbatch` (NEED_MB=36000 makes the card pick wait for the old job to leave
@@ -547,7 +547,7 @@ score the merged model's own prediction of the hidden cell type, not a ridge on 
   `merged-design-stop` (default: stop), `gpu11-drain` (his step: send the mail), pair loss in the full runs
   (651851721, default off), heads trained on the JEPA encoder (proposed in 652087177, not asked as a decision yet).
 
-19 Dec 10:35 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1030.md`** (the 12:40
+19 Dec 10:35 CET. **State for a reset: read `$KRON_DNA_BENCH/handoff-19dec-1030.md`** (the 12:40
 restart with its exact command and checks, what runs, the readouts due at 11:35 / 11:50 / 12:55, the five questions
 waiting on Anton with their defaults, what was posted today). The next three runs and their devices: (1) the 64 bp
 full run continued with the species sets, gpu13 card 0, 12:40; (2) the 90k all-species JEPA with methylation,
@@ -666,7 +666,7 @@ small card, only after Anton's yes.
 - The state report keep `kron-dna-state` (`scratch/kron-dna/state.md`) was last written 13 Nov; the board and the
   milestones carry the state since. Item, `unattended`: rewrite it to today's runs or ask Anton to retire it.
 
-19 Dec 13:10 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1315.md`** (it supersedes `handoff-19dec-1300.md`, handed first) (what runs, what
+19 Dec 13:10 CET. **State for a reset: read `$KRON_DNA_BENCH/handoff-19dec-1315.md`** (it supersedes `handoff-19dec-1300.md`, handed first) (what runs, what
 is due at ~14:00 / ~14:30 / ~15:00 / ~16:45, the asks waiting on Anton with their defaults, what was posted since
 10:30). The old 64 bp run had reached step 91,400 when cancelled, so ~400 steps were redone from 91,000; its last
 evaluation, the baseline for the new run's first one: step 91,000, 1.639 bits/base on the 32 fixed windows. The next
@@ -807,7 +807,7 @@ cluster), out `jepatracks/fuse-readout-conv-stop`, code 70bec7b (`.worktrees/run
   own held-out code (4, else 3), with a start-up line `NTv3 held-out score reads: ...`. For the 64 bp run's next
   restart: run worktree at a commit that holds it, a smoke first; report cattle/rat with the asterisk.
 
-19 Dec 15:20 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1520.md`** (what runs, the
+19 Dec 15:20 CET. **State for a reset: read `$KRON_DNA_BENCH/handoff-19dec-1520.md`** (what runs, the
 waiters, what is due at ~16:15 / ~17:10 / ~17:25 / ~19:45 / ~22:15 / 04:30, the asks waiting on Anton).
 - The redesign run trains: step 50 at 15:10, 0.82 s a step, 6.8 GB, readout 0.815 on ~20,000 hidden columns, pred
   1.124; manifest read back (code 70bec7b, readout_weight 1.0, readout_cells 256, otherwise `fuse-conv-stop`'s
@@ -932,7 +932,7 @@ shows `docs/seats` only, push, tell the builder, remove the worktree.
 - gpu13 card 1: builder's 6946224 (`pair-maps`, until ~18:40) shares it; the 90k run's 50k readout may slip to
   ~21:30.
 
-19 Dec 17:35 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1735.md`** (what runs, the
+19 Dec 17:35 CET. **State for a reset: read `$KRON_DNA_BENCH/handoff-19dec-1735.md`** (what runs, the
 waiters, what is due at ~17:50 / ~19:00 / ~19:45 / ~21:10 / ~22:15 / 01:15 / 05:10, the asks waiting on Anton).
 - Suite 6945889 on the test merge 6c992ca at 48 % at 17:32, no failure so far (the first run failed in that
   stretch); result ~17:50, then the merge as the handoff's item 1 says.
@@ -1141,7 +1141,7 @@ fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read
   `.worktrees/run-af4412f`, redesign's 30k checkpoint; result `jepatracks/fprobe-fuse-readout-30k-predictor.json`).
   Post the rows under the builder's 652935892. The builder's cc86ff4 fixes two things that are no-ops for a
   64-base model, so this result stands. If 11 GB is short: drop `--max-targets` first (builder).
-- Handoff for the reset drafted: `/data/uq2347/scratch/kron-dna/handoff-19dec-2230.md`.
+- Handoff for the reset drafted: `$KRON_DNA_BENCH/handoff-19dec-2230.md`.
 - 22:35: **Predictor measurement landed (job 6951931, exit 0, 8 min on 11 GB) and is posted under the builder's
   652935892** (#kron-fm > JEPA): `:ztarget` 0.308 (reference from the measured hidden tracks); the same decoder on
   the predicted latent `:zpred-via-ztarget` 0.080 (-0.228 [-0.290, -0.137] over cell types); `:zpred` with its
@@ -1220,7 +1220,7 @@ and worked from). **The clock labels of the three entries above run about 15 min
   the README) still name the cluster account**; the scan reads `*.py` only. Clear them the same way and widen the
   scan to those suffixes in the same commit. The live copies in the scratch folder are separate files and are not
   touched by this.
-- **Handoff for the reset of 00:35: `/data/uq2347/scratch/kron-dna/handoff-20dec-0035.md`.**
+- **Handoff for the reset of 00:35: `$KRON_DNA_BENCH/handoff-20dec-0035.md`.**
 - To file with the kit (idle turn): after a `/clear` with the base shown in five parts at the session's start, the
   next prompt's hook said "this session was never given the base".
 
@@ -1280,7 +1280,7 @@ path fix, was f77ca66) and b217c4f (the launcher cleanup, was b64c9f7); origin/m
 - Open in flight: 64 bp run's 97,000 ~02:45-03:15 (no wait armed after the reset); 90k JEPA end ~04:30, end readouts and
   **verdict ~04:45** against 0.515 (24 tracks) and 0.676 (per CpG), KronGenome reference 0.459; then gpu13 card 1
   is free: tell the builder.
-- **Handoff for the reset of 01:50: `/data/uq2347/scratch/kron-dna/handoff-20dec-0150.md`.**
+- **Handoff for the reset of 01:50: `$KRON_DNA_BENCH/handoff-20dec-0150.md`.**
 
 20 Dec 01:55 CET (new session after the reset; the handoff of 01:50, delivered as hand-25dfc5b4961e49d917063be7, read
 and worked from; clock checked with `date`).
@@ -1312,3 +1312,34 @@ and worked from; clock checked with `date`).
 - 90k JEPA run at 80,350 at 02:52 (0.63 s a step): end ~04:33, waiters 1576674 / 1576675 alive.
 - **Waits armed in this session:** the 64 bp full run's line at 98,000; the gpu11 runs' lines at 202,000 (~04:35)
   and 131,000 (~04:55) together.
+
+20 Dec 05:05 CET. **90k JEPA run finished (6947905 COMPLETED 04:32, 90,000 steps); verdict posted 653062377
+(#kron-fm > JEPA, keep `kron-dna-jepa-90k-verdict`, source `$KRON_DNA_BENCH/jepatracks/posts/verdict-90k.md`).**
+- End readouts 6958317 / 6958318 (started by the waiters at 04:33, done 04:38; files `probe-allcpg-b4-90k.json`,
+  `cprobe-allcpg-b4-90k.json`): **per CpG 0.749 against 0.676, +0.073 [+0.053, +0.100]; 24 tracks 0.517 against
+  0.515, +0.002 [-0.012, +0.020], not shown to differ, half-width 0.016.** By assay against the 30k run: ATAC
+  +0.017 [+0.010, +0.024], polyA RNA +0.050 [+0.007, +0.106]; histone, total RNA and PRO-cap not shown to differ.
+  Own trend at 10k / 20k / 30k / 50k / 70k / 90k: 24 tracks 0.431 / 0.462 / 0.492 / 0.511 / 0.518 / 0.517; per CpG
+  0.702 / 0.717 / 0.747 / 0.736 / 0.742 / 0.749. These intervals resample the held-out windows (41 for the tracks,
+  24 for methylation; `jepa_tracks.py` in `.worktrees/run-ac2fb50`). Said in the post: the control differs in the
+  target and in the number of steps, so the run alone does not separate them. Nothing new starts without Anton's
+  yes (`jepa-next-arms`, 652143970).
+- **gpu13 card 1: told the builder at 04:35 (653059004); they took it (653060448): job 6958383
+  `kron-dna-build-ag-wide`, AlphaGenome v1 on the wide track benchmark, done by ~07:00, and it exits if the card is
+  above 17,000 MiB in use. They cancel on my word if the twin (arm B) gets Anton's yes before then.** The job
+  carries my prefix, so the jobs watcher will wake me for its end too: let it go.
+- Job ledger: the 90k run had no row; added (both job ids, code ac2fb50, control). Backup `ledger.tsv.bak-20dec`.
+- State report rewritten to 04:55 and re-kept.
+- **gpu11 readings:** 64 bp run of 6 Dec at 202,000: 1.564 (inside 1.561-1.568). **32 bp run of 8 Dec at 131,000:
+  1.692**, 0.003 below 1.695-1.698 of 122k-130k, posted as one reading (653062476). Next: 203,000 ~06:35 and
+  132,000 ~07:10 (job comments updated; one wait armed in this session for both; post only outside 1.561-1.568
+  and 1.692-1.698). The 64 bp full run's 98,000 ~05:15 (wait armed; post only outside 1.636-1.645).
+- The 130k panel of the 32 bp run of 8 Dec ran by itself (03:00-04:00, all shards COMPLETED); the board loop adds
+  its row.
+- **This file no longer names the account** (builder's 653061562: their scan reads `docs/` from 999615c, with
+  this file on its exception list): 15 lines now say `$KRON_DNA_BENCH`, `${KRON_DNA_BENCH}-build`, `$KRON_FM_DATA`,
+  `$KRON_DNA_REPO`, `$USER`. **Write those names here from now on, never the plain path.** The history keeps the
+  old text (Anton's call of 14 Dec: history left). `DNA_BUILDER.md` (one line) is the builder's, through
+  `change-priming`.
+- Builder's next merge, when they ask: e5c9e47, 644f1c2, 9307c66, 3108322 (D16 in the decisions ledger), 999615c,
+  119a49d and their merge a729cc9.
