@@ -4019,3 +4019,50 @@ line in `#kron-fm>daily` at the first turn of 21 Dec.
 
 **Paper repository:** a647ada holds tonight's store corrections, old-constants records, the window table and
 the option smokes.
+
+### Anton: every training species' mitochondrion in the training set. Taken; plan and facts (2026-12-20 22:08 CET)
+
+**His words (653341760, longevity topic):** "you must make sure that in this for or another, the mitochodnria for
+each species is present in training set". Astra asked this seat to take the data integration (653341973, with a
+`coverage.tsv` attached there); ownership confirmed and the plan posted in 653342214; the open decision copied
+to `#kron-fm>human decisions` as 653342273 (edit a ✅ in front there when Anton answers).
+
+**Facts read from the files tonight:**
+- The mitochondria are a separate prepared genome, `interim/genome/mito` (`contigs.parquet`: chrom = RefSeq
+  accession, organism, kingdom, code = genetic code, circular, held_out; 18,030 rows, 16,020 animals, 993 held
+  out; `held_out_orders.json`: 16 orders). The trainer reads it as `--mito mito` (`recipes.py`).
+- No prepared nuclear genome holds a sequence with a store accession (0 of 829); the rat's has no sequence of
+  mitochondrial size and its downloaded FASTA has no header naming a mitochondrion.
+- By species name (genus and species): 530 of the 829 roster species are in the store; 262 of the 333 with a
+  lifespan; 111 of the 123 mammals with a lifespan
+  (`$SCRATCH/kron-dna-build/longevity/mito-coverage-of-the-wide-roster.tsv`). Astra's count on 826 assemblies:
+  450 in the training part, 59 only in the held-out part, 315 to reconcile, 2 to identify.
+- MitoAge (`input/mitoage/species.parquet`, 2,335 species, all with a lifespan): 2,311 have their sequence in
+  the store by accession, 1,405 with body mass too; 394 of them in the 16 held-out orders.
+
+**Plan, none of it started:**
+1. Taxon ids. Roster: each genome's `input/genome/<name>/SOURCE.json` names its assembly (GCF_...); NCBI
+   Datasets' genome report for an accession gives the organism's taxon id and the assembly's organelle
+   records. Store: the accessions' taxon ids from NCBI's sequence summaries, in batches. Compare at species
+   rank. Through the proxy; runs in the session or a job, never a subagent.
+2. Source what is missing: the assembly's own organelle record, then RefSeq, then a complete GenBank
+   mitochondrial genome of the species; each with accession, length, md5 and fetch time in a provenance file.
+3. A new store (`mito-v2`; `mito` is never written over): the old rows as they are, the new sequences, a
+   column for where each came from and one for "in the training roster"; a table of all 829 with their sequence
+   or the reason there is none. The store's builder was not found by a quick search (`prep_constructs.py` only
+   matched "circular"): find it first, or ask the trainer which script wrote `mito`.
+4. The held-out fork is Anton's (653342214): default, a roster species is trained on, every other species of
+   the 16 orders stays held out, both marked in the store. The trainer verifies the store through its sampler.
+
+**The mitochondrial longevity table** (promised in 653341968, not built): one row per MitoAge species with its
+store sequence: accession, global offset and length, lifespan, body mass, base composition, class, order, held
+out or not. Base codes in `bases.u8`: 0 to 3 are A, C, G, T (`prep/translate.py`), 4 and over N. Scoring
+(KronGenome's frozen states on 2,311 windows, under a card-hour) only after the table is checked, and it is an
+evaluation: agree with the trainer who runs it.
+
+**Other answers posted:** 653341968 (mitochondria counts and the cheaper mitochondrial test), 653342353 (to the
+trainer: its three head shapes are fine; 16 heads of 64 measured at 0.37 s a step against 0.62 s).
+**Anton, 653341961 (general chat):** "lets do. Also ... can we experiment with 32 as well?" The first part
+answers the trainer's go request for the continuation on the averaged stores (my reading, not checked against
+the thread); 32-base cells in the JEPA are `--cell 32`, an option that exists: the trainer's to run. Nothing
+of mine is owed unless the trainer asks.
