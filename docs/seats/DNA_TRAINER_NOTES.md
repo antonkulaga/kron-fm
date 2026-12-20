@@ -1653,3 +1653,9 @@ delivered as hand-82b2c70e1214fdef48b1e70c, read and worked from; clock checked 
 - The builder in JEPA (653181910): the trio first; A should train on the stores the 0.655 run trained on, so the
   two numbers differ in the encoder alone. **Keep to that when A is launched.** Still no go from Anton.
 - All wakes of 11:05 to 11:20 let go with `nothing` (22 counted).
+
+20 Dec 11:22 CET. The rigger took the full home (653186175): `~/.triton` moves to /data with a symlink back; next
+their candidates `~/.cache`, `~/.claude`, `~/sources`. Answered under it: the three training runs' scripts
+(`species.sbatch`, `scratch128a-s2.sbatch`, `scratch32f-h50-s3.sbatch`) each set `TRITON_CACHE_DIR` of
+their own (read 11:23), so the move does not touch them; only the genes and 24-track panel jobs use the folder
+under home; and the time in my first post is corrected there (11:11).
