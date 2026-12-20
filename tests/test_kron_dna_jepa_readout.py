@@ -69,3 +69,20 @@ def test_a_window_the_bootstrap_draws_twice_counts_twice():
     """Resampling windows means resampling their cells with them: the moments are summed, not averaged."""
     a = JT.window_moments(torch.ones(4, 1, dtype=torch.float64), torch.ones(4, 1, dtype=torch.float64))
     assert float(a[0, 5]) == 4.0 and float(np.stack([a, a]).sum(0)[0, 5]) == 8.0
+
+
+def test_two_estimators_on_the_same_targets_are_compared_target_by_target():
+    """Why both `jepa-readout` and `fused-probe` keep `per_target`. Two overlapping intervals settle nothing;
+    the same rows, differenced, can. This is the arithmetic the result files are written to allow, and the
+    paired difference is clear of zero here while each estimator's own interval covers the other's mean."""
+    rng = np.random.default_rng(3)
+    truth = rng.normal(size=40)
+    readout = truth + rng.normal(scale=0.30, size=40)          # better, by a little, on every target
+    ridge = truth + rng.normal(scale=0.30, size=40) - 0.05
+    d = readout - ridge
+    boot = np.array([d[rng.integers(0, 40, 40)].mean() for _ in range(2000)])
+    lo, hi = np.percentile(boot, [2.5, 97.5])
+    assert lo < d.mean() < hi
+    assert abs(readout.mean() - ridge.mean() - d.mean()) < 1e-12, "the paired mean is the difference of means"
+    spread = np.std(readout) + np.std(ridge)
+    assert hi - lo < spread, "the paired interval is tighter than the estimators' own spread"

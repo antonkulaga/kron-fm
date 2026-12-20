@@ -259,7 +259,9 @@ def main(argv: list[str]) -> None:
         choices_beyond_1mb=int(beyond.sum()), by_separation=rows,
         bar=dict(share_beyond_1mb=0.6549, paired_gain_beyond_1mb=0.0946,
                  source="results/contact-anchor-choice.md: a ridge on the same trunk's pooled states"),
-        per_choice=dict(outcome_head=[float(x) for x in outcome],
+        # the anchor's base offset beside its index, so a result can be re-sliced by chromosome later
+        per_choice=dict(anchor_at=[int(held[int(x)]["anchor_at"]) for x in anchor_of],
+                        outcome_head=[float(x) for x in outcome],
                         outcome_additive=[float(x) for x in out_add],
                         separation_cells=[int(x) for x in separation],
                         anchor=[int(x) for x in anchor_of]),

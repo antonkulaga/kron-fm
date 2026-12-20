@@ -4,6 +4,7 @@ F-step2, A3 and G-a matched option for option)."""
 from __future__ import annotations
 
 import shlex
+from pathlib import Path
 
 import pytest
 import typer.main
@@ -25,7 +26,12 @@ def test_every_arm_parses(arm, genomes, tmp_path):
     assert p["split_cards"] == 2 and p["arch"] == "v2" and p["val_chroms"] == "chr8,chr9"
     for v in p["xhead"]:
         assert str(tmp_path / "data") in v                         # every store under the given root
-    assert all("/data/uq2347" not in a for a in args)              # nothing of our cluster
+    # Nothing of this machine in a recipe. The account is read from the home directory rather than
+    # written here, so this file does not itself commit the string it forbids. The given root is taken
+    # out first: pytest's own temp directory is named after the account and is not committed content.
+    account = Path.home().name
+    outside = [a.replace(str(tmp_path), "") for a in args]
+    assert all(account not in a for a in outside)
 
 
 def test_arm_specifics(tmp_path):

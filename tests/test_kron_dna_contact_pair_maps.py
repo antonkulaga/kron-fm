@@ -93,3 +93,33 @@ def test_the_gap_must_be_real_in_both_maps_not_just_one():
     ya_y, yb_y = np.array([2.0]), np.array([1.99])   # a wobble in map Y, pointing the other way
     assert PM.disagreeing(ya_x, yb_x, ya_y, yb_y).tolist() == [True]
     assert PM.disagreeing(ya_x, yb_x, ya_y, yb_y, min_gap=0.1).tolist() == [False]
+
+
+def test_a_result_can_be_resliced_by_region_from_its_own_rows():
+    """What the anchor's base offset is for. A result that records only the anchor's *index* cannot answer
+    "what does this look like on chr8 alone" — which is exactly what was asked of the finished runs on
+    19 Dec, when the copy-neutral subset turned out to be one chromosome. With the offset, the slice is
+    arithmetic on the file; without it, the card runs again."""
+    rows = dict(score=[1.0, 0.0, 1.0, 0.5], anchor=[0, 0, 1, 1],
+                anchor_at=[1_000_000, 1_000_000, 300_000_000, 300_000_000])
+    at = np.array(rows["anchor_at"])
+    score = np.array(rows["score"])
+    first = (at < 250_000_000)                       # a contig boundary, as a genome layout gives one
+    assert score[first].tolist() == [1.0, 0.0] and score[~first].tolist() == [1.0, 0.5]
+    assert score[first].mean() == 0.5 and score[~first].mean() == 0.75
+
+
+def test_the_two_candidates_follow_from_the_anchor_cell_and_the_separation():
+    """Why saving the anchor CELL's offset is enough, and why three intervals need not be stored. The test
+    is built so the choice of sign cannot pass by accident: the candidates are symmetric about the anchor,
+    exactly `sep * cell` away on each side, which is what makes the choice sound in the first place."""
+    cell = 100_000
+    anchor_cell_at = np.array([12_300_000, 12_300_000, 500_000])
+    sep = np.array([30, 7, 120])
+    left, right = anchor_cell_at - sep * cell, anchor_cell_at + sep * cell
+    assert left.tolist() == [9_300_000, 11_600_000, -11_500_000]
+    assert right.tolist() == [15_300_000, 13_000_000, 12_500_000]
+    assert ((right - anchor_cell_at) == (anchor_cell_at - left)).all(), "equidistant on both sides"
+    inside = lambda a, lo, hi: (a >= lo) & (a < hi)          # noqa: E731
+    keep = inside(anchor_cell_at, 0, 20_000_000) & inside(left, 0, 20_000_000) & inside(right, 0, 20_000_000)
+    assert keep.tolist() == [True, True, False], "a candidate off the region drops the whole choice"
