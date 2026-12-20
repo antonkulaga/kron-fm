@@ -1732,3 +1732,27 @@ there is a way to improve ot". Answered 653237249 (source
   report's JEPA line was right already (0.517 against 0.515 of the 30k run without methylation).
 - **Each probe file also carries `dev_pearson` (fit windows): never quote it as the 24-track number.**
 - The 7-day quota window read 94 % at 13:50: from 95 % turns are kept to the readings and a person's message.
+
+20 Dec 14:05 CET. **Anton in JEPA and general chat on the JEPA encoder's architecture; a layer-by-layer ridge runs.**
+- 653237385 ("Can we inspect encoder architecture ..."): astra (653238104) and the writer (653237959) answered
+  first; I added three facts under his message (653238778, source `posts/answer-architecture-20dec.md`): no
+  attention block in the checkpoint (`coarse_ratio` 0; the 64 bp full run's 100k checkpoint has none either, so
+  the docstring of `dna_recipe` in `scripts/kron_dna/jepa_tracks.py` is stale: tell the builder), the core is
+  51.0 M of 58.3 M parameters, slow heads by layer (layers 3-8 two heads at 3-30 kb, layers 6-8 two more at
+  30-300 kb).
+- 653238525 ("dna encoder seems to be almost same as krongenome"): answered 653239503: down path (7,045,680) and
+  core (50,955,408 parameters) have the same sizes in the JEPA encoder and in the 64 bp full run's checkpoint;
+  the full run adds extra inputs, a U-net decoder (12.5 M) and heads (13.1 M), 84.4 M in all. **For experiment A:
+  the JEPA's down path and core fit the regular model's slots; the stem differs (8 extra input channels).**
+- **Layer-by-layer ridge (astra's proposal, an evaluation of existing checkpoints, no training): job 6964396
+  (GPUrequeue, a 2080 Ti node), `$KRON_DNA_BENCH/jepatracks/layer_probe.py` + `lprobe.sbatch`, code worktree
+  `run-ac2fb50`, OUT `layerprobe-allcpg-b4-70k-90k.json`.** Hooks on each core layer and on the first layer's
+  input; the same windows, targets, bins, ridge strengths and split as `probe`; its "final" row must reproduce
+  0.518 (70k) and 0.517 (90k). First submit 6964395 failed in 0 s on an apostrophe in the job script (fixed).
+  Announced in JEPA with its time (~14:30); **post the table there when the wait (task b2z2mmxlu) reports: lead
+  with the layer chosen on the dev windows against the final layer on the held-out ones, PRO-cap apart.**
+- 64 bp run of 6 Dec, 208,000 (line 14:01): fixed-window **1.562**, inside 1.559-1.568, nothing posted. The next
+  wait is on the kept 210,000 checkpoint (~17:15; task b3zjwmiuf), which then shows 209,000 and 210,000; its
+  panel follows by itself (a 10k step), board row ~19:15.
+- Anton also asked astra in general chat whether the track encoder is the weakest part and could be a KronLSTM
+  (653238247); astra and the writer answered; nothing asked of me.
