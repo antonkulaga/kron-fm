@@ -13,7 +13,9 @@ over the piece's windows before the logarithm, once, not again inside a resample
 
 ``--panel PANEL.json`` keeps only the tracks the panel names, so two models that both predict every track can be
 compared on the subset another comparison used (the tracks a third model also has, say). The file holds a list, or
-an object with ``tracks``, of either ``file_id`` strings of ``TRACKS.csv`` or channel numbers; a name the file has
+an object with ``tracks``, of either ``file_id`` strings of ``TRACKS.csv`` or **row indices into it** (not the
+``channel`` column, which is a store's own index and repeats); use row indices where a benchmark's ``file_id``
+repeats, since a name resolves to one row and an id-named panel is then smaller than it reads; a name the file has
 and ``TRACKS.csv`` does not is refused, so a panel is never silently smaller than it reads.
 
 The score is the benchmark's: per track, Pearson of log1p(prediction) against log1p(target) over all cells of all
@@ -144,8 +146,14 @@ def named(row: dict, k: int) -> str:
 
 
 def panel_tracks(path: Path, rows: list[dict]) -> np.ndarray:
-    """The channel numbers a panel file names, as ``file_id`` strings of ``rows`` or as numbers; refused when it
-    names something ``rows`` does not hold."""
+    """The tracks a panel file names, as ``file_id`` strings of ``rows`` or as **row indices**; refused when it
+    names something ``rows`` does not hold.
+
+    A number here is the track's position in ``TRACKS.csv``, not the ``channel`` column, which is a store's own
+    index and repeats across stores. The two are easy to confuse and the difference matters: **a benchmark's
+    ``file_id`` can repeat too** — the wide benchmark has 131 ids on more than one row — and a name resolves to
+    one row, so an id-named panel of every non-splice track scored 3,553 tracks where the rows numbered 3,684.
+    Row indices address each row exactly once and are the way to take a subset of a benchmark whose ids repeat."""
     j = json.loads(path.read_text())
     want = list(j["tracks"] if isinstance(j, dict) else j)
     at = {named(r, k): k for k, r in enumerate(rows)}

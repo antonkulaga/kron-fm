@@ -227,3 +227,24 @@ def test_two_pieces_that_claim_the_same_window_are_refused(tmp_path):
                 a=f"ref={tmp_path / 'a1.npy'}@{tmp_path / 'a1.json'}+{tmp_path / 'a2.npy'}@{tmp_path / 'a2.json'}",
                 b=[f"same={tmp_path / 'same.npy'}"], rescale_a=True, draws=50, seed=0)
     assert not (tmp_path / "out.json").exists(), "nothing is written when the pieces do not partition"
+
+
+def test_a_panel_of_row_indices_takes_every_row_where_a_panel_of_ids_collapses_duplicates(tmp_path):
+    """What cost a published caveat. A benchmark's file_id can repeat -- the wide benchmark has 131 ids on
+    more than one row -- and a name resolves to one row, so an id-named panel of "everything but splice"
+    scored 3,553 tracks where the rows numbered 3,684. Row indices address each row exactly once."""
+    rows = [dict(channel="0", file_id="E0", assay="ATAC"), dict(channel="1", file_id="E0", assay="ATAC"),
+            dict(channel="0", file_id="E1", assay="RNA")]
+    (tmp_path / "ids.json").write_text(json.dumps(dict(tracks=["E0", "E1"])))
+    (tmp_path / "idx.json").write_text(json.dumps(dict(tracks=[0, 1, 2])))
+    by_id = TP.panel_tracks(tmp_path / "ids.json", rows)
+    by_idx = TP.panel_tracks(tmp_path / "idx.json", rows)
+    assert len(by_id) == 2 and len(by_idx) == 3, "two names cannot reach three rows; three indices can"
+    assert sorted(by_idx.tolist()) == [0, 1, 2]
+
+
+def test_a_row_index_outside_the_table_is_refused(tmp_path):
+    rows = [dict(channel="0", file_id="E0", assay="ATAC")]
+    (tmp_path / "p.json").write_text(json.dumps(dict(tracks=[0, 7])))
+    with pytest.raises(ValueError, match="outside"):
+        TP.panel_tracks(tmp_path / "p.json", rows)
