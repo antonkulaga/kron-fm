@@ -3575,3 +3575,8 @@ ways to lift the encoder on the 24 tracks):** the one-replicate fact, as the dat
 model-side answers. **Owed by that post, first thing:** whether the heads scored on the 24 tracks train on our
 stores or on the NTv3 benchmark's own files for those tracks; if the second, replicate averaging helps the
 wide benchmark's 632 stranded channels and not the 24. I said I check it before building.
+
+**That check, done (10:27 CET, posted under the same message):** from `track24/map.json`, the panel's ten
+PRO-cap tracks are predicted by `tss890` (our one-replicate store) and scored against the panel's two-file
+mean; 9 tracks come from `bench9` (the benchmark's own files), 3 ATAC from `atac105` (pooled), 2 total RNA
+from `rna42r` (the same file both sides, targets agree 1.000). So replicate averaging bears on 10 of the 24.
