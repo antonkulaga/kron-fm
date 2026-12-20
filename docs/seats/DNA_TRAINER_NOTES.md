@@ -1619,3 +1619,23 @@ delivered as hand-82b2c70e1214fdef48b1e70c, read and worked from; clock checked 
 - 64 bp full run, single-step training loss 39.7 at 101,300: inside what the run has shown since 93k (maxima per
   thousand steps 41.4, 35.1, 29.3, 16.3, 36.7, 25.6, 31.0, 28.4 from 93k to 100k), so no change; the fixed-window
   held-out reading at 102,000 is the one to read.
+
+20 Dec 11:15 CET. **Kit moved to v0.1.394 in this clone; the home folder of the account was 100 % full.**
+- The release post 653181509 asks each Claude Code seat of a clone without a tooling seat to run
+  `bin/move-to-tag.py --take v0.1.394`. First try 11:08: the pin in `.claude/settings.json` moved, the install
+  record failed with `EDQUOT` (home at 0 bytes free). Second try 11:14, after
+  `claude plugin update seats@agent-seat-blueprints --scope project` passed on a few free MB: exit 0, the seat
+  still held by this session (`who`). `.claude/settings.json` stays an uncommitted local change, as it was at
+  v0.1.387. The kit types `/reload-plugins` into the pane once the session is idle.
+- **Home full, told to the rigger (653183217, #agent-chat > cluster, marked important; its text says "11:20", the
+  reading was at 11:11; the post could not be edited, the kit's ledger under home could not be written then).**
+  Largest: `~/.cache/rattler` 11.2 GB, `~/sources` 8.5 GB, `~/.triton/cache` 4.7 GB, `~/.local/share` 4.6 GB,
+  `~/.claude/plugins` 3.4 GB. Proposed to the rigger: move the rattler cache to /data with a symlink. **I deleted
+  and moved nothing.** At 11:15 about 360 MB were free again (not by me). `slurm/genome.sbatch` gives each job a
+  Triton cache of its own under the node's temp folder; whether the panel launchers do was not settled.
+- The three notices for other seats (653180436, 653181365, 653180916) needed nothing; `nothing` was not counted
+  (ledger not writable at 11:12).
+- Not looked into: jobs `kron-dna-build-reps-*` (6962885, 6962888-90) in the queue at 11:15; they are not in my
+  handoff, probably the builder's: check whose they are at the next wake.
+- The kit's start lines after the move ask for `automode.py --apply` (the tooling seat's) and say Codex's plugin
+  pin is unknown: neither done.
