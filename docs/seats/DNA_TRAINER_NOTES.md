@@ -1686,3 +1686,19 @@ under home; and the time in my first post is corrected there (11:11).
   1.562). 206,000 to 207,000 took about 1 h 35 min. **Next: 208,000 ~14:00; kept 210,000 with its panel ~17:10;
   post only outside 1.559-1.568** (comment updated; wait armed in this session).
 - Still armed from the session before the reset: 135,000 of the 32 bp run (~12:45).
+
+20 Dec 12:44 CET.
+- 32 bp run of 8 Dec 6792655, 135,000 (line at about 12:42; the wait of the session before the reset reported
+  it): fixed-window held-out **1.692**, inside 1.691-1.698, nothing posted (132k-135k: 1.695, 1.694, 1.691,
+  1.692). 134,000 to 135,000 took about 1 h 57 min. **Next: 136,000 ~14:40; post only outside 1.691-1.698**
+  (wait armed in this session).
+- **Comment's `eta=` recomputed: 82.6 h were left of the limit at 12:43 (end 23 Dec 23:17), which at 2.0 h per
+  1000 steps is about step 177k**, written into the comment in place of 167k.
+- At 12:44 the run was still in the evaluation after 135,000: `checkpoint-step135000.pt` is kept after the
+  per-species block (at 130,000 the kept line came about 1,000 log lines after the fixed-window line), then
+  `auto_panel9.sh` submits the panel. **A wait of up to 45 minutes is armed on the panel loop's log line
+  `submitted panel for scratch32h50-135k`; when it reports, look at the panel's jobs by hand** (watcher lines are
+  held by the quota). Board row about 2 h after the submit.
+- All three waits of the session before the reset have reported. Armed now, all this session's: 103,000 of the
+  64 bp full run (~14:05), 208,000 of the 64 bp run of 6 Dec (~14:00), 136,000 of the 32 bp run (~14:40), the
+  panel submit.
