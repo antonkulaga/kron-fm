@@ -2186,3 +2186,33 @@ averaged-stores continuation started 22:43 on gpu12.**
   restart compiles again (the cache is per job in /tmp).
 - Kit reports of the 22:15 handoff: neither reproduces on v0.1.397 (`watchdog.sh keep` answers; `send` parses
   `--reply-by`, which needs a `wait:` text and an ISO time with zone). Not filed.
+
+20 Dec 23:00 CET. **The continuation resumed and its record is checked; liver transfer report posted; H 8x256
+runs; state report rewritten.**
+- **Continuation 6969626: "resumed at step 100000", stage "phase joint, stage step 9000"; `run_record.json`
+  differs from the run's in 24 leaves, all expected:** the four stores' paths and record hashes, the rebuilt
+  list, `stop_step` 105000, the folder and table paths, host, job, `started_at_step`, `written`, and no
+  `init_from` (a resume). bench9 passed the stage with `rebuilt`. EMA "started from the current weights" (not
+  compared). Card 0 of gpu12 at 36 GB. **Owed: its first progress line (a waiter, task bm00l2zww), then the
+  announcement in general chat under 653342290 and the comment's `next=`.**
+- **Liver transfer, 91k against 100k (`livertransfer/report.md`, `.json`; posted 653349295 in
+  `#kron-fm > dna-builder`, source `posts/liver-transfer-20dec.md`):** own mark, mean over the liver genomes:
+  H3K27ac 0.519 -> 0.538 (+0.019 [+0.016, +0.023], 14 genomes; up in 8, down in the dog, 5 not shown to
+  differ); H3K4me3 0.539 -> 0.590 (+0.050 [+0.048, +0.054], 13 genomes; up in 12, rat not shown). Wrong mark:
+  on H3K27ac 0.453 -> 0.438; on H3K4me3 0.471 -> 0.538 (+0.066, more than the own mark's gain). Macaque (no
+  shared channel) +0.011 [-0.006, +0.029]. **Human held-out fell: H3K27ac 0.477 -> 0.445 (-0.031 [-0.037,
+  -0.025]), H3K4me3 0.559 -> 0.516 (-0.043 [-0.053, -0.032]); flagged to the builder.** `report` ran for the
+  first time; the human own-mark values (0.48, 0.56) are in a plausible range for two single channels.
+  **The kept 105,000 is being scored: 6969717, 6969718 (label `full64-105k`, ~00:40); then `report $PWD
+  full64-91k full64-100k full64-105k ...` and a second post there.**
+- **H 8x256 (6969211): first step 22:51 after 38 min of compiling; 2.32 s a step, 8.1 GB peak (the card shows
+  10.7 of 11.3 GB: watch for an out-of-memory stop), 101.6 M encoder parameters; record checked.** 10k
+  ~05:20, 30k ~18:10 on its small card. **It is the one twin an A100 helps (its card is the slow part): move
+  it with `move_a100.sh` to gpu13 card 1 when A ends (~01:05) unless A is extended, else to gpu12 card 1 when D
+  ends; `probe_when.sh` waiters for it are armed by checkpoint path and stay valid.** Posted with the plan
+  changes (653348632, JEPA; source `posts/jepa-change-20dec-2255.md`).
+- **State report rewritten and published** (`state.md`, keep `kron-dna-state` edited, 639445639).
+- To file with the kit (idle turn): after a `/clear` the prompt hook said "this session was never given the
+  base" although the session start had printed all five parts.
+- D at 17,600 at 22:56 (wait for data down to 0.14 s once the liver and benchmark jobs had ended). E (6969598,
+  gpu1) had no step line 13 min after its restart: check it.
