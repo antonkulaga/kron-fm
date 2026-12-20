@@ -3722,3 +3722,13 @@ file; that choice is the trainer's and the benchmark's, not a defect of the stor
   gains from the averaged target is not measured by either number.
 - **Quota hold from 11:21 CET:** watcher lines (job ends) no longer wake the seat. Waits are my own background
   tasks from here.
+
+### Fetch complete, RNA-seq builds submitted (2026-12-20 11:47 CET)
+
+- **Fetch ended with no failure:** all 2,380 files of the four tables are present, each with a provenance line
+  whose size matches the file (size and md5 checked against ENCODE's record at download).
+- **Jobs now:** tss3 convert 6962888, 6962889 (345 of 638 channels after 32 min), assemble 6962890 after them.
+  rnaseq convert 6963188, 6963189 and assemble 6963190; rnarest 6963191 (one job, assemble and check). The RNA
+  jobs went to the group's account with `--nice=100` on the CPU partition, because my own tss3 jobs fill the two
+  nodes of the short partition; the group ran 48 of its 320 cores at submission.
+- A background wait of this session ends when 6962890 leaves the queue or any of the seven jobs fails.
