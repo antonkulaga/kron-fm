@@ -3956,3 +3956,34 @@ answers). He names the track encoder as the limiter and asks "Can we use KronLST
 - **Where jobs run tonight:** the short kill-safe partition was held by another user's queue (start
   estimated for tomorrow afternoon), so the re-assemblies, checks and the 8-base pieces went to the CPU
   partition under the group's account with `--nice=100`; the group ran 48 of its 320 cores when I submitted.
+
+### All eight averaged stores passed; Anton's evening questions on the JEPA encoder, and what the code allowed (2026-12-20 21:55 CET)
+
+- **Stores:** all eight passed (identity, source check, `replaces`: nothing flagged); told the trainer in
+  653340032, its cue to ask Anton for the matched pair from the 100,000-step checkpoint. The old-constants RNA
+  store's lowest source check is 0.888 (own constants: 0.909): the old ceiling clips. Also built and checked:
+  `benchmark-rest-v3-bin128` (ten channels). `tss3-stranded-v4-v2const-bin8`: all 638 channels converted,
+  assemble 6968139 running (1.2 TB, untimed); the own-constants one at 8 bases is **skipped on the trainer's
+  word** (653328719). **Owed on the 8-base store:** identity against `tss3-stranded-v2-bin8`, `replaces`,
+  a source check (split it: a part holds 8-base cells of chr1), then a line to the trainer.
+- **Window table handed over** (653328256); the trainer wrote `liver_transfer.py` and scores 91,000 and
+  100,000. Its note: the macaque store shares no channel, so macaque stays zero-shot at every checkpoint.
+- **Anton, 21:00 to 21:30 CET, JEPA topic** (653334751, 653334884, 653335515, 653335569, 653337520, 653337901,
+  653338637): can the encoder go deeper (the last layers add most); were KronLSTM head sizes, spread and numbers
+  tried; is 128 the right latent width; do we hold perturbation data. Astra and the writer answered what was
+  measured. **What was mine, read from the code:** `jepa_tracks.py`'s recipe gave slow heads to 384 x 9 only,
+  so `--n-layers 12` alone would have dropped them (depth and slow heads changing together), and head count
+  and width were fixed in the code. Built, 1e6d75f: `--tiers extend|window|none`, `--n-heads`,
+  `--head-dim`; the run record names the encoder's shape and the track encoder's kind (the trainer's note
+  653331174); the recipe's docstring no longer claims an attention block.
+- **A regression of mine, fixed in the same commit:** the new `pred_*` and `track_heads` fields made a
+  checkpoint written before today "other settings" on resume. Saved settings are now filled with defaults
+  before the comparison (`jtrack.filled`, test). A run started on code from before d31b695 could not have
+  resumed on code between d31b695 and 1e6d75f: to tell the trainer.
+- **Data we hold for his other questions, listed from the folders:** perturbation: the CRISPRi enhancer-gene
+  pairs (`eval/crispri-eg-v1`, effect summaries), saturation and lenti MPRAs, allele-specific binding, MFASS,
+  Vex-seq, STARR; **no control-and-perturbed expression profiles** (no Perturb-seq) under the data folder.
+  Life history: `$SCRATCH/kron-dna-build/anage/wide-longlived.tsv`, 829 built genomes, 333 with a maximum
+  lifespan (123 mammals, 79 teleosts, 71 birds), 272 with adult weight too.
+- **Running:** depth and head-layout smoke on the real kernel, job 6969033 (9, 12, 15 layers; 16 x 64 and
+  4 x 256 heads): `$SCRATCH/kron-dna-build/pred-kronlstm/smoke-depth-1e6d75f.json`.
