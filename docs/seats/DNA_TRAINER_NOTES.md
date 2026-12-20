@@ -2107,3 +2107,8 @@ transfer test is written and its smoke runs.**
 - D and E at 10k posted (653342581). G restarted on gpu6 at 22:12 (6969209); H = 6969210-12; I = 6969205; J =
   6969206; F = 6969029 / 6969030 (step 950 at 22:13, record checked). Announced in 653341565 and 653342700.
 - Kit reports of 20:53 stay filed; two new small ones are in the handoff's "owed".
+- 22:20: three more of Anton's messages answered: **"you have to alwaysbe explicit what control is" (653342710;
+  answered 653343410 with the control `all-conv-stop` written out; a line added to the person's corrections
+  file): every comparison post names the control run, its step, architecture, data and readout in full.**
+  16-base against 64-base JEPA (653343433); mitochondria follow the nuclear genome's split (653343457: a
+  held-out genome's mitochondrion stays out of training; astra checks the manifest and the sampler).
