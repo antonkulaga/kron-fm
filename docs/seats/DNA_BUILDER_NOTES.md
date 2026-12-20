@@ -3393,3 +3393,69 @@ what precision could account for and ours is not.
 **The next check is astra's ordering, not mine:** the same 24 prediction–target pairs through **both
 scoring paths** on identical windows and masks, first. Only if those agree does comparing track mappings or
 within-family selection mean anything. Rule out the scorer before blaming the data.
+
+### ⚠ The wide AlphaGenome table was wrong twice over, both mine (2026-12-20 09:33 CET)
+
+astra's check (653070481) was "the same 24 prediction–target pairs through both scoring paths". Reading the
+two paths' code to set it up found the first defect before any pair was scored; scoring the pairs found the
+second. **The published lead of +0.068 over AlphaGenome on 3,728 channels does not exist.** Table 7b is out
+of the paper (the writer, 50e225a), astra withdrew its statement, the trainer quotes it nowhere.
+
+**1. A double logarithm (694d285).** `track_wide_ag.py` stored log1p of AlphaGenome's signal — the
+convention of the older `track_bench_ag.py`, whose own scorer wants it — and `track_pair_ci.py` takes log1p
+itself. So AlphaGenome's side was rescaled in log space and logged twice; ours was signal. Stored values:
+max 10, mean 3; the narrow panel's AlphaGenome file: max 4,960. The file's `index.json` said "log1p of
+..." and nothing read it. Same scorer, same draws, the stored values turned back into signal:
+
+| 3,728 channels | AlphaGenome ↑ | frame + protein 380k ↑ | ours − AG | ahead on (AG / ours) |
+|---|---|---|---|---|
+| as published | 0.503 | 0.571 | +0.068 [+0.050, +0.088] | 957 / 2,771 |
+| as signal | **0.568** | 0.571 | **+0.003 [−0.009, +0.015]** | **2,429** / 1,299 |
+
+The old input reproduces the old 0.503 to the digit, so the scorer is the same and only the input moved.
+On the unstranded families, which the second defect does not touch: DNase −0.040 [−0.064, −0.023], histone
+ChIP **−0.024 [−0.035, −0.012]** (was +0.075), TF ChIP **−0.037 [−0.053, −0.021]** (was +0.040), ATAC
++0.032 [+0.007, +0.051]. Non-splice rows: −0.000 [−0.012, +0.012].
+
+Now: the writer stores signal and says `units: signal`; the scorer refuses a piece whose index says
+anything logged (by that field or the old text), and refuses the two stored v1 files as they are. Signal
+copies sit beside them as `...__signal`. Every other array the scorer has ever read was checked and is
+signal.
+
+**2. Strand was never matched (4d64719).** `ag_channel_match.py`'s docstring said so — "both sides carry
+the pair, and either can be read on the other" — and that sentence was the whole of the reasoning. Each
+strand-specific channel of ours got AlphaGenome's plus **and** minus track, and the writer averages a
+row's tracks. 15 of the narrow panel's 24 tracks are also wide rows:
+
+| the same tracks, two paths | n | AG narrow | AG wide | ours narrow | ours wide |
+|---|---|---|---|---|---|
+| ATAC | 3 | 0.704 | 0.706 | 0.755 | 0.756 |
+| PRO-cap | 10 | 0.709 | **0.552** | 0.652 | 0.645 |
+| total RNA-seq | 2 | 0.777 | **0.536** | 0.699 | 0.694 |
+
+The test was written before its number (`scorer-check/READINGS-before-the-number.md` under the wide
+benchmark's scratch folder) and needed no card: inside the narrow panel, replace AlphaGenome's prediction
+of each stranded track by the mean of its two strands. PRO-cap 0.709 → **0.559** (wide read 0.552), RNA
+0.777 → **0.542** (wide 0.536); the 14 unstranded tracks do not move, and the unchanged recomputation
+matches the published narrow scores to three decimals. **The 24-track panel stands as it was.**
+
+That is the reversal: of AlphaGenome's 0.133 shortfall in the reweighting, PRO-cap is 0.079 and RNA 0.042;
+the last 0.014 is histone, 4 tracks against 1,520 different ones, not a discrepancy.
+
+The map now matches strand (a store of stranded pairs: `_P` plus, `_M` minus; an unstranded channel takes
+unstranded tracks, or both strands where there are none; a store that declares nothing gets no match where
+the tracks differ in strand) and an assay title both sides name (polyA with polyA, total with total). On the
+14 hg38 stores **the same 3,728 channels match, none lost**: 3,096 unstranded rows unchanged, all 632
+stranded rows (RNA 466, CAGE 98, PRO-cap 24, splice 44) naming fewer tracks. Rows 3660/3661 (A673 PRO-cap)
+and 824/825 (ureter RNA) now name exactly the tracks the narrow panel used: 0, 6, 171, 442.
+
+**The wide benchmark is now `track-wide/v2`**: targets, coverage and windows byte-identical to v1 (checked),
+`tracks.csv` with the new `ag_tracks` and two new columns, `strand` and `match`. v1 stays, frozen, with
+its logged predictions; nothing new is scored on it.
+
+**What I got wrong in method, beyond the two bugs.** The 18 Dec check that "the wide benchmark and the
+predictions line up" looked at **our** side only. The side that came from a new writer and a new map was
+compared with nothing until a reviewer asked. And the composition and track-reuse explanations I tested
+this morning were both explanations of a number that was an artifact — the reweighting's "ours matches
+exactly, AlphaGenome misses by 0.150" was the defect showing itself, and I read it as a property of the
+tracks. [[units-and-joins-at-a-file-boundary]]
