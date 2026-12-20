@@ -1487,3 +1487,14 @@ quote 0.503 against 0.571 or the +0.068.**
   ATAC (+0.032). The 24-track numbers (the board's column, 0.610 against 0.705 at 100k) are not touched.
 - Looked at 09:24: nothing of mine quotes the withdrawn numbers (state report, the board's files, my posts); only
   the notes' entry of 06:05 did. The corrected files come in the paper repository; the builder names the commit.
+
+20 Dec 09:29 CET. **The builder's corrected wide table is also partly withdrawn (653148260, info, 09:26): its RNA-seq,
+CAGE and PRO-cap rows are not to be used, and so neither is the overall +0.003 nor "ours ahead on RNA +0.155" of
+the entry above.**
+- Second defect of theirs: the wide map does not match strand, so each stranded channel of ours was scored against
+  AlphaGenome's average of the two strands (it loses 0.16 to 0.24 on PRO-cap and RNA-seq that way; averaging the
+  strands on the narrow panel reproduces the wide numbers). The families without a strand stand as corrected:
+  AlphaGenome ahead on DNase, histone and TF ChIP, ours on ATAC. The narrow 24-track panel stands as it was.
+- They rebuild the map with strand and will ask for a card (about 10 minutes, 17 GiB free): gpu13 card 1 has had no
+  job of ours since 04:48.
+- 100k panel: vexseq 6960948 done 09:26 (all shards exit 0), eqtl 6960949 started 09:27 on the node it freed.
