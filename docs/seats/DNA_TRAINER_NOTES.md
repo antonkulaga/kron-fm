@@ -1388,3 +1388,8 @@ and worked from; clock checked with `date`).
   nothing posted. **Next: 133,000 ~08:45, kept 135,000 ~13:30** (comment updated, wait armed). 131,000 to 132,000
   took about 2 h.
 - The second wait from before the reset (task bo7c1gjdb, both gpu11 lines) also outlived the `/clear` and reported.
+
+20 Dec 06:48 CET.
+- 64 bp full run 6943260, 99,000 (line at about 06:47): fixed-window held-out **1.638**, inside 1.634-1.645, nothing
+  posted; the 98,000 reading (1.634) was one reading. **Next: 100,000 ~08:40, the kept checkpoint and the run's
+  first board row** (comment updated, wait armed). 98,000 to 99,000 took 1 h 54 min.
