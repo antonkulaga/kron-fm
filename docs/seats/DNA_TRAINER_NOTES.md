@@ -1679,3 +1679,10 @@ under home; and the time in my first post is corrected there (11:11).
   (comment updated; wait armed in this session, task b2enswknw). Kept 110,000 at about 21 Dec 03:00 at this rate.
 - Still armed from the session before the reset: 207,000 of the 64 bp run of 6 Dec (~12:25) and 135,000 of the
   32 bp run (~12:45).
+
+20 Dec 12:25 CET.
+- 64 bp run of 6 Dec 6759834, 207,000 (line at about 12:24; the wait of the session before the reset reported
+  it): fixed-window held-out **1.562**, inside 1.559-1.568, nothing posted (204k-207k: 1.565, 1.562, 1.559,
+  1.562). 206,000 to 207,000 took about 1 h 35 min. **Next: 208,000 ~14:00; kept 210,000 with its panel ~17:10;
+  post only outside 1.559-1.568** (comment updated; wait armed in this session).
+- Still armed from the session before the reset: 135,000 of the 32 bp run (~12:45).
