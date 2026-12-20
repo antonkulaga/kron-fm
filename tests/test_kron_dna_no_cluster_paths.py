@@ -95,5 +95,17 @@ def test_the_scan_reads_launchers_and_lists(tmp_path, monkeypatch):
     assert offenders() == {f"scripts/runs/{n}" for n in ("a.sh", "b.sbatch", "c.txt", "d.md")}
 
 
-def test_there_is_something_to_scan():
-    assert sum(1 for f in (ROOT / "scripts").rglob("*.py") if ".worktrees" not in f.relative_to(ROOT).parts) > 10
+def test_there_is_something_of_every_kind_to_scan():
+    """Per suffix, not in total. The first scan read `*.py` alone and passed while 132 launchers beside
+    them named the account; a count that pools the kinds together would have passed then too, because the
+    Python files were there. A suffix the repository has nothing of is the one to notice, since it is
+    indistinguishable from a suffix the scan has stopped reading."""
+    seen = {s: 0 for s in SUFFIXES}
+    for folder in LOOK_IN:
+        for f in (ROOT / folder).rglob("*"):
+            if f.suffix in seen and f.is_file() and ".worktrees" not in f.relative_to(ROOT).parts:
+                seen[f.suffix] += 1
+    empty = [s for s, n in seen.items() if n == 0]
+    assert not empty, (f"nothing with {', '.join(empty)} under {', '.join(LOOK_IN)}: either the repository "
+                       f"has none, and the suffix is pointless, or the scan has stopped reading them")
+    assert seen[".py"] > 10
