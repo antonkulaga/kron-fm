@@ -4187,3 +4187,44 @@ bilineata*, *Tenrec ecaudatus*, *Onychomys torridus*). Scripts c3467fe (pushed);
    in parts, a line to the trainer; then remove `.worktrees/run-const`.
 5. The mitochondrial longevity table (`longevity/mito-longevity-v1.tsv`, c666b45): post it; agree its scoring
    with the trainer. The daily line at the first turn of 21 Dec.
+
+### Stopped at the usage limit: liver floor found and posted, assembly search ready to submit (2026-12-20 23:31 CET)
+
+**Anton's naming rule (653351382, in the shared corrections file, spread by astra and the secretary):** every
+experiment, arm and control is named in words that say what was tested; a job id only in parentheses.
+
+**Astra's review of `mito-v2` (653351431): nothing found.** Answered in 653352051; its script and what it does
+not cover (sampler evidence, the trainer's) are in the paper repository, 5fc42bf. Also checked: no stored
+mitogenome is a contig of a prepared nuclear genome by accession; `ntv3_cattle` and `ntv3_rat` carry a
+`chrMT` contig, both genomes train with no held-out contig, so it is a 16 kb duplicate on the training side.
+
+**The trainer's flag on the human liver channels (653349295), answered in 653354563: a defect of my stores.**
+The 13 species liver stores that share the human outputs are (ChIP + 1) / (smoothed control + 1): an empty cell
+reads 1. ENCODE's human fold change reads 0 there (33 % of H3K27ac cells, 16 % of H3K4me3). In the trainer's
+saved predictions the human H3K27ac output's mean rose from 0.372 to 0.739 (target 0.364) between steps 91,000
+and 100,000, in floor cells from 0.287 to 0.663; Pearson fell in the lower half of cells, not in the upper
+quarter. Species H3K27ac is not more promoter-bound than the human track (0.136 against 0.137). Files:
+`$SCRATCH/kron-dna-build/liver-transfer/liver-units-v1.tsv`, `liver-transfer/slices/pred-slices-v1.tsv` and
+`pred_slices.py`; script `liver_units.py` (a2631d8, test). **Not yet in the paper repository.**
+`chm13v2/chip-t2t-v1-bin128` (44 channels, shares human outputs by key, 4 % zero cells) has the same
+question, untested.
+
+**Owed, in this order:**
+1. **Liver stores v2** (promised in 653354563, nothing started): `chip_ratio.py` with no pseudocount on the
+   ChIP side (an option, with a test), from `reads-species/<g>/cov/` (coverage kept, no realignment); the pig
+   as pilot (zero share, percentiles against the human track, Pearson with v1 in the upper quarter); then all
+   14 as `liver-chip-villar2015-v2-bin128` beside v1. The swap into the full run is the trainer's and Anton's.
+2. **The mitogenome search in the species' own assemblies** (`mito_in_assembly.py`, a2631d8, 8 tests):
+   `$SCRATCH/kron-dna-build/mito-v2/in-assembly-v1/targets.tsv` is written (97 targets, 23 controls, baits
+   fetched). **No job submitted.** To do: a detached worktree `.worktrees/run-mito` at a2631d8; an array on
+   `compute`, account itmz, `--nice=100`, 4 cores, 8 GB, one index per task:
+   `mito_in_assembly.py scan OUT --index I --miniprot <reads-env>/.pixi/envs/prot/bin/miniprot`; then
+   `collect`. Smoke on two genomes ran: the Daphnia control returned its record with 13 genes (and a second
+   unplaced sequence with 13 genes); the mite *Brevipalpus obovatus* has an unplaced 39.5 kb sequence with 8
+   genes at 44 % identity: a "fragment" by the rule, to read by hand. `scan/` holds those two results.
+3. Copy the liver tables and `pred_slices.py` to the paper repository.
+4. A note sent to the trainer (653353883): a 1 Mb-window JEPA must be probed at `--context 1048576` and at
+   131072; its go waits on Anton (653353481).
+5. From before: the 8-base store (assemble 6968139 running): identity, `replaces`, source check in parts, a
+   line to the trainer, then remove `.worktrees/run-const`; the mitochondrial longevity table to post; the
+   daily line at the first turn of 21 Dec.
