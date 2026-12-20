@@ -1865,3 +1865,22 @@ command of the entry above.** D17 in `docs/DECISIONS.md`.
   run's manifest and the evaluation code before answering the 14-or-5 question. No run reads the new stores
   before that.**
 - **Quota 99 % at 14:48.**
+
+20 Dec 15:03 CET. **A's real run is queued behind B; a 131 kb smoke of A runs on a 2080 Ti node.**
+- The A100 smoke 6964659 never ran: `pick_card` refuses a card another job of mine has claimed (B's claim on
+  card 1), which is the guard working. It ended after 30 minutes of waiting. No smoke of A at megabase exists.
+- **`mkargs.py STEPS [MASK] [WINDOW]` and `heads.sbatch` (env WINDOW) take a window now** (default 1,048,576;
+  it sets `--curriculum` and `--tokens-per-step`). **Smoke 6964912: 20 steps at 131,072 on a 2080 Ti node,
+  wait armed (task b1q7o5ep4, up to 35 min): it must show steps running with `--mask-prob 0`.**
+- **A's real run: job 6964913 `kron-dna-jepaheads-a`, PENDING on `afterany:6964477`** (the card handover, B's
+  result is not needed), gpu13, account `cluster`, 4 cores, 128 G (as the long runs), NEED_MB 30000, STEPS
+  10000, OUT `jepaheads/run-a`, keeps at 2k/5k/10k. **If the smoke fails on `--mask-prob 0`: cancel 6964913,
+  set MASK=0.01, smoke again, resubmit with the dependency.** When it starts (~19:30): read "initialised from",
+  memory and seconds a step, time 500 steps, update the comment's `eta=`, post the time in JEPA, and queue the
+  24-track benchmark for each kept checkpoint (`eval2080/track24/track24.sbatch`, env CKPT LABEL; the panel
+  loop does not know this folder).
+- **B at 15:02: step 4,300, 0.52-0.56 s a step; ends ~19:30** (comment updated; 10k readout ~16:10, final
+  ~19:50). Told in general chat (653255717; first sent with a step I had not read, 4,700, corrected in place
+  to 4,300).
+- The builder (653253135, info): the first of their three decisions has a default now and is building. Still
+  owed: one post with all five answers.
