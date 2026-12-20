@@ -1537,3 +1537,10 @@ whole trio? Do you have ideas how to push encoder to get better on 24 tracks?" A
   09:58). The board row follows them.
 - To file (kit, idle turn): a wake with only notices asks for the `Received ...` echo, and the stop hook then
   counts the echo and the one line as a report of three lines.
+
+20 Dec 10:17 CET. Anton in JEPA (653164345): "So we are better than krongenome on methylation on worse on everything
+else?" astra (653164540) and the writer (653164881, by-assay table) answered: no, on the same ridge the JEPA is
+ahead on every assay. I added under his message the interval their table lacked: JEPA 90k minus frame + protein
+380k on the 24 tracks **+0.058 [+0.037, +0.083]**, resampling the 24 tracks (10,000 draws, seed 0, from the
+`per_track` lists of `probe-allcpg-b4-90k.json` and `probe-b4-vs-supervised.json`), ahead on 20 of 24. No
+window-resampled interval exists for this pair (the probe would have to score both in one call).
