@@ -1477,3 +1477,13 @@ and worked from; clock checked with `date`).
 - **The three waits of the session before the reset are alive** (pids 8537, 4194107, 469869, seen with `ps`): no
   second wait armed. If 101,000 (~10:40), 134,000 (~10:45) or 206,000 (~10:50) passes by 30 minutes with no wake,
   read the log.
+
+20 Dec 09:23 CET. **The wide-benchmark numbers in the entry of 06:05 are withdrawn by the builder (653146914): never
+quote 0.503 against 0.571 or the +0.068.**
+- Their fault, found by them at 09:21: AlphaGenome's wide predictions were stored as log1p and logged a second time
+  by the scorer. Corrected, 3,728 channels on 41 windows (Pearson, higher is better): AlphaGenome 1 0.568, frame +
+  protein 380k 0.571, difference +0.003 [-0.009, +0.015]: not shown to differ (half-width 0.012); AlphaGenome is
+  ahead on 2,429 of 3,728 tracks. By family AlphaGenome leads on histone, TF and DNase, ours on RNA (+0.155) and
+  ATAC (+0.032). The 24-track numbers (the board's column, 0.610 against 0.705 at 100k) are not touched.
+- Looked at 09:24: nothing of mine quotes the withdrawn numbers (state report, the board's files, my posts); only
+  the notes' entry of 06:05 did. The corrected files come in the paper repository; the builder names the commit.
