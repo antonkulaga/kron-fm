@@ -1564,3 +1564,14 @@ window-resampled interval exists for this pair (the probe would have to score bo
   outside 1.691-1.698** (comment updated, wait armed in this session). 133,000 to 134,000 took about 2 h. At
   135,000 recompute the comment's `eta=`: 84.5 h were left of the limit at 10:46, which at 2.0 h per 1000 steps
   is about step 176k, not the 167k written at 2.4 h.
+
+20 Dec 10:50 CET.
+- **64 bp run of 6 Dec (6759834), 206,000 (line at about 10:49; the wait of the session before the reset reported
+  it, task be7reelh9): fixed-window held-out 1.559**, 0.002 below 1.561-1.568, so posted as one reading
+  (653176209, general chat). Readings 197k to 206k: 1.565, 1.563, 1.564, 1.565, 1.561, 1.564, 1.562, 1.565, 1.562,
+  1.559. **Next: 207,000 ~12:25; kept 210,000 with its panel ~17:15; post only outside 1.559-1.568** (comment
+  updated, wait armed in this session). `kept checkpoint-step205000.pt` is logged. 205,000 to 206,000 took about
+  1 h 34 min.
+- All three waits of the session before the reset have reported; the three armed now are this session's
+  (102,000 ~12:25, 135,000 ~12:45, 207,000 ~12:25).
+- 100k panel at 10:50: only the two-strand asb 6960946 still runs (6960945 done 10:45, exit 0).
