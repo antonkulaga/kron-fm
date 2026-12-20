@@ -1350,7 +1350,7 @@ and worked from; clock checked with `date`).
   now, not at ~07:00 as the handoff says.** Whether they start another job there is theirs to say; check
   `squeue -p gpu1024` before any word on the card.
 
-20 Dec 04:55 CET (new session after the reset; the handoff of 04:50, delivered as hand-bc6c799893672b16ff84a42c, read
+20 Dec 04:52 CET (new session after the reset; the handoff of 04:50, delivered as hand-bc6c799893672b16ff84a42c, read
 and worked from; clock checked with `date`).
 - Jobs at 04:52, all as the handoff says: 64 bp full run 6943260 at step 97,900 (5.8 s a step); gpu11 runs at
   202,000 (1.564) and 131,000 (1.692); kron-progress 6953427 pending until its begin time, 11:45. gpu13 card 1 has
@@ -1363,3 +1363,13 @@ and worked from; clock checked with `date`).
   `failed.txt` there is unchanged since 14 Dec.
 - `$KRON_DNA_BENCH` is not set in a session's shell (`slurm/env.local.sh` sets only `$KRON_FM_DATA`): a job's log
   path comes from `scontrol show job ID` (`StdOut=`).
+
+20 Dec 04:56 CET.
+- **64 bp full run 6943260, 98,000 (line at 04:53): fixed-window held-out 1.634**, 0.002 below 1.636-1.645 of
+  91k-97k, so posted as one reading (653065660, general chat). **Next: 99,000 ~07:00; post only outside
+  1.634-1.645** (comment updated, wait armed). 97,000 to 98,000 took 2 h 03 min.
+- A wait of the session before the reset (task bjq1o9kos) outlived the `/clear` and reported the same line: waits
+  armed before a `/clear` may still be alive, so look at the log before arming a second one.
+- Builder's 653065258 (info): gpu13 card 1 free from 04:48, nothing of theirs queued for it; arm B has it on
+  Anton's yes. Their AlphaGenome outputs were written (351 MB and 275 MB) though `du` showed 3.0K per directory:
+  never size an output by `du` on this filesystem right after a job, list the files.
