@@ -2005,7 +2005,7 @@ step 500, the 64 bp full run's kept 110,000, the 32 bp run's kept 140,000.
   and E on a 2080 Ti node (until ~02:50 and ~03:00). After A the card is free for an extension of A or a
   four-window twin, only if tonight's numbers ask for one.
 
-20 Dec 20:55 CET. **New session after the reset (handoff `handoff-20dec-2040.md` worked). E checked; the liver
+20 Dec 20:51 CET. **New session after the reset (handoff `handoff-20dec-2040.md` worked). E checked; the liver
 transfer test is written and its smoke runs.**
 - **E (6968073): 0.78 s a step, 6.4 GB; its manifest record equals the control's in all but the code, the track
   parameters (81,301,216 against 29,171,200) and the new default fields.** The record does not name the track
@@ -2035,3 +2035,8 @@ transfer test is written and its smoke runs.**
     `full64-100k`; idle 2080 Ti nodes gpu3, gpu5-10 at 20:49), then `report full64-91k full64-100k` and the
     post in `#kron-fm > dna-builder`.** If the test becomes standing, move the script into
     `scripts/kron_dna/` with a test and arm it on each kept checkpoint (110k ~02:45).
+- 20:53: the first smoke (6968406) failed in my script (a mito row's context is a string); fixed, smoke 6968443
+  runs. Told the builder (653331174): the stale `dna_recipe` docstring, the missing track kind in the run
+  record, the macaque control. **Filed with the kit: #1462 (jobs watcher, a prefix that begins another seat's),
+  #1463 (the echo on a notice-only wake), #1464 (behaviour: a wait armed before a clear reports into the next
+  session).** Nothing is left in "to file".
