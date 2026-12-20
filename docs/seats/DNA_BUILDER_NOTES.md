@@ -3580,3 +3580,16 @@ wide benchmark's 632 stranded channels and not the 24. I said I check it before 
 PRO-cap tracks are predicted by `tss890` (our one-replicate store) and scored against the panel's two-file
 mean; 9 tracks come from `bench9` (the benchmark's own files), 3 ATAC from `atac105` (pooled), 2 total RNA
 from `rna42r` (the same file both sides, targets agree 1.000). So replicate averaging bears on 10 of the 24.
+
+**The panel's other nine tracks, compared (2026-12-20 10:40 CET; posted 653168824, corrected in place, then the
+table under the same message):** I had told Anton the nine `bench9` tracks train on "the benchmark's own files"
+without comparing them, and that PRO-cap is where we trail AlphaGenome 1 most; both wrong, corrected by an edit
+that says so. Measured since (`bench9_compare.py` in `scorer-check/`): 2 ATAC and 3 histone tracks are the
+same file as the panel's; histone ENCSR863PSM is a different file; the 3 RNA-seq tracks (2 polyA, 1 total)
+show the one-replicate pattern (ours inside the panel's, the panel 19 to 20 % more positions, ratio 2 at 36 to
+38 %), not rebuilt from ENCODE's files. **So 13 of the 24 panel tracks are scored against a target built from
+more reads than the one we train on** (10 PRO-cap, 3 RNA-seq). By family, ours / AlphaGenome 1 on the panel:
+polyA RNA 0.684 / 0.828, histone 0.594 / 0.676, total RNA (2, `rna42r`) 0.699 / 0.777, PRO-cap 0.652 / 0.709.
+What this does not say: how much of any gap the noisier target costs; only a run on averaged targets does.
+**Lesson, again:** two claims went to Anton from inference (a head's name, a remembered ranking) within a
+minute of each other. A store's name is not its source; open its record before saying what it holds.
