@@ -1346,6 +1346,6 @@ and worked from; clock checked with `date`).
 - **Handoff for the reset of 04:50: `$KRON_DNA_BENCH/handoff-20dec-0450.md`.** Context nudge at 173,455 tokens
   (04:47); reset taken at this safe point. The waits armed in this session end with it: the next session arms
   them first (98,000 ~05:00; 203,000 ~06:35 with 132,000 ~07:10).
-- 04:52: **the builder's card job 6958383 ended already (COMPLETED after 9 min 33 s), so gpu13 card 1 is free
+- 04:49: **the builder's card job 6958383 ended already (COMPLETED after 9 min 33 s), so gpu13 card 1 is free
   now, not at ~07:00 as the handoff says.** Whether they start another job there is theirs to say; check
   `squeue -p gpu1024` before any word on the card.
