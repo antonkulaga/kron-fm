@@ -198,3 +198,22 @@ keeps its card (D14).
 
 Rejected: stopping the merged design as built, the trainer's recommendation, after its states read
 hidden cell types at 0.33 to 0.35 against 0.39 over four checkpoints.
+
+## D17 — JEPA experiments start in parallel, on an A100 card where needed (2026-12-20)
+
+Anton, 20 Dec 14:12 CET, in the repository's general chat, after the layer-by-layer readout of the JEPA
+encoder and the question whether his "yes, do improvements and testing on the tracks encoder i think it
+is our limiter" also started the fixed-target twin: "I see we have intersting results you can start
+experiments in parallel and use A100 if needed".
+
+Decided: the JEPA experiments asked for on 19 and 20 Dec start without a further go each, side by side,
+and may take an A100 card. The trainer started the fixed-target twin of the four-window 30,000-step run
+at once on the free A100 card (it says whether the learned track encoder or the four windows earn the
+readout), and trained heads on the frozen 90,000-step JEPA encoder follow on a small card. Astra tests the
+track encoder on saved weights. The KronLSTM predictor waits for the builder's option; the 16 bp encoder
+stays out.
+
+Why: the track encoder is the suspected limiter, and the encoder readout rose with every core layer.
+
+Rejected: one experiment at a time, each on its own go, as the trainer had asked three times. (D16 is on
+the builder's branch.)

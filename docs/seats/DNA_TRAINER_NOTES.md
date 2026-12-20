@@ -1790,3 +1790,19 @@ is past 95 %.**
 - Anton also asked in general chat about species life history in embeddings (653240398) and counterfactuals as
   knockouts (653240829); astra and the writer answered; nothing asked of me. To tell the builder: the docstring
   of `dna_recipe` names an attention block the recipe does not build.
+
+20 Dec 14:17 CET. **Anton's go (653241720, general chat, 14:12): "you can start experiments in parallel and use A100
+if needed". Experiment B runs: job 6964477, gpu13 card 1 (picked card 1, 40,465 MB free), submitted 14:14 with the
+command of the entry above.** D17 in `docs/DECISIONS.md`.
+- Told Anton with the times (653242893): first step lines ~14:25, 10k readout ~17:10, end ~22:15, final table
+  ~22:40. The red ask 653241198 is prefixed ✅ and the keep `jepa-next-arms` is closed with the outcome
+  (backup `hd-next-arms.md.bak-20dec-1415`).
+- **A wait of up to 30 minutes is armed on B's first training line (task bey257cin). When it reports: compare
+  `all-fixed-b4/manifest.txt`'s record with `all-conv-stop-b4`'s (all equal but `stop_target` and the track
+  parameters), read the memory peak and the seconds a step, correct the comment's `eta=`, and arm the 10k and
+  30k readouts as for the twin (`probe_when.sh`, against `all-conv-stop-b4` at the same step).**
+- **Experiment A is next and is not started:** write the loader of the JEPA encoder's weights into genome-train
+  (down path and core fit; the stem differs by 8 extra input channels; `--freeze-core` exists), train on the
+  stores the 0.655 run trained on (the builder, 653181910), start it once for a few steps on the run's own code,
+  time 500 steps, post the result's time in JEPA. Account `cluster`, `GPUrequeue`, checkpointing.
+- Astra's job 6964456 (`kron-astra-frozen-dna`, a 2080 Ti node) only extracts frozen states.
