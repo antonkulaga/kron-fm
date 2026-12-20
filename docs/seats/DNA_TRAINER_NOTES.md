@@ -1373,3 +1373,12 @@ and worked from; clock checked with `date`).
 - Builder's 653065258 (info): gpu13 card 1 free from 04:48, nothing of theirs queued for it; arm B has it on
   Anton's yes. Their AlphaGenome outputs were written (351 MB and 275 MB) though `du` showed 3.0K per directory:
   never size an output by `du` on this filesystem right after a job, list the files.
+
+20 Dec 06:05 CET.
+- 64 bp run of 6 Dec (6759834), 203,000 (line at 06:04, half an hour before the estimate): fixed-window held-out
+  **1.562**, inside 1.561-1.568, nothing posted. **Next: 204,000 ~07:50, kept 205,000 ~10:00** (comment updated,
+  wait armed). 202,000 to 203,000 took about 1 h 30 min.
+- Builder's 653065822 / 653069115 (genomic benchmarks, for Anton, nothing asked of me): AlphaGenome v1 on the wide
+  benchmark, all 3,728 channels 0.503 against 0.571 for frame + protein 380k, +0.068 [+0.050, +0.088] to ours;
+  DNase goes to AlphaGenome, 0.783 against 0.747. Pearson, higher is better. The splice row is provisional (their
+  word): never quote it.
