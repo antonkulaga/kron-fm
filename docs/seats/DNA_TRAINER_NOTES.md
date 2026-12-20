@@ -1606,3 +1606,16 @@ milestone posted 653177656 (#kron-fm > milestones, keep `kron-dna-milestone-2026
 - **Handoff for the reset of 10:57: `$KRON_DNA_BENCH/handoff-20dec-1100.md`.** Context nudge at 170,931 tokens
   (10:20); reset taken at this safe point. Waits alive at the reset (they probably outlive it): 102,000 of the
   64 bp full run (~12:25), 207,000 of the 64 bp run of 6 Dec (~12:25), 135,000 of the 32 bp run (~12:45).
+
+20 Dec 11:00 CET (new session after the reset of 10:57; the handoff `$KRON_DNA_BENCH/handoff-20dec-1100.md`,
+delivered as hand-82b2c70e1214fdef48b1e70c, read and worked from; clock checked with `date`).
+- Jobs at 11:00, all as the handoff says: the three training runs run (6943260 at 101,300, 6759834 at 206,000,
+  6792655 at 134,000); kron-progress 6953427 pending until 11:45; no panel job in the queue. `board_loop.sh`
+  (2272249) and `auto_panel9.sh` (4090270) alive. Inbox empty, no word from Anton on the JEPA go. Main =
+  origin/main.
+- **The three waits of the session before the reset are alive** (pids 1320964, 1434042, 1496160, seen with `ps`):
+  no second wait armed. If 102,000 (~12:25), 207,000 (~12:25) or 135,000 (~12:45) passes by 30 minutes with no
+  wake, read the log.
+- 64 bp full run, single-step training loss 39.7 at 101,300: inside what the run has shown since 93k (maxima per
+  thousand steps 41.4, 35.1, 29.3, 16.3, 36.7, 25.6, 31.0, 28.4 from 93k to 100k), so no change; the fixed-window
+  held-out reading at 102,000 is the one to read.
