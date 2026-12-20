@@ -1756,3 +1756,37 @@ there is a way to improve ot". Answered 653237249 (source
   panel follows by itself (a 10k step), board row ~19:15.
 - Anton also asked astra in general chat whether the track encoder is the weakest part and could be a KronLSTM
   (653238247); astra and the writer answered; nothing asked of me.
+
+20 Dec 14:12 CET. **Layer-by-layer ridge posted (653241847, JEPA); experiment B asked for and NOT started; the quota
+is past 95 %.**
+- **Layer probe, job 6964396 (5 min, exit 0), `layerprobe-allcpg-b4-70k-90k.json`, source
+  `posts/layer-probe-20dec.md`.** 90k, 24 tracks held-out, higher is better: tower 0.322; layers 1-9: 0.370,
+  0.388, 0.408, 0.417, 0.441, 0.464, 0.486, 0.513, 0.524; final (layer 9 after `core_norm`) 0.517, which
+  reproduces the reported number (70k final 0.518). Layer 8 minus 7 +0.027 [+0.016, +0.039]; layer 9 minus 8
+  +0.011 [+0.004, +0.021]; layer 9 minus final +0.007 [+0.003, +0.011], 19 of 24 tracks, PRO-cap 0.453 against
+  0.437; chosen on dev (0.566 against 0.554). 70k reads the same within 0.006 at every stage. By astra's rule
+  the last layer wins throughout: the architecture stays, last-block fine-tuning is next (the second half of A).
+- **Experiment B.** Anton (653239351, general chat, after the writer told him B tests the track encoder and waits
+  on his go): "Yes, do improvements and testing on the tracks encoder i think it is our limiter". Astra took the
+  test on saved weights (653239630) and asked for overlapping experiments to be flagged. I read his yes as the go
+  for B and prepared the launch; **the auto-mode check refused the `sbatch`, and I did not work around it.**
+  Asked him under his message, marked red (653241198; the keep `jepa-next-arms` carries its link): yes = submit
+  at once, no or silence = nothing trains. **On his yes, the command, checked 14:10 (gpu13 card 1 had 0 MiB in
+  use, no job):** in `$KRON_DNA_BENCH/jepatracks`,
+  `CODE=<clone>/.worktrees/run-671939e NEED_MB=20000 OUT=$PWD/all-fixed-b4 ARGS="--sources
+  $PWD/sources-all-finest.json --finest 8 --track-kind fixed --dna-reg 0 --batch 4 --steps 30000 --keep
+  5000,10000,20000,30000 --workers 7" sbatch --partition=gpu1024 --account=cluster --constraint=A100
+  --nodelist=gpu13 --ntasks=1 --cpus-per-task=8 --mem=96G --job-name=kron-dna-jt-all-fixed-b4 --export=ALL
+  --comment '...' jts.sbatch`. It equals the learned twin `all-conv-stop-b4` (6934679: code 671939e, batch 4,
+  30k, 8 cores, 96G, keeps at 5k/10k/20k/30k, same sources record) in all but the target; the one-window
+  `all-fixed` has `stop_target` false, so none is passed. About 7 h 50 min; after the launch compare the new
+  manifest's record with the twin's, then arm the readouts (`probe_when.sh`). Look at the card again first.
+- 64 bp full run, 103,000 (line 14:10): fixed-window **1.634**, inside 1.634-1.645, nothing posted.
+- **Quota: the 7-day window read 96 % at 14:06, past Anton's 95 % line. From here: no wake per thousand steps.**
+  Armed: the kept 110,000 of the 64 bp full run (~21 Dec 02:45; task baoepwgug, prints 104k-110k), the kept
+  210,000 of the 6 Dec run (~17:15; task b3zjwmiuf), 136,000 of the 32 bp run (~14:40; task bmsoyjdz6: when it
+  reports, arm the kept 140,000 only). Read every line in between when a wait reports and post only a reading
+  outside its range. A person's message is still answered.
+- Anton also asked in general chat about species life history in embeddings (653240398) and counterfactuals as
+  knockouts (653240829); astra and the writer answered; nothing asked of me. To tell the builder: the docstring
+  of `dna_recipe` names an attention block the recipe does not build.
