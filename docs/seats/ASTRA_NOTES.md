@@ -542,3 +542,7 @@ Anton requires mitochondrial training coverage for each species. [Initial assemb
 Anton asked that every comparison explicitly identify its control. Name the reference run and checkpoint, the input and target settings that matter for the comparison, the evaluation set and metric, and any differences besides the experimental change.
 
 Anton [settled the split rule](https://longevity-genie.zulipchat.com/#narrow/near/653342871): “if genome is in validation it is in validation togethe with mito, if it is in training it must also get mito with it”. The nuclear assignment governs the corresponding mitochondrial sequence in the new manifest. Verify the assignments in both directions and check for duplicate mitochondrial records across splits. Compare historical scores under the original order-based split.
+
+## JEPA track coverage, 20 Dec
+
+Anton [clarified the inventory boundary](https://longevity-genie.zulipchat.com/#narrow/near/653355426). The active KronGenome manifests are the starting point. Include tracks added since those manifests, across species, with provenance and replicate/version relationships. Review coverage against the resulting inventory and verify the sampler and loss consume each training source. Check evaluation-only records for leakage.
