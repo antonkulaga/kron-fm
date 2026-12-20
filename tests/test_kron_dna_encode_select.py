@@ -88,3 +88,21 @@ def test_a_replicate_with_one_strand_only_is_left_out_and_runs_are_never_mixed()
     r, d = sel.choose_all(old + new, [P, M])                                             # then the newest run
     assert accs(d) == {P: ["ENCFF020", "ENCFF022"], M: ["ENCFF021", "ENCFF023"]}
     assert sel.choose_all([f("ENCFF030", [1], P, "x"), f("ENCFF031", [1], M, "y")], [P, M]) is None
+
+
+def test_a_pinned_experiment_keeps_its_run_against_the_newest_and_a_reversed_one_exchanges_its_strands():
+    """The two corrections that a rule cannot find (each measured, see the module): ENCSR192NBO stays on its 2018
+    run though a newer one exists, and ENCSR916YUR's plus-labelled file is the minus channel. Any other
+    experiment is untouched by either."""
+    old = [f("ENCFF793LGY", [1], P, "/analyses/ENCAN314FIB/", "2018", True),
+           f("ENCFF319RAC", [1], M, "/analyses/ENCAN314FIB/", "2018", True)]
+    new = [f("ENCFF046XIT", [1], P, "/analyses/ENCAN407QPI/", "2021", True),
+           f("ENCFF151QTK", [1], M, "/analyses/ENCAN407QPI/", "2021", True)]
+    for pick in (sel.choose, sel.choose_all):
+        newest = pick(sel.pinned("ENCSR000AAA", old + new), [P, M])[1]
+        kept = pick(sel.pinned("ENCSR192NBO", new + old), [P, M])[1]
+        one = lambda d: {k: [x["accession"] for x in (v if isinstance(v, list) else [v])] for k, v in d.items()}
+        assert one(newest) == {P: ["ENCFF046XIT"], M: ["ENCFF151QTK"]}
+        assert one(kept) == {P: ["ENCFF793LGY"], M: ["ENCFF319RAC"]}
+    assert (sel.strand_of("ENCSR916YUR", P), sel.strand_of("ENCSR916YUR", M)) == ("M", "P")
+    assert (sel.strand_of("ENCSR000AAA", P), sel.strand_of("ENCSR000AAA", M)) == ("P", "M")

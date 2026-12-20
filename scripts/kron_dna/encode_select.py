@@ -44,6 +44,16 @@ WANT = {
     "STARR-seq": ["control normalized signal"],
 }
 STRAND = {"plus strand signal of unique reads": "P", "minus strand signal of unique reads": "M"}
+# Experiments whose two strand files carry each other's label: the file ENCODE lists as plus follows the genes of
+# the minus strand. Measured, never assumed: mean RNA-seq target at annotated splice sites of the channel's own
+# strand over the other strand's (chr1 32-160 Mb), 0.05 and 0.03 for ENCSR916YUR as labelled, where the other 40
+# channels of its store read 12 or more (20 Dec 2026). The correction was first made by hand in one table
+# (28 Nov) and lost when the table was written again; it lives here so that no selection loses it.
+REVERSED_STRAND = {"ENCSR916YUR"}
+# Experiments held on one processing run against the rule's choice, each with its measured reason. ENCSR192NBO:
+# the newer run's files (2021, ENCAN407QPI) hold signal on 0.4 % of bases, the 2018 run's on 13.6 %, same
+# replicate, and the two correlate 0.64 in 32-base cells (20 Dec 2026).
+PINNED_RUN = {"ENCSR192NBO": "ENCAN314FIB"}
 FIELDS = ["accession", "dataset", "assay_term_name", "output_type", "file_size", "biological_replicates",
           "target.label", "biosample_ontology.term_name", "href", "status", "analyses.@id", "preferred_default",
           "date_created"]
@@ -59,6 +69,20 @@ def search(assembly: str) -> list[dict]:
 
 def analysis_of(f: dict) -> tuple:
     return tuple(sorted(x["@id"] if isinstance(x, dict) else x for x in (f.get("analyses") or [])))
+
+
+def pinned(experiment: str, fs: list[dict]) -> list[dict]:
+    """An experiment's files, cut to its pinned processing run where it has one (:data:`PINNED_RUN`)."""
+    run = PINNED_RUN.get(experiment)
+    if run is None:
+        return fs
+    return [f for f in fs if any(a.strip("/").split("/")[-1] == run for a in analysis_of(f))]
+
+
+def strand_of(experiment: str, output_type: str) -> str:
+    """``P`` or ``M`` for a stranded output type: the label's, exchanged for :data:`REVERSED_STRAND`."""
+    s = STRAND[output_type]
+    return {"P": "M", "M": "P"}[s] if experiment in REVERSED_STRAND else s
 
 
 def choose(fs: list[dict], want: list[str]) -> tuple[tuple, dict] | None:
@@ -136,11 +160,11 @@ def main(out: Path, assembly: str = typer.Option(...),
             by_exp[(a, f["dataset"])].append(f)
     rows = []
     for (assay, exp), fs in sorted(by_exp.items()):
-        got = (choose_all if all_replicates is True else choose)(fs, WANT[assay])
+        e = exp.strip("/").split("/")[-1]
+        got = (choose_all if all_replicates is True else choose)(pinned(e, fs), WANT[assay])
         if got is None:
             continue
         r, d = got
-        e = exp.strip("/").split("/")[-1]
         for ot in WANT[assay]:
             for f in (d[ot] if all_replicates is True else [d[ot]]):
                 own = ",".join(map(str, sorted(f.get("biological_replicates") or []))) if all_replicates is True else ",".join(map(str, r))
@@ -151,7 +175,7 @@ def main(out: Path, assembly: str = typer.Option(...),
                                  url=f"{API}{f['href']}",
                                  # the store's channel id: a stranded pair is <experiment>_P and _M, else the file
                                  # (with every replicate listed, the experiment: its files share the channel)
-                                 channel=(e + "_" + STRAND[ot]) if ot in STRAND else (e if all_replicates is True else f["accession"])))
+                                 channel=(e + "_" + strand_of(e, ot)) if ot in STRAND else (e if all_replicates is True else f["accession"])))
     df = pl.DataFrame(rows).with_row_index("i")
     out.parent.mkdir(parents=True, exist_ok=True)
     df.write_csv(out, separator="\t")
