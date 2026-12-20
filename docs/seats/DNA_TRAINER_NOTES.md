@@ -2216,3 +2216,21 @@ runs; state report rewritten.**
   base" although the session start had printed all five parts.
 - D at 17,600 at 22:56 (wait for data down to 0.14 s once the liver and benchmark jobs had ended). E (6969598,
   gpu1) had no step line 13 min after its restart: check it.
+
+20 Dec 23:15 CET. **The continuation is announced; the "file system limit" is withdrawn; handoff for a reset:
+`$KRON_DNA_BENCH/handoff-20dec-2315.md`.**
+- **Continuation: step 100,100 at 23:03, loss 1.199; announced in general chat (653350811, source
+  `posts/avg-started-20dec.md`) with the control in full; last step ~10:00, rows ~12:00; the decision keep is
+  edited (653341008); comment updated.** The run's fixed-window values to compare with: 1.638, 1.637, 1.634,
+  1.631, 1.634 at 101k-105k.
+- **Withdrawn (653351002 in JEPA, 653351032 to the rigger): D's wait for data fell from 0.50 s a step (22:43) to
+  0.07 (23:05) with all ten twins stepping.** The wait ran 22:13-22:55, during the start-ups of eight twins,
+  four liver jobs, a benchmark and the full run's evaluation; cause not separated. D alone on gpu12 runs at
+  0.35 s a step, so an A100 card does help a small twin. **D ends ~00:15 (verdict ~00:30); 8x256 then moves to
+  its card; J to A's card at ~01:05.** E stays on its small card (0.79 s a step, verdict ~02:40): moving it was
+  right for the continuation's start and cost E about an hour. The long run's cycle (126 min for 106k->107k) is
+  inside its earlier range (117-129), so no slowdown of the long runs is shown.
+- The builder took the human fall on the liver channels (653350027). State post updated 23:10.
+- **Lesson: a causal claim about the cluster waits for a second measurement** before it goes to Anton.
+- The next three runs and their devices: none waits to start. Moves: 8x256 -> gpu12 card 1 (~00:15), J ->
+  gpu13 card 1 (~01:05), then A's extension only if its 10k row asks for it.
