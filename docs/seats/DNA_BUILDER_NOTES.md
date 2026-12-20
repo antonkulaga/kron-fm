@@ -3768,3 +3768,37 @@ decimals). Store target on the wide grid against the NTv3 1-bp target binned by 
 - The assemble job 6962890 was cancelled by me after it wrote the store's record: what remained was the
   one-at-a-time source check, replaced by the array 6963946 (8 parts, `check_stranded_store.py source --part`,
   ffbd7dd, from the worktree `.worktrees/run-reps2`).
+
+### All four stores built; source checks; what changes for a head; replicates of unequal depth (2026-12-20 14:18 CET)
+
+| store (replaces) | channels | a mean of several files | single, other run | source check on chr1, Pearson min / median |
+|---|---|---|---|---|
+| `tss3-stranded-v4-bin32` (`-v2-bin32`, tss890) | 890 | 638 | 0 | 0.9602 / 0.9999 on 666 channels; 224 rerunning (array 6964487) |
+| `rnaseq-stranded-v4-bin32` (`-v3-bin32`, rna462b) | 462 | 274 | 34 | 0.9085 / 0.9956 (v3 at 128: 0.8947 / 0.9926) |
+| `rnaseq-rest-v3-bin32` (`-v2-bin32`, rna42r) | 42 | 22 | 2 | 0.9775 / 0.9968 (v2: 0.9781 / 0.9974) |
+| `benchmark-rest-v2-bin128` (`-v1-bin128`, bench9) | 9 | 3 | 0 | 0.9965 / 1.0000 |
+
+No signal cell lost and none spurious in any check. Same ids in the same order as the store each replaces.
+The first tss3 check array (6963946) lost parts 0 and 1 to its one-hour limit on one slow node (93 and 88 of
+112 rows done); their channels rerun as 6964487, 8 parts of 28. Collect with the glob over
+`source-check-tss3-stranded-v4-bin32/part*.json` (parts 2 to 7 of 8, and 0,1,8,9,16,17,24,25 of 32).
+
+**What changes under a head that continues from a checkpoint.** A single-file channel on its old file keeps its
+scale and non-zero mean exactly (and its cells are the old store's). A channel that is now a mean has its own:
+the non-zero mean, the divisor of the training target, is 0.61 times the old one at the median on tss3 (0.04 to
+2.75), 0.92 on rnaseq (0.09 to 1.95), 1.00 on rna42r, 0.98 on bench9. So the target of such a channel steps in
+scale at the switch. A variant that keeps the old constants for every channel is one more build (the cells of
+the mean channels again, about an hour and a half of jobs); which the first run needs is the trainer's to say.
+
+**The extreme ratios are depth, not units.** ENCSR000CKL (CAGE): the store in use held a replicate whose
+smallest non-zero value is 4.84 per million (about 0.2 million reads); the other replicate's is 0.084. Both are
+per million reads, so the mean is in the same unit, and it weighs the shallow replicate's shot noise as much as
+the deep one's signal. PRO-cap files are whole counts, where the plain mean is the pooled count. A mean weighted
+by depth would be the pooled estimate for the normalised assays too, and would leave the panel's convention
+(the plain mean, exact on nine targets). Kept as built; `depth_survey.py` counts the channels whose files
+differ in depth by more than 2 and 5 times (`depth-survey.json`, running).
+
+**Anton, 14:00 CET, in the JEPA and general topics (read only by their first lines; quota at 96 %):** the track
+encoder is the limiter and astra tests it on saved weights; experiments may run in parallel and use A100 cards.
+Nothing was asked of this seat by name. Architecture changes that come out of astra's test are this seat's to
+build.
