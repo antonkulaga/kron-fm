@@ -1313,7 +1313,7 @@ and worked from; clock checked with `date`).
 - **Waits armed in this session:** the 64 bp full run's line at 98,000; the gpu11 runs' lines at 202,000 (~04:35)
   and 131,000 (~04:55) together.
 
-20 Dec 05:05 CET. **90k JEPA run finished (6947905 COMPLETED 04:32, 90,000 steps); verdict posted 653062377
+20 Dec 04:45 CET (first labelled 05:05: my clock ran ahead again; `date` said 04:48). **90k JEPA run finished (6947905 COMPLETED 04:32, 90,000 steps); verdict posted 653062377
 (#kron-fm > JEPA, keep `kron-dna-jepa-90k-verdict`, source `$KRON_DNA_BENCH/jepatracks/posts/verdict-90k.md`).**
 - End readouts 6958317 / 6958318 (started by the waiters at 04:33, done 04:38; files `probe-allcpg-b4-90k.json`,
   `cprobe-allcpg-b4-90k.json`): **per CpG 0.749 against 0.676, +0.073 [+0.053, +0.100]; 24 tracks 0.517 against
@@ -1329,11 +1329,11 @@ and worked from; clock checked with `date`).
   above 17,000 MiB in use. They cancel on my word if the twin (arm B) gets Anton's yes before then.** The job
   carries my prefix, so the jobs watcher will wake me for its end too: let it go.
 - Job ledger: the 90k run had no row; added (both job ids, code ac2fb50, control). Backup `ledger.tsv.bak-20dec`.
-- State report rewritten to 04:55 and re-kept.
+- State report rewritten (04:45) and re-kept.
 - **gpu11 readings:** 64 bp run of 6 Dec at 202,000: 1.564 (inside 1.561-1.568). **32 bp run of 8 Dec at 131,000:
   1.692**, 0.003 below 1.695-1.698 of 122k-130k, posted as one reading (653062476). Next: 203,000 ~06:35 and
   132,000 ~07:10 (job comments updated; one wait armed in this session for both; post only outside 1.561-1.568
-  and 1.692-1.698). The 64 bp full run's 98,000 ~05:15 (wait armed; post only outside 1.636-1.645).
+  and 1.692-1.698). The 64 bp full run's 98,000 ~05:00 (5.8 s a step at 04:48; wait armed; post only outside 1.636-1.645).
 - The 130k panel of the 32 bp run of 8 Dec ran by itself (03:00-04:00, all shards COMPLETED); the board loop adds
   its row.
 - **This file no longer names the account** (builder's 653061562: their scan reads `docs/` from 999615c, with
@@ -1343,3 +1343,6 @@ and worked from; clock checked with `date`).
   `change-priming`.
 - Builder's next merge, when they ask: e5c9e47, 644f1c2, 9307c66, 3108322 (D16 in the decisions ledger), 999615c,
   119a49d and their merge a729cc9.
+- **Handoff for the reset of 04:50: `$KRON_DNA_BENCH/handoff-20dec-0450.md`.** Context nudge at 173,455 tokens
+  (04:47); reset taken at this safe point. The waits armed in this session end with it: the next session arms
+  them first (98,000 ~05:00; 203,000 ~06:35 with 132,000 ~07:10).
