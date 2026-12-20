@@ -1945,3 +1945,20 @@ improvements are doing".
   checkpoint on it once they send it. Told them the 32 bp run reads `rna462b` at 128 bases.
 - Still to tell the builder: the stale docstring of `dna_recipe`. Still to file (kit, idle turn): the two small
   reports of the 10:57 handoff.
+
+20 Dec 20:17 CET. **E started; the builder's two wrong stores.**
+- **E: job 6968073 (`all-trkkron-stop`, a 2080 Ti node, submitted 20:17), code worktree `run-26b9ffd` (the
+  builder's `--track-kind kronlstm`: a track encoder of KronLSTM blocks with its own weights, 4.43 M parameters
+  against 1.53 M on their kernel test), args of the one-window learned run with the track kind changed:
+  `--sources sources-all-finest.json --finest 8 --track-kind kronlstm --stop-target --dna-reg 0 --steps 30000
+  --keep 5000,10000,20000,30000`.** It is the test Anton asked for ("Which is the weakest, track encoder? Can
+  we use KronLSTM there", then "Yes, do improvements and testing on the tracks encoder", then D17). Control
+  reused: `all-conv-stop` (0.438 at 30k), as for D. A wait is armed on its step 500 (task bpnrrmxnu); then the
+  same checks and readout waiters as D.
+- D (6967949) started 20:05, still in start-up at 20:16. Both announced with times in JEPA (653326xxx, read the
+  id from the ledger if needed): 10k readouts ~22:45 (D), ~23:15 (E); final ~03:30, ~04:30. **Correct the times
+  in JEPA once each has 500 steps.**
+- **The builder (653326069, important, acknowledged): `rnaseq-rest-v3-bin32` (ENCSR916YUR, strands exchanged)
+  and `rnaseq-stranded-v4-bin32` (ENCSR192NBO, wrong processing run) each held one wrong experiment; both are
+  rebuilt in place, not to be read before they say so (~21:49). The stores my runs train on now are right.** No
+  run of mine reads any averaged store. They post once when all eight stores have passed.
