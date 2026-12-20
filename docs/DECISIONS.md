@@ -219,3 +219,30 @@ was once entered, never as permission.
 
 Recorded by dna-builder, 20 Dec 2026, on reading the kit's base again at v0.1.390: a decision the person makes is
 written into this ledger by the seat they gave it to (D267), which this one had not been.
+
+## D18 — A species' mitogenome goes wherever its nuclear genome goes (2026-12-20)
+
+Anton, 20 Dec, in the longevity genomics topic: "you must make sure that in this for or another, the mitochodnria
+for each species is present in training set"
+([653341760](https://longevity-genie.zulipchat.com/#narrow/near/653341760)), and, to dna-builder's question
+whether the 59 training species inside the mitochondrial store's 16 held-out orders are trained on: "I mean if
+genome is in validation it is in validation togethe with mito, if it is in training it must also get mito with
+it" ([653342871](https://longevity-genie.zulipchat.com/#narrow/near/653342871)).
+
+Decided: a mitogenome's split is its nuclear genome's split. Every species whose nuclear genome trains has its
+mitogenome in the training set, every record of it where the store holds several; a genome moved to validation
+as a whole takes its mitogenome with it. In the runs of today every genome of the genome table trains
+(validation is chromosomes held out inside each genome), so every roster species' mitogenome is trained on,
+the 59 in the held-out orders included. Mitogenomes of species with no nuclear genome in the runs keep the
+split by order, and the held-out mitochondrial score is read on those. dna-builder builds the new store
+version with the genome and the split of each record; the trainer checks it through the sampler and puts it
+into the runs at their next restart; astra reviews the matches and the split.
+
+Why: a species half in training and half held out leaves both the training set and the evaluation unclear,
+and the longevity work needs the mitochondrion of every species it compares.
+
+Rejected: keeping the 16 orders held out whole, which left dog, cat and 57 more training species without
+their mitogenome in training. The held-out mitochondrial score of the runs is not comparable across the
+restart that takes the new store.
+
+(D17 is on main; D16 is on the builder's branch. The number 18 was the next free one over both on 20 Dec.)
