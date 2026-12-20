@@ -1246,3 +1246,21 @@ worked from).
   are the seats' state; the scan does not read `docs`). Left as it is; say it to Anton only if he asks what the
   public repository still carries.
 - Kit report filed: #1379 ("never given the base" after a `/clear`). The to-file list is empty.
+
+20 Dec 01:10 CET.
+- **90k JEPA run at 70k (posted 652990934, #kron-fm > JEPA; jobs 6955053 / 6955054; files
+  `jepatracks/probe-allcpg-b4-70k.json`, `cprobe-allcpg-b4-70k.json`; post source `jepatracks/post-70k.md`)**: per
+  CpG **0.742** against 0.676 (+0.067 [+0.047, +0.095]); 24 tracks **0.518** against 0.515 (+0.003 [-0.010,
+  +0.021], not shown to differ, half-width 0.016). Own trend at 10k / 20k / 30k / 50k / 70k: 24 tracks 0.431 /
+  0.462 / 0.492 / 0.511 / 0.518; per CpG 0.702 / 0.717 / 0.747 / 0.736 / 0.742. Step 70,650 at 01:09, 0.62 s a
+  step: **end ~04:30, end readouts and verdict ~04:45** (waiters 1576674 / 1576675). Job comment and the state
+  report (re-kept) carry it.
+- Builder's 652981146 (reacted): **merge 8c6cc7c as planned; their e5c9e47 (`term_map.py`, its tests, the terms
+  table) rides the next merge.** Suite 6954529 still running at 01:05.
+- The 64 bp run of 6 Dec's panel at 200,000 started by itself at ~01:00 (`kron-dna-*-scratch128-200k`); the board
+  loop adds its row.
+- The "never given the base" notice came to this session too, at its second prompt (a seat wake); added to kit
+  #1379 as a comment.
+- **Waits armed in this session (background tasks, they end with the session):** the suite job leaving the queue;
+  the 64 bp run's line at 97,000.
+- Context nudge at 176,773 tokens (01:03). Reset after the merge and the launcher cleanup have landed.
