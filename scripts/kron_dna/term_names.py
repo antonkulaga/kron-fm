@@ -97,17 +97,32 @@ def names_of_ntv3(meta: dict) -> list[str]:
     return [ntv3_biosample(t.get("assay", ""), t.get("description", "")) for t in meta.get("tracks", [])]
 
 
+def genome_of(source: str) -> str:
+    """The genome a source string names.
+
+    Our own stores are recorded as ``<genome>/<store>``; the NTv3 tracks as ``ntv3/<genome>``, because they
+    are read from a genome's own manifest rather than from a store under it. **The parts are the other way
+    round**, so splitting on the slash and taking the first part makes ``ntv3`` a genome and loses the four
+    that NTv3 actually covers."""
+    a, _, b = source.partition("/")
+    return b if a == "ntv3" else a
+
+
 def inventory(rows: list[tuple[str, str, str]]) -> dict:
     """``(source, assay, name)`` rows -> folded key -> what the table reports: the spellings folded together,
-    how many channels carry each, and which sources use it."""
+    how many channels carry each, which sources use it, and **which genomes**.
+
+    The genomes are what makes the table answer a question worth asking: a name held in more than one genome
+    is a biosample we could train one head on across species, and a name held in one is not."""
     out: dict = {}
     for source, assay, name in rows:
         key = fold(name)
-        rec = out.setdefault(key, dict(spellings={}, channels=0, sources=set(), assays=set()))
+        rec = out.setdefault(key, dict(spellings={}, channels=0, sources=set(), assays=set(), genomes=set()))
         rec["spellings"][name] = rec["spellings"].get(name, 0) + 1
         rec["channels"] += 1
         rec["sources"].add(source)
         rec["assays"].add(assay)
+        rec["genomes"].add(genome_of(source))
     return out
 
 
@@ -140,17 +155,22 @@ def main(argv: list[str]) -> None:
     named = {k: v for k, v in inv.items() if k}
     blank = inv.get("", dict(channels=0))["channels"]
     with open(out_tsv, "w") as f:
-        f.write("folded\tchannels\tspellings\tn_spellings\tsources\tassays\n")
+        f.write("folded\tchannels\tspellings\tn_spellings\tsources\tgenomes\tassays\n")
         for key, rec in sorted(named.items(), key=lambda kv: (-kv[1]["channels"], kv[0])):
             assays = ",".join(sorted(a for a in rec["assays"] if a))
+            genomes = ",".join(sorted(g for g in rec["genomes"] if g))
             f.write(f"{key}\t{rec['channels']}\t{' | '.join(sorted(rec['spellings']))}\t"
-                    f"{len(rec['spellings'])}\t{len(rec['sources'])}\t{assays}\n")
+                    f"{len(rec['spellings'])}\t{len(rec['sources'])}\t{genomes}\t{assays}\n")
     multi = sum(1 for r in named.values() if len(r["spellings"]) > 1)
+    shared = {k: v for k, v in named.items() if len(v["genomes"]) > 1}
     print(f"skipped {skipped} NTv3 copies under tracks/: the same tracks are read from each genome's "
           f"ntv3/tracks.json, which names them")
     print(f"{len(rows):,} channels from {len({r[0] for r in rows})} stores -> {len(named):,} distinct folded "
           f"names ({sum(len(r['spellings']) for r in named.values()):,} spellings; {multi} names written more "
           f"than one way); {blank:,} channels name no biosample")
+    print(f"{len(shared):,} names are held in more than one genome "
+          f"({sum(v['channels'] for v in shared.values()):,} channels): what a head could be trained on "
+          f"across species")
     print(f"wrote {out_tsv}")
 
 

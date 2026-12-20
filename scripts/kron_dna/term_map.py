@@ -239,7 +239,9 @@ def main(argv: list[str]) -> None:
     counts: dict = {}
     chan: dict = {}
     done = done_ch = total_ch = 0
-    out = ["\t".join(["folded", "channels", "spellings", "term_id", "term_label", "how"])]
+    out = ["\t".join(["folded", "channels", "spellings", "genomes", "term_id", "term_label", "how"])]
+    cross = cross_ch = 0
+    spread: dict = {}
     for r in body:
         folded = r[col["folded"]]
         tid, label, how = with_encode(folded, match(folded, ix), enc) if enc else match(folded, ix)
@@ -254,12 +256,23 @@ def main(argv: list[str]) -> None:
         if tid:                      # counted by whether a row carries an id, never by the wording of how
             done += 1
             done_ch += n
-        out.append("\t".join([folded, r[col["channels"]], r[col["spellings"]], tid, label, how]))
+        genomes = r[col["genomes"]] if "genomes" in col else ""
+        if tid and genomes.count(",") >= 1:       # an id and more than one genome
+            cross += 1
+            cross_ch += n
+            spread[genomes.count(",") + 1] = spread.get(genomes.count(",") + 1, 0) + 1
+        out.append("\t".join([folded, r[col["channels"]], r[col["spellings"]], genomes, tid, label, how]))
     out_tsv.write_text("\n".join(out) + "\n")
     print(f"{done:,} of {len(body):,} names carry an ontology id "
           f"({done_ch:,} of {total_ch:,} channels)")
     for h in sorted(counts, key=lambda k: -counts[k]):
         print(f"  {h}: {counts[h]:,} names, {chan.get(h, 0):,} channels")
+    print(f"{cross:,} names carry an id *and* are held in more than one genome ({cross_ch:,} channels)")
+    print("  these are genomes, not species: two assemblies of one species count as two, and we hold no "
+          "assembly-to-species map, so this is an upper bound on what is cross-species")
+    for k in sorted(spread, reverse=True)[:1]:
+        print(f"  the widest spans {k} genomes; by genome count: "
+              + ", ".join(f"{g}: {spread[g]}" for g in sorted(spread, reverse=True)))
     print(f"wrote {out_tsv}")
 
 

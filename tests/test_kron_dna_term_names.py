@@ -84,3 +84,25 @@ def test_the_ntv3_copies_under_tracks_are_not_counted_twice():
     assert not TN.is_ntv3_store("atac-v1-bin128")
     assert not TN.is_ntv3_store("liver-chip-villar2015-v1-bin128")
     assert not TN.is_ntv3_store("rnaseq-stranded-v3-bin32")
+
+
+def test_the_ntv3_source_string_names_its_genome_the_other_way_round():
+    """Our stores are `<genome>/<store>`; NTv3 tracks are recorded as `ntv3/<genome>`, because they come
+    from a genome's own manifest rather than a store under it. Splitting and taking the first part would
+    make `ntv3` a genome and lose the four that NTv3 actually covers."""
+    assert TN.genome_of("hg38/encode_dnase") == "hg38"
+    assert TN.genome_of("ntv3/ntv3_cattle") == "ntv3_cattle"
+    assert TN.genome_of("ntv3/hg38") == "hg38"
+    assert TN.genome_of("mm39/x") == "mm39"
+    assert TN.genome_of("nostore") == "nostore"
+
+
+def test_the_inventory_records_which_genomes_hold_a_name():
+    """A name held in more than one genome is a biosample a head could be trained on across species; one
+    held in a single genome is not, and the table has to say which."""
+    rows = [("hg38/a", "RNA-seq", "Liver"), ("mm39/b", "RNA-seq", "liver"),
+            ("ntv3/ntv3_rat", "RNA-seq", "liver"), ("hg38/c", "ATAC-seq", "K562")]
+    inv = TN.inventory(rows)
+    assert inv["liver"]["genomes"] == {"hg38", "mm39", "ntv3_rat"}
+    assert inv["liver"]["channels"] == 3
+    assert inv["k562"]["genomes"] == {"hg38"}, "one genome is a fact about the name, not a gap"
