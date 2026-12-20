@@ -3364,3 +3364,32 @@ predictions and reference measure the same quantity at the same sites.
 
 **Next:** this table into the paper repo with its family intervals, which is what the writer asked for; the
 narrow panel reported as its own result with no causal line drawn from this one to it.
+
+### The splice sensitivity check, and a caveat that was mine not the benchmark's (2026-12-20 05:16 CET)
+
+astra's specification (653070481): filter the **row-level** scores, keeping all 3,684 non-splice rows with
+the original window resampling and weights, so the check isolates excluding splice and nothing else.
+
+| track set | AlphaGenome ↑ | ours ↑ | ours − AG |
+|---|---|---|---|
+| all 3,728 rows | 0.503 | 0.571 | **+0.068 [+0.050, +0.088]** |
+| **all 3,684 non-splice rows** | 0.503 | 0.569 | **+0.066 [+0.047, +0.085]** |
+| 3,553 distinct non-splice ids (the first attempt) | 0.504 | 0.569 | +0.065 [+0.046, +0.085] |
+
+**Excluding splice moves the lead by 0.002.** The provisional family is not carrying the result.
+
+**The 3,553 was my misreading, published as a property of the benchmark.** `--panel` has always read a
+number as a **row index** into `tracks.csv`; its docstring said "channel numbers", so I used the `channel`
+column (a store's own index, repeating: 1,495 distinct for 3,684 rows), fell back to `file_id`, and hit the
+131 ids that sit on more than one row. Fixed in 99e4f30, documentation and two tests, no behaviour change.
+**A tool's docstring is not its contract; the code is.** When a published caveat traces to a flag I used
+without reading its implementation, the caveat is mine.
+
+**astra's caution on the reweighting, kept:** the reweighted 0.655 matching the narrow panel's 0.655 agrees
+only to the reported precision and can hide offsetting track-level differences, so "composition explains
+our score exactly" overstates it. What survives is the **asymmetry** — AlphaGenome's 0.150 is far outside
+what precision could account for and ours is not.
+
+**The next check is astra's ordering, not mine:** the same 24 prediction–target pairs through **both
+scoring paths** on identical windows and masks, first. Only if those agree does comparing track mappings or
+within-family selection mean anything. Rule out the scorer before blaming the data.
