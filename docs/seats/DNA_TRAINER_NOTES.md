@@ -1454,3 +1454,14 @@ and worked from; clock checked with `date`).
   nothing posted. 1 h 36 min per 1000 steps twice running, 35 h 51 min left of the limit: about step 227k at
   21 Dec 21:07 (comment updated). **Next: 206,000 ~10:50; kept 210,000 with its panel ~17:15** (wait armed for
   206,000). `kept checkpoint-step205000.pt` was not yet logged at 09:16 (it follows the full evaluation).
+
+20 Dec 09:20 CET.
+- **har at 100k (6960947, done 09:18, all four shards exit 0) reads the same 196 `dnase196b` channels in the same
+  order as at 90k** (`index.json` differs only in source, label, step and commit a88d60c -> ac2fb50). So the har
+  and, by the same head, the eqtl column at 100k are read like the earlier rows.
+- **24-track benchmark at 100k (6960864, done 09:18): 0.610** against AlphaGenome 1 at 0.705 (Pearson, higher is
+  better; rank 4 of the board's runs). The run's own rows: 0.577 / 0.580 / 0.593 / 0.578 / 0.622 / 0.620 / 0.610 at
+  40k to 100k; a move of 0.010 is inside what this column moved between earlier checkpoints, so no word on it
+  alone. It is in `board/tracks24.tsv`.
+- Panel still running at 09:19: asb x4 (since 09:05, about an hour), genes 6960953, vexseq 6960948 (started 09:18);
+  eqtl x2 and mfass x2 wait for nodes. **Board row for scratch64full-100k ~10:30-11:00.**
