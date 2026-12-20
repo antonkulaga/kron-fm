@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 spec = importlib.util.spec_from_file_location(
     "track_pair_ci", Path(__file__).resolve().parents[1] / "scripts" / "kron_dna" / "track_pair_ci.py")
@@ -205,3 +206,24 @@ def test_blocking_the_draws_does_not_change_the_result(tmp_path):
             assert np.allclose(whole[g], part[g], equal_nan=True), g
     one = TP.compare(ma, mb, groups, [len(want)], draws=500, seed=0)
     assert one["all"]["ci95"][0] > 0                        # the weaker side is behind, blocked or not
+
+
+def test_two_pieces_that_claim_the_same_window_are_refused(tmp_path):
+    """The refusal the per-fold arrangement rests on, which had no test. A model scored per fold is only
+    comparable because each window has exactly one fold entitled to score it: AlphaGenome's fold-1 holds
+    out 23 of the wide benchmark's windows and fold-3 the other 18, with no overlap. Two pieces claiming
+    one window means the subsets are not what they were taken to be, and preferring either would hide that
+    behind a number."""
+    want, good, _ = toy()
+    np.save(tmp_path / "t.npy", want)
+    (tmp_path / "tracks.csv").write_text("channel,file_id,assay\n0,E0,ATAC\n1,E1,ATAC\n2,E2,RNA\n3,E3,eCLIP\n")
+    np.save(tmp_path / "a1.npy", good[[2, 3, 4, 5]])
+    np.save(tmp_path / "a2.npy", good[[5, 6, 7]])                      # window 5 in both
+    (tmp_path / "a1.json").write_text(json.dumps(dict(windows=[2, 3, 4, 5])))
+    (tmp_path / "a2.json").write_text(json.dumps(dict(windows=[5, 6, 7])))
+    np.save(tmp_path / "same.npy", good)
+    with pytest.raises(ValueError, match="overlap"):
+        TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+                a=f"ref={tmp_path / 'a1.npy'}@{tmp_path / 'a1.json'}+{tmp_path / 'a2.npy'}@{tmp_path / 'a2.json'}",
+                b=[f"same={tmp_path / 'same.npy'}"], rescale_a=True, draws=50, seed=0)
+    assert not (tmp_path / "out.json").exists(), "nothing is written when the pieces do not partition"
