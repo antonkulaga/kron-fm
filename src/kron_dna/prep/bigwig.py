@@ -47,6 +47,48 @@ class Pow2(Signed):
         return np.exp2(self.bw.values(*a, **k))
 
 
+class Mean:
+    """Several bigWigs of one channel read as their per-base mean: an experiment's replicates, where ENCODE publishes
+    one signal file per replicate and none pooled. Each file weighs alike. A position without a value in a file
+    counts as zero there, and so does a contig the file does not list (a count file leaves out what holds no
+    read); a position without a value in every file stays missing, and a contig no file lists is unobserved, as for
+    one file. ``sign`` is the files' common one (:class:`Signed`); files of unlike sign are refused."""
+
+    def __init__(self, bws) -> None:
+        self.bws = list(bws)
+        signs = {b.sign for b in self.bws}
+        if not self.bws or len(signs) != 1:
+            raise ValueError(f"a channel's files must share one sign convention, got {sorted(signs)}")
+        self.sign = signs.pop()
+        self._have = [b.chroms() for b in self.bws]
+
+    def chroms(self, *a):
+        out: dict = {}
+        for h in self._have:
+            for c, n in h.items():
+                out[c] = max(out.get(c, 0), n)
+        return out.get(a[0]) if a else out
+
+    def values(self, c, a, z, numpy=True):
+        tot = np.zeros(z - a, dtype=np.float64)
+        seen = np.zeros(z - a, dtype=bool)
+        for b, h in zip(self.bws, self._have):
+            n = min(z, h.get(c, 0))                              # a shorter or absent contig: zeros past its end
+            if n <= a:
+                continue
+            x = np.asarray(b.values(c, a, n, numpy=True), dtype=np.float64)
+            ok = np.isfinite(x)
+            tot[:n - a] += np.where(ok, x, 0.0)
+            seen[:n - a] |= ok
+        out = (tot / len(self.bws)).astype(np.float32)
+        out[~seen] = np.nan
+        return out
+
+    def close(self) -> None:
+        for b in self.bws:
+            b.close()
+
+
 def sample_windows(rows, rng, n, width=100_000, have=None, split=None, tries=200_000):
     """``n`` windows of ``width`` bases at random on contigs the bigWig lists; with ``split``, only windows whose bases
     are at least 90 % training split (code 1), so held-out chromosomes never calibrate an encoding."""

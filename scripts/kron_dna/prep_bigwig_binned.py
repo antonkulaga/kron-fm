@@ -28,6 +28,12 @@ names the same source file (size and time), bin, percentile, split and ``--exact
 again, and the store's two tables are always assembled anew); ``--convert-only`` stops there, so
 several jobs can convert parts of one selection; a last run on the whole list assembles ``target.f16``, ``log1p.f16``
 and ``binned.json``, then checks random cells against the bigWig read again.
+
+Rows of the selection that share a ``channel`` are one track: the per-base mean of their files
+(``kron_dna.prep.bigwig.Mean``; ``encode_select.py --all-replicates`` writes such a table, an experiment's replicates
+per strand). The mean is taken on the signal as read, before the scale, the clip and the target's transform, each
+file weighing alike, and the scale and the non-zero mean are the mean signal's own. Such a track's ``file`` in the
+record is its files joined by ``+``; ``files`` and ``replicates`` list them.
 """
 from __future__ import annotations
 
@@ -50,27 +56,37 @@ PART = f".part.{socket.gethostname()}.{os.getpid()}"
 _G: dict = {}
 
 
-def one(fid: str) -> dict:
+def open_track(src: Path, fid: str, log2_ratio: bool):
+    """A track's signal: its bigWig, or for a channel of several files (``fid`` their names joined by ``+``) their
+    per-base mean."""
     import pyBigWig
 
-    from kron_dna.prep.bigwig import Pow2, ScanStats, Signed, nonzero_mean, scale_of, scan
+    from kron_dna.prep.bigwig import Mean, Pow2, Signed
+
+    each = [(Pow2 if log2_ratio else Signed)(pyBigWig.open(str(src / f"{m}.bigWig"))) for m in fid.split("+")]
+    return each[0] if len(each) == 1 else Mean(each)
+
+
+def one(fid: str) -> dict:
+    from kron_dna.prep.bigwig import ScanStats, nonzero_mean, scale_of, scan
     from kron_dna.prep.transforms import decode_u8, encode_u8, targets_np
 
     rows, total, src, out, b = _G["rows"], _G["total"], _G["src"], _G["out"], _G["bin"]
     side = out / "cells" / f"{fid}.json"
-    key = track_key(src / f"{fid}.bigWig", b, _G["percentile"], _G["split_id"], _G["exact"])
+    key = track_key([src / f"{m}.bigWig" for m in fid.split("+")], b, _G["percentile"], _G["split_id"], _G["exact"])
     key["constants"] = list(_G["constants"][fid]) if fid in _G["constants"] else None
     key["log2_ratio"] = bool(_G["log2_ratio"])
     key["rna"] = bool(_G["rna"][fid])
+    key["chain"] = _G.get("chain_id")                       # before the cache is asked: the record holds it too
     if side.exists():
         old = json.loads(side.read_text())
         if same_build(old.get("built_from"), key):
             return old
-    bw = (Pow2 if _G["log2_ratio"] else Signed)(pyBigWig.open(str(src / f"{fid}.bigWig")))   # minus-strand files may be negative
+    bw = open_track(src, fid, _G["log2_ratio"])                 # minus-strand files may be negative
+    not_listed = {m: sum(r[0] not in h for r in rows) for m, h in zip(fid.split("+"), getattr(bw, "_have", []))}
     if _G.get("chain") is not None:                         # the file is on another assembly: read through the chain
         from kron_dna.prep.lift import Lifted
         bw = Lifted(bw, _G["chain"])
-    key["chain"] = _G.get("chain_id")
     split = _G["split"]
     if fid in _G["constants"]:                              # another store's, so a head trained on it continues
         sc, nz = _G["constants"][fid]
@@ -103,16 +119,22 @@ def one(fid: str) -> dict:
         arr.astype(np.float16).tofile(tmp)
         os.replace(tmp, dst)
     info = {"file": fid, "log1p_scale": sc, "nonzero_mean": nz, "sign": bw.sign, "built_from": key, **stats.info()}
+    if not_listed:                                          # a channel of several files: contigs each one leaves out
+        info["contigs_not_listed"] = not_listed
     Path(str(side) + PART).write_text(json.dumps(info))
     os.replace(str(side) + PART, side)
     return info
 
 
-def track_key(source: Path, bin: int, percentile: float, split_id: str, exact: bool) -> dict:
-    """What a track's cached cells were built from: a cache with another key is stale."""
-    st = source.stat()
-    return dict(source=source.name, size=st.st_size, mtime_ns=st.st_mtime_ns, bin=bin, percentile=percentile,
-                split=split_id, exact=bool(exact))
+def track_key(source: Path | list[Path], bin: int, percentile: float, split_id: str, exact: bool) -> dict:
+    """What a track's cached cells were built from: a cache with another key is stale. A channel of several files
+    names them all, in order (a list where one file gives a value)."""
+    many = [source] if isinstance(source, Path) else list(source)
+    st = [p.stat() for p in many]
+    one_ = lambda v: v[0] if len(v) == 1 else v
+    return dict(source=one_([p.name for p in many]), size=one_([x.st_size for x in st]),
+                mtime_ns=one_([x.st_mtime_ns for x in st]), bin=bin, percentile=percentile, split=split_id,
+                exact=bool(exact))
 
 
 def same_build(old: dict | None, key: dict) -> bool:
@@ -121,7 +143,7 @@ def same_build(old: dict | None, key: dict) -> bool:
     recorded and is taken as built with the assay the selection states now."""
     if old is None:
         return False
-    return {"rna": key["rna"], **old} == key
+    return {"rna": key["rna"], "chain": None, **old} == {"chain": None, **key}   # no ``chain`` recorded: none
 
 
 def _init(g: dict) -> None:
@@ -143,10 +165,6 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
                                                "from theirs to this genome's; the signal is carried over base by "
                                                "base (kron_dna.prep.lift), bases without a counterpart stay empty")
          ) -> None:
-    import pyBigWig
-
-    from kron_dna.prep.bigwig import Pow2, Signed
-
     log2_ratio = log2_ratio is True
     exact = exact is True                      # a caller that passes none gets the byte encoding, as before
     fixed = {}
@@ -160,10 +178,18 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
     rows = [(r["chrom"], r["start"], r["end"], r["offset"]) for r in idx.iter_rows(named=True)]
     total = int((idx["end"] - idx["start"]).sum())
     with open(select) as f:
-        sel = list(csv.DictReader(f, delimiter="\t"))
+        listed = list(csv.DictReader(f, delimiter="\t"))
+    assert len({r["file"] for r in listed}) == len(listed), "a file is listed twice"
+    members: dict = {}                                      # channel -> its rows, in the table's order
+    for r in listed:
+        members.setdefault(r.get("channel") or r["file"], []).append(r)
+    for i, rs in members.items():
+        if len({(r["experiment"], r["assay"], r.get("output_type")) for r in rs}) != 1:
+            raise typer.BadParameter(f"channel {i}: its rows differ in experiment, assay or output type")
+    # one row per track: a channel of several files is their mean, named by its files joined with "+"
+    sel = [dict(rs[0], file="+".join(r["file"] for r in rs)) for rs in members.values()]
     files = [r["file"] for r in sel]
-    ids = [r.get("channel") or r["file"] for r in sel]
-    assert len(set(files)) == len(files) and len(set(ids)) == len(ids), "a file or channel is listed twice"
+    ids = list(members)
     (out / "cells").mkdir(parents=True, exist_ok=True)
     split_path = (split or genome / "ntv3" / "split.u8").resolve()
     g = dict(rows=rows, total=total, src=bigwigs, out=out, bin=bin, percentile=scale_percentile, exact=exact,
@@ -205,7 +231,7 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
     pick = [r for r in rows if r[2] - r[1] > 50 * bin]
     pear = np.zeros(t)
     for k, fid in enumerate(files):
-        bw = (Pow2 if log2_ratio else Signed)(pyBigWig.open(str(bigwigs / f"{fid}.bigWig")))
+        bw = open_track(bigwigs, fid, log2_ratio)
         if cmap is not None:
             bw = Lifted(bw, cmap)
         xs, ys = [], []
@@ -245,13 +271,22 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
                 constants_taken=sum(f in fixed for f in files),
                 grid=f"cell k = global bases [k*{bin}, (k+1)*{bin}) of the genome's layout",
                 strand="stranded pairs by channel id (_P plus, _M minus)" if stranded else "unstranded",
+                replicates=("a channel listed with several files is their per-base mean, each file weighing alike, "
+                            "taken before the scale and the target's transform; a base or contig a file lacks counts "
+                            f"as zero there: {sum(len(rs) > 1 for rs in members.values())} of {t} channels")
+                if any(len(rs) > 1 for rs in members.values()) else "one file per channel",
                 tracks=[dict(channel=k, id=ids[k], **{c: r.get(c) for c in ("experiment", "file", "assay", "biosample",
                                                                              "target", "output_type")},
                              **{c: infos[r["file"]][c] for c in ("log1p_scale", "nonzero_mean", "nan_share",
                                                                  "observed_bases", "negative_values", "unobserved_contigs")},
                              sign=infos[r["file"]].get("sign", 1.0),
                              check_pearson_cells_vs_bigwig=float(pear[k]),
-                             **{c: prov.get(r["file"], {}).get(c) for c in ("assembly", "md5", "size", "lab")})
+                             **{c: prov.get(r["file"], {}).get(c) for c in ("assembly", "md5", "size", "lab")},
+                             **(dict(files=[m["file"] for m in members[ids[k]]],
+                                     replicates=[m.get("bio_reps") for m in members[ids[k]]],
+                                     md5s=[prov.get(m["file"], {}).get("md5") for m in members[ids[k]]],
+                                     contigs_not_listed=infos[r["file"]].get("contigs_not_listed"))
+                                if len(members[ids[k]]) > 1 else {}))
                         for k, r in enumerate(sel)])
     (out / "binned.json").write_text(json.dumps(meta, indent=1))
     empty = [ids[k] for k in range(t) if not np.isfinite(pear[k])]

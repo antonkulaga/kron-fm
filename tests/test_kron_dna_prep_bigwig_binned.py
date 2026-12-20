@@ -204,3 +204,104 @@ def test_cache_is_stale_when_the_assay_turns_rna_but_an_older_cache_without_the_
     assert not m.same_build(dict(key, rna=False), key)          # the selection's assay changed: rebuild
     assert m.same_build({k: v for k, v in key.items() if k != "rna"}, key)   # written before the flag existed
     assert not m.same_build(dict(key, bin=32), key) and not m.same_build(None, key)
+
+
+def test_rows_sharing_a_channel_are_stored_as_the_mean_of_their_files(genomes, tmp_path, monkeypatch):
+    """An experiment's replicates, one file each, listed under one channel: the store holds the cells of their
+    per-base mean, the same as a single file that holds that mean. A base one file lacks counts as zero there, and
+    so does a contig it does not list; a channel with one row is built as before."""
+    hgt, root = genomes["hgt"], genomes["root"]
+    idx = pl.read_parquet(hgt / "contigs.parquet").sort("offset")
+    total = int((idx["end"] - idx["start"]).sum())
+    (hgt / "ntv3").mkdir(exist_ok=True)
+    np.ones(total, dtype=np.uint8).tofile(hgt / "ntv3" / "split.u8")
+    bwd = tmp_path / "bw"
+    bwd.mkdir()
+    sizes = [(r["chrom"], int(r["end"])) for r in idx.iter_rows(named=True)]
+    assert len(sizes) > 1
+    rng = np.random.default_rng(0)
+    counts = {fid: {c: np.where(rng.random(n) < 0.3, rng.integers(1, 9, n), 0).astype(np.float64) for c, n in sizes}
+              for fid in ("R1", "R2", "R3")}
+    last = sizes[-1][0]
+
+    def write(fid, vals, leave_out=()):
+        bw = pyBigWig.open(str(bwd / f"{fid}.bigWig"), "w")
+        bw.addHeader([s for s in sizes if s[0] not in leave_out])
+        for c, n in sizes:
+            if c in leave_out:
+                continue
+            nz = np.flatnonzero(vals[c])                    # only the bases with reads: the rest has no value
+            bw.addEntries([c] * len(nz), nz.tolist(), ends=(nz + 1).tolist(), values=vals[c][nz].tolist())
+        bw.close()
+
+    write("R1", counts["R1"])
+    write("R2", counts["R2"], leave_out=(last,))            # a count file without the contig that holds no read
+    write("R3", counts["R3"])
+    mean = {c: (counts["R1"][c] + (0 if c == last else counts["R2"][c]) + counts["R3"][c]) / 3 for c, _ in sizes}
+    write("MEAN", mean)
+    head = "experiment\tfile\tassay\tbiosample\ttarget\toutput_type\tbio_reps\tchannel\n"
+    row = lambda f, r, ch: f"E1\t{f}\tPRO-cap\tK562\t\tplus strand signal of unique reads\t{r}\t{ch}\n"
+    (tmp_path / "reps.tsv").write_text(head + row("R1", "1", "E1_P") + row("R2", "2", "E1_P") + row("R3", "2", "E1_P")
+                                       + "E2\tR1x\tPRO-cap\tK562\t\tplus strand signal of unique reads\t1\tE2_P\n")
+    (tmp_path / "one.tsv").write_text(head + row("MEAN", "1,2", "E1_P")
+                                      + "E2\tR1x\tPRO-cap\tK562\t\tplus strand signal of unique reads\t1\tE2_P\n")
+    write("R1x", counts["R1"])
+    BB = load("prep_bigwig_binned")
+    monkeypatch.setattr(BB, "interim_dir", lambda *p: root.joinpath(*p))
+    run = lambda sel, out: BB.main(tmp_path / sel, bwd, tmp_path / out, name="hgt", bin=16, workers=1,
+                                   scale_percentile=99.99, convert_only=False, provenance=None, check_cells=200,
+                                   split=None, exact=True)
+    run("reps.tsv", "reps")
+    run("one.tsv", "one")
+    a, b = (json.loads((tmp_path / d / "binned.json").read_text()) for d in ("reps", "one"))
+    assert a["ids"] == b["ids"] == ["E1_P", "E2_P"]
+    t0 = a["tracks"][0]
+    assert t0["file"] == "R1+R2+R3" and t0["files"] == ["R1", "R2", "R3"] and t0["replicates"] == ["1", "2", "2"]
+    assert t0["contigs_not_listed"] == {"R1": 0, "R2": 1, "R3": 0}
+    assert "files" not in a["tracks"][1] and a["tracks"][1]["file"] == "R1x"
+    assert "1 of 2 channels" in a["replicates"] and b["replicates"] == "one file per channel"
+    assert np.allclose(a["scales"], b["scales"]) and np.allclose(a["nonzero_mean"], b["nonzero_mean"])
+    for kind in ("target", "log1p"):
+        x, y = (np.fromfile(tmp_path / d / f"{kind}.f16", dtype=np.float16).reshape(-1, 2) for d in ("reps", "one"))
+        assert float(np.abs(x[:, 0]).max()) > 0 and np.allclose(x, y, atol=1e-3, rtol=1e-3)
+    # a second run takes every track's cells from the first (found 20 Dec 2026: the key gained ``chain`` after the
+    # cache was asked, so a rerun built every track again and a piecewise ``--convert-only`` build saved nothing)
+    cell = lambda: {p.name: p.stat().st_ino for p in (tmp_path / "reps" / "cells").glob("*.f16")}
+    before = cell()
+    run("reps.tsv", "reps")
+    assert len(before) == 4 and cell() == before
+    # the mean differs from any one replicate: the single-file channel beside it is not the mean
+    x = np.fromfile(tmp_path / "reps" / "log1p.f16", dtype=np.float16).reshape(-1, 2)
+    assert not np.allclose(x[:, 0], x[:, 1], atol=1e-3)
+    # the build's own check reads the mean of the files again, unclipped (the test genome's scale clips at 1, as above)
+    assert t0["check_pearson_cells_vs_bigwig"] > 0.5
+    assert t0["check_pearson_cells_vs_bigwig"] == pytest.approx(b["tracks"][0]["check_pearson_cells_vs_bigwig"], abs=1e-6)
+    # the two rows of a channel must be one experiment and output type
+    (tmp_path / "bad.tsv").write_text(head + row("R1", "1", "E1_P")
+                                      + "E9\tR2\tPRO-cap\tK562\t\tplus strand signal of unique reads\t2\tE1_P\n")
+    with pytest.raises(Exception, match="differ in experiment"):
+        run("bad.tsv", "bad")
+
+
+def test_the_mean_reader_keeps_a_base_no_file_has_missing_and_refuses_unlike_signs():
+    from kron_dna.prep.bigwig import Mean
+
+    class Fake:
+        def __init__(self, vals, sign=1.0, n=4):
+            self.vals, self.sign, self.n = np.array(vals, dtype=np.float32), sign, n
+
+        def chroms(self, *a):
+            return {"c": self.n}
+
+        def values(self, c, a, z, numpy=True):
+            return self.vals[a:z]
+
+        def close(self):
+            pass
+
+    m = Mean([Fake([1.0, np.nan, 4.0, np.nan]), Fake([3.0, 2.0, np.nan, np.nan]), Fake([2.0, 1.0], n=2)])
+    got = m.values("c", 0, 4)
+    assert got[:3].tolist() == [2.0, 1.0, pytest.approx(4 / 3)] and np.isnan(got[3]) and m.chroms() == {"c": 4}
+    assert m.chroms("c") == 4 and m.chroms("other") is None
+    with pytest.raises(ValueError, match="one sign"):
+        Mean([Fake([1.0]), Fake([1.0], sign=-1.0)])

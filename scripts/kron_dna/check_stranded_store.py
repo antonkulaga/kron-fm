@@ -142,6 +142,7 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
     import pyBigWig
 
     from kron_core.paths import interim_dir
+    from kron_dna.prep.bigwig import Mean, Pow2, Signed
 
     meta = json.loads((store / "binned.json").read_text())
     n, t, b = meta["cells"], meta["n_tracks"], meta["bin"]
@@ -152,9 +153,9 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
         r0 = tr.get("check_pearson_cells_vs_bigwig")
         if r0 is not None and r0 == r0 and r0 >= below:
             continue
-        bw = pyBigWig.open(str(bigwigs / f"{tr['file']}.bigWig"))
-        head = bw.header()
-        sign = -1.0 if head["maxVal"] <= 0 and head["minVal"] < 0 else 1.0
+        # a channel of several files (an experiment's replicates) is their per-base mean, as the store was built
+        each = [(Pow2 if log2_ratio else Signed)(pyBigWig.open(str(bigwigs / f"{m}.bigWig"))) for m in tr["file"].split("+")]
+        bw = each[0] if len(each) == 1 else Mean(each)
         xs, ys = [], []
         for s0, e0, off in zip(idx["start"], idx["end"], idx["offset"]):
             c0, c1 = -(-off // b), (off + e0 - s0) // b               # whole cells inside the stretch
@@ -164,7 +165,7 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
             raw = bw.values(chrom, a, a + (c1 - c0) * b, numpy=True)
             # as the store was built: a ratio from its log2; a file of negative numbers turned (a minus strand);
             # in a file of both signs the negative values are no signal
-            raw = np.nan_to_num(np.exp2(raw)) if log2_ratio else np.maximum(np.nan_to_num(raw) * sign, 0)
+            raw = np.maximum(np.nan_to_num(raw), 0)
             xs.append(np.log1p(raw).reshape(c1 - c0, b).mean(1))
             ys.append(np.asarray(lg[c0:c1, k], dtype=np.float64))
         bw.close()
