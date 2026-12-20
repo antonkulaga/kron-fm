@@ -4150,3 +4150,40 @@ with the trainer.
 **Still owed from before:** the 8-base store (assemble 6968139 running): identity, `replaces`, source
 check in parts, a line to the trainer; then remove `.worktrees/run-const`. The daily line at the first
 turn of 21 Dec.
+
+### `mito-v2` built and handed over; what is owed next (2026-12-20 23:07 CET)
+
+**The store:** `interim/genome/mito-v2` (`contigs.parquet` md5 69b8158a..., `bases.u8` md5 a9a617ca...,
+`manifest.json`, `roster-with-mito.tsv`). 18,233 records: the 18,030 old ones unchanged and first, 203 new.
+Training 17,311, held out 922 (old: 17,037 and 993); 71 records of 63 roster species moved to training; no
+roster record held out; no equal sequence across the split; the same eleven genetic codes. 753 of 850 roster
+species have their mitogenome in training, 97 not (77 no record in NCBI, 13 partial only, 7 UNVERIFIED and
+left out). Of 329 roster genomes with a lifespan 317 have one; of 123 mammals 120 (not: *Saccopteryx
+bilineata*, *Tenrec ecaudatus*, *Onychomys torridus*). Scripts c3467fe (pushed); paper repository 4ba911d
+(`results/mito-roster/`, with a README). **Posted as 653351189** (Anton, trainer, astra; three files attached).
+
+**Two things found on the way, both fixed in the scripts:**
+- The first fetch asked GenBank titles for "complete" and missed assembly projects' organelle records
+  ("genome assembly, organelle: mitochondrion"): 55 more species came with a search that asks nothing of the
+  title and refuses "partial". The first pass is kept as `chosen.first-pass.tsv`.
+- The store's reader says genetic code 1 for a record that annotates no gene; 131 of the new records are
+  such. Their code comes from the taxonomy's mitochondrial code of the species (`code_source`).
+
+**Owed, in this order:**
+1. **The 97 without a record** (my stated next step, no objection asked for): find the mitochondrion in each
+   species' own assembly (`input/genome/<name>/*.fna.gz`), the nearest relative's mitogenome from the store
+   as bait; small CPU jobs with `--nice=100`. No relative's mitogenome under a species' name. Then a
+   `mito-v3` and the count. `bflo_bbhap` (a hybrid taxon) is among the 97; the store holds *Branchiostoma
+   floridae*.
+2. **The trainer's flag, 653349295, acknowledged in 653350027:** after the species liver sets entered (91,000
+   to 100,000 steps of the 64 bp full run) the human liver channels of `chip492b` fell on held-out human
+   windows (H3K27ac -0.031, H3K4me3 -0.043) while the other mammals rose, and the H3K27ac output reads
+   H3K4me3 better (+0.066). Promised from the stores alone: (1) units of the 14 species' liver stores against
+   the human liver channels (value ranges, empty cells, constants, source file type); (2) whether the species'
+   H3K27ac is more promoter-bound than the human track; (3) the human targets on the 96 held-out windows.
+   Its files: `livertransfer/report.md`, `report.json` in the trainer's bench folder.
+3. The trainer's sampler check of `mito-v2` and astra's review: answer what they find.
+4. The 8-base store (assemble 6968139): identity against `tss3-stranded-v2-bin8`, `replaces`, source check
+   in parts, a line to the trainer; then remove `.worktrees/run-const`.
+5. The mitochondrial longevity table (`longevity/mito-longevity-v1.tsv`, c666b45): post it; agree its scoring
+   with the trainer. The daily line at the first turn of 21 Dec.
