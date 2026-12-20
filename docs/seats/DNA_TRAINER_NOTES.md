@@ -2152,3 +2152,37 @@ checked; the continuation's launcher is written; HAR on A's 2k read.**
   reads ~100 MB/s and uses two cores): disk load from the twins' start-ups, no stall. Fixed-window loss so far:
   lowest 1.6312 at 104,000 (my post of 20:5x named 106,000 at 1.632; 104,000 is the lower one). 32 bp run:
   1.6894 at 139,000, its lowest. 6 Dec run 1.5602 at 212,000, in range.
+
+20 Dec 22:50 CET. **A's 5k row posted; the shared file system limits the twins; E back on a small card; the
+averaged-stores continuation started 22:43 on gpu12.**
+- **A at 5,000: 24 tracks 0.490 (0.399 at 2,000).** By assay (2k / 5k): ATAC 0.588 / 0.630, histone 0.467 /
+  0.530, PRO-cap 0.305 / 0.440, polyA RNA 0.241 / 0.445, total RNA 0.411 / 0.397 (`row_by_assay.py`). Posted
+  with the HAR reading of the 2k checkpoint (653346945, JEPA; source `posts/a-5k-20dec.md`), controls named in
+  full. Said there: the 10k row ~01:25, the panel on 10k after it, an extension on the same card if 10k still
+  rises steeply. The twins' times are posted (653345500, source `posts/twins-times-20dec-2230.md`).
+- **The builder added `d_z`, `weight_decay` and `clip` to the JEPA record (f549c30, branch dna-builder,
+  653346038).** Older records stay without them.
+- **The shared file system (/data, BeeGFS) is the limit for the small twins.** D's wait for data per step, means
+  over 500 steps: 0.04-0.07 until step 12,500 (~22:10), 0.11-0.14 while G, H, I, J started (22:13-22:22), 0.32-
+  0.40 from 15,000 (~22:27), single lines to 0.55. D and E then ran at ~0.7 s a step on their A100 cards (0.27 on
+  the card), what a 2080 Ti gives (0.75-0.78, no wait there because the card is the slower part). The long runs
+  feel it: the 64 bp full run's fixed-window evaluation took 296 s at 107,000 (97-188 s earlier today), its
+  steps 5.9-6.4 s (4.9-5.5 at 100k); the two gpu11 runs' fixed evaluations 88-150 s (53-67 s before). A
+  correlation in time, no controlled test. gpu12's other tenant (bp2260, `dorado aligner`, CPU only, 16 cores)
+  holds no card. **Sent to the rigger (653347435, `#agent-chat > cluster`).**
+- **So: no small twin goes onto an A100 card while its loader waits** (the midnight plan to move J and to try
+  two twins on one A100 card is dropped; `jts.sbatch` has `FORCE_CARD` and `move_a100.sh` exists if the wait
+  goes away). **E moved back to a 2080 Ti at 22:42 (`move_2080.sh`: cancelled 6968664 at step 15,050, checkpoint
+  15,000, resubmitted as 6969598 on gpu1, same OUT, ARGS, code `run-26b9ffd`).** D (6968663) stays on gpu12
+  card 1 until it ends (~01:30 at 0.7 s a step).
+- **Averaged-stores continuation: job 6969626, gpu12 card 0, since 22:43; folder
+  `<runs>/N-SCRATCH64FULL-AVGSTORES-FROM100K`, 5,000 steps, code `run-ac2fb50`, account `cluster`, partition
+  `gpu1024`, 128 G.** A waiter (task b8vx58l9l) reports its "resumed at step" line or a refusal. **Then: read
+  the stage's line and the store changes, compare `run_record.json` with the run's, read the first progress
+  line, post in general chat under 653342290 with the result's time (~09:00 the last step, rows ~11:00), update
+  the comment.** At the end the launcher keeps `checkpoint-step105000.pt`; benchmark rows on it and on the
+  run's own kept 105,000 go out by hand (the board loop does not know the new folder).
+- H 8x256 (6969211): at 22:41 it had compiled 134 of ~197 triton kernels (the siblings' count) in 28 min; each
+  restart compiles again (the cache is per job in /tmp).
+- Kit reports of the 22:15 handoff: neither reproduces on v0.1.397 (`watchdog.sh keep` answers; `send` parses
+  `--reply-by`, which needs a `wait:` text and an ISO time with zone). Not filed.
