@@ -3643,8 +3643,56 @@ ours is the pooled one.
 
 | step | state |
 |---|---|
-| fetch of 1,061 files (80 GB), three streams in the session (`fetch.sh`, resumable) | running since 10:53 |
+| fetch of 1,061 files (80 GB), three streams in the session (`fetch.sh`, resumable) | running since 10:56 (the first line of its status file) |
 | tss3 v4 at 32 bases: two convert jobs, then assemble + source check | submit when its files are in |
 | rnaseq v4, rna42r v3 at 32 bases; bench9 v2 at 128 | after their files |
 | ten-row agreement test (procap_trace on the new store) | after tss3 v4 |
 | hand to the trainer: stores, the table, the changed-run list, the test | after the checks |
+
+### The 14-mammal transfer test and the non-human head specification: what exists, and this seat's reading (2026-12-20 11:08 CET)
+
+Searched now, beyond the names: the trainer's `species-recipe/mkargs.py`, its 92k evaluation post and the stores.
+
+- **The head specification exists and trains.** Since 19 Dec the 64 bp full run (continued from step 91,000)
+  trains all 14 liver sets under the human histone head chip492b: a liver channel is the human liver channel of
+  the same mark (the stores' `share.json`, `xheads.channel_keys`). Every one of the 14 genomes has
+  `split-orthologs-v1`. The trainer's first evaluation reads liver marks on 5 species with held-out sequence at
+  0.109 to 0.461. So "the non-human head specification" is **done by the trainer**; nothing of mine is owed on it
+  unless the trainer says what it lacks.
+- **The transfer test, as I read it (my reading, nobody specified it):** does a head that never saw a species'
+  tracks predict its liver H3K27ac and H3K4me3 from its DNA? Arms that need **no new run**:
+  (A) zero-shot: a checkpoint from before the species sets (the 64 bp full run at 91,000 or earlier), read through
+  the human liver channel of the same mark, on each species' held-out bases; (B) the same windows after training
+  (the run at 100,000 and later); (C) controls: the wrong mark's channel against each target, and the human liver
+  channel on human held-out windows as the head's own level. A is the transfer number and exists only for
+  checkpoints up to 91,000.
+- **What no existing run gives:** a species held out after training, since all 14 train. Holding out two or
+  three (one per clade) in the next from-scratch recipe is a real choice with a cost on each side (less training
+  data against a clean test): to raise with the trainer first, then Anton if the trainer sees it as a fork.
+- **To ask the trainer before building anything:** whether its in-run evaluation already scores all 14 or only
+  5, and why 5; whether a fixed window list per species (as `zeroshot/mm10-heldout-v1`, 96 windows) is what it
+  wants from me for arms A and B.
+
+### Replicate-averaged stores: jobs submitted, session stopped at the usage limit (2026-12-20 11:15 CET)
+
+Queue now: 6962890 kron-dna-build-reps-tss3-asm PENDING;6962888 kron-dna-build-reps-tss3-c0 RUNNING;6962889 kron-dna-build-reps-tss3-c1 RUNNING;6962885 kron-dna-build-reps-bench9 RUNNING;
+
+- **Jobs** (account and partition for kill-safe short CPU work, 2 h asked from the measured 2.6 min a file):
+  6962885 bench9 (`benchmark-rest-v2-bin128`, assemble and source check in one job); 6962888 and 6962889 convert
+  the two pieces of tss3; 6962890 assembles `tss3-stranded-v4-bin32` after both (`afterok`) and runs the source
+  check. Logs in `stranded-reps-v4/logs/`. **No watcher is armed for them**: read the queue and the logs first.
+- **Fetch:** the three streams (`fetch.sh`, a background task of the stopped session) were still on the RNA-seq
+  files, no failure up to now. If they died with the session, rerun `fetch.sh`: it resumes.
+- **Next, in order:** (1) when `rnaseq.tsv` and `rnarest.tsv` have every file, submit for each two convert pieces
+  and an assemble as for tss3 (`build.sbatch TABLE OLD NEW convert|assemble`; rnaseq: old
+  `rnaseq-stranded-v3-bin32`, new `rnaseq-stranded-v4-bin32`; rnarest: old `rnaseq-rest-v2-bin32`, new
+  `rnaseq-rest-v3-bin32`); (2) the ten-row test, `scorer-check/procap_trace_v4.py <new tss3 store> OUT.json`
+  (it reproduces the morning's numbers on the store in use, checked), read against
+  `READING-before-the-number.md`; (3) read `scorer-check/histone_863.out` (the panel's histone file among five
+  candidates; a background task of the stopped session, rerun `histone_863.py` if the file is short); (4) hand
+  the trainer the stores, the per-store table, the `*.changed-run.json` lists and the test, and ask the two
+  questions on the 14-mammal test (section above); (5) record the stores in the paper repository; (6) remove the
+  worktree `.worktrees/run-reps` once no job runs from it.
+- **Home is full** (51 GB of 51 GB): told the rigger by direct message 653183225; four other seats reported it too.
+  The kit's ledger is not recording from this session.
+- **Posted today:** 653181910 (to Anton under 653178001: the trio first; edited once for a wrong file count).
