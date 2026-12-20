@@ -1556,3 +1556,11 @@ window-resampled interval exists for this pair (the probe would have to score bo
   the environment's `triton`, a read from the shared filesystem) and passed on the launcher's own second try.
 - Context nudge at 170,931 tokens (10:20): reset after the 100k row is read, the state report rewritten and the
   milestone line posted; the waits for 134,000 (~10:45) and 206,000 (~10:50) of the session before are alive.
+
+20 Dec 10:47 CET.
+- **32 bp run of 8 Dec (6792655), 134,000 (line at about 10:45; the wait of the session before the reset reported
+  it, task b7ds8ll1h): fixed-window held-out 1.691**, 0.001 below 1.692-1.698, so posted as one reading
+  (653175149, general chat). **Next: 135,000 with its kept checkpoint ~12:45, then its panel by itself; post only
+  outside 1.691-1.698** (comment updated, wait armed in this session). 133,000 to 134,000 took about 2 h. At
+  135,000 recompute the comment's `eta=`: 84.5 h were left of the limit at 10:46, which at 2.0 h per 1000 steps
+  is about step 176k, not the 167k written at 2.4 h.
