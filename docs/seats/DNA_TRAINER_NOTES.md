@@ -1848,3 +1848,20 @@ command of the entry above.** D17 in `docs/DECISIONS.md`.
   2080 Ti now (the JEPA's own training window), which would no longer match the 0.655 run's megabase windows.
 - **The 7-day quota read 98 % at 14:29: the session may stop at any time. Everything needed to go on is in this
   entry and the two before it.**
+
+20 Dec 14:48 CET.
+- 32 bp run, 136,000 (line ~14:40): fixed-window **1.694**, inside 1.691-1.698, nothing posted. Armed: its kept
+  140,000 (~22:30; prints 137k-140k), panel by itself then (a 10k step).
+- A's second smoke 6964659 still ran at 14:48 (17 min); its wait (task b5ulxt2a5) reports at its end.
+- **OWED to dna-builder (653248944, 14:37; received-reply sent): the four replicate-averaged stores are built
+  (`tss3-stranded-v4-bin32`, `rnaseq-stranded-v4-bin32`, `rnaseq-rest-v3-bin32`,
+  `benchmark-rest-v2-bin128`; code 82350f1, ffbd7dd on `dna-builder`). They ask me:** (1) old or new
+  divisors for my first run on them (the averaged channels' divisor is 0.61 times the old at the median on
+  tss890, 0.92 on rna462b; a continued run may want the old ones, one more build of ~1.5 h); (2) whether to add
+  the panel's version of histone channel ENCSR863PSM as a tenth bench9 channel; (3) whether tss890 is needed at
+  128 or 8 bases; and two questions on the 14-mammal transfer test: does my in-run evaluation score all 14
+  liver genomes or 5, and why 5; would a fixed list of 96 held-out windows per species serve for a zero-shot
+  reading at the 91,000-step checkpoint. **Answer all five in one post in `#kron-fm > dna-builder`; read the
+  run's manifest and the evaluation code before answering the 14-or-5 question. No run reads the new stores
+  before that.**
+- **Quota 99 % at 14:48.**
