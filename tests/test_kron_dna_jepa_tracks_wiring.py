@@ -45,3 +45,49 @@ def test_option_checks(jgenomes, tmp_path, monkeypatch, more, words):
     res, _ = run(new, monkeypatch, jgenomes["root"], tmp_path / "bad", JB.SMALLJ + ["--steps", "2", "--batch-size", "2"]
                  + more)
     assert res.exit_code != 0 and words in " ".join(res.output.replace("│", " ").split())
+
+
+def test_a_deeper_recipe_keeps_its_slow_heads_only_when_asked_and_the_default_is_what_every_run_had():
+    """``--n-layers 12`` alone drops the slow heads (the recipe gave them to 384 x 9 only), so depth and slow
+    heads would change together; ``extend`` keeps the nine layers' rows and gives the added layers the ninth's,
+    ``window`` cuts every range to the training window, ``none`` drops them. The default is unchanged."""
+    import importlib.util
+    from dataclasses import asdict
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "jepa_tracks_recipe", Path(__file__).parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py")
+    JT = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(JT)
+    nine = JT.dna_recipe()
+    assert nine.layer_tiers == JT.RECIPE_TIERS and (nine.n_heads, nine.head_dim, nine.n_layers) == (8, 128, 9)
+    assert nine.coarse_ratio == 0                                   # no attention block is built
+    assert JT.dna_recipe(384, 12).layer_tiers == [] and JT.dna_recipe(256, 9).layer_tiers == []     # as before
+    deep = JT.dna_recipe(384, 12, tiers="extend")
+    assert deep.layer_tiers[:9] == JT.RECIPE_TIERS
+    assert deep.layer_tiers[9:] == [[l, 2, lo, hi] for l in (9, 10, 11) for lo, hi in ((3000, 30000), (30000, 300000))]
+    a, b = asdict(JT.dna_recipe(384, 9, tiers="extend")), asdict(nine)
+    assert a == b                                                   # at nine layers extend is the run's own recipe
+    cut = JT.dna_recipe(384, 12, tiers="window", window=131072).layer_tiers
+    assert {(lo, hi) for _, _, lo, hi in cut} == {(3000, 30000), (30000, 131072)} and len(cut) == 15
+    assert {(lo, hi) for _, _, lo, hi in JT.tiers_for(9, "window", 32768)} == {(3000, 30000), (16384, 32768)}
+    assert JT.dna_recipe(384, 6, tiers="extend").layer_tiers == [r for r in JT.RECIPE_TIERS if r[0] < 6]
+    assert JT.dna_recipe(384, 12, tiers="none").layer_tiers == []
+    wide = JT.dna_recipe(384, 9, n_heads=6, head_dim=96)
+    assert (wide.n_heads, wide.head_dim) == (6, 96)
+    with pytest.raises(ValueError, match="slow heads take 4 heads"):
+        JT.dna_recipe(384, 9, n_heads=4)
+    with pytest.raises(ValueError, match="extend, window or none"):
+        JT.dna_recipe(384, 9, tiers="deep")
+
+
+def test_a_checkpoint_from_before_an_option_resumes_as_the_same_settings():
+    """A resume compares the saved track settings with those asked now. A checkpoint written before ``pred_kind``
+    and ``track_heads`` existed lacks them; filled with their defaults it is the same run, and a real change
+    (another predictor) still differs."""
+    from kron_dna import jtrack as J
+
+    now = J.JTrackConfig(channels=[5, 3], stores=["a", "b"]).to_dict()
+    old = {k: v for k, v in now.items() if k not in ("pred_kind", "pred_width", "pred_blocks", "pred_heads", "track_heads")}
+    assert old != now and J.filled(old) == now
+    assert J.filled(old) != J.JTrackConfig(channels=[5, 3], stores=["a", "b"], pred_kind="kronlstm").to_dict()

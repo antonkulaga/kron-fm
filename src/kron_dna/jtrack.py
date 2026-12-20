@@ -79,6 +79,14 @@ class JTrackConfig:
         return asdict(self)
 
 
+def filled(saved: dict) -> dict:
+    """A saved :class:`JTrackConfig` with every field it was written without at that field's default: what a
+    resume compares with the settings asked now. A checkpoint from before an option existed was trained with the
+    option's default, so it is the same run, where comparing the dicts as saved refused it (found 20 Dec 2026,
+    the day ``pred_kind`` and ``track_heads`` were added)."""
+    return JTrackConfig(**saved).to_dict()
+
+
 # ---------------------------------------------------------------------------------------------------------- data
 
 class CpgSites:

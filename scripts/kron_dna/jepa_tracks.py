@@ -64,16 +64,57 @@ def bench() -> str:
 HELD = ("chr8", "chr9")
 
 
-def dna_recipe(d_model: int = 384, n_layers: int = 9, cell: int = 64) -> G.KronGenomeConfig:
-    """The 64 bp full run's encoder (N-SCRATCH64FULL): 256 stem channels, 64-base cells, a 9 x 8-head core with its
-    memory tiers and the attention block after layer 5; no decoder half, no heads, no context ids."""
-    tiers = [[3, 2, 3000, 30000], [4, 2, 3000, 30000], [5, 2, 3000, 30000], [6, 2, 3000, 30000],
-             [6, 2, 30000, 300000], [7, 2, 3000, 30000], [7, 2, 30000, 300000], [8, 2, 3000, 30000],
-             [8, 2, 30000, 300000]]
-    full = (d_model, n_layers) == (384, 9)
-    return G.KronGenomeConfig(d_model=d_model, n_heads=8, n_layers=n_layers, ff_units=3 * d_model, dropout=0.1,
-                              stem_channels=256, n_down=int(math.log2(cell)), arch="v2", decoder="fuse", head_dim=128,
-                              layer_tiers=tiers if full else [], coarse_after=5 if full else 0,
+RECIPE_TIERS = [[3, 2, 3000, 30000], [4, 2, 3000, 30000], [5, 2, 3000, 30000], [6, 2, 3000, 30000],
+                [6, 2, 30000, 300000], [7, 2, 3000, 30000], [7, 2, 30000, 300000], [8, 2, 3000, 30000],
+                [8, 2, 30000, 300000]]       # [layer, heads, shortest, longest half-life in bases]
+
+
+def tiers_for(n_layers: int, mode: str, window: int = 131072, d_model: int = 384) -> list:
+    """The core's slow heads (``layer_tiers`` rows) for a recipe of ``n_layers``.
+
+    - ``""`` (the default, what every run so far had): the 64 bp full run's rows for its own shape, 384 wide and
+      9 layers, and **none for any other shape**. So ``--n-layers 12`` alone is a deeper encoder *without* slow
+      heads: depth and slow heads change together, and the comparison with the 9-layer run says nothing of depth;
+    - ``extend``: the 9-layer rows for the layers that exist, and every layer past the ninth takes the ninth's
+      rows (two heads at 3-30 kb, two at 30-300 kb). A deeper twin that differs from the 9-layer run in depth;
+    - ``window``: as ``extend``, with every range cut to the training window: its longest half-life at most
+      ``window`` bases and its shortest at most half of that. At 131,072 bases the 30-300 kb heads become
+      30-131 kb: as trained so far they are set to remember further than a window reaches;
+    - ``none``: no slow heads, every head keeps its own draw.
+
+    A tier sets where a head's decay starts, no parameter's shape: a checkpoint loads under any of them."""
+    if mode == "":
+        return [list(r) for r in RECIPE_TIERS] if (d_model, n_layers) == (384, 9) else []
+    if mode == "none":
+        return []
+    if mode not in ("extend", "window"):
+        raise ValueError(f"tiers is '', extend, window or none, got {mode!r}")
+    rows = [list(r) for r in RECIPE_TIERS if r[0] < n_layers]
+    top = [r for r in RECIPE_TIERS if r[0] == 8]
+    rows += [[layer, *r[1:]] for layer in range(9, n_layers) for r in top]
+    if mode == "window":
+        rows = [[l, h, min(lo, min(hi, window) // 2), min(hi, window)] for l, h, lo, hi in rows]
+    return rows
+
+
+def dna_recipe(d_model: int = 384, n_layers: int = 9, cell: int = 64, n_heads: int = 8, head_dim: int = 128,
+               tiers: str = "", window: int = 131072) -> G.KronGenomeConfig:
+    """The 64 bp full run's encoder (N-SCRATCH64FULL): 256 stem channels, 64-base cells, a 9 x 8-head core, each
+    head 128 wide, with its slow heads (:func:`tiers_for`); no decoder half, no heads, no context ids. No
+    attention block either: ``coarse_ratio`` stays 0, so the ``coarse_*`` values below build nothing (the
+    trainer, 20 Dec 2026: neither the 90,000-step JEPA checkpoint nor the 64 bp full run holds one). They are
+    kept as they were so that a saved configuration still equals its run's on resume."""
+    rows = tiers_for(n_layers, tiers, window, d_model)
+    slow = {}
+    for layer, heads, _, _ in rows:
+        slow[layer] = slow.get(layer, 0) + heads
+    if slow and max(slow.values()) >= n_heads:
+        raise ValueError(f"the slow heads take {max(slow.values())} heads of a layer's {n_heads}: leave at least one "
+                         "head its own draw (more heads, or tiers 'none')")
+    return G.KronGenomeConfig(d_model=d_model, n_heads=n_heads, n_layers=n_layers, ff_units=3 * d_model, dropout=0.1,
+                              stem_channels=256, n_down=int(math.log2(cell)), arch="v2", decoder="fuse",
+                              head_dim=head_dim, layer_tiers=rows,
+                              coarse_after=5 if (d_model, n_layers) == (384, 9) else 0,
                               coarse_kind="attention", coarse_width=128, coarse_heads=4)
 
 
@@ -278,6 +319,12 @@ def train(out: Path,
           dna_reg: float = typer.Option(1.0, help="factor on the DNA embedding's level, correlation and shape terms "
                                                   "(0: the DNA side is held by the prediction alone)"),
           d_model: int = 384, n_layers: int = 9,
+          n_heads: int = typer.Option(8, help="memory heads per direction of each core layer"),
+          head_dim: int = typer.Option(128, help="width of one memory head (16..256), whatever --d-model"),
+          tiers: str = typer.Option("", help="the core's slow heads: '' (the 9-layer run's for 384 x 9, none for "
+                                             "any other shape, as every run so far) | extend (layers past the "
+                                             "ninth take the ninth's: a deeper twin that differs in depth) | "
+                                             "window (as extend, ranges cut to --window) | none"),
           dtype: str = typer.Option("fp16", help="fp16 | bf16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           checkpoint_core: bool = typer.Option(False, help="recompute each core layer in backward (less memory)"),
           bank: int = typer.Option(16, help="earlier windows whose states (512 cells each, detached) join the "
@@ -302,7 +349,7 @@ def train(out: Path,
         raise typer.BadParameter(f"--finest must divide the encoder's {cell}-base cell")
     srcs = {sp["name"]: Source(sp, finest, window, cell) for sp in specs}
     names = list(srcs)
-    dcfg = dna_recipe(d_model, n_layers, cell)
+    dcfg = dna_recipe(d_model, n_layers, cell, n_heads, head_dim, tiers, window)
     jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
                              sub=1, track_kind=track_kind, track_width=track_width,
@@ -337,7 +384,8 @@ def train(out: Path,
     jt_dicts = {n: jts[n].to_dict() for n in names}
     if ck.exists():
         s = torch.load(ck, map_location="cpu", weights_only=False)
-        if s.get("sources", {names[0]: s["jt"]}) != jt_dicts or s["dna_config"] != asdict(dcfg):
+        was = {n: J.filled(c_) for n, c_ in s.get("sources", {names[0]: s["jt"]}).items()}   # options added since
+        if was != jt_dicts or s["dna_config"] != asdict(dcfg):
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
         emb.load_state_dict(s["emb"])
@@ -361,6 +409,11 @@ def train(out: Path,
                   dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
                   readout_weight=readout_weight, readout_cells=readout_cells,
+                  encoder=dict(d_model=d_model, n_layers=n_layers, n_heads=n_heads, head_dim=head_dim, tiers=tiers,
+                               layer_tiers=dcfg.layer_tiers),
+                  track=dict(kind=track_kind, **(dict(width=track_width, layers=track_layers) if track_kind in
+                                                 ("conv", "kronlstm") else {}),
+                             **(dict(heads=track_heads) if track_kind == "kronlstm" else {})),
                   predictor=dict(kind=pred_kind, **(dict(width=pred_width, blocks=pred_blocks, heads=pred_heads)
                                                     if pred_kind != "mlp" else {})),
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
