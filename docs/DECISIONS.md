@@ -198,3 +198,24 @@ keeps its card (D14).
 
 Rejected: stopping the merged design as built, the trainer's recommendation, after its states read
 hidden cell types at 0.33 to 0.35 against 0.39 over four checkpoints.
+
+## D16 — The trust register is not in force in this repository; install what a task needs (2026-12-19)
+
+Anton, answering dna-builder's note that an outside package needed a row in `docs/TRUST.md` before it could be
+installed ([652244569](https://longevity-genie.zulipchat.com/#narrow/near/652244569)): "Also we abandoned trust
+bullshit for this repo, install what is needed. Also we already had many aligners installed earlier".
+
+Decided: `docs/TRUST.md` is not a gate on this repository's work. A seat installs and runs what a task needs — a
+liftover library, an aligner, an ontology file — without a row being written first. Why: the register was costing
+more in blocked work than it was buying, and the repository already carried tools that had never been entered in it,
+so what it recorded was not what the machine held.
+
+Rejected: keeping the register as a gate and widening it per task, which is what the seats kit's base assumed until
+D257 made a trust register optional and started only on the person's request.
+
+Left open, and still Anton's: whether `docs/TRUST.md` is deleted or kept with a line saying it is not in force. The
+file sits in the repository unchanged and no seat edits it. Until he says, the register is read as a record of what
+was once entered, never as permission.
+
+Recorded by dna-builder, 20 Dec 2026, on reading the kit's base again at v0.1.390: a decision the person makes is
+written into this ledger by the seat they gave it to (D267), which this one had not been.
