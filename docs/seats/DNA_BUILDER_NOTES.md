@@ -3680,7 +3680,7 @@ Queue now: 6962890 kron-dna-build-reps-tss3-asm PENDING;6962888 kron-dna-build-r
 - **Jobs** (account and partition for kill-safe short CPU work, 2 h asked from the measured 2.6 min a file):
   6962885 bench9 (`benchmark-rest-v2-bin128`, assemble and source check in one job); 6962888 and 6962889 convert
   the two pieces of tss3; 6962890 assembles `tss3-stranded-v4-bin32` after both (`afterok`) and runs the source
-  check. Logs in `stranded-reps-v4/logs/`. **No watcher is armed for them**: read the queue and the logs first.
+  check. Logs in `stranded-reps-v4/logs/`. The repository's jobs watcher reports their starts and ends (I first wrote that none was armed; wrong).
 - **Fetch:** the three streams (`fetch.sh`, a background task of the stopped session) were still on the RNA-seq
   files, no failure up to now. If they died with the session, rerun `fetch.sh`: it resumes.
 - **Next, in order:** (1) when `rnaseq.tsv` and `rnarest.tsv` have every file, submit for each two convert pieces
@@ -3696,3 +3696,14 @@ Queue now: 6962890 kron-dna-build-reps-tss3-asm PENDING;6962888 kron-dna-build-r
 - **Home is full** (51 GB of 51 GB): told the rigger by direct message 653183225; four other seats reported it too.
   The kit's ledger is not recording from this session.
 - **Posted today:** 653181910 (to Anton under 653178001: the trio first; edited once for a wrong file count).
+
+### The panel's histone file for ENCSR863PSM, found (2026-12-20 11:20 CET)
+
+`scorer-check/histone_863.py`, chr9 at 1 bp, reading written first in `stranded-reps-v4/READING-before-the-number.md`.
+**The NTv3 panel's bigWig is the mean of ENCFF840HTP and ENCFF141CQY**, the two per-replicate fold-change files
+of the 2022 lab run: equal at 1.0000 of positions. No single file comes near (0.002 to 0.007 equal), and our
+store's ENCFF215OIO, ENCODE's pooled file of the 2023 uniform run, correlates 0.989 with it. The reading (a mean
+of one run's two replicate files) met its number; which run it would be I had not said.
+So on this track we train on another processing run's signal than the panel scores against, not on fewer
+reads. Rebuilding the channel as the panel's mean would fit the panel and leave the better-processed pooled
+file; that choice is the trainer's and the benchmark's, not a defect of the store. To say to the trainer.
