@@ -1407,3 +1407,11 @@ and worked from; clock checked with `date`).
   4090270, alive) submits the panel: **look for the kept line and the panel's jobs at the next wake; first board
   row ~10:30.** **Next reading: 101,000 ~10:40; post only outside 1.634-1.645** (comment updated, wait armed).
   99,000 to 100,000 took 1 h 54 min.
+
+20 Dec 08:45 CET.
+- 32 bp run of 8 Dec (6792655), 133,000 (line at about 08:43): fixed-window held-out **1.694**, inside 1.692-1.698,
+  nothing posted. **Next: 134,000 ~10:45, kept 135,000 ~12:45** (comment updated, wait armed). 132,000 to 133,000
+  took 2 h; the comment's `eta=` (about step 167k at the limit of 23 Dec 23:19) was written at 2.4 h per 1000
+  steps: recompute it at 135,000.
+- 64 bp full run: the full evaluation at 100,000 is logged (held-out 1.628), the `kept checkpoint-step100000.pt`
+  line was not yet there at 08:43 and no panel job is queued: look again at the next wake (205,000 ~09:15).
