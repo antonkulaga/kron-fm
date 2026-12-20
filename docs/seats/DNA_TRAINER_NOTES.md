@@ -2056,7 +2056,7 @@ transfer test is written and its smoke runs.**
   post in `#kron-fm > dna-builder`. `report` has never run: read its first output with care.
 - Watcher lines are held until the window resets: read the queue and the logs by hand at the next turn.
 
-20 Dec 21:57 CET. **D and E run on A100 cards; experiment F (target width) started; Anton answered in JEPA.**
+20 Dec 21:54 CET. **D and E run on A100 cards; experiment F (target width) started; Anton answered in JEPA.**
 - **D (6968663) and E (6968664) on gpu12 since 21:19: 0.28 / 0.29 s a step (0.36 s with the evaluations), resumed
   from 4,250 and 3,250 (E repeated 50 steps; said in JEPA).** Readouts 10k ~22:10 / ~22:15, verdicts ~00:15 /
   ~00:25 (comments updated). The `probe_when.sh` waiters (pids 3373310-13) are alive.
@@ -2079,3 +2079,21 @@ transfer test is written and its smoke runs.**
   smoke (6969031, rows `eval2080/vb/har-jepaheadsA-2k`); the full panel is armed for the 10k checkpoint (log
   `panel-10k.log`). Genes on species not queued.** If the HAR smoke fails on loading, fix before 01:05.
 - Liver test: 10 of 30 genome files written at 21:54; jobs 6968701-04 run.
+
+20 Dec 22:01 CET. **The builder: all eight averaged stores passed (653340032). Anton asked for the go (red).**
+- **Ask 653340998 (general chat, `wait:`), copy in human decisions (keep `kron-dna-decision-averaged-pair`,
+  653341008, source `posts/hd-averaged-pair.md`): one continuation of the 64 bp full run from its kept 100,000
+  checkpoint with the four old-constants averaged stores (`tss3-stranded-v4-v2const-bin32`,
+  `rnaseq-stranded-v4-v3const-bin32`, `rnaseq-rest-v3-v2const-bin32`, `benchmark-rest-v2-v1const-bin128`;
+  `rebuilt=True` takes them), 5,000 steps (my recommendation, ~9 h on one A100 card) or 10,000, or no test.
+  Control reused: the running run's own kept 105,000 / 110,000. Default: nothing trains.** On a yes: launcher
+  from the run's last args with the four stores exchanged, a start of a few steps on the run's code
+  (`run-ac2fb50`), then the card F frees (~02:35); result ~13:00 on 21 Dec; edit the keep to ✅ with his words;
+  D-entry in `docs/DECISIONS.md`.
+- Anton's open JEPA messages are all answered where asked (653340560, 653340587, 653340620, 653340731).
+- **`keep` is `py.sh classes/base/watchdog.py keep ...`; `watchdog.sh keep` says unknown command.** `send` took
+  no `--reply-by` after the text (usage error): to file with the kit at an idle turn.
+- The builder smokes a depth option (their job `kron-dna-build-depth-smoke`); they also fix the two notes on
+  `jepa_tracks.py` tonight.
+- At 21:59: D at 10,750, E at 9,600 (0.29-0.30 s a step); D's 10k readout runs (6969034); F's two jobs in
+  start-up; HAR smoke on A's 2k loads and runs (4 shards); liver test 13 of 30 genome files.
