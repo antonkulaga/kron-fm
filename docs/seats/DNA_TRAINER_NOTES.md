@@ -1996,3 +1996,11 @@ improvements are doing".
   running); `tss3-stranded-v4-v2const-bin8` building (hours); six of eight old-constants stores passed, the
   two RNA ones are assembled again. **Their one post "all passed" is my cue to ask Anton for the matched pair on
   the averaged stores.** Own-constants tss890 at 8 bases: declined for now.
+
+20 Dec 20:36 CET. **Handoff for a reset: `$KRON_DNA_BENCH/handoff-20dec-2040.md`.** Context past 350,000 tokens;
+reset taken at a quiet point: A, D and E train, every readout and benchmark is armed, the notes are current. E at
+step 150 at 20:35 (0.78 s a step, 6.2 GB). Waits alive at the reset (they report into the next session): E's
+step 500, the 64 bp full run's kept 110,000, the 32 bp run's kept 140,000.
+- The next three runs and their devices: none is waiting to start. Running: A on gpu13 card 1 (until ~01:45), D
+  and E on a 2080 Ti node (until ~02:50 and ~03:00). After A the card is free for an extension of A or a
+  four-window twin, only if tonight's numbers ask for one.
