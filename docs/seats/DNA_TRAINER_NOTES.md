@@ -2040,3 +2040,18 @@ transfer test is written and its smoke runs.**
   record, the macaque control. **Filed with the kit: #1462 (jobs watcher, a prefix that begins another seat's),
   #1463 (the echo on a notice-only wake), #1464 (behaviour: a wait armed before a clear reports into the next
   session).** Nothing is left in "to file".
+
+20 Dec 21:20 CET. **Usage limit reached (5-hour window, resets ~00:40): the session stops here. State:**
+- **Anton (653334687): "if A100 is not used do it there we can fit many experiments". D and E moved to gpu12's two
+  cards (0 MiB at 21:16): D = 6968663 (cancelled 6967949 at step 4,250), E = 6968664 (cancelled 6968073 at
+  3,300), same OUT, ARGS, CODE, resumed from `checkpoint.pt`, account `cluster`, partition `gpu1024`.**
+  Answered him. **Owed: read their seconds a step on the A100, check the resume line and that steps go on from
+  4,250 / 3,300, update both comments (`eta=`, `next=`), post the new times in JEPA.** gpu12 is also inside another
+  user's interactive allocation (6922709): if their work appears on a card, say so to the rigger.
+- **A at 2k: 24 tracks 0.399** (row `jepaheadsA-2k`, 20:57); said in the reply; by-assay values not posted yet.
+- **Liver test: smoke passed (4 s a window both strands after ~10 min of start-up). Jobs 6968701-04
+  (`full64-91k` and `full64-100k`, two halves of 15 genomes each, 2080 Ti nodes, ~75 min).** Then, in
+  `livertransfer/` on code `run-ac2fb50`: `liver_transfer.py report $PWD full64-91k full64-100k --table
+  <builder's tsv> --table human-heldout-v1.tsv`; check hg38's own-mark Pearson first (the validity control);
+  post in `#kron-fm > dna-builder`. `report` has never run: read its first output with care.
+- Watcher lines are held until the window resets: read the queue and the logs by hand at the next turn.
