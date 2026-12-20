@@ -2112,3 +2112,43 @@ transfer test is written and its smoke runs.**
   file): every comparison post names the control run, its step, architecture, data and readout in full.**
   16-base against 64-base JEPA (653343433); mitochondria follow the nuclear genome's split (653343457: a
   held-out genome's mitochondrion stays out of training; astra checks the manifest and the sampler).
+
+20 Dec 22:30 CET. **New session after the reset (handoff `handoff-20dec-2215.md` worked). The twins' records are
+checked; the continuation's launcher is written; HAR on A's 2k read.**
+- **All eight twins' manifest records equal the control's (`all-conv-stop`, code 671939e) but for the one option,
+  the parameter counts and the new default fields** (`mdiff.py` in the session scratchpad: flatten both `record:`
+  JSONs). DNA encoder parameters: control 58.0 M; 12 layers 75.0 M (15 tier rows); 8x64 38.0 M; 16x64 56.5 M;
+  32-base cells 56.9 M (track encoder 24.1 M against 29.2 M: half the columns per cell); slow heads cut to the
+  window: same count, ranges 131,072 in place of 300,000. **The record has no `d_z`: told the builder
+  (653344571).**
+- **Measured on the 2080 Ti cards (s a step, memory; 10k / 30k checkpoint):** F 64 0.75, 5.7 GB (00:10 / 04:27);
+  F 256 0.77, 5.8 GB (00:13 / 04:37); G 12 layers 0.94, 6.7 GB (01:02 / 06:25); H 8x64 0.42, 4.6 GB (23:34 /
+  01:58); H 16x64 0.51, 5.8 GB (23:49 / 02:44); I 0.76, 5.7 GB (00:29 / 04:50); **J 32-base cells 1.28, 8.2 GB
+  (01:59 / 09:18): the one that moves to an A100 card at midnight.** Readouts follow a checkpoint by ~20 min.
+- **H 8x256 (6969211, gpu6 card 3) had printed no line 15 min after its start: one core at 100 %, no disk reads,
+  card at 3 GB and 0 %, triton cache filling: it compiles.** The builder's smoke (6969033) measured 4x256 at
+  1.42 s a step against 0.62 for the run's 8x128, so 8x256 will be slow on a small card: a candidate for an A100
+  card too.
+- **HAR on A's 2k checkpoint (frozen 90k JEPA encoder, DNase head trained 2,000 steps), merged and read with
+  `variant_bench.py report-hsub` on `run-e93ef2c` as `panel/report_one.sh` does: differential AUROC 0.670
+  [0.636, 0.701] (n 1,153), chr8/9 0.713 [0.608, 0.793] (n 108).** Board rows for comparison: 64 bp full run at
+  100k 0.659 / 0.684; 64 bp run of 6 Dec at 210k 0.693 / 0.668; frame + protein D at 328k 0.696 / 0.734;
+  untrained 0.481 / 0.594. Not posted yet: goes with A's 5k row.
+- **Averaged-stores continuation, launcher written: `$KRON_DNA_BENCH/avgstores/avg.sbatch` + `mkargs_avg.py`
+  (env OUT, STEPS, CODE=`.worktrees/run-ac2fb50`).** Settled from the code (`cli.genome_train`, ac2fb50):
+  **it is a resume of a copy of `checkpoint-step100000.pt` in a new folder, never `--init`.** `--init` starts a
+  fresh optimizer and a fresh head stage with its warmups (500 steps for the inherited weights), which the
+  control (the run itself from 100,000 to 105,000) did not have; a resume keeps the optimizer, the stage, the
+  cosine schedule and the step counter, and `--xhead-rebuilt` is the resume's option (`xheads.Stage.activate`,
+  rebuilt=True: only `record_sha256` and `.path` may differ). All four stores are `--xhead NAME:PATH` of hg38
+  (tss890, rna462b, rna42r, bench9); bench9 is added to `--xhead-rebuilt`. Checked on `binned.json`: ids,
+  scales, non-zero means, bin, cells, grid and strand are equal in each pair. The args differ from the run's
+  last args in those four paths, the rebuilt list, `--stop-step` and the table's path (diffed). **Not started:
+  no A100 card until D and E end (~23:55). At the start read: "resumed at step", the stage's line, the record
+  against the run's, the first progress line; the EMA file is not carried (the board scores `checkpoint-stepN.pt`,
+  the raw weights).** Whether the store's identity lets bench9 through (`constants_from`, `log2_ratio` are new
+  keys in its `binned.json`) is what the start shows.
+- **The 64 bp full run's evaluation at 107,000 is slow tonight** (last log line 21:51, card at 0 %, the process
+  reads ~100 MB/s and uses two cores): disk load from the twins' start-ups, no stall. Fixed-window loss so far:
+  lowest 1.6312 at 104,000 (my post of 20:5x named 106,000 at 1.632; 104,000 is the lower one). 32 bp run:
+  1.6894 at 139,000, its lowest. 6 Dec run 1.5602 at 212,000, in range.
