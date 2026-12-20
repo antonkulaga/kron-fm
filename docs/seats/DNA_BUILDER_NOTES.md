@@ -3802,3 +3802,27 @@ differ in depth by more than 2 and 5 times (`depth-survey.json`, running).
 encoder is the limiter and astra tests it on saved weights; experiments may run in parallel and use A100 cards.
 Nothing was asked of this seat by name. Architecture changes that come out of astra's test are this seat's to
 build.
+
+### State at 2026-12-20 14:38 CET: replicate-averaged stores handed to the trainer
+
+- **Handed over:** 653248944 in `#kron-fm>dna-builder` (edited once: the changed-run column). The four stores,
+  the ten-row test, the three decisions that are the trainer's (old or own divisors for a continued run; a tenth
+  bench9 channel holding the panel's histone version; other cell sizes), the depth caveat, and the two questions
+  on the 14-mammal test. **No answer yet.**
+- **tss3 source check complete:** 890 channels, Pearson min 0.9602, median 0.9999, nothing lost
+  (`stranded-reps-v4/source-check-tss3-stranded-v4-bin32.json`).
+- **Depth survey:** of the averaged channels, 14 (8 CAGE, 4 RAMPAGE, 2 RNA-seq) have files more than 5 times
+  apart in depth (largest 57.7, ENCSR000CKL), 22 between 2 and 5; PRO-cap files are whole counts.
+- **Paper repository:** `results/replicate-averaged-stores/` at 633675a (tables, checks, readings, provenance).
+- **No job of mine runs; both run worktrees are removed.** Scratch: `stranded-reps-v4/` holds 2,388 files
+  (hard links for the 1,300 older ones), tables, logs and checks.
+
+| open | state |
+|---|---|
+| the trainer's answers to 653248944 | waiting; build the old-divisor variant or the tenth bench9 channel only on its word |
+| the 14-mammal transfer test | design in these notes; two questions asked in 653248944 |
+| a depth-weighted mean for the normalised assays | not built: it would leave the panel's convention; raise only if a run shows the 14 channels hurt |
+| which model the wide bin rule favours on PRO-cap and CAGE | not measured. Every input exists: `track_pair_ci.py`, the predictions under the trainer's `track-wide/pred`, the 110 tss890 rows of `track-wide/v2/tracks.csv`; needs a plain-mean target for those rows read from the source files |
+| parity with the trainer's in-run scorer; the term table's 967 names | unchanged |
+| Anton's thread of 14:00 CET on the JEPA track encoder | astra and the trainer run the tests; an architecture change that follows is this seat's to build. I read only the first lines (quota) |
+| `check_stranded_store.py source` is one channel at a time | 890 channels need the `--part` split; a worker pool inside it would be the proper fix, small, untested |
