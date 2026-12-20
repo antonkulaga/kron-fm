@@ -16,7 +16,10 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LOOK_IN = ("scripts", "src", "tests")
+# From 20 Dec `docs` too. The auto-mode classifier refused a commit to a seat's notes for sensitive
+# information and was right: four absolute scratch paths were going into a tracked file in a public
+# repository, and the scan read only the code folders, so nothing here would ever have caught it.
+LOOK_IN = ("scripts", "src", "tests", "docs")
 # Python, and from 20 Dec the launchers beside it: the shell and SLURM scripts, the lists they read and their notes.
 # The first scan read `*.py` only, and 132 such files under scripts/kron_dna/runs/ named the account unseen.
 SUFFIXES = (".py", ".sh", ".sbatch", ".txt", ".md")
@@ -26,7 +29,10 @@ SUFFIXES = (".py", ".sh", ".sbatch", ".txt", ".md")
 #
 # The seven under scripts/kron_dna/runs/ (the dna-trainer's launchers and board, df1adaf, 11 Dec) came off on
 # 20 Dec: their folders are read from $KRON_FM_DATA (kron_core.paths) and $KRON_DNA_BENCH. The list is empty.
-KNOWN: set = set()
+# 20 Dec, when `docs` joined the scan: two files there name the account and neither is this seat's to edit.
+# DNA_BUILDER.md is a priming, changed only through `change-priming`; DNA_TRAINER_NOTES.md is another seat's
+# notes. Both owners told; they come off as each is cleared.
+KNOWN: set = {"docs/seats/DNA_BUILDER.md", "docs/seats/DNA_TRAINER_NOTES.md"}
 
 
 def account() -> str:
