@@ -3826,3 +3826,37 @@ build.
 | parity with the trainer's in-run scorer; the term table's 967 names | unchanged |
 | Anton's thread of 14:00 CET on the JEPA track encoder | astra and the trainer run the tests; an architecture change that follows is this seat's to build. I read only the first lines (quota) |
 | `check_stranded_store.py source` is one channel at a time | 890 channels need the `--part` split; a worker pool inside it would be the proper fix, small, untested |
+
+### The old-constants variant: code, and the four builds started under the default (2026-12-20 14:51 CET)
+
+The trainer had not answered 653248944. Its first decision has one answer a continued run can load:
+`xheads` refuses a head's store whose scales or non-zero means moved (`activate`, `rebuilt=True` allows
+another record only), so a run that goes on from a checkpoint needs every channel on the old constants. Built
+under that default; the stores with their own constants stay for a run from scratch.
+
+- **Code, 7e7da84:** `prep_bigwig_binned.py --constants STORE --constants-by channel` takes the old store's
+  scale and non-zero mean by channel id, whatever files the channel holds now (by file, the default, a mean found
+  none). Each track's record gains `above_scale_share`: the share of its non-zero bases above the scale, the
+  price of an old ceiling under a mean. Test in `test_kron_dna_prep_bigwig_binned.py` (7 of 7, none skipped).
+- **Stores being built** (cells of the channels already on the old constants are hard links to the v4 cells,
+  `cp -al`; 252, 154, 18 and 6 of them, counted from the records before the jobs):
+
+| new store | constants of | channels built again |
+|---|---|---|
+| `tss3-stranded-v4-v2const-bin32` | `tss3-stranded-v2-bin32` | 638 |
+| `rnaseq-stranded-v4-v3const-bin32` | `rnaseq-stranded-v3-bin32` | 308 (274 means, 34 single files of another run) |
+| `rnaseq-rest-v3-v2const-bin32` | `rnaseq-rest-v2-bin32` | 24 (22 means, 2 single files) |
+| `benchmark-rest-v2-v1const-bin128` | `benchmark-rest-v1-bin128` | 3 |
+
+- **Jobs** (kill-safe account, short partition, `stranded-reps-v4/build-const.sbatch`, worktree
+  `.worktrees/run-const` detached at 7e7da84: leave it until they end): tss3 convert 6964787, 6964788, assemble
+  6964789 after both; rnaseq convert 6964790, 6964791, assemble 6964792 after both; rnarest 6964793; bench9
+  6964794. Times asked from this morning's measured ones (56 and 27 minutes a convert piece, an hour an assemble).
+  A background wait of the session ends when all leave the queue or one fails.
+- **Owed after the builds:** (1) each new record's ids, scales and non-zero means equal to the old store's, read
+  through `xheads.BinnedTrackStore` and `store_differences` (only the record's hash may differ); (2) the
+  source check on chr1 (`check.sbatch STORE N` as an array; 32 parts for tss3); (3) `above_scale_share` per
+  mean channel, its largest values named; (4) the stores into the paper repository's
+  `results/replicate-averaged-stores/`; (5) a line to the trainer under 653248944; (6) remove the worktree.
+- **Not read:** Anton's thread of 14:00 CET beyond its first lines. The kit has no command that reads a topic's
+  history (`read ID` needs the id); a wish to file with the kit at an idle turn.
