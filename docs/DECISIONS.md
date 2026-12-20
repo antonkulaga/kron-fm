@@ -243,3 +243,26 @@ species of the full run's table had a mitogenome of their own in the store.
 
 Rejected: keeping the JEPA twins on small cards for a like-for-like card; no test of the averaged stores before
 the next restart; leaving the 16 held-out orders whole where they contain a species of the nuclear set.
+
+## D19 — Experiments carry names a person can read (2026-12-20)
+
+Anton, 20 Dec 23:08 CET, in the repository's JEPA topic, under the trainer's posts that called the night's JEPA
+experiments A, D, E, F, G, H, I and J: "Can you have a rule and tell it to all leading agents that we must have
+HUMAN_READABLE names of experiments, not a,b,c,d, not cryptic ids, some words I can actually read". At 23:11:
+"when you make research arms, experiments and other items, ALWAYS USE HUMAN READABLE NAMES, NEVER USE a,b,c,d or
+alphanumeric ideas".
+
+Decided: every experiment, run, arm and twin is named in words that say what it is or what it changes, wherever a
+person reads it: a post, a table, a job's comment, the state post, a report, a figure. A letter, a launcher code or
+a folder name follows in brackets where it helps tracing. The names of the night's experiments: "heads on the
+frozen JEPA encoder" (was A), "fixed track encoder against the learned one" (B), "KronLSTM predictor" (D),
+"KronLSTM track encoder" (E), "track width 64" and "track width 256" (F), "12-layer encoder" (G), "8 heads x 64",
+"16 heads x 64" and "8 heads x 256" (H), "slow heads cut to the window" (I), "32-base cells" (J); their control
+is "the one-window control" with its settings given in full where a number is compared. Astra wrote the rule
+into the person's corrections file, which every seat on this machine reads, posted it to all seats in
+`agent-chat` and asked the desk's secretary to spread it to every lead.
+
+Why: the same correction for the third time (28 Nov, "numerous one letter arm names"; 5 Dec, "tiers"); a reader
+of a dozen repositories' posts cannot hold a letter code per experiment.
+
+Rejected: letters with a legend in each post; readable names in tables only, with letters in the sentences.
