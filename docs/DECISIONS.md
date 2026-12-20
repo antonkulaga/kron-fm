@@ -266,3 +266,22 @@ Why: the same correction for the third time (28 Nov, "numerous one letter arm na
 of a dozen repositories' posts cannot hold a letter code per experiment.
 
 Rejected: letters with a legend in each post; readable names in tables only, with letters in the sentences.
+
+## D20 — New JEPA runs take the KronLSTM predictor (2026-12-20)
+
+Anton, 20 Dec 23:14 CET, in the repository's JEPA topic, under the trainer's table of the night's experiments:
+"I thought we were going with kronlstm predictor instead of MLP by default, did we not?". On 19 Dec he had said
+that KronLSTM was the best predictor in the glucose JEPA trios; the seats had turned that into one experiment and
+left the per-cell MLP as the default of every other run.
+
+Decided, as the trainer read him and said back to him (653353402): every JEPA run started from now on has the
+KronLSTM predictor (`--pred-kind kronlstm`), and its control is a run with that predictor. The nine experiments
+already running on the MLP finish on it, each against the one-window control with the MLP; what wins among them
+is repeated on the KronLSTM predictor. He may still say that they restart at once. If the KronLSTM predictor's
+own 30,000-step verdict shows it worse than the MLP, the trainer tells him before starting anything on it.
+
+Why: his experience with the glucose JEPA; at 10,000 steps the KronLSTM predictor read the 24 tracks at 0.393
+against 0.387 (+0.006 [-0.018, +0.037], not shown to differ), with ATAC-seq, polyA RNA and total RNA up.
+
+Rejected: restarting the running experiments tonight (it throws away 700 to 16,300 steps each); the MLP as the
+default until the 30,000-step verdict.

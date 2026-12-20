@@ -2274,3 +2274,27 @@ runs.**
   ~00:10); the 8 heads x 256 twin at 700; the continuation at 100,200 (6.7 s a step). Waiters alive: 20
   `probe_when.sh`, `bench_when.sh 10000`, `panel_when.sh 10000`. Six small-card nodes read idle (gpu3, 4, 5, 7,
   8, 10).
+
+20 Dec 23:25 CET. **Anton's three questions answered (653353402); the results table is a kept post; new JEPA runs
+take the KronLSTM predictor (D20); a long-window JEPA experiment waits on his yes.**
+- **Kept post `jepa-experiments` (653353309, `#kron-fm>JEPA`, source `posts/jepa-experiments-table.md`): every
+  experiment with its result at 10,000 and 30,000 steps or the time due. Edit it at each reading** (`keep
+  dna-trainer jepa-experiments '#kron-fm>JEPA' FILE`), and the state post's table with it. Astra's table
+  (653352488) asked for the same.
+- **D20: every JEPA run started from now on has `--pred-kind kronlstm`** (defaults 2 blocks at 128, 4 heads), its
+  control the KronLSTM predictor experiment (`all-conv-stop-predkron`, ends ~00:10). The running nine finish on
+  the MLP unless he says "restart them".
+- **Red ask, open: a long-window JEPA experiment** (in 653353402; copy in human decisions, keep
+  `hd-long-window-jepa`, 653353481; edit it to ✅ or ↩️ on his answer). On yes: `--window 1048576` on the
+  predictor experiment's args, code `run-1e6d75f`, keep 3750 (equal bases) beside 5000, 10000, 20000, 30000, on
+  gpu12 card 1 after the predictor experiment ends. **Before it starts: a few steps for memory and seconds a
+  step (131 kb takes 6.8 GB; fall back to 524,288); check that a 1 Mb training window cannot cover a held-out
+  readout window (how each source's split is drawn at that window); read the slow heads' ranges and the bank
+  against the longer window; decide the readout's context (131 kb as the others, and 1 Mb).** Without his yes
+  nothing starts, and the cards go as planned: "8 heads x 256" to gpu12 card 1 at ~00:10, "32-base cells" to
+  gpu13 card 1 at ~01:05. With his yes: "8 heads x 256" to gpu13 at ~01:05, "32-base cells" stays.
+- Kit report filed: #1470 (the prompt hook's "never given the base" line; seen again at 23:19 at a wake prompt,
+  wording added as a comment; this session's working directory is the desk's clone, a possible cause).
+- Quota: 5-hour window 87 % at 23:13, watcher lines held until 02:40; a person's message still comes through.
+  **The job watcher's lines are held too: the background waits of this session (the smoke's end, the predictor
+  experiment's end) are what wakes it.**
