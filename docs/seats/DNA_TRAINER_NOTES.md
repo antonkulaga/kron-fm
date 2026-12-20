@@ -2298,3 +2298,11 @@ take the KronLSTM predictor (D20); a long-window JEPA experiment waits on his ye
 - Quota: 5-hour window 87 % at 23:13, watcher lines held until 02:40; a person's message still comes through.
   **The job watcher's lines are held too: the background waits of this session (the smoke's end, the predictor
   experiment's end) are what wakes it.**
+- 23:27: **the 32 bp run kept `checkpoint-step140000.pt` (23:26); fixed-window loss 1.691 at 140,000, lowest
+  1.689 at 139,000.** State post updated (also: the results table's link, D20, the long-window ask).
+- **The builder on the long window (653353883, read from the code, nothing run):** no `--tiers` option (the
+  default slow heads, 3-30 kb and 30-300 kb, are in range at 1 Mb for the first time); **score the probe at
+  `--context 1048576` and at 131072 for both the long-window model and the 131 kb KronLSTM predictor
+  experiment (four numbers, lead with each model at its own context)**; unchecked: the regulariser's 512
+  sampled cells per window (of 16,384) and the 16-window bank at 1 Mb: compare the loss terms' first few
+  hundred log lines with the 131 kb experiment's.
