@@ -217,3 +217,29 @@ Why: the track encoder is the suspected limiter, and the encoder readout rose wi
 
 Rejected: one experiment at a time, each on its own go, as the trainer had asked three times. (D16 is on
 the builder's branch.)
+
+## D18 — Free A100 cards go to experiments; the averaged-stores continuation runs; every species' mitochondrion is trained on (2026-12-20)
+
+Anton, 20 Dec, evening, in the repository's chat, three calls in one hour.
+
+- 21:10 CET, on JEPA experiments D and E running on small cards: "if A100 is not used do it there we can fit
+  many experiments". Decided: an A100 card that reads free is used for the waiting experiment, the small cards
+  being the overflow. D and E were moved to the two free cards at 21:17; the width twins (64 and 256), the
+  12-layer twin and the head-layout twins follow the same rule.
+- 22:05 CET, on the trainer's ask whether one continuation of the 64 bp full run may train on the
+  replicate-averaged stores (5,000 steps, 10,000 steps, or no test): "lets do. Also, I belive in case of
+  krongenome 32 was as good as 64 bins, can we experiment with 32 as well?". Decided: the 5,000-step
+  continuation from the kept 100,000-step checkpoint runs (the trainer's recommended option, no other was
+  named), compared with the running run's own kept checkpoint at 105,000. The "32" is read by the trainer as a
+  JEPA twin with 32-base cells and said back to him as a reading; the other reading, the averaged-stores test on
+  the 32 bp run, is added if he says so.
+- 22:03 CET, on the mitochondria of the newly added species: "you must make sure that in this for or another,
+  the mitochodnria for each species is present in training set". Decided: the builder reconciles and fetches
+  the missing mitogenomes into a new version of the mitochondrial store; the trainer checks it through the
+  sampler and puts it into every run at its next restart and into the JEPA sources.
+
+Why: cards stood idle beside queued experiments; the averaged stores passed their checks; 527 of 824 named
+species of the full run's table had a mitogenome of their own in the store.
+
+Rejected: keeping the JEPA twins on small cards for a like-for-like card; no test of the averaged stores before
+the next restart; leaving the 16 held-out orders whole where they contain a species of the nuclear set.
