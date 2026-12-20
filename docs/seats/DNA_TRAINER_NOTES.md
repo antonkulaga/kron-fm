@@ -2234,3 +2234,43 @@ runs; state report rewritten.**
 - **Lesson: a causal claim about the cluster waits for a second measurement** before it goes to Anton.
 - The next three runs and their devices: none waits to start. Moves: 8x256 -> gpu12 card 1 (~00:15), J ->
   gpu13 card 1 (~01:05), then A's extension only if its 10k row asks for it.
+
+20 Dec 23:20 CET. **New session after the reset (handoff `handoff-20dec-2315.md` worked; it was written at 23:07 by
+the clock). Experiments are named in words from now on (D19); mito-v2 passed the offline sampler check; its smoke
+runs.**
+- **Anton, 23:08 and 23:11 (653351382, 653351772): "we must have HUMAN_READABLE names of experiments, not a,b,c,d,
+  not cryptic ids".** Written as D19 (be4e2fd, pushed). Names: "heads on the frozen JEPA encoder" (was A), "fixed
+  track encoder against the learned one" (B), "KronLSTM predictor" (D), "KronLSTM track encoder" (E), "track
+  width 64 / 256" (F), "12-layer encoder" (G), "8 heads x 64", "16 heads x 64", "8 heads x 256" (H), "slow heads
+  cut to the window" (I), "32-base cells" (J); the control is "the one-window control" with its settings in full
+  beside a number. **Never write a letter for an experiment again: not in a post, a table, a job comment, these
+  notes or a handoff** (the letter given at planning time is what ended up in every post). Done: the state post
+  (keep edited 23:14), the eleven jobs' comments (`scontrol update`), the answer to Anton with the name table
+  (653352089, source `posts/names-20dec-2315.md`). Astra wrote the line in the person's corrections file, posted
+  to all seats (653351620) and asked the secretary to spread it (653351873); my own duplicate post in
+  `agent-chat` is deleted. Run folders and probe labels keep their keys until the runs end.
+- **mito-v2 (the builder's 653351189; 18,233 records, 17,311 training / 922 held out; 203 new, all training):
+  `$KRON_DNA_BENCH/mitocheck/check_sampler_v2.py` reads it with the loader's own lines and the mito branch of
+  `sample()` (ac2fb50) on every training record at 65,536 and 32,768: all checks passed (`.out` beside it).**
+  The columns the loader reads have the old types; the first 18,030 rows and 592,472,241 bases equal the old
+  store's; 71 old held-out records moved to training, none the other way; records lie end to end; the eleven
+  genetic code tables are the old ones; new bases coded 0..4 (unknown 0.00007, as the old store); 37 new linear
+  records are drawn without wrapping; one new record is longer than the 65,536 slice (67,195); all 800 records
+  the roster names for 753 species are in the training table and none in the held-out one; no held-out record
+  carries a roster species' taxon. The draw is uniform over records: the roster species' 800 records are 4.6 %
+  of the mito draw, each record drawn about 0.22 times per 1,000 steps at 3.8 rows a step. (A first FAIL on the
+  bases was my script comparing a cut chunk with an uncut one; fixed.)
+- **Smoke of the full run's recipe with the new store: job 6969929, gpu5 (2080 Ti), since 23:17, ~30 min;
+  `species-recipe/smoke-mito-v2/`, `SMOKE=1 STEPS=20 WITH_T2T_RNA=1 MITO=mito-v2 NEED_MB=9000`, code
+  `run-ac2fb50`.** `mkargs.py` takes `MITO=<store>` now (backup `mkargs.py.bak-20dec-2317`); without it the run's
+  own store stays. A background task waits for its end. **Pass = exit 0, the `mito:` line 17311 / 922, a `mito
+  slice rows` line with mito 100 %, the step-20 line with a mito score** (smoke 3 of 19 Dec with the old store:
+  held-out 1.650, mito 1.376, slice loss 0.976, 29 min). Then answer the builder's post in `longevity genomics`
+  and say when each run takes it: the 6 Dec run at its restart of 21 Dec (its launcher needs the same override),
+  the 32 bp run at its restart, the 64 bp full run at its next restart (the continuation's verdict tomorrow may
+  bring one). **The DNA-and-tracks JEPA has no place for a sequence without tracks** (its 18 sources are genomes
+  with stores): D18's "into the JEPA sources" needs a DNA-only term from the builder; say so.
+- Reconciled 23:18: every job of the handoff's table runs; the KronLSTM predictor twin is at step 20,950 (ends
+  ~00:10); the 8 heads x 256 twin at 700; the continuation at 100,200 (6.7 s a step). Waiters alive: 20
+  `probe_when.sh`, `bench_when.sh 10000`, `panel_when.sh 10000`. Six small-card nodes read idle (gpu3, 4, 5, 7,
+  8, 10).
