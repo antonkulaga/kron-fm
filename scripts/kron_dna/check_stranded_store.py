@@ -133,7 +133,9 @@ def splice(store: Path, tables: Path, labels: Path, out: Path, name: str = "hg38
 
 @app.command()
 def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: float = 0.95, name: str = "hg38",
-           log2_ratio: bool = False) -> None:
+           log2_ratio: bool = False,
+           part: str = typer.Option("", help="K/N: only the tracks whose channel is K modulo N, so N jobs share a "
+                                             "store of many tracks (each writes its own OUT)")) -> None:
     """Every cell of ``chrom`` against the bigWig read again, for the tracks whose sampled check at build time
     (``check_pearson_cells_vs_bigwig``, a few thousand cells: for a sparse track a handful with signal) fell under
     ``below``: Pearson and rank correlation of the cell means of log1p signal, and the share of the source's
@@ -149,9 +151,10 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
     lg = np.memmap(store / "log1p.f16", dtype=np.float16, mode="r", shape=(n, t))
     idx = pl.read_parquet(interim_dir("genome", name) / "contigs.parquet").filter(pl.col("chrom") == chrom).sort("start")
     rows = []
+    pk, pn = (int(v) for v in part.split("/")) if isinstance(part, str) and part else (0, 1)
     for k, tr in enumerate(meta["tracks"]):
         r0 = tr.get("check_pearson_cells_vs_bigwig")
-        if r0 is not None and r0 == r0 and r0 >= below:
+        if k % pn != pk or (r0 is not None and r0 == r0 and r0 >= below):
             continue
         # a channel of several files (an experiment's replicates) is their per-base mean, as the store was built
         each = [(Pow2 if log2_ratio else Signed)(pyBigWig.open(str(bigwigs / f"{m}.bigWig"))) for m in tr["file"].split("+")]
