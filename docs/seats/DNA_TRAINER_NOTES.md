@@ -1465,3 +1465,6 @@ and worked from; clock checked with `date`).
   alone. It is in `board/tracks24.tsv`.
 - Panel still running at 09:19: asb x4 (since 09:05, about an hour), genes 6960953, vexseq 6960948 (started 09:18);
   eqtl x2 and mfass x2 wait for nodes. **Board row for scratch64full-100k ~10:30-11:00.**
+- **Handoff for the reset of 09:25: `$KRON_DNA_BENCH/handoff-20dec-0925.md`.** Waits alive at the reset (they
+  probably outlive it): 101,000 of the 64 bp full run (~10:40), 134,000 of the 32 bp run (~10:45), 206,000 of the
+  64 bp run of 6 Dec (~10:50). To file (kit, idle turn): waits armed before a `/clear` report into the next session.
