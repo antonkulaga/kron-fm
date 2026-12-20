@@ -2055,3 +2055,27 @@ transfer test is written and its smoke runs.**
   <builder's tsv> --table human-heldout-v1.tsv`; check hg38's own-mark Pearson first (the validity control);
   post in `#kron-fm > dna-builder`. `report` has never run: read its first output with care.
 - Watcher lines are held until the window resets: read the queue and the logs by hand at the next turn.
+
+20 Dec 21:57 CET. **D and E run on A100 cards; experiment F (target width) started; Anton answered in JEPA.**
+- **D (6968663) and E (6968664) on gpu12 since 21:19: 0.28 / 0.29 s a step (0.36 s with the evaluations), resumed
+  from 4,250 and 3,250 (E repeated 50 steps; said in JEPA).** Readouts 10k ~22:10 / ~22:15, verdicts ~00:15 /
+  ~00:25 (comments updated). The `probe_when.sh` waiters (pids 3373310-13) are alive.
+- **A: 0.555 h per 1000 steps; 5k row ~22:40, ends ~01:05, 10k row ~01:25** (comment updated). 2k row 0.399.
+- **Experiment F, started 21:53 on Anton's "if A100 is not used do it there we can fit many experiments"
+  (653334687) and his question whether 128 is optimal (653337901; astra proposed 64 and 256, 653338248):
+  `--d-z 64` = 6969029 (`all-conv-stop-dz64`), `--d-z 256` = 6969030 (`all-conv-stop-dz256`), code
+  `run-26b9ffd`, args of the one-window control plus the option, gpu2 (2080 Ti), account `cluster`.** Control
+  reused: `all-conv-stop` (0.387 at 10k, 0.438 at 30k). Readout waiters armed (`probe_when.sh dz64-10k/-30k`,
+  `dz256-10k/-30k`, labels `width-64|256` against `width-128`). **Owed: at their step 500 compare each
+  manifest record with `all-conv-stop`'s (all equal but `d_z`, the parameter counts, the new default fields);
+  when D and E end (~00:00), move F's two jobs to gpu12's cards as D and E were moved (cancel 8-90 s after a
+  `checkpoint.pt` write, resubmit with the same OUT, ARGS, CODE, `--partition=gpu1024 --account=cluster
+  --constraint=A100 --nodelist=gpu12`), then correct the times in JEPA (announced: 10k ~00:30, 30k ~02:35).**
+- **Posted to Anton (653340286, JEPA): the times table, F, the depth twin waiting for the builder's recipe, the
+  panel on A's weights.** Asked the builder for a 12-layer recipe (653340321, `wait:`, reply-by 22:30):
+  `dna_recipe` builds tiers only for (384, 9). When it exists: a twin of `all-conv-stop` on the first free
+  A100 card, started once for a few steps on its own code.
+- **Variant panel on A: `jepaheads/panel_when.sh K` (code `run-ac2fb50`). HAR on the 2k checkpoint is the
+  smoke (6969031, rows `eval2080/vb/har-jepaheadsA-2k`); the full panel is armed for the 10k checkpoint (log
+  `panel-10k.log`). Genes on species not queued.** If the HAR smoke fails on loading, fix before 01:05.
+- Liver test: 10 of 30 genome files written at 21:54; jobs 6968701-04 run.
