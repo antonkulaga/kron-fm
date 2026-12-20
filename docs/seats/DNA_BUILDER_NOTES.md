@@ -3459,3 +3459,50 @@ compared with nothing until a reviewer asked. And the composition and track-reus
 this morning were both explanations of a number that was an artifact — the reweighting's "ours matches
 exactly, AlphaGenome misses by 0.150" was the defect showing itself, and I read it as a property of the
 tracks. [[units-and-joins-at-a-file-boundary]]
+
+### AlphaGenome 1 on the wide benchmark, measured properly (2026-12-20 09:53 CET, job 6961139)
+
+Benchmark `track-wide/v2`, predictions stored as signal, 9 min 15 on gpu13 card 1 (empty when taken; the
+trainer told, 653150309). Posted as 653156607; paper repository f473341, where
+`results/track-wide-alphagenome.md` replaces the withdrawn file.
+
+| family | tracks | AlphaGenome ↑ | frame + protein 380k ↑ | ours − AG | ahead on (AG / ours) |
+|---|---|---|---|---|---|
+| **all** | 3,728 | **0.607** | 0.571 | **−0.036 [−0.047, −0.025]** | 2,833 / 895 |
+| DNASE | 297 | **0.788** | 0.747 | −0.040 [−0.064, −0.023] | 217 / 80 |
+| ATAC | 75 | 0.676 | **0.709** | +0.032 [+0.007, +0.051] | 23 / 52 |
+| RNA_SEQ | 466 | **0.808** | 0.711 | −0.097 [−0.114, −0.065] | 409 / 57 |
+| CHIP_HISTONE | 1,520 | **0.593** | 0.569 | −0.024 [−0.035, −0.012] | 1,174 / 346 |
+| CHIP_TF | 1,204 | **0.493** | 0.456 | −0.037 [−0.053, −0.021] | 932 / 272 |
+| CAGE | 98 | **0.657** | 0.620 | −0.037 [−0.117, +0.018] | 54 / 44 |
+| PROCAP | 24 | **0.653** | 0.634 | −0.019 [−0.108, +0.058] | 16 / 8 |
+| SPLICE_SITE_USAGE *(provisional)* | 44 | 0.611 | **0.712** | +0.100 [+0.009, +0.210] | 8 / 36 |
+
+**AlphaGenome 1 leads, as it does on the 24 tracks.** Against all-normal 320k: −0.041 [−0.053, −0.029];
+non-splice rows: −0.038 [−0.048, −0.027]. Ours is ahead on ATAC only (it touches zero at the family
+level); CAGE and PRO-cap contain zero. The narrow-mix reweighting now gives AlphaGenome 0.680 against its
+0.705 there.
+
+**Every check was written before its number** and all hold: the 3,096 unstranded rows equal the first
+run's to a relative 5e-7; the 12 shared stranded rows name the narrow panel's own track and strand and read
+PRO-cap 0.697 (narrow 0.709), RNA 0.766 (0.777); the 3 ATAC rows are unchanged; id, store output type and
+AlphaGenome's metadata agree on strand in 632 of 632; and astra's swap test (own strand against the
+opposite one, with the similarity of the two measured strands beside it) wins on its own strand in 632 of
+632, the measured strands being nearly uncorrelated, so the test is informative everywhere.
+
+**The three scorings, so nobody quotes the middle one:** 0.503 (withdrawn), 0.568 (signal, strands still
+averaged — I posted it at 09:20 as "corrected" and it was not), **0.607**.
+
+**State.** Nothing of mine runs. `.worktrees/ag-wide2` is removed; the two scripts beside the readings
+(`score-v2.sh`, `swap.py`) point at the clone and say which commit they ran at. v1 of the benchmark stays
+frozen with its logged predictions, which the scorer refuses; nothing new is scored on it.
+
+**Open on this thread.**
+
+| item | state |
+|---|---|
+| the splice family | provisional until predictions and reference measure the same quantity at the same sites |
+| 107 TF rows and 28 RNA rows scored against a mean of several AlphaGenome tracks | recorded per row in `tracks.csv` (`match`); a table without them is one `--panel` away, not run |
+| our other leaders on v2 | their predictions are unchanged (targets identical), so `track-wide-ours-paired.json` stands |
+| `track_bench_ag.py` still stores log1p for `track_bench.py`, which wants it | left; the two conventions now differ by a declared field, and the scorer that logs refuses the other |
+| CAGE matching by biosample name (12 of 1,198 channels of the FANTOM5 head) | the term table's work, unchanged |
