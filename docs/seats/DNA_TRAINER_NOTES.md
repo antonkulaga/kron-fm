@@ -1415,3 +1415,25 @@ and worked from; clock checked with `date`).
   steps: recompute it at 135,000.
 - 64 bp full run: the full evaluation at 100,000 is logged (held-out 1.628), the `kept checkpoint-step100000.pt`
   line was not yet there at 08:43 and no panel job is queued: look again at the next wake (205,000 ~09:15).
+
+20 Dec 09:07 CET. **The 100k panel of the 64 bp full run failed at load and is resubmitted on the run's code.**
+- `kept checkpoint-step100000.pt` at 08:45; `auto_panel9.sh` submitted the panel at 08:59 (6960853-6960864). The
+  variant jobs and the genes job ended "COMPLETED" within 6 s to 2 min with every shard at exit 1:
+  `KronGenomeConfig.__init__() got an unexpected keyword argument 'xhead_reads'`. The species continuation
+  (6943260, from 91k) trains on ac2fb50 and saves that key; `submit_one.sh` sent `scratch64full*` to run-548abaa
+  and `genes_hmm.sbatch` to run-f8e601a, which cannot load it. The 24-track job 6960864 runs on the builder's
+  `run-cpg` code and loaded.
+- Fixed in `$KRON_DNA_BENCH/eval2080/` (backups `*.bak-20dec`): `panel/submit_one.sh`, `panel/rerun_shard.sh`,
+  `panel/genes_hmm.sbatch`, `panel/genes_hmm_lab.sbatch` send `scratch64full-[1-9][0-9][0-9]k` (100k on) to
+  `.worktrees/run-ac2fb50`, which contains both older revisions; `submit_one.sh` takes `CODE_OVERRIDE`.
+  `vb_node4.sbatch` now ends FAILED when a shard exits non-zero, so the jobs watcher says so.
+- **Resubmitted 09:05: 6960943-6960952 (asb x4 with the one-strand read, har, vexseq, eqtl x2, mfass x2), genes
+  6960953.** At 09:06 the asb shard and the genes job had loaded and were scoring. Board row ~10:30 if the asb
+  shards take their usual hour.
+- **Check before the 100k row is read beside the 90k row: 6960942 scores har on the 90k checkpoint with ac2fb50**
+  (`variant_bench.py` differs between 548abaa and ac2fb50 by 157 added lines, Astra's review fixes among them),
+  output `vb/harck-ac2fb50-scratch64full-90k`. Compare its `alt.npy` / `ref.npy` per shard with
+  `vb/har-scratch64full-90k/shards`; if they differ beyond fp16 noise, the 100k row says so and names the code.
+- Still to look at: the training log says the readout rows are matched to the checkpoint's channels by id
+  (`dnase196b 609 of 1023 kept, rna462b 1036 of 1614 kept`); whether the eqtl and har reads on `dnase196b` use the
+  same channels at 100k as at 90k (the shard `index.json` lists the ids).
