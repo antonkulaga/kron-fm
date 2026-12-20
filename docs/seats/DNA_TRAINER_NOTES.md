@@ -1671,3 +1671,11 @@ under home; and the time in my first post is corrected there (11:11).
   are background tasks and still report; **after 12:45 read the queue and the panel's jobs by hand at each wake.**
   Anton's rule: no cutting back before 95 %.
 - At 12:09: 64 bp full run at 101,900, the other two between readings (206,000, 134,000).
+
+20 Dec 12:20 CET (this session runs v0.1.395 after the reload).
+- 64 bp full run 6943260, 102,000 (line at about 12:17; the wait of the session before the reset reported it):
+  fixed-window held-out **1.637**, inside 1.634-1.645, nothing posted (98k-102k: 1.634, 1.638, 1.634, 1.638,
+  1.637). 101,000 to 102,000 took about 1 h 47 min. **Next: 103,000 ~14:05; post only outside 1.634-1.645**
+  (comment updated; wait armed in this session, task b2enswknw). Kept 110,000 at about 21 Dec 03:00 at this rate.
+- Still armed from the session before the reset: 207,000 of the 64 bp run of 6 Dec (~12:25) and 135,000 of the
+  32 bp run (~12:45).
