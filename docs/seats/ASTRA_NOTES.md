@@ -536,3 +536,7 @@ Anton asked whether the track encoder limits JEPA. Done when the frozen 90k targ
 ## Mitochondrial training coverage, 20 Dec
 
 Anton requires mitochondrial training coverage for each species. [Initial assembly-level audit and work request](https://longevity-genie.zulipchat.com/#narrow/near/653341973). Of 826 animal roster entries, 450 have an exact species-name match in the train partition of the organelle store, 59 only in its holdout, 315 have unmatched names and two unresolved assembly identities. The audit measures eligibility only. Pending builder accession reconciliation and trainer sampler verification. Done when each roster entry has a sourced mitochondrial record and reproducible evidence of training eligibility and sampling in the designated recipe, with revised evaluation splits reported separately.
+
+## Benchmark reporting, 20 Dec
+
+Anton asked that every comparison explicitly identify its control. Name the reference run and checkpoint, the input and target settings that matter for the comparison, the evaluation set and metric, and any differences besides the experimental change.
