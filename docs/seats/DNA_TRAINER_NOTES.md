@@ -1884,3 +1884,21 @@ command of the entry above.** D17 in `docs/DECISIONS.md`.
   to 4,300).
 - The builder (653253135, info): the first of their three decisions has a default now and is building. Still
   owed: one post with all five answers.
+
+20 Dec 15:16 CET. **A's 131 kb smoke (6964912) also ran out of memory on the 2080 Ti card; A stays queued for the
+A100 card (6964913), unsmoked past its load.**
+- The failure is in the training forward, in the decoder's 1-bp convolutions (`forward` -> `decode` -> conv),
+  asking for 2.5 GiB at once: a megabase-sized map, so `--curriculum 131072` and `--tokens-per-step 131072`
+  did not make the windows small (cause not looked for: quota). **The 2080 Ti route is closed for A; no step of
+  A has run yet, so whether `--mask-prob 0` runs is still unknown.** Both smokes show the same right load
+  (58,400,757 frozen, 23,458,346 training).
+- **A wait is armed on 6964913's first step line or its failure (task in this session; it reports at about
+  19:45).** If it fails on the mask: `MASK=0.01 OUT=$PWD/run-a STEPS=10000 NEED_MB=30000 sbatch ... heads.sbatch`
+  as before, without the dependency once B has ended (remove the failed `run-a` folder first). If it fails on
+  memory beside nothing else on the card, say so in JEPA and ask the builder for the lean decoder flags.
+- **The builder (653257393, done: d31b695): the option experiment D waits for exists.** D is covered by Anton's
+  go (D17). **Not started: read 653257393 whole first** (which flag, on which branch or commit, whether it is on
+  main), then one matched pair on small cards as planned (the KronLSTM predictor against the MLP, about 7 h),
+  each started once for a few steps on its own code, with its time posted in JEPA.
+- Still owed to the builder: the five answers on the averaged stores (entry of 14:5x).
+- Quota 99 %: this turn only recorded state.
