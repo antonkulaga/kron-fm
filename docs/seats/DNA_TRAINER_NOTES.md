@@ -1544,3 +1544,15 @@ ahead on every assay. I added under his message the interval their table lacked:
 380k on the 24 tracks **+0.058 [+0.037, +0.083]**, resampling the 24 tracks (10,000 draws, seed 0, from the
 `per_track` lists of `probe-allcpg-b4-90k.json` and `probe-b4-vs-supervised.json`), ahead on 20 of 24. No
 window-resampled interval exists for this pair (the probe would have to score both in one call).
+
+20 Dec 10:32 CET.
+- 64 bp full run 6943260, 101,000 (line at about 10:30; the wait of the session before the reset reported it,
+  task b4rph6r1a): fixed-window held-out **1.638**, inside 1.634-1.645, nothing posted (98k-101k: 1.634, 1.638,
+  1.634, 1.638). **Next: 102,000 ~12:25; post only outside 1.634-1.645** (comment updated: 1.9 h per 1000 steps,
+  about step 260k at the 14-day limit; wait armed in this session). 100,000 to 101,000 took about 1 h 49 min.
+- 100k panel at 10:29: mfass 6960951 / 6960952 done 10:26 (exit 0); the two-strand asb jobs 6960945 / 6960946 were
+  at site 5,501 of 7,157 after 4,650 s, so they end at about 10:46, as at 90k (1 h 40 min there). **Board row
+  ~10:50-11:00.** In the one-strand asb, shard 6 failed its first try at 09:06 (`FileNotFoundError` on a file of
+  the environment's `triton`, a read from the shared filesystem) and passed on the launcher's own second try.
+- Context nudge at 170,931 tokens (10:20): reset after the 100k row is read, the state report rewritten and the
+  milestone line posted; the waits for 134,000 (~10:45) and 206,000 (~10:50) of the session before are alive.
