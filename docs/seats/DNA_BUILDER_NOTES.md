@@ -2934,8 +2934,8 @@ is not a reason to change a genome's score.
 clean. `test_kron_dna_multigenome.py::test_default_path_draws_what_3c90c8c_draws` compares every read and
 every forward pass against an older revision and **skips itself** unless `KRON_DNA_BASE_CLI` names that
 revision's file — so my green run had never run it. The trainer's full suite blocked the merge.
-**Set `KRON_DNA_BASE_CLI=/data/uq2347/scratch/kron-dna/testrun/cli/cli_3c90c8c.py` before calling any
-`cli.py` change clean**, and read the skip count, not just the pass count:
+**Set `KRON_DNA_BASE_CLI` to the frozen `cli_3c90c8c.py` under the test-run scratch tree (`testrun/cli/`)
+before calling any `cli.py` change clean**, and read the skip count, not just the pass count:
 [[a-skipped-test-reads-like-a-passing-one]].
 
 ### Planned: the copy-number subset test for the two-map result (astra, 652220320 / 652222389)
@@ -3271,3 +3271,46 @@ corrected twice); the term table's first pass (599 of 1,649 names, 75.8 % of cha
 Four of the five were caught after the claim was public; the fifth — the scale explanation for the
 predictor gap — was written as two readings *before* the number existed, so the measurement could falsify
 it instead of being fitted to it. That is the only one that cost nothing to retract.
+
+### AlphaGenome v1 on the wide benchmark, running (2026-12-20 04:40 CET)
+
+**Job 6958383**, `kron-dna-build-ag-wide`, gpu13 card 1, which dna-trainer freed and offered (653059004).
+Its script sits beside the benchmark in the build scratch tree (`ag-wide.sbatch`) and runs the clone's
+`scripts/kron_dna/track_wide_ag.py` **from the worktree `.worktrees/ag-wide`, pinned at 3108322**, so
+commits on the branch cannot change the code under it.
+
+**The fold rule, checked rather than assumed.** AlphaGenome's all-folds model trained on chr8 and chr9, so
+it is not used. Each window is scored by the fold model that held it out: `test_strict_fold1` covers 23 of
+the 41 benchmark windows, `test_strict_fold3` the other 18, **41 of 41 with no overlap**. Counted against
+the AlphaGenome working tree's `meta/window_folds.csv`; both id columns are integers, which is what makes
+the subset filter work at all — a string-against-integer mismatch there filters to nothing and reports a
+clean zero.
+
+**Memory and the card.** One output type per call, the measured path (~16.8 GiB peak, 0.1–0.2 s a window
+once compiled); `--together` is faster and has never been measured here. The job refuses to start above
+17,000 MiB in use on card 1, so if the fixed-target twin (arm B) takes the card first it exits instead of
+crowding it. Card 0 holds another run at 37 GB and is untouched.
+
+**Outputs** land under the benchmark's `pred/alphagenome-fold-1__test_strict_fold1/` and
+`.../fold-3__test_strict_fold3/` (`tracks_128.npy`, `index.json`). Ours is already measured in the paper
+repo's `results/track-wide-ours-paired.json`: frame + protein 380k **0.571**, 64bp all-normal 320k 0.566.
+
+**Next after it lands:** score the two fold runs against the frozen targets, then the by-assay table with
+family intervals that the writer asked for. AlphaGenome's weights and outputs are non-commercial —
+evaluation only, nothing from them feeds a training job.
+
+### ⚠ The account leaked into `docs/`, where my own scan never looked (2026-12-20 04:40 CET)
+
+The auto-mode classifier refused the commit above on its first draft, for sensitive information — and it
+was **right**, which is the part worth recording. I had written four absolute scratch paths into this file,
+and this file is tracked in a public repository. My own account scan reads `scripts`, `src` and `tests`;
+`docs/` is not in `LOOK_IN`, so nothing of mine would ever have caught it.
+
+Three tracked files under `docs/` carry the account today: this one (one line, fixed in the same commit by
+naming the file instead of its path), `DNA_BUILDER.md` (my priming, one line — not mine to edit), and
+`DNA_TRAINER_NOTES.md` (fifteen, the trainer's). The scan is being widened to `docs/` with those two as
+exceptions that only shrink.
+
+**Third time in one night that a check passed because it did not look**: `*.py` only while 132 launchers
+leaked; the per-suffix guard counting files in total; and now the folders themselves. The classifier caught
+what three of my own tests could not, which is the argument for having both.
