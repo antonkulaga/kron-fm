@@ -8,22 +8,24 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=128G
-#SBATCH --output=/data/uq2347/scratch/kron-dna/denovo/%x-%j.out
+# the log's path is relative to $KRON_DNA_BENCH (a directive reads no variable): submit from there, or pass --output
+#SBATCH --output=denovo/%x-%j.out
 # (28 Nov, Anton) From-scratch models with everything that looked promising: 9 KronLSTM layers x 8 heads, memory tiers
 # 2 slow (30 kb-1 Mb) + 2 medium (3-30 kb) + 4 normal in every layer and direction, the best recipe's training (no JEPA,
 # no hidden blocks, repeats 0.1), every track store we own (no NTv3 tracks, no NTv3 extra species: Anton, license),
 # tss3 only (it holds tss + PRO-cap), and the pair contact loss on all 46 whole-genome maps (intact, ENCODE in situ,
 # Micro-C). ARM: T128 (128-bp bins), T64 (64-bp bins), C128 (128-bp control, all heads normal). Stops at STOP (15k).
 # Astra design review (notes/evidence/astra-denovo-design.md): checkpoints kept at 1k/5k/10k/15k, manifest written first.
+: "${KRON_FM_DATA:?}" "${KRON_DNA_BENCH:?}" "${KRON_DNA_REPO:?}"   # the folders this script reads: scripts/kron_dna/runs/README.md
 set -uo pipefail
 : "${ARM:?}"
 set +u; source ~/.bashrc >/dev/null 2>&1; set -u
 export CUDA_VISIBLE_DEVICES=0,1 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 POLARS_MAX_THREADS=4
-export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True KRON_FM_DATA=/data/uq2347/sources/kron-fm/data
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True KRON_FM_DATA
 W=${CODE:?}; export PYTHONPATH=$W/src; cd $W
 mkdir -p /tmp/kron-triton-$SLURM_JOB_ID; export TRITON_CACHE_DIR=/tmp/kron-triton-$SLURM_JOB_ID
-P=/data/uq2347/sources/kron-fm-dna/.venv/bin/python
-D=/data/uq2347/sources/kron-fm/data/interim
+P=$KRON_DNA_REPO/.venv/bin/python
+D=$KRON_FM_DATA/interim
 T=$D/tracks/hg38
 TIERS="--slow-layers 0,1,2,3,4,5,6,7,8 --slow-pick shortest --slow-tiers 2:30000:1000000,2:3000:30000"
 case $ARM in
@@ -45,15 +47,15 @@ BASE=${BASE//rnaseq-stranded-v1-bin128/rnaseq-stranded-v2-bin128}   # RNA v2 (un
 BASE=${BASE//dnase-biosamples-v1-bin128/dnase-biosamples-v2-bin128}   # DNase v2 (unrounded), same constants
 BASE=${BASE//mm10\/rna-v1-bin128/mm10\/rna-v2-bin128}   # mouse RNA v2 (needs the species-aware rebuilt check, e3edd08)
 BASE=${BASE//mm10\/dnase-v1-bin128/mm10\/dnase-v2-bin128}   # mouse DNase/ATAC v2
-CONTACTS=$(paste -sd, /data/uq2347/scratch/kron-dna/denovo/contacts-v2.txt)   # the start 46 + 70 deep ENCODE Hi-C (builder, 29 Nov); grown in by name
+CONTACTS=$(sed "s#\$KRON_FM_DATA#$KRON_FM_DATA#g" $KRON_DNA_BENCH/denovo/contacts-v2.txt | paste -sd, -)   # the start 46 + 70 deep ENCODE Hi-C (builder, 29 Nov); grown in by name
 HEADS="--xhead tss890:$T/tss3-stranded-v2-bin128 --xhead atac105:$T/atac-v1-bin128 --xhead dnase303r:$T/dnase-rest-v2-bin128 \
  --xhead rna42r:$T/rnaseq-rest-v2-bin128 --xhead cage1198:$T/cage-fantom5-v1-bin128 --xhead spl216:$T/splice-usage-gtex-v2-bin128 \
  --xhead eclip1026:$T/eclip-stranded-v1-bin128 --xhead bench9:$T/benchmark-rest-v1-bin128 --xhead methyl127:$T/methyl-wgbs-v1-bin128 --xhead-species methyl127=mm10:$D/tracks/mm10/methyl-wgbs-v1-bin128 --xhead-species cage1198=mm10:$D/tracks/mm10/cage-fantom5-v1-bin128"
 CYCLE='dnase,splice,genes,dnase303r,spl216;dnase196b,rna462b,atac105,cage1198;chip492b,chiphr,rna42r,eclip1026;chiptf,tss890,bench9,methyl127'
-OUT=/data/uq2347/sources/kron-fm/data/output/runs/kron-dna/N-$ARM
+OUT=$KRON_FM_DATA/output/runs/kron-dna/N-$ARM
 mkdir -p $OUT
 ARGS="$BASE --xhead-split $D/genome/hg38/ntv3/split.u8 $HEADS --xhead-cycle '$CYCLE' --n-layers 9 --n-heads 8 --n-down $ND $S \
- --jepa-weight 0 --jepa-block-share 0.2 --jepa-block-heads include --repeat-loss-weight 0.1 --xhead-rebuilt rna462b,dnase196b,tss890,spl216,rna42r,dnase303r --contact-stores $CONTACTS --contact-names-saved /data/uq2347/scratch/kron-dna/denovo/contact-names-46.txt --contact-weight 0.5 --weight-ema ${WEMA:-0.999} \
+ --jepa-weight 0 --jepa-block-share 0.2 --jepa-block-heads include --repeat-loss-weight 0.1 --xhead-rebuilt rna462b,dnase196b,tss890,spl216,rna42r,dnase303r --contact-stores $CONTACTS --contact-names-saved $KRON_DNA_BENCH/denovo/contact-names-46.txt --contact-weight 0.5 --weight-ema ${WEMA:-0.999} \
  --seed 0 --eval-fixed 32 --stop-step ${STOP:-45000}"
 { echo "arm $ARM, n_down $ND, code $(git -C $W rev-parse --short HEAD), job $SLURM_JOB_ID, $(date '+%F %T')"
   echo "contact maps: $(echo $CONTACTS | tr , '\n' | wc -l)"; echo "args: $ARGS"; } | tee -a $OUT/manifest.txt

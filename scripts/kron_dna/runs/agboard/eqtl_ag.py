@@ -1,7 +1,8 @@
 import polars as pl, numpy as np, os, sys
 from sklearn.metrics import roc_auc_score as auc
-VB="/data/uq2347/scratch/kron-dna/agboard"; EPS=1.0
-t0=pl.read_parquet("/data/uq2347/sources/kron-fm/data/interim/eval/gtex-finemap-v1/pairs.parquet")
+from kron_core.paths import interim_dir   # $KRON_FM_DATA; the scratch folder is $KRON_DNA_BENCH
+VB=os.environ["KRON_DNA_BENCH"]+"/agboard"; EPS=1.0
+t0=pl.read_parquet(interim_dir("eval", "gtex-finemap-v1", "pairs.parquet"))
 if "pos" not in t0.columns: t0=t0.rename({"position":"pos"})
 def score(dirp):
     ds=[x.path for x in os.scandir(dirp+"/pred") if os.path.exists(x.path+"/index.json")]

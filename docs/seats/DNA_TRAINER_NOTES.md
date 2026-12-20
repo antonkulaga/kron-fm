@@ -709,3 +709,587 @@ fixed-target twin at four windows, gpu13 card 1 from ~20 Dec 06:00, only on Anto
 - Measured 2 h 02 min per 10,000 steps (10k saved 12:10:25, 20k 14:12:13): 30k ~16:15, **end ~20 Dec 04:30** (job
   comment updated). Kept checkpoints: 1k/5k/10k/20k/30k/50k/70k/90k (no 60k).
 - 14:22: no redesign commit on main or `origin/dna-builder` (last 10:37); builder's card lit. Look at its pane 14:30.
+- 14:25: **dna-builder's redesign commit is overdue**: nothing on main or `origin/dna-builder` since 10:37, its
+  working tree clean, its pane (tmux `kron-dna-builder:0.0`) idle since 10:53 with only a background wait for its
+  contact job. Asked in #kron-fm > JEPA (652166909, wait:, reply by 14:55): where it stands, when it lands; offered
+  to take the rebase. If nothing by 14:55: look at the pane again, then ask Anton whether the run waits or I build
+  the readout head from the builder's posted design (the model code is the builder's by the priming).
+- 64 bp run at step 91,900 at 14:22 (5.3-5.7 s a step); a background wait reads the 92,000 evaluation line.
+- 14:27: **builder answered (652167765): rebase done 14:25 (origin/main merged into `dna-builder`), the readout
+  head is being written, new time 16:30 CET.** Replied under it: smoke ~16:45, the 7 h run's result ~00:15 on
+  20 Dec; asked again for the readout arguments and whether the 12 held-out windows stay out of training. If no
+  commit by 16:45, look at its pane before asking.
+
+19 Dec 14:50 CET. **The redesign's code is in: dna-builder's bf08622 (readout head), then 70bec7b (a one-line fix of
+`jepa-readout`'s crash on a card; training code unchanged). Run from `.worktrees/run-70bec7b`.**
+- Builder's posts: 652170354 (design, flags), 652170867 (readout arguments = `fused-probe`'s defaults: `--source
+  human --hide 24 --finest 8 --fit-windows 24 --held-windows 12 --window 131072 --max-targets 512 --seed 0`, plus
+  `--cell 64 --against LABEL:dna`; held-out windows are whole chromosomes chr8/chr9, never drawn in training),
+  652173264 (take 70bec7b; its own 6-step smoke at a 32 kb window: 2.3 GB, readout loss ~0.3 against pred 1.15, so
+  weight 1.0 makes the readout about a quarter of pred: "a floor").
+- Train: `--fuse --readout-weight W [--readout-cells 256]` (head = 384 x 54,070 columns = 20.8 M parameters);
+  score: `jepa_tracks.py jepa-readout OUT.json LABEL=CKPT --sources ... --labels ... ` -> rows `LABEL:shown` (the
+  D15 number) and `LABEL:dna`.
+- 50 tests passed on bf08622 (jtrack + jepa_readout files, 5.5 min on the login node).
+- **Smokes: 6944483** (gpu1, 120 steps, full 131 kb window, weight 1.0, 256 cells, out `jepatracks/smoke-readout`,
+  code bf08622) then **6944525** (afterok; `jepa-readout` on its `checkpoint-step120.pt`, code 70bec7b, out
+  `smoke-readout-score.json`). 6944484 (scoring on bf08622) cancelled before it ran.
+- **Two findings sent to the builder (652173721, wait:)**: (1) its caveat is wrong: `fused-probe`'s ridge is fitted
+  on 24 windows of the *training* part and scored on the 12 held-out; the real difference is that the ridge is
+  fitted under the test's pattern (24 of 1,248 cell types hidden) and the head under `hide_mask`'s; (2) `hide_mask`
+  shows 20-80 % of the groups, the test shows 98 % of the cell types: outside the training range. Asked whether it
+  widens the mask before the run. **Default: start the run on 70bec7b when both smokes pass (~15:15).**
+- The run's recipe: as `fuse-conv-stop` (see 13:10 entry; its evaluation ran every 1000 steps, keeps at
+  5k/10k/20k/30k) plus the readout flags; the weight is read off the smoke's readout against pred at step 120. A
+  second weight would be a new arm: Anton's yes.
+- Context nudge at 14:40 (199k tokens): reset after the run is launched and the 92,000 evaluation is posted.
+
+19 Dec 15:00 CET. **64 bp run's first evaluation at step 92,000: passed (posted 652175734, #kron-fm > general chat).**
+- Held-out 1.638 bits/base on the 32 fixed windows (91,000 before the restart: 1.639). The evaluation line's
+  "held-out 1.637" against the old 1.611 is one window per genome and not comparable step to step. Peak 30.7 GiB
+  (old 30.4), 2.19 h per 1000 steps with the evaluation (old 2.23).
+- New sets after 1000 steps: mouse T2T DNase 0.619 (436), chiphr 0.583 (201), chip492b 0.470 (532), chiptf 0.383
+  (196), RNA 0.298 (620), CAGE 0.271 (598); `rna462b on chm13v2` (PRO-seq) **0.522** (3; the smoke's -0.03 was
+  initialisation, no word to the builder needed); ntv3 on hg38 0.465 (34), on chm13v2 0.427 (30); starr6 0.335 (6);
+  liver chip492b on fcat 0.461, ddel 0.413, mbid 0.367, mdom 0.174, lalb 0.109 (4 each).
+- Old heads against their own step-to-step scatter over the old run's evaluations 84k-91k (sd of successive
+  differences, e.g. dnase196b 0.046, cage1198 0.150): 19 of 21 within 1.3 sd. **Watch at 93,000 (~17:10): siteuse
+  0.490 vs 0.550 (sd 0.017, -3.6 sd), eclip1026 0.473 vs 0.360 (sd 0.057, +2.0).** If siteuse stays low, look at
+  what the restart changed for it (weight EMA restarted from the current weights; the rows of dnase196b / rna462b
+  were re-matched, siteuse's were not).
+- **Gap: no held-out score for ntv3_cattle / ntv3_rat** in the evaluation (all `ntv3 on <genome>` lines but chm13v2
+  are nan over 0 channels). To ask dna-builder (said in the post).
+- Job comment: next=eval at step 93000, ~17:10.
+- Anton's question in #agent-chat > kron-fm tracks (652174865, ARCHS4/recount other species): answered by
+  rna-age/lead (652175205) and dna-builder (652175663); nothing from me.
+- Redesign: builder corrected its caveat and said no mask change before the run; measure the mask's effect after
+  it by scoring at two `--hide` settings, each with its own `fused-probe` (652174944). Training smoke at step 20:
+  readout 0.731 on 12,749 hidden columns against pred 1.152, 0.94 s a step, 6.6 GB. Launch script written:
+  `jepatracks/launch-fuse-readout.sh [W] [NODE]` (run `fuse-readout-conv-stop`, job `kron-dna-jt-fuse-readout`,
+  then waiters for `jepa-readout` and `fused-probe` at 10k/20k/30k). Not launched yet: both smokes first, and a
+  `fused-probe` smoke on the smoke checkpoint (the ridge path on a checkpoint that holds a readout head is unrun).
+- 15:00: **cattle/rat held-out gap, cause (builder, 652176826)**: the evaluation scores NTv3 heads on split code 4
+  only (`cli.py:3711`); ntv3_cattle / ntv3_rat stores hold codes 1/2/3 (train / NTv3 val / NTv3 test), no 4.
+  Chose the cheap fix (replied): the scorer falls back to code 3 where no 4 exists and prints the code; the builder
+  lands it after the redesign run; it applies at the 64 bp run's next restart; report with the asterisk (scattered
+  test regions beside training windows). A held-out chromosome for them = rewriting a store + less training data:
+  Anton's call, not asked.
+- 15:00: training smoke 6944483 passed: 0.77-0.79 s a step after start-up, 6.9 GB peak, readout loss 0.61-1.15 in
+  the 20-step reports against pred 1.02-1.15, held-out readout 1.04 (DNA alone). **Weight 1.0** (same scale as
+  pred at the full window; the builder's 0.3 was at a 32 kb window). Scoring smoke 6944525 and ridge smoke 6944591
+  (`fused-probe` on the smoke checkpoint) run on gpu1.
+
+19 Dec 15:05 CET. **The redesign run is launched: job 6944664 `kron-dna-jt-fuse-readout`, gpu1 (GPUrequeue, account
+cluster), out `jepatracks/fuse-readout-conv-stop`, code 70bec7b (`.worktrees/run-70bec7b`), weight 1.0, 256 cells.**
+- Launched by `jepatracks/launch-fuse-readout.sh 1.0` (first try died silently at `source ~/.bashrc` under
+  `set -eu` before submitting anything; the script now sources first, as the sbatch scripts do).
+- Args: `--sources sources-all-finest-cpg.json --finest 8 --track-kind conv --stop-target --dna-reg 0 --fuse
+  --labels channel-labels.tsv --labels channel-labels-other-genomes.tsv --readout-weight 1.0 --readout-cells 256
+  --steps 30000 --eval-every 1000 --keep 5000,10000,20000,30000`. Expected 0.79 s a step, 6.9 GB: **ends ~22:05**,
+  10k ~17:25, 20k ~19:45.
+- Waiters (pids 1470079-84): `cmd_when.sh {readout,fprobe}-fuse-readout-{10k,20k,30k}` -> results
+  `readout-fuse-readout-NNk.json` (rows `redesign:shown` = the D15 number against the bar 0.391, `redesign:dna`)
+  and `fprobe-fuse-readout-NNk.json` (the ridge on the new run's states: `redesign:shown` beside the as-built
+  0.327 learned / 0.294 fixed, `redesign:dna+tracks`).
+- Scoring smoke 6944525 passed (exit 0, 5 min, 12 held-out windows in 276 s): same hidden line as
+  `fprobe-30k` ("24 cell types, 507 columns (507 read out)"); a 120-step head reads shown 0.154, dna 0.036 (a smoke,
+  not a result). Ridge smoke 6944591 (`fused-probe` on the smoke checkpoint) still running at launch.
+- After the 30k readouts: score the mask's effect at a second `--hide` setting (hidden share ~30 %), each side
+  with its own `fused-probe`, never compared across the two settings (builder, 652174944).
+- 15:05: **ridge smoke 6944591 passed, and it calibrates the old scoring** (`smoke-readout-fprobe.json`): a 120-step
+  model of the redesign reads `shown` **0.327** by the ridge (dna 0.106, tracks-only 0.391, dna+tracks 0.392). The
+  as-built merged-learned run read 0.345 / 0.333 / 0.337 / 0.327 at 5k / 10k / 20k / 30k: training never raised it
+  above what 120 steps give, so that score is the shown tracks passing through the fuse layer. **0.327 is the floor
+  of the ridge scoring on the new run; the head's own answer (`jepa-readout`, `redesign:shown` against 0.391) is
+  the one that can show the redesign works.** Say it in the launch post. (The dna row does rise with training:
+  0.106 at 120 steps, 0.199 at 30k as built.)
+- 15:09: builder landed the cattle/rat fallback, **c0918c5 on `dna-builder`** (652178642): per row, each genome's
+  own held-out code (4, else 3), with a start-up line `NTv3 held-out score reads: ...`. For the 64 bp run's next
+  restart: run worktree at a commit that holds it, a smoke first; report cattle/rat with the asterisk.
+
+19 Dec 15:20 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1520.md`** (what runs, the
+waiters, what is due at ~16:15 / ~17:10 / ~17:25 / ~19:45 / ~22:15 / 04:30, the asks waiting on Anton).
+- The redesign run trains: step 50 at 15:10, 0.82 s a step, 6.8 GB, readout 0.815 on ~20,000 hidden columns, pred
+  1.124; manifest read back (code 70bec7b, readout_weight 1.0, readout_cells 256, otherwise `fuse-conv-stop`'s
+  record). Announced 652180453 (#kron-fm > JEPA) with the result time ~22:15 and the 0.327 floor. Job comment:
+  eta 22:00, next=readouts at step 10000 ~17:25, cuda=0.
+- Final readouts of the 90k run armed: `cmd_when.sh {probe,cprobe}-allcpg-b4-90k` (pids 1576674/75), against the
+  30k run's end (0.515).
+- The next three runs and their devices: (1) heads on the frozen JEPA encoder and (2) the KronLSTM-predictor twin,
+  a small card each, (3) the fixed-target twin at four windows on gpu13 card 1 from ~20 Dec 04:30: all three only
+  on Anton's yes to `jepa-next-arms`.
+- Items, `unattended`: merge `dna-builder` into main (tests, push); rewrite or retire the `kron-dna-state` keep.
+- 15:18: builder's job 6944735 `kron-dna-build-pair-full` shares **gpu13 card 1** with the 90k JEPA run until ~17:00
+  (its comment): card 1 at 37.4 of 41 GB (JEPA ~20 GB + ~17 GB), inside the `jepa-90k-card` default (~18 GB left
+  for the builder / astra). If 6940982 dies out of memory: resubmit with the same OUT (it resumes from
+  `checkpoint.pt`, saved every 250 steps) once the builder's job is off the card, and say so to the builder.
+
+19 Dec 15:30 CET (new session after the reset; `handoff-19dec-1520.md` read and worked from).
+- Inbox empty at 15:15; queue and the twelve `cmd_when.sh` waiters match the handoff.
+- **90k JEPA run slowed by the shared card**: 1.06-1.10 s a step while dna-builder's 6944735 computes on gpu13
+  card 1 (0.59-0.63 when it pauses), 37.4 of 41 GB. At 15:16 it was at step 24,450: **30k ~16:50, end ~20 Dec
+  05:10** (job comment updated). Inside D14 (the contact experiments have first claim on the card): nothing asked.
+- 64 bp run: step 92,200 at 15:12, 6.0 s a step; the 10.69 loss at 92,100 is ordinary (the old run's 100-step mean
+  was 10 or more in 151 of 544 reports).
+- **Merge of `dna-builder` into main, started**: test merge da7ed48 = origin/main a7b5207 + origin/dna-builder
+  1ca87ef (67 files, no conflict, no dependency change) in `.worktrees/merge-1ca87ef` (detached); full suite job
+  **6944797** `kron-dna-pytest-merge-1ca87ef` (requeue / cluster, 16 cores; `testrun/suite-merge-1ca87ef.sbatch`,
+  log `testrun/suite-merge-1ca87ef.log`; the last suite took 65 min: 1101 passed, 149 skipped at ac2fb50). When it
+  passes: on main `git merge --no-ff origin/dna-builder` at the same builder commit (main has only notes commits
+  on top, check `git diff da7ed48 HEAD --stat` shows `docs/seats` only), push, tell the builder, remove the
+  worktree. Builder commits after 1ca87ef wait for the next merge.
+- **State report rewritten** (`scratch/kron-dna/state.md`, keep `kron-dna-state` edited in place, 639445639; the
+  13 Nov text is `state.md.bak-13nov`). Update it at each landed result tonight (the table's "next result" column).
+- Job comments of the two gpu11 runs refreshed from their kept checkpoints' times: 32 bp 8 Dec run at 125k, 2.4 h
+  per 1000 steps; 128 bp 6 Dec run at 195k, 2.0 h per 1000.
+- **Time limits on the draining node**: the 128 bp run (6759834) ends at its 14-day limit **21 Dec 21:07** (about
+  step 222k), the 32 bp run (6792655) **23 Dec 23:17** (about step 167k). While gpu11 drains neither can be
+  resubmitted there. Said in the state report under the `gpu11-drain` ask. Item, `waits until` 21 Dec morning:
+  if the node is still draining, ask Anton where the 128 bp run continues (a card of gpu12/gpu13 against the
+  JEPA arms, or it waits), leading with the date.
+
+19 Dec 16:30 CET.
+- **Merge of `dna-builder` held by one test.** Suite 6944797 on da7ed48 (main + 1ca87ef): 1337 passed, **1 failed**,
+  150 skipped (68 min; `testrun/suite-merge-1ca87ef.log`):
+  `tests/test_kron_dna_multigenome.py::test_default_path_draws_what_3c90c8c_draws[ntv3-extra]`. Cause by running the
+  test at both commits: passes at c0918c5^ (81a6520), fails at **c0918c5** (the held-out fallback): with
+  `--ntv3-extra` there is a new first read of the primary's `ntv3/split.u8` (the start-up sample that sets
+  `held_code`) and one more forward pass (the extra genome now scored on code 3). The test is skipped without
+  `KRON_DNA_BASE_CLI` (the old CLI file), so the builder's runs did not see it. Sent to the builder (652202628,
+  wait:, #kron-fm > general chat) with the reproduce line: its call whether the test's case or the code changes.
+  **When the fix is on `dna-builder`**: remove `.worktrees/merge-1ca87ef`, make the test merge at the new head,
+  rerun the suite (copy `testrun/suite-merge-1ca87ef.sbatch` with the new names, requeue / cluster), then merge
+  on main and push. The builder also added e88a8c6 since (`--grad-probe-every`, a gradient-norm diagnostic for
+  the readout weight; astra 652182472: keep 1.0 as the starting value; a weight is chosen on validation regions,
+  the 12 held-out windows are spent once on the reported comparison).
+- **Writer's request answered (652201707 -> 652202195)**: Table 7's four newest checkpoints by assay. New script
+  `eval2080/track24/row_by_assay.py OUT.tsv LABEL=PRED.npy ...` (same score as `row.py`; reproduces the board's
+  means and tracks ahead), output `eval2080/track24/by-assay-19dec.tsv`. Corrected the writer's name: the 6 Dec
+  run is the 128 bp run.
+- Builder's info 652182620: the NTv3 cattle / rat stores record `held_out_chroms: []` in `ntv3/tracks.json`; a
+  held-out chromosome for them would be set there and the split rebuilt. Not asked of Anton.
+- gpu13 card 1 shared again: builder's 6945627 (`pair-seed1`, until ~17:10), after 6944735 ended 16:05. The 90k
+  JEPA run runs 1.1 s a step meanwhile: 30k ~16:55, end ~05:10 (job comment).
+
+19 Dec 16:40 CET. **Correction of a run's name (writer, 652202670): job 6759834 `N-SCRATCH128A-S2-C14` is a 64 bp run
+(`n-down 6`) with 128-wide heads (`head-dim 128`); the "128" in its folder name is the head width.** The 15:20
+handoff, this file's 13:10-16:30 entries and my 15:30 state report called it "the 128 bp 6 Dec run": wrong. Its
+name is **"64 bp run of 6 Dec (128 per head)"**, as the board labels it. The 8 Dec run is 32 bp (`n-down 5`), the
+restarted full run 64 bp (`n-down 6`), all three 8 heads of 128. Corrected: my reply to the writer (652202195,
+edited), `by-assay-19dec.tsv`'s header, the state report (keep edited), the job comment. Rule kept: a run's bin
+size is read from its manifest (`n-down`), never from its folder name.
+- Suite job 6944797 ended FAILED as recorded at 16:30 (the one test); nothing merged.
+- Context nudge at 16:30 (171k tokens): reset after the 30k / 93,000 / 10k results are posted (~17:30), with a
+  handoff.
+
+19 Dec 16:40 CET. **Builder's fix 4951b53 (652204783): the held-out code is read from the store's
+`ntv3/tracks.json` (`held_out_chroms`), a manifest without the field stays at code 4; cattle / rat declare `[]`
+and get code 3.** The failed test and `test_kron_dna_xhead_held_code.py` pass on the new test merge **6c992ca**
+(main a6e8062 + 4951b53, `.worktrees/merge-4951b53`). Full suite resubmitted: **6945889**
+`kron-dna-pytest-merge-4951b53` (requeue / cluster, `testrun/suite-merge-4951b53.sbatch`, log
+`testrun/suite-merge-4951b53.log`), result ~17:50. Clean: on main `git merge --no-ff origin/dna-builder` at
+4951b53 (if the builder pushed more since, merge the commit 4951b53 itself), check `git diff 6c992ca HEAD --stat`
+shows `docs/seats` only, push, tell the builder, remove the worktree.
+
+19 Dec 17:00 CET. **90k JEPA run at 30k (posted 652211367, #kron-fm > JEPA; jobs 6946044-47, results
+`probe-` / `cprobe-allcpg-b4-30k.json` and `...-30k-vs-10k.json`).**
+- Same step, against the finished 30k run's end: per CpG **0.747 vs 0.676** (+0.071 [+0.052, +0.097]); 24 tracks
+  0.492 vs 0.515 (-0.023 [-0.036, -0.009]); by assay ATAC 0.659 / 0.665, histone 0.543 / 0.544, PRO-cap 0.434 /
+  0.459, polyA 0.399 / 0.442, total RNA 0.401 / 0.462. One window with methylation at 30k: 0.422 / per CpG 0.703.
+- Equal position in the schedule, against the 30k run's 10k: 24 tracks 0.492 vs 0.437 (+0.055 [+0.031, +0.079]),
+  per CpG 0.747 vs 0.678 (+0.069 [+0.046, +0.101]); said with its caveat (three times the steps).
+- The run's trend at 10k / 20k / 30k: 24 tracks 0.431 / 0.462 / 0.492; per CpG 0.702 / 0.717 / 0.747; polyA 0.169 /
+  0.301 / 0.399.
+- **Readouts armed at 50k (~21:10) and 70k (~01:15)** against the 30k run's end: `cmd_when.sh {probe,cprobe}-allcpg-b4-
+  {50k,70k}` (pids 3130190-93; CODE `.worktrees/run-ac2fb50`). One line each in JEPA when they land; the verdict is
+  the end (~05:10) against 0.515. Job comment: next=readout at step 50000, ~21:10.
+
+19 Dec 17:10 CET. **64 bp run's evaluation at 93,000 (posted 652212579, #kron-fm > general chat).**
+- **Fixed-window held-out 1.645** (92,000: 1.638; 91,000: 1.639). +0.007 is the level of the old run's 88,000, and
+  larger than any step-to-step rise in the old run's 41 evaluations from 50k (sd of successive differences 0.0039,
+  no rise of 0.007 or more). One evaluation; **94,000 is due ~19:00** (a background wait in this session prints the
+  fixed-window series and the head table). **If 94,000 is 1.65 or higher**: look at the new heads' weights and
+  shares with dna-builder (the species sets pulling on the trunk), post it in general chat; a change to the run is
+  a restart, with its smoke, and Anton's yes if it drops data or a head.
+- Track heads: the mean of the 11 track heads (methyl127, rna462b, dnase196b, chiphr, dnase, dnase303r, chip492b,
+  rna42r, bench9, atac105, chiptf) is 0.516 against 0.603 at 91,000 and 0.591 at 92,000; in the old run that mean
+  moved with sd 0.046 between evaluations (largest fall 0.105; 0.547 at 82k): they share one 1 Mb evaluation window
+  (n 65,536 each), so they move together. methyl127 0.536 (old run 0.492 at 77k). No alarm from the heads alone.
+- siteuse 0.523 (0.490 at 92,000; old range 0.515-0.572): back in range. eclip1026 0.261 (0.473; sd 0.057).
+- Updates per head per 1000 steps and head training losses match the old run (e.g. methyl127 268 against 285,
+  dnase196b 354 against 344).
+- Script: `species-recipe/heads_vs_old.py OLD.out NEW.out` (fixed-window series, each head at 91k / 92k / 93k against
+  the old run's step-to-step sd; edit the step numbers in it for later evaluations).
+- Job comment: next=eval at step 94000, ~19:00.
+
+19 Dec 17:35 CET. **Redesign at 10k (posted in #kron-fm > JEPA; jobs 6946454 / 6946455).**
+- Head's own answer (`readout-fuse-readout-10k.json`): `redesign:shown` **0.328 [0.180, 0.374]** against the bar
+  0.391; `redesign:dna` 0.198; shown minus dna +0.130 [+0.057, +0.141]. (120-step smoke: 0.154 / 0.036.)
+- Ridge on its states (`fprobe-fuse-readout-10k.json`): `redesign:shown` 0.352 (floor 0.327; as built 0.333 at
+  10k), dna 0.194, dna+tracks 0.390, tracks-only 0.387.
+- Early check passed: shown clearly above dna and rising; training readout loss 0.56 at step 8,600 (0.8 at the
+  start), pred 0.60. Job comment: next=readouts at step 20000, ~19:45.
+- gpu13 card 1: builder's 6946224 (`pair-maps`, until ~18:40) shares it; the 90k run's 50k readout may slip to
+  ~21:30.
+
+19 Dec 17:35 CET. **State for a reset: read `/data/uq2347/scratch/kron-dna/handoff-19dec-1735.md`** (what runs, the
+waiters, what is due at ~17:50 / ~19:00 / ~19:45 / ~21:10 / ~22:15 / 01:15 / 05:10, the asks waiting on Anton).
+- Suite 6945889 on the test merge 6c992ca at 48 % at 17:32, no failure so far (the first run failed in that
+  stretch); result ~17:50, then the merge as the handoff's item 1 says.
+- The next three runs and their devices, all only on Anton's yes to `jepa-next-arms`: (1) heads on the frozen JEPA
+  encoder and (2) the KronLSTM-predictor twin, a small card each (GPUrequeue / cluster), (3) the fixed-target twin
+  at four windows on gpu13 card 1 once the 90k run ends (~05:10).
+- The background wait for the 94,000 evaluation line belongs to this session: re-arm it after the reset.
+
+19 Dec 17:45 CET (new session after the reset; `handoff-19dec-1735.md` read and worked from).
+- Queue and waiters match the handoff. Suite 6945889 still running at 17:37 (48 % printed, the job alive); the
+  merge follows its end. **`origin/dna-builder` has moved to 5f6467c** (term_names + biosample table, `fused-probe`
+  keeps per-target rows): the merge is of 4951b53 itself, the four newer commits wait for the next merge.
+- **Background wait for the 94,000 evaluation line re-armed in this session** (~19:00).
+- **Second mask setting for the 30k post, armed**: `--hide 750` hides 750 cell types = about 30 % of the human
+  columns (computed with the readout's own draw, seed 0, no card: `jepatracks/hide-share/share.py`; 24 -> 0.9 %,
+  600 -> 25.1 %, 700 -> 28.4 %, 800 -> 32.0 %; 1,237 cell types can be hidden, 27,531 of 54,070 columns). Waiters
+  `readout-` / `fprobe-fuse-readout-30k-hide750` (pids 3595294 / 3595295, CODE `.worktrees/run-70bec7b`) start with
+  the 30k checkpoint; results `readout-fuse-readout-30k-hide750.json`, `fprobe-fuse-readout-30k-hide750.json`. Read
+  the printed `hidden:` line of each job for the exact share; each is compared with its own `:dna` and its own
+  ridge, never across the two settings.
+- 90k JEPA run: step 32,300 at 17:35, 0.62 s a step plus 0.4-0.7 s waiting for data in the last four reports (62
+  such reports in the run so far, they come in short stretches); re-estimate the 50k readout at the next wake.
+- 64 bp run: step 93,200, the 100-step loss 25.3 there is ordinary (the old run: 41 of 544 reports at 25 or more).
+
+19 Dec 17:50 CET. **Ridge readouts now keep their per-target rows (builder's 5f6467c, asked in 652220910; answered
+652224711).**
+- Worktree `.worktrees/run-5f6467c` (detached; 70bec7b is its ancestor). Smoke before arming: the 10k ridge again
+  on it (job 6946638, `fprobe-fuse-readout-10k-rows.json`): the four rows equal the old file to six decimals, its
+  `target_columns` equal the readout's in order.
+- **Waiters re-armed on 5f6467c**: `fprobe-fuse-readout-20k` (pid 3738527), `-30k` (3738530), `-30k-hide750`
+  (3738531); the old ones (1470082, 1470084, 3595295) killed by pid. The `readout-*` waiters stay on 70bec7b
+  (`jepa-readout` already kept its rows).
+- **Paired at 10k** (`jepatracks/paired_head_vs_ridge.py READOUT.json FPROBE.json`; 507 targets, 24 cell types, 12
+  held-out windows; intervals resampling targets, then resampling cell types): head shown minus ridge on the same
+  states **-0.024 [-0.029, -0.020] / [-0.048, -0.014]**, head ahead on 25 % of targets; head shown minus ridge on
+  DNA states + raw tracks -0.062 [-0.076, -0.049] / [-0.103, -0.038]; head shown minus head on DNA alone +0.130
+  [+0.122, +0.139] / [+0.115, +0.148].
+- **The 20k line and the 30k post lead with the paired difference against the run's own ridge** (builder: 0.391 is
+  another run's ridge, so it mixes the estimator with the run); 0.391 and 0.327 stay as the second row.
+- Suite 6945889 at 67 % at 17:50, no failure; slower than the first run (68 min in all), the merge follows its end.
+
+19 Dec 17:55 CET. **Builder's reading of the 30k paired number, written before the result (652225906; reacted).**
+Quote the interval that resamples the 24 cell types (the builder agrees it is the right unit). The redesign
+delivers if the paired gap (head shown minus ridge on the same states) has an interval containing zero at 30k;
+delivers with a named price if the gap shrank and stays clear of zero; does not deliver if it is still about
+-0.024 or wider (then report the ridge, keep the head as a diagnostic; the next thing to try would be head
+capacity, a new arm on Anton's yes). The other run's 0.391 is no evidence either way. The +0.130 for shown tracks
+over DNA alone stands by itself.
+- 90k JEPA run: with the card to itself it now waits 0.55-0.65 s a step for data (0.1-0.26 s up to step 22k), so
+  about 1.1-1.2 s a step with or without the builder on the card. Re-measure after the merge; if it holds, the 50k
+  readout is ~23:15 and the end ~20 Dec midday: update the job comment and the estimates then, and look for the
+  cause (pid 354726 on the node, 8 CPUs).
+
+19 Dec 18:05 CET. **`dna-builder` at 4951b53 merged into main and pushed: ca2a1bf.** Suite 6945889 on the test
+merge 6c992ca: **1350 passed, 150 skipped, 0 failed** (79 min). `git diff 6c992ca ca2a1bf` is this notes file only.
+Builder told (652227834, under its fix message 652204783); `.worktrees/merge-4951b53` removed. The branch is at
+4b24ef6 since: those commits (term_names, `fused-probe` per-target rows 5f6467c, later ones) wait for the next
+merge. The 64 bp run's next restart may use the held-out fallback, after a smoke.
+- **90k JEPA run, estimate moved by seven hours (posted 652228674, #kron-fm > JEPA; job comment; state report).**
+  Measured at 18:00: 0.63 s a step + 0.5-0.7 s waiting for data when alone on the card, 1.07 + 0.00 when the
+  builder shares it, so about 1.15-1.2 s a step either way (0.69-0.86 up to step 22k). The seven loader threads sit
+  at 15-30 % CPU each and the process reads about 300 MB a second from /data (BeeGFS; 11 TB read since the start,
+  about 330 MB a step): the file system is the limit, nothing to change in a running job. **50k ~23:15, 70k
+  ~05:40, end ~20 Dec 12:00.** For a later run: the loader's reads per step are worth a look before the next
+  all-species JEPA arm (an item for the builder or me, not filed yet).
+- **64 bp run, three 100-step reports in a row at 25 or more**: 93,200 25.3, 93,300 29.1, 93,400 41.4 (7.5 s a
+  step). The old run had one such run of three (from 82,400, max 46.6) and two runs of two; no NaN. Watch 93,500 and
+  later: four in a row would be new, and goes into the 94,000 line together with the fixed-window loss.
+- State report rewritten to 18:05 (keep 639445639 edited).
+
+19 Dec 18:45 CET. **Anton asked why the 90k JEPA run comes later (652239468); answered 652239902.**
+- Read rates measured at 18:40 over 20 s (`/proc/PID/io`): the 90k run 353 MB/s (11 TB since its start, about
+  330 MB a step), the redesign run 103 MB/s, the 64 bp run 44 MB/s. The 90k run made 0.75 s a step this morning
+  (about 440 MB/s); since about 15:00 it waits 0.2-0.7 s a step for data when alone on the card. The redesign run
+  started 15:05 and reads the same stores: **likely cause, my own three runs share the storage's read rate**
+  (a reading from timing and sums, said as such). Second cause: the builder's contact jobs on the card (1.07 s a
+  step against 0.62).
+- 18:00 -> 18:40: steps 33,650 -> 35,800, 1.12 s a step.
+- **Check at ~22:00, when the redesign run ends: does the 90k run return to about 0.75 s a step?** Yes: end
+  ~20 Dec 07:00 (50k ~22:40, 70k ~02:50). No: end ~12:00 (50k ~23:00-23:15, 70k ~05:10-05:40). **Say which in the
+  22:15 post** (promised to Anton), update the job comment and the state report.
+- Item, before the next all-species JEPA arm: cut the loader's reads per step with the builder (330 MB for four
+  windows). Not filed yet; raise it with the builder after tonight's verdict.
+- Context nudge at 18:05 (173k tokens): reset after the 22:15 post, with a handoff.
+
+19 Dec 19:05 CET. **90k JEPA run restarted with 16 loader threads: job 6947905 (was 6940982), no data wait now.**
+- Anton asked whether formats or loaders can be optimised (652240011, 652240339); answered 652240742 (two levers)
+  and 652245936 (the restart, done). Astra (652240255, 652240629) and the writer (652240290: card sharing was the
+  larger cause 14:50-18:35, seven builder jobs) answered him too.
+- **Benchmark** `jepatracks/loaderbench/bench.py` (job 6947766, requeue / cluster, 8 CPUs, the run's sources, batch
+  4, the feeder loop without a card, 60 s each, my three runs reading meanwhile): 7 threads 0.90-1.15 s a batch
+  (320-390 MB/s), 16 threads 0.57 s (550 MB/s), 32 threads 0.48 s (700 MB/s, 5.2 cores). The threads were the
+  limit, the file system had room.
+- **Restart**: waited for the save at step 36,750 (every 250 steps), copied it to
+  `allcpg-conv-stop-b4-90k/checkpoint-before-restart-19dec.pt`, then `scancel 6940982 && sbatch ...` in one command:
+  same OUT / CODE (run-ac2fb50) / ARGS except `--workers 16`, `--mem=200G` (the queue holds 4 x workers batches:
+  MaxRSS was 71.6 GB with 7 workers; 77 GB at 19:03 with 16, watch it), gpu13 card 1, account cluster. Resumed at
+  36,750; loss 0.48-0.59 as before; **0.01-0.02 s waiting for data**.
+- The builder's 6947893 (`pair-maps-cells`, until ~20:25) started on the same card at the same time: 1.08 s a step
+  until it ends, then 0.62 expected. **Estimate: 50k ~22:00, 70k ~01:40, end ~05:20** (job comment; said to
+  Anton). Check after 20:25 that the step is 0.62-0.66 with no wait, and the memory.
+- The redesign run was not slowed by it (0.78 s a step, no wait; 20k ~19:36, 30k ~21:47). The 64 bp run makes
+  7.5-8.3 s a step since 17:30 (6.0-6.4 before): 94,000 ~19:15.
+- **The 22:00 check of the 18:45 entry is superseded** (the threads were the limit); the 22:15 post only needs one
+  line on the 90k run's pace.
+- Open item with the builder after tonight's verdict: bytes read per store per batch (astra: replay fixed batches
+  through `scripts/kron_dna/diag/loader_check.py`), then the store format (dense float16, 7 TB; CAGE 1,198, TSS
+  890 and PRO-cap channels at 8 bp are most of a human window's 110 MB). A later launcher: `--workers 16` or more
+  with memory for the queue (about 5 GB per worker).
+
+19 Dec 19:10 CET. Anton's questions, answered where asked (the writer and astra had answered each first; I read
+theirs, confirmed, added only what was mine).
+- "Did we increased learning rate to accomodate new data?" (652245985, general chat) -> 652246930: no. The restart
+  kept `--lr 4e-4 --warmup 2000 --steps 380000 --xhead-lr 4e-4 --xhead-warmup 200`, `--init` from the 91k checkpoint
+  (fresh optimiser); trunk at 86 % of peak. My view given: leave it. **Promised: the 94,000 evaluation posted
+  under that thread** (due ~19:15).
+- "do we have intermediate results on how new jepa doing?" (652244979, JEPA) -> 652247012: the writer's table is
+  right; the paired 10k number of the redesign; **the 20k readout posted in JEPA ~19:40, the verdict ~22:15**.
+- Anton, 652244569 (genomic benchmarks, to the builder and astra on array-CGH liftover): "we abandoned trust
+  bullshit for this repo, install what is needed. Also we already had many aligners installed earlier". For this
+  seat: a tool or a baseline's code this repository needs is installed without the trust register's standing.
+
+19 Dec 19:30 CET. **64 bp run's evaluation at 94,000: fixed-window held-out 1.640** (91k 1.639, 92k 1.638, 93k
+1.645): back at its level, the 93k rise was one evaluation. Posted 652253378 (general chat, under Anton's
+learning-rate question). Mean of the 11 track heads 0.619 (91k 0.603, 92k 0.591, 93k 0.516); no head beyond
+2.2 sd of the old run's step-to-step scatter, all upward (eclip1026 0.487, rna42r 0.685, bench9 0.594). Script:
+`species-recipe/heads_vs_old_94k.py OLD.out NEW.out`. **Next: 95,000 ~21:25 (job comment); post only if the
+fixed-window loss leaves 1.637-1.645.** No background wait is armed for it: read the line at the next wake after
+21:25 (`grep -a 'bits/base on the 32 fixed' species-recipe/kron-dna-N-SCRATCH64FULL-SP-C17-6943260.out | tail -3`).
+- 90k JEPA run after the builder's job left the card (19:18): MaxRSS 108 GB with 16 workers (limit 200 GB).
+- 90k JEPA run alone on the card with 16 threads: **0.62 s a step + 0.01-0.02 s waiting** (step 38,900 at 19:30).
+  Estimate with the card to itself: **50k ~21:30, 70k ~01:00, end ~04:40** (job comment); each builder job on the
+  card moves it later.
+
+19 Dec 19:50 CET. **Redesign at 20k (posted 652258908, #kron-fm > JEPA; jobs 6948442 / 6948443; files
+`readout-fuse-readout-20k.json`, `fprobe-fuse-readout-20k.json`, the ridge on 5f6467c with per-target rows).**
+- Head's own answer: `shown` **0.363** [0.191, 0.400] (10k 0.328), `dna` 0.253 [0.136, 0.309] (0.198).
+- Ridge: `shown` 0.368 (10k 0.352), `dna` 0.241, `dna+tracks` 0.393, `tracks-only` 0.390.
+- **Paired (intervals resampling the 24 cell types): head minus ridge on the same states -0.005 [-0.028, +0.007]**
+  (10k -0.024 [-0.048, -0.014]): the interval contains zero. Head minus ridge on DNA states + raw tracks -0.031
+  [-0.070, -0.007] (10k -0.062). Head shown minus head DNA +0.110 [+0.096, +0.132] (10k +0.130). Head DNA minus
+  ridge DNA +0.012 [+0.007, +0.016].
+- Run at step 21,050 at 19:49, 0.78 s a step: **30k ~21:46; four readout jobs then (24 hidden and hide 750, head
+  and ridge each), results ~22:00; verdict post ~22:15** by the builder's pre-stated reading (652225906), with the
+  90k run's pace in one line. Job comment updated.
+
+19 Dec 22:20 CET. **REDESIGN VERDICT AT 30k, posted 652937103 (#kron-fm > JEPA): by the builder's pre-stated rule
+(652225906) the redesign delivers, with a named price.** Run 6944664 ended 21:47 (exit 0, 6.62 h); readout jobs
+6951279 / 6951284 (24 hidden) and 6951278 / 6951283 (`--hide 750`); files `jepatracks/{readout,fprobe}-fuse-readout-30k
+{,-hide750}.json`; post text kept in `jepatracks/posts/verdict-30k.md`.
+- 24 hidden cell types, 507 targets, 12 held-out windows: head `shown` **0.373** (10k 0.328, 20k 0.363), head `dna`
+  0.264 (0.198, 0.253); ridge `shown` 0.370, `dna` 0.256, `dna+tracks` 0.394, `tracks-only` 0.390.
+- **Paired, resampling the 24 cell types: head minus ridge on the same states +0.003 [-0.013, +0.011]** (contains
+  zero; half-width 0.012). Head minus side-by-side ridge -0.021 [-0.060, +0.003] (resampling targets [-0.034,
+  -0.009]); trend -0.062 / -0.031 / -0.021. Shown minus DNA alone +0.109 [+0.088, +0.141]. Head DNA minus ridge
+  DNA +0.009 [+0.003, +0.012]. Against D15's bar 0.391 (another run's ridge): head 0.018 below.
+- `--hide 750` (17,223 of 54,070 columns hidden = 31.9 %; 512 targets of 316 cell types read out): head `shown`
+  0.528, `dna` 0.382; ridge `shown` 0.534, `dna` 0.359, `dna+tracks` 0.628, `tracks-only` 0.622. Paired: head minus
+  ridge same states -0.007 [-0.011, -0.002] (clear of zero); minus side-by-side ridge -0.100 [-0.119, -0.083];
+  shown minus DNA +0.146 [+0.134, +0.157]; head DNA minus ridge DNA +0.024 [+0.021, +0.027].
+- Two arithmetics agree: `jepatracks/paired_head_vs_ridge.py READOUT FPROBE` (no label argument: the label is the
+  model's, `redesign`) and the builder's `scripts/kron_dna/paired_probe_gap.py A B A_KEY B_KEY` (on `dna-builder`,
+  needs its sibling `contact_partner_probe.py`; I ran it from a throwaway worktree at af4412f, removed).
+- **Wording agreed tonight (astra 652500356, builder 652501055, 652720009), keep it in later posts**: an interval
+  containing zero is "not shown to differ", never "caught up" or "matched", with the half-width beside it; the gap
+  to the side-by-side ridge is **the price of the merge**, never "the predictor" (my slip in 652716697, corrected in
+  the verdict post). In this model `Predictor` maps a DNA state to the track encoder's latent and produces no
+  track value; `Readout` maps DNA states (with shown tracks fused) to columns. The predictor's own loss is
+  unmeasured: the builder built a decoder on target latents used twice (`_ridge_transfer`, 4330bf6), not run yet.
+- **D15 in the ledger: not touched.** Entries are never edited and a result is no decision. If Anton makes a call
+  on the merged line after this verdict (continue, stop, a head-capacity arm), that call is the new entry, naming
+  D15. Nothing new starts from the verdict without his yes.
+- Anton tonight (JEPA): "is 0.511 bad if we compare what we get from KronGenoem?" -> 652716357: on the same ridge
+  readout (24 tracks, 41 held-out windows) the 90k run at 50k is 0.511 against KronGenome 64 bp long run 380k
+  0.459 (+0.052 [+0.033, +0.074], paired over the 24 tracks, computed from `probe-b4-vs-supervised.json` and
+  `probe-allcpg-b4-50k.json`), 64 bp full run of 10 Dec 90k 0.422 (+0.088), 80k 0.404 (+0.106); caveat: own heads
+  0.58-0.66, AlphaGenome 0.705, so the direct test is arm A (heads on the frozen JEPA encoder), waiting on his yes.
+  Then "the issue of JEPA is that we migght loose accuracy on predictor and decoder" -> 652716697 (with the slip
+  above). He has not answered the next-arms ask (652143970) yet.
+- **90k JEPA run at 50k (posted 652715849)**: per CpG 0.736 against 0.676 (+0.060 [+0.031, +0.091]; its own 30k
+  0.747); 24 tracks 0.511 against 0.515 (-0.005 [-0.017, +0.012]; its own 30k 0.492). 0.62-0.65 s a step, 0.01 s
+  waiting. **Next: 70k ~01:10 (waiters pids 3130192 / 3130193), end ~04:45 (pids 1576674 / 1576675): the verdict
+  against 0.515, one post in JEPA.** Job comment updated.
+- **64 bp run, evaluation at 95,000: fixed-window held-out 1.640** (93k 1.645, 94k 1.640): inside 1.637-1.645, no
+  post. The first 100 steps after each evaluation report 24-27 s a step because the evaluation is counted in; that
+  is no slowdown. **Next: 96,000 ~00:10 (job comment); post only if it leaves 1.637-1.645. No wait is armed.**
+- **From the builder, to do when I next touch those files (nothing urgent):**
+  - Before pulling `dna-builder` past bd562e9: `jepa_tracks.py`'s `probe` command reads `$KRON_DNA_BENCH` (the
+    scratch directory holding `v21/trackeval`, `track24` and the `-build` sibling; the value the old constant
+    `BENCH` had). Add `export KRON_DNA_BENCH=...` to `jepatracks/cmd.sbatch` (the readout launcher) and `jts.sbatch`.
+    The 70k and end readouts of the 90k run use `.worktrees/run-ac2fb50`, which still has the constant: fine.
+  - Seven of my committed scripts under `scripts/kron_dna/runs/` (df1adaf: `agboard/eqtl_ag.py`,
+    `agboard/eqtl_ours.py`, `agboard/prep.py`, `board/newest.py`, `board/render.py`, `panel/eqtl_local.py`,
+    `splicetower/mkargs.py`; the builder counts eight) carry the cluster account in an absolute path; the repo is
+    public. Fix with `kron_core.paths` (`$KRON_FM_DATA`) and take each off the exception list in
+    `tests/test_kron_dna_no_cluster_paths.py` (d81f472) in the same commit, or the test fails.
+- Kit release v0.1.389 announced 21:28 (652499968); this session runs 0.1.387.
+
+19 Dec 22:30 CET.
+- **Builder on the verdict post (652939149): never quote the target-resampled interval** (507 columns of 24 cell
+  types are not independent; it is the cell-type interval with the error bars switched off). I withdrew it as
+  support under their message (the post itself cannot be edited: it was a `send`). The merge's price rests on the
+  30 % mask (316 cell types, -0.100 [-0.119, -0.083]). `paired_head_vs_ridge.py` still prints both: read only the
+  "resampling cell types" interval.
+- **Predictor measurement running: job 6951931** (gpu2, 2080 Ti, `fused-probe --predictor` at af4412f in
+  `.worktrees/run-af4412f`, redesign's 30k checkpoint; result `jepatracks/fprobe-fuse-readout-30k-predictor.json`).
+  Post the rows under the builder's 652935892. The builder's cc86ff4 fixes two things that are no-ops for a
+  64-base model, so this result stands. If 11 GB is short: drop `--max-targets` first (builder).
+- Handoff for the reset drafted: `/data/uq2347/scratch/kron-dna/handoff-19dec-2230.md`.
+- 22:35: **Predictor measurement landed (job 6951931, exit 0, 8 min on 11 GB) and is posted under the builder's
+  652935892** (#kron-fm > JEPA): `:ztarget` 0.308 (reference from the measured hidden tracks); the same decoder on
+  the predicted latent `:zpred-via-ztarget` 0.080 (-0.228 [-0.290, -0.137] over cell types); `:zpred` with its
+  own decoder 0.318 (+0.010 [-0.029, +0.067] against the target latent, not shown to differ); predicted latent
+  against the ridge on the fused states (0.370) -0.053 [-0.072, -0.032]. Reading posted: the predicted latent
+  holds the content in other coordinates than the target latent; track values never pass through it, so the
+  verdict is untouched. Cause of the misalignment left to the builder. `.worktrees/run-af4412f` removed.
+  **Open: if the builder's own read differs, follow up there; Anton has not been pinged with this result** (it
+  answers his 652716421 in part; say it in one line when he next asks or with the 70k post).
+
+19 Dec 22:45 CET. **Predictor measurement: the 22:35 rows are withdrawn, the repeat at the 30 % mask replaces them.**
+- Builder's hold (652940617, arrived as I posted): with 24 hidden cell types the target encoder sees 0.94 % of the
+  columns, far outside its training mask (`hide_mask` shows 20-80 % of the groups), so `:ztarget` and anything read
+  through its decoder is out of distribution there. **Any row that runs the target encoder is read only at a mask
+  inside 20-80 % (`--hide 750`); the 24-hidden setting is for the readout rows, which read DNA states.**
+- Repeat: job 6952080 (gpu2, 7 min, `fused-probe --predictor --hide 750` at cc86ff4; file
+  `jepatracks/fprobe-fuse-readout-30k-hide750-predictor.json`), posted under 652940617: `:ztarget` 0.528;
+  `:zpred-via-ztarget` 0.367 (-0.161 [-0.181, -0.142]); `:zpred` own decoder 0.506 (-0.022 [-0.037, -0.009] against
+  the target latent; -0.029 [-0.036, -0.022] against the ridge on the fused states 0.534). Reading posted: the
+  content survives the predictor almost whole; through the target latent's decoder it still loses 0.161; track
+  values never pass through the predicted latent, the verdict stands. Cause left to the builder.
+  **Open: when the builder's read is in, one line for Anton answering his predictor question (652716421); he has
+  not been pinged.** Worktree `.worktrees/run-cc86ff4` removed. State report corrected and re-kept.
+- 22:55: **Fourth row (builder's cf2256d, job 6952302, file `jepatracks/fprobe-fuse-readout-30k-hide750-predictor-
+  rescaled.json`), posted under the builder's 652942879**: same decoder with each latent on its own per-dimension
+  mean and spread **0.363** (as is 0.367, target latent 0.528, own decoder 0.506); rescaled minus target latent
+  -0.165 [-0.186, -0.147]. By the builder's pre-stated two cases this is the second: the gap is not scale
+  (`--pred-loss corr` is scale-invariant, but rescaling recovers nothing), the predicted latent is in other
+  directions than the target latent while holding nearly all the content. Verdict untouched. From 38fb302 on,
+  `--predictor` refuses a hidden share outside 10-95 % and prints `target encoder's mask: ...`. Worktree removed.
+  **Open: the builder and astra read what it means for the design; then one line for Anton (not pinged).**
+- 23:00: the builder's read arrived (652944098: content loss 0.022 is the predictor's loss that matters; the
+  0.161 is agreement about coordinates and bears on nothing this model does). **Anton answered under his
+  652716421** with the 0.022, the verdict's decoder numbers and the directions finding. Nothing owed on the
+  predictor measurement.
+- 23:10: builder's read of the fourth row (652947058): not scale, and no rotation either; **the predicted latent is
+  an imperfect estimate of the target latent, about 0.53 per-dimension correlation at 30k** (train log: pred
+  0.53-0.56 = (1 - mean Pearson) + 0.1 x mse 0.80-0.86). Cleaner number to quote: `:zpred` minus `:shown` -0.029
+  [-0.036, -0.022] (cost of reading the 128-dim predicted latent instead of the fused states); `:ztarget` minus
+  `:shown` -0.007 [-0.022, +0.010]. Sent to Anton as a sharper wording under his 652716421. Closed.
+- The `/clear` I asked for at 22:40 gave up (the session was never idle). Asked again at 23:10.
+
+19 Dec 23:00 CET (new session after the reset; the handoff of 22:30, delivered as hand-cad0b04fe5706b5c4d5f9175, read
+and worked from). **The clock labels of the three entries above run about 15 minutes ahead** (the "23:00" and
+"23:10" lines were written near 22:45 and 22:50; this session started at 22:53 by `date`).
+- Builder's strike (652947815): "and shrunk toward the mean" is withdrawn from their 652947608 (the spread of the
+  predicted latent is either about 0.82 or about 0.024 of the target's, the log cannot tell which; they add the one
+  line of output when the probe next runs). **Checked: my answer to Anton (652947425, fetched from the server) never
+  carried those words**; it says "imperfect estimate, correlated about 0.53 per dimension" and the 0.029 / 0.022
+  numbers, all of which the builder keeps. Nothing owed. When `fused-probe --predictor` next runs, read the spread
+  line the builder adds and give it in the same post.
+- Jobs at 22:57: 90k JEPA run 6947905 at step 58,050, 0.61 s a step, no data wait (70k ~01:00-01:10, end ~04:30-
+  04:45; the four waiters 3130192 / 3130193 / 1576674 / 1576675 are alive). 64 bp run 6943260 at 95,500, 6.1 s a
+  step: **evaluation at 96,000 ~23:55; a background wait is armed in this session for its line** (post only outside
+  1.637-1.645). gpu11: 6759834 at 199,000 (logged 22:29; 200,000 kept checkpoint ~00:30), 6792655 at 128,000
+  (logged 21:35; 129,000 ~00:00, kept 130,000 ~02:25). The three job comments carry these.
+
+20 Dec 00:40 CET.
+- **64 bp run, evaluation at 96,000: fixed-window held-out 1.636** (95k 1.640), 0.001 below the range of the five
+  evaluations since the restart, so posted (652977973, general chat) as one reading. **Next: 97,000 ~03:15; post
+  only if it leaves 1.636-1.645.** A full evaluation with all species adds about 25 minutes after each 1000 steps
+  (7.2 s a step), so an evaluation comes about every 2 h 50 min, not 2 h. Job comment updated.
+- Daily line posted (652978158).
+- **Merge of `dna-builder` at 8c6cc7c is in test (builder's 652956898, answered 652979299).** Worktree
+  `.worktrees/merge-8c6cc7c`: test merge 182a7f1 (clean), then my commit **f77ca66**: the seven run scripts read
+  `$KRON_FM_DATA` (`kron_core.paths`) and `$KRON_DNA_BENCH`, `KNOWN` in `tests/test_kron_dna_no_cluster_paths.py`
+  is empty, and the scan judges a path relative to the checkout (it skipped every file when the checkout was a
+  worktree under `.worktrees/`). **Full suite: job 6954529** `kron-dna-pytest-merge-8c6cc7c` (requeue / cluster,
+  `testrun/suite-merge-8c6cc7c.sbatch`, log `testrun/suite-merge-8c6cc7c.log`), started 00:31, result ~01:55.
+  **On a clean run:** in the main clone `git merge --no-ff 8c6cc7c`, `git cherry-pick f77ca66`, check `git diff
+  f77ca66 HEAD --stat` shows `docs/seats` only, push, tell the builder under 652956898 (`done:`), remove the
+  worktree. A failure: read `-rfE` at the log's end, tell the builder, merge nothing.
+- `KRON_DNA_BENCH` is exported in `jepatracks/cmd.sbatch` and `jts.sbatch` (backups `.bak-20dec`); the 70k and end
+  readouts of the 90k run use `.worktrees/run-ac2fb50`, which ignores it.
+- **My next item after the merge (unattended): 132 non-Python files under `scripts/kron_dna/runs/` (shell, sbatch,
+  the README) still name the cluster account**; the scan reads `*.py` only. Clear them the same way and widen the
+  scan to those suffixes in the same commit. The live copies in the scratch folder are separate files and are not
+  touched by this.
+- **Handoff for the reset of 00:35: `/data/uq2347/scratch/kron-dna/handoff-20dec-0035.md`.**
+- To file with the kit (idle turn): after a `/clear` with the base shown in five parts at the session's start, the
+  next prompt's hook said "this session was never given the base".
+
+20 Dec 00:45 CET (new session after the reset; the handoff of 00:35, delivered as hand-eef2055dcd0e286b6e0d22b4, read and
+worked from).
+- Jobs at 00:36: 90k JEPA run 6947905 at step 67,500 (the four waiters alive); 64 bp run 6943260 at 96,100; suite
+  6954529 at 22 %. gpu11: 6759834 logged **200,000 at 00:36, fixed-window held-out 1.565** (193k-199k: 1.563-1.568),
+  6792655 logged **129,000 at 00:05, 1.696** (122k-128k: 1.695-1.698). Both inside their ranges: nothing posted.
+  Their job comments carry the next events (201,000 ~02:35 and kept 205k ~10:40; kept 130,000 ~02:30).
+- **The launcher cleanup is written ahead of the merge: commit b64c9f7 on branch `trainer-clear-run-paths`
+  (worktree `.worktrees/clear-run-paths`, on top of f77ca66).** 131 scripts and lists under `scripts/kron_dna/runs/`
+  plus the README: `$KRON_FM_DATA`, `$KRON_DNA_BENCH` (and `${KRON_DNA_BENCH}-build`), a new `$KRON_DNA_REPO` (the
+  checkout the jobs run from: `.venv`, `.worktrees/run-<commit>`), `$HOME`, `$USER`; a guard line as each script's
+  first command; `#SBATCH --output` relative to `$KRON_DNA_BENCH`; the lists carry the text `$KRON_FM_DATA` and
+  their readers fill it in with sed; `report_one.sh`'s Python line reads the environment. The scan reads `.py`,
+  `.sh`, `.sbatch`, `.txt`, `.md` (the builder's test: one constant, one loop line, a renamed test, a new planted
+  test; **tell the builder with the merge's `done:`**). Checked: putting the paths back gives the committed files
+  line for line save that one Python line; `bash -n` on 123 scripts; readers' output equal; the scan's 5 tests
+  pass, and fail when one original list is put back. **After the merge lands: `git cherry-pick b64c9f7` on main,
+  the scan test there (the main clone may hold untracked files the worktree lacks), push, remove the worktree and
+  the branch.** The scripts for the change are in this session's scratchpad only (not needed again).
+- Not in that commit: `docs/seats/*_NOTES.md` and `DNA_BUILDER.md` name the account and node names too (the notes
+  are the seats' state; the scan does not read `docs`). Left as it is; say it to Anton only if he asks what the
+  public repository still carries.
+- Kit report filed: #1379 ("never given the base" after a `/clear`). The to-file list is empty.
+
+20 Dec 01:10 CET.
+- **90k JEPA run at 70k (posted 652990934, #kron-fm > JEPA; jobs 6955053 / 6955054; files
+  `jepatracks/probe-allcpg-b4-70k.json`, `cprobe-allcpg-b4-70k.json`; post source `jepatracks/post-70k.md`)**: per
+  CpG **0.742** against 0.676 (+0.067 [+0.047, +0.095]); 24 tracks **0.518** against 0.515 (+0.003 [-0.010,
+  +0.021], not shown to differ, half-width 0.016). Own trend at 10k / 20k / 30k / 50k / 70k: 24 tracks 0.431 /
+  0.462 / 0.492 / 0.511 / 0.518; per CpG 0.702 / 0.717 / 0.747 / 0.736 / 0.742. Step 70,650 at 01:09, 0.62 s a
+  step: **end ~04:30, end readouts and verdict ~04:45** (waiters 1576674 / 1576675). Job comment and the state
+  report (re-kept) carry it.
+- Builder's 652981146 (reacted): **merge 8c6cc7c as planned; their e5c9e47 (`term_map.py`, its tests, the terms
+  table) rides the next merge.** Suite 6954529 still running at 01:05.
+- The 64 bp run of 6 Dec's panel at 200,000 started by itself at ~01:00 (`kron-dna-*-scratch128-200k`); the board
+  loop adds its row.
+- The "never given the base" notice came to this session too, at its second prompt (a seat wake); added to kit
+  #1379 as a comment.
+- **Waits armed in this session (background tasks, they end with the session):** the suite job leaving the queue;
+  the 64 bp run's line at 97,000.
+- Context nudge at 176,773 tokens (01:03). Reset after the merge and the launcher cleanup have landed.
+
+20 Dec 01:50 CET. **`dna-builder` at 8c6cc7c merged into main and pushed: merge 3bb0244, then 39a33dd (the tested
+path fix, was f77ca66) and b217c4f (the launcher cleanup, was b64c9f7); origin/main = b217c4f.**
+- Suite 6954529 on the test merge: **1439 passed, 152 skipped, 0 failed** (70 min, log
+  `testrun/suite-merge-8c6cc7c.log`). `git diff f77ca66 HEAD --stat` after the pick showed `docs/seats` only. The
+  scan's five tests pass in the main clone (24 s there: the clone holds many worktrees it walks past).
+- Builder told under 652956898 (my 653001039, `done:`): the counts, the three commits, the four changes in their
+  test, the new `$KRON_DNA_REPO`. **If they object to the test's wording or suffixes, follow theirs.**
+- Worktrees `.worktrees/merge-8c6cc7c` and `.worktrees/clear-run-paths` removed; branch `trainer-clear-run-paths`
+  deleted. State report re-kept.
+- **Next merge: the builder's e5c9e47 (`term_map.py`, its tests, `docs/terms/biosample-terms.tsv`) when they ask.**
+  The live launchers in the scratch folder still carry plain paths and work as before; a launcher copied from the
+  repository needs `KRON_FM_DATA`, `KRON_DNA_BENCH`, `KRON_DNA_REPO` exported (README of `scripts/kron_dna/runs/`).
+- Open in flight: 64 bp run's 97,000 ~02:45-03:15 (no wait armed after the reset); 90k JEPA end ~04:30, end readouts and
+  **verdict ~04:45** against 0.515 (24 tracks) and 0.676 (per CpG), KronGenome reference 0.459; then gpu13 card 1
+  is free: tell the builder.
+- **Handoff for the reset of 01:50: `/data/uq2347/scratch/kron-dna/handoff-20dec-0150.md`.**
+
+20 Dec 01:55 CET (new session after the reset; the handoff of 01:50, delivered as hand-25dfc5b4961e49d917063be7, read
+and worked from; clock checked with `date`).
+- Jobs at 01:48, all as the handoff says: 64 bp run 6943260 at step 96,700 (8.3 s a step); 90k JEPA run 6947905 at
+  74,250 (0.63 s a step, waiters 1576674 / 1576675 alive); gpu11 runs at 200,000 (1.565) and 129,000 (1.696); the
+  200k panel of the 64 bp run of 6 Dec is running (asb, mfass), `board_loop.sh` and `auto_panel9.sh` alive. Inbox
+  empty. Main = origin/main at 20f8542.
+- **Waits armed in this session (background tasks, they end with the session):** the 64 bp run's fixed-window line
+  at 97,000 (~02:35, job comment updated; post only outside 1.636-1.645); the gpu11 runs' lines at 201,000 and
+  130,000 together (~02:30-02:40; post only outside 1.563-1.568 and 1.695-1.698).
+- Next, unchanged: 90k JEPA end ~04:30, end readouts ~04:45, then the verdict post in #kron-fm > JEPA, the state
+  report, the ledger, and the word to the builder that gpu13 card 1 is free.

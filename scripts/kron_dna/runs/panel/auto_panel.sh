@@ -1,7 +1,8 @@
 #!/bin/bash
 # (2 Dec, Anton: "why in the benchmark I see old 50k-s") submit the variant panel (asb, har, vexseq, eqtl) by itself for
 # every run's newly kept checkpoint at each 10k step. State: auto_panel.done (one label per line).
-R=/data/uq2347/sources/kron-fm/data/output/runs/kron-dna; D=/data/uq2347/scratch/kron-dna/eval2080/panel
+: "${KRON_FM_DATA:?}" "${KRON_DNA_BENCH:?}"   # the folders this script reads: scripts/kron_dna/runs/README.md
+R=$KRON_FM_DATA/output/runs/kron-dna; D=$KRON_DNA_BENCH/eval2080/panel
 declare -A NAME=([N-T64-C13B]=tiers [N-T64-JEPA-C13B]=jepa [N-OLD64-C13B]=old64 [N-SPECC-C13B]=spectrum [N-KP-C13C]=side [N-KP-C13B]=side [N-KP-ALL4-C13]=kpall4 [N-KP-ALL4-C13B]=kpall4 [N-T64-C13]=tiers [N-T64-JEPA-C13]=jepa [N-OLD64-C13]=old64)
 touch $D/auto_panel.done
 while true; do

@@ -1,13 +1,14 @@
 #!/bin/bash
 # (2 Dec) merge + report the variant panel for one LABEL: binding on D's 20,000 sites, HAR, Vex-seq, eQTL (DNase at the
 # variant). Prints one line: LABEL binding chr89 | HAR chr89 | VEX | EQTL chr89
-L=$1; cd /data/uq2347/sources/kron-fm-dna/.worktrees/run-headprobe
-export PYTHONPATH=$PWD/src KRON_FM_DATA=/data/uq2347/sources/kron-fm/data OMP_NUM_THREADS=4
-P=/data/uq2347/sources/kron-fm-dna/.venv/bin/python; VB=/data/uq2347/scratch/kron-dna/eval2080/vb; D=/data/uq2347/scratch/kron-dna/eval2080/panel
+: "${KRON_FM_DATA:?}" "${KRON_DNA_BENCH:?}" "${KRON_DNA_REPO:?}"   # the folders this script reads: scripts/kron_dna/runs/README.md
+L=$1; cd $KRON_DNA_REPO/.worktrees/run-headprobe
+export PYTHONPATH=$PWD/src KRON_FM_DATA OMP_NUM_THREADS=4
+P=$KRON_DNA_REPO/.venv/bin/python; VB=$KRON_DNA_BENCH/eval2080/vb; D=$KRON_DNA_BENCH/eval2080/panel
 for b in asb:8 eqtl:8 har:4 vexseq:4 mfass:8; do t=${b%:*}; n=${b#*:}; [ -d $VB/$t-$L/pred ] || $P scripts/kron_dna/variant_bench.py merge $VB/$t-$L $L --shards $n >/dev/null 2>&1 || echo "merge fail $t $L" >&2; done
 $P - $L <<'PY'
 import polars as pl, numpy as np, shutil, os, sys
-VB="/data/uq2347/scratch/kron-dna/eval2080/vb"; k=['chrom','pos','ref','alt']; L=sys.argv[1]
+VB=os.environ["KRON_DNA_BENCH"]+"/eval2080/vb"; k=['chrom','pos','ref','alt']; L=sys.argv[1]
 d=pl.read_parquet(f"{VB}/asb-D-328000/pred/D-328000/sites.parquet").select(k)
 src=f"{VB}/asb-{L}/pred/{L}"; dst=f"{VB}/asb20k-{L}/pred/{L}"; os.makedirs(dst,exist_ok=True)
 s=pl.read_parquet(f"{src}/sites.parquet").with_row_index("i"); j=s.join(d,on=k,how="inner").sort("i"); idx=j["i"].to_numpy()

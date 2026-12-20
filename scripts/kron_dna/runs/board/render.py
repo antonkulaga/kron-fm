@@ -1,6 +1,7 @@
 """(3 Dec, Anton: "a genomic benchmarks topic to keep benchmark tables updated, with a datetime column for each
 measurement") render results.tsv + genes.tsv as the standing post of #kron-fm>genomic benchmarks."""
 import csv, re, sys, datetime, os
+from kron_core.paths import runs_dir
 B = os.path.dirname(os.path.abspath(__file__))
 rows = list(csv.DictReader(open(f"{B}/results.tsv"), delimiter="\t"))
 genes = {r["label"]: r for r in csv.DictReader(open(f"{B}/genes.tsv"), delimiter="\t")}
@@ -16,7 +17,7 @@ NAME = {"D": "D", "A": "A", "A3": "A3", "F": "F", "tiers": "old-data control: 64
 REF = ["D", "A", "A3", "F", "alphagenome1"]
 
 # (3 Dec, Anton: "give full picture") held-out bits/base on each run's 32 fixed windows at the benchmarked step
-RUNS = "/data/uq2347/sources/kron-fm/data/output/runs/kron-dna"
+RUNS = str(runs_dir("kron-dna"))   # under $KRON_FM_DATA
 DIRS = {"tiers": ["N-T64-C13B", "N-T64-C13", "N-T64-T2T"], "jepa": ["N-T64-JEPA-C13B", "N-T64-JEPA-C13"], "old64": ["N-OLD64-C13B", "N-OLD64-C13"],
         "spectrum": ["N-SPECC-C13B", "N-SPECC-C13"], "side": ["N-KP-C13C", "N-KP-C13B", "N-KP-C13"], "kpall4": ["N-KP-ALL4-C13C", "N-KP-ALL4-C13B", "N-KP-ALL4-C13"],
         "old32": ["N-OLD32-T2T"], "tiers14": ["N-T64-C14"], "jepa14": ["N-T64-JEPA-C14"], "spectrum14": ["N-SPECC-C14"], "old6414": ["N-OLD64-C14"],
@@ -24,8 +25,8 @@ DIRS = {"tiers": ["N-T64-C13B", "N-T64-C13", "N-T64-T2T"], "jepa": ["N-T64-JEPA-
 _fx = {}
 # (7 Dec, Anton 647689140: "change the background of rows so we can see which are still training") Zulip tables have no
 # row colour, so each row starts with its state: training (a kron-dna job of that run is in the queue), paused/stopped, released
-import subprocess
-_q = subprocess.run(["squeue", "-u", "uq2347", "-h", "-o", "%j"], capture_output=True, text=True).stdout.split()
+import getpass, subprocess
+_q = subprocess.run(["squeue", "-u", getpass.getuser(), "-h", "-o", "%j"], capture_output=True, text=True).stdout.split()
 _live = {j[len("kron-dna-"):] for j in _q if j.startswith("kron-dna-")}
 LIVE_DIRS = dict(DIRS, framep14=["N-T64-FRAMEP-C14"], frame14=["N-T64-FRAME-C14"], scratch128=["N-SCRATCH128A-C14", "N-SCRATCH128A-S2-C14"],
                  scratch128f=["N-SCRATCH128A-32F-C14", "N-SCRATCH128A-32F-S2-C14"])

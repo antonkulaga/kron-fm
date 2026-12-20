@@ -3,10 +3,11 @@
 # A, D and F got on 23-24 Nov (same SARGS as then), for the current kept checkpoint of every run + the untrained net.
 # usage: submit_panel.sh BENCH  (asb | eqtl | har | vexseq); values reach sbatch through the environment (no --export
 # with commas: 1 Dec lesson).
+: "${KRON_FM_DATA:?}" "${KRON_DNA_BENCH:?}" "${KRON_DNA_REPO:?}"   # the folders this script reads: scripts/kron_dna/runs/README.md
 set -euo pipefail
 B=$1
-R=/data/uq2347/sources/kron-fm/data/output/runs/kron-dna; V=/data/uq2347/sources/kron-fm/data/interim/eval
-S=/data/uq2347/scratch/kron-dna/snapshots
+R=$KRON_FM_DATA/output/runs/kron-dna; V=$KRON_FM_DATA/interim/eval
+S=$KRON_DNA_BENCH/snapshots
 declare -A CK=(
  [tiers75k]=$R/N-T64-T2T/checkpoint-step75000.pt
  [jepa65k]=$R/N-T64-JEPA-T2T/checkpoint-step65000.pt
@@ -26,14 +27,14 @@ declare -A CK=(
  [side60k]=$R/N-KP-C13/checkpoint-step60000.pt
  [old64-95k]=$R/N-OLD64-C13/checkpoint-step95000.pt
  [kpall4-55k]=$R/N-KP-ALL4-C13/checkpoint-step55000.pt )
-export EW=/data/uq2347/sources/kron-fm-dna/.worktrees/run-headprobe
+export EW=$KRON_DNA_REPO/.worktrees/run-headprobe
 sub() { # LABEL N SARGS-tail
   local L=$1 n=$2; shift 2
-  export OUT=/data/uq2347/scratch/kron-dna/eval2080/vb/$B-$L N=$n SARGS="$L=${CK[$L]} $*"; mkdir -p $OUT
+  export OUT=$KRON_DNA_BENCH/eval2080/vb/$B-$L N=$n SARGS="$L=${CK[$L]} $*"; mkdir -p $OUT
   for ((f = 0; f < n; f += 4)); do
     FIRST=$f sbatch --parsable --exclusive --export=ALL --job-name=kron-dna-$B-$L --constraint=gpu \
       --comment "seat=kron-fm/dna-trainer; what=variant panel $B, $L, shards $f-$((f+3)) of $n, 4 x 2080 Ti; eta=?; cuda=0-3" \
-      /data/uq2347/scratch/kron-dna/eval2080/vb_node4.sbatch
+      $KRON_DNA_BENCH/eval2080/vb_node4.sbatch
   done; }
 for L in ${ONLY:-${!CK[@]}}; do
   case $B in
