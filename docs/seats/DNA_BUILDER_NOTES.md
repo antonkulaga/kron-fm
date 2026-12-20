@@ -3586,7 +3586,7 @@ table under the same message):** I had told Anton the nine `bench9` tracks train
 without comparing them, and that PRO-cap is where we trail AlphaGenome 1 most; both wrong, corrected by an edit
 that says so. Measured since (`bench9_compare.py` in `scorer-check/`): 2 ATAC and 3 histone tracks are the
 same file as the panel's; histone ENCSR863PSM is a different file; the 3 RNA-seq tracks (2 polyA, 1 total)
-show the one-replicate pattern (ours inside the panel's, the panel 19 to 20 % more positions, ratio 2 at 36 to
+show the one-replicate pattern (ours inside the panel's, 19 to 20 % of the panel's positions not in ours, ratio 2 at 36 to
 38 %), not rebuilt from ENCODE's files. **So 13 of the 24 panel tracks are scored against a target built from
 more reads than the one we train on** (10 PRO-cap, 3 RNA-seq). By family, ours / AlphaGenome 1 on the panel:
 polyA RNA 0.684 / 0.828, histone 0.594 / 0.676, total RNA (2, `rna42r`) 0.699 / 0.777, PRO-cap 0.652 / 0.709.
