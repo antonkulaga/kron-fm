@@ -1437,3 +1437,14 @@ and worked from; clock checked with `date`).
 - Still to look at: the training log says the readout rows are matched to the checkpoint's channels by id
   (`dnase196b 609 of 1023 kept, rna462b 1036 of 1614 kept`); whether the eqtl and har reads on `dnase196b` use the
   same channels at 100k as at 90k (the shard `index.json` lists the ids).
+
+20 Dec 09:15 CET.
+- **The code check passed: har on the 90k checkpoint scored with ac2fb50 (6960942, 6 min 21 s) gives `alt.npy` and
+  `ref.npy` identical, element for element, to the stored 548abaa scores in all four shards** (1,143 sites x 196
+  channels; the two `index.json` differ only in `seconds`). So rows scored on ac2fb50 stand beside rows scored on
+  548abaa, for this test; the other four tests use the same `score` path with other heads.
+- Still open: at har-100k's end (6960947, started 09:12) compare the `ids` of its `index.json` with the 90k one
+  (196 `dnase196b` channels at 90k); the same for eqtl. The six other panel jobs wait for nodes (gpu8-10 are not
+  ours to use on this partition; the panel ran on gpu1-7 last night too).
+- Context nudge at 173,093 tokens (09:08): reset after that comparison, handoff
+  `$KRON_DNA_BENCH/handoff-20dec-0930.md`.
