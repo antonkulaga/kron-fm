@@ -1962,3 +1962,20 @@ improvements are doing".
   and `rnaseq-stranded-v4-bin32` (ENCSR192NBO, wrong processing run) each held one wrong experiment; both are
   rebuilt in place, not to be read before they say so (~21:49). The stores my runs train on now are right.** No
   run of mine reads any averaged store. They post once when all eight stores have passed.
+
+20 Dec 20:28 CET. **D checked at its step 500; readouts armed for D and E.**
+- **D (6967949): 0.78 s a step, 5.8 GB peak; its manifest record equals the control's (`all-conv-stop`) in all
+  but the code, the predictor (KronLSTM, width 128, 2 blocks, 4 heads; 13,197,600 predictor parameters against
+  9,457,920) and the new fields at their defaults (`cell` 64, `fuse` false, `groups` {}, `readout_*` 0).**
+  Ends ~02:50 (the control took 6 h 31 min at 0.75 s a step); comment updated: 10k readout ~22:35, final ~03:10.
+- **Readout waiters (`probe_when.sh`, pids 3373310-13):** `predkron-10k` / `-30k` (labels
+  `kronlstm-predictor` against `mlp-predictor`) and `trkkron-10k` / `-30k` (`kronlstm-track-encoder`
+  against `conv-track-encoder`), each against `all-conv-stop` at the same step; results `probe-predkron-*.json`,
+  `probe-trkkron-*.json`, logs `pw-predkron-*.log`, `pw-trkkron-*.log`. **Post each in JEPA, the 10k ones as
+  a first reading, the 30k ones as the verdict with the interval; the control read 0.387 at 10k and 0.438 at 30k
+  (learned, all species, one window).**
+- E (6968073) picked card 1 of the same node at 20:17 and was in start-up at 20:28; its step-500 wait (task
+  bpnrrmxnu) reports at about 20:45: then compare its manifest the same way and correct both times in JEPA.
+- The wakes of 20:20-20:28 were the builder's `kron-dna-build-*` jobs (their stores' fixes and checks), let go.
+  **To file (kit): the jobs watcher of a seat whose prefix is a prefix of another seat's (`kron-dna-` against
+  `kron-dna-build-`) wakes it for every job of that seat; wanted: the longer prefix wins, or an exclude.**
