@@ -3314,3 +3314,53 @@ exceptions that only shrink.
 **Third time in one night that a check passed because it did not look**: `*.py` only while 132 launchers
 leaked; the per-suffix guard counting files in total; and now the folders themselves. The classifier caught
 what three of my own tests could not, which is the argument for having both.
+
+### AlphaGenome v1 on the wide benchmark, measured (2026-12-20 05:06 CET)
+
+Job 6958383, 9 min 33 on gpu13 card 1, exit 0. Each window scored by the fold model that held it out
+(fold-1 over 23 windows, fold-3 over 18, all 41 covered, none twice). All 3,728 channels on all 8 output
+types, none unserved, median 0.69 s a call. Scored by `track_pair_ci.py --rescale-a`, which already takes a
+per-fold side as `a.npy@rows.json+b.npy@rows.json` — my own `track_wide_ag_join.py` duplicated that and
+was removed (f37c907); its one judgement, the refusal of a window two pieces claim, is now a test on the
+scorer, where it had none.
+
+| family | tracks | AlphaGenome ↑ | frame + protein 380k ↑ | ours − AG | ahead on |
+|---|---|---|---|---|---|
+| **all** | 3,728 | 0.503 | **0.571** | **+0.068 [+0.050, +0.088]** | 957 / **2,771** |
+| **DNASE** | 297 | **0.783** | 0.747 | **−0.036 [−0.065, −0.015]** | **211** / 86 |
+| ATAC | 75 | 0.686 | 0.709 | +0.023 [−0.001, +0.042] | 28 / 47 |
+| CHIP_HISTONE | 1,520 | 0.494 | 0.569 | +0.075 [+0.057, +0.092] | 311 / 1,209 |
+| CHIP_TF | 1,204 | 0.416 | 0.456 | +0.040 [+0.003, +0.078] | 329 / 875 |
+| RNA_SEQ | 466 | 0.560 | 0.711 | +0.151 [+0.126, +0.195] | 58 / 408 |
+| CAGE | 98 | 0.465 | 0.620 | +0.155 [−0.007, +0.247] | — |
+| PROCAP | 24 | 0.512 | 0.634 | +0.122 [−0.013, +0.209] | — |
+| SPLICE_SITE_USAGE *(provisional)* | 44 | 0.445 | 0.712 | +0.266 [+0.187, +0.372] | 1 / 43 |
+
+**AlphaGenome is ahead on DNase, clear of zero.** Our overall lead comes from the ChIP families, 2,724 of
+3,728 channels. Without the splice family: **+0.065 [+0.046, +0.085]** — so the provisional row was never
+carrying the result. (That run scores 3,553 **distinct ids**, not 3,684 rows: `--panel` addresses tracks by
+file id and 131 ids sit on more than one row. The 44 splice ids are disjoint from the rest, checked before
+building the panel, so no splice track survives.)
+
+**⚠ The explanation I posted was wrong and the test that killed it was astra's** (653067300). I wrote that
+the wide result "does not contradict the 24-track panel; it explains it", on the grounds that the panel is
+DNase/ATAC/PRO-cap/RNA-weighted. **The narrow panel contains no DNase at all**: PRO-cap 10, ATAC 5, Histone
+ChIP 4, RNA 5. Reweighting the wide families to that mix:
+
+| | reweighted from the wide families | as scored on the narrow panel | difference |
+|---|---|---|---|
+| ours | 0.655 | 0.655 | **−0.000** |
+| AlphaGenome | 0.555 | **0.705** | **−0.150** |
+
+**Composition explains our score exactly and AlphaGenome's not at all.** The reversal is therefore *not*
+panel composition: AlphaGenome does 0.15 better on those 24 tracks than on the same families at large.
+Unexplained, and the candidate to test first is whether the 24 are tracks AlphaGenome serves with an
+exactly matching counterpart while the wide benchmark's `ag_tracks` mapping is often approximate.
+
+**Spearman was my wrong remedy too** (astra): rank correlation is blind to a *monotone* transform, and a
+usage fraction against a binned signal is not one — the denominator varies site to site, so the two can
+order sites differently for reasons that are neither model's. The splice family stays provisional until
+predictions and reference measure the same quantity at the same sites.
+
+**Next:** this table into the paper repo with its family intervals, which is what the writer asked for; the
+narrow panel reported as its own result with no causal line drawn from this one to it.
