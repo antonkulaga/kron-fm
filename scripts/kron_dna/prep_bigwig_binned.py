@@ -34,6 +34,13 @@ Rows of the selection that share a ``channel`` are one track: the per-base mean 
 per strand). The mean is taken on the signal as read, before the scale, the clip and the target's transform, each
 file weighing alike, and the scale and the non-zero mean are the mean signal's own. Such a track's ``file`` in the
 record is its files joined by ``+``; ``files`` and ``replicates`` list them.
+
+``--constants STORE`` gives a track that store's scale and non-zero mean instead of its own: by file as a default,
+so a track on another file than the store's keeps its own; with ``--constants-by channel`` by channel id, whatever
+files the channel holds now. The second is for a head that goes on from a checkpoint on a store whose channels became
+means of several files: the head's store must keep every scale and divisor (``xheads`` refuses another), and a
+divisor that moved would step the target's scale at the switch. The price is the old ceiling: signal above the old
+scale is clipped to it, and each track's record says how much (``above_scale_share``, of its non-zero bases).
 """
 from __future__ import annotations
 
@@ -98,9 +105,13 @@ def one(fid: str) -> dict:
     s_t = np.zeros(cells, dtype=np.float64)
     s_l = np.zeros(cells, dtype=np.float64)
     stats = ScanStats()
+    nonzero = above = 0
     for g0, x in scan(bw, rows, stats, CHUNK):
+        raw = np.log1p(np.maximum(np.nan_to_num(x), 0))
+        nonzero += int((raw > 0).sum())
+        above += int((raw > sc).sum())                      # clipped to the scale's top, in either encoding
         if _G["exact"]:
-            lg = np.minimum(np.log1p(np.maximum(np.nan_to_num(x), 0)), sc).astype(np.float32)
+            lg = np.minimum(raw, sc).astype(np.float32)
             t = targets_np(np.expm1(lg) / nz, rna)
         else:
             u = encode_u8(x, sc)
@@ -118,7 +129,8 @@ def one(fid: str) -> dict:
         tmp = str(dst) + PART
         arr.astype(np.float16).tofile(tmp)
         os.replace(tmp, dst)
-    info = {"file": fid, "log1p_scale": sc, "nonzero_mean": nz, "sign": bw.sign, "built_from": key, **stats.info()}
+    info = {"file": fid, "log1p_scale": sc, "nonzero_mean": nz, "sign": bw.sign, "built_from": key,
+            "above_scale_share": above / max(nonzero, 1), **stats.info()}
     if not_listed:                                          # a channel of several files: contigs each one leaves out
         info["contigs_not_listed"] = not_listed
     Path(str(side) + PART).write_text(json.dumps(info))
@@ -161,16 +173,26 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
          constants: Path = typer.Option(None, help="a store (its dense.json or binned.json) whose scale and non-zero "
                                                     "mean each track listed there takes, by file: a rebuild that a "
                                                     "head trained on that store can go on with"),
+         constants_by: str = typer.Option("file", help="how --constants finds a track there: 'file' (a track on "
+                                                        "another file keeps its own constants) or 'channel' (by "
+                                                        "channel id, whatever files the channel holds now)"),
          chain: Path = typer.Option(None, help="the bigWigs are on another assembly: a UCSC <old>To<New>.over.chain "
                                                "from theirs to this genome's; the signal is carried over base by "
                                                "base (kron_dna.prep.lift), bases without a counterpart stay empty")
          ) -> None:
     log2_ratio = log2_ratio is True
     exact = exact is True                      # a caller that passes none gets the byte encoding, as before
-    fixed = {}
+    constants_by = constants_by if isinstance(constants_by, str) else "file"
+    if constants_by not in ("file", "channel"):
+        raise typer.BadParameter("--constants-by is 'file' or 'channel'")
+    if constants_by == "channel" and not isinstance(constants, Path):
+        raise typer.BadParameter("--constants-by channel needs --constants")
+    old = {}                                                # the other store's constants, by file or by channel id
     if isinstance(constants, Path):
         j = json.loads(next(p for p in (constants / "binned.json", constants / "dense.json") if p.exists()).read_text())
-        fixed = {t["file"]: (float(sc_), float(nz_)) for t, sc_, nz_ in zip(j["tracks"], j["scales"], j["nonzero_mean"])}
+        names = [t["file"] for t in j["tracks"]] if constants_by == "file" else list(j["ids"])
+        assert len(set(names)) == len(names) == len(j["scales"]) == len(j["nonzero_mean"]), "an ambiguous record"
+        old = {n: (float(sc_), float(nz_)) for n, sc_, nz_ in zip(names, j["scales"], j["nonzero_mean"])}
     genome = interim_dir("genome", name)
     if genome.resolve() in [out.resolve(), *out.resolve().parents]:
         raise typer.BadParameter("OUT_DIR lies inside the prepared genome; choose a new path")
@@ -190,6 +212,8 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
     sel = [dict(rs[0], file="+".join(r["file"] for r in rs)) for rs in members.values()]
     files = [r["file"] for r in sel]
     ids = list(members)
+    # by track name (a channel's files joined), which is what the workers and the cache key ask by
+    fixed = {f: old[n] for f, i in zip(files, ids) for n in [f if constants_by == "file" else i] if n in old}
     (out / "cells").mkdir(parents=True, exist_ok=True)
     split_path = (split or genome / "ntv3" / "split.u8").resolve()
     g = dict(rows=rows, total=total, src=bigwigs, out=out, bin=bin, percentile=scale_percentile, exact=exact,
@@ -269,6 +293,7 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
                 log2_ratio=log2_ratio,
                 constants_from=str(constants.name) if isinstance(constants, Path) else None,
                 constants_taken=sum(f in fixed for f in files),
+                constants_by=constants_by if isinstance(constants, Path) else None,
                 grid=f"cell k = global bases [k*{bin}, (k+1)*{bin}) of the genome's layout",
                 strand="stranded pairs by channel id (_P plus, _M minus)" if stranded else "unstranded",
                 replicates=("a channel listed with several files is their per-base mean, each file weighing alike, "
@@ -279,6 +304,7 @@ def main(select: Path, bigwigs: Path, out: Path, name: str = "hg38", bin: int = 
                                                                              "target", "output_type")},
                              **{c: infos[r["file"]][c] for c in ("log1p_scale", "nonzero_mean", "nan_share",
                                                                  "observed_bases", "negative_values", "unobserved_contigs")},
+                             above_scale_share=infos[r["file"]].get("above_scale_share"),   # None: an older cache
                              sign=infos[r["file"]].get("sign", 1.0),
                              check_pearson_cells_vs_bigwig=float(pear[k]),
                              **{c: prov.get(r["file"], {}).get(c) for c in ("assembly", "md5", "size", "lab")},

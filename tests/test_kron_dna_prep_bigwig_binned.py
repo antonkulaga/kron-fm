@@ -276,6 +276,39 @@ def test_rows_sharing_a_channel_are_stored_as_the_mean_of_their_files(genomes, t
     # the build's own check reads the mean of the files again, unclipped (the test genome's scale clips at 1, as above)
     assert t0["check_pearson_cells_vs_bigwig"] > 0.5
     assert t0["check_pearson_cells_vs_bigwig"] == pytest.approx(b["tracks"][0]["check_pearson_cells_vs_bigwig"], abs=1e-6)
+    # another store's constants for a channel that is now a mean: by file the mean keeps its own (no such file
+    # there), by channel id it takes them, so a head trained on that store goes on with every scale and divisor
+    was = tmp_path / "was"
+    was.mkdir()
+    (was / "binned.json").write_text(json.dumps(dict(ids=["E1_P", "E2_P"], tracks=[dict(file="R1"), dict(file="R1x")],
+                                                     scales=[1.5, 2.5], nonzero_mean=[0.7, 0.004])))
+    fixed = lambda sel, out, by: BB.main(tmp_path / sel, bwd, tmp_path / out, name="hgt", bin=16, workers=1,
+                                         scale_percentile=99.99, convert_only=False, provenance=None, check_cells=200,
+                                         split=None, exact=True, constants=was, constants_by=by)
+    fixed("reps.tsv", "by-file", "file")
+    fixed("reps.tsv", "by-channel", "channel")
+    f, c = (json.loads((tmp_path / d / "binned.json").read_text()) for d in ("by-file", "by-channel"))
+    assert f["constants_taken"] == 1 and f["constants_by"] == "file"
+    assert f["scales"][0] == a["scales"][0] and f["nonzero_mean"] == [a["nonzero_mean"][0], 0.004]
+    assert c["constants_taken"] == 2 and c["constants_by"] == "channel"
+    assert c["scales"] == [1.5, 2.5] and c["nonzero_mean"] == [0.7, 0.004] and a["constants_by"] is None
+    # its cells are those of the mean held in one file and built with the same constants given by file
+    (was / "binned.json").write_text(json.dumps(dict(ids=["x", "y"], tracks=[dict(file="MEAN"), dict(file="R1x")],
+                                                     scales=[1.5, 2.5], nonzero_mean=[0.7, 0.004])))
+    fixed("one.tsv", "one-fixed", "file")
+    for kind in ("target", "log1p"):
+        x, y, own = (np.fromfile(tmp_path / d / f"{kind}.f16", dtype=np.float16).reshape(-1, 2)
+                     for d in ("by-channel", "one-fixed", "reps"))
+        assert np.allclose(x, y, atol=1e-3, rtol=1e-3)
+        if kind == "target":                                # another divisor: another target
+            assert not np.allclose(x[:, 0], own[:, 0], atol=1e-3)
+    # the old ceiling's price is recorded: the share of the mean's non-zero bases above log1p = 1.5, counted here
+    flat = np.concatenate([mean[ch] for ch, _ in sizes])
+    assert c["tracks"][0]["above_scale_share"] == pytest.approx(
+        float((np.log1p(flat) > 1.5).sum()) / float((flat > 0).sum()), abs=1e-9)
+    assert 0 < c["tracks"][0]["above_scale_share"] < 1
+    with pytest.raises(Exception, match="'file' or 'channel'"):
+        fixed("reps.tsv", "nope", "id")
     # the two rows of a channel must be one experiment and output type
     (tmp_path / "bad.tsv").write_text(head + row("R1", "1", "E1_P")
                                       + "E9\tR2\tPRO-cap\tK562\t\tplus strand signal of unique reads\t2\tE1_P\n")
