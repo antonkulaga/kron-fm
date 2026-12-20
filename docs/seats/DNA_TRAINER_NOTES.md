@@ -1281,3 +1281,15 @@ path fix, was f77ca66) and b217c4f (the launcher cleanup, was b64c9f7); origin/m
   **verdict ~04:45** against 0.515 (24 tracks) and 0.676 (per CpG), KronGenome reference 0.459; then gpu13 card 1
   is free: tell the builder.
 - **Handoff for the reset of 01:50: `/data/uq2347/scratch/kron-dna/handoff-20dec-0150.md`.**
+
+20 Dec 01:55 CET (new session after the reset; the handoff of 01:50, delivered as hand-25dfc5b4961e49d917063be7, read
+and worked from; clock checked with `date`).
+- Jobs at 01:48, all as the handoff says: 64 bp run 6943260 at step 96,700 (8.3 s a step); 90k JEPA run 6947905 at
+  74,250 (0.63 s a step, waiters 1576674 / 1576675 alive); gpu11 runs at 200,000 (1.565) and 129,000 (1.696); the
+  200k panel of the 64 bp run of 6 Dec is running (asb, mfass), `board_loop.sh` and `auto_panel9.sh` alive. Inbox
+  empty. Main = origin/main at 20f8542.
+- **Waits armed in this session (background tasks, they end with the session):** the 64 bp run's fixed-window line
+  at 97,000 (~02:35, job comment updated; post only outside 1.636-1.645); the gpu11 runs' lines at 201,000 and
+  130,000 together (~02:30-02:40; post only outside 1.563-1.568 and 1.695-1.698).
+- Next, unchanged: 90k JEPA end ~04:30, end readouts ~04:45, then the verdict post in #kron-fm > JEPA, the state
+  report, the ledger, and the word to the builder that gpu13 card 1 is free.
