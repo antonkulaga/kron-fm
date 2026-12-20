@@ -1448,3 +1448,9 @@ and worked from; clock checked with `date`).
   ours to use on this partition; the panel ran on gpu1-7 last night too).
 - Context nudge at 173,093 tokens (09:08): reset after that comparison, handoff
   `$KRON_DNA_BENCH/handoff-20dec-0930.md`.
+
+20 Dec 09:18 CET.
+- 64 bp run of 6 Dec (6759834), 205,000 (line at about 09:15): fixed-window held-out **1.562**, inside 1.561-1.568,
+  nothing posted. 1 h 36 min per 1000 steps twice running, 35 h 51 min left of the limit: about step 227k at
+  21 Dec 21:07 (comment updated). **Next: 206,000 ~10:50; kept 210,000 with its panel ~17:15** (wait armed for
+  206,000). `kept checkpoint-step205000.pt` was not yet logged at 09:16 (it follows the full evaluation).
