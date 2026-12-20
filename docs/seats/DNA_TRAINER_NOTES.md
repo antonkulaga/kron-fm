@@ -1399,3 +1399,11 @@ and worked from; clock checked with `date`).
   nothing posted. **Next: 205,000 with its kept checkpoint ~09:15**, then its panel by itself (comment updated, wait
   armed). 203,000 to 204,000 took 1 h 36 min. The comment's `eta=` still says about step 222k at the limit of
   21 Dec 21:10, written at 2.0 h per 1000 steps; at 1.6 h it would be about 227k: recompute it at 205,000.
+
+20 Dec 08:43 CET.
+- 64 bp full run 6943260, 100,000 (line at about 08:41): fixed-window held-out **1.634**, at the lower edge of
+  1.634-1.645, nothing posted (readings 98k-100k: 1.634, 1.638, 1.634). The full evaluation was still running at
+  08:42 (the per-species gene lines); `kept checkpoint-step100000.pt` follows it, then `auto_panel9.sh` (pid
+  4090270, alive) submits the panel: **look for the kept line and the panel's jobs at the next wake; first board
+  row ~10:30.** **Next reading: 101,000 ~10:40; post only outside 1.634-1.645** (comment updated, wait armed).
+  99,000 to 100,000 took 1 h 54 min.
