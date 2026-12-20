@@ -91,3 +91,26 @@ def test_a_checkpoint_from_before_an_option_resumes_as_the_same_settings():
     old = {k: v for k, v in now.items() if k not in ("pred_kind", "pred_width", "pred_blocks", "pred_heads", "track_heads")}
     assert old != now and J.filled(old) == now
     assert J.filled(old) != J.JTrackConfig(channels=[5, 3], stores=["a", "b"], pred_kind="kronlstm").to_dict()
+
+
+#: Options of ``jepa_tracks.py train`` that change no weight and no number of the run: where it reads and writes,
+#: how often it reports, evaluates and saves, and how it saves memory. Every other option must be in the record.
+NOT_IN_THE_RECORD = {"out", "stores_from", "store", "labels", "grad_probe_every", "checkpoint_core", "log_every",
+                     "eval_every", "eval_windows", "save_every", "keep", "workers"}
+
+
+def test_the_run_record_names_every_option_that_shapes_the_model_or_its_training():
+    """Two twins must differ in their records by the option that was changed (the trainer, 20 Dec: the width twins
+    ``--d-z 64`` and ``--d-z 256`` had records equal to the control's but for parameter counts)."""
+    import ast
+    import re
+    from pathlib import Path
+
+    src = (Path(__file__).parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py").read_text()
+    train = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "train")
+    options = [a.arg for a in train.args.args + train.args.kwonlyargs]
+    start = src.index("record = dict(code=code")
+    block = src[start:src.index('with open(out / "manifest.txt"', start)]
+    unnamed = [o for o in options if not re.search(rf"\b{o}\b", block)]
+    assert set(unnamed) == NOT_IN_THE_RECORD, sorted(set(unnamed) ^ NOT_IN_THE_RECORD)
+    assert {"d_z", "weight_decay", "clip"} <= set(options) - set(unnamed)
