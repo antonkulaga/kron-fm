@@ -1902,3 +1902,46 @@ A100 card (6964913), unsmoked past its load.**
   each started once for a few steps on its own code, with its time posted in JEPA.
 - Still owed to the builder: the five answers on the averaged stores (entry of 14:5x).
 - Quota 99 %: this turn only recorded state.
+
+20 Dec 20:09 CET. **The weekly quota window reset (2 % used at 20:00); held watcher lines came in; B is finished, A
+runs, D is started, the builder is answered.** The person at the terminal: "you have to check how JEPA
+improvements are doing".
+- **B finished 19:24 (6964477, 5 h 05 min). 24 tracks, ridge on frozen states, higher is better: at 30k learned
+  0.515, fixed 0.483, fixed minus learned -0.032 [-0.048, -0.020]; at 10k fixed 0.448, learned 0.437, +0.011
+  [-0.012, +0.035] (not shown to differ).** By assay at 30k (learned / fixed): ATAC 0.665 / 0.590, histone 0.544
+  / 0.517, PRO-cap 0.459 / 0.428, polyA RNA 0.442 / 0.415, total RNA 0.462 / 0.487. Files
+  `probe-fixedb4-10k.json`, `-30k.json`. Posted with A's status (653324592, JEPA; source
+  `posts/b-result-a-status-20dec.md`); the writer had told Anton the 30k table at 19:5x (653323869).
+- **A runs since 19:19 (6964913, gpu13 card 1): 2.25 s a step (step 1,000 at 0.625 h), 24.2 GB, load as in
+  the smokes.** `--mask-prob 0` runs; the masked-base loss and every "held-out bits/base" line read 0.000 (no
+  masked base), which is expected and means nothing. At 1,000 (human held-out, Pearson): dnase196b 0.331,
+  atac105 0.378, rna462b 0.123, chip492b 0.140; each head had 45-119 updates (the frame + protein run gave them
+  10k-27k by 380k). Ends ~01:45. **24-track benchmarks armed for the kept 2k, 5k, 10k checkpoints
+  (`jepaheads/bench_when.sh`, pids 3087413-15, labels `jepaheadsA-2k/5k/10k` in the board's `tracks24.tsv`):
+  ~21:15, ~23:10, ~02:25. Post each in JEPA against 0.655 (frame + protein 380k) and 0.705 (AlphaGenome 1). If
+  the three still rise, extend the run (said in the post).**
+- **D started 20:05: job 6967949 (`all-conv-stop-predkron`, a 2080 Ti node, account `cluster`, 4 cores, 96 G),
+  code worktree `run-d31b695` (the builder's `--pred-kind kronlstm`, defaults 2 blocks at 128, 4 heads), args
+  of the one-window learned run plus the option: `--sources sources-all-finest.json --finest 8 --track-kind
+  conv --stop-target --dna-reg 0 --steps 30000 --keep 5000,10000,20000,30000 --pred-kind kronlstm`.** Control
+  reused, not retrained: `all-conv-stop` (6933257, code 671939e, 6 h 31 min, 6.8 GB, 24 tracks 0.438 at 30k);
+  no default of `train` changed between 671939e and d31b695 (checked from both signatures; the new options are
+  all off by default). **A wait is armed on its step 500 (task bcgwe97h0). When it reports: compare the manifest
+  record with `all-conv-stop`'s (all equal but the predictor), read memory and seconds a step, post its time in
+  JEPA, arm `probe_when.sh` at 10k and 30k against `all-conv-stop` at the same step.** The builder reads D on
+  the frozen-state readout, never on the prediction loss.
+- **6 Dec run, kept 210,000 (17:33): fixed-window 1.561 at 209k and 210k (inside 1.559-1.568). Its board row is
+  on the board (18:46) and posted as a milestone (653324907, keep `kron-dna-milestone-2026-12-20-210k`):** 24
+  tracks 0.654, the run's highest (0.647, 0.650 before); binding 0.678 (highest); HAR 0.693 (highest was 0.703
+  at 160k: my first version marked it as highest, corrected in place); HAR chr8/9 0.668 (0.716 at 200k; the
+  column moved 0.05-0.08 between checkpoints before); vexseq 0.395; genes 0.821 / 0.723. Next: kept 220,000
+  ~21 Dec 09:40, row ~11:40 (comment updated; no wait in this session, read it at a wake).
+- **The builder is answered on the averaged stores (653325201):** continued run first, as a matched pair from
+  the 64 bp full run's 100k checkpoint (**needs Anton's yes: ask him once the four old-constants stores pass
+  their checks**); tenth bench9 channel yes, in the own-constants store only; tss890 needed at 8 bases (the
+  JEPA reads `tss3-stranded-v2-bin8`), 128 not; the in-run evaluation scores all 14 liver genomes in rotation
+  (`--eval-file-genomes 25` of 831 table genomes: one turn in 34 evaluations; 10 of 14 scored once since 91k,
+  bbor, cjac, clup, csab not yet); a fixed list of 96 windows per species serves and I score 91k and each kept
+  checkpoint on it once they send it. Told them the 32 bp run reads `rna462b` at 128 bases.
+- Still to tell the builder: the stale docstring of `dna_recipe`. Still to file (kit, idle turn): the two small
+  reports of the 10:57 handoff.
