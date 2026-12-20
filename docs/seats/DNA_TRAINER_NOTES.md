@@ -1393,3 +1393,9 @@ and worked from; clock checked with `date`).
 - 64 bp full run 6943260, 99,000 (line at about 06:47): fixed-window held-out **1.638**, inside 1.634-1.645, nothing
   posted; the 98,000 reading (1.634) was one reading. **Next: 100,000 ~08:40, the kept checkpoint and the run's
   first board row** (comment updated, wait armed). 98,000 to 99,000 took 1 h 54 min.
+
+20 Dec 07:40 CET.
+- 64 bp run of 6 Dec (6759834), 204,000 (line at about 07:39): fixed-window held-out **1.565**, inside 1.561-1.568,
+  nothing posted. **Next: 205,000 with its kept checkpoint ~09:15**, then its panel by itself (comment updated, wait
+  armed). 203,000 to 204,000 took 1 h 36 min. The comment's `eta=` still says about step 222k at the limit of
+  21 Dec 21:10, written at 2.0 h per 1000 steps; at 1.6 h it would be about 227k: recompute it at 205,000.
