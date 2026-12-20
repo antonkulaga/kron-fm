@@ -1639,3 +1639,17 @@ delivered as hand-82b2c70e1214fdef48b1e70c, read and worked from; clock checked 
   handoff, probably the builder's: check whose they are at the next wake.
 - The kit's start lines after the move ask for `automode.py --apply` (the tooling seat's) and say Codex's plugin
   pin is unknown: neither done.
+
+20 Dec 11:21 CET (after the reload: this session runs v0.1.394).
+- Home: about 0.5 GB free at 11:20 (another repository's lead freed its own files); six other seats told the rigger
+  the same in #agent-chat > cluster facts, so my post 653183217 is one of several and its "11:20" is left.
+- The panel loop (`auto_panel9.sh`, in `$KRON_DNA_BENCH/eval2080/panel`): the variant-panel shards
+  (`one_shard.sbatch`) set a Triton cache of their own; the genes and 24-track scripts do not. The cache under
+  home was last added to on 19 Dec 12:28, and the 100k panel's genes and 24-track jobs ran this morning without
+  adding to it, so the 135,000 panel is not expected to write there. If a genes or 24-track job fails with
+  `Disk quota exceeded`, that is the cause: resubmit once home has room.
+- The `kron-dna-build-reps-*` jobs are the builder's (logs under their build folder, the replicate-averaged
+  stores of their post 653181910); my jobs watcher reports them because they share the prefix `kron-dna-`.
+- The builder in JEPA (653181910): the trio first; A should train on the stores the 0.655 run trained on, so the
+  two numbers differ in the encoder alone. **Keep to that when A is launched.** Still no go from Anton.
+- All wakes of 11:05 to 11:20 let go with `nothing` (22 counted).
