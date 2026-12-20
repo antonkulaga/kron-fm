@@ -1305,3 +1305,10 @@ and worked from; clock checked with `date`).
   the board was re-posted at 02:05 (653007418).
 - Builder's 653003424: keeps my wording of the scan test; their 9307c66 counts files per suffix. Next merge when
   they ask: e5c9e47, 644f1c2, 9307c66 and their merge a729cc9.
+
+20 Dec 02:55 CET.
+- 64 bp full run 6943260, 97,000: fixed-window held-out **1.642**, inside 1.636-1.645, nothing posted. **Next:
+  98,000 ~05:15** (comment updated). 32 bp run of 8 Dec: `kept checkpoint-step130000.pt` is logged.
+- 90k JEPA run at 80,350 at 02:52 (0.63 s a step): end ~04:33, waiters 1576674 / 1576675 alive.
+- **Waits armed in this session:** the 64 bp full run's line at 98,000; the gpu11 runs' lines at 202,000 (~04:35)
+  and 131,000 (~04:55) together.
