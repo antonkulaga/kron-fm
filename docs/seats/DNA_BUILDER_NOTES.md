@@ -3593,3 +3593,58 @@ polyA RNA 0.684 / 0.828, histone 0.594 / 0.676, total RNA (2, `rna42r`) 0.699 / 
 What this does not say: how much of any gap the noisier target costs; only a run on averaged targets does.
 **Lesson, again:** two claims went to Anton from inference (a head's name, a remembered ranking) within a
 minute of each other. A store's name is not its source; open its record before saying what it holds.
+
+### Replicate-averaged stranded stores (v4): selection, code, fetch (2026-12-20 11:03 CET)
+
+Item 1 of the morning's handoffs. Code on the branch at 82350f1 (`encode_select.py --all-replicates`,
+`prep.bigwig.Mean`, the binner grouping rows by channel, `check_stranded_store.py source` reading a mean).
+Work folder: `$SCRATCH/kron-dna-build/tracks/stranded-reps-v4/` (`all.tsv` the selection, one table per
+store in the store's own channel order, `READING-before-the-number.md`, `build.sbatch`, `fetch.sh`).
+The jobs run from the worktree `.worktrees/run-reps`, detached at 82350f1: leave it until they end.
+
+**The first step the handoff asked for, done:** the stores the run reads were built from the tables I counted
+from. `tss3-stranded-v2-bin32` and `-bin8` hold exactly `select.tsv`'s 890 files, `-v3-bin128` holds
+`select-v3.tsv`'s (one file apart), `rnaseq-stranded-v3-bin32` and `-bin128` hold `select-v3.tsv`'s 462.
+The `bio_reps` column there is a replicate's **number**, not a count: every chosen file is one replicate.
+
+**What the run reads (from its manifest, 20 Dec):** tss890 = `tss3-stranded-v2-bin32`, rna462b =
+`rnaseq-stranded-v3-bin32`, rna42r = `rnaseq-rest-v2-bin32`, bench9 = `benchmark-rest-v1-bin128`.
+
+**The count grew, and the morning's was a lower bound as it said.** Channels with more than one file per
+strand in the chosen run, of the stores' channels: tss3 638 of 890 (PRO-cap 394 of 448, CAGE 104 of 132,
+RAMPAGE 140 of 310), rnaseq 274 of 462, rna42r 22 of 42. Most of the PRO-cap ones are two files of ONE
+biological replicate (292 channels): **technical replicates**, each file from its own alignment file (12 of
+12 sampled across PRO-cap, RAMPAGE, total and polyA RNA-seq; ENCSR799DGV's are the same library sequenced
+again, submitted as `reseq2`). No channel has unequal file counts between its replicates.
+
+**The rule, written into `choose_all`:** every released file of one processing run for the experiment and
+strand; the replicate sets both strands hold; a pooled file stands for its replicates; each file weighs
+alike; the **mean**, not the sum, so a channel stays on the scale of one file. Runs are ranked by replicates
+covered, then ENCODE's preferred, then newest. Rejected: the mean over biological replicates of each one's
+mean (the same number wherever files per replicate are equal, which is everywhere here).
+
+**A side effect to tell the trainer:** 82 of the 462 rna462b channels (and 7 of rna42r's 42, 1 of tss890's)
+come from another processing run than the store in use holds: the old table took a 2016 run for some
+experiments where a 2021 run exists (ENCSR000COP). Listed in `<table>.changed-run.json`.
+
+**Controls so far.** A single-file channel rebuilt by the new code is byte-identical to the store in use
+(ENCFF917ZTH, both tables). The 252 + 154 + 18 unchanged single-file channels are hard links to the present
+stores' cells, taken through `--constants`. Rate measured on the login node under nice: 2.6 minutes a file.
+
+**Fixed on the way:** the binner's cache key gained `chain` after the cache was asked, so every rerun
+rebuilt every track (a piecewise `--convert-only` build saved nothing). Test added.
+
+**bench9** (`bench9.tsv`): the total RNA-seq channel ENCSR701YIC is unstranded (`signal of unique reads`),
+two replicates, one in the store; the polyA pair ENCSR527JGN gains a file per strand. Its histone channel
+ENCSR863PSM already holds ENCODE's pooled two-replicate file of the 2023 run (ENCFF215OIO); the panel's is
+another file. The four candidates (two per-replicate files of each of two runs) are being fetched to find
+which, by the morning's 1-bp comparison. Nothing to change in our store on that channel as far as I can see:
+ours is the pooled one.
+
+| step | state |
+|---|---|
+| fetch of 1,061 files (80 GB), three streams in the session (`fetch.sh`, resumable) | running since 10:53 |
+| tss3 v4 at 32 bases: two convert jobs, then assemble + source check | submit when its files are in |
+| rnaseq v4, rna42r v3 at 32 bases; bench9 v2 at 128 | after their files |
+| ten-row agreement test (procap_trace on the new store) | after tss3 v4 |
+| hand to the trainer: stores, the table, the changed-run list, the test | after the checks |
