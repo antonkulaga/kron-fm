@@ -1264,3 +1264,19 @@ worked from).
 - **Waits armed in this session (background tasks, they end with the session):** the suite job leaving the queue;
   the 64 bp run's line at 97,000.
 - Context nudge at 176,773 tokens (01:03). Reset after the merge and the launcher cleanup have landed.
+
+20 Dec 01:50 CET. **`dna-builder` at 8c6cc7c merged into main and pushed: merge 3bb0244, then 39a33dd (the tested
+path fix, was f77ca66) and b217c4f (the launcher cleanup, was b64c9f7); origin/main = b217c4f.**
+- Suite 6954529 on the test merge: **1439 passed, 152 skipped, 0 failed** (70 min, log
+  `testrun/suite-merge-8c6cc7c.log`). `git diff f77ca66 HEAD --stat` after the pick showed `docs/seats` only. The
+  scan's five tests pass in the main clone (24 s there: the clone holds many worktrees it walks past).
+- Builder told under 652956898 (my 653001039, `done:`): the counts, the three commits, the four changes in their
+  test, the new `$KRON_DNA_REPO`. **If they object to the test's wording or suffixes, follow theirs.**
+- Worktrees `.worktrees/merge-8c6cc7c` and `.worktrees/clear-run-paths` removed; branch `trainer-clear-run-paths`
+  deleted. State report re-kept.
+- **Next merge: the builder's e5c9e47 (`term_map.py`, its tests, `docs/terms/biosample-terms.tsv`) when they ask.**
+  The live launchers in the scratch folder still carry plain paths and work as before; a launcher copied from the
+  repository needs `KRON_FM_DATA`, `KRON_DNA_BENCH`, `KRON_DNA_REPO` exported (README of `scripts/kron_dna/runs/`).
+- Open in flight: 64 bp run's 97,000 ~03:15 (wait armed in this session); 90k JEPA end ~04:30, end readouts and
+  **verdict ~04:45** against 0.515 (24 tracks) and 0.676 (per CpG), KronGenome reference 0.459; then gpu13 card 1
+  is free: tell the builder.
