@@ -526,3 +526,7 @@ Anton [clarified the scope](https://longevity-genie.zulipchat.com/#narrow/near/6
 ## Merged JEPA redesign, 19 Dec
 
 Anton chose “Redesign” in [the merged-model decision](https://longevity-genie.zulipchat.com/#narrow/near/652104653). Astra proposes scoring hidden tracks directly from the merged model, with the same held-out cell types, windows, and visible inputs as the separate-model baseline. Review the input mask for leakage before interpreting any gain. The earlier merged checkpoints are the comparison for the redesign.
+
+## Human track encoder projection, 20 Dec
+
+Anton asked whether the track encoder limits JEPA. Done when the frozen 90k target branch is tested on identical windows before and after projection and the result and fitted alternative reach the JEPA thread. [The result and reproducible artifacts](https://longevity-genie.zulipchat.com/#narrow/near/653241535) compare 55 fitting and 41 disjoint evaluation windows on chr8 and chr9. Mean Pearson correlation over 24 observed tracks was 0.447 before projection, 0.291 after the trained projection, 0.374 with PCA and 0.447 with a panel-fitted projection of the same width. The last gain was positive for every track. This experiment measured target-branch recovery. DNA prediction and transfer to assays outside the fitted panel remain untested.
