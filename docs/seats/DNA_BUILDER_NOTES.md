@@ -3707,3 +3707,18 @@ of one run's two replicate files) met its number; which run it would be I had no
 So on this track we train on another processing run's signal than the panel scores against, not on fewer
 reads. Rebuilding the channel as the panel's mean would fit the panel and leave the better-processed pooled
 file; that choice is the trainer's and the benchmark's, not a defect of the store. To say to the trainer.
+
+### bench9 v2 built; the panel's three RNA-seq targets are the two-replicate means (2026-12-20 11:28 CET)
+
+- **`benchmark-rest-v2-bin128`** (job 6962885, exit 0, 6 new files): 9 channels in v1's order, six of them v1's
+  cells unchanged, three the mean of two replicate files. Source check on chr1, all 9: Pearson min 0.9965,
+  median 1.0000, no signal cell lost, none spurious (`stranded-reps-v4/source-check-benchmark-rest-v2-bin128.json`).
+- **The panel's RNA-seq targets, exactly** (`scorer-check/rna_bench9.py`, chr9 at 1 bp, reading written first):
+  ENCSR527JGN plus = (ENCFF284LBW + ENCFF339EHJ) / 2, minus = (ENCFF577HET + ENCFF618IVQ) / 2, ENCSR701YIC =
+  (ENCFF207LAN + ENCFF220HWV) / 2, each equal at 1.0000 of positions; a single file is equal at 0.0005 to 0.0009.
+  So v2's three RNA channels are the panel's own signal now.
+- **How much it can matter, said with its measure:** a single RNA-seq file already correlates 0.991 to 0.9999
+  with the two-file mean at 1 bp on chr9; the PRO-cap rows read 0.915 to 0.999 on the wide grid. What a head
+  gains from the averaged target is not measured by either number.
+- **Quota hold from 11:21 CET:** watcher lines (job ends) no longer wake the seat. Waits are my own background
+  tasks from here.
