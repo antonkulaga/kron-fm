@@ -2097,3 +2097,13 @@ transfer test is written and its smoke runs.**
   `jepa_tracks.py` tonight.
 - At 21:59: D at 10,750, E at 9,600 (0.29-0.30 s a step); D's 10k readout runs (6969034); F's two jobs in
   start-up; HAR smoke on A's 2k loads and runs (4 shards); liver test 13 of 30 genome files.
+
+20 Dec 22:15 CET. **Eight JEPA twins train; Anton's yes to the averaged-stores continuation; handoff for a reset:
+`$KRON_DNA_BENCH/handoff-20dec-2215.md` (the table of jobs, what is owed at midnight, what is posted).**
+- Anton 22:05 (653341961, answered 653342290): "lets do" = the 5,000-step continuation (D18); "32 as well" read as
+  a JEPA twin with 32-base cells (astra read it the same, 653342191), started as J.
+- Anton 22:03 (653341760, answered 653342323): every species' mitochondrion in training. My count (653342023):
+  527 of 824 named table species have one in the store; the builder builds the new store (653342214).
+- D and E at 10k posted (653342581). G restarted on gpu6 at 22:12 (6969209); H = 6969210-12; I = 6969205; J =
+  6969206; F = 6969029 / 6969030 (step 950 at 22:13, record checked). Announced in 653341565 and 653342700.
+- Kit reports of 20:53 stay filed; two new small ones are in the handoff's "owed".
