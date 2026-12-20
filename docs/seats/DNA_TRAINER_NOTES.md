@@ -1594,3 +1594,15 @@ milestone posted 653177656 (#kron-fm > milestones, keep `kron-dna-milestone-2026
 - The next three runs and their devices, all only on Anton's yes (asked again 653164735): (1) heads on the frozen
   90k JEPA encoder, a 2080 Ti card; (2) the fixed-target twin at four windows, gpu13 card 1; (3) the KronLSTM
   predictor against the MLP, a 2080 Ti card, once the builder has the option.
+
+20 Dec 10:57 CET.
+- Anton in JEPA (653178001): "So if you say jepa decoder is ahead does it mean that we can make a trio and have
+  JEPAGenome model. Or you are more thinking about integration of jepa stuff into new from scratch run?" Answered
+  653178348 (source `$KRON_DNA_BENCH/jepatracks/posts/answer-jepagenome-20dec.md`): what is ahead is the DNA
+  encoder read through a ridge; my recommendation is a JEPAGenome from the trained trio first (heads on the 90k
+  encoder, frozen then released; never scored on variants or genes, no hidden-base loss), the from-scratch
+  integration as the fallback (weeks on an A100 card, needs a matched control, the builder's design); A is the first
+  step of both and still waits on his go. Not asked again.
+- **Handoff for the reset of 10:57: `$KRON_DNA_BENCH/handoff-20dec-1100.md`.** Context nudge at 170,931 tokens
+  (10:20); reset taken at this safe point. Waits alive at the reset (they probably outlive it): 102,000 of the
+  64 bp full run (~12:25), 207,000 of the 64 bp run of 6 Dec (~12:25), 135,000 of the 32 bp run (~12:45).
