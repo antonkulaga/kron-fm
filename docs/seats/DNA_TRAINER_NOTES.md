@@ -1831,3 +1831,20 @@ command of the entry above.** D17 in `docs/DECISIONS.md`.
   frozen/trained counts, memory, seconds a step, and whether `--mask-prob 0` runs. Then the real run: STEPS
   10000, OUT `jepaheads/run-a`, and a 500-step timing before the time is posted in JEPA.**
 - Kit moved to v0.1.397 (653242520), exit 0. Astra's two saved-weight tests finished (653243640), theirs to report.
+
+20 Dec 14:31 CET. **A's first smoke (6964553, a 2080 Ti node): the load is right, the card is too small.**
+- "initialised from": new are `skip_scale`, the up path and the heads only (125 non-head parameters start
+  untrained, all decoder); `--freeze-core`: 58,400,757 parameters frozen, 23,458,346 train. Then CUDA out of
+  memory at megabase windows on the 11 GB card, before step 1. Folder kept as `jepaheads/smoke-2080-oom`.
+- **No A100 card is free:** gpu12's two cards are another user's (37.5 GB each, read 14:29 with a one-line
+  job), gpu11 holds my two runs, gpu13 card 0 the 64 bp full run, card 1 experiment B (17.3 GB of 40).
+- **Second smoke 6964659: the same 20 steps on gpu13 card 1 beside B (22 GB free), to read memory, seconds a
+  step and whether `--mask-prob 0` runs; a wait of up to 30 minutes is armed.** A smoke only: the real run
+  never shares a card with B.
+- **Then, by what the smoke says:** (1) if it runs: submit the real run (STEPS 10000, OUT `jepaheads/run-a`,
+  NEED_MB 30000, gpu13, account `cluster`, partition `gpu1024`) with `--dependency=afterany:6964477`, so it
+  takes card 1 when B ends (~22:00); post its time in JEPA and tell Anton A waits for the card B holds. (2) if
+  it fails on `--mask-prob 0`: `MASK=0.01` and smoke again. The alternative not taken: 131 kb windows on a
+  2080 Ti now (the JEPA's own training window), which would no longer match the 0.655 run's megabase windows.
+- **The 7-day quota read 98 % at 14:29: the session may stop at any time. Everything needed to go on is in this
+  entry and the two before it.**
