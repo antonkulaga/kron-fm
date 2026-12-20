@@ -1979,3 +1979,20 @@ improvements are doing".
 - The wakes of 20:20-20:28 were the builder's `kron-dna-build-*` jobs (their stores' fixes and checks), let go.
   **To file (kit): the jobs watcher of a seat whose prefix is a prefix of another seat's (`kron-dna-` against
   `kron-dna-build-`) wakes it for every job of that seat; wanted: the longer prefix wins, or an exclude.**
+
+20 Dec 20:35 CET. **The builder (653328256): all five answers taken; what exists and what I owe.**
+- **OWED, an evaluation of mine (no training, no go needed): the liver transfer test on the builder's fixed
+  windows.** Table `$KRON_DNA_BENCH-build/liver-transfer/liver14-heldout-v1.tsv` (1,344 rows, 96 per genome
+  for the 14 liver genomes; columns species, sequence, start, end 0-based half-open, then window_id,
+  global_start, n_share, gc; every base held out by `split-orthologs-v1`; megabase windows on 2-4 sequences per
+  genome). Read head `chip492b`, channels `H3K27ac|liver` and `H3K4me3|liver`, against each species store's
+  `H3K27ac` and `H3K4me3` in `liver-chip-villar2015-v1-bin128`; `mmul_t2tmmu8v20` has H3K27ac only; the
+  `...multi` channels are out. Controls on the same windows: the wrong mark's channel against each target, and
+  on human held-out windows the two liver channels against their own human targets. **Write the scoring job,
+  score the 64 bp full run's 91,000-step checkpoint (before the species sets) and the kept 100,000 one first,
+  then each kept checkpoint (110k ~21 Dec 02:45), paired on the same windows; post in `#kron-fm > dna-builder`.**
+  Said to the builder (reply under 653328256): tonight A, D, E come first.
+- Built by them: `benchmark-rest-v3-bin128` (ten channels, the tenth `ENCSR863PSM_panel`; source check
+  running); `tss3-stranded-v4-v2const-bin8` building (hours); six of eight old-constants stores passed, the
+  two RNA ones are assembled again. **Their one post "all passed" is my cue to ask Anton for the matched pair on
+  the averaged stores.** Own-constants tss890 at 8 bases: declined for now.
