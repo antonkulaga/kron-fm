@@ -11,6 +11,12 @@ not overlap); every ``--b`` is then read on the windows side a has. A track coun
 ``--rescale-a``: side a's units are its own, so each piece is multiplied per track by sum(target) / sum(prediction)
 over the piece's windows before the logarithm, once, not again inside a resample.
 
+**Every array is signal, never its logarithm**: the logarithm is taken here. A piece whose ``ROWS.json`` says it is
+logged (``units`` other than ``signal``, or the older ``values`` text opening with ``log``) is refused, since a
+logged prediction is rescaled in the wrong space and logged twice, which lowers its score without any sign of it
+(AlphaGenome on the wide benchmark, 20 Dec 2026: 0.503 as logged, 0.568 as signal). An array with no ``ROWS.json``
+declares nothing and is taken as signal.
+
 ``--panel PANEL.json`` keeps only the tracks the panel names, so two models that both predict every track can be
 compared on the subset another comparison used (the tracks a third model also has, say). The file holds a list, or
 an object with ``tracks``, of either ``file_id`` strings of ``TRACKS.csv`` or **row indices into it** (not the
@@ -125,14 +131,29 @@ def compare(ma: np.ndarray, mb: np.ndarray, groups: dict, pieces: list[int], dra
     return out
 
 
+def logged(index: dict) -> str:
+    """What an index file says its values are, when that is anything but plain signal; ``""`` when it says signal
+    or says nothing. ``units`` is the field written since 20 Dec 2026; ``values`` is the older free text, which
+    opened with ``log1p of ...`` on the files that were logged."""
+    units, text = str(index.get("units") or ""), str(index.get("values") or "")
+    if units:
+        return "" if units == "signal" else units
+    return text if text.lower().startswith("log") else ""
+
+
 def load_side(spec: str, n_windows: int) -> tuple[str, list[tuple[np.ndarray, np.ndarray]]]:
-    """``LABEL=PIECE[+PIECE...]`` as the label and ``(prediction, its target windows)`` per piece."""
+    """``LABEL=PIECE[+PIECE...]`` as the label and ``(prediction, its target windows)`` per piece; a piece whose
+    index says it is logged is refused (:func:`logged`)."""
     label, _, rest = spec.partition("=")
     pieces = []
     for item in rest.split("+"):
         path, _, rows = item.partition("@")
         pred = np.load(path, mmap_mode="r")
-        w = np.asarray(json.loads(Path(rows).read_text())["windows"]) if rows else np.arange(n_windows)
+        index = json.loads(Path(rows).read_text()) if rows else {}
+        if logged(index):
+            raise ValueError(f"{path}: its index says {logged(index)!r}; the logarithm is taken here, so a "
+                             f"prediction must be signal")
+        w = np.asarray(index["windows"]) if rows else np.arange(n_windows)
         if len(w) != len(pred):
             raise ValueError(f"{path}: {len(pred)} rows, {len(w)} windows named")
         pieces.append((pred, w))

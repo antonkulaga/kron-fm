@@ -248,3 +248,46 @@ def test_a_row_index_outside_the_table_is_refused(tmp_path):
     (tmp_path / "p.json").write_text(json.dumps(dict(tracks=[0, 7])))
     with pytest.raises(ValueError, match="outside"):
         TP.panel_tracks(tmp_path / "p.json", rows)
+
+
+def test_an_index_says_logged_by_its_units_or_by_the_older_text():
+    assert TP.logged({}) == "" and TP.logged(dict(windows=[0])) == ""
+    assert TP.logged(dict(units="signal", values="log1p was the old text")) == "", "the units field decides"
+    assert TP.logged(dict(units="log1p")) == "log1p"
+    assert TP.logged(dict(values="log1p of the mean signal per 128-base cell")).startswith("log1p")
+    assert TP.logged(dict(values="the mean signal per 128-base cell, not logged")) == ""
+
+
+def test_a_piece_whose_index_says_it_is_logged_is_refused(tmp_path):
+    """The scorer takes the logarithm itself. On 20 Dec 2026 AlphaGenome's wide predictions were stored as
+    log1p and scored here: rescaled in log space and logged twice, they read 0.503 where the signal reads
+    0.568, and a lead of ours was published that did not exist. The stored files said what they were in
+    their index, and nothing read it."""
+    want, good, _ = toy()
+    np.save(tmp_path / "t.npy", want)
+    (tmp_path / "tracks.csv").write_text("channel,file_id,assay\n0,E0,ATAC\n1,E1,ATAC\n2,E2,RNA\n3,E3,eCLIP\n")
+    np.save(tmp_path / "a.npy", np.log1p(good))
+    np.save(tmp_path / "same.npy", good)
+    for said in (dict(units="log1p"), dict(values="log1p of the mean signal per 128-base cell, its own units")):
+        (tmp_path / "a.json").write_text(json.dumps(dict(windows=list(range(len(want))), **said)))
+        with pytest.raises(ValueError, match="must be signal"):
+            TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+                    a=f"ref={tmp_path / 'a.npy'}@{tmp_path / 'a.json'}", b=[f"same={tmp_path / 'same.npy'}"],
+                    rescale_a=True, draws=50, seed=0)
+    assert not (tmp_path / "out.json").exists()
+    (tmp_path / "a.json").write_text(json.dumps(dict(windows=list(range(len(want))), units="signal")))
+    np.save(tmp_path / "a.npy", good)
+    TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+            a=f"ref={tmp_path / 'a.npy'}@{tmp_path / 'a.json'}", b=[f"same={tmp_path / 'same.npy'}"],
+            rescale_a=True, draws=50, seed=0)
+    assert (tmp_path / "out.json").exists()
+
+
+def test_a_logged_prediction_scores_differently_from_its_signal():
+    """Why the refusal matters: logging a prediction before the scorer does is not harmless under Pearson of
+    log1p. The same prediction, in another unit and rescaled, scores lower logged than as signal here."""
+    want, good, _ = toy(seed=3, w=20, cells=256, t=6)
+    theirs = good * 40.0                                              # another model's own unit
+    as_signal = TP.pearson(TP.moments(TP.rescaled(theirs, want), want).sum(0))
+    as_logged = TP.pearson(TP.moments(TP.rescaled(np.log1p(theirs), want), want).sum(0))
+    assert np.all(as_logged < as_signal - .01), (as_logged, as_signal)
