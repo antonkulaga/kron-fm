@@ -42,3 +42,67 @@ def test_channels_match_by_biosample_and_factor_and_are_counted_per_head():
                      by_kind={"CHIP_HISTONE": dict(channels=1, matched=0), "CHIP_TF": dict(channels=1, matched=1),
                               "DNASE": dict(channels=1, matched=1), "None": dict(channels=1, matched=0),
                               "RNA_SEQ": dict(channels=1, matched=1)})
+
+
+def ag(i, kind, bio, strand, title=""):
+    return {"index_in_output": i, "output_type": kind, "biosample_name": bio, "transcription_factor": None,
+            "histone_mark": None, "strand": strand, "Assay title": title}
+
+
+STRANDED = [ag(0, "PROCAP", "A673", "+", "PRO-cap"), ag(6, "PROCAP", "A673", "-", "PRO-cap"),
+            ag(10, "RNA_SEQ", "ureter", "+", "total RNA-seq"), ag(11, "RNA_SEQ", "ureter", "-", "total RNA-seq"),
+            ag(12, "RNA_SEQ", "ureter", "+", "polyA plus RNA-seq"), ag(13, "RNA_SEQ", "ureter", "-", "polyA plus RNA-seq"),
+            ag(14, "RNA_SEQ", "ureter", ".", "polyA plus RNA-seq"),
+            ag(20, "RNA_SEQ", "liver", "+", "total RNA-seq"), ag(21, "RNA_SEQ", "liver", "-", "total RNA-seq"),
+            ag(30, "ATAC", "liver", ".", "ATAC-seq"), ag(40, "CAGE", "liver", "+", "hCAGE"), ag(41, "CAGE", "liver", "-", "hCAGE")]
+PAIRS = "stranded pairs by channel id (_P plus, _M minus)"
+
+
+def test_a_strand_specific_channel_takes_only_the_tracks_of_its_own_strand():
+    """The defect of 20 Dec 2026. Each strand channel was handed AlphaGenome's plus and minus tracks together and
+    scored against their average: 0.709 by strand and 0.559 averaged on the narrow panel's ten PRO-cap tracks."""
+    store = dict(strand=PAIRS, ids=["E1_P", "E1_M"], tracks=[dict(assay="PRO-cap", biosample="A673")] * 2)
+    rows = AM.match_store(store, AM.ag_index(STRANDED))
+    assert [r["ag_tracks"] for r in rows] == [[0], [6]]
+    assert [r["strand"] for r in rows] == ["+", "-"] and [r["ag_strands"] for r in rows] == ["+", "-"]
+    assert all(r["match"] == "same strand" for r in rows)
+
+
+def test_an_assay_title_both_sides_name_is_matched_and_a_bare_one_takes_both():
+    store = dict(strand=PAIRS, ids=["T_P", "A_M", "R_P"], tracks=[
+        dict(assay="total RNA-seq", biosample="ureter"), dict(assay="polyA plus RNA-seq", biosample="ureter"),
+        dict(assay="RNA-seq", biosample="ureter")])
+    rows = AM.match_store(store, AM.ag_index(STRANDED))
+    assert [r["ag_tracks"] for r in rows] == [[10], [13], [10, 12]]
+    assert rows[0]["match"] == "same strand, same title" and rows[2]["match"] == "same strand, titles mixed"
+    assert rows[2]["ag_titles"] == ["polya plus rna-seq", "total rna-seq"]
+    none = AM.match_store(dict(strand=PAIRS, ids=["A_P"], tracks=[dict(assay="polyA plus RNA-seq", biosample="liver")]),
+                          AM.ag_index(STRANDED))[0]
+    assert none["ag_tracks"] == [] and none["match"] == "no track of this assay title"
+
+
+def test_an_unstranded_channel_takes_unstranded_tracks_or_failing_those_both_strands():
+    store = dict(strand="unstranded", ids=["a", "b", "c"], tracks=[
+        dict(assay="ATAC-seq", biosample="liver"), dict(assay="RNA-seq", biosample="ureter"),
+        dict(assay="CAGE", biosample="liver")])
+    rows = AM.match_store(store, AM.ag_index(STRANDED))
+    assert [r["ag_tracks"] for r in rows] == [[30], [14], [40, 41]]
+    assert rows[2]["match"] == "both strands for an unstranded channel"
+
+
+def test_a_store_that_declares_no_strand_gets_no_match_where_the_tracks_differ_in_strand():
+    store = dict(ids=["x_P", "y"], tracks=[dict(assay="PRO-cap", biosample="A673"), dict(assay="ATAC-seq", biosample="liver")])
+    rows = AM.match_store(store, AM.ag_index(STRANDED))
+    assert rows[0]["ag_tracks"] == [] and rows[0]["match"] == "strand not declared by the store"
+    assert rows[1]["ag_tracks"] == [30]                              # one strand offered: nothing to guess
+
+
+def test_a_strand_declaration_it_does_not_know_and_a_pair_id_with_no_strand_are_refused():
+    import pytest
+    with pytest.raises(ValueError, match="neither _P nor _M"):
+        AM.strand_of(dict(strand=PAIRS), "ENCSR000AAA")
+    with pytest.raises(ValueError, match="not known here"):
+        AM.strand_of(dict(strand="first read strand"), "x_P")
+    assert AM.strand_of({}, "x_P") is None and AM.strand_of(dict(strand="unstranded"), "x_P") == "."
+    with pytest.raises(ValueError, match="strand"):
+        AM.ag_index([ag(0, "CAGE", "liver", "plus")])

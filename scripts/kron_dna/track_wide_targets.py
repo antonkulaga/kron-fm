@@ -17,7 +17,8 @@ start, so a store binned at 32 bases pools 4 cells and one at 128 passes through
 
     targets_128.npy   float16 ``[windows, 1024, channels]``, the mean signal per bin, each store's own units
     covered.npy       bool ``[windows, channels]``: the channel's source covered the whole window
-    tracks.csv        one row per channel: head, its channel number, id, assay, biosample, target, ag_tracks
+    tracks.csv        one row per channel: head, its channel number, id, assay, biosample, target, ag_tracks, and
+                      the channel's strand and how its AlphaGenome tracks were chosen (``ag_channel_match.py``)
     windows.csv       the windows kept, in order
     targets.json      what was read, each store's identity, and the counts
     map.json          the same channels in the form ``track_bench_map.py`` reads, so our side is one command
@@ -141,10 +142,11 @@ def main(argv: list[str]) -> None:
     np.save(out / "covered.npy", cov)
     with open(out / "tracks.csv", "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["track", "head", "channel", "id", "assay", "biosample", "target", "ag_tracks"])
+        w.writerow(["track", "head", "channel", "id", "assay", "biosample", "target", "ag_tracks", "strand", "match"])
         for r in rows:
             w.writerow([col[(r["head"], r["channel"])], r["head"], r["channel"], r["id"], r.get("kind", ""),
-                        r.get("biosample", ""), r.get("factor", ""), " ".join(str(i) for i in r["ag_tracks"])])
+                        r.get("biosample", ""), r.get("factor", ""), " ".join(str(i) for i in r["ag_tracks"]),
+                        r.get("strand") or "", r.get("match", "")])
     win.drop("w").write_csv(out / "windows.csv")
     (out / "map.json").write_text(json.dumps(dict(genome=opts["--name"], tracks=n, map=[
         dict(track=col[(r["head"], r["channel"])], head=r["head"], channel=r["channel"], id=r["id"]) for r in rows])))
