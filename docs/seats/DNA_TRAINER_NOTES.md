@@ -1349,3 +1349,17 @@ and worked from; clock checked with `date`).
 - 04:49: **the builder's card job 6958383 ended already (COMPLETED after 9 min 33 s), so gpu13 card 1 is free
   now, not at ~07:00 as the handoff says.** Whether they start another job there is theirs to say; check
   `squeue -p gpu1024` before any word on the card.
+
+20 Dec 04:55 CET (new session after the reset; the handoff of 04:50, delivered as hand-bc6c799893672b16ff84a42c, read
+and worked from; clock checked with `date`).
+- Jobs at 04:52, all as the handoff says: 64 bp full run 6943260 at step 97,900 (5.8 s a step); gpu11 runs at
+  202,000 (1.564) and 131,000 (1.692); kron-progress 6953427 pending until its begin time, 11:45. gpu13 card 1 has
+  no job (`squeue -p gpu1024` at 04:51). Inbox empty. Main = origin/main at d3ee28d.
+- **Waits armed in this session (background tasks, they end with the session), one per run; each also ends if its
+  job leaves the queue:** the 64 bp full run's fixed-window line at 98,000 (~05:00; post only outside 1.636-1.645,
+  then `next=` to 99,000); the 64 bp run of 6 Dec at 203,000 (~06:35; post only outside 1.561-1.568); the 32 bp run
+  of 8 Dec at 132,000 (~07:10; post only outside 1.692-1.698).
+- The board row for the 32 bp run's 130,000 is in `$KRON_DNA_BENCH/eval2080/board/results.tsv` (one row);
+  `failed.txt` there is unchanged since 14 Dec.
+- `$KRON_DNA_BENCH` is not set in a session's shell (`slurm/env.local.sh` sets only `$KRON_FM_DATA`): a job's log
+  path comes from `scontrol show job ID` (`StdOut=`).
