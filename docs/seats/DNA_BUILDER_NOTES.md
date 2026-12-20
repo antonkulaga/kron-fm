@@ -3987,3 +3987,35 @@ answers). He names the track encoder as the limiter and asks "Can we use KronLST
   lifespan (123 mammals, 79 teleosts, 71 birds), 272 with adult weight too.
 - **Running:** depth and head-layout smoke on the real kernel, job 6969033 (9, 12, 15 layers; 16 x 64 and
   4 x 256 heads): `$SCRATCH/kron-dna-build/pred-kronlstm/smoke-depth-1e6d75f.json`.
+
+### State at 2026-12-20 22:02 CET: answers given, three jobs running, what is owed
+
+**Posted this evening:** 653340032 (all eight stores passed; the trainer's cue for Anton), 653340898 (to the
+trainer's request 653340321: the 12-layer recipe is `--n-layers 12 --tiers extend`; measured 75.3 M parameters
+against 58.3 M, 0.78 s against 0.62 s a step for the encoder alone on a 2080 Ti; the resume warning), 653341493
+(to Anton in the JEPA topic: depth and head options, what is not measured), 653340985 (to Anton's "what do you
+think" in the longevity topic, edited once: I had written a count of trained species I had not read).
+
+**My position on the longevity comparison, as posted:** worth doing only in a form that can fail: a baseline of
+plain sequence divergence on the same ortholog windows; relatedness, body mass and assembly quality as
+covariates with whole clades held out; random gene sets beside any ageing set; and predicted liver promoter
+marks at orthologs as the quantity to read, which rests on the liver transfer test. Extraction (1,000 genes x
+123 mammals, an estimate of under 21 card-hours on small cards from one measured training step, not timed as
+inference) starts **after the transfer test's numbers unless Anton says to start regardless**: it is over this
+seat's 12 card-hour line.
+
+| running | what | then |
+|---|---|---|
+| 6969091 | `ortholog_table.py` (b78b073, test) for the 123 mammals with a lifespan: `$SCRATCH/kron-dna-build/longevity/orthologs-mammals-v1.parquet` and `.json`; worktree `.worktrees/run-orth` | read the summary (one-to-one per genome, human genes with a window in every genome, in 90 %, in half); post the counts under 653340985; copy the summary to the paper repository |
+| 6969033 | depth and head-layout smoke (`pred-kronlstm/smoke-depth-1e6d75f.json`); 9 and 12 layers read, 16 x 64, 4 x 256 and 15 layers still compiling; worktree `.worktrees/run-pred` | add its rows to the paper repository's `results/kronlstm-options/` |
+| 6968139 | assemble of `tss3-stranded-v4-v2const-bin8` (1.2 TB, untimed); worktree `.worktrees/run-const` | identity against `tss3-stranded-v2-bin8`, `replaces`, source check in parts, one line to the trainer |
+
+**Owed after them:** remove the three run worktrees once no job uses them (`git worktree remove`); the daily
+line in `#kron-fm>daily` at the first turn of 21 Dec.
+
+**Waiting on others:** the trainer's liver transfer numbers (91,000 and 100,000 steps on my windows); its
+12-layer twin (from about midnight) and experiments D and E on my options; Anton's word on the matched pair
+(the trainer asks) and on starting the ortholog extraction.
+
+**Paper repository:** a647ada holds tonight's store corrections, old-constants records, the window table and
+the option smokes.
