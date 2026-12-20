@@ -1382,3 +1382,9 @@ and worked from; clock checked with `date`).
   benchmark, all 3,728 channels 0.503 against 0.571 for frame + protein 380k, +0.068 [+0.050, +0.088] to ours;
   DNase goes to AlphaGenome, 0.783 against 0.747. Pearson, higher is better. The splice row is provisional (their
   word): never quote it.
+
+20 Dec 06:45 CET.
+- 32 bp run of 8 Dec (6792655), 132,000 (line at about 06:43): fixed-window held-out **1.695**, inside 1.692-1.698,
+  nothing posted. **Next: 133,000 ~08:45, kept 135,000 ~13:30** (comment updated, wait armed). 131,000 to 132,000
+  took about 2 h.
+- The second wait from before the reset (task bo7c1gjdb, both gpu11 lines) also outlived the `/clear` and reported.
