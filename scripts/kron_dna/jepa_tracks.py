@@ -255,7 +255,11 @@ def train(out: Path,
                                                     "columns answers 2,048 cells at once only on a large card). "
                                                     "0: every cell"),
           track_kind: str = typer.Option("conv", help="conv (learned) | core (merged: the tracks go through the DNA "
-                                                      "encoder's own core) | fixed (the control: a fixed projection)"),
+                                                      "encoder's own core) | kronlstm (learned: --track-layers "
+                                                      "bidirectional KronLSTM blocks of its own at --track-width, "
+                                                      "in place of conv's convolutions) | fixed (the control: a "
+                                                      "fixed projection)"),
+          track_heads: int = typer.Option(8, help="--track-kind kronlstm: heads per block (width / heads in 16..256)"),
           steps: int = 20000, window: int = 131072, batch: int = 1,
           lr: float = 2e-4, warmup: int = 500, weight_decay: float = 0.01, clip: float = 1.0,
           d_z: int = 128, track_width: int = 256, track_layers: int = 3,
@@ -302,7 +306,7 @@ def train(out: Path,
     jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
                              sub=1, track_kind=track_kind, track_width=track_width,
-                             track_layers=track_layers, pred_kind=pred_kind, pred_width=pred_width,
+                             track_layers=track_layers, track_heads=track_heads, pred_kind=pred_kind, pred_width=pred_width,
                              pred_blocks=pred_blocks, pred_heads=pred_heads, seed=seed) for n, s_ in srcs.items()}
     dna = G.KronGenome(dcfg).to(dev)
     dna.checkpoint_core = checkpoint_core
@@ -401,11 +405,12 @@ def train(out: Path,
 
     core = lambda cells: J.core_states(dna, cells)                      # noqa: E731
 
-    def track_states(n: str, x, cov):
-        if track_kind == "core":
+    def track_states(n: str, x, cov, normalised: bool = False):
+        if track_kind in ("core", "kronlstm"):                # KronLSTM blocks: in the run's precision
             with autocast_of(dtype):
-                return trk[n](x.to(dev), cov.to(dev), core=core)
-        return trk[n](x.to(dev), cov.to(dev))
+                return trk[n](x.to(dev), cov.to(dev), core=core if track_kind == "core" else None,
+                              normalised=normalised)
+        return trk[n](x.to(dev), cov.to(dev), normalised=normalised)
 
     vrng = np.random.default_rng(10_000 + seed)
     per = max(1, eval_windows // len(names))
@@ -468,12 +473,12 @@ def train(out: Path,
             with autocast_of(dtype):
                 hd = J.dna_states(dna, codes.to(dev), extra=fuser[n](xn, v))
                 zp, ed = pred[n](hd), emb(hd)
-            ht, zt = trk[n](xn, cov.to(dev) & ~v, normalised=True)
+            ht, zt = track_states(n, xn, cov.to(dev) & ~v, normalised=True)
         elif xn is not None:
             with autocast_of(dtype):
                 hd = J.dna_states(dna, codes.to(dev))
                 zp, ed = pred[n](hd), emb(hd)
-            ht, zt = trk[n](xn, cov.to(dev), normalised=True)
+            ht, zt = track_states(n, xn, cov.to(dev), normalised=True)
         else:
             with autocast_of(dtype):
                 hd = J.dna_states(dna, codes.to(dev))

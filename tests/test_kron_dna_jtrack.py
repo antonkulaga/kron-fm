@@ -349,7 +349,7 @@ def test_track_encoder_shapes_and_the_fixed_control_has_no_trained_parameter():
     h, z = fixed(x)
     assert h is z and z.shape == (2, 32, 16)
     assert abs(float(z.mean())) < 1e-4 and abs(float(z.std()) - 1) < 0.05        # standardised over the batch
-    with pytest.raises(ValueError, match="conv, core or fixed"):
+    with pytest.raises(ValueError, match="conv, core, kronlstm or fixed"):
         J.TrackEncoder(J.JTrackConfig(channels=[1], track_kind="other"))
 
 
@@ -407,6 +407,34 @@ def test_the_kronlstm_predictor_reads_along_the_window_and_never_across_rows(mon
     assert J.Predictor(J.JTrackConfig(**old)).state_dict().keys() == mlp.state_dict().keys()
     with pytest.raises(ValueError, match="mlp or kronlstm"):
         J.Predictor(J.JTrackConfig(channels=[3], pred_kind="attention"))
+
+
+def test_the_kronlstm_track_encoder_reads_its_whole_window_and_never_another_row(monkeypatch):
+    """``track_kind`` "kronlstm": conv's layout with KronLSTM blocks of the encoder's own. A cell's state moves
+    with a measurement anywhere in its window, on both sides, and with nothing in another row; an uncovered
+    channel is still ignored. (No contrast with conv is asserted: conv's group norm takes its two statistics over
+    the whole window, so a far cell moves there too, a little.)"""
+    import kron_core.blocks
+    from kron_core.testing import CausalMixer
+
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", CausalMixer)
+    torch.manual_seed(0)
+    c = J.JTrackConfig(channels=[5, 3], d_z=16, track_kind="kronlstm", track_width=32, track_layers=2, track_heads=2)
+    enc = J.TrackEncoder(c).eval()                       # evaluation: the running statistics stay as they are
+    x = torch.rand(2, 64, 8)
+    h, z = enc(x)
+    assert h.shape == (2, 64, 32) and z.shape == (2, 64, 16) and h.dtype == torch.float32
+    assert {n.split(".")[0] for n, _ in enc.named_parameters()} == {"inp", "blocks", "out_norm", "out"}
+    x2 = x.clone()
+    x2[0, 30] += 1.0
+    moved = (enc(x2)[1] - z).abs().amax(-1) > 1e-6
+    assert bool(moved[0, 0]) and bool(moved[0, 63])      # the window's ends, 30 and 33 cells away
+    assert not bool(moved[1].any())
+    cov = torch.ones(2, 8, dtype=torch.bool)
+    cov[:, 2] = False
+    x3 = x.clone()
+    x3[:, :, 2] = 9.0
+    assert torch.allclose(enc(x, cov)[1], enc(x3, cov)[1], atol=1e-6)
 
 
 def test_core_states_gives_each_row_its_own_segment():

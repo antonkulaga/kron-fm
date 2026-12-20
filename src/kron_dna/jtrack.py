@@ -54,9 +54,15 @@ class JTrackConfig:
     track_kind: str = "conv"    # "conv": learned (a linear map of all channels, then convolutions along the genome);
                                 # "core": merged (Anton 651854373): a linear map of all channels into the DNA
                                 # encoder's own core, which then reads the tracks with the weights it reads DNA with;
-                                # "fixed": the control, a fixed random projection
+                                # "fixed": the control, a fixed random projection;
+                                # "kronlstm": learned, as conv, with track_layers bidirectional KronLSTM blocks of
+                                # the encoder's own in place of the convolutions (Anton, 20 Dec: "Which is the
+                                # weakest, track encoder? Can we use KronLSTM there"; "core" shares the DNA
+                                # encoder's weights, this one has its own, at conv's width, as astra asked for
+                                # the comparison)
     track_width: int = 256
-    track_layers: int = 3       # conv: residual blocks, kernel 5, dilations 1, 2, 4, ...
+    track_layers: int = 3       # conv: residual blocks, kernel 5, dilations 1, 2, 4, ...; kronlstm: blocks
+    track_heads: int = 8        # kronlstm: heads per block; track_width / track_heads must lie in [16, 256]
     pred_hidden: int = 512
     pred_layers: int = 2        # hidden layers of the per-cell predictor
     pred_kind: str = "mlp"      # "mlp": per cell, the two lines above; "kronlstm": the predictor reads along the
@@ -299,7 +305,12 @@ class TrackEncoder(nn.Module):
     The input is log1p of the table, each channel centred and scaled by running statistics (:class:`RunningNorm`:
     raw, every channel is non-negative and carries the same coverage signal, which makes the first layer's outputs
     one direction). ``fixed``: ``h`` is ``z``, a fixed random projection standardised by running
-    statistics, with no trained parameter."""
+    statistics, with no trained parameter. ``kronlstm``: conv's layout (a linear map of all channels to
+    ``track_width``, ``track_layers`` blocks, a norm, a linear map to ``d_z``) with bidirectional KronLSTM blocks
+    of its own for the convolutions, each row its own segment: a cell's state may then hold anything measured in
+    its window, where conv's three convolutions reach 14 cells to each side and the rest of the window enters only
+    through the two statistics of each group norm. Call it in the run's precision (the caller's
+    autocast), as the DNA core is; ``h`` comes back in full precision."""
 
     def __init__(self, c: JTrackConfig) -> None:
         super().__init__()
@@ -323,8 +334,16 @@ class TrackEncoder(nn.Module):
             self.blocks = nn.ModuleList(_ResConv(c.track_width, 2 ** i) for i in range(c.track_layers))
             self.out_norm = nn.GroupNorm(1, c.track_width)
             self.out = nn.Linear(c.track_width, c.d_z)
+        elif self.kind == "kronlstm":
+            from kron_core.bidirectional import BiKronLSTMBlock
+
+            self.inp = nn.Linear(n, c.track_width)
+            self.blocks = nn.ModuleList(BiKronLSTMBlock(c.track_width, c.track_heads, 3 * c.track_width, 0.0, i)
+                                        for i in range(c.track_layers))
+            self.out_norm = nn.RMSNorm(c.track_width, eps=1e-5)
+            self.out = nn.Linear(c.track_width, c.d_z)
         else:
-            raise ValueError(f"track_kind {self.kind!r}: conv, core or fixed")
+            raise ValueError(f"track_kind {self.kind!r}: conv, core, kronlstm or fixed")
 
     def features(self, x: torch.Tensor) -> torch.Tensor:
         """The table as the encoder reads it before centring: log1p of the non-negative targets, ``sub`` table
@@ -359,6 +378,14 @@ class TrackEncoder(nn.Module):
             if core is None:
                 raise ValueError("a track encoder of kind core needs the DNA encoder's core")
             h = core(self.inp(x)).float()
+            return h, self.out(h)
+        if self.kind == "kronlstm":
+            b, cells = x.shape[0], x.shape[1]
+            cu = torch.arange(0, b * cells + 1, cells, device=x.device, dtype=torch.int32)   # a row, a segment
+            h = self.inp(x)
+            for block in self.blocks:
+                h = block(h, cu)
+            h = self.out_norm(h).float()
             return h, self.out(h)
         h = self.inp(x).transpose(1, 2)                           # [B, width, cells]
         for block in self.blocks:
