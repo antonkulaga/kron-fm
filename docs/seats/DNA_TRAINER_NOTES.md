@@ -1277,6 +1277,7 @@ path fix, was f77ca66) and b217c4f (the launcher cleanup, was b64c9f7); origin/m
 - **Next merge: the builder's e5c9e47 (`term_map.py`, its tests, `docs/terms/biosample-terms.tsv`) when they ask.**
   The live launchers in the scratch folder still carry plain paths and work as before; a launcher copied from the
   repository needs `KRON_FM_DATA`, `KRON_DNA_BENCH`, `KRON_DNA_REPO` exported (README of `scripts/kron_dna/runs/`).
-- Open in flight: 64 bp run's 97,000 ~03:15 (wait armed in this session); 90k JEPA end ~04:30, end readouts and
+- Open in flight: 64 bp run's 97,000 ~02:45-03:15 (no wait armed after the reset); 90k JEPA end ~04:30, end readouts and
   **verdict ~04:45** against 0.515 (24 tracks) and 0.676 (per CpG), KronGenome reference 0.459; then gpu13 card 1
   is free: tell the builder.
+- **Handoff for the reset of 01:50: `/data/uq2347/scratch/kron-dna/handoff-20dec-0150.md`.**
