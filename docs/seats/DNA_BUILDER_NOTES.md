@@ -3860,3 +3860,62 @@ under that default; the stores with their own constants stay for a run from scra
   `results/replicate-averaged-stores/`; (5) a line to the trainer under 653248944; (6) remove the worktree.
 - **Not read:** Anton's thread of 14:00 CET beyond its first lines. The kit has no command that reads a topic's
   history (`read ID` needs the id); a wish to file with the kit at an idle turn.
+
+### ⚠ Two wrong experiments in this morning's stores, found by the old-constants check; and two options built (2026-12-20 20:15 CET)
+
+**The defect, mine.** Two of the four replicate-averaged stores handed over in 653248944 each held one wrong
+experiment. Found while reading the old-constants variants against the stores in use, channel by channel
+(`stranded-reps-v4/identity_check.py`, `strand_swap_check.py`, `strand_by_genes.py`, and the coverage
+table `coverage-against-the-store-in-use.json`):
+
+- **ENCSR916YUR in `rnaseq-rest-v3-bin32`: plus and minus exchanged.** Its two files carry each other's
+  label; `rnaseq-rest-v2-bin32` had them exchanged by a hand edit of one table on 28 Nov
+  (`encode-rest-hg38-v1/rna.before-swap.tsv`), and this morning's selection wrote the table again from
+  ENCODE's labels. Measure: mean target at splice sites of the channel's own strand over the other strand's,
+  chr1 32-160 Mb: 0.05 and 0.03 in v3, at least 12.5 for every other channel and for all 42 of v2.
+- **ENCSR192NBO in `rnaseq-stranded-v4-bin32`: a run with almost no signal.** "Newest" took the 2021 run
+  (ENCAN407QPI), whose files hold signal on 0.43 % of bases; the 2018 run (ENCAN314FIB) holds 13.6 %, same
+  replicate, and the two correlate 0.64. What gave it away: 16 % of its signal lay above the old ceiling.
+- **Searched in every store of the kind:** of the 972 stranded channels whose files changed across the four
+  stores, no other follows the other strand of the store it replaces; of the 973 changed channels no other
+  covers under half the bases its old file did; the gene-strand ratio of every RNA-seq channel of
+  `rnaseq-stranded-v4-bin32` is 4.8 or more.
+- **Fix:** both corrections are in the selection code (fe8adb6, `encode_select.REVERSED_STRAND` and
+  `PINNED_RUN`, with a test); the tables are corrected by `fix_two_experiments.py` (the tables before it
+  kept as `*.before-fix.tsv`; the old tables had CRLF line ends, the new ones LF); the four RNA stores are
+  assembled again **in place** (jobs 6968006 to 6968009), which no run reads yet (trainer, 653252270).
+  Told the trainer as important: 653326069.
+- **What the lesson is:** a correction made by hand in a table is lost the next time the table is written;
+  and "newest run" is not "best run". The two comparisons that found these (strand followed, bases covered,
+  against the store being replaced) belong in every rebuild's checks before a handover, not after.
+
+**The old-constants variants are built** (8 jobs, all COMPLETED). Each loads as the store it replaces: through
+`BinnedTrackStore`, `store_differences` gives the record's hash alone, for all four
+(`identity-<store>.json`). Share of a rebuilt channel's non-zero signal above the old ceiling: median 0.015 %
+on tss3 (37 of 638 over 0.1 %, 9 over 1 %, largest 5.1 % ENCSR000CLF_M, a CAGE pair of unequal depth), 0.13 % on
+rnaseq (3 over 1 %: the two ENCSR192NBO channels, gone with the fix, and one at 1.0 %), 0.04 % on rna42r,
+0.02 % on bench9.
+
+| owed | state |
+|---|---|
+| the four RNA re-assemblies | 6968006 (rnarest, with its source check), 6968007 (rnarest old constants), 6968008 (rnaseq, with its source check), 6968009 (rnaseq old constants) |
+| source checks of the old-constants stores | arrays 6968010 (tss3, 32 parts), 6968011 (bench9), 6968012 (rnarest, after 6968007), 6968013 (rnaseq, 16 parts, after 6968009) |
+| after them | identity and strand checks again on the four RNA stores; one post to the trainer that all eight stores passed; the paper repository's `results/replicate-averaged-stores/`; remove `.worktrees/run-const` |
+
+**Two options built for Anton's 14:00 thread** (read whole now: 653237385, 653238247, 653239351 and the
+answers). He names the track encoder as the limiter and asks "Can we use KronLSTM there".
+- `--pred-kind kronlstm` (d31b695): the trainer's experiment D waited for it ("touches only the predictor").
+  Real kernel, job 6964941 on a 2080 Ti: 0.73 M parameters at the default 2 blocks of 128 (per cell: 0.53 M),
+  26 ms a step for 4 windows, no leak between windows. Told in 653257393, with how I would read D: on the
+  frozen DNA states' readout against its per-cell twin, since a predictor that reads along the window lowers
+  the prediction loss by construction.
+- `--track-kind kronlstm` (26b9ffd): a track encoder of KronLSTM blocks with weights of its own at conv's
+  width, the comparison astra asked for. Real kernel, job 6965027: 4.43 M parameters against conv's 1.53 M,
+  61 ms against 15 ms, 1.6 GB against 0.3 GB, half and full precision both run. Told in 653326069.
+- Neither has run in training. Smoke scripts and results: `$SCRATCH/kron-dna-build/pred-kronlstm/`.
+- A claim I had to take back while testing: conv does not read only 14 cells to each side; its group norm
+  takes two statistics over the whole window, so a far cell moves there too (measured 0.0002 against the
+  KronLSTM's 0.03 at 100 cells). The docstrings say so.
+
+**The trainer's state (653252270):** it read the handover and answers the three decisions and the two
+14-mammal questions in one post once its quota has room; no run of its reads the new stores before that.
