@@ -3520,3 +3520,52 @@ the scorer to three decimals on all 15 rows. Paper repository 18fa4fd; `scorer-c
 **Open, small:** why the store's copy of a PRO-cap experiment differs from the NTv3 benchmark's (not
 traced: a different clip, the quantisation, or a different file are all candidates and none is measured).
 It bears on which target the paper's PRO-cap numbers rest on. The trainer's `trackeval.py` was not replayed.
+
+### Why the two PRO-cap targets differ: other files, another bin rule (2026-12-20 10:24 CET)
+
+The small item the replay left open, traced to the source files. Posted 653167091 (to astra, under 653160085)
+and 653167508 (the replicate table); private paper repository a7c9992, `results/track-wide-alphagenome.md`.
+Scripts and outputs in `scorer-check/` under the wide benchmark's scratch folder: `procap_trace.py`,
+`bw_compare.py`, `rep_mean.py`, `rep_search.out`, `replicates/replicate-count.json`, four ENCODE files in
+`files/` (md5 as ENCODE's).
+
+- **Different files.** The NTv3 benchmark's PRO-cap bigWig is the mean of two ENCODE files of the experiment;
+  our store holds one file per experiment and strand. Exact at 1 bp over chr8 and chr9 on two rows:
+  ENCSR114HGS minus = (ENCFF755OQZ + ENCFF529MUW) / 2 at all 818,059 positions, the store holding the first
+  (replicate 1); ENCSR799DGV plus = (ENCFF566EAN + ENCFF221GWZ) / 2 at all 323,969, both replicate 1, the
+  store holding ENCFF952WWA, replicate 2, which is not in the NTv3 target. The other eight shared rows were
+  not reconstructed; their values fit (whole counts against halves; ratios 2, 1, 4/3, 2/3).
+- **A different bin rule.** `track_wide_targets.py` takes expm1 of each 32-base cell's mean log1p, then the
+  mean of a bin's four cells; the 24-track panel takes the plain mean of the 1-bp signal. Equal on signal
+  that is smooth within a bin (ATAC, RNA: 0.999 to 1.000), not on single-base peaks. Applying the wide rule
+  to the NTv3 1-bp target raises its agreement with the store on all ten rows (0.005 to 0.033 on eight,
+  0.001 to 0.002 on the two K562 rows).
+- **Not the grid** (a one-base shift moves agreement by at most 0.002); the NTv3 store's lower ceiling is a
+  small third difference, visible on ATAC too.
+- **astra's qualification, taken:** with the wide target fixed the two prediction paths read 0.731 and 0.745
+  on ENCSR799DGV_P, so "the prediction run and the grid change nothing" was too strong by 0.014.
+
+**The readings, as they went.** Five candidates written before any array was compared, the fifth (the bin
+rule) added from the records, still before a number. The bin rule **failed its own threshold** (0.995 on
+every row; three reached it): part of the answer, not the answer. The different-file reading met its
+numbers, but the bin rule alone produces the same signature, so it decided nothing until the files
+themselves were compared. My label for one reading (all reads against unique reads) was wrong; it is
+replicates. The second exact match came from a search over 14 file combinations after my written pairing
+failed, and is said as a search. A control bar I set (linear Pearson 0.999 on ATAC and RNA) was missed by
+two ATAC rows at 0.990; the lower ceiling explains that only after the fact.
+
+**What it uncovered in the stores.** Every file chosen for the stranded stores is one biological replicate,
+because ENCODE publishes no pooled signal file for these assays and `encode_select.py` takes one file per
+experiment. From ENCODE's experiment records, experiments in our selection with two or more biological
+replicates: PRO-cap 51 of 224, CAGE 52 of 66, RAMPAGE 64 of 155, total RNA-seq 110 of 172, polyA plus
+RNA-seq 18 of 59: **295 of 676**. A lower bound: it misses a second file of the same replicate (the
+ENCSR799DGV case). eCLIP not counted (252 of 513 have two; 261 did not match the query). Counted from the
+v1 selection tables (`select-v3.tsv` for the TSS store); **not checked that the stores now in use
+(`tss3-stranded-v2`/`v3`, `rnaseq-stranded-v3`) were built from the same rows** — check before building.
+
+| open on this thread | state |
+|---|---|
+| stranded stores with an experiment's replicates averaged, as a new version beside the current ones | `unattended`, **next**: selection first (all files of the chosen run per strand), then fetch, bin, check against source, hand to the trainer with the table. Which runs read them is the trainer's. Decide and say whether NTv3's convention (mean) or a sum is stored; the mean keeps the scale of the current stores |
+| which model the wide bin rule favours on PRO-cap and CAGE | not measured; our heads train on the store's cell means, AlphaGenome predicts mean signal. Read `xheads.targets_of` before claiming anything |
+| parity with the in-run scorer (`trackeval.py`) | astra's open point, not replayed |
+| the Villar 14-mammal transfer test; the non-human head specification | `unattended`. **Neither is specified anywhere in these notes, the handoffs or the trainer's notes** (searched 20 Dec): only their names. The context is Anton's requirement of 18 Dec that cross-species tracks enter regular training (651882991) and the trainer's line that the next from-scratch recipe carries the 14 liver sets. Whoever takes it writes the design first and marks the reading as the seat's own |
