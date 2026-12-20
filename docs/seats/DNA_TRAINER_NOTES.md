@@ -1806,3 +1806,28 @@ command of the entry above.** D17 in `docs/DECISIONS.md`.
   stores the 0.655 run trained on (the builder, 653181910), start it once for a few steps on the run's own code,
   time 500 steps, post the result's time in JEPA. Account `cluster`, `GPUrequeue`, checkpointing.
 - Astra's job 6964456 (`kron-astra-frozen-dna`, a 2080 Ti node) only extracts frozen states.
+
+20 Dec 14:22 CET. **B trains; A's launcher is written and its smoke runs.**
+- **B (6964477, gpu13 card 1): 0.56 s a step + 0.1-0.2 s data wait, 17.3 GB peak; the manifest's record equals
+  the learned twin's in all but `stop_target` and the track parameters (0).** The `nan` in the track-state
+  terms is the fixed target's (the one-window `all-fixed` logs the same). Readout waiters armed
+  (`probe_when.sh fixedb4-10k` / `fixedb4-30k`, pids 399609 / 399610, logs `pw-fixedb4-*.log`, results
+  `probe-fixedb4-10k.json` / `-30k.json`, labels `fixed-4w` against `learned-4w`). Comment: eta 22:00, 10k
+  readout ~17:00. **Post each readout in JEPA; the learned twin read 0.437 at 10k and 0.515 at 30k.**
+- **A, folder `$KRON_DNA_BENCH/jepaheads`:** `convert.py` (the JEPA's stem, down path, core and norm as a
+  genome-train checkpoint, `jepa90k-encoder.pt`, 58,024,768 parameters, the JEPA's own config stored so the slow
+  heads are not set again), `mkargs.py STEPS [MASK]` (the frame + protein run's last args; trunk flags replaced
+  by `--head-dim 128 --layer-tiers <the 64 bp full run's>`; `--init`, `--freeze-core`, `--mask-prob 0`,
+  fresh schedule), `heads.sbatch` (env OUT STEPS; code worktree `run-ac2fb50`; keeps at 2k/5k/10k; requeue).
+  - **The frame + protein run's core does not fit the JEPA encoder** (48 per head, 26.1 M, against 128 per
+    head, 51.0 M): the trunk is the JEPA's, the heads, stores and data are the frame + protein run's.
+  - **`--mask-prob 0` is my choice and is said in the post:** the JEPA never masked DNA, a frozen encoder
+    cannot learn the MASK token, and the benchmark reads unmasked DNA. Inherited on purpose: 128-bp stores and
+    mm10, for the comparison (written in `mkargs.py`).
+  - `--freeze-core` trains the decoder and every head of `BASE_HEADS` (xheads included); contact head and
+    context rows are frozen.
+- **Smoke 6964553 (20 steps, a 2080 Ti node, 64G): a wait of up to 40 minutes is armed (task in this session).
+  Read: the "initialised from" line (new: decoder and heads only; padded: stem channels, context rows), the
+  frozen/trained counts, memory, seconds a step, and whether `--mask-prob 0` runs. Then the real run: STEPS
+  10000, OUT `jepaheads/run-a`, and a 500-step timing before the time is posted in JEPA.**
+- Kit moved to v0.1.397 (653242520), exit 0. Astra's two saved-weight tests finished (653243640), theirs to report.
