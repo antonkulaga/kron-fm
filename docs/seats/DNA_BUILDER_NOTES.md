@@ -3569,3 +3569,9 @@ v1 selection tables (`select-v3.tsv` for the TSS store); **not checked that the 
 | which model the wide bin rule favours on PRO-cap and CAGE | not measured; our heads train on the store's cell means, AlphaGenome predicts mean signal. Read `xheads.targets_of` before claiming anything |
 | parity with the in-run scorer (`trackeval.py`) | astra's open point, not replayed |
 | the Villar 14-mammal transfer test; the non-human head specification | `unattended`. **Neither is specified anywhere in these notes, the handoffs or the trainer's notes** (searched 20 Dec): only their names. The context is Anton's requirement of 18 Dec that cross-species tracks enter regular training (651882991) and the trainer's line that the next from-scratch recipe carries the 14 liver sets. Whoever takes it writes the design first and marks the reading as the seat's own |
+
+**Told Anton (2026-12-20 10:27 CET, under his 653163782 in the JEPA topic, where he asked every seat for
+ways to lift the encoder on the 24 tracks):** the one-replicate fact, as the data-side addition to the three
+model-side answers. **Owed by that post, first thing:** whether the heads scored on the 24 tracks train on our
+stores or on the NTv3 benchmark's own files for those tracks; if the second, replicate averaging helps the
+wide benchmark's 632 stranded channels and not the 24. I said I check it before building.
