@@ -1468,3 +1468,12 @@ and worked from; clock checked with `date`).
 - **Handoff for the reset of 09:20: `$KRON_DNA_BENCH/handoff-20dec-0920.md`.** Waits alive at the reset (they
   probably outlive it): 101,000 of the 64 bp full run (~10:40), 134,000 of the 32 bp run (~10:45), 206,000 of the
   64 bp run of 6 Dec (~10:50). To file (kit, idle turn): waits armed before a `/clear` report into the next session.
+
+20 Dec 09:24 CET (new session after the reset; the handoff of 09:20, delivered as hand-c2d489858520cd7f335e2344, read
+and worked from; clock checked with `date`).
+- Jobs at 09:21, all as the handoff says: the three training runs run (6943260, 6759834, 6792655); of the 100k panel
+  asb x4, genes 6960953 and vexseq 6960948 run, eqtl x2 and mfass x2 wait for nodes; kron-progress 6953427 pending
+  until 11:45. `board_loop.sh` (2272249) and `auto_panel9.sh` (4090270) alive. Inbox empty. Main = origin/main.
+- **The three waits of the session before the reset are alive** (pids 8537, 4194107, 469869, seen with `ps`): no
+  second wait armed. If 101,000 (~10:40), 134,000 (~10:45) or 206,000 (~10:50) passes by 30 minutes with no wake,
+  read the log.
