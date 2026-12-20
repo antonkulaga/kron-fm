@@ -1514,3 +1514,26 @@ the entry above.**
 - 64 bp full run looked at 09:34 while their job ran beside it: stepping (100,600 at 09:32, 4.7 s a step), card 0
   in use. Single-step training losses above 10 appear in every thousand steps since 91k (2 to 5 of 9 logged lines),
   so the 28.4 and 27.1 after 100k are no change.
+
+20 Dec 10:15 CET. **Anton in JEPA (653163782, a reply to the 90k verdict): "So, what is the next step, do you train
+whole trio? Do you have ideas how to push encoder to get better on 24 tracks?" Answered 653164735 (source
+`$KRON_DNA_BENCH/jepatracks/posts/answer-next-step-20dec.md`).**
+- Said: every JEPA run trains the whole trio from random weights (the manifest and `jtrack.py` of ac2fb50); no JEPA
+  run trains now, gpu13 card 1 has no job. Proposed next step: arm A. The table behind it, 24 tracks, Pearson on
+  held-out windows, higher is better: ridge on frozen states JEPA 90k 0.517, frame + protein 380k 0.459
+  (`probe-allcpg-b4-90k.json`, `probe-b4-vs-supervised.json`); trained heads frame + protein 380k 0.655,
+  AlphaGenome 1 0.705 (`board/tracks24.tsv`). Ideas given, marked untested save the first: more steps alone do not
+  lift it (0.515 / 0.518 / 0.517 at 30k / 70k / 90k); fine-tune after A against a from-scratch run at equal steps;
+  a weight per assay family in the JEPA loss for PRO-cap and RNA-seq, where the states read worst (0.437, 0.486,
+  0.493 against ATAC 0.682, histone 0.546), the design the builder's; D and B as asked.
+- **The red ask is asked again with two changed facts (the 90k run reported; the card is free now): on "go", A
+  today on a 2080 Ti card, B on gpu13 card 1 (about 8 h), D once the builder has the predictor option, C stays
+  out.** The human-decisions keep `jepa-next-arms` is edited to match (backup `hd-next-arms.md.bak-20dec`).
+  **Nothing starts without his yes. Not asked again.** On his yes for A: write the loader of JEPA encoder weights
+  into genome-train first, start it once for a few steps, then time 500 steps and post the result's time.
+- **eqtl at 100k, all 8 shards (6960950 done 10:14, all exit 0): the same 196 channels in the same order as at
+  90k.** So the eqtl column at 100k is read like the earlier rows. Genes 6960953 done 09:54 (DONE, no error
+  line). Still running at 10:15: asb 6960945 / 6960946 (the one-strand read) and mfass 6960951 / 6960952 (since
+  09:58). The board row follows them.
+- To file (kit, idle turn): a wake with only notices asks for the `Received ...` echo, and the stop hook then
+  counts the echo and the one line as a report of three lines.
