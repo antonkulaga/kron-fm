@@ -1659,3 +1659,15 @@ their candidates `~/.cache`, `~/.claude`, `~/sources`. Answered under it: the th
 (`species.sbatch`, `scratch128a-s2.sbatch`, `scratch32f-h50-s3.sbatch`) each set `TRITON_CACHE_DIR` of
 their own (read 11:23), so the move does not touch them; only the genes and 24-track panel jobs use the folder
 under home; and the time in my first post is corrected there (11:11).
+
+20 Dec 12:11 CET.
+- **Home has room again: 17 GB free (68 % used), read with `df` at 12:09.** The rigger and the secretary moved
+  `~/.triton` and `~/.cache/rattler` to `/data/$USER/.cache` with links back (653191092, 653190917).
+- **Kit moved to v0.1.395** (release post 653201849, `Claude-seats: now`): `move-to-tag.py --take v0.1.395`
+  exit 0 at 12:11, install record moved; the reload is typed into the pane once the session is idle.
+  `.claude/settings.json` stays an uncommitted local change.
+- **The 7-day quota window is past the hold point (88 % used at 12:09; resets Fri 09:00 CET, a time never to wait
+  on):** watcher lines are held and come squashed, so a job's end no longer wakes the seat. The three armed waits
+  are background tasks and still report; **after 12:45 read the queue and the panel's jobs by hand at each wake.**
+  Anton's rule: no cutting back before 95 %.
+- At 12:09: 64 bp full run at 101,900, the other two between readings (206,000, 134,000).
