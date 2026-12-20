@@ -2004,3 +2004,34 @@ step 500, the 64 bp full run's kept 110,000, the 32 bp run's kept 140,000.
 - The next three runs and their devices: none is waiting to start. Running: A on gpu13 card 1 (until ~01:45), D
   and E on a 2080 Ti node (until ~02:50 and ~03:00). After A the card is free for an extension of A or a
   four-window twin, only if tonight's numbers ask for one.
+
+20 Dec 20:55 CET. **New session after the reset (handoff `handoff-20dec-2040.md` worked). E checked; the liver
+transfer test is written and its smoke runs.**
+- **E (6968073): 0.78 s a step, 6.4 GB; its manifest record equals the control's in all but the code, the track
+  parameters (81,301,216 against 29,171,200) and the new default fields.** The record does not name the track
+  kind; the log's first line does ("track encoders 81.30 M (kronlstm)"): tell the builder. Corrected times posted
+  (653329361, JEPA): D 10k ~22:40, final ~03:05; E 10k ~22:55, final ~03:15. Job comments updated. The armed
+  probe (`run-b7fea1e`) loads only the DNA encoder of a checkpoint (`load_dna`), so it reads D's and E's files.
+- **A: kept 2k written; its 24-track benchmark 6968326 runs since 20:40 (a 2080 Ti node); the earlier ones took
+  about 19 minutes, 11 of them loading.** The jobs watcher wakes me at its end: post the row in JEPA.
+- **New lows of the fixed-window loss, posted (653329551, general chat): 64 bp full run 1.632 at 106,000 (range
+  now 1.632-1.645); 32 bp run 1.690 at 138,000 (range now 1.690-1.698).** 6 Dec run 1.560 at 211,000, in range.
+- **Anton asked in JEPA (653329520) whether D and E are on small cards because we hold the A100s; answered
+  (653331039):** four cards hold our runs, gpu12's two are inside another user's interactive allocation
+  (6922709); D and E stay where they are; card 1 of gpu13 after A (~01:45) is kept for what the numbers ask for.
+- **Liver transfer test, folder `$KRON_DNA_BENCH/livertransfer`:** `liver_transfer.py` (`windows-human`,
+  `score`, `report`), `lt.sbatch` (env LABEL CKPT [GENOMES a+b] [LIMIT n]; code worktree `run-ac2fb50`, the
+  run's own; 2080 Ti nodes, requeue, a finished genome is skipped), `human-heldout-v1.tsv` (96 of 240 megabase
+  windows on chr8/chr9, the builder's picker on hg38's `ntv3/split.u8`, code 4). What it reads: head `chip492b`,
+  ids `H3K27ac|liver` (column 50) and `H3K4me3|liver` (378), megabase windows decoded in eight 131 kb pieces,
+  both strands, the genome's own context row (100 for the liver genomes); scored as `xheads.eval_pair` does,
+  with the target store's non-zero mean, the multi-read disagreement cells left out, bootstrap over windows.
+  - **The macaque store shares no channel (`share.json`: none): in the run its H3K27ac trains output 1534,
+    never column 50. So macaque stays zero-shot for column 50 at every checkpoint: an in-run control. Say it in
+    the post.** The other 13 genomes train columns 50 and 378 directly (4 channels, 2 shared).
+  - In-run evaluation feeds no repeat channel (only training windows do), so the test feeds none either.
+  - **Smoke 6968406 (2 windows of bowhead and human at 91k). When it ends: read seconds a window and memory,
+    run `report` on the smoke label, then one job per genome and checkpoint (15 genomes, labels `full64-91k`,
+    `full64-100k`; idle 2080 Ti nodes gpu3, gpu5-10 at 20:49), then `report full64-91k full64-100k` and the
+    post in `#kron-fm > dna-builder`.** If the test becomes standing, move the script into
+    `scripts/kron_dna/` with a test and arm it on each kept checkpoint (110k ~02:45).
