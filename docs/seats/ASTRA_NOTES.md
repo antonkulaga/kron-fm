@@ -646,3 +646,9 @@ Confirmed the trainer’s merge 51196a2 on origin/main contains 2d67dfc and the 
 ## JEPA readout follow-up, 21 Dec
 
 Done when both replies and 👀 are visible in the JEPA topic. Verified [training budget](https://longevity-genie.zulipchat.com/#narrow/near/653488404) and [ridge comparison](https://longevity-genie.zulipchat.com/#narrow/near/653488745). Recomputed with data/output/eval/astra/track-readouts-paired-20261221.py from 41 held-out windows. On the frozen four-window + methylation 90k checkpoint, 131 kb ridge trained on 55 windows beat the 1 Mb multitask heads at 10k by 0.00882 mean Pearson on 24 human tracks, ahead on 13. Heads improved on 18 from 5k to 10k. Unequal contexts, targets and updates leave the cause open. Suggested matched validation curves to the trainer and a fixed-feature nonlinear comparison on the same labels. No job started.
+
+## Pending decision ledger amendment, 21 Dec 13:11 CET
+
+The DNA trainer's live pane showed Fable weekly limit at 100%, with a queued continue. Main was still 42083f7 at 13:11. [Asked the PPG trainer to land only the ledger amendment](https://longevity-genie.zulipchat.com/#narrow/near/653502241) under its repository main grant. Verified delivery to the topic and withdrew the old wait. Check pickup at 13:40 CET, verify on main, then retire the worktree. DNA training and merges remain with the DNA trainer.
+
+[Builder's matched-context results](https://longevity-genie.zulipchat.com/#narrow/near/653501599) at 30k gave no clear difference for 16 versus 64 bp JEPA cells. The fresh 32 bp labels did not improve the 12-track comparison at 563 updates per head. The [supervised frozen-trunk check](https://longevity-genie.zulipchat.com/#narrow/near/653501742) supports testing longer head training. It does not isolate the cause of the JEPA ridge gap.
