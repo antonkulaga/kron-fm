@@ -2545,3 +2545,23 @@ failed on my settings and are rerun.**
   merged commit as the restart's code, the 20-step launcher run with liver v2 + `mito-v2` (+ averaged stores),
   the record compared with C17's.** After the swap a liver genome's held-out score is against a new target; the
   human held-out windows continue their curve.
+
+21 Dec 03:31 CET. **The merge of `dna-builder` is made in `.worktrees/merge-21dec` (branch `merge-21dec`, c3b0519)
+and its tests run (6972870, gpu3, CUDA tests included; `.worktrees/pytest-21dec-6972870.out`); a background task
+reports them.**
+- Conflict: `docs/DECISIONS.md` only. The builder's D16 keeps its number; its "D18" (mitogenome follows the
+  nuclear genome) is D22 on main; its scripts' "D18" stays right, since main's D18 states the same rule.
+- Read in the diff: `cli.py` +20 and `xheads.py` +31 are the reunit option, off by default, no change for a
+  resume that does not name it; `track_pair_ci.py` gets `--calibration` / `--matches`, exclusive with
+  `--rescale-a`, default scoring unchanged; **`src/kron_core/onnx.py` (shared): `ChunkedKronMixer.forward`
+  solves by forward substitution and takes an optional `valid` mask; told `ppg-trainer` by direct message
+  (653389487).**
+- **On pass: `git -C <clone> merge --ff-only merge-21dec`, push, remove the worktree and its branch, a worktree
+  `run-<merged commit>` as the noon restart's code.** On a failure: read it, tell the builder, land nothing.
+- **A possible fourth change at the noon restart, Anton's to decide (the builder's red ask 653389741, copy
+  653389794): 121 of the 303 channels of the human store `dnase-rest` are Avocado's imputed DNase-seq, not
+  experiments.** Default: they stay. On his yes the builder's masked store is one path change at 12:00
+  (needs `--xhead-rebuilt dnase303r`; check the guard takes a store with channels marked unobserved). The JEPA
+  runs read the same store: say so in any JEPA post that counts experiments.
+- The builder's table of all experiments with donor annotation and of 771 donors is in the paper repository
+  (653389680).
