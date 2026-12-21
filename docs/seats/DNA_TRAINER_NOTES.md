@@ -3221,3 +3221,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   653699879) and astra (653698231) answered the same question in agreement; **astra's design for the megabase
   twin: the same seed, data order and schedule, only the contact loss off, both encoders read at 131 kb and at
   1 Mb, at 30,000 (and 50,000 if it runs on).**
+
+22 Dec 00:55 CET. **The fourth merge of `dna-builder` is on main (ded1d38, pushed); the builder's corrected times for the three head runs are in the kept table and the state post.**
+- **Suite 6983536: 1,762 passed, 15 skipped, 67 minutes, exit 0. Landed: main ded1d38 (the builder's 07005d9),
+  pushed and read back from origin; worktree and branch `merge-22dec` removed; the builder told in its topic.**
+  Its notes commit 35eb55f goes into the next merge.
+- **The builder's times of 00:26 (653703744), readings on the 24 tracks about 40 minutes after each checkpoint:
+  the frozen run (1.6 s a step) at 5,000 about 02:35, 10,000 about 04:35, 30,000 about 12:55 on 22 Dec; "the
+  encoder trained too" and "from random weights" (3.2 s a step, one point each) at 5,000 about 04:30, 10,000
+  about 08:55, 30,000 about 02:30 on 23 Dec; the first pair's 30,000 reading (the 90,000-step JEPA encoder against
+  the KronGenome encoder, both frozen) about 02:50.** Anton's question of 22:10 gets its first answer about 04:30.
+- The 32 bp run's panels at 150,000 are whole (asb, eqtl, mfass, genes all exit 0): its board row comes with the
+  board loop; read it at the next wake and post the milestone line.
