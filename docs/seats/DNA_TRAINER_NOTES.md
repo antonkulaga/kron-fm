@@ -2922,3 +2922,26 @@ everything is behind the 18-genome megabase run at equal steps.**
   donor draw lands later than 22:30. Filed kit #1498: after `/clear` the prompt hook tells this session it "was
   never given the base" although its start showed all five parts (the seat's repository differs from the working
   directory); the line repeats at each prompt and needs no second read.
+
+21 Dec 19:24 CET. **Anton asks for a reading at 40,000 steps; the merge's suite had two failures and runs a second time; the watcher is throttled until 23:00.**
+- **Anton, general chat 19:1x: "What about 40k measurement" (653607752). Answered 653608311: a reading of the megabase
+  JEPA on everything at 40,000 steps comes at about 20:25.** The run keeps 50k, 100k, 150k only, so
+  `jepatracks/keep_step_from_rolling.sh RUN 40000` (pid 1877229, log `keep-megabase-everything-40k.log`) copies the
+  rolling `checkpoint.pt` written at step 40,000 (the run saves every 250 steps), checks its step field, drops the
+  optimizer and leaves `checkpoint-step40000.pt`; `probe_when_full2.sh` (pid 1877230, log
+  `pwf-megabase-everything-40k-context-1mb.log`) then submits the readout: `probe-megabase-everything-40k-context-1mb.json`
+  (about 8 minutes), against the megabase-window experiment on 18 genomes at 30,000, the run's own 30,000 beside it.
+  **Post it under his message with the chart (`posts/megabase_curve.py`, the 40,000 point added) and the held-out
+  prediction loss from `metrics.csv`; add the row to the kept table.** Astra and the writer answered him with the
+  run's step and time only.
+- **The merge's suite (6981470) ended 19:18: 2 failed, 1,749 passed, 15 skipped.** Both from the builder's branch:
+  its notes named the account (fixed by its 177a9e5), and its `--stores-exchanged` message said "another store"
+  inside the record block, which the run-record test reads as the option `store` being named. The merge worktree
+  now holds the builder's head 65a5285 (55c4b80 and the `mito_store_add` commits with it) and main; I reworded that
+  one message line (71bebc4), the two test files pass, and **the whole suite runs again: 6982157 on gpu7, due about
+  20:35 (output `.worktrees/pytest-21dec-evening-6982157.out`). On a pass: `git merge main` in the worktree if main
+  moved, `git merge --ff-only merge-21dec-evening` in the clone, push, remove the worktree and branch, tell the
+  builder.** The builder is told (653609627).
+- **Quota: the 5-hour window was 89 % used at 19:13 (resets 23:00); from 85 % the job watcher's lines neither wake me
+  nor show.** Until then my own background tasks wake me: one for the 40,000 reading, one for the suite and the
+  6 Dec run's end (21:07).
