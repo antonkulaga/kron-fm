@@ -2904,3 +2904,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   `handoff-21dec-1855.md` in the bench folder** (the 18:40 handoff's seven moves, still in order, with the
   learning-rate answer and the armed per-genome waiter). The writer and astra answered Anton's learning-rate
   question too, with the same figure (90.7 % of the peak at step 30,001).
+
+21 Dec 18:57 CET. **New session after the reset of 18:55; handoff `handoff-21dec-1855.md` read. Nothing was submitted or cancelled; the queue matches its table.**
+- Checked at 18:57: the five jobs of the table run (6979125, 6980109, 6759834, 6792655, 6981470); the waiters are alive
+  (`probe_when_full2.sh` 1079395, 1079396, 1079397; `species_when2.sh` 1514805; `board_loop.sh` 1928557;
+  `auto_panel10.sh` 1040786 in tmux `kron-dna-auto-panel`); the inbox is empty; main equals origin.
+- The new JEPA lists stay unbuilt, for a reason: `atac-rest-v3-bin8` (complete on disk, a new source `atacrest` on
+  human) and `mito-v6` are settled, but whether `tss890` moves to the averaged `tss3-stranded-v4-v2const-bin8`
+  waits on the builder's and astra's answer about the PRO-cap strands (653519755), and no run reads a new
+  "everything" list before a card frees on 23 Dec. Build them once, in a new folder, when that answer is in:
+  `mk_sources_krongenome.py` on C18's run record (it carries the `atacrest` head), then `mk_sources_everything.py
+  ... --mito-store mito-v6`; first reproduce `sources-masked-dnase-21dec/sources-krongenome-tracks.json` from C17's
+  record to be sure of the arguments.
+- Next, in the handoff's order: the merge's tests about 20:30, the 6 Dec run's end 21:07, the 50,000 reading 23:20.
