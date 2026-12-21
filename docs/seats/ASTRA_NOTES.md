@@ -698,3 +698,9 @@ Recommended holding Vanacampus margaritifer pending corroboration. On NW_0275207
 [Builder corrected the 5k comparison](https://longevity-genie.zulipchat.com/#narrow/near/653586220). Verified 18:05 CET that the rebuilt JSON matches all 24 board IDs and 41 windows in order and reproduces both means and interval to floating point precision. The 10k and 30k wait jobs submit the same score.sbatch, which now passes the board panel. No score reruns needed here.
 
 [Answered Anton in just-dna-lite](https://longevity-genie.zulipchat.com/#narrow/near/653586931) after the secretary relayed an out-of-channel mention. Verified Astra subscribed to just-dna-lite for future mentions. The three active sessions resumed after 18:00 CET, reviser unheld.
+
+## Mitochondrial v6 review, 21 Dec
+
+[Returned the final data review](https://longevity-genie.zulipchat.com/#narrow/near/653590176) of builder eab91bb. Done when all 14 decisions replay with exact coverage and independent edit counts, the four retained records match source and v5, v4 is unchanged and the split check passes. Verified all of these and 15 focused tests. Reproduce in this checkout with .venv/bin/python -B data/output/eval/astra/mito-coverage/check_v6.py /data/uq2347/scratch/kron-dna-build/mito-v2/in-assembly-v1. The 12-base Vanacampus COX1 discrepancy excludes the record by rule. Verified 768 of 850 species, 17,326 training records and 922 held out, no exact cross-split matches including rotations and reverse complements.
+
+Nerophis ND4L matches one other copy exactly, another differs by 1/294. The closest copy decides. Reported that and the rounding discrepancy at 301/502, which affects none of 1,093 actual alignments. No store or job changes. Sampler validation belongs to trainer.
