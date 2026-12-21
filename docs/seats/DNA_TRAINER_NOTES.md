@@ -2572,3 +2572,8 @@ reports them.**
   18-genome experiment has that at about step 18,000: no kept checkpoint there, 20,000 is the nearest), and say
   that the readout sees human tracks only; a readout on mouse or the liver mammals is what would show the gain
   from the added genomes: `species-probe` exists in `jepa_tracks.py` (cmd.sbatch), unarmed.**
+- 03:36: the builder (653390720): the reunit option's CUDA tests passed (144, job 6972706). **The masked DNase
+  store, only on Anton's yes: `hg38/dnase-rest-v3-bin32` (and `-bin8`, `-bin128`), identity differs from v2 in
+  `record_sha256` only, so `--xhead-rebuilt dnase303r` takes it; the head's held-out mean is then over 182
+  channels and does not continue its curve; the JEPA sources take the same path change (`-bin8`).** Its tool is
+  ed823a8 on `dna-builder`, one commit after my merge (a script and a test; merge it with the next sync).
