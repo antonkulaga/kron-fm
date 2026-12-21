@@ -2583,3 +2583,10 @@ reports them.**
   predictor experiment): `species-everything-10k.json` (6973016, submitted now) and, at their 30,000-step
   checkpoints, `species-<run>-30k.json` for the four runs. Untested command on these sources: read its first
   output before quoting it; logs `sw-*.log`.
+- 03:43: **the dose check does not fit an 11 GB card even with one pair a step (6972866, out of memory).** Third
+  check on gpu13 card 1 (A100, 26 GB free beside two small twins), four pairs a step, to read its peak memory:
+  the newest `kron-dna-pair-dose-smoke` job; log in `cfdose/`. **The arms then need an A100 card: gpu13 card 1
+  frees at about 05:50 (8 heads x 256 and the everything run end); how many arms run side by side follows from
+  the peak memory. The megabase "everything" JEPA run was meant for the next free A100 card too (~10:00 on
+  gpu12): JEPA first, the dose arms where memory is left.** Anton said he has no time to wait for this run
+  (653385241); it goes on at low priority and is reported when it has a result.
