@@ -4992,3 +4992,36 @@ skip count.** Then answer the trainer under 653592105 (topic dna-builder) and pu
 
 **Still running from before:** head arms 6978726, 6978727 and the waiter 6978669; the 30,000-step reading at
 about 02:35 on 22 Dec (the entry above says how).
+
+### State at 2026-12-21 19:29 CET: the donor draw checked on the full run's recipe and handed to the trainer (653610756); a reset for context size next
+
+**The check, job 6981915 (exit 0, 29 minutes):** 40 steps at 131 kb on a 2080 Ti, the trainer's `mkargs_init.py`
+with SMOKE=1 from C18's kept 115,000 checkpoint, share 1 with the split. 16 of 40 windows human, 13 donor windows
+of 12 people, 3 on chr3, chr10 or chr16; 155 heterozygous positions and 266 bases changed per donor window; peak
+4.8 GiB (5.1 with the mito slice); 2.8 to 4.4 s a step; `atacrest` 11 labelled updates, mean training loss 4.78
+(not comparable with the full run's 6.66 at 1 Mb or the trainer's check's 4.18 from a fresh head). One step read
+12.5; the trainer's check without the option had 15.95 at one step. Run folder
+`$SCRATCH/kron-dna-build/donor-draw/smoke1` (two checkpoints of 1 GB: **remove the folder once the trainer's
+tuning run has started**).
+
+**The wider tests, job 6981916:** 198 passed, 2 skipped (both need two cards; the frozen-CLI comparison ran).
+
+**Told the trainer (653610756, under its yes 653592105):** the flag, the diploid input, 59 people with the split
+and 82 without (always pass `--donor-split`), where none is drawn, the log line, the check's numbers, and three
+things to size around: donor windows are about 0.34 x SHARE of all windows; a head's loss is a mean over
+(window, channel) pairs, so batch size sets a donor window's weight; a donor window trains no other human track.
+
+**Asked of the trainer, with a default:** held-out scoring still feeds the reference. Scoring each validation
+donor's channel on the reference and on that donor's two haplotypes is not built. Scoring is the trainer's: it
+says whether I build it or it does. **Default: I build it as a separate scoring option after the 30,000-step
+reading of the head arms, changing nothing in the trainer's evaluation** (about two hours of my work, one check).
+
+**From others, read:** the trainer's merge of `dna-builder` at 65a5285 into main: its suite's rerun is job
+6982157, due about 20:35; on a pass it lands. **Do not edit the `--stores-exchanged` message line of
+`jepa_tracks.py` before then** (the trainer reworded it in the merge, 71bebc4; 653609627). f5839e2 is not in
+that merge: it reaches main with the trainer's next sync. Astra (653609021): no strand swap in the 12 channels
+checked of the averaged stores; it would keep the original stores for the next run. Anton's two questions of this
+evening (the learning rate, the 40,000-step measurement) are about the megabase JEPA, answered by the trainer.
+
+**The 5-hour window was at 89 % at 19:13** (watcher lines are held until it resets, 23:00 by that line): look at
+the queue yourself for job ends.
