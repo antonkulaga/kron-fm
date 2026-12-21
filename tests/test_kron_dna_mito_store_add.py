@@ -205,6 +205,21 @@ def test_a_fragment_of_a_gene_is_not_the_gene():
     assert ms.genes_inside(hits, 0, 16000)["genes"] == 3 and sorted(ms.best_inside(hits, 0, 16000)) == ["COX1", "CYTB", "ND1"]
     hits[1]["cover"] = 0.6
     assert ms.genes_inside(hits, 0, 16000)["genes"] == 4
+    paf = "NC_1.1|ND5\t502\t0\t301\t+\tNW_9.1\t20000\t100\t1003\t280\t903\t0\tfs:i:0\tst:i:0\n"
+    short = ms.gene_hits(paf, "NW_9.1")
+    assert short[0]["cover"] < 0.6 and ms.genes_inside(short, 0, 20000)["genes"] == 0   # 301 of 502: never rounded up
+
+
+def test_the_closest_other_pass_decides_a_gene():
+    """Three passes; the middle copy of a gene equals the last and differs from the first by one base in 294: the
+    turn's copy is corroborated by one other pass and is not undecided."""
+    c = circle(16000)
+    first = mutate(c, [1100])                                            # one base of the gene differs in pass one
+    seq = first + c + c[:9000]
+    gene = [("ND4L", 1000, 1294)]
+    hits = hits_of(gene, [0, 16000, 32000], len(seq))
+    assert ms.other_pass_edits(seq, 17000, 294, 16000) == 0             # against the last pass; 1 against the first
+    assert ms.genes_undecided(seq, hits, 12500, 28500) == []
 
 
 def test_a_gene_that_differs_between_passes_while_both_read_through_refuses_the_turn():

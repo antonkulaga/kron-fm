@@ -143,7 +143,8 @@ def period(seq: str, least: int, k: int = 24, step: int = 50, places: int = 3) -
 
 def gene_hits(paf: str, contig: str) -> list[dict]:
     """The scan's protein alignments on ``contig`` (miniprot's PAF, the query named ``accession|GENE``): gene, start,
-    end, residues matched, frameshifts and stop codons of each, and the share of the bait protein it covers."""
+    end, residues matched, frameshifts and stop codons of each, and the share of the bait protein it covers
+    (unrounded: 301 of 502 residues is under a floor of 0.6 and must stay under it)."""
     out = []
     for line in paf.splitlines():
         a = line.split("\t")
@@ -152,7 +153,7 @@ def gene_hits(paf: str, contig: str) -> list[dict]:
         tag = {x[:2]: x[5:] for x in a[12:] if x[2:5] == ":i:"}
         out.append(dict(gene=a[0].split("|")[-1], start=int(a[7]), end=int(a[8]), match=int(a[9]),
                         frameshifts=int(tag.get("fs", 0)), stops=int(tag.get("st", 0)),
-                        cover=round((int(a[3]) - int(a[2])) / max(int(a[1]), 1), 3)))
+                        cover=(int(a[3]) - int(a[2])) / max(int(a[1]), 1)))
     return out
 
 
@@ -243,7 +244,10 @@ def genes_undecided(seq: str, hits: list[dict], s: int, e: int) -> list[str]:
     """The genes of the turn ``s``..``e`` whose bases differ between the passes (more than ``MAX_OVERLAP_EDITS`` a
     base) while nothing says which pass is right: an alignment of the gene in another pass reads through as the
     turn's does, or there is none to read. A gene whose other pass bears a frameshift or a stop codon is decided
-    for the turn. (*Vanacampus margaritifer*, 21 Dec 2026: COX1 is 12 bases shorter in the middle pass than in the
+    for the turn. **The closest other pass decides** (:func:`other_pass_edits` takes the least over the passes
+    found): a gene the turn shares exactly with one other pass is corroborated by it, though a third pass differ
+    (*Nerophis ophidion*'s ND4L: the middle copy equals the last, the first differs by 1 base in 294), so a turn
+    taken has two agreeing copies of each gene, not every pass agreeing. (*Vanacampus margaritifer*, 21 Dec 2026: COX1 is 12 bases shorter in the middle pass than in the
     first, in frame, so both read through and no check of one pass alone sees it.)"""
     out = []
     for g, h in sorted(best_inside(hits, s, e).items()):
