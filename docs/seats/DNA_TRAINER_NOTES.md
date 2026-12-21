@@ -2614,3 +2614,12 @@ training.** Answered run by run (653392889); written and pushed; the builder tol
   `genome/hg38/ntv3/split.u8`, `genome/chm13v2/ntv3/split.u8`, `tracks/mm39/split-from-mm10-v2/split.u8` and
   `tracks/mmus_t2tmhaescv15/split-from-mm10-v2/split.u8` (the T2T one: code 4 or 0, training share 0.000).
   Astra audits the builder's sample table for duplicates, mismatches and predicted tracks.
+- 03:58: **astra's ask (653393433), answered (653394033, source `posts/leak-check-24-tracks.md`):** all 24
+  benchmark tracks are training channels by experiment accession (NTv3 head on hg38 for all; 14 also through
+  tss890 / bench9 / rna42r; 22 also on the human T2T genome's NTv3 head); test regions never trained: chr8/9
+  outside training in the hg38 and CHM13 split files; hg38 has 24 contigs only; the pangenome holds out all
+  1,737 contigs labelled chr8/chr9 of 464 haplotypes; the five apes hold out the hsa8 and hsa9 homologs. Not
+  covered: segmental duplications, other species' orthologs under other hold-out rules, shared cell lines.
+  Astra also found eight ESM-2 missense channels marked "measured" in the sample table (a model's scores, an
+  auxiliary head by design); the writer showed the 56 imputed DNase tracks of the wide benchmark are where
+  KronGenome beats AlphaGenome 1 on DNase (653393178).
