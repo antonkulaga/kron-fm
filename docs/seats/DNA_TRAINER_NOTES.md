@@ -3061,3 +3061,23 @@ everything is behind the 18-genome megabase run at equal steps.**
   kit pin 1b88edf (v0.1.398, committed in this clone at 21:03 by the pin's mover). **Next merge: the builder's
   44a37c4 and 07005d9 (the paired difference in the score's report).** The arms' code stays
   `.worktrees/run-f5839e2`, the one the 20-step check ran on.
+
+21 Dec 22:06 CET. **Anton asks whether a better new JEPA encoder is not training in parallel; the tuning launcher keeps checkpoints at 1,000 to 4,000; the control arm is under its 20-step check.**
+- **Anton, JEPA 22:03, under my line on the 6 Dec run: "but are we not training better newJEPA encoder in parallel?"
+  (653660428). Answered 653660876 (source `posts/new-jepa-encoder-in-parallel.md`):** the new encoder is the
+  megabase JEPA on everything, at step 46,250 of 150,000 at 22:04; what it has over the 90,000-step encoder of the
+  builder's head runs; 0.504 at 30,000 and 0.517 at 40,000; two things missing beside it, both started without a
+  go (D17): **(1) trained heads on the new encoder, asked of the builder (653660991, reply by 23:15): its head
+  recipe on `megabase-everything-krongenome/checkpoint-step50000.pt` (about 23:05), "fresh decoder and heads on
+  the frozen megabase JEPA encoder", against its running control on the frozen KronGenome encoder; post its
+  reading times in JEPA when it starts;** (2) the megabase window on 18 genomes with the KronLSTM track encoder,
+  on the first free A100 card (23 Dec about 03:45). I told him to say so if he meant another encoder.
+- **`donortune/donor.sbatch` now keeps the rolling checkpoint at the steps of `KEEP` (default 1000 2000 3000 4000;
+  backup `.bak-21dec-2155`), so the arms are scored on a trend. 20-step check of the control arm on it: 6983024
+  (gpu3, `donortune/check-control-without-donor-windows`, SHARE=0, from C18's 115,000).** On a pass:
+  `nohup setsid ./arms_when_120k.sh > arms_when_120k.log 2>&1 < /dev/null &` in `donortune/`: it waits for C18's
+  `checkpoint-step120000.pt`, then submits "donor windows on half of the human windows"
+  (`donor-windows-on-half-of-the-human-windows`, SHARE=0.5) and "the same tuning without donor windows"
+  (`control-the-same-tuning-without-donor-windows`, SHARE=0), 5,000 steps each, comments with eta and next. The
+  job watcher wakes me at their start: **then announce both in the fine-tuning topic with the time of the result
+  and name the checkpoints to the builder (C18's 120,000 and each arm's 1,000 to 5,000).**
