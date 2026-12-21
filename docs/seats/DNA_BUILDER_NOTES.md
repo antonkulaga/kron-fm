@@ -5228,3 +5228,12 @@ pair of checkpoints, labels `tuning-with-donor-windows-K` and `tuning-without-do
 corrected times; about 02:35 the first pair's 30,000-step reading and the megabase frozen run's 5,000-step
 reading; then each reading as it comes, posted in the JEPA topic under Anton's 653662904 (the three-arm
 question) with every run named in words; about 04:35 the donor score of the 120,000 checkpoint.
+
+### State at 2026-12-21 23:17 CET: the three megabase arms run
+
+The megabase JEPA's 50,000-step checkpoint was whole at 23:13; converted (303 tensors, none equal to the
+90,000-step encoder's). Jobs: **6983397** the frozen run (it pended on gpu2, which the trainer's job filled
+with 40 cores in the meantime; moved with `scontrol update ReqNodeList=gpu10`, started 23:16), **6983402**
+the encoder trained too (gpu8, 23:15), **6983406** from random weights (gpu9, 23:15). Score waiters:
+6983398/399/400 (frozen), 6983403/404/405 (trained), 6983407/408/409 (from random weights). All three on
+gpu8 to gpu10, the same card class. Next: the rates at step 1,000 and the corrected times under 653673842.
