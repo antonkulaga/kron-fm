@@ -4327,3 +4327,17 @@ column as methylation.
 between two windows; (4) `mito-v3` with the 15 found in assemblies; (5) the paper repository: liver tables,
 `pred_slices.py`, the pilot json, the smoke logs' numbers; (6) the daily line; (7) files downloaded and never
 built, for the inventory.
+
+### Contacts between two windows, and `mito-v3` (2026-12-21 01:50 CET)
+
+- **`--pair-weight`, `"contacts_far"`** (239d0e0; 111 tests, job 6971877; smoke 6971876 with every option:
+  between-window error 0.56 to 0.46 on training steps, 2.8 GB at 32 kb). Posted as 653374485 (JEPA topic).
+  `jtrack.draw_partner`, `pad_pairs`, `pair_term`; `Source.partner`; the reader and the head are
+  `ContactStores.pair` and `ContactPairHead` of 19 Dec. Not measured: a paired step's time and memory at
+  131 kb and 1 Mb; whether anything is learned.
+- **`mito-v3`** (`mito_store_add.py`, fc963fb, 4 tests; paper repository ad93697): `interim/genome/mito-v3`,
+  18,248 records, the 15 from assemblies added, 768 of 850 roster species in training. Posted as 653374382 to
+  the trainer (sampler check owed by it before any run takes v3) and astra (review of the 15; my weakest three
+  named there). `.worktrees/run-mito` can be removed.
+- **Still open on the mitochondria:** the 12 "long" scaffolds (two copies head to head?), 19 fragments and 49
+  none, most with a bait a clade or more away; 82 roster species remain without.
