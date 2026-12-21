@@ -2626,3 +2626,11 @@ training.** Answered run by run (653392889); written and pushed; the builder tol
 - 03:59: **the dose check failed a third time (6973047, out of memory on gpu13 card 1 with 18 GB free): each arm
   needs an A100 card of its own.** Not started; said in `fine-tuning` (info post). It waits for an A100 card
   with no JEPA run queued for it; first step then: the 20-step check alone on the card, read its peak memory.
+
+21 Dec 04:00 CET. **Reset taken at 600,000 tokens of context. Handoff: `$KRON_DNA_BENCH/handoff-21dec-0400.md`**
+(what runs with its due times, the eight next moves in order, tonight's rules). Anton's remark on sample
+conditions (653394135) is answered (653394419): before a store enters a run I check that age, sex, treatment and
+life stage travel with its channels, and list for the builder the stores where they exist and are not passed on.
+**That list is owed.** The next three runs and their devices: (1) the megabase "everything" JEPA run, gpu13 card 1
+from about 05:50; (2) the 64 bp full run's restart with four store changes, gpu13 card 0, about 12:00; (3) the
+64 bp run of 6 Dec continued off gpu11 after 21:10, device to settle in the morning.
