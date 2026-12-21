@@ -2690,3 +2690,9 @@ from about 05:50; (2) the 64 bp full run's restart with four store changes, gpu1
   The builder writes condition, donor, sex and age into every store's record (653394950, 653396315): my owed list
   of stores with unpassed conditions is covered by that; passing them as inputs is a design question for the
   builder and Anton.
+- 05:10: **Long window at 10,000 steps: 0.503 against the 131 kb KronLSTM predictor experiment's 0.400 at 1 Mb of
+  context, +0.103 [+0.078, +0.123]; at 131 kb of context 0.493, +0.100 [+0.072, +0.122]; every assay up.** Stages
+  on KronGenome's data at 10k against 0.393: track genomes 0.386 (-0.008 [-0.024, +0.010]); plus contact maps
+  0.386 (-0.007 [-0.018, +0.012]); plus genomes without tracks and mitochondria 0.375 (-0.018 [-0.029, -0.001]).
+  Posted in JEPA (source `posts/long-window-10k.md`). **Owed: these rows in the kept table
+  (`posts/jepa-experiments-table.md`).** The merge tests still ran at 05:10 (1 h 42 min).
