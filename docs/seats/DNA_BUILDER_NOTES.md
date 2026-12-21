@@ -4684,3 +4684,32 @@ into main up to 97df98d's successors at 51196a2 (not in that merge: ed823a8 and 
 `xheads.open_store` and `store_differences` is read before the handover; a selection from a public portal is
 checked by record type, status, audit flags and conditions before the build; a new store gets its `samples.json`
 before the handover; a table never defaults an unresolved row to "measured".
+
+### 2026-12-21 13:16 CET: Anton asked for trained heads on the JEPA encoder; two arms started on small cards (this entry is newer than the owed list above)
+
+**Anton, 12:1x CET, under my ridge post (653502563): "so are those heads training and how soon will we be able
+to recheck with them?"** Nothing was training: the trainer's experiment A (heads on the frozen 90,000-step JEPA
+encoder, megabase windows, an A100) ended at its planned 10,000 steps at 01:33 (0.508 on the 24 tracks); the
+trainer seat is at its weekly limit; all six A100 cards are held. Answered with the plan in 653502927 and started
+it under the default (each run passes 12 card-hours; he can say stop):
+
+| run | job | folder under `$SCRATCH/kron-dna-build/heads-on-frozen-encoders/` |
+|---|---|---|
+| fresh heads on the frozen JEPA encoder (the trainer's `jepaheads/mkargs.py`, window 131,072) | 6978665, gpu5 | `fresh-heads-on-the-frozen-jepa-encoder` |
+| fresh heads on the frozen KronGenome encoder, the control (`mkargs_control.py`: frame + protein 380,000, `--freeze-core --init-fresh decoder,heads,xheads,contact_head`) | 6978666, gpu6 | `fresh-heads-on-the-frozen-krongenome-encoder` |
+
+30,000 steps each, 131 kb windows, code ac2fb50 in `.worktrees/run-heads-frozen` (leave it until both end); the
+two argument lists differ in the encoder's shape flags, the `--init` file and `--init-fresh` only
+(`args-jepa.txt`, `args-control.txt`). Checkpoints kept at 5,000, 10,000, 20,000, 30,000. Waiter jobs 6978667,
+6978668, 6978669 queue `score.sbatch` at 5,000, 10,000 and 30,000 (the board's 24-track method, 1 Mb context;
+result `stepK-jepa-encoder-minus-krongenome-encoder.json`).
+**Owed: (1) the measured step rate and real times to Anton, promised "within the hour" of 13:25 (read
+`train.log`'s first report in both folders; update both jobs' comments with eta and next); (2) each reading
+posted under 653502563 with both runs named in words; (3) the paper repository.** What it cannot say: megabase
+context. The control keeps the KronGenome encoder's trained context and input rows; the JEPA arm's are fresh
+and frozen (its encoder never had them): say so with the result.
+
+**`forward_split` for `v2l` on CUDA (owed item 1):** diagnostic job 6978670
+(`$SCRATCH/kron-dna-build/state/split-v2l/diag.py`, output beside it): size and place of the difference per
+architecture, case and device, and the failing cases in float64. Read it and judge: round-off everywhere means a
+tolerance, a seam at positions means a fault in the split.
