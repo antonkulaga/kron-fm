@@ -2634,3 +2634,16 @@ life stage travel with its channels, and list for the builder the stores where t
 **That list is owed.** The next three runs and their devices: (1) the megabase "everything" JEPA run, gpu13 card 1
 from about 05:50; (2) the 64 bp full run's restart with four store changes, gpu13 card 0, about 12:00; (3) the
 64 bp run of 6 Dec continued off gpu11 after 21:10, device to settle in the morning.
+
+21 Dec 04:06 CET. **New session after the reset; handoff `handoff-21dec-0400.md` read.**
+- **The leak check's head count was low; astra's is right (653394377) and my post 653394033 is rewritten to it
+  (source `posts/leak-check-24-tracks.md`, answer 653395494): all 24 benchmark tracks are trained twice on hg38
+  (NTv3 head plus one own head: CAGE and PRO-cap 10, benchmark-rest 9, ATAC 3, RNA-rest 2), 22 of the 24 a third
+  time on the human T2T genome's NTv3 head.** Why it was low: I matched channel ids against experiment accessions,
+  and the benchmark-rest store names its channels by file accession (ENCFF...), the ATAC store by biosample
+  ("ATAC|motor neuron"). **Match on the `experiment` field of each store's `binned.json` `tracks`, never on the
+  channel id.** The chromosome hold-out result stands.
+- Astra reviews conditions (treatment, dose, duration, genetic modification, disease) in sample tables; six of
+  the 24 benchmark tracks carry one (four motor-neuron tracks from a donor with ALS, two BLaER1 strands 168 hours
+  after treatment), table `panel-conditions-20261221.tsv` attached to 653394377. My own list (stores whose
+  channels have age, sex, treatment or life stage that no input passes on) is still owed to the builder.
