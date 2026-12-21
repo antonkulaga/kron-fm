@@ -2545,3 +2545,154 @@ failed on my settings and are rerun.**
   merged commit as the restart's code, the 20-step launcher run with liver v2 + `mito-v2` (+ averaged stores),
   the record compared with C17's.** After the swap a liver genome's held-out score is against a new target; the
   human held-out windows continue their curve.
+
+21 Dec 03:31 CET. **The merge of `dna-builder` is made in `.worktrees/merge-21dec` (branch `merge-21dec`, c3b0519)
+and its tests run (6972870, gpu3, CUDA tests included; `.worktrees/pytest-21dec-6972870.out`); a background task
+reports them.**
+- Conflict: `docs/DECISIONS.md` only. The builder's D16 keeps its number; its "D18" (mitogenome follows the
+  nuclear genome) is D22 on main; its scripts' "D18" stays right, since main's D18 states the same rule.
+- Read in the diff: `cli.py` +20 and `xheads.py` +31 are the reunit option, off by default, no change for a
+  resume that does not name it; `track_pair_ci.py` gets `--calibration` / `--matches`, exclusive with
+  `--rescale-a`, default scoring unchanged; **`src/kron_core/onnx.py` (shared): `ChunkedKronMixer.forward`
+  solves by forward substitution and takes an optional `valid` mask; told `ppg-trainer` by direct message
+  (653389487).**
+- **On pass: `git -C <clone> merge --ff-only merge-21dec`, push, remove the worktree and its branch, a worktree
+  `run-<merged commit>` as the noon restart's code.** On a failure: read it, tell the builder, land nothing.
+- **A possible fourth change at the noon restart, Anton's to decide (the builder's red ask 653389741, copy
+  653389794): 121 of the 303 channels of the human store `dnase-rest` are Avocado's imputed DNase-seq, not
+  experiments.** Default: they stay. On his yes the builder's masked store is one path change at 12:00
+  (needs `--xhead-rebuilt dnase303r`; check the guard takes a store with channels marked unobserved). The JEPA
+  runs read the same store: say so in any JEPA post that counts experiments.
+- The builder's table of all experiments with donor annotation and of 771 donors is in the paper repository
+  (653389680).
+- 03:33: **"everything KronGenome trains on" at 10,000 steps: 0.379 against the KronLSTM predictor experiment's
+  0.393 on 18 genomes, -0.014 [-0.026, +0.000]** (ATAC -0.035, polyA RNA -0.038 clearly down). The 24 tracks are
+  human; this run draws human on 33 % of its steps (0.40 x 0.82) against 55 %. In the table. **For the verdict
+  post (~05:20): give it beside a reading at equal human steps (this run's 30k has about 9,800 human steps; the
+  18-genome experiment has that at about step 18,000: no kept checkpoint there, 20,000 is the nearest), and say
+  that the readout sees human tracks only; a readout on mouse or the liver mammals is what would show the gain
+  from the added genomes: `species-probe` exists in `jepa_tracks.py` (cmd.sbatch), unarmed.**
+- 03:36: the builder (653390720): the reunit option's CUDA tests passed (144, job 6972706). **The masked DNase
+  store, only on Anton's yes: `hg38/dnase-rest-v3-bin32` (and `-bin8`, `-bin128`), identity differs from v2 in
+  `record_sha256` only, so `--xhead-rebuilt dnase303r` takes it; the head's held-out mean is then over 182
+  channels and does not continue its curve; the JEPA sources take the same path change (`-bin8`).** Its tool is
+  ed823a8 on `dna-builder`, one commit after my merge (a script and a test; merge it with the next sync).
+- 03:40: **per-genome readout armed for the runs on KronGenome's data** (`jepatracks/species_when.sh NAME AGAINST
+  SOURCES LABEL=CKPT...`, `species-probe` of code 1b1c7be over the 27 genomes of
+  `sources-krongenome-tracks.json`, each genome's own held-out tracks, paired against the 18-genome KronLSTM
+  predictor experiment): `species-everything-10k.json` (6973016, submitted now) and, at their 30,000-step
+  checkpoints, `species-<run>-30k.json` for the four runs. Untested command on these sources: read its first
+  output before quoting it; logs `sw-*.log`.
+- 03:43: **the dose check does not fit an 11 GB card even with one pair a step (6972866, out of memory).** Third
+  check on gpu13 card 1 (A100, 26 GB free beside two small twins), four pairs a step, to read its peak memory:
+  the newest `kron-dna-pair-dose-smoke` job; log in `cfdose/`. **The arms then need an A100 card: gpu13 card 1
+  frees at about 05:50 (8 heads x 256 and the everything run end); how many arms run side by side follows from
+  the peak memory. The megabase "everything" JEPA run was meant for the next free A100 card too (~10:00 on
+  gpu12): JEPA first, the dose arms where memory is left.** Anton said he has no time to wait for this run
+  (653385241); it goes on at low priority and is reported when it has a result.
+
+21 Dec 03:52 CET. **D23 (Anton, 653392643: "I think we have to cut it"): the 121 imputed DNase channels leave
+training.** Answered run by run (653392889); written and pushed; the builder told (dna-builder topic).
+- **JEPA source lists rebuilt on `hg38/dnase-rest-v3-bin8`** (`mk_sources_krongenome.py` swaps it in;
+  `sources-all-finest.json`, `sources-krongenome-tracks*.json`, `-everything.json`, `-contacts-far.json`); the
+  lists the running experiments were started from are in `jepatracks/sources-with-imputed-dnase-20dec/`.
+  **Every JEPA run started from now on reads the masked store; say in each comparison which store each side
+  read** (the running experiments and their controls: v2 with the 121).
+- **Noon restart of the 64 bp full run, now four changes:** liver stores v2 (`--xhead-species-reunit chip492b`),
+  `mito-v2`, `dnase-rest-v3-bin32` (`--xhead-rebuilt dnase303r`), and the averaged stores if they win at noon.
+- **The 6 Dec run (limit 21:10 tonight) continues elsewhere on the masked store; the 32 bp run at its next
+  restart.** gpu11 drains: a job stopped there cannot start again on it.
+- **The merge worktree is one docs commit behind main now (D23, notes): after the tests pass, `git merge main`
+  inside `.worktrees/merge-21dec` (conflict in `docs/DECISIONS.md`: order D21, D22, D23), then main
+  fast-forwards to it.**
+- Anton's correction of 03:46 (person's corrections file): public data is used and reported as it is, with its
+  source and date, no sensitivity or privacy remark; say only when a source is under controlled access. (My
+  answer on other species had said "none of it is sensitive data".)
+- The dose check on the A100 card (6973047) and the per-genome readout (6973016) are running.
+- 03:56: **Anton (653392843, 653393109): check for other bad data.** Answered with the known list (653393267) and
+  two split checks, both passed (posted in `fine-tuning`): chr8/9 are code 4 (never training) in
+  `genome/hg38/ntv3/split.u8`, `genome/chm13v2/ntv3/split.u8`, `tracks/mm39/split-from-mm10-v2/split.u8` and
+  `tracks/mmus_t2tmhaescv15/split-from-mm10-v2/split.u8` (the T2T one: code 4 or 0, training share 0.000).
+  Astra audits the builder's sample table for duplicates, mismatches and predicted tracks.
+- 03:58: **astra's ask (653393433), answered (653394033, source `posts/leak-check-24-tracks.md`):** all 24
+  benchmark tracks are training channels by experiment accession (NTv3 head on hg38 for all; 14 also through
+  tss890 / bench9 / rna42r; 22 also on the human T2T genome's NTv3 head); test regions never trained: chr8/9
+  outside training in the hg38 and CHM13 split files; hg38 has 24 contigs only; the pangenome holds out all
+  1,737 contigs labelled chr8/chr9 of 464 haplotypes; the five apes hold out the hsa8 and hsa9 homologs. Not
+  covered: segmental duplications, other species' orthologs under other hold-out rules, shared cell lines.
+  Astra also found eight ESM-2 missense channels marked "measured" in the sample table (a model's scores, an
+  auxiliary head by design); the writer showed the 56 imputed DNase tracks of the wide benchmark are where
+  KronGenome beats AlphaGenome 1 on DNase (653393178).
+- 03:59: **the dose check failed a third time (6973047, out of memory on gpu13 card 1 with 18 GB free): each arm
+  needs an A100 card of its own.** Not started; said in `fine-tuning` (info post). It waits for an A100 card
+  with no JEPA run queued for it; first step then: the 20-step check alone on the card, read its peak memory.
+
+21 Dec 04:00 CET. **Reset taken at 600,000 tokens of context. Handoff: `$KRON_DNA_BENCH/handoff-21dec-0400.md`**
+(what runs with its due times, the eight next moves in order, tonight's rules). Anton's remark on sample
+conditions (653394135) is answered (653394419): before a store enters a run I check that age, sex, treatment and
+life stage travel with its channels, and list for the builder the stores where they exist and are not passed on.
+**That list is owed.** The next three runs and their devices: (1) the megabase "everything" JEPA run, gpu13 card 1
+from about 05:50; (2) the 64 bp full run's restart with four store changes, gpu13 card 0, about 12:00; (3) the
+64 bp run of 6 Dec continued off gpu11 after 21:10, device to settle in the morning.
+
+21 Dec 04:06 CET. **New session after the reset; handoff `handoff-21dec-0400.md` read.**
+- **The leak check's head count was low; astra's is right (653394377) and my post 653394033 is rewritten to it
+  (source `posts/leak-check-24-tracks.md`, answer 653395494): all 24 benchmark tracks are trained twice on hg38
+  (NTv3 head plus one own head: CAGE and PRO-cap 10, benchmark-rest 9, ATAC 3, RNA-rest 2), 22 of the 24 a third
+  time on the human T2T genome's NTv3 head.** Why it was low: I matched channel ids against experiment accessions,
+  and the benchmark-rest store names its channels by file accession (ENCFF...), the ATAC store by biosample
+  ("ATAC|motor neuron"). **Match on the `experiment` field of each store's `binned.json` `tracks`, never on the
+  channel id.** The chromosome hold-out result stands.
+- Astra reviews conditions (treatment, dose, duration, genetic modification, disease) in sample tables; six of
+  the 24 benchmark tracks carry one (four motor-neuron tracks from a donor with ALS, two BLaER1 strands 168 hours
+  after treatment), table `panel-conditions-20261221.tsv` attached to 653394377. My own list (stores whose
+  channels have age, sex, treatment or life stage that no input passes on) is still owed to the builder.
+- 04:10: **`mito-v4` passed the sampler check** (`mitocheck/check_sampler_v4.out`: 17,322 training / 922 held-out,
+  11 new records, all training; answered 653396371 under astra's data review 653395879). It goes into the 64 bp
+  full run at the noon restart, the megabase JEPA from its first step, the 6 Dec run after 21:10, the 32 bp run at
+  its next restart. `mk_sources_everything.py` takes `--mito-store NAME` (default `mito-v2`).
+- 04:18: **A source list is never rewritten in place.** The rebuild of 03:49 put the masked DNase store into the
+  six lists the running JEPA jobs name in their arguments; a preempted job resumes from that path, and the resume
+  check compares channel counts and store names only (`jtrack.JTrackConfig`: no path, no record hash), so a requeue
+  would have changed a run's store without a word. No run had restarted since 03:49 (checked on every manifest).
+  **Restored: the lists at the top of `jepatracks/` are the ones the running experiments were started with
+  (`dnase-rest-v2-bin8`); the masked lists are in `jepatracks/sources-masked-dnase-21dec/` (README there), and
+  every new JEPA run reads its list from that folder.** Owed: tell the builder (its own twins' lists; a resume
+  check on store paths and records in `jepa_tracks.py`).
+- **Rates read at 04:17 (the handoff's times were early; the small cards wait 0.2-0.6 s a step for data):**
+  everything at 131 kb 30k ~05:00; track width 64 and 256 ~05:00; slow heads cut ~05:25; 12-layer encoder ~06:20;
+  8 heads x 256 ~07:05 (1.02 s a step with the wait). The 64 bp full run is at 109,200 and slowed to about
+  10 s a step; its 110,000 checkpoint comes about 05:45-06:15, not 04:30.
+- **Megabase JEPA on everything: launcher `jepatracks/launch-megabase-everything.sh CODE [sbatch options]`**
+  (list `sources-masked-dnase-21dec/sources-krongenome-everything-1mb.json`: 27 track genomes, 834 genomes without
+  tracks from the builder's 1 Mb file, `mito-v4` at 0.03, 116 contact maps; `--track-kind kronlstm --pred-kind
+  kronlstm --window 1048576 --mlm-weight 1.0 --contact-weight 0.5`, keep 3750,5000,10000,20000,30000, 12 workers).
+  Memory is the open point: the long window took 34.6 GB with the convolutional track encoder; on an
+  out-of-memory stop restart with `EXTRA=--checkpoint-core`.
+- **Noon restart: `restart-21dec/mkargs_restart.py` + `restart.sbatch`** (a resume of a copy of the run's
+  checkpoint in a new folder; liver v2 with `--xhead-species-reunit chip492b`, `mito-v4`, `dnase-rest-v3-bin32`,
+  `AVG=1` for the four averaged stores; the diff of its arguments against the run's own is exactly these). **Its
+  20-step check needs a whole A100 card (the run holds 37.3 GB): both variants (`AVG=1`, `AVG=0`), `STEPS=20
+  FROM=<the run's kept 105,000 checkpoint> OUT=<a check folder>`.**
+- 04:20: **Stopped by the usage limit in mid-work. Nothing was submitted or cancelled in this session.** Left, in
+  order: (1) the merge tests (6972870, due about 04:37): on pass land `merge-21dec` as the handoff's move 1 says and
+  make the worktree `run-<commit>`; (2) the restart's 20-step check, both variants, on a whole A100 card, then
+  the megabase JEPA (`launch-megabase-everything.sh`, `COMMENT` in the environment). gpu13 card 1 holds 8 heads x
+  256 (13.9 GB) until about 07:05 after the 131 kb everything run ends at about 05:00: my plan was to pause that
+  twin at a fresh checkpoint when the everything run ends (its arguments: `--sources
+  jepatracks/sources-all-finest.json --finest 8 --track-kind conv --stop-target --dna-reg 0 --steps 30000 --keep
+  5000,10000,20000,30000 --head-dim 256`, folder `all-conv-stop-h8w256`, code as its manifest says) and resume it
+  on gpu12 card 0 after the averaged-stores continuation ends at about 10:00; not done; (3) the verdict posts as
+  the readouts land (10,000-step readouts of the long window and the three stage runs were running at 04:17;
+  `species-everything-10k.json` reads: human -0.032 [-0.039, -0.010], human T2T -0.021, mouse -0.012, mouse T2T
+  +0.031 [+0.004, +0.076], rat -0.044 against the 18-genome KronLSTM predictor experiment, 12 held-out windows a
+  genome, lists with the imputed DNase channels); (4) tell the builder about the resume check and the lists.
+  The builder writes condition, donor, sex and age into every store's record (653394950, 653396315): my owed list
+  of stores with unpassed conditions is covered by that; passing them as inputs is a design question for the
+  builder and Anton.
+- 05:10: **Long window at 10,000 steps: 0.503 against the 131 kb KronLSTM predictor experiment's 0.400 at 1 Mb of
+  context, +0.103 [+0.078, +0.123]; at 131 kb of context 0.493, +0.100 [+0.072, +0.122]; every assay up.** Stages
+  on KronGenome's data at 10k against 0.393: track genomes 0.386 (-0.008 [-0.024, +0.010]); plus contact maps
+  0.386 (-0.007 [-0.018, +0.012]); plus genomes without tracks and mitochondria 0.375 (-0.018 [-0.029, -0.001]).
+  Posted in JEPA (source `posts/long-window-10k.md`). **Owed: these rows in the kept table
+  (`posts/jepa-experiments-table.md`).** The merge tests still ran at 05:10 (1 h 42 min).
