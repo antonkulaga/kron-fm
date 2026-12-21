@@ -51,7 +51,8 @@ def capped_ok(model) -> bool:
 
 
 def core_capped(model, seq: torch.Tensor, ctx: torch.Tensor | None, chunk: int) -> torch.Tensor:
-    """The core states ``[1, bins, d_model]`` of a window ``seq`` ``[L]``, its encoder run ``chunk`` bases at a time
+    """The core states ``[1, bins, d_model]`` of a window ``seq`` (``[L]`` base codes, or ``[6, L]`` float channel
+    weights as :func:`genome.haplotype_channels` gives), its encoder run ``chunk`` bases at a time
     (each with :func:`genome.split_halo` bases of real sequence on both sides, its own stretch kept), so the per-base
     activations never span the whole window. Equal to :meth:`KronGenome.forward`'s core up to round-off (v2/v2l
     normalise per position only)."""
@@ -64,7 +65,7 @@ def core_capped(model, seq: torch.Tensor, ctx: torch.Tensor | None, chunk: int) 
     for s in range(0, L, chunk):
         e = min(L, s + chunk)
         lo, hi = G.piece_bounds(model.config, s, e, L, halo)     # where a restarting recurrence restarts
-        x, _ = model.encode(seq[None, lo:hi])
+        x, _ = model.encode(seq[None, ..., lo:hi])
         parts.append(x[..., (s - lo) // unit:(e - lo) // unit])
     h = torch.cat(parts, dim=-1).transpose(1, 2)
     rows = None
@@ -83,7 +84,7 @@ def decode_span(model, seq: torch.Tensor, core: torch.Tensor, span: tuple[int, i
     c = model.config
     unit, L, halo = 2 ** c.n_down, seq.shape[-1], G.split_halo(c)
     lo, hi = G.piece_bounds(c, span[0], span[1], L, halo)       # the local track and the in-tower blocks restart
-    _, skips = model.encode(seq[None, lo:hi])
+    _, skips = model.encode(seq[None, ..., lo:hi])
     bins = core[:, lo // unit:hi // unit].transpose(1, 2)
     x = model.add_local(model.decode(bins, skips), skips)
     x_core = model.core_features(bins, skips[0]) if getattr(model, "xfuse", None) is not None else None

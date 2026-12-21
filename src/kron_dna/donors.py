@@ -42,13 +42,18 @@ def panel_name(biosample: str, panel) -> str | None:
     return None
 
 
-def train_part(path: Path) -> set[str]:
-    """The people of a donor split table's training part (tab-separated; ``sample_1000g``, ``split``)."""
+def part_of(path: Path, part: str = "train") -> set[str]:
+    """The people of one part of a donor split table (tab-separated; ``sample_1000g``, ``split``)."""
     with open(path, newline="") as fh:
         rows = list(csv.DictReader(fh, delimiter="\t"))
     if not rows or "sample_1000g" not in rows[0] or "split" not in rows[0]:
         raise ValueError(f"{path}: a donor split table has the columns sample_1000g and split")
-    return {r["sample_1000g"] for r in rows if r["split"] == "train"}
+    return {r["sample_1000g"] for r in rows if r["split"] == part}
+
+
+def train_part(path: Path) -> set[str]:
+    """The people of a donor split table's training part."""
+    return part_of(path, "train")
 
 
 class DonorDraw:
