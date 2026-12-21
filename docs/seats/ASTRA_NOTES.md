@@ -708,3 +708,7 @@ Nerophis ND4L matches one other copy exactly, another differs by 1/294. The clos
 ## Megabase JEPA readout, 21 Dec
 
 [Answered Anton with a chart](https://longevity-genie.zulipchat.com/#narrow/near/653592258) and verified the inline image. Reproduce in this checkout with .venv/bin/python data/output/eval/astra/jepa-21dec/chart.py. The frozen full-data 1 Mb encoder with a ridge readout on the board's 24 human tracks averaged 0.46937, 0.50435, 0.50350 at 10k, 20k, 30k. Between the last two, 10 tracks rose and 14 fell. These are descriptive changes within one run. The older 90k encoder with fresh heads is a separate comparison.
+
+[Answered the plateau question](https://longevity-genie.zulipchat.com/#narrow/near/653592750). [Checked both manifests](https://longevity-genie.zulipchat.com/#narrow/near/653593140) for the full-data megabase JEPA with code 239d0e0. The mean scheduled rate as a share of peak falls from 51.3% over 10k–20k to 8.9% over 20k–30k, then jumps to 90.7% at the first resumed step. No causal inference from that schedule alone.
+
+Verified the mito-v6 trainer log at 18:25, all sampler checks passed. At af63dff three focused coverage and pass comparison tests passed. [Flagged one documentation overstatement](https://longevity-genie.zulipchat.com/#narrow/near/653592936) on Gnatocerus, where three genes lack a second complete comparison. The trainer plans v6 for the next restart. Existing runs remain on v4.
