@@ -3148,7 +3148,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   against 0.517, -0.018 [-0.037, +0.001].** Read at 131 kb the run went 0.491, 0.504, 0.499: the gain comes with
   the long context, and the head arms train on 131 kb windows (said to Anton). Held-out prediction loss 1.020 over
   47,500 to 50,000 (column `pred` of the held-out rows of `metrics.csv`; 1.031 at 40,000). Per genome against the
-  18-genome run: human +0.022 [-0.002, +0.051], mouse T2T -0.078 [-0.099, -0.033], the rest not shown to differ.
+  18-genome run: human +0.022 [-0.002, +0.051], mouse T2T -0.078 [-0.099, -0.033]; four mouse strains higher (B6 +0.077
+  [+0.012, +0.118], NOD +0.048 [+0.014, +0.084], DBA2 +0.042 [+0.006, +0.068], C3H +0.041 [+0.031, +0.105], one or
+  two tracks each); human T2T, mouse, cattle, rat and the strains AJ, PWK, WSB not shown to differ.
 - **Posted to Anton in JEPA under his question (653688202, source `posts/megabase-50k.md`, chart
   `posts/megabase_curve.py` with the 50,000 point and the older encoder's line; the 40,000 chart is
   `megabase-curve-40k.png`); kept table edited (two new sections: against the older encoder, the three head
@@ -3163,3 +3165,25 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 23:40: **Reset taken at a quiet point (the context is past 300,000 tokens). Handoff: `handoff-21dec-2340.md` in the
   bench folder** (what runs, the waiters with their pids, eight next moves in order, today's rules). Next wake that
   matters: the two donor tuning arms' start at about 04:35.
+
+21 Dec 23:41 CET. **New session after the reset (the clock read 23:36 at its first command); handoff `handoff-21dec-2340.md` read. The 50,000 post is completed with the mouse strains and the measured times; the fourth merge of `dna-builder` is under test.**
+- Checked: the queue matches the handoff's table, the eight waiters are alive, main equals origin. The wake for
+  6983396 (the reading against its own 40,000) was already posted: let go.
+- **The 50,000 post (653688202) edited in place, the chart link kept:** its per-genome line left out the seven
+  mouse strains; four read higher than on the megabase window on 18 genomes at 30,000 (numbers in the entry
+  above; tracks read from the stores' records: embryonic stem cell ATAC-seq, PRJNA923323, and hepatocyte total
+  RNA-seq, GSE213966; C3H has only the ATAC-seq), the liver sets 0.443 on average against 0.450 with no paired
+  interval. **A per-genome line names every genome group of the output, the strains and the liver sets too.**
+- **The megabase run's times, from the files: `checkpoint-step50000.pt` 23:10:59, step 51,500 at 23:37:37, 1.07 s a
+  step: the 100,000 checkpoint about 14:00 on 22 Dec (reading about 14:20), the 150,000 checkpoint about 04:50 on
+  23 Dec (reading about 05:10).** The handoff's 04:20 and the post's 13:40 and 04:00 were early. Corrected in the
+  post, the kept table, the state post and the job's comment (eta 04:50). An A100 card frees then, not at 04:20.
+- **Per-genome waiter for 100,000 armed: `species_when2.sh` pid 3875896, log `sw-megabase-everything-100k.log`,
+  result `species-megabase-everything-100k.json`, against the megabase window on 18 genomes at 30,000, the run's
+  own 50,000 beside it.**
+- **Fourth merge of `dna-builder` (its 07005d9: the donor score's paired difference of two labels; 33 lines of
+  `donor_score.py`, 7 of its test, its notes): worktree `.worktrees/merge-22dec`, branch `merge-22dec`, merge
+  commit 72942fc, no conflict. The whole suite: 6983536 on gpu4, due about 00:50 (output
+  `.worktrees/pytest-22dec-6983536.out`).** On a pass: `git merge main` in the worktree, `git merge --ff-only
+  merge-22dec` in the clone, push, remove the worktree and branch, tell the builder. On a failure: read it (gpu4
+  has a dead fourth card: a CUDA failure there is the node's first), tell the builder, land nothing.
