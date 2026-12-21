@@ -5062,3 +5062,30 @@ through `AlleleSites(held_out=...)`: open it with an empty set for scoring.
   `--people 16`), numbers to the trainer under 653611243, and the same on its control and donor arms.
 
 **Unchanged and still owed:** the head arms' 30,000-step reading at about 02:35 on 22 Dec (entry of 18:39).
+
+### State at 2026-12-21 20:14 CET: `donor_score.py` built (db0117b), tested, and running on C18's 115,000 checkpoint
+
+**Built as designed in the entry above** (`scripts/kron_dna/donor_score.py`: `targets`, `score`, `report`;
+`tests/test_kron_dna_donor_score.py`, 2 tests; `evalkit`'s capped forward takes a float input; `donors.part_of`).
+Tests: 56 passed, 11 skipped on a CPU node (job 6982415); on a card 48 passed, 3 skipped, all three "the
+end-to-end run is the CPU one" of `test_kron_dna_variant_bench.py` (job 6982416). Four versions broken on
+purpose fail. Differences from the design: the windows are tiles drawn by seed that every scored channel
+covers and that hold a site of the panel; the "shifted" readings replace the per-person "another person"
+control in the person-specific part (both sides are centred over the same people, so the shifted
+covariances and the matched one sum to zero: read the matched value against the shifted ones' scatter).
+
+**Timing, job 6982414 (2 windows, a 2080 Ti, fp32, 131 kb, both strands):** 405 s of kernel compilation, then
+8 s a window for 10 inputs (0.4 s a forward). Two reference runs give the same numbers to the last digit on a
+card, so the floor is zero. 59 trained rows of 59 training people make the shared readout; 0 of the 8
+validation channels have a trained row. Its two-window numbers are not a reading.
+
+**Running, both on the 115,000 checkpoint (`$SCRATCH/kron-dna-build/donor-score/score.sbatch`, env BENCH, ITEMS,
+CODE, PART, PEOPLE, WINDOWS, CONTEXT, CHUNK; code in `.worktrees/run-donor-score` at db0117b, to remove when
+the trainer's arms are scored too):**
+- 6982479, `donor-score/validation-8-people`: 8 validation people, 256 windows, due about 20:56.
+- 6982480, `donor-score/training-16-people`: 16 training people drawn by seed, 256 windows, own rows and
+  the shared one, due about 21:23.
+Each ends with `report` (in the job's log; `report.json`, `channels.csv`, `rows/` in the bench folder).
+**Owed:** post both readings to the trainer under 653611243 with what is measured and what is not; give it
+the command for its two arms (ITEMS takes several `LABEL=CHECKPOINT`); a 1 Mb context run only if asked
+(chunked, about ten times the time). `donor-score/smoke` may be removed.
