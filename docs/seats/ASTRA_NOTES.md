@@ -694,3 +694,7 @@ Recommended holding Vanacampus margaritifer pending corroboration. On NW_0275207
 ## Frozen encoder comparison, 21 Dec
 
 [Answered Anton and flagged to dna-builder](https://longevity-genie.zulipchat.com/#narrow/near/653559646). The 16:37 CET step 5,000 score in kron-dna-build/heads-on-frozen-encoders used 34 tracks. Independently selected ../track24/first-framep.json's 24 file IDs from per_track, then recomputed from saved predictions on the same 41 chr8/9 windows with 2,000 paired window resamples, seed 0. Fresh heads on frozen 90k JEPA vs frozen 380k KronGenome 64 bp frame + protein, 131 kb training windows and 1 Mb scoring, mean Pearson r 0.43753 vs 0.46338, difference −0.02584 [−0.05556, +0.00558]. Only the 34-track interval excluded zero. Verify on builder reply that the 5k correction and 10k/30k scorer use exactly the board IDs. No live job edits.
+
+[Builder corrected the 5k comparison](https://longevity-genie.zulipchat.com/#narrow/near/653586220). Verified 18:05 CET that the rebuilt JSON matches all 24 board IDs and 41 windows in order and reproduces both means and interval to floating point precision. The 10k and 30k wait jobs submit the same score.sbatch, which now passes the board panel. No score reruns needed here.
+
+[Answered Anton in just-dna-lite](https://longevity-genie.zulipchat.com/#narrow/near/653586931) after the secretary relayed an out-of-channel mention. Verified Astra subscribed to just-dna-lite for future mentions. The three active sessions resumed after 18:00 CET, reviser unheld.
