@@ -151,11 +151,11 @@ class ChunkedKronMixer(PlainKronMixer):
         (I + diag(b) M) u = a - b * y0,   M_ts = (k_t^T Gamma_{s->t} k_s) (v_t . v_s) for s < t,
 
     where ``Gamma_{s->t}`` is the decay from step ``s`` to ``t`` and ``y0`` is what the chunk's starting
-    memory contributes. The inverse is a product of ``log2(chunk)`` matrix factors (the matrix is
-    nilpotent), so the graph has matrix products only, and a loop over chunks rather than steps. Every
-    decay is formed as ``exp`` of a difference that is at most zero, so nothing overflows.
+    memory contributes. Forward substitution across all chunks at once avoids the large
+    cancelling powers of the strictly lower triangle in a repeated-squaring inverse.
 
-    Every step is read (no padding mask): put padding after the real steps, where it cannot reach them.
+    For external padding, pass a boolean valid mask [batch, steps] to preserve both caches
+    across calls. Only outputs at real steps are meaningful. Internal padding is automatic.
     """
 
     def __init__(self, layer: nn.Module, chunk: int = 16) -> None:
@@ -164,14 +164,21 @@ class ChunkedKronMixer(PlainKronMixer):
             raise ValueError(f"chunk must be a power of two, got {chunk}")
         self.chunk = chunk
 
-    def forward(self, x: torch.Tensor, recurrent: torch.Tensor, conv: torch.Tensor  # type: ignore[override]
-                ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def forward(self, x: torch.Tensor, recurrent: torch.Tensor, conv: torch.Tensor,  # type: ignore[override]
+                valid: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         layer = self.layer
         # The sequence length is a Python int, so an exported graph reads a fixed length with constant
         # chunk shapes; a traced length turned the padding into a Pad node ONNX Runtime evaluated wrongly.
         steps = int(x.shape[1])
-        q, k, v, beta, g, target_gate, conv = self.project(x, None, conv)
+        if valid is not None:
+            x = x.masked_fill(~valid.unsqueeze(2), 0.0)
+        q, k, v, beta, g, target_gate, conv = self.project(x, valid, conv)
         a, b = write_coefficients(layer, v, beta, target_gate)
+        if valid is not None:
+            # Padded tokens neither decay the incoming memory nor write into it.
+            skip = ~valid.unsqueeze(2)
+            g = g.masked_fill(skip.unsqueeze(3), 0.0)
+            a, b = a.masked_fill(skip, 0.0), b.masked_fill(skip, 0.0)
         q = q * layer.k_head_dim ** -0.5
         c = self.chunk
         n = -(-steps // c)
@@ -203,10 +210,11 @@ class ChunkedKronMixer(PlainKronMixer):
         m = kk * (v @ v.transpose(3, 4)) * strict
         nil = -b.unsqueeze(4) * m                                          # strictly lower, nilpotent
         eye = torch.eye(c, dtype=nil.dtype, device=x.device)
-        inverse, power = eye + nil, nil
-        for _ in range(c.bit_length() - 2):                                 # (I-N)^-1 = prod (I + N^(2^j))
-            power = power @ power
-            inverse = inverse @ (eye + power)
+        # Solve (I - nil) R = I one row at a time. Each product spans all heads and chunks.
+        inverse = eye[:1] + nil[:, :, :, :1, :]
+        for j in range(1, c):
+            row = eye[j:j + 1] + nil[:, :, :, j:j + 1, :j] @ inverse
+            inverse = torch.cat((inverse, row), dim=3)
         state = recurrent.float()
         outs = []
         for i in range(n):
