@@ -2443,3 +2443,38 @@ tracks, mitochondria and contact maps landed at 1b1c7be (653373241).**
 - 01:48: astra's optional paired scoring patch (653374013: `--calibration calibration.json --matches
   track_matching.csv` in place of `--rescale-a`; attached there) is **to review at the next merge of
   `dna-builder` into main** (it needs the builder's two scorer changes first); the board's scoring is unchanged.
+
+21 Dec 03:00 CET. **Second stop by the 5-hour window (100 % at 01:52, back at 02:43). First win: the KronLSTM track
+encoder. Five JEPA runs on KronGenome's data train. Clone pushed, seven local-only run-code snapshots pushed.**
+- **Verdict, KronLSTM track encoder at 30,000: 0.458 against the control's 0.438, +0.020 [+0.009, +0.032]**
+  (ATAC, histone, PRO-cap, total RNA each up). **Default of every new JEPA run from now on: `--track-kind
+  kronlstm --pred-kind kronlstm`** (said to Anton in 653384040; the five runs below still have the conv track
+  encoder: their comparison is the KronLSTM predictor experiment).
+- **Long window at equal bases (3,750 steps):** own context 0.448 against 0.434; both at 1 Mb +0.010 [-0.004,
+  +0.028] (polyA RNA +0.067, total RNA +0.109 up; ATAC -0.062, histone -0.031 down); both at 131 kb -0.007
+  [-0.022, +0.008]. 10,000 ~04:10 (readout ~04:30), 30,000 ~09:55.
+- 10,000-step readings: 32-base cells 0.390 (+0.002 [-0.009, +0.015]); 8 heads x 256 0.392 (+0.004 [-0.013,
+  +0.024]). Heads on the frozen JEPA encoder at 10,000: 24 tracks 0.508, 3 ahead of AlphaGenome 1.
+- **The four runs on KronGenome's data all fit and run:** small cards 0.76-0.80 s a step, 5.9-6.0 GB; "everything"
+  0.38 s a step, 5.9 GB on gpu13 card 1. 10k: everything ~03:02, the three ~04:15; 30k: everything ~05:10, the
+  three ~08:25-08:47. **Fifth, started 02:52: "plus contacts between two windows, to 20 Mb" (6972475, gpu4,
+  code `run-239d0e0`, `sources-krongenome-tracks-contacts-far.json` with the 11 maps at 100 kb, `--pair-weight
+  0.5 --pair-share 0.5`); its rate and memory are unread: read them, set its comment and the table's row.**
+  Readout waiters armed for all five (`probe_when_full.sh`, `probe_when_full2.sh`).
+- **Posted:** results and the five runs to Anton (653384040, source `posts/jepa-results-21dec-0300.md`); kept
+  table edited 02:52; sync answer (653383395); fine-tuning statistics (653383965, source
+  `posts/finetune-stats-21dec.md`: mouse T2T's fresh tracks reach the reference level in 1,000-2,000 steps,
+  about 20-40 megabase windows; liver through the human channel 0.519/0.539 untrained, 0.546/0.588 after
+  14,000 steps; offered a strain-difference scoring on the seven mouse strains, not started).
+- **Sync (Anton 653375086):** main pushed; seven worktrees held 13 commits on no remote (run-37f2aa7, 6099194,
+  80c87a3, 9889ed2, be9f0a4, cc10641, f8e601a-lf): pushed as branches `run-code/<name>`. The bench folder's
+  launchers are in no repository; said to him, with the offer to commit them with hosts taken out.
+- **Liver stores v2 (builder 653383042: all 14 in place, checks passed): decided and said (reply under it): they
+  go into the 64 bp full run at the restart of about 12:00, with `mito-v2` and, if they win at noon, the
+  averaged stores.** Owed before it: `LIVER` in `species-recipe/mkargs.py` takes the store's version from the
+  environment; a 20-step smoke with v2 + `MITO=mito-v2`; decide resume (the averaged-stores launcher's way,
+  `--xhead-rebuilt`) against `--init` (C17's way) from what the code allows for species stores; afterwards the
+  human liver reading on the 96 windows at the first kept checkpoint.
+- `mito-v3` (15 mitogenomes found in assemblies) is not for use: astra found overlaps; runs keep `mito-v2`.
+- astra's patches (paired scorer, scoring checks, ONNX fix) are on `dna-builder` (2d67dfc); review at the merge.
+- The builder took astra's list of brainstorm tests on small cards (653383631): watch the small-card nodes fill.
