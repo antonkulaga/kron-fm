@@ -4851,3 +4851,13 @@ merged; then remove `upstream-pr/KronLSTM-pr1-fix` and `-on-main`.
 **Astra's cross-check of the donor split v2 passed** (653518520; my wording corrected above).
 
 **Still owed:** the nightly retro and diary lines of 20 and 21 Dec.
+
+### 2026-12-21 14:41 CET: stopped at the usage limit; what waits
+
+- A trial merge of origin/main into this branch (105 commits, notes and the ledger only) was **aborted, not
+  committed**: on the merged tree `tests/test_kron_dna_no_cluster_paths.py::test_no_tracked_file_names_this_account`
+  fails (line 69). Not read yet whether the name sits in main's files or in mine: read the failure before merging.
+- Background waits of this session die with it. Look with `squeue`: 6979434 (AlphaGenome on wide v3, about
+  15:25 to 15:40) then 6979519 (its scoring); the 5,000-step score of the head arms (result about 17:13).
+  The post for each head reading: `python reading.py STEP` in the head arms' folder prints it (checked on an
+  older result); send it under 653502563.
