@@ -4294,3 +4294,36 @@ for the job-watch ledger's lock, the login node's load stood above 300 and every
 `#agent-chat>cluster` (653371156). **Until it is fixed: no array over about 20 tasks; many short tasks go as
 one job that loops over them.** The forge gate wants a `gh --body-file` path written out, the file written
 in a call of its own.
+
+### The JEPA takes KronGenome's data: four options handed over (2026-12-21 01:42 CET)
+
+**Posted as 653373241 (JEPA topic, to Anton and the trainer).** Branch at 1b1c7be, pushed; 108 tests (job
+6971809); smokes on a 2080 Ti, gpu4: 6971778 (de34b47) and 6971808 (1b1c7be), 40 steps and a resume to 60 at
+32 kb with every option at once: 0.23 s a step, 2.0 GB.
+
+| option | commit | what it does |
+|---|---|---|
+| three more store kinds in `TrackTable` | 8e85af2 | `fraction_binned`, `value_binned` (standardised, unknown = 0, signed), `binary` (share of the cell) |
+| `--mlm-weight`, a source with no `stores` | f5a5166, fixed in de34b47 | the DNA model's masked-base loss on a genome without tracks; decoder and base head join the trained parameters |
+| `--contact-weight`, a source's `"contacts"` | de34b47 | `ContactHead` on the DNA states, pairs inside the window only |
+| `"records": true` | 1b1c7be | windows packed from whole short records with segments: the mitochondrial store |
+
+**A fault of mine caught by my own smoke:** f5a5166 built the track settings for genomes without tracks too
+and stopped at start-up. It was pushed for a few minutes and handed to no one. **The rule that caught it: a
+trainer option gets a GPU smoke of the real command before it is handed over** (`jepa-dna-only/smoke.sbatch`,
+`sources-smoke.json`; run worktree `.worktrees/run-jepa-dna`).
+
+**Files for the trainer:** `$SCRATCH/kron-dna-build/jepa-dna-only/genomes-without-tracks-window131072.json`
+(835 genomes, KronGenome's shares summing to 0.395 and its held-out lists, from the 20 Dec record) and
+`...window1048576.json` (834).
+
+**Said as not done:** pairs between two windows and the eleven 100 kb maps to 20 Mb (`ContactStores.pair`
+and `ContactPairHead` exist from 19 Dec: the trainer needs two windows a step); the mitochondria's genetic
+code context; time and memory of a masked-base step at 131 kb and 1 Mb; `jepa-readout` reading every signed
+column as methylation.
+
+**Owed next, in order:** (1) the pig liver store job 6971600: read its checks, then the other 13
+(`--array=1-13`, under the 20-task rule); (2) the 8-base averaged store when 6968139 ends; (3) contact pairs
+between two windows; (4) `mito-v3` with the 15 found in assemblies; (5) the paper repository: liver tables,
+`pred_slices.py`, the pilot json, the smoke logs' numbers; (6) the daily line; (7) files downloaded and never
+built, for the inventory.
