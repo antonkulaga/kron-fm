@@ -2413,3 +2413,30 @@ board is up; the full-track JEPA source list is built and its check is queued; D
   every reply there does). First pass: per-track 653372398, board 653372402. The averaged-stores continuation's
   first fixed-window reading is posted (653372151: 1.635 at 101,000 against the run's 1.638). State post
   rewritten 01:36.
+
+21 Dec 01:48 CET. **The JEPA runs on KronGenome's data are started (D21); the builder's code for genomes without
+tracks, mitochondria and contact maps landed at 1b1c7be (653373241).**
+- **The 100-step check of the 27-genome list passed (6971737): 0.40 s a step on an A100 card shared with
+  8 heads x 256, 5.9 GB, every source drawn.**
+- **Four runs, 131 kb window, KronLSTM predictor, 30,000 steps, keep 5000,10000,20000,30000, code worktree
+  `run-1b1c7be`, folders `jepatracks/full-<name>`, each compared with the KronLSTM predictor experiment on 18
+  genomes (`all-conv-stop-predkron`) at the same step:**
+  - "KronGenome's track genomes" (`full-krongenome-track-genomes`, 6971878, gpu8): `sources-krongenome-tracks.json`;
+  - "plus genomes without tracks and mitochondria" (6971879, gpu9): `...-tracks-dna-mito.json`, `--mlm-weight 1.0`
+    (835 genomes at 0.15 of the steps by KronGenome's relative shares, `mito-v2` at 0.03);
+  - "plus contact maps" (6971880, gpu10): `...-tracks-contacts.json`, `--contact-weight 0.5` (KronGenome's
+    weight), the record's 116 maps on the human source;
+  - "everything KronGenome trains on" (`full-krongenome-everything`, 6971881, gpu13 card 1 with `FORCE_CARD=1`
+    beside 8 heads x 256): all of it.
+  Lists built by `mk_sources_everything.py TRACKS.json OUT.json [--dna-only FILE TOTAL] [--mito SHARE]
+  [--contacts RECORD]`. **A background task reports each run's step 150 (rate, memory) or its stop; the
+  masked-base step runs the decoder to single bases and its memory at 131 kb is unmeasured: the two runs with it
+  may not fit 11 GB / the shared card. Then: set each comment's eta, post the four in JEPA with what each
+  samples and what is still missing (contacts between windows, the 20 Mb maps, the mitochondria's genetic-code
+  context), add them to the kept table.** Readout waiters armed on the same code (`probe_when_full.sh`, logs
+  `pwf-*.log`): `probe-full-<name>-{10k,30k}.json`, label of the comparison `kronlstm-predictor-18-genomes`.
+- **Next on the A100 cards:** the megabase version of "everything" when gpu12 card 1 (long window, ~10:15) or
+  gpu12 card 0 (the continuation, ~10:00) frees; contacts reach 1 Mb only there.
+- The frozen-encoder heads run ended 01:33 at 10,000; its launcher kept no `checkpoint-step10000.pt` (the keeper
+  was stopped with the run), so I copied the final checkpoint under that name after reading its step; its
+  24-track row and panel are running.
