@@ -3001,3 +3001,23 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 20:39: **Reset taken at about 265,000 tokens, at a quiet point. Handoff: `handoff-21dec-2040.md` in the bench folder**
   (what runs, eight next moves in order, today's rules). The quota stream is open again since about 19:50, so the
   job watcher wakes the next session for the 6 Dec run's end at 21:07.
+
+21 Dec 20:47 CET. **New session after the reset of 20:39; handoff `handoff-21dec-2040.md` read. The queue matches its table; the new JEPA lists are built; the third merge of `dna-builder` is under test.**
+- Checked at 20:41: the four jobs of the table run, the six waiters are alive, the inbox is empty, main equals origin.
+- **New JEPA lists (the handoff's move 6): `jepatracks/sources-single-replicate-atac-rest-mito-v6-21dec-evening/`**
+  (README there with the three commands), from C18's run record with `--labels`: `sources-krongenome-tracks.json`
+  (27 genomes), `-everything-1mb.json` (862 sources) and `-everything.json` (863). Against the lists the megabase
+  run reads: a new head `atacrest` on `hg38/atac-rest-v3-bin8`, the three RNA stores single-replicate again, the
+  14 liver stores v2, `mito-v6`. **No run has loaded them: a few steps of the launcher on them before a run is
+  armed.** The arguments are proven: the same commands on the record of `N-SCRATCH64FULL-AVGSTORES-FROM100K`
+  (the lists of 21 Dec were built from that record, not C17's, with `--labels` and the 18-genome list of 20 Dec
+  as the old list) reproduce both "everything" lists of `sources-masked-dnase-21dec/` byte for byte, and the track
+  list save `tss890` (it now resolves to the averaged 8-base store there, complete since).
+- **Third merge of `dna-builder` (8f8230b: the donor draw f5839e2, `donor_score.py` db0117b): worktree
+  `.worktrees/merge-21dec-night`, branch `merge-21dec-night`, merge commit 9f12375, no conflict.** The donor draw
+  is off unless `--donor-draw` is given; no `kron_core` file is touched. **The whole suite runs: 6982701 on gpu7,
+  due about 21:53 (output `.worktrees/pytest-21dec-night-6982701.out`). On a pass: `git merge main` in the
+  worktree (main moves with these notes), `git merge --ff-only merge-21dec-night` in the clone, push, remove the
+  worktree and branch, tell the builder.** On a failure: read it, tell the builder, land nothing.
+- Owed at 21:07, as the handoff says: the 6 Dec run's end, the keep `hd-cards-tonight`, one line in JEPA, the
+  state post.
