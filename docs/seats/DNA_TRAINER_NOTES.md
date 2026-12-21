@@ -3130,3 +3130,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   held-out loss 1.628 at 117,000 (1.627, 1.632 before).
 - The builder runs checks of the two new head arms (6983120 from random weights on gpu9, 6983121 the encoder
   trained too on gpu8); its answer with the reading times is owed by 23:15, then my line to Anton in JEPA.
+- 22:48: **the builder took both new head arms (653673842): its waiter job 6983266 starts the three at about 23:10
+  on gpu2 (frozen), gpu8 ("the encoder trained too") and gpu9 ("from random weights, everything trained"), all on
+  the first JEPA head run's own argument list (`--mask-prob 0`, rate 4e-4, warmup 500, seed 0, code ac2fb50), no
+  fourth arm.** Checks 6983120 and 6983121 passed (100 steps, 4.5 GiB, the unfrozen encoder moves). Readings:
+  frozen about 02:35, 05:00, 14:55 on 22 Dec; the two new arms about 04:10, 08:20 and 01:00 on 23 Dec if a step
+  takes 3 s, corrected by the builder at step 1,000 (about 00:15). About 65 small-card hours for the three.
+  **Told Anton in JEPA (653674215) with what each difference says and that he can say stop. Owed: these arms as a
+  section of the kept table at the 50,000 update; the builder posts the readings.**
