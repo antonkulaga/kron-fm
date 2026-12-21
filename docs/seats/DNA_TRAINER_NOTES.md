@@ -2969,3 +2969,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   single-replicate stores for the next run.** So the new JEPA lists read the single-replicate stores, as C18 does:
   build them from C18's record (`atacrest` on `atac-rest-v3-bin8`, `tss890` on `tss3-stranded-v2-bin8`) with
   `mito-v6`, in a new folder, before the next "everything" run. Nothing blocks it now.
+- 19:38: **the scoring is settled with the builder (653613055, my yes under it).** Only `atac-rest-v1` observes the 8
+  validation donors (v2 and v3 mask all 23; "scored from v2" was wrong). The builder builds
+  `scripts/kron_dna/donor_score.py` now: on fixed chr8 and chr9 windows, each validation donor's measured track from
+  v1 against the prediction through the mean of the training donors' trained rows, on the reference, on the donor's
+  own haplotypes and on another validation donor's (the control); training donors through their own row too. First
+  numbers on C18's 115,000 tonight. **The two arms start from C18's 120,000 checkpoint at about 02:40 (if the
+  20-step check 6982221 passed: read it first), and are scored by that script.**
+- Quota: 94 % of the 5-hour window at 19:36; a stop before 23:00 is possible. Waiting then: the 40,000 reading
+  (post to Anton), the suite 6982157 and the merge's landing, the 6 Dec run's end at 21:07 with the keep's edit.
