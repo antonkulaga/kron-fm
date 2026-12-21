@@ -176,6 +176,10 @@ class Source:
     with room (:func:`kron_dna.jtrack.split_contigs`; ``held_out`` absent: the prepared genome's own flags), and
     a step on it trains the masked-base term alone (``train --mlm-weight``).
 
+    ``records`` (true, with no ``stores``): a prepared genome whose sequences are shorter than a window, as the
+    mitochondrial store: each window is whole records laid end to end, every one a segment of its own
+    (:func:`kron_dna.jtrack.pack_records`), training records and held-out ones by the store's ``held_out`` flags.
+
     ``contacts`` (optional): the genome's contact-map stores, all of one cell size and reach
     (:class:`kron_dna.contacts.ContactStores`); a window's pairs then come with it for ``train --contact-weight``."""
 
@@ -189,6 +193,18 @@ class Source:
         held = tuple(spec.get("held_out", ()))
         self.window, self.grid = window, int(np.lcm(self.table.grid, cell)) if self.table else int(np.lcm(128, cell))
         self.cell = cell
+        self.records = bool(spec.get("records"))
+        if self.records:
+            if self.table is not None:
+                raise typer.BadParameter(f"{self.name}: \"records\" goes with no \"stores\"")
+            unit = max(cell, 64)                             # a segment starts on a cell of the model
+            ok = [r for r in self.gen.contigs if (r["end"] - r["start"]) // unit * unit >= 1024]
+            pick = lambda held_: [(int(r["offset"]), int(r["end"] - r["start"]), bool(r.get("circular", False)))  # noqa: E731
+                                  for r in ok if bool(r.get("held_out") or False) == held_]
+            self.unit, self.train, self.val, self.contacts = unit, pick(False), pick(True), None
+            if not self.train:
+                raise typer.BadParameter(f"{self.name}: no training record of 1,024 bases or more")
+            return
         self.contacts = None
         if spec.get("contacts"):
             from kron_dna import contacts as CT
@@ -197,7 +213,9 @@ class Source:
             raise typer.BadParameter(f"{self.name}: --window must be a multiple of {self.grid}")
         rows = [(r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])) for r in self.gen.contigs
                 if r["end"] - r["start"] >= window + self.grid]
-        if self.table is None and self.split is None:    # no tracks: every sequence with room, its own held-out
+        if self.records:
+            pass                                         # set above
+        elif self.table is None and self.split is None:  # no tracks: every sequence with room, its own held-out
             self.train, self.val = J.split_contigs(self.gen.contigs, tuple(spec["held_out"]) if "held_out" in spec
                                                    else None, window, self.grid)
         elif self.split is None:                         # by chromosome: numbered ones and X, minus the held-out
@@ -219,21 +237,33 @@ class Source:
         or when that part has no sequence with room."""
         if not (self.train if train else self.val):
             return None
+        if self.records:                                 # a seed: the window is packed from it when it is read
+            return ("records", train, int(rng.integers(1 << 62)))
         for _ in range(200):
             off = J.draw_window(self.train if train else self.val, self.window, self.grid, rng)
             if self._fits(off, train):
                 return off
         return None
 
-    def read(self, off: int, flip: bool):
+    def read(self, off, flip: bool):
+        """``(codes, table, covered, contacts, segments)`` of the window ``draw`` gave: the last two are None
+        unless the source has contact maps, or packs short records."""
+        empty = np.zeros(0, dtype=np.float32), np.zeros(0, dtype=bool)
+        if self.records:
+            _, train, seed = off
+            codes, seg = J.pack_records(self.train if train else self.val, self.gen.bases, self.window, self.unit,
+                                        np.random.default_rng(seed))
+            if flip:
+                codes, seg = G.reverse_complement(codes), seg[::-1].copy()
+            return codes, *empty, None, seg
         codes = np.asarray(self.gen.bases[off:off + self.window]).astype(np.int64)
         if flip:
             codes = G.reverse_complement(codes)
         if self.table is None:
-            return codes, np.zeros(0, dtype=np.float32), np.zeros(0, dtype=bool), None
+            return codes, *empty, None, None
         x, cov = self.table.read(off, self.window, flip)
         con = self.contacts.window(off, self.window, self.cell, flip) if self.contacts is not None else None
-        return codes, x, cov, con
+        return codes, x, cov, con, None
 
 
 def groupings_of(spec: dict, table, labels: dict) -> tuple[list, str]:
@@ -280,9 +310,11 @@ def read_labels(files: list) -> dict:
 
 def collate(items):
     """A batch of ``Source.read`` results: codes, table, covered, and the contact targets of the windows that have
-    any (:func:`kron_dna.jtrack.pad_contacts`; None when none has)."""
+    any (:func:`kron_dna.jtrack.pad_contacts`; None when none has), and the segments of windows packed from
+    short records (None for whole windows)."""
+    seg = None if items[0][4] is None else torch.from_numpy(np.stack([i[4] for i in items]))
     return (torch.from_numpy(np.stack([i[0] for i in items])), torch.from_numpy(np.stack([i[1] for i in items])),
-            torch.from_numpy(np.stack([i[2] for i in items])), J.pad_contacts([i[3] for i in items]))
+            torch.from_numpy(np.stack([i[2] for i in items])), J.pad_contacts([i[3] for i in items]), seg)
 
 
 @app.command()
@@ -549,7 +581,8 @@ def train(out: Path,
     for n in dna_names:
         o = srcs[n].draw(vrng, train=False) if len(val_dna) < 16 else None
         if o is not None:
-            val_dna.append(collate([srcs[n].read(o, False)])[0])
+            it_ = collate([srcs[n].read(o, False)])
+            val_dna.append((it_[0], it_[4]))
     if step0 == 0:      # a fresh run: both states start at spread 1, where the regulariser has a gradient
         with torch.no_grad():
             for i, n in enumerate(names):
@@ -591,7 +624,7 @@ def train(out: Path,
     bank_dna: list = []
     bank_trk: dict = {n: [] for n in names}
 
-    def forward(n, codes, x, cov, con=None, gen_=None, diagnostics=False, train_step=False, vis=None):
+    def forward(n, codes, x, cov, con=None, seg=None, gen_=None, diagnostics=False, train_step=False, vis=None):
         """``vis`` (merged design): the columns this step shows. They enter the core with the DNA; the target
         is the track state of the others. None, or nothing shown: DNA alone predicts every track.
         With a readout head, the DNA states also answer the hidden columns' own values (:class:`J.Readout`),
@@ -658,10 +691,11 @@ def train(out: Path,
                 parts_["grad_jepa"], parts_["grad_readout"] = g_["jepa"] / s_, g_["readout"] / s_
         return out_
 
-    def mlm_step(codes, gen_=None):
-        """A step on a genome without tracks: the DNA model's masked-base loss, weighted."""
+    def mlm_step(codes, gen_=None, seg=None):
+        """A step on a genome without tracks: the DNA model's masked-base loss, weighted. ``seg``: the segments of
+        a window packed from short records."""
         with autocast_of(dtype):
-            l_, k_ = J.masked_base_term(dna, codes.to(dev), mlm_mask, gen_)
+            l_, k_ = J.masked_base_term(dna, codes.to(dev), mlm_mask, gen_, seg)
         return mlm_weight * l_, dict(total=float(mlm_weight * l_.detach()), mlm=float(l_.detach()), mlm_bases=float(k_))
 
     def evaluate() -> dict:
@@ -669,8 +703,8 @@ def train(out: Path,
         g = torch.Generator(device=dev).manual_seed(seed)
         acc: dict = {}
         with torch.no_grad():
-            for codes_ in val_dna:
-                acc.setdefault("mlm", []).append(mlm_step(codes_, g)[1]["mlm"])
+            for codes_, seg_ in val_dna:
+                acc.setdefault("mlm", []).append(mlm_step(codes_, g, seg_)[1]["mlm"])
             for n in names:
                 for item in val[n]:
                     _, p = forward(n, *item, gen_=g, diagnostics=True)
@@ -700,7 +734,7 @@ def train(out: Path,
             g_["lr"] = lr * (step / warmup if step <= warmup
                              else 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(steps - warmup, 1))))
         if srcs[n].table is None:                     # a genome without tracks: the masked-base term alone
-            loss, parts = mlm_step(item[0], sig)
+            loss, parts = mlm_step(item[0], sig, item[4])
         else:
             vis = J.hide_mask(groupings[n], hide_rng, dna_only) if fuse else None
             if vis is not None:
@@ -1386,7 +1420,7 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     ys = []
     t0 = time.time()
     for o in offs[0] + offs[1]:
-        codes, x, cov, _ = src.read(o, False)
+        codes, x, cov, _, _ = src.read(o, False)
         ys.append(torch.from_numpy(np.log1p(x[:, tcols].clip(min=0))))
         c_, x_ = torch.from_numpy(codes).to(dev)[None], torch.from_numpy(x).to(dev)[None]
         cov_ = torch.from_numpy(cov).to(dev)[None]
@@ -1581,7 +1615,7 @@ def jepa_readout(out: Path, checkpoints: list[str] = typer.Argument(..., help="L
     moms: dict = {}
     t0 = time.time()
     for o in offs[1]:
-        codes, x, _, _ = src.read(o, False)
+        codes, x, _, _, _ = src.read(o, False)
         y = torch.from_numpy(np.log1p(x[:, tcols].clip(min=0))).to(dev)
         c_, x_ = torch.from_numpy(codes).to(dev)[None], torch.from_numpy(x).to(dev)[None]
         with torch.no_grad():

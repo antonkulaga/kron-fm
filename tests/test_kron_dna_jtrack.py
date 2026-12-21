@@ -1032,3 +1032,61 @@ def test_contact_targets_pad_to_the_longest_window_and_mark_a_window_without_map
     cells, target = J.pad_contacts([a, None, b])
     assert cells.shape == (3, 3) and target.shape == (3, 3, 4, 1)
     assert cells[1].tolist() == [-1, -1, -1] and bool(torch.isnan(target[1]).all()) and bool(torch.isnan(target[0, 2]).all())
+
+
+# ------------------------------------------------------------------------- short records packed into one window
+
+def test_short_records_fill_a_window_whole_cells_each_in_a_segment_of_its_own():
+    rng = np.random.default_rng(0)
+    bases = np.concatenate([np.full(1000, 0), np.full(2100, 1), np.full(300, 2)]).astype(np.uint8)
+    rows = [(0, 1000, False), (1000, 2100, True), (3100, 300, False)]          # the last is under the least length
+    codes, seg = J.pack_records(rows, bases, 4096, 64, rng, least=512)
+    assert codes.shape == (4096,) and seg.shape == (64,)
+    starts = np.flatnonzero(np.diff(seg)) + 1
+    assert (np.diff(np.concatenate([[0], starts * 64, [4096]])) % 64 == 0).all()
+    for k in np.unique(seg):
+        piece = codes[np.repeat(seg, 64) == k]
+        assert len(set(piece.tolist())) == 1                               # one record (or the N tail) per segment
+        assert piece[0] != 2                                               # the too-short record is never placed
+        assert len(piece) in (960, 2048) or piece[0] == 4 or len(piece) < 2048   # whole cells of the record, or what was left
+    assert set(codes.tolist()) <= {0, 1, 4}
+
+
+def test_a_circular_record_is_read_round_the_circle_and_a_linear_one_is_not():
+    bases = np.arange(200, dtype=np.uint8) % 4
+    marked = bases.copy()
+    marked[:] = 1
+    marked[0] = 0                                                          # one marked base at the record's start
+    codes, _ = J.pack_records([(0, 200, True)], marked, 128, 64, np.random.default_rng(3), least=64)
+    whole = codes[:128]
+    assert (whole == 0).sum() <= 1 and set(whole.tolist()) <= {0, 1}       # 128 consecutive bases of the circle
+    seen_wrap = False
+    for seed in range(40):                                                 # some start past base 72 wraps over the end
+        c, _ = J.pack_records([(0, 200, True)], np.arange(200, dtype=np.int64) % 251, 128, 64,
+                              np.random.default_rng(seed), least=64)
+        seen_wrap |= bool((np.diff(c[:128]) < 0).any())
+        lin, _ = J.pack_records([(0, 200, False)], np.arange(200, dtype=np.int64) % 251, 128, 64,
+                                np.random.default_rng(seed), least=64)
+        assert (np.diff(lin[:128]) == 1).all()                             # a linear record never wraps
+    assert seen_wrap
+
+
+def test_packing_ends_when_no_record_can_be_placed_and_the_rest_is_unknown_bases():
+    codes, seg = J.pack_records([(0, 100, False)], np.zeros(100, dtype=np.uint8), 2048, 64, np.random.default_rng(0),
+                                least=512)
+    assert (codes == 4).all() and (seg == 0).all()
+    codes, seg = J.pack_records([], np.zeros(1, dtype=np.uint8), 256, 64, np.random.default_rng(0))
+    assert (codes == 4).all()
+
+
+def test_the_masked_base_term_passes_the_segments_to_the_model():
+    class Seg(_BaseReader):
+        def forward(self, seq, segments=None):
+            self.got = segments
+            return super().forward(seq)
+    m = Seg()
+    seg = torch.zeros(1, 4, dtype=torch.long)
+    J.masked_base_term(m, torch.randint(0, 4, (1, 256)), 0.2, segments=seg)
+    assert m.got is not None and m.got.shape == (1, 4)
+    J.masked_base_term(m, torch.randint(0, 4, (1, 256)), 0.2)
+    assert m.got is None

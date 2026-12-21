@@ -911,17 +911,53 @@ def check_sources(with_tracks: int, dna_only: int, mlm_weight: float) -> None:
         raise ValueError("--mlm-weight is 0 or more")
 
 
-def masked_base_term(model, seq: torch.Tensor, prob: float = 0.15,
-                     generator: torch.Generator | None = None) -> tuple[torch.Tensor, int]:
+def pack_records(rows: list, bases, window: int, unit: int, rng: np.random.Generator,
+                 least: int = 1024) -> tuple[np.ndarray, np.ndarray]:
+    """One window made of whole short sequences laid end to end, for a store whose records are shorter than a
+    window (the mitochondria: 16 kb against 131 kb): ``(codes [window] int64, segments [window / unit] int64)``.
+    ``rows``: ``(offset, length, circular)`` per record of ``bases``; records are drawn evenly with replacement
+    until the window is full. Each gives a whole number of ``unit`` bases (the model's cell: a segment starts on
+    a cell), at most what is left of the window: a circular record from a random base, round the circle; a
+    linear one from a random start. A record that would give under ``least`` bases ends the packing, and the
+    rest of the window is N in a segment of its own, which no loss counts. ``segments`` numbers the records in
+    the window, so the model's recurrence restarts at each one and no record reads another."""
+    codes = np.full(window, 4, dtype=np.int64)
+    segments = np.zeros(window // unit, dtype=np.int64)
+    at, k = 0, 0
+    while window - at >= max(least, unit) and rows:
+        off, length, circular = rows[int(rng.integers(len(rows)))]
+        take = min(int(length) // unit * unit, window - at)
+        if take < max(least, unit):
+            if int(length) // unit * unit >= max(least, unit):   # the record is long enough: only the room ran out
+                break
+            if all(int(r[1]) // unit * unit < max(least, unit) for r in rows):
+                break                                            # no record can ever be placed
+            continue
+        if circular:
+            start = int(rng.integers(length))
+            pos = (start + np.arange(take)) % int(length)
+        else:
+            start = int(rng.integers(0, int(length) - take + 1))
+            pos = start + np.arange(take)
+        codes[at:at + take] = np.asarray(bases[int(off) + pos]) if circular else np.asarray(bases[int(off) + start:int(off) + start + take])
+        segments[at // unit:(at + take) // unit] = k
+        at, k = at + take, k + 1
+    segments[at // unit:] = k
+    return codes, segments
+
+
+def masked_base_term(model, seq: torch.Tensor, prob: float = 0.15, generator: torch.Generator | None = None,
+                     segments: torch.Tensor | None = None) -> tuple[torch.Tensor, int]:
     """The DNA model's own masked-base loss on ``seq`` ``[B, L]`` (codes 0..4), as ``genome-train`` trains every
     genome: ``prob`` of the known bases become MASK, the whole model runs (tower, core, decoder, base readout) and
     the cross-entropy counts the masked bases alone. Returns the loss and how many bases it counted; a window of N
     only gives a zero tied to the model. This is what lets a genome without measured tracks, and the mitochondria,
     train the JEPA's DNA encoder (Anton, 20 Dec: the JEPA's data at least KronGenome's, "including many
-    species")."""
+    species"). ``segments`` ``[B, L / cell]``: the pieces of a window packed from short records
+    (:func:`pack_records`), each read on its own."""
     from kron_dna import genome as G
     inputs, targets = G.mask_bases(seq, prob, generator=generator)
-    logits = model(inputs)[0]
+    logits = model(inputs)[0] if segments is None else model(inputs, segments=segments.to(seq.device))[0]
     return G.masked_base_loss(logits, targets), int((targets != -100).sum())
 
 

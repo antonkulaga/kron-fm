@@ -149,9 +149,9 @@ def test_a_source_without_stores_draws_from_every_sequence_and_reads_dna_alone(m
     assert off is not None and off % 128 == 0 and off + 8192 <= 20_000
     held = s.draw(rng, train=False)
     assert held is not None and held >= 20_000
-    codes, x, cov, con = s.read(off, False)
-    assert codes.shape == (8192,) and x.size == 0 and cov.size == 0 and con is None
-    flipped, _, _, _ = s.read(off, True)
+    codes, x, cov, con, seg = s.read(off, False)
+    assert codes.shape == (8192,) and x.size == 0 and cov.size == 0 and con is None and seg is None
+    flipped, *_ = s.read(off, True)
     assert (flipped == (3 - codes[::-1])).all()                        # the other strand
     none = JT.Source(dict(name="frog", genome="frog", share=0.01, held_out=[]), finest=8, window=8192, cell=64)
     assert len(none.train) == 2 and none.draw(rng, train=False) is None    # nothing held out: no held-out window
@@ -170,12 +170,46 @@ def test_a_batch_carries_its_windows_contact_targets_padded_and_none_when_no_win
     JT = _load_trainer()
     codes = np.zeros(256, dtype=np.int64)
     x, cov = np.zeros((4, 3), dtype=np.float32), np.ones(3, dtype=bool)
-    assert JT.collate([(codes, x, cov, None)])[3] is None
+    assert JT.collate([(codes, x, cov, None, None)])[3] is None
     a = (np.array([0, 0, 1, 1]), np.ones((2, 5, 3), dtype=np.float32))
     b = (np.array([0, 1, 2, 2]), np.full((3, 5, 3), 2.0, dtype=np.float32))
-    c, _, _, con = JT.collate([(codes, x, cov, a), (codes, x, cov, None), (codes, x, cov, b)])
+    c, _, _, con, seg = JT.collate([(codes, x, cov, a, None), (codes, x, cov, None, None), (codes, x, cov, b, None)])
+    assert seg is None
     cells, target = con
     assert c.shape == (3, 256) and cells.tolist() == [[0, 0, 1, 1], [-1, -1, -1, -1], [0, 1, 2, 2]]
     assert target.shape == (3, 3, 5, 3)
     assert bool(torch.isnan(target[0, 2]).all()) and bool(torch.isnan(target[1]).all())     # past its cells; no maps
     assert float(target[0, :2].mean()) == 1.0 and float(target[2].mean()) == 2.0
+
+
+def test_a_store_of_short_records_gives_packed_windows_with_segments_and_its_own_held_out_records(monkeypatch):
+    """The mitochondria (Anton, 20 Dec: every training species' mitochondrion in training): records of 16 kb
+    against a window of 131 kb, so a window is several records, each a segment of its own."""
+    import numpy as np
+
+    JT = _load_trainer()
+
+    class FakeMito:
+        def __init__(self, name):
+            self.bases = np.concatenate([np.full(3000, 0), np.full(5000, 1), np.full(4000, 2), np.full(500, 3)]).astype(np.uint8)
+            self.contigs = [dict(chrom="NC_a", start=0, end=3000, offset=0, held_out=False, circular=True),
+                            dict(chrom="NC_b", start=0, end=5000, offset=3000, held_out=False, circular=True),
+                            dict(chrom="NC_c", start=0, end=4000, offset=8000, held_out=True, circular=True),
+                            dict(chrom="NC_d", start=0, end=500, offset=12000, held_out=False, circular=False)]
+
+    monkeypatch.setattr(JT, "Genome", FakeMito)
+    s = JT.Source(dict(name="mitochondria", genome="mito", records=True, share=0.05), finest=8, window=8192, cell=64)
+    assert s.table is None and len(s.train) == 2 and len(s.val) == 1          # the 500-base record is too short
+    rng = np.random.default_rng(0)
+    o = s.draw(rng)
+    codes, x, cov, con, seg = s.read(o, False)
+    assert codes.shape == (8192,) and seg.shape == (128,) and x.size == 0 and con is None
+    assert set(codes.tolist()) <= {0, 1, 4} and len(np.unique(seg)) >= 2      # training records only, several of them
+    again = s.read(o, False)
+    assert (again[0] == codes).all()                                          # the same draw reads the same window
+    held = s.read(s.draw(rng, train=False), False)
+    assert set(held[0].tolist()) <= {2, 4}                                    # held-out records only
+    f = s.read(o, True)
+    assert (f[0] == JT.G.reverse_complement(codes)).all() and (f[4] == seg[::-1]).all()
+    batch = JT.collate([s.read(o, False), s.read(o, True)])
+    assert batch[4].shape == (2, 128) and batch[3] is None
