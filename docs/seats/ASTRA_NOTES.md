@@ -684,3 +684,9 @@ Requested v2 balancing only free families across populations, retaining all ATAC
 ## Collaborator inference estimate updated, 21 Dec
 
 [Revised the guide in place](https://longevity-genie.zulipchat.com/#narrow/near/653509108) and verified the rendered table. Use 6 GB as the untested estimate for 24-track inference at 131 kb. [Trainer job 6979062](https://longevity-genie.zulipchat.com/#narrow/near/653518969), 64 bp full KronGenome at 110k, both strands on 96 windows, RTX 2080 Ti 11 GB. Verified 3,914 MiB (3.82 GiB) as the highest whole-card sample at one-second intervals. This supersedes 4 GB for inference. The older 1.32 GiB PyTorch reading covered different weights and excluded card overhead. Avoid inferring a context-length trend from the two readings in that job while the trainer checks run order.
+
+## Mitochondrial v5 review, 21 Dec
+
+[Returned the review](https://longevity-genie.zulipchat.com/#narrow/near/653524634) and verified the downloaded attachment. At builder 2cf08f2 all 13 focused tests passed. Reproduce the independent checks from this clone with .venv/bin/python data/output/eval/astra/mito-coverage/check_v5.py /data/uq2347/scratch/kron-dna-build/mito-v2/in-assembly-v1. The 18,244 v4 rows and bytes are unchanged. Confirmed five source slices, all scan gene sets under the original coverage threshold, 922 held out and zero exact cross-split matches with rotations and reverse complements.
+
+Recommended holding Vanacampus margaritifer pending corroboration. On NW_027520798.1 the middle COX1 alignment is 12 bases shorter than the other complete one (three PAF queries agree, third partial pass misses the gap). Both pass the frame and stop checks. Four additions cleared for sampler checks only. Check the revised store on delivery, expecting 768 of 850 species and 922 holdouts if no other changes. Today’s restart stays on v4. No jobs or store edits here.
