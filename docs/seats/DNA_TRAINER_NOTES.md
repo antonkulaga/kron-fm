@@ -2647,3 +2647,30 @@ from about 05:50; (2) the 64 bp full run's restart with four store changes, gpu1
   the 24 benchmark tracks carry one (four motor-neuron tracks from a donor with ALS, two BLaER1 strands 168 hours
   after treatment), table `panel-conditions-20261221.tsv` attached to 653394377. My own list (stores whose
   channels have age, sex, treatment or life stage that no input passes on) is still owed to the builder.
+- 04:10: **`mito-v4` passed the sampler check** (`mitocheck/check_sampler_v4.out`: 17,322 training / 922 held-out,
+  11 new records, all training; answered 653396371 under astra's data review 653395879). It goes into the 64 bp
+  full run at the noon restart, the megabase JEPA from its first step, the 6 Dec run after 21:10, the 32 bp run at
+  its next restart. `mk_sources_everything.py` takes `--mito-store NAME` (default `mito-v2`).
+- 04:30: **A source list is never rewritten in place.** The rebuild of 03:49 put the masked DNase store into the
+  six lists the running JEPA jobs name in their arguments; a preempted job resumes from that path, and the resume
+  check compares channel counts and store names only (`jtrack.JTrackConfig`: no path, no record hash), so a requeue
+  would have changed a run's store without a word. No run had restarted since 03:49 (checked on every manifest).
+  **Restored: the lists at the top of `jepatracks/` are the ones the running experiments were started with
+  (`dnase-rest-v2-bin8`); the masked lists are in `jepatracks/sources-masked-dnase-21dec/` (README there), and
+  every new JEPA run reads its list from that folder.** Owed: tell the builder (its own twins' lists; a resume
+  check on store paths and records in `jepa_tracks.py`).
+- **Rates read at 04:17 (the handoff's times were early; the small cards wait 0.2-0.6 s a step for data):**
+  everything at 131 kb 30k ~05:00; track width 64 and 256 ~05:00; slow heads cut ~05:25; 12-layer encoder ~06:20;
+  8 heads x 256 ~07:05 (1.02 s a step with the wait). The 64 bp full run is at 109,200 and slowed to about
+  10 s a step; its 110,000 checkpoint comes about 05:45-06:15, not 04:30.
+- **Megabase JEPA on everything: launcher `jepatracks/launch-megabase-everything.sh CODE [sbatch options]`**
+  (list `sources-masked-dnase-21dec/sources-krongenome-everything-1mb.json`: 27 track genomes, 834 genomes without
+  tracks from the builder's 1 Mb file, `mito-v4` at 0.03, 116 contact maps; `--track-kind kronlstm --pred-kind
+  kronlstm --window 1048576 --mlm-weight 1.0 --contact-weight 0.5`, keep 3750,5000,10000,20000,30000, 12 workers).
+  Memory is the open point: the long window took 34.6 GB with the convolutional track encoder; on an
+  out-of-memory stop restart with `EXTRA=--checkpoint-core`.
+- **Noon restart: `restart-21dec/mkargs_restart.py` + `restart.sbatch`** (a resume of a copy of the run's
+  checkpoint in a new folder; liver v2 with `--xhead-species-reunit chip492b`, `mito-v4`, `dnase-rest-v3-bin32`,
+  `AVG=1` for the four averaged stores; the diff of its arguments against the run's own is exactly these). **Its
+  20-step check needs a whole A100 card (the run holds 37.3 GB): both variants (`AVG=1`, `AVG=0`), `STEPS=20
+  FROM=<the run's kept 105,000 checkpoint> OUT=<a check folder>`.**
