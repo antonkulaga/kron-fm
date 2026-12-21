@@ -2998,3 +2998,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   3.6 s a step at 131 kb. 5,000 steps are about 5 hours an arm. Arms start from C18's 120,000 at about 02:40.
 - **Owed at 21:07:** the 6 Dec run's end, the keep `hd-cards-tonight`, one line in JEPA, the state post
   (`state.md`: the 40,000 reading, the 6 Dec run waiting). Then the reset (context past 260,000 tokens).
+- 20:39: **Reset taken at about 265,000 tokens, at a quiet point. Handoff: `handoff-21dec-2040.md` in the bench folder**
+  (what runs, eight next moves in order, today's rules). The quota stream is open again since about 19:50, so the
+  job watcher wakes the next session for the 6 Dec run's end at 21:07.
