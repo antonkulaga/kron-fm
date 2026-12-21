@@ -2945,3 +2945,27 @@ everything is behind the 18-genome megabase run at equal steps.**
 - **Quota: the 5-hour window was 89 % used at 19:13 (resets 23:00); from 85 % the job watcher's lines neither wake me
   nor show.** Until then my own background tasks wake me: one for the 40,000 reading, one for the suite and the
   6 Dec run's end (21:07).
+
+21 Dec 19:32 CET. **The donor draw is built (the builder, f5839e2); the tuning run's launcher is written and under a 20-step check; its scoring is not settled, so no arm starts yet.**
+- **Builder 653610756:** `--donor-draw atacrest:<interim>/variants/haplotypes-1000g-hc-v1:SHARE --donor-split
+  <interim>/variants/donor-split-1000g-v2/split.tsv` (always pass the split); a donor window is one person's two
+  haplotypes as one diploid input, trains that person's `atacrest` channel and the masked bases only; 59 training
+  people; donor windows are about 0.34 x SHARE of all windows (40 % human, 85 % of those can carry a donor: no
+  chr3, chr10, chr16, chrY); its check (6981915) peaked at 4.8 to 5.1 GiB, 2.8 to 4.4 s a step at 131 kb.
+  It builds the scoring on the donors' own haplotypes after its 30,000-step reading tonight (my yes, 653611243).
+- **Launcher: `donortune/mkargs_donor.py` (C18's manifest args, 131 kb, one window a step, lr 1e-4, warmups 200,
+  `INIT`, `SHARE`; SHARE=0 is the control) and `donortune/donor.sbatch`; code worktree `.worktrees/run-f5839e2`.
+  Check: 6982221 (gpu3, share 0.5, 20 steps from C18's 115,000, folder `donortune/check-half-donor-windows`):
+  read its "donor windows:" line, peak memory and seconds a step.**
+- **Open with the builder (653611935, reply asked by 20:15): which output is read for a validation donor.** Their
+  channels are unobserved in `atac-rest-v3`, so never trained in either arm. My proposal: the mean of the 59
+  training lymphoblastoid channels, on the reference and on the donor's haplotypes, against the donor's measured
+  track from `atac-rest-v2`; per-donor Pearson r, and the between-person correlation of predicted (haplotypes minus
+  reference) with measured (donor minus the mean of the 8). **Planned arms, started only when the scoring is fixed:
+  "donor windows on half of the human windows" and its control "the same tuning without donor windows", 5,000
+  steps each (about 5 h each on a 2080 Ti), from C18's 120,000 checkpoint (about 02:40; the head has 6,000 steps
+  there against 1,000 at 115,000). Announce them in the fine-tuning topic with the time of the result.**
+- **Astra on the strand question (653609021): no strand swap in the 12 channels checked; it would keep the original
+  single-replicate stores for the next run.** So the new JEPA lists read the single-replicate stores, as C18 does:
+  build them from C18's record (`atacrest` on `atac-rest-v3-bin8`, `tss890` on `tss3-stranded-v2-bin8`) with
+  `mito-v6`, in a new folder, before the next "everything" run. Nothing blocks it now.
