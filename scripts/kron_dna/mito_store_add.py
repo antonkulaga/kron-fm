@@ -244,10 +244,11 @@ def genes_undecided(seq: str, hits: list[dict], s: int, e: int) -> list[str]:
     """The genes of the turn ``s``..``e`` whose bases differ between the passes (more than ``MAX_OVERLAP_EDITS`` a
     base) while nothing says which pass is right: an alignment of the gene in another pass reads through as the
     turn's does, or there is none to read. A gene whose other pass bears a frameshift or a stop codon is decided
-    for the turn. **The closest other pass decides** (:func:`other_pass_edits` takes the least over the passes
-    found): a gene the turn shares exactly with one other pass is corroborated by it, though a third pass differ
-    (*Nerophis ophidion*'s ND4L: the middle copy equals the last, the first differs by 1 base in 294), so a turn
-    taken has two agreeing copies of each gene, not every pass agreeing. (*Vanacampus margaritifer*, 21 Dec 2026: COX1 is 12 bases shorter in the middle pass than in the
+    for the turn. **When several comparisons are available, the closest pass decides** (:func:`other_pass_edits`
+    takes the least over the passes found): a gene the turn shares exactly with one other pass is corroborated by
+    it, though a third pass differ (*Nerophis ophidion*'s ND4L: the middle copy equals the last, the first differs
+    by 1 base in 294). **A missing comparison does not flag a gene**: where the scaffold has no second pass over
+    it (*Gnatocerus cornutus*'s COX1, COX2 and ND2) the gene is read once and taken on the turn's own reading. (*Vanacampus margaritifer*, 21 Dec 2026: COX1 is 12 bases shorter in the middle pass than in the
     first, in frame, so both read through and no check of one pass alone sees it.)"""
     out = []
     for g, h in sorted(best_inside(hits, s, e).items()):
