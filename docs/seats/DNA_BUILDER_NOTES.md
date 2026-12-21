@@ -4507,3 +4507,60 @@ bases with `--constants` of the 32-base store; the 105-track store took 34 min o
 **Still owed from the list above this entry:** items 2 (donor store, donor table with populations, haplotype
 sequences), 3, 4 (`mito-v4`), 5 (upstream pull request), 6 (the 8-base averaged store, job 6968139 still
 assembling), 7; larger heads and parallel finer outputs of item 1; the retro and diary line of 20 Dec.
+
+### State at 2026-12-21 04:12 CET: D23 (imputed tracks out), the data audit, sidecars in every store, mito-v4, head arms and the ATAC store running
+
+**Anton decided the 121 imputed DNase channels: cut** (653392643, "I think we have to cut it"; D23 on main, written
+by the trainer; my human-decisions copy 653389794 closed with ✅). The trainer takes `dnase-rest-v3` at the 12:00
+restart and in every new JEPA run. The writer measured it on the wide benchmark: 56 of its 297 DNase channels are
+these imputations and are the only DNase tracks we lead on (653393178).
+
+**Anton, 03:55 CET (653392843): "check sample table to see if we have other ugly stuff, like leakage, synthetic
+data, wrongly annotated samples"; 653394135: "conditions can be useful as we can condition on them, we should
+always check if we have such info"; 653391932: public data is not sensitive (saved to memory and to the shared
+corrections file).** Astra took duplicates, donors and splits (hg38 split passes; 12 of the benchmark's 14 donors
+recur in training); the writer the dropped conditions. Mine, posted 653394950 and 653396315:
+- `sample_annotation.py` (d523539): `measured` is a rule (record type, else store family; default "unchecked",
+  after astra found my first table called the 8 ESM-2 missense channels measured), `role` (261 eCLIP control
+  experiments), `condition`, ENCODE status and audit categories (`encode/report-audit.tsv`).
+- ENCODE's flags over 7,387 experiments: 410 with an error (60 extremely low read depth, 50 DNase-seq extremely
+  low spot score, 9 WGBS extremely low coverage, 3 mouse macrophage histone with an inconsistent target, 4
+  inconsistent ontology term), 2,010 not compliant, one archived (ENCSR182EZJ, SK-N-SH ATAC-seq, in the atac
+  stores). Against the 64 bp full run's per-channel held-out scores at step 109,000
+  (`heldout-by-source-flag.tsv`): flags do not mark worse channels, except 45 very shallow ATAC, ChIP and CAGE
+  ones; Avocado's channels read 0.762 against 0.587 measured; **522 of the eCLIP head's 1,026 channels are
+  controls.** Proposed to Anton: cut nothing on flags.
+- Wide benchmark: the match to AlphaGenome is by assay, cell and factor; 347 of 3,728 matched channels have a
+  condition (252 tagged factors, 67 treated, 28 disease); list in the paper repository; the writer rescored
+  (653395357: the clean comparison is 3,577 channels, AlphaGenome 1 ahead by 0.040). **Owed to the writer: a
+  rebuilt wide benchmark on measured targets only, matched by condition** (needs AlphaGenome's own track
+  conditions: our dump kept assay, cell, factor and strand only).
+- `store_samples.py` (14f8120): `samples.json` beside the record of each of 238 stores (41,602 of 41,798
+  channels annotated). Unannotated: the realigned human T2T stores (astra's crosswalk, attachments of 653393722)
+  and `liver-chip-villar2015-v2` (experiment names carry the store version; the inventory predates them).
+  **Rerun it after any new store or a new table.**
+- **Open with Anton: the 8 ESM-2 missense channels stay or go** (653394950, human decisions 653395015 ❓;
+  default stay).
+- Rule for this seat from tonight: **a new store's selection table is joined to the source's record type, status,
+  audit flags and conditions before the build**, and its sidecar is written before the handover.
+
+**`atac-rest-v1` builds** (jobs 6973013 at 32 bases, 6973014 at 8 after it; worktree `.worktrees/run-atac-rest`):
+357 experiments. Of them 120 treated (60 K562 under compounds), 9 modified, 9 disease, 69 with ENCODE's "extremely
+low read depth". **Before the handover:** source check, `samples.json` (rerun `store_samples.py`; the inventory
+table has no rows for these experiments yet: rebuild `track_inventory.py` first or annotate from the report), the
+donor split (GM18907 and GM18861 are benchmark tracks and are left out; `lcl-atac-donors.tsv`, 84 donors in the
+haplotype store `interim/variants/haplotypes-1000g-hc-v1`, posted 653391195). Astra: 20 of the 84 also have MAGE
+expression (653392481).
+
+**`mito-v4` built and posted** (653395550; 8bfb1e9: `end_overlap`, `one_turn`, `--leave-out`): from
+`mito-v2`, 11 new records (3 cut to one turn, 3 units of a repeat, 5 whole), 4 left out, 18,244 records, 764 of
+850 roster species. Waits for astra's check, then the trainer's sampler check; runs keep `mito-v2`.
+
+**Head width and depth apart (item 1, second piece):** arms "wider heads, one layer" (256 x 1, job 6973057) and
+"deeper heads, same width" (128 x 2, job 6973058) on 2080 Ti cards, 3,000 steps each, code 322e21a in
+`.worktrees/run-headfit`; controls are the trainer's three arms of 15 Dec (`kron-dna/headfit/run-N|W|F`). Score
+job 6973087 after both (`$SCRATCH/kron-dna-build/headfit-apart/score.sbatch`: `five-arms-vs-380k.json`,
+`pair-*-minus-*.json`). **Owed:** read, post under 653374758 with every arm named in words.
+
+**Sources that failed tonight:** FANTOM5's server answers 503 through the proxy (sample table for 1,496 CAGE
+rows not joined): retry.
