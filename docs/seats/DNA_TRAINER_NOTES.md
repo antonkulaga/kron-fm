@@ -2651,7 +2651,7 @@ from about 05:50; (2) the 64 bp full run's restart with four store changes, gpu1
   11 new records, all training; answered 653396371 under astra's data review 653395879). It goes into the 64 bp
   full run at the noon restart, the megabase JEPA from its first step, the 6 Dec run after 21:10, the 32 bp run at
   its next restart. `mk_sources_everything.py` takes `--mito-store NAME` (default `mito-v2`).
-- 04:30: **A source list is never rewritten in place.** The rebuild of 03:49 put the masked DNase store into the
+- 04:18: **A source list is never rewritten in place.** The rebuild of 03:49 put the masked DNase store into the
   six lists the running JEPA jobs name in their arguments; a preempted job resumes from that path, and the resume
   check compares channel counts and store names only (`jtrack.JTrackConfig`: no path, no record hash), so a requeue
   would have changed a run's store without a word. No run had restarted since 03:49 (checked on every manifest).
