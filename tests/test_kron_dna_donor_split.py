@@ -58,3 +58,35 @@ def test_a_donor_is_seen_when_a_run_reads_one_of_its_experiments_outside_the_ass
     (tmp_path / "a.tsv").write_text("\n".join("\t".join(x) for x in [head] + lines) + "\n")
     assert ds.seen_donors(tmp_path / "a.tsv", "atac-rest") == {"D1": 1, "D2": 1}
     assert ds.seen_donors(tmp_path / "a.tsv", "") == {"D1": 2, "D2": 1}
+
+
+def test_a_later_version_keeps_what_the_earlier_one_balanced_and_balances_the_new_assay_inside_each_population():
+    ped = panel()
+    first = ds.assign(ped, {f"S{i:02d}": {"atac"} for i in range(10)}, {}, {}, "salt")
+    kept = {r["sample_1000g"]: (r["split"], r["rule"] + " (kept from v1)") for r in first if not r["rule"].startswith("hash")}
+    assert len(kept) == 10
+    rna = {f"S{i:02d}": {"rna"} for i in range(60)}
+    second = ds.assign(ped, rna, {"S59": "1 experiments of this person's cell line are read by a run"}, {}, "salt",
+                       kept, within_population=True)
+    a, b = ({r["sample_1000g"]: r for r in rows} for rows in (first, second))
+    assert all(b[s]["split"] == a[s]["split"] and b[s]["rule"].endswith("(kept from v1)") for s in kept)
+    assert b["S59"]["split"] == "train" and b["S59"]["rule"].startswith("seen")
+    new = [r for r in second if r["rule"].startswith("balanced") and "kept" not in r["rule"]]
+    assert len(new) == 49                                             # 60 less the 10 kept and the one seen
+    for pop, n in (("AAA", 20), ("BBB", 29)):                       # each population its own fifth and tenth
+        mine = collections.Counter(r["split"] for r in new if r["population"] == pop)
+        assert sum(mine.values()) == n and mine["test"] == len(range(2, n, 5)) and mine["validation"] == len(range(4, n, 10))
+    held = next(s for s in kept if a[s]["split"] == "test")          # a held-out person seen since: train, and said
+    third = {r["sample_1000g"]: r for r in ds.assign(ped, rna, {held: "2 experiments of this person are read by a run"},
+                                                     {}, "salt", kept, within_population=True)}
+    assert third[held]["split"] == "train" and third[held]["rule"].endswith("the earlier split had this family in test")
+
+
+def test_a_person_is_seen_by_the_name_of_its_cell_line_in_a_row_a_run_reads(tmp_path):
+    head = ["group", "assay", "genome", "experiment", "target", "biosample", "stores", "run one", "source", "donors",
+            "biosample_summary", "biosample_term"]
+    lines = [["g", "ChIP-seq", "hg38", "E1", "CTCF", "GM18507", "chip-v1", "head", "ENCODE experiment", "D1", "", ""],
+             ["g", "RNA-seq", "hg38", "E2", "", "x", "rna-v1", "", "GEO series", "", "Homo sapiens NA19238 cell", ""],
+             ["g", "ATAC-seq", "hg38", "E3", "", "HG03571", "atac-rest-v1-bin32", "head", "ENCODE experiment", "D3", "", ""]]
+    (tmp_path / "a.tsv").write_text("\n".join("\t".join(x) for x in [head] + lines) + "\n")
+    assert ds.seen_by_name(tmp_path / "a.tsv", "atac-rest") == {"NA18507": 1}      # unread, and the assay's own store: no
