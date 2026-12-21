@@ -4341,3 +4341,30 @@ built, for the inventory.
   named there). `.worktrees/run-mito` can be removed.
 - **Still open on the mitochondria:** the 12 "long" scaffolds (two copies head to head?), 19 fragments and 49
   none, most with a bait a clade or more away; 82 roster species remain without.
+
+### Stopped at the usage limit (2026-12-21 01:52 CET): the pig liver store passed, 13 building; 359 downloaded ATAC experiments never built
+
+**Liver stores v2:** the pig store `liver-chip-villar2015-v2-bin128` built with every check (job 6971600, 23
+min): source check 1.0000, control check at most 0.198 (bar 0.3), gene starts 8.9 and 6.5 times the average
+(first build 7.0 and 5.3), Pearson with the first store 0.994 to 0.998, zero cells 26.3 % and 10.7 %, labels
+as the human stores', `share.json` "key". **The other 13 are job 6971929 (array 1-13), submitted 01:51 CET.
+Owed:** read each store's `source-check.json`, `control-check-*.json`, `gene-starts.json`,
+`fold-against-old.json`, `units.tsv` and the job logs; post one table to the trainer under 653366398 (it puts
+the swap to Anton); copy the table to the paper repository's `results/liver-floor/`.
+
+**Inventory's open point, found and NOT yet posted or built:** files downloaded and never built into a store,
+ENCODE accessions of every acquisition folder against every store's tracks. Everything is built except:
+- **human ATAC-seq: 464 experiments downloaded on 27 Nov (`tracks/atac-hg38-v1/files`, 583 GB,
+  `selection.tsv`), 105 built (`atac-v1/v2`: one per biosample, the 102 LCL donors as GM12878 only), 359
+  never built** (64 K562 experiments, 24 dendritic cell, 17 HCT116, the LCL donors, ...). DNase's rest was
+  built on 28 Nov (`dnase-rest`, 303); ATAC's never was. By Anton's rule (validated subsets train at once;
+  "put there everything we added") this is a build to do: `atac-rest-v1` at 32 and 8 bases with
+  `prep.py tracks binned` (the recipe is `$SCRATCH/kron-dna-build/bin32/one_bin.sh`; ids
+  `ATAC|<biosample>|<experiment>` so they key apart from the 105), a table = `selection.tsv` minus
+  `select.tsv`, its own constants, a source check, then the trainer's rows. CPU only.
+- 7 STARR-seq experiments of `tracks/starr-v1` (13 downloaded, 6 in `starr-wg-v1`) and one DNase experiment
+  ENCSR000ELB of `encode-rest-hg38-v1` (the dropped D341Med?): read why before building.
+**To post:** this as a correction under the inventory post 653367189 ("not checked yet" is now checked).
+
+**Also still owed:** the 8-base averaged store (job 6968139 still assembling at 4 h 50 min); the 12 "long"
+mitochondrial scaffolds; astra's and the trainer's answers on `mito-v3` and on the JEPA options.
