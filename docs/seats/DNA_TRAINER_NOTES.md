@@ -2565,3 +2565,10 @@ reports them.**
   runs read the same store: say so in any JEPA post that counts experiments.
 - The builder's table of all experiments with donor annotation and of 771 donors is in the paper repository
   (653389680).
+- 03:33: **"everything KronGenome trains on" at 10,000 steps: 0.379 against the KronLSTM predictor experiment's
+  0.393 on 18 genomes, -0.014 [-0.026, +0.000]** (ATAC -0.035, polyA RNA -0.038 clearly down). The 24 tracks are
+  human; this run draws human on 33 % of its steps (0.40 x 0.82) against 55 %. In the table. **For the verdict
+  post (~05:20): give it beside a reading at equal human steps (this run's 30k has about 9,800 human steps; the
+  18-genome experiment has that at about step 18,000: no kept checkpoint there, 20,000 is the nearest), and say
+  that the readout sees human tracks only; a readout on mouse or the liver mammals is what would show the gain
+  from the added genomes: `species-probe` exists in `jepa_tracks.py` (cmd.sbatch), unarmed.**
