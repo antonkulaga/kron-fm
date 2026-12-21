@@ -4438,3 +4438,72 @@ train only bench9, rna42r and tss890; frozen 64 bp frame-and-protein checkpoint 
 131,072 tokens a step (563 updates per trained head at step 3,000). Score with a copy of `score.sh` (new
 paths and labels), `map21.json`, both strands, 1 Mb context, the same 41 chr8/chr9 windows. Which card the
 first three ran on is in their logs there (`kron-dna-hf-*.out`): read it before choosing a small card.
+
+### State at 2026-12-21 03:36 CET: liver stores need a resume option (built); 121 imputed DNase channels found; the sample table; the matched-context JEPA twin runs
+
+**1. The rebuilt liver stores could not be resumed on (the trainer's question 653384185).** `Stage.activate`
+refuses a further genome's store whose scales and non-zero means moved, also under `--xhead-rebuilt`; the 14
+`liver-chip-villar2015-v2-bin128` stores have their own constants (non-zero mean 1.19 to 2.53 times v1's for
+H3K27ac). Told in 653385080; the trainer chose the option (653385462). **Built: `--xhead-species-reunit HEADS`**
+(4024b9d: `activate(species_reunit=True)` excuses scales, non-zero means, record and path of a further genome
+only, writes the constants before and after into `store_changes`; a guard test and a resume-in-place test
+through the command). Checked against the run's kept checkpoint at step 105,000
+(`$SCRATCH/kron-dna-build/state/liver-reunit/check_resume.py`, `check-step105000.json`): plain and rebuilt
+refuse, the option takes all 14. Tests 141 passed and 39 skipped on a CPU node (job 6972705, base-CLI comparison
+ran); the 39 on a 2080 Ti: 144 passed, none skipped (job 6972706). Posted 653387196, 653390720. **Not done by
+me:** a step of the real command; the trainer's 20-step launcher run before the 12:00 restart is that check. The
+option is not on the run's code (ac2fb50): the restart needs 4024b9d merged.
+**Lesson:** a rebuilt store in another unit was handed over ("all checks pass") without asking what a resume
+does with it. Before a handover of a store a running head reads: open old and new through
+`xheads.open_store` and read `store_differences`; anything beyond `record_sha256` and the path is said
+in the handover with the option that takes it.
+
+**2. Anton, fine-tuning topic, 03:10 to 03:25 CET (653386921): "do we have a table of all samples we use with
+annotation data that we have (including phenotypes, age, sex, species, etc)?"; 653387370: "it is important because
+it affects tracks like rna-seq and methylation".** Done for ENCODE, posted 653389680:
+`scripts/kron_dna/sample_annotation.py` (ed823a8, test in `test_kron_dna_mask_channels.py`),
+`$SCRATCH/kron-dna-build/sample-annotation/v1/` (`encode/`: the fetched reports; `experiments-annotated.tsv`,
+`donors.tsv`, `summary.json`), copied to the private paper repository `results/sample-annotation/` (39df3ee).
+10,846 of 13,149 rows are ENCODE experiments (220 of them known by a contact-map file); 771 donors (734
+people, 37 mouse strains); sex 9,653 rows, life stage 9,572, age 8,613, health 5,497. Human RNA-seq: 254
+experiments, 208 donors, 66 pooled; human methylation: 127 experiments, 38 donors.
+ENCODE's `report.tsv` ignores `limit` and returns every record in one request (8 MB, 45 s through the proxy).
+**Owed:** the 2,176 rows of other sources (FANTOM5 CAGE 1,496 first: its sample table has sex, age, donor);
+the species trait table (`longevity/mammals-with-lifespan.tsv`, 123 mammals) joined by genome with the count
+of the 862 training genomes it lacks; the first reading of how much two tracks of one tissue differ with donor
+age and sex.
+
+**3. ⚠ 121 of the 303 channels of `hg38/dnase-rest` (v1, v2 at 128, 32, 8) are ENCODE Annotation records
+of type imputation (Avocado), not experiments.** Found by the join above (they are absent from the Experiment
+report). My selection of 28 Nov took them as DNase-seq because their files have the same output type. They are
+exactly the 121 channels with unobserved chrY stretches. Every run since 28 Nov reads them. No other store has
+any (every ENCODE accession and file checked); none is a benchmark track. **Asked Anton: 653389741, copy in
+human decisions 653389794 (❓ open). Default: they stay, marked as predicted.** Ready if he says yes:
+`hg38/dnase-rest-v3-bin32|8|128` (`mask_channels.py`, ed823a8: hard links, the record lists the whole layout
+as unobserved for the 121, `covered()` false everywhere; identity differs in `record_sha256` only, checked on
+ac2fb50 and on this branch); the trainer told in 653390720. Channel list:
+`$SCRATCH/kron-dna-build/sample-annotation/v1/imputed/channels.txt`.
+**When he answers:** edit ✅ in front of 653389794 with the outcome, write the decision into
+`docs/DECISIONS.md`, tell the trainer. **Rule from it: a selection from a public portal is checked by record
+type, not by file output type; the inventory gets a "measured" column.**
+
+**4. Finer JEPA cells at matched context (item 1 of the owed list, Anton 653374758).** Reused the trainer's
+16-base run of 19 Dec (`jepatracks/c16-conv-stop`, code a593832, two 32,768-base windows a step, 30,000 steps)
+as one side; trained only its twin with `--cell 64`: job 6972704 on a 2080 Ti of the small-card partition,
+`$SCRATCH/kron-dna-build/jepa-cell-matched/` (`train.sbatch`, `sources-of-c16-conv-stop.json` written from
+that run's record; worktree `.worktrees/run-cell-matched` at a593832: leave it until the job ends). Records
+differ in cell and parameter counts only. 0.62 s a step, ends about 08:25. Waiter jobs 6972975 (step 10,000) and
+6972976 (step 30,000) queue the trainer's `probe.sbatch` unchanged (code `run-b7fea1e`) into
+`readout-step10000.json` and `readout-step30000.json`. Posted 653390774. **Owed:** read each readout, post
+under 653374758 with both runs named in words and the paired interval; copy to the paper repository.
+
+**5. Prepared, not submitted: `atac-rest-v1`** (items 2a and 3): `$SCRATCH/kron-dna-build/atac-rest-v1/rest.tsv`,
+the 359 downloaded ATAC-seq experiments in no ATAC store (ids `ATAC|biosample|experiment`; 102 are the
+lymphoblastoid donors; all files present with the listed sizes; two of them, ENCSR487QSB and ENCSR628PLS, are
+benchmark tracks in `benchmark-rest`: **leave those two out of a training store**). Build with
+`prep.py tracks binned rest.tsv FILES OUT --name hg38 --bin 32 --workers 16 --exact` (own constants), then 8
+bases with `--constants` of the 32-base store; the 105-track store took 34 min on 16 cores.
+
+**Still owed from the list above this entry:** items 2 (donor store, donor table with populations, haplotype
+sequences), 3, 4 (`mito-v4`), 5 (upstream pull request), 6 (the 8-base averaged store, job 6968139 still
+assembling), 7; larger heads and parallel finer outputs of item 1; the retro and diary line of 20 Dec.
