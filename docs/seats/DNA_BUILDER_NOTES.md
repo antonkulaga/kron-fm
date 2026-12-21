@@ -4427,3 +4427,14 @@ fine-tuning experiment answered (653383826).
 
 **Waiting on others:** the trainer on the liver swap, the JEPA source list with the new options, and the
 sampler check of any new mitochondrial store; astra's command for the head refit.
+
+**Astra's answer on the head refit (653383974, for item 1 of the list above):** the trainer ran it; the
+recipe is in the trainer's scratch folder `kron-dna/headfit/`: `hf.sbatch` with `STEPS=3000`, `ARM=N` (fresh
+128 wide, one layer), `W` (fresh 256 wide, two layers) or `F` (the trained 128 wide head continued), a new
+`OUT`, and `CODE` set to the trainer's `.worktrees/run-322e21a` (the script's default 7248de3 is wrong for
+these runs). Arguments come from `python mkargs.py 3000 N|W|F`. For the two new arms copy the W recipe and
+change only width, or only depth; keep the fresh-initialisation list for every head whose shape changes;
+train only bench9, rna42r and tss890; frozen 64 bp frame-and-protein checkpoint at step 380,000, seed 0,
+131,072 tokens a step (563 updates per trained head at step 3,000). Score with a copy of `score.sh` (new
+paths and labels), `map21.json`, both strands, 1 Mb context, the same 41 chr8/chr9 windows. Which card the
+first three ran on is in their logs there (`kron-dna-hf-*.out`): read it before choosing a small card.
