@@ -5191,3 +5191,40 @@ with the two things that differ besides the encoder's training (the control keep
 rows; this encoder had 50,000 steps, the first JEPA arm's 90,000). `reading.py` words the first pair only:
 write the megabase reading's text from the JSON by its pattern. Paper repository: a row in
 `results/heads-on-frozen-encoders/README.md`.
+
+### State at 2026-12-21 22:47 CET: two more arms beside the megabase head run taken (the trainer's 653663480, for Anton's 653662904); the donor arms moved two hours
+
+**Anton, JEPA topic (653662904):** "did we get a good signal that training heads on frozen final encoder is
+better than training everything together on JEPA". The trainer answered no (653663299) and set a three-arm
+test from the megabase JEPA at 50,000 steps; the two new arms are mine, taken and answered 653673842:
+
+| arm (its run folder under `heads-on-frozen-encoders/`) | against the frozen megabase head run | node |
+|---|---|---|
+| `fresh-heads-on-the-frozen-megabase-jepa-encoder` (the frozen run; waiter 6983068 starts it) | | gpu2 |
+| `decoder-and-heads-on-the-megabase-jepa-encoder-trained-too` | `--freeze-core` dropped | gpu8 |
+| `same-recipe-from-random-weights-everything-trained` | `--init` and `--freeze-core` dropped | gpu9 |
+
+All take the first JEPA head run's `args:` line from its manifest. `heads-megabase-arms.sbatch` (ARM=trained |
+scratch; SMOKE=N and INIT for a check), `score-megabase-arm.sbatch`, `score-when-megabase-arm.sbatch`,
+`start-megabase-arms.sbatch` (**running as 6983266**: waits for `megabase-jepa-50000-encoder.pt`, starts both
+arms and three score waiters each). Scores: `stepK-<arm>-minus-megabase-jepa-encoder-frozen.json` (the
+question), `stepK-megabase-jepa-encoder-trained-too-minus-random-weights-everything-trained.json`,
+`stepK-<arm>-minus-krongenome-encoder.json`; an arm's score waits for the frozen run's score at that step.
+
+**Checks, 100 steps each on a 2080 Ti (6983121 trained on the shape-equal 90,000-step encoder, 6983120
+scratch; exit 0):** both build the 81.9 M-parameter model, peak 4.5 GiB; with the freeze dropped all 302
+encoder tensors moved (median relative change 0.26 %); from random weights none equals the encoder. **The
+step rate was not measured** (100 steps were mostly compilation): read it at step 1,000 of each arm (about
+00:15) and **correct the times under 653673842** (given there: frozen checkpoints about 01:55, 04:20, 14:15;
+the two arms, if 3 s a step, about 03:30, 07:40 and 00:20 on 23 Dec; readings 40 minutes later), and the
+jobs' comments (eta, next). About 50 card-hours for the two; D17 covers it.
+
+**The trainer's correction (653667455):** its donor tuning arms start about 04:35 and end about 09:50 (the full
+run's 120,000-step checkpoint comes about 04:30), keeping checkpoints at 1,000, 2,000, 3,000, 4,000 and
+5,000 steps: score the 120,000 checkpoint when it exists, and the arms along their checkpoints (one job per
+pair of checkpoints, labels `tuning-with-donor-windows-K` and `tuning-without-donor-windows-K`).
+
+**Owed, by the clock:** 23:20 see that all three megabase arms started; about 00:15 their rates and the
+corrected times; about 02:35 the first pair's 30,000-step reading and the megabase frozen run's 5,000-step
+reading; then each reading as it comes, posted in the JEPA topic under Anton's 653662904 (the three-arm
+question) with every run named in words; about 04:35 the donor score of the 120,000 checkpoint.
