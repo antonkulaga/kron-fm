@@ -2731,3 +2731,49 @@ everything runs; the overnight verdicts are posted.**
   must-have; NMR metabolomics, blood biochemistry and counts nice-to-have; phased whole genomes as astra said).
 - Builder told of the resume-check gap (653427767).
 - **Fable's weekly window is at 94 % (resets Fri 09:00): few and full turns.**
+
+21 Dec 14:05 CET. **Back after the weekly limit (about 08:00 to 13:50; another account is active now). The megabase
+window holds at 30,000; both gpu12 cards were lost to another user; the restart becomes an `--init` start.**
+- **Verdicts read 13:55 (posted to Anton 653513172, source `posts/jepa-report-21dec-1400.md`; the kept table is
+  not yet edited: owed):** megabase window at 30k 0.526 against 0.438 at 1 Mb of context, +0.088 [+0.072, +0.111]
+  (0.512 against 0.434 at 131 kb, +0.079 [+0.063, +0.097]); wide convolutional track encoder (81.3 M) 0.432:
+  -0.006 [-0.013, +0.002] against the control, -0.026 [-0.038, -0.015] against the KronLSTM track encoder, so the
+  KronLSTM gain is architecture; 32-base cells 0.439, +0.001 [-0.008, +0.008]. Stages at 30k against the 18-genome
+  KronLSTM predictor experiment (0.434): track genomes 0.424 (-0.010 [-0.024, +0.003]); plus genomes without
+  tracks and mitochondria 0.435 (+0.001 [-0.009, +0.011]); plus contact maps 0.427 (-0.007 [-0.016, +0.006]);
+  contacts between two windows 0.425 (-0.009 [-0.020, +0.002]).
+- **Megabase JEPA on everything (6975066): 1.02 s a step, 36.0 GB peak, step 19,700 at 13:56, 30k at about
+  16:50.** Readout waiters armed 13:57 (`probe_when_full2.sh`, logs `pwf-megabase-everything-*.log`): 10k, 20k,
+  30k at both contexts against the megabase-window experiment at the same step
+  (`probe-megabase-everything-<k>k-context-{1mb,131kb}.json`). No per-genome readout armed yet.
+- **Said to Anton (his "should we get proper JEPA steps"): at 30,000 the megabase-everything run keeps its card
+  and trains on to 150,000** (`--steps 150000`, keep 50000,100000,150000 added; the cosine restarts, since the
+  schedule runs to `--steps`; a resume takes a changed `--steps`: the check compares the encoder and the sources
+  only), about 34 h at 1.02 s a step, readings at 50k, 100k, 150k. **The job ends by itself at 30,000: resubmit
+  the same folder with the new `--steps`** (launcher: `STEPS=150000`, and the keep list edited).
+- **gpu12: both A100 cards are held by user bp2260's interactive job (6922709) since my jobs ended there (10:17,
+  12:45).** The megabase run on 18 genomes with the KronLSTM track encoder has no card (launcher ready). From
+  21:10 tonight three megabase runs want gpu13's two cards: **red ask to Anton (653514171, copy keep
+  `hd-cards-tonight` 653514236): default A, the 6 Dec run pauses (0.654 at 210k, 0.648 at 220k on the 24 tracks),
+  the megabase JEPA keeps card 1, the full run restarts on card 0.** Rigger asked about gpu12 and gpu11
+  (653514334). **On his answer: edit the keep to ✅ with the outcome.**
+- **Restart of the 64 bp full run: a resume refuses a changed mitochondrial store** (6975195, 6975196: "genomes,
+  held-out sets or context ids differ", `('mito', 'mito')`), and a new head needs an init (the builder). **So one
+  `--init` restart with every change: `restart-21dec/mkargs_init.py` + `init.sbatch`** (liver v2, `mito-v4`,
+  `dnase-rest-v3-bin32`, `AVG=1`, `ATAC=<store>` for a new head `atacrest`; real start `FROM_RUN=<C17 folder>`
+  after `scancel` of 6943260 in one command, new folder `N-SCRATCH64FULL-SP-C18`). **20-step check at 131 kb on a
+  small card: 6979087 (`check-init-all-changes`, AVG=1, ATAC=atac-rest-v2-bin32, from the kept 110,000).** Asked the
+  builder for the ATAC store with the shallow K562 series unobserved by 16:30 (653513970); else v2 as it is.
+  `atac-rest-v2` already hides the validation and test donors' 23 channels (builder a20843d, donor split
+  `interim/variants/donor-split-1000g-v1/`: 58 train, 8 validation, 15 test people with a phased genome).
+- **Averaged-stores continuation ended 12:45: fixed-window loss 1.633 at 105,000 against the run's 1.634.**
+  24-track rows of both 105,000 checkpoints: 6979063 (`scratch64full-105k`), 6979064 (`avgstores64full-105k`);
+  then a paired comparison on `eval2080/track24/pred/pred_128bp_<label>__ctx1048576.npy` (`track_pair_ci.py`).
+- **Memory for Anton's collaborators (fine-tuning topic, answered 653513582):** whole-model training at 131 kb
+  peaks at 5.14 GiB of tensors on a 2080 Ti (smoke 6969929). Inference peaks at 131 kb and 1 Mb are being
+  measured (6979062, `vram/infer-vram.sbatch`, nvidia-smi every second): post both there.
+- Decision amendment 992ec99 (ESM-2 stays; the exclusion is for imputed assay tracks) was landed by ppg-trainer
+  while I was out; pulled. UK Biobank: my lines optional (653514439).
+- Builder: JEPA resume check is 4c9a2f0 on `dna-builder` (`--stores-exchanged`); `tss3-stranded-v4-v2const-bin8`
+  and `atac-rest-v2-bin8` are ready for the JEPA lists. **Owed tonight: sync `dna-builder` into main; rebuild the
+  masked JEPA lists with those two stores under a new folder name (never in place).**
