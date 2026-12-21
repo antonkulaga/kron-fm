@@ -600,7 +600,7 @@ def train(out: Path,
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     if exchanged_now:                                    # said in the manifest: from this step on, other stores
         record["stores_exchanged"] = exchanged_now
-        print(f"--stores-exchanged: from step {step0} on another store under the same name: "
+        print(f"--stores-exchanged: from step {step0} on, other stores under the same names: "
               + ", ".join(exchanged_now), flush=True)
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
