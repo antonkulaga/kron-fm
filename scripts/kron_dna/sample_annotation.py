@@ -29,12 +29,36 @@ FIELDS = {"Organism": "species", "Biosample term name": "biosample_term", "biosa
           "replicates.library.biosample.donor.ethnicity": "ethnicity",
           "replicates.library.biosample.donor.strain_name": "strain", "Biosample treatment": "treatment",
           "replicates.library.biosample.genetic_modifications.category": "genetic_modification",
-          "replicates.library.biosample.disease_term_name": "disease", "Lab": "lab", "Date released": "date_released"}
-ADDED = ["source", "measured", "encode_experiment", *FIELDS.values(), "n_donors"]
+          "replicates.library.biosample.disease_term_name": "disease", "Lab": "lab", "Date released": "date_released",
+          "Assay title": "encode_assay", "Status": "encode_status"}
+AUDIT = {"audit.ERROR.category": "encode_audit_error", "audit.NOT_COMPLIANT.category": "encode_audit_not_compliant",
+         "audit.WARNING.category": "encode_audit_warning", "Perturbed": "encode_perturbed",
+         "Replication type": "replication_type"}
+ADDED = ["source", "measured", "role", "condition", "encode_experiment", *FIELDS.values(), "n_donors", *AUDIT.values()]
 OTHER = (("CNhs", "FANTOM5 CAGE"), ("BLUE", "Blueprint"), ("GSE", "GEO series"), ("GTEx", "GTEx"), ("TCGA", "TCGA"),
          ("4DNF", "4D Nucleome file"), ("SRR", "SRA run"), ("SRX", "SRA experiment"), ("ERR", "ENA run"),
          ("ERX", "ENA experiment"), ("DRR", "DDBJ run"), ("DRX", "DDBJ experiment"), ("T2T_", "T2T consortium"),
          ("liver_chip_villar2015", "Villar 2015 liver ChIP-seq"), ("Encode ", "ENCODE methylation, by biosample name"))
+
+
+# What a store family's targets are, for rows no ENCODE record answers: (prefix of the store's name, measured).
+# A row whose stores match none of these and has no ENCODE record is "unchecked", never "yes" (the first table of
+# 21 Dec read every unresolved row as measured, and so listed a model's scores as measurements).
+STORE_KIND = (
+    ("esm2-missense", "no: scores of the protein language model ESM-2, an auxiliary target"),
+    ("cage-fantom5", "yes"), ("liver-chip-villar2015", "yes"), ("cpg-wreath", "yes"), ("splice-usage-gtex", "yes"), ("splice-usage-local-gtex", "yes"),
+    ("splice-site-usage-gtex", "yes"), ("reporter-lentimpra", "yes"), ("strain-esc-atac", "yes"),
+    ("strain-hep-rna", "yes"), ("cage-k562-pilot", "yes"), ("chip-t2t", "yes"), ("rna-proseq-t2t", "yes"),
+    ("ntv3", "yes"), ("4dn-", "yes"), ("microc-", "yes"))
+
+
+def store_kind(stores: str) -> str:
+    """What the row's stores hold, from their names: one answer for all of them, else "unchecked"."""
+    kinds = set()
+    for name in filter(None, stores.split(",")):
+        hit = [m for prefix, m in STORE_KIND if name.startswith(prefix)]
+        kinds.add(hit[0] if hit else ("yes" if "-realigned-t2t-" in name else "unchecked"))
+    return kinds.pop() if len(kinds) == 1 else "unchecked"
 
 
 def distinct(value: str) -> str:
@@ -47,9 +71,20 @@ def distinct(value: str) -> str:
     return ",".join(seen)
 
 
-def from_report(row: dict) -> dict:
+def condition_of(out: dict) -> str:
+    """What was done to the sample or is known of its state, in one cell: treatment, genetic modification,
+    disease; '' when the record names none. The store's own label usually keeps the cell or tissue name alone."""
+    parts = [f"{name}: {out[k]}" for name, k in (("treated", "treatment"), ("modified", "genetic_modification"),
+                                                  ("disease", "disease")) if out.get(k)]
+    return "; ".join(parts)
+
+
+def from_report(row: dict, audit: dict | None = None) -> dict:
     out = {ours: distinct(row.get(theirs, "")) for theirs, ours in FIELDS.items()}
     out["n_donors"] = str(len(out["donors"].split(","))) if out["donors"] else "0"
+    out["role"] = "control" if out["encode_assay"].lower().startswith("control") else "experiment"
+    out["condition"] = condition_of(out)
+    out.update({ours: distinct((audit or {}).get(theirs, "")) for theirs, ours in AUDIT.items()})
     return out
 
 
@@ -68,21 +103,22 @@ def from_record(j: dict) -> dict:
     return out
 
 
-def annotate(inventory: list[dict], report: dict, single: dict, files: dict) -> list[dict]:
+def annotate(inventory: list[dict], report: dict, single: dict, files: dict, audit: dict | None = None) -> list[dict]:
     rows = []
     for x in inventory:
         e = x["experiment"] or ""
         add = dict.fromkeys(ADDED, "")
-        add["measured"] = "yes"
+        add["measured"] = "unchecked"
         via = files.get(e, {}).get("dataset", "").strip("/").split("/")[-1] if ENCFF.fullmatch(e) else e
         if ENCSR.fullmatch(via) and via in report:
-            add.update(from_report(report[via]), encode_experiment=via,
+            add.update(from_report(report[via], (audit or {}).get(via)), encode_experiment=via, measured="yes",
                        source="ENCODE experiment" if via == e else "ENCODE experiment, known by its file")
         elif ENCSR.fullmatch(via) and via in single:
             j = single[via]
             kind = j["@type"][0]
-            add.update(from_record(j), encode_experiment=via)
+            add.update(from_record(j), encode_experiment=via, measured="yes")
             if kind == "Annotation":
+                add["measured"] = "unchecked"
                 soft = sorted({(s.get("software") or {}).get("name", "?") for s in j.get("software_used", [])
                                if isinstance(s, dict)})
                 add["source"] = f"ENCODE annotation: {j.get('annotation_type', '?')}"
@@ -94,6 +130,7 @@ def annotate(inventory: list[dict], report: dict, single: dict, files: dict) -> 
             add["source"] = "ENCODE, record not fetched"
         else:
             add["source"] = next((name for prefix, name in OTHER if e.startswith(prefix)), "other")
+            add["measured"] = store_kind(x.get("stores", ""))
         rows.append({**x, **add})
     return rows
 
@@ -143,7 +180,12 @@ def main(experiments: Path, encode: Path, out: Path) -> None:
         report = {r["Accession"]: r for r in csv.DictReader(f, delimiter="\t")}
     single = {p.stem: json.loads(p.read_text()) for p in (encode / "single").glob("*.json")}
     files = {p.stem: json.loads(p.read_text()) for p in (encode / "files").glob("*.json")}
-    rows = annotate(inventory, report, single, files)
+    audit = {}
+    if (encode / "report-audit.tsv").exists():        # ENCODE's own quality flags per experiment
+        with (encode / "report-audit.tsv").open() as f:
+            f.readline()
+            audit = {r["Accession"]: r for r in csv.DictReader(f, delimiter="\t")}
+    rows = annotate(inventory, report, single, files, audit)
     out.mkdir(parents=True, exist_ok=True)
     with (out / "experiments-annotated.tsv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]), delimiter="\t")

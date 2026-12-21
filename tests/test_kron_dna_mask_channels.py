@@ -88,6 +88,12 @@ def test_a_row_is_annotated_from_its_own_record_and_an_imputation_is_no_measurem
     assert d["source"] == "ENCODE experiment, known by its file" and d["encode_experiment"] == "ENCSR000AAA"
     assert e["source"] == "FANTOM5 CAGE" and e["donors"] == "" and z["source"] == "ENCODE, record not fetched"
     assert o["source"] == "other" and a["assay"] == "DNase-seq"
+    assert (e["measured"], z["measured"], o["measured"]) == ("unchecked", "unchecked", "unchecked")   # never a default yes
+    cage, esm, mixed = sa.annotate([row("CNhs1", stores="cage-fantom5-v1-bin128,cage-fantom5-v2-bin32"),
+                                    row("ESM2 max", stores="esm2-missense-v1-bin1"),
+                                    row("x", stores="cage-fantom5-v1-bin128,unknown-store")], report, single, files)
+    assert cage["measured"] == "yes" and esm["measured"].startswith("no: scores of the protein language model")
+    assert mixed["measured"] == "unchecked" and sa.store_kind("gm12878-atac-realigned-t2t-v1-bin128") == "yes"
     donors = sa.donor_table(out, {"ENCDO1": {"Sex": "female", "Age": "53", "Organism": "Homo sapiens"}})
     one = {x["donor"]: x for x in donors}
     assert one["ENCDO1"]["sex"] == "female" and one["ENCDO1"]["experiments"] == 1 and one["ENCDO1"]["rows"] == 2
