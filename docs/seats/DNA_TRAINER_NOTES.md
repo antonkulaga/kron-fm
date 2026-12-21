@@ -2917,3 +2917,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   ... --mito-store mito-v6`; first reproduce `sources-masked-dnase-21dec/sources-krongenome-tracks.json` from C17's
   record to be sure of the arguments.
 - Next, in the handoff's order: the merge's tests about 20:30, the 6 Dec run's end 21:07, the 50,000 reading 23:20.
+- 18:59: the job watcher woke me for six of the builder's jobs (`kron-dna-build-*`, let go): its donor-draw tests
+  failed after 43 s (6981884) and run again as 6981916 with a check on the full run's recipe (6981915, gpu2), so the
+  donor draw lands later than 22:30. Filed kit #1498: after `/clear` the prompt hook tells this session it "was
+  never given the base" although its start showed all five parts (the seat's repository differs from the working
+  directory); the line repeats at each prompt and needs no second read.
