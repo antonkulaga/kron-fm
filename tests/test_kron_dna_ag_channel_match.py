@@ -106,3 +106,38 @@ def test_a_strand_declaration_it_does_not_know_and_a_pair_id_with_no_strand_are_
     assert AM.strand_of({}, "x_P") is None and AM.strand_of(dict(strand="unstranded"), "x_P") == "."
     with pytest.raises(ValueError, match="strand"):
         AM.ag_index([ag(0, "CAGE", "liver", "plus")])
+
+
+def test_by_condition_a_channel_is_matched_like_for_like_and_only_where_it_is_a_measurement():
+    ag = [dict(index_in_output=0, output_type="CHIP_TF", biosample_name="K562", transcription_factor="ATF1", histone_mark=None,
+               genetically_modified="false"),
+          dict(index_in_output=1, output_type="CHIP_TF", biosample_name="K562", transcription_factor="ATF1", histone_mark=None,
+               genetically_modified="true"),
+          dict(index_in_output=2, output_type="CHIP_TF", biosample_name="HepG2", transcription_factor="ATF3", histone_mark=None,
+               genetically_modified="true"),
+          dict(index_in_output=3, output_type="DNASE", biosample_name="H9", transcription_factor=None, histone_mark=None,
+               genetically_modified="false"),
+          dict(index_in_output=4, output_type="DNASE", biosample_name="aorta", transcription_factor=None, histone_mark=None)]
+    chip = lambda cell, factor: dict(assay="ChIP-seq", biosample=cell, target=factor)
+    store = dict(strand="unstranded", ids=["plain", "tagged", "atf3", "h9", "treated", "imputed", "aorta", "lost"],
+                 tracks=[chip("K562", "ATF1"), chip("K562", "ATF1"), chip("HepG2", "ATF3"),
+                         dict(assay="DNase-seq", biosample="H9", target=""), dict(assay="DNase-seq", biosample="H9", target=""),
+                         dict(assay="DNase-seq", biosample="aorta", target=""), dict(assay="DNase-seq", biosample="aorta", target=""),
+                         dict(assay="DNase-seq", biosample="aorta", target="")])
+    s = lambda **kw: dict(dict(measured="yes", condition="", treatment="", disease="", genetic_modification=""), **kw)
+    samples = dict(plain=s(), tagged=s(genetic_modification="insertion", condition="modified: insertion"), atf3=s(),
+                   h9=s(genetic_modification="insertion", condition="modified: insertion"),
+                   treated=s(treatment="estradiol", condition="treated: estradiol"),
+                   imputed=s(measured="no: predicted by avocado"), aorta=s())
+    rows = {r["id"]: r for r in AM.match_store(store, AM.ag_index(ag), samples)}
+    assert rows["plain"]["ag_tracks"] == [0] and rows["tagged"]["ag_tracks"] == [1]     # each its own kind of track
+    assert rows["plain"]["condition_match"] == "no condition on either side, AlphaGenome's other tracks left out"
+    assert rows["tagged"]["condition_match"].startswith("modified on both sides") and rows["tagged"]["condition"] == "modified: insertion"
+    assert rows["atf3"]["ag_tracks"] == [] and rows["atf3"]["condition_match"] == "unmodified here, modified in AlphaGenome"
+    assert rows["h9"]["ag_tracks"] == [] and rows["h9"]["condition_match"] == "modified here, unmodified in AlphaGenome"
+    assert rows["treated"]["ag_tracks"] == [] and rows["treated"]["condition_match"].startswith("treated or diseased")
+    assert rows["imputed"]["ag_tracks"] == [] and rows["imputed"]["condition_match"] == "no measurement (no: predicted by avocado)"
+    assert rows["aorta"]["ag_tracks"] == [4] and rows["aorta"]["condition_match"] == "no condition on either side"
+    assert rows["lost"]["ag_tracks"] == [] and rows["lost"]["condition_match"] == "no sample entry for this channel"
+    plain = {r["id"]: r for r in AM.match_store(store, AM.ag_index(ag))}                # without samples: as before
+    assert plain["plain"]["ag_tracks"] == [0, 1] and "condition_match" not in plain["plain"] and plain["imputed"]["ag_tracks"] == [4]

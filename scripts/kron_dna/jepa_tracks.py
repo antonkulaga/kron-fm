@@ -449,7 +449,12 @@ def train(out: Path,
                                             "regulariser's sample, so it tests many windows at once; 0: off"),
           seed: int = 0, log_every: int = 50, eval_every: int = 500, eval_windows: int = 16,
           save_every: int = 250, keep: str = typer.Option("1000,2000,5000,10000,20000,50000", help="steps kept"),
-          workers: int = 3) -> None:
+          workers: int = 3,
+          stores_exchanged: str = typer.Option("", help="on resume: stores (comma separated, STORE or SOURCE/STORE) "
+                                                   "that were exchanged on purpose since the checkpoint: another "
+                                                   "path or another record under the same name and channels (a "
+                                                   "rebuilt or a masked store). Without it a resume on a store "
+                                                   "that changed is refused")) -> None:
     dev = torch.device("cuda")
     torch.cuda.init()
     torch.manual_seed(seed)
@@ -524,6 +529,7 @@ def train(out: Path,
     scaler = torch.amp.GradScaler("cuda", enabled=dtype == "fp16")
     out.mkdir(parents=True, exist_ok=True)
     step0 = 0
+    stores_now, exchanged_now = J.store_identities(specs), []
     ck = out / "checkpoint.pt"
     jt_dicts = {n: jts[n].to_dict() for n in names}
     if ck.exists():
@@ -531,6 +537,20 @@ def train(out: Path,
         was = {n: J.filled(c_) for n, c_ in s.get("sources", {names[0]: s["jt"]}).items()}   # options added since
         if was != jt_dicts or s["dna_config"] != asdict(dcfg):
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
+        # a source's saved settings hold channel counts and store names, no path: a list rewritten in place on a
+        # rebuilt or masked store of the same channels would resume on the other store and say nothing (21 Dec 2026)
+        swapped = {x_.strip() for x_ in stores_exchanged.split(",") if x_.strip()}
+        if "stores" in s:
+            moved = J.store_changes(s["stores"], stores_now, swapped)
+            if moved:
+                raise typer.BadParameter(f"{ck} was trained on other stores: " + "; ".join(moved) + ". Name a store "
+                                         "exchanged on purpose with --stores-exchanged, or start a run of its own")
+            exchanged_now = [f"{a_}/{n_}" for a_, e_ in stores_now.items() for n_, v_ in e_.items()
+                             if s["stores"].get(a_, {}).get(n_) not in (None, v_)]
+        else:
+            exchanged_now = []
+            print(f"note: {ck} holds no record of its stores (older code): this resume cannot check them; from "
+                  "its next save it can", flush=True)
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
         emb.load_state_dict(s["emb"])
         if fuse:
@@ -578,6 +598,10 @@ def train(out: Path,
                   predictor=dict(kind=pred_kind, **(dict(width=pred_width, blocks=pred_blocks, heads=pred_heads)
                                                     if pred_kind != "mlp" else {})),
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
+    if exchanged_now:                                    # said in the manifest: from this step on, other stores
+        record["stores_exchanged"] = exchanged_now
+        print(f"--stores-exchanged: from step {step0} on another store under the same name: "
+              + ", ".join(exchanged_now), flush=True)
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
     log = open(out / "train.log", "a")
@@ -614,7 +638,7 @@ def train(out: Path,
     def save(path: Path, with_opt: bool) -> None:
         state = dict(dna_config=asdict(dcfg), jt=jt_dicts[names[0]], sources=jt_dicts, dna=dna.state_dict(),
                      track=trk.state_dict(), pred=pred.state_dict(), emb=emb.state_dict(), step=int(step),
-                     record=record)
+                     record=record, stores=stores_now)
         if fuse:
             state["fuse"] = fuser.state_dict()
         if readout_weight:
@@ -1067,7 +1091,10 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
             continue
         is_signed = np.repeat(np.array(src.table.signed), src.table.features)
         sharp = np.repeat(np.array(src.table.bins) <= readout_cell, src.table.features)   # at 64: every store
-        cols = np.flatnonzero(is_signed if methylation else ~is_signed & (sharp | (readout_cell >= 64)))
+        # --methylation reads the methylation stores alone: until 21 Dec 2026 it read every signed column, so a
+        # value store (reporter assay, missense scores) of a source was scored as methylation with them
+        is_methyl = np.repeat(np.array(src.table.methyl), src.table.features)
+        cols = np.flatnonzero(is_methyl if methylation else ~is_signed & (sharp | (readout_cell >= 64)))
         if not len(cols):
             skipped.append(sp["name"])
             continue

@@ -1,6 +1,7 @@
 """How much of our track output AlphaGenome 1 can be compared on: every channel of our heads matched to its tracks.
 
-    uv run python scripts/kron_dna/ag_channel_match.py AG_TRACKS.parquet OUT.json OUT.md NAME=STORE [NAME=STORE ...]
+    uv run python scripts/kron_dna/ag_channel_match.py AG_TRACKS.parquet OUT.json OUT.md [--by-condition] \
+        NAME=STORE [NAME=STORE ...]
 
 ``AG_TRACKS.parquet`` is AlphaGenome 1's human track dump (``index_in_output``, ``output_type``, ``Assay title``,
 ``biosample_name``, ``transcription_factor``, ``histone_mark``, ``strand``). A ``STORE`` is one of our binned track
@@ -22,11 +23,21 @@ tracks and a ``total RNA-seq`` one only its total tracks; a channel called just 
 both. Each row records how it matched (``strand``, ``ag_strands``, ``ag_titles``, ``match``), so a table built on
 the map can be cut by it.
 
+**With ``--by-condition`` a channel is matched like for like, on measurements only.** Each store's sample sidecar
+(``samples.json``, ``store_samples.py``) says per channel whether it is a measurement and what was done to the
+sample. A channel that is no measurement (an imputation) gets no match. A channel of a treated or diseased sample
+gets none: no name of AlphaGenome 1's 6,126 human tracks mentions a treatment or a disease, so its track of that
+cell is another condition. Genetic modification is the one condition AlphaGenome states (``genetically_modified``,
+on its TF ChIP-seq tracks: the tagged factors): a modified sample of ours takes only its modified tracks and an
+unmodified one only its unmodified tracks. Each row records ``condition`` (ours) and ``condition_match``. A store
+without a sidecar is refused rather than passed as unconditioned.
+
 Writes a count per head (channels, matched, the distinct AlphaGenome tracks they use) and the map itself, which a
 wider benchmark would score on. Nothing is predicted here; this only says how large such a benchmark could be.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -60,8 +71,9 @@ def kind_of(assay: str, target: str) -> str | None:
 
 
 def ag_index(rows: list[dict]) -> dict:
-    """``{(output type, biosample, factor or mark): [(track index, strand, assay title), ...]}`` from AlphaGenome's
-    dump; the factor is "" for the assays that have none, the strand ``+``, ``-`` or ``.``."""
+    """``{(output type, biosample, factor or mark): [(track index, strand, assay title, modified), ...]}`` from
+    AlphaGenome's dump; the factor is "" for the assays that have none, the strand ``+``, ``-`` or ``.``,
+    ``modified`` whether the track says its sample is genetically modified."""
     out: dict = {}
     for r in rows:
         o = str(r["output_type"])
@@ -70,7 +82,7 @@ def ag_index(rows: list[dict]) -> dict:
         if strand not in ("+", "-", "."):
             raise ValueError(f"AlphaGenome track {r['index_in_output']} of {o}: strand {strand!r}")
         out.setdefault((o, low(r.get("biosample_name")), who), []).append(
-            (int(r["index_in_output"]), strand, low(r.get("Assay title"))))
+            (int(r["index_in_output"]), strand, low(r.get("Assay title")), low(r.get("genetically_modified")) == "true"))
     return out
 
 
@@ -121,9 +133,29 @@ def pick(cands: list[tuple], strand: str | None, assay: str) -> tuple[list[tuple
     return got, how
 
 
-def match_store(store: dict, index: dict) -> list[dict]:
+def by_condition(got: list[tuple], sample: dict | None) -> tuple[list[tuple], str, str]:
+    """AlphaGenome's tracks for a channel narrowed to its sample's condition (see the module's text): the tracks
+    left, our condition in words, and how it was decided. ``sample`` is the channel's sidecar entry."""
+    if sample is None:
+        return [], "", "no sample entry for this channel"
+    said = str(sample.get("condition") or "")
+    if sample.get("measured") != "yes":
+        return [], said, f"no measurement ({sample.get('measured') or 'unchecked'})"
+    if sample.get("treatment") or sample.get("disease"):
+        return [], said, "treated or diseased sample: AlphaGenome names no such track"
+    modified = bool(sample.get("genetic_modification"))
+    left = [c for c in got if c[3] == modified]
+    if not left and got:
+        return [], said, ("modified here, unmodified in AlphaGenome" if modified else
+                          "unmodified here, modified in AlphaGenome")
+    how = "modified on both sides" if modified else "no condition on either side"
+    return left, said, how + (", AlphaGenome's other tracks left out" if len(left) < len(got) else "")
+
+
+def match_store(store: dict, index: dict, samples: dict | None = None) -> list[dict]:
     """One row per channel of the store: its id, the output type it would be scored in, AlphaGenome's tracks, and
-    how they were chosen (``strand`` of ours, ``ag_strands`` and ``ag_titles`` of theirs, ``match``)."""
+    how they were chosen (``strand`` of ours, ``ag_strands`` and ``ag_titles`` of theirs, ``match``). With
+    ``samples`` (channel id -> sidecar entry) the tracks are narrowed by :func:`by_condition`."""
     rows = []
     tracks = store.get("tracks") or [{}] * len(store["ids"])
     for k, (i, t) in enumerate(zip(store["ids"], tracks)):
@@ -132,9 +164,13 @@ def match_store(store: dict, index: dict) -> list[dict]:
         cands = index.get((kind, low(t.get("biosample")), who), []) if kind and kind != UNKNOWN else []
         strand = strand_of(store, str(i)) if cands else None
         got, how = pick(cands, strand, t.get("assay", ""))
+        extra = {}
+        if samples is not None and got:
+            got, said, decided = by_condition(got, samples.get(str(i)))
+            extra = dict(condition=said, condition_match=decided)
         rows.append(dict(channel=k, id=str(i), kind=kind, biosample=str(t.get("biosample", "")), factor=who,
                          ag_tracks=[c[0] for c in got], strand=strand, ag_strands="".join(c[1] for c in got),
-                         ag_titles=sorted({c[2] for c in got}), match=how))
+                         ag_titles=sorted({c[2] for c in got}), match=how, **extra))
     return rows
 
 
@@ -155,6 +191,8 @@ def summary(by_head: dict) -> dict:
 def main(argv: list[str]) -> None:
     import polars as pl
 
+    conditioned = "--by-condition" in argv
+    argv = [a for a in argv if a != "--by-condition"]
     ag, out_json, out_md, specs = Path(argv[0]), Path(argv[1]), Path(argv[2]), argv[3:]
     index = ag_index(pl.read_parquet(ag).to_dicts())
     by_head = {}
@@ -162,9 +200,27 @@ def main(argv: list[str]) -> None:
         name, _, path = s.partition("=")
         d = Path(path)
         rec = next(f for f in ("binned.json", "dense.json", "methyl.json") if (d / f).exists())
-        by_head[name] = match_store(json.loads((d / rec).read_text()), index)
+        samples = None
+        if conditioned:
+            if not (d / "samples.json").exists():
+                raise SystemExit(f"{d}: no samples.json; a store without its sample sidecar is not matched by condition")
+            raw = (d / rec).read_bytes()
+            side = json.loads((d / "samples.json").read_text())
+            if side.get("record_sha256") != hashlib.sha256(raw).hexdigest():
+                raise SystemExit(f"{d}: samples.json was joined to another record")
+            samples = {c["id"]: c for c in side["channels"]}
+        by_head[name] = match_store(json.loads((d / rec).read_text()), index, samples)
     sm = summary(by_head)
-    out_json.write_text(json.dumps(dict(summary=sm, map={h: r for h, r in by_head.items()}), indent=1))
+    out_json.write_text(json.dumps(dict(summary=sm, by_condition=conditioned, map={h: r for h, r in by_head.items()}),
+                                   indent=1))
+    if conditioned:
+        why: dict = {}
+        for rows in by_head.values():
+            for r in rows:
+                if "condition_match" in r:
+                    why[r["condition_match"]] = why.get(r["condition_match"], 0) + 1
+        for k, n in sorted(why.items(), key=lambda kv: -kv[1]):
+            print(f"  {n:5d}  {k}")
     tot = dict(channels=sum(v["channels"] for v in sm.values()), matched=sum(v["matched"] for v in sm.values()))
     lines = ["| Head | Channels | With an AlphaGenome 1 counterpart | Its tracks used |", "|---|---|---|---|"]
     for h, v in sm.items():

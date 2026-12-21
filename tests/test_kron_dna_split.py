@@ -185,12 +185,18 @@ def test_forward_split_equals_forward_eval(device, monkeypatch, arch, b, length,
         pieces, core_s = m.forward_split(seq, seg, ctx, extra, devices=[device, device], by=by)
         assert pieces[0].rows == (slice(0, b // 2) if b % 2 == 0 and by is None else slice(0, b))
         tol = dict(rtol=1e-4, atol=1e-5)
+        # The core states on a card: a length split differs from the whole pass by float32 round-off, spread over
+        # every position and no larger at the seam (measured on a 2080 Ti, 21 Dec 2026: largest difference 1.6e-5
+        # for v2 and 2.7e-5 for v2l on values near 0.8, per-position median 3e-6 to 8e-6, the same call twice
+        # bit-identical, a split by rows exactly zero). With atol 1e-5 one to four of 8,192 values of v2l fell
+        # outside. A split without its halo, the fault this test exists for, is off by more than 1e-2 (below).
+        core_tol = dict(rtol=1e-4, atol=1e-4 if device.type == "cuda" else 1e-5)
         assert torch.allclose(G.gather_split(pieces, "logits", device), logits, **tol)
         assert torch.allclose(G.gather_split(pieces, "ntv3", device), ntv3, **tol)
-        assert torch.allclose(core_s, core, **tol) and torch.allclose(m.last_epi, epi, **tol)
+        assert torch.allclose(core_s, core, **core_tol) and torch.allclose(m.last_epi, epi, **tol)
         assert m.last_ntv3 is None
         _, core_only = m.forward_split(seq, seg, ctx, extra, devices=[device, device], by=by, core_only=True)
-        assert torch.allclose(core_only, core, **tol)
+        assert torch.allclose(core_only, core, **core_tol)
         if (by or ("rows" if b % 2 == 0 else "length")) == "length":  # the halo is what makes it exact
             bad, _ = m.forward_split(seq, seg, ctx, extra, devices=[device, device], by=by, halo=0)
             assert not torch.allclose(G.gather_split(bad, "logits", device), logits, rtol=1e-2, atol=1e-2)

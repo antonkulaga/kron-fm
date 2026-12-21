@@ -347,7 +347,7 @@ def test_a_methylation_cell_reads_standardised_and_an_unknown_cell_reads_zero():
     v[:, 0] = [0.0, 1.0, 0.0, 1.0, np.nan, np.nan, 1.0, np.nan]       # known mean 0.6, spread 0.49
     v[2, 1] = 0.5                                                      # one known value: spread floored
     t = J.TrackTable({"m": sparse_store(v, 64)}, cell=64)
-    assert t.signed == [True] and t.n == 2
+    assert t.signed == [True] and t.n == 2 and t.methyl == [True]
     mean, std = t.stats[0]
     np.testing.assert_allclose(mean, [0.6, 0.5], atol=1e-3)
     np.testing.assert_allclose(std[0], np.std([0, 1, 0, 1, 1]), atol=1e-3)
@@ -362,6 +362,7 @@ def test_a_methylation_cell_reads_standardised_and_an_unknown_cell_reads_zero():
 def test_sparse_cells_finer_than_the_read_bin_average_over_the_known_ones_alone():
     v = np.array([[1.0], [np.nan], [3.0], [5.0], [np.nan], [np.nan], [np.nan], [-1.0]], dtype=np.float32)
     t = J.TrackTable({"v": sparse_store(v, 32, kind="value_binned")}, cell=64)
+    assert t.signed == [True] and t.methyl == [False]      # a value store is signed and is no methylation
     mean, std = t.stats[0]
     x, _ = t.read(0, 256)
     z = (v[:, 0] - mean[0]) / std[0]
@@ -1143,3 +1144,33 @@ def test_pairs_pad_to_the_largest_rectangle_and_a_window_without_a_partner_is_al
     assert (codes[1] == 4).all() and (ca[1] == -1).all() and bool(torch.isnan(target[1]).all())
     assert bool(torch.isnan(target[0, 1]).all()) and bool(torch.isnan(target[2, :, 1]).all())
     assert sep[0, 0].tolist() == [5, 5] and sep[2, :, 0].tolist() == [7, 7]
+
+
+def test_a_resume_sees_a_store_that_changed_under_the_same_name(tmp_path):
+    """The masked DNase store of 21 Dec 2026: the same 303 channels under the same head name at another path. The
+    saved settings of a source cannot tell the two apart; the stores' paths and record hashes can."""
+    def store(name, record, text):
+        d = tmp_path / name
+        d.mkdir()
+        (d / record).write_text(text)
+        return d
+
+    v2, v3 = store("dnase-rest-v2-bin8", "binned.json", '{"ids": ["a"]}'), store("dnase-rest-v3-bin8", "binned.json", '{"ids": ["a"], "masked": 1}')
+    rna, hic, bare = store("rna", "binned.json", "{}"), store("map-5kb", "hic.json", "{}"), tmp_path / "bare"
+    bare.mkdir()
+    spec = lambda d: [dict(name="human", genome="hg38", stores=[f"dnase303r:{d}", f"rna:{rna}", f"odd:{bare}"],
+                           contacts=[str(hic)]), dict(name="pig", genome="pig", stores=[f"liver:{rna}"])]
+    was, now = J.store_identities(spec(v2)), J.store_identities(spec(v3))
+    assert set(was["human"]) == {"dnase303r", "rna", "odd", "contacts:map-5kb"} and was["human"]["odd"]["record_sha256"] is None
+    assert was["human"]["rna"] == was["pig"]["liver"] and len(was["human"]["rna"]["record_sha256"]) == 64
+    assert J.store_changes(was, J.store_identities(spec(v2))) == []                   # the same list again
+    moved = J.store_changes(was, now)
+    assert len(moved) == 1 and moved[0].startswith("human/dnase303r: another path") and "v3-bin8" in moved[0]
+    assert J.store_changes(was, now, {"dnase303r"}) == [] and J.store_changes(was, now, {"human/dnase303r"}) == []
+    assert J.store_changes(was, now, {"pig/dnase303r"}) == moved                      # named for another source
+    (v2 / "binned.json").write_text('{"ids": ["a"], "rebuilt": true}')               # rewritten in place
+    assert J.store_changes(was, J.store_identities(spec(v2))) == [f"human/dnase303r: the record at {v2.resolve()} changed"]
+    fewer = J.store_identities([dict(name="human", genome="hg38", stores=[f"rna:{rna}", f"new:{rna}"])])
+    lines = J.store_changes(was, fewer, {"dnase303r", "new", "odd"})                  # a flag excuses no coming or going
+    assert "human/dnase303r: the store is gone" in lines and "human/new: the store is new" in lines
+    assert "pig: the source is gone" in lines and "human/contacts:map-5kb: the store is gone" in lines

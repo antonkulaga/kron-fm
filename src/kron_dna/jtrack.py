@@ -204,6 +204,9 @@ class TrackTable:
         self.read_bins = [self.cell if self.finest is None else 1 if st.kind == "cpg_sites"
                           else min(max(b, self.finest), self.cell) for st, b in zip(self.stores, self.bins)]
         self.signed = [st.kind == "cpg_sites" or st.kind in self.SPARSE for st in self.stores]
+        # which of the signed stores are methylation (single sites or a binned fraction): a readout "of the
+        # methylation" reads these alone; a value store (a reporter assay, a model's scores) is signed and is not
+        self.methyl = [st.kind in ("cpg_sites", "fraction_binned") for st in self.stores]
         self.stats = [sparse_stats(st) if st.kind in self.SPARSE else None for st in self.stores]
         for name, b, rb in zip(self.names, self.bins, self.read_bins):
             if self.cell % rb or (max(b, rb) % min(b, rb)):
@@ -882,6 +885,53 @@ def training_contigs(contigs, held_out: tuple[str, ...], length: int, grid: int)
             continue
         if r["end"] - r["start"] >= length + grid:
             out.append((ch, int(r["start"]), int(r["end"]), int(r["offset"])))
+    return out
+
+
+STORE_RECORDS = ("binned.json", "methyl.json", "cpg.json", "values.json", "dense.json", "splice.json", "labels.json",
+                 "hic.json", "contacts.json")
+
+
+def store_identities(specs: list[dict]) -> dict:
+    """What a run's sources read, to be saved with its checkpoint: per source and store (``stores`` by their
+    name, ``contacts`` and ``contacts_far`` by their folder's name) the resolved path and the sha256 of the
+    store's record; a store without one of ``STORE_RECORDS`` has ``record_sha256`` None. A source list names
+    stores by path, and two versions of a store can have the same channels (a rebuilt store, a masked copy): the
+    saved configuration of a source, channel counts and store names, cannot tell them apart."""
+    import hashlib
+
+    out: dict = {}
+    for sp in specs:
+        entry = {}
+        named = [tuple(str(x).split(":", 1)) for x in sp.get("stores") or []]
+        named += [(f"{key}:{Path(p).name}", str(p)) for key in ("contacts", "contacts_far") for p in sp.get(key) or []]
+        for name, path in named:
+            folder = Path(path)
+            rec = next((folder / r for r in STORE_RECORDS if (folder / r).is_file()), None)
+            entry[name] = dict(path=str(folder.resolve()),
+                               record_sha256=hashlib.sha256(rec.read_bytes()).hexdigest() if rec else None)
+        out[sp["name"]] = entry
+    return out
+
+
+def store_changes(saved: dict, now: dict, exchanged: set | frozenset = frozenset()) -> list[str]:
+    """Where the stores a run reads now differ from those its checkpoint was trained on: one line per store that
+    was added, left, moved to another path or whose record changed. A store named in ``exchanged`` (``STORE``, or
+    ``SOURCE/STORE`` for one source alone) may have another path and record; it may not appear or vanish."""
+    out = []
+    for src in sorted(set(saved) | set(now)):
+        a, b = saved.get(src), now.get(src)
+        if a is None or b is None:
+            out.append(f"{src}: the source is {'new' if a is None else 'gone'}")
+            continue
+        for name in sorted(set(a) | set(b)):
+            x, y = a.get(name), b.get(name)
+            if x is None or y is None:
+                out.append(f"{src}/{name}: the store is {'new' if x is None else 'gone'}")
+            elif x != y and name not in exchanged and f"{src}/{name}" not in exchanged:
+                what = "path" if x["path"] != y["path"] else "record"
+                out.append(f"{src}/{name}: another {what} ({x['path']} -> {y['path']})" if what == "path"
+                           else f"{src}/{name}: the record at {y['path']} changed")
     return out
 
 

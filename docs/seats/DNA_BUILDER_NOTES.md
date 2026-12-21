@@ -4,6 +4,8 @@ Cluster paths are written relative to two roots that this file does not name: `$
 folder) and `$KRON_FM_DATA` (the kron-fm data folder). The builder's own scratch is `$SCRATCH/kron-dna-build/`; the
 trainer's is `$SCRATCH/kron-dna/`.
 
+Diary: DNA_BUILDER_DIARY.md
+
 ## Started 2026-11-18
 
 Sources read: the priming, the kit's trainer and runner roles, the trainer's plan
@@ -4438,3 +4440,424 @@ train only bench9, rna42r and tss890; frozen 64 bp frame-and-protein checkpoint 
 131,072 tokens a step (563 updates per trained head at step 3,000). Score with a copy of `score.sh` (new
 paths and labels), `map21.json`, both strands, 1 Mb context, the same 41 chr8/chr9 windows. Which card the
 first three ran on is in their logs there (`kron-dna-hf-*.out`): read it before choosing a small card.
+
+### State at 2026-12-21 03:36 CET: liver stores need a resume option (built); 121 imputed DNase channels found; the sample table; the matched-context JEPA twin runs
+
+**1. The rebuilt liver stores could not be resumed on (the trainer's question 653384185).** `Stage.activate`
+refuses a further genome's store whose scales and non-zero means moved, also under `--xhead-rebuilt`; the 14
+`liver-chip-villar2015-v2-bin128` stores have their own constants (non-zero mean 1.19 to 2.53 times v1's for
+H3K27ac). Told in 653385080; the trainer chose the option (653385462). **Built: `--xhead-species-reunit HEADS`**
+(4024b9d: `activate(species_reunit=True)` excuses scales, non-zero means, record and path of a further genome
+only, writes the constants before and after into `store_changes`; a guard test and a resume-in-place test
+through the command). Checked against the run's kept checkpoint at step 105,000
+(`$SCRATCH/kron-dna-build/state/liver-reunit/check_resume.py`, `check-step105000.json`): plain and rebuilt
+refuse, the option takes all 14. Tests 141 passed and 39 skipped on a CPU node (job 6972705, base-CLI comparison
+ran); the 39 on a 2080 Ti: 144 passed, none skipped (job 6972706). Posted 653387196, 653390720. **Not done by
+me:** a step of the real command; the trainer's 20-step launcher run before the 12:00 restart is that check. The
+option is not on the run's code (ac2fb50): the restart needs 4024b9d merged.
+**Lesson:** a rebuilt store in another unit was handed over ("all checks pass") without asking what a resume
+does with it. Before a handover of a store a running head reads: open old and new through
+`xheads.open_store` and read `store_differences`; anything beyond `record_sha256` and the path is said
+in the handover with the option that takes it.
+
+**2. Anton, fine-tuning topic, 03:10 to 03:25 CET (653386921): "do we have a table of all samples we use with
+annotation data that we have (including phenotypes, age, sex, species, etc)?"; 653387370: "it is important because
+it affects tracks like rna-seq and methylation".** Done for ENCODE, posted 653389680:
+`scripts/kron_dna/sample_annotation.py` (ed823a8, test in `test_kron_dna_mask_channels.py`),
+`$SCRATCH/kron-dna-build/sample-annotation/v1/` (`encode/`: the fetched reports; `experiments-annotated.tsv`,
+`donors.tsv`, `summary.json`), copied to the private paper repository `results/sample-annotation/` (39df3ee).
+10,846 of 13,149 rows are ENCODE experiments (220 of them known by a contact-map file); 771 donors (734
+people, 37 mouse strains); sex 9,653 rows, life stage 9,572, age 8,613, health 5,497. Human RNA-seq: 254
+experiments, 208 donors, 66 pooled; human methylation: 127 experiments, 38 donors.
+ENCODE's `report.tsv` ignores `limit` and returns every record in one request (8 MB, 45 s through the proxy).
+**Owed:** the 2,176 rows of other sources (FANTOM5 CAGE 1,496 first: its sample table has sex, age, donor);
+the species trait table (`longevity/mammals-with-lifespan.tsv`, 123 mammals) joined by genome with the count
+of the 862 training genomes it lacks; the first reading of how much two tracks of one tissue differ with donor
+age and sex.
+
+**3. ⚠ 121 of the 303 channels of `hg38/dnase-rest` (v1, v2 at 128, 32, 8) are ENCODE Annotation records
+of type imputation (Avocado), not experiments.** Found by the join above (they are absent from the Experiment
+report). My selection of 28 Nov took them as DNase-seq because their files have the same output type. They are
+exactly the 121 channels with unobserved chrY stretches. Every run since 28 Nov reads them. No other store has
+any (every ENCODE accession and file checked); none is a benchmark track. **Asked Anton: 653389741, copy in
+human decisions 653389794 (❓ open). Default: they stay, marked as predicted.** Ready if he says yes:
+`hg38/dnase-rest-v3-bin32|8|128` (`mask_channels.py`, ed823a8: hard links, the record lists the whole layout
+as unobserved for the 121, `covered()` false everywhere; identity differs in `record_sha256` only, checked on
+ac2fb50 and on this branch); the trainer told in 653390720. Channel list:
+`$SCRATCH/kron-dna-build/sample-annotation/v1/imputed/channels.txt`.
+**When he answers:** edit ✅ in front of 653389794 with the outcome, write the decision into
+`docs/DECISIONS.md`, tell the trainer. **Rule from it: a selection from a public portal is checked by record
+type, not by file output type; the inventory gets a "measured" column.**
+
+**4. Finer JEPA cells at matched context (item 1 of the owed list, Anton 653374758).** Reused the trainer's
+16-base run of 19 Dec (`jepatracks/c16-conv-stop`, code a593832, two 32,768-base windows a step, 30,000 steps)
+as one side; trained only its twin with `--cell 64`: job 6972704 on a 2080 Ti of the small-card partition,
+`$SCRATCH/kron-dna-build/jepa-cell-matched/` (`train.sbatch`, `sources-of-c16-conv-stop.json` written from
+that run's record; worktree `.worktrees/run-cell-matched` at a593832: leave it until the job ends). Records
+differ in cell and parameter counts only. 0.62 s a step, ends about 08:25. Waiter jobs 6972975 (step 10,000) and
+6972976 (step 30,000) queue the trainer's `probe.sbatch` unchanged (code `run-b7fea1e`) into
+`readout-step10000.json` and `readout-step30000.json`. Posted 653390774. **Owed:** read each readout, post
+under 653374758 with both runs named in words and the paired interval; copy to the paper repository.
+
+**5. Prepared, not submitted: `atac-rest-v1`** (items 2a and 3): `$SCRATCH/kron-dna-build/atac-rest-v1/rest.tsv`,
+the 359 downloaded ATAC-seq experiments in no ATAC store (ids `ATAC|biosample|experiment`; 102 are the
+lymphoblastoid donors; all files present with the listed sizes; two of them, ENCSR487QSB and ENCSR628PLS, are
+benchmark tracks in `benchmark-rest`: **leave those two out of a training store**). Build with
+`prep.py tracks binned rest.tsv FILES OUT --name hg38 --bin 32 --workers 16 --exact` (own constants), then 8
+bases with `--constants` of the 32-base store; the 105-track store took 34 min on 16 cores.
+
+**Still owed from the list above this entry:** items 2 (donor store, donor table with populations, haplotype
+sequences), 3, 4 (`mito-v4`), 5 (upstream pull request), 6 (the 8-base averaged store, job 6968139 still
+assembling), 7; larger heads and parallel finer outputs of item 1; the retro and diary line of 20 Dec.
+
+### State at 2026-12-21 04:12 CET: D23 (imputed tracks out), the data audit, sidecars in every store, mito-v4, head arms and the ATAC store running
+
+**Anton decided the 121 imputed DNase channels: cut** (653392643, "I think we have to cut it"; D23 on main, written
+by the trainer; my human-decisions copy 653389794 closed with ✅). The trainer takes `dnase-rest-v3` at the 12:00
+restart and in every new JEPA run. The writer measured it on the wide benchmark: 56 of its 297 DNase channels are
+these imputations and are the only DNase tracks we lead on (653393178).
+
+**Anton, 03:55 CET (653392843): "check sample table to see if we have other ugly stuff, like leakage, synthetic
+data, wrongly annotated samples"; 653394135: "conditions can be useful as we can condition on them, we should
+always check if we have such info"; 653391932: public data is not sensitive (saved to memory and to the shared
+corrections file).** Astra took duplicates, donors and splits (hg38 split passes; 12 of the benchmark's 14 donors
+recur in training); the writer the dropped conditions. Mine, posted 653394950 and 653396315:
+- `sample_annotation.py` (d523539): `measured` is a rule (record type, else store family; default "unchecked",
+  after astra found my first table called the 8 ESM-2 missense channels measured), `role` (261 eCLIP control
+  experiments), `condition`, ENCODE status and audit categories (`encode/report-audit.tsv`).
+- ENCODE's flags over 7,387 experiments: 410 with an error (60 extremely low read depth, 50 DNase-seq extremely
+  low spot score, 9 WGBS extremely low coverage, 3 mouse macrophage histone with an inconsistent target, 4
+  inconsistent ontology term), 2,010 not compliant, one archived (ENCSR182EZJ, SK-N-SH ATAC-seq, in the atac
+  stores). Against the 64 bp full run's per-channel held-out scores at step 109,000
+  (`heldout-by-source-flag.tsv`): flags do not mark worse channels, except 45 very shallow ATAC, ChIP and CAGE
+  ones; Avocado's channels read 0.762 against 0.587 measured; **522 of the eCLIP head's 1,026 channels are
+  controls.** Proposed to Anton: cut nothing on flags.
+- Wide benchmark: the match to AlphaGenome is by assay, cell and factor; 347 of 3,728 matched channels have a
+  condition (252 tagged factors, 67 treated, 28 disease); list in the paper repository; the writer rescored
+  (653395357: the clean comparison is 3,577 channels, AlphaGenome 1 ahead by 0.040). **Owed to the writer: a
+  rebuilt wide benchmark on measured targets only, matched by condition** (needs AlphaGenome's own track
+  conditions: our dump kept assay, cell, factor and strand only).
+- `store_samples.py` (14f8120): `samples.json` beside the record of each of 238 stores (41,602 of 41,798
+  channels annotated). Unannotated: the realigned human T2T stores (astra's crosswalk, attachments of 653393722)
+  and `liver-chip-villar2015-v2` (experiment names carry the store version; the inventory predates them).
+  **Rerun it after any new store or a new table.**
+- **Open with Anton: the 8 ESM-2 missense channels stay or go** (653394950, human decisions 653395015 ❓;
+  default stay).
+- Rule for this seat from tonight: **a new store's selection table is joined to the source's record type, status,
+  audit flags and conditions before the build**, and its sidecar is written before the handover.
+
+**`atac-rest-v1` builds** (jobs 6973013 at 32 bases, 6973014 at 8 after it; worktree `.worktrees/run-atac-rest`):
+357 experiments. Of them 120 treated (60 K562 under compounds), 9 modified, 9 disease, 69 with ENCODE's "extremely
+low read depth". **Before the handover:** source check, `samples.json` (rerun `store_samples.py`; the inventory
+table has no rows for these experiments yet: rebuild `track_inventory.py` first or annotate from the report), the
+donor split (GM18907 and GM18861 are benchmark tracks and are left out; `lcl-atac-donors.tsv`, 84 donors in the
+haplotype store `interim/variants/haplotypes-1000g-hc-v1`, posted 653391195). Astra: 20 of the 84 also have MAGE
+expression (653392481).
+
+**`mito-v4` built and posted** (653395550; 8bfb1e9: `end_overlap`, `one_turn`, `--leave-out`): from
+`mito-v2`, 11 new records (3 cut to one turn, 3 units of a repeat, 5 whole), 4 left out, 18,244 records, 764 of
+850 roster species. Waits for astra's check, then the trainer's sampler check; runs keep `mito-v2`.
+
+**Head width and depth apart (item 1, second piece):** arms "wider heads, one layer" (256 x 1, job 6973057) and
+"deeper heads, same width" (128 x 2, job 6973058) on 2080 Ti cards, 3,000 steps each, code 322e21a in
+`.worktrees/run-headfit`; controls are the trainer's three arms of 15 Dec (`kron-dna/headfit/run-N|W|F`). Score
+job 6973087 after both (`$SCRATCH/kron-dna-build/headfit-apart/score.sbatch`: `five-arms-vs-380k.json`,
+`pair-*-minus-*.json`). **Owed:** read, post under 653374758 with every arm named in words.
+
+**Sources that failed tonight:** FANTOM5's server answers 503 through the proxy (sample table for 1,496 CAGE
+rows not joined): retry.
+
+### In flight at 2026-12-21 04:16 CET (the usage window is at 92 %; job ends are not shown until 07:40)
+
+- **`mito-v4`: astra's data review passed (653395879); the trainer runs the sampler check.** Nothing owed by me
+  until it answers.
+- **Upstream pull request NX-AI/KronLSTM pull 1** (Anton's fork branch `kronlstm-plain`, head 1893a98; the
+  review of 16 Dec asks for forward substitution and a valid mask on the chunked layer; upstream main has moved,
+  pull 2 is merged; the pull request is MERGEABLE, so **no rebase is needed**). Astra's fix (attachments of
+  653380539) is applied on the head as one commit, ba1ff7d, in the worktree
+  `/data/uq2347/scratch/upstream-pr/KronLSTM-pr1-fix` (branch `kronlstm-plain-review-fix`); its two files equal
+  astra's rebased copy; it merges into upstream main without conflict (`KronLSTM-pr1-fix-on-main`). Tests on a
+  2080 Ti in the upstream environment: job 6973300, `upstream-pr/work/kron-dna-build-upstream-pr1-fix-tests-6973300.out`.
+  **NOT pushed.** If the tests pass on both: `git -C /data/uq2347/scratch/upstream-pr/KronLSTM-pr1-fix push fork
+  kronlstm-plain-review-fix:kronlstm-plain` (a fast-forward of the fork branch, no rewrite), a short factual
+  comment on the pull request naming the commit and the tests, and the commit posted under 653380539. The pull
+  requests were opened by this seat on Anton's word of 7 Dec; a rebase or force-push stays his to ask.
+- **Jobs running:** JEPA twin 6972704 (ends about 08:25; readout waiters 6972975, 6972976), head arms 6973057 and
+  6973058 with the score job 6973087 after them, `atac-rest-v1` 6973013 then 6973014, the 8-base assemble
+  6968139 (writing `log1p.f16` since 23:18). Each is described in the two entries above.
+
+### Stopped at the usage limit (2026-12-21 04:20 CET)
+
+- **Sidecars complete:** `samples.json` rewritten in all 238 stores with astra's channel lookup (653396737;
+  `$SCRATCH/kron-dna-build/sample-annotation/v1/sidecar-channel-lookup-astra.tsv`; ab07b23, `--lookup`,
+  `--encode`): 41,798 of 41,798 channels annotated, 32,928 with a donor. **Not yet told to astra and Anton; not yet
+  copied to the paper repository (`stores-coverage.tsv`).** Still to do from astra's 653395937: the archived
+  SK-N-SH ATAC-seq ENCSR182EZJ is superseded by ENCSR587TRP (its file is still released): say so in the table.
+- **Upstream pull request fix: NOT pushed.** Test job 6973300's last lines when I stopped: `pick_card: no unclaimed card with 9000 MB free pick_card: no unclaimed card with 9000 MB free pick_card: no unclaimed card with 9000 MB free pick_card: no unclaimed card with 9000 MB free `. Read the whole
+  log before any push (steps in the entry above).
+- Everything else is as the two entries above say; the open questions with Anton are the 8 ESM-2 missense
+  channels (653394950) and nothing else.
+
+- **Upstream pull request fix, tests read (2026-12-21 05:03 CET):** job 6973300 on a 2080 Ti, upstream
+  environment: `tests/layers/test_kronlstm_plain.py` 24 passed, none skipped or failed, on the pull request branch
+  with the fix (ba1ff7d) and again merged into upstream main (3688183). **Still not pushed**: the next session
+  pushes it as a fast-forward of the fork branch and comments on the pull request (steps in "In flight" above).
+
+### State at 2026-12-21 07:45 CET: head and cell results posted, the upstream fix pushed, two stores in their handover checks
+
+The weekly usage window is at 94 % (resets Friday 09:00 CET): job ends do not wake this seat. Look with `squeue`.
+
+- **Head width and depth apart: posted 653426954** (paper repository `results/head-width-and-depth/`). Width
+  alone (256 x 1 against the trainer's fresh 128 x 1 of 15 Dec) +0.021 [+0.002, +0.035]; depth alone +0.000
+  [-0.012, +0.014]; a second layer on the wide head -0.006 [-0.014, +0.002]. One seed, 563 updates a head.
+  Worktree `.worktrees/run-headfit` can be removed (no job uses it).
+- **JEPA cells at matched context, 10,000 steps: posted in the same message** (`results/jepa-cell-size-matched-context/`):
+  16-base cells 0.378, 64-base cells 0.361, 64 minus 16 = -0.017 [-0.026, -0.007]. **Owed: the 30,000-step
+  verdict** (twin job 6972704 at step 25,800 at 07:40; waiter 6972976 queues the readout into
+  `jepa-cell-matched/readout-step30000.json`); post under 653374758; then remove `.worktrees/run-cell-matched`.
+- **Upstream pull request NX-AI/KronLSTM pull 1: fix pushed** (ba1ff7d on the fork branch `kronlstm-plain`, a
+  fast-forward; 24 tests passed on the branch and merged into upstream main) **and the review answered**
+  (issuecomment-7904041144). Told Anton and astra in 653427344. It waits for the maintainers. Worktrees
+  `upstream-pr/KronLSTM-pr1-fix` and `-on-main` can be removed once it is merged.
+- **Sidecars complete** (astra told, 653427504; paper repository updated).
+- **`tss3-stranded-v4-v2const-bin8` assembled (job 6968139, 10 h 12 min).** Handover checks running: identity and
+  `replaces` (job 6975068, `stranded-reps-v4/handover8.sbatch`, outputs `identity-…-bin8.json`,
+  `replaces-…-bin8.json`), source check on chr1 in 16 parts (array 6975069, `source-check-tss3-stranded-v4-v2const-bin8/`;
+  `collect_source_checks.py` reads them). **Owed:** read all three, one line to the trainer (the JEPA reads this
+  family at 8 bases), write its sidecar (`store_samples.py --only`), then remove `.worktrees/run-const`.
+- **`atac-rest-v1-bin32` built** (357 channels, 2 h 16 min; built-in check r at least 0.9985; constants in the
+  range of `atac-v2`). Sidecar written: every channel has a donor; 120 treated, 9 modified, 9 disease; **62 of
+  the 69 "extremely low read depth" experiments are one K562 compound series** (non-zero mean 1.91 against 0.77
+  for the rest); 3 of the 100 lymphoblastoid donors are shallow. Source check on chr1 in 8 parts: array 6975086
+  (`atac-rest-v1/source-check-atac-rest-v1-bin32/`). The 8-base build (6973014) runs since 05:53. **Owed:** read
+  the source check; hand the store to the trainer with these facts and the donor split; its 8-base sidecar when
+  that build ends (`sidecar-channel-lookup.tsv` already lists it).
+
+### State at 2026-12-21 13:09 CET: astra's list finished, two stores handed over, the resume check built. THE LIST OF WHAT IS OWED (read this entry first)
+
+No job of this seat is running. Branch `dna-builder` pushed at 4c9a2f0 before this entry; the trainer merged it
+into main up to 97df98d's successors at 51196a2 (not in that merge: ed823a8 and everything after).
+
+**Finished since the entry above:**
+- **Anton's list from astra (653374758), all three items, posted 653426954 and 653501599:** (1) head width helps
+  (+0.021 [+0.002, +0.035]), depth does not; (2) JEPA cell size at matched context: 16-base ahead at 10,000 steps
+  (0.378 against 0.361), level at 30,000 (0.4031 against 0.4024, -0.001 [-0.014, +0.017]); the earlier lead of
+  64-base cells was the 131 kb window; (3) parallel finer outputs: two heads on 32-base labels read 0.476 on their
+  12 tracks against 0.488 for fresh 128-base heads (not shown to differ), 0.506 for fresh wide heads, 0.667 for the
+  trained heads continued. Paper repository `results/head-width-and-depth/`, `results/jepa-cell-size-matched-context/`
+  (d35353b). Anton's question why a ridge beats trained heads answered with the head numbers (653501742).
+- **Anton decided: ESM-2 missense stays** (653482382, "obviosly ESM-2 stays"; my copy 653395015 closed ✅). The
+  cut is for imputed assay targets only; astra sent the trainer an amendment to D23.
+- **Handed to the trainer (653501431):** `hg38/tss3-stranded-v4-v2const-bin8` (identity differs in the record hash
+  only; `replaces` flags 0; source check 890 of 890, median 0.9999, min 0.9174, 125 below 0.99 against 63 for the
+  32-base sibling) and `hg38/atac-rest-v1-bin8` (built-in check at least 0.9986). `atac-rest-v1-bin32` handed
+  earlier (653428535). Sidecars written for all three.
+- **`jepa_tracks.py train --stores-exchanged`** (4c9a2f0; the trainer's request 653427767): the checkpoint holds
+  each store's path and record hash; a resume refuses a changed store unless named. GPU smoke 6975244 and 72
+  tests passed; reported 653502024. `species-probe --methylation` reads methylation stores alone (b734b48).
+- **Upstream pull request NX-AI/KronLSTM pull 1:** fix pushed and review answered (see above). Astra says Anton
+  asked for a rebase in a message to it (653380038, not readable by me); I asked Anton for one word in the thread
+  (653429090). **On his word: rebase `kronlstm-plain` onto upstream main and force-push; not before.**
+
+**Owed, in this order:**
+1. **The two `forward_split` failures for `v2l` on CUDA** (`tests/test_kron_dna_split.py::test_forward_split_equals_forward_eval`,
+   cases `cuda-1-4096-None-v2l` and `cuda-2-2048-length-v2l`, line 190: core states differ beyond rtol 1e-4,
+   logits and NTv3 output agree; on main before the merge too; the trainer's 653428627). Mine to judge: a
+   tolerance on that card or a real difference in the `v2l` split path. No run uses `forward_split`.
+2. **For the writer: the wide benchmark rebuilt on measured targets only, matched by condition.** Needs
+   AlphaGenome 1's own track conditions; our dump kept assay, cell, factor and strand
+   (`ag_channel_match.py`). The 95 treated or disease channels and the 56 imputed ones are listed in
+   `results/sample-annotation/`.
+3. **For the trainer and astra: the donor split of the 100 lymphoblastoid ATAC-seq channels** (82 with a phased
+   genome; a held-out group of people never trained on; the two benchmark donors out), promised in 653391195.
+   Astra: 20 of the 84 also have MAGE expression (653392481).
+4. **Rebuild the track inventory** (`track_inventory.py`) so `atac-rest-v1`, the liver v2 stores and the masked
+   `dnase-rest-v3` are rows of `experiments.tsv`; then `sample_annotation.py` and `store_samples.py` again.
+5. **FANTOM5's sample table** (1,496 CAGE rows without donor, sex, age): its server answered 503 through the
+   proxy at 03:40, 04:25 and 07:50 on 21 Dec. Retry; else EBI BioSamples.
+6. **Mitochondria:** the trainer's sampler check of `mito-v4` (astra passed it, 653395879); the 12 long scaffolds
+   and the two refused for inexact end overlaps, read by hand.
+7. **The data side of astra's proposal** (equal fresh heads on both frozen encoders, 653488404), offered to the
+   trainer in 653501742: only if it asks.
+8. Smaller: remove `upstream-pr/KronLSTM-pr1-fix` and `-on-main` once pull 1 is merged; the retro and diary line
+   of 20 and 21 Dec.
+
+**Rules earned on 21 Dec, not yet in the priming:** a store handed to a running head is opened old and new through
+`xheads.open_store` and `store_differences` is read before the handover; a selection from a public portal is
+checked by record type, status, audit flags and conditions before the build; a new store gets its `samples.json`
+before the handover; a table never defaults an unresolved row to "measured".
+
+### 2026-12-21 13:16 CET: Anton asked for trained heads on the JEPA encoder; two arms started on small cards (this entry is newer than the owed list above)
+
+**Anton, 12:1x CET, under my ridge post (653502563): "so are those heads training and how soon will we be able
+to recheck with them?"** Nothing was training: the trainer's experiment A (heads on the frozen 90,000-step JEPA
+encoder, megabase windows, an A100) ended at its planned 10,000 steps at 01:33 (0.508 on the 24 tracks); the
+trainer seat is at its weekly limit; all six A100 cards are held. Answered with the plan in 653502927 and started
+it under the default (each run passes 12 card-hours; he can say stop):
+
+| run | job | folder under `$SCRATCH/kron-dna-build/heads-on-frozen-encoders/` |
+|---|---|---|
+| fresh heads on the frozen JEPA encoder (the trainer's `jepaheads/mkargs.py`, window 131,072) | 6978665, gpu5 | `fresh-heads-on-the-frozen-jepa-encoder` |
+| fresh heads on the frozen KronGenome encoder, the control (`mkargs_control.py`: frame + protein 380,000, `--freeze-core --init-fresh decoder,heads,xheads,contact_head`) | 6978666, gpu6 | `fresh-heads-on-the-frozen-krongenome-encoder` |
+
+30,000 steps each, 131 kb windows, code ac2fb50 in `.worktrees/run-heads-frozen` (leave it until both end); the
+two argument lists differ in the encoder's shape flags, the `--init` file and `--init-fresh` only
+(`args-jepa.txt`, `args-control.txt`). Checkpoints kept at 5,000, 10,000, 20,000, 30,000. Waiter jobs 6978667,
+6978668, 6978669 queue `score.sbatch` at 5,000, 10,000 and 30,000 (the board's 24-track method, 1 Mb context;
+result `stepK-jepa-encoder-minus-krongenome-encoder.json`).
+**Owed: (1) the measured step rate and real times to Anton, promised "within the hour" of 13:25 (read
+`train.log`'s first report in both folders; update both jobs' comments with eta and next); (2) each reading
+posted under 653502563 with both runs named in words; (3) the paper repository.** What it cannot say: megabase
+context. The control keeps the KronGenome encoder's trained context and input rows; the JEPA arm's are fresh
+and frozen (its encoder never had them): say so with the result.
+
+**`forward_split` for `v2l` on CUDA (owed item 1):** diagnostic job 6978670
+(`$SCRATCH/kron-dna-build/state/split-v2l/diag.py`, output beside it): size and place of the difference per
+architecture, case and device, and the failing cases in float64. Read it and judge: round-off everywhere means a
+tolerance, a seam at positions means a fault in the split.
+
+### State at 2026-12-21 13:49 CET (after a reset at 13:17): head arms restarted once, donor split and FANTOM5 annotation done
+
+**The two head arms were restarted five minutes in.** The first pair (6978665, 6978666) would have died at its
+first evaluation: the recipe evaluates inside training at megabase windows, which does not fit an 11 GB card (the
+trainer's smoke of the same recipe, 6964912, ran out of memory exactly there). `heads.sbatch` now sets
+`--eval-window 131072`; the pair runs as **6978726 (JEPA encoder) and 6978727 (KronGenome encoder, the
+control)**, same folders, the three waiter jobs unchanged (6978667, 6978668, 6978669). The first 12 minutes
+of such a job are Triton kernel compilation (`ptxas` children, a fresh cache per job): the card idles and nothing
+is wrong. The first `step` line comes at step 1,000 (`--eval-every 1000`), so no rate can be read before it.
+Card memory at 13:37, before any evaluation: 5.9 GiB (JEPA arm), 5.7 GiB (control), posted for Anton's question on
+minimum card memory (653508442, fine-tuning topic; astra used it in its text for collaborators, 653509108).
+**Owed to Anton, first:** the measured rate and real times under 653502563 (JEPA topic) as soon as step 1,000 is
+printed, the comments of both jobs updated with eta and next; the card memory after the first evaluation as a
+correction under 653508442 if it rose; then each reading at 5,000, 10,000 and 30,000 steps.
+
+**`forward_split` for `v2l` on a card (owed item 1): round-off, not a seam.** Diagnostic 6978731
+(`state/split-v2l/diag.py`): the split differs from the whole pass by at most 1.6e-5 (v2) and 2.7e-5 (v2l) on
+values near 0.8, per-position median 3e-6 to 8e-6, no larger near the seam than elsewhere, the same call twice
+bit-identical, a split by rows exactly zero. One to four of 8,192 values of v2l crossed atol 1e-5. The test's core
+tolerance on CUDA is now atol 1e-4 (a split without its halo is off by more than 1e-2). First rerun failed
+because the fixture gives a `torch.device`, not a string (`device.type`); second run 6978920: read it, then
+commit `tests/test_kron_dna_split.py` and tell the trainer (its 653428627). Float64 was not possible (the model
+builds float32 input inside). One small-card node's card 3 (the node of job 6978863) answers "Unable to determine the device handle ... Unknown Error" to
+nvidia-smi: tell the rigger.
+
+**Inventory and sample table rebuilt (owed items 4 and 5), 467e19d, paper repository 6921cdf.**
+`track-inventory/v2`: 6,593 stores, 13,506 experiments (the 357 of `atac-rest-v1` are new and read by no run;
+liver v2 no longer counted twice: `experiment_key` drops a store's version inside a track name).
+`sample-annotation/v2`: FANTOM5's sample tables joined to all 1,496 CAGE rows (898 libraries; sex 1,168, stage
+894, age 353; no donor in FANTOM5's table). Fetched from the Life Science Database Archive's copy
+(`dbarchive.biosciencedbc.jp/data/fantom5/datafiles/LATEST/basic/`): FANTOM5's own server still answers 503
+through the proxy. `samples.json` rewritten in 241 stores (43,402 channels, all annotated; nothing fell).
+
+**Donor split (owed item 3), a20843d, paper repository d3c1195, posted 653511339 (fine-tuning topic).**
+`interim/variants/donor-split-1000g-v1/` (`split.tsv` for the whole panel by family, `record.json`). Of the 84
+ATAC-seq people with a phased genome: 3 seen (GM12878; GM18861 and GM18907, whose benchmark tracks train outside
+chr8/9), 58 train, 8 validation, 15 test. **`hg38/atac-rest-v2-bin32` and `-bin8`** = v1 with the 23 channels
+of validation and test people unobserved (hard links; checked through `open_store`; sidecars written). The
+trainer is to take v2, not v1. Offered to astra: a v2 of the split balanced over all MAGE donors if it sends the
+list.
+
+**Still owed from the list of 13:09:** item 2 (the wide benchmark on measured targets matched by condition, for
+the writer; needs AlphaGenome's own track conditions), item 6 (mitochondria: the trainer's sampler check, the 12
+long scaffolds), item 8 (the retro and diary lines of 20 and 21 Dec; the KronLSTM pull request's branches), and
+Anton's one word on rebasing the upstream pull request (653429090).
+
+### State at 2026-12-21 14:05 CET: rate posted to Anton, the trainer is back, three more things handed over
+
+**Head arms (6978726 JEPA encoder, 6978727 the control): step 1,000 after 42 and 36 minutes** (about 14 minutes
+of each is kernel compilation), so about 1.7 and 1.3 s a step by one interval. Posted to Anton under his question
+(653515195): 30,000 steps at about 04:30 and 01:40 on 22 Dec; readings at about 17:30 (5,000), 20:00 (10,000) and
+06:00 on 22 Dec (30,000). Job comments carry these times. Card memory after a full training and evaluation
+cycle is unchanged, 5.9 and 5.7 GiB (653515296, fine-tuning topic). A background wait reports step 2,000:
+**correct the times under 653515195 if they move by more than half an hour.** A head gets a labelled update in
+only 50 to 120 of 1,000 steps (windows are drawn over all genomes): said to Anton as the limit of an early reading.
+**Then, for each of 5,000, 10,000 and 30,000:** read `stepK-jepa-encoder-minus-krongenome-encoder.json` in the
+runs' folder, post it under 653502563 with both runs named in words and the control in full, copy it to the paper
+repository.
+
+**The trainer is back (13:50) and takes at about 17:00, in one `--init` restart of the 64 bp full run:** liver
+v2, `mito-v4`, `dnase-rest-v3-bin32`, the averaged stores if their comparison says so, and the new ATAC head.
+For it, built on its request (653513970, answered 653515144): **`hg38/atac-rest-v3-bin32` and `-bin8`** = v2
+with 62 shallow K562 channels also unobserved (60 under compounds or DMSO and 2 untreated, one laboratory, all
+flagged "extremely low read depth" by ENCODE; list in `atac-rest-v1/k562-compound-series-shallow.txt`). 85 of
+357 channels train nothing, 272 train; checked through `open_store` as v2 was; sidecars written. The 62 come
+back later by pointing the head at v2 with `--xhead-rebuilt`; the 23 of the donor split never do. It also said:
+`tss3-stranded-v4-v2const-bin8` and `atac-rest-v2-bin8` go into its next JEPA lists; it syncs `dna-builder`
+into main tonight. Anton has an open decision from the trainer on which megabase run pauses at 21:10 (653514171):
+not mine. Both large cards of one node are held by another user's job, so no large card is free.
+
+**Wide benchmark v3 (owed item 2), 6b935c3, paper repository ad21b6c, posted to the writer 653514369 (genomic
+benchmarks topic).** `ag_channel_match.py --by-condition`: 3,552 of v2's 3,728 channels are measured and have an
+AlphaGenome 1 track of the same condition (dropped: 95 treated or diseased, 56 imputed, 25 tagged on one side
+only); 95 kept channels have a narrowed AlphaGenome track list. Targets frozen in `track-wide/v3` (job 6979060).
+Interim, means only, on the 3,457 unchanged channels from the saved per-track scores: AlphaGenome 0.613,
+KronGenome frame + protein 380,000 0.572 (DNase-seq 0.793 against 0.729 on 233 measured channels).
+**Owed: the AlphaGenome pass on v3** (`ag-wide3.sbatch` in the scratch root; 9 minutes, a large card with 17
+GiB free and no running arm on it; its `REPO=` worktree `ag-wide2` no longer exists: make a worktree at the
+current commit and set it before submitting), then `track_pair_ci.py --rescale-a` with our prediction re-sliced
+to v3's channels, intervals, and the table in the same topic.
+
+**Also answered:** the trainer's two `forward_split` failures (653512937, test tolerance in 145132f, 65 passed on
+a card); the rigger told of the faulty card (653511944).
+
+### 2026-12-21 14:13 CET: donor split v2 for astra (newer than the handoff of 14:06; read with the two entries above)
+
+Astra sent its 729 MAGE donors and asked for a split balanced by population before RNA training, with the ATAC
+families locked (653516218). Done and answered (653517499, the file attached): `donor_split.py --keep
+--within-population` (9fe3d59, five tests), `interim/variants/donor-split-1000g-v2/`, paper repository 1af9731.
+MAGE: train 506, validation 77, test 146; every population in each part; all 84 ATAC-seq people and every
+family v1 placed as seen or balanced unchanged (astra's correction, 653518520: 575 of the 3,202 panel members,
+322 of the 729 MAGE donors, did move, all from families v1 had placed by hash; astra's cross-check passed),
+so `atac-rest-v2` and `-v3` stand; 8 MAGE donors in families the runs have seen stay
+in training (the same 8 astra flagged). Astra cross-checks it; nothing else is owed on the split unless it finds
+something. The handoff's line "astra may send the MAGE list" is closed by this.
+
+### State at 2026-12-21 14:39 CET (after a reset at 14:14): AlphaGenome on wide v3 queued behind the trainer's restart, mito-v5 built, head-arm times corrected
+
+**Head arms (6978726 JEPA encoder, 6978727 the control): second interval read at 14:33.** 1.78 and 1.30 s a
+step over steps 1,000 to 2,000; ends 04:23 and 00:22 on 22 Dec; kept checkpoints at 5,000 steps at 16:01 and
+15:22, at 10,000 at 18:29 and 17:10. Readings (a scoring job of about 70 minutes after the later checkpoint):
+**about 17:13, 19:41, and 05:35 on 22 Dec.** Posted under Anton's question (653523120, replaced once: the first
+send went out with blank times, see the memory on substituted values); both jobs' comments carry the times.
+`train_loss` 0.0000 from step 2,000 in `metrics.csv` is the recipe's (the trainer's run-a shows the same);
+the heads' own losses and update counts are in `xheads.csv` (93 to 247 updates a head at step 2,000).
+**Owed at each reading:** as the entry of 14:05 says. The event stream is throttled until about 18:00 (the
+5-hour window): no job end wakes me; my own background waits do.
+
+**AlphaGenome on `track-wide/v3`: job 6979434**, gpu13, `afterany:6943260` (the trainer's 64 bp full run,
+which its swap cancels at the next checkpoint, about 15:25; its restart is chained `afterany` mine through
+`restart-21dec/after.job`; the trainer's offer 653521895, answered 653522976). The script now takes its card
+through the shared `pickcard.sh` (20 GB needed), runs from `.worktrees/run-ag-wide3` (0838e24).
+**Scoring job 6979519** (`afterok`, compute): `track-wide/v3/score/score-v3.sbatch` writes `v3-all.json`
+(AlphaGenome folds against frame + protein 380,000 and all-normal 320,000) and `v3-no-splice.json`.
+**Owed:** read both, checks first (the unchanged 3,457 channels must read as the interim: AlphaGenome 0.613,
+ours 0.572), then the table by assay in the genomic benchmarks topic for the writer (best per column bold with
+a medal, a date-time per measurement, both models named in full), the paper repository, then remove
+`.worktrees/run-ag-wide3`. If 6979434 fails: rerun at the trainer's 21:10 pause, not before its restart.
+
+**Mitochondria (owed item 6): read and closed with `mito-v5`** (2cf08f2, paper repository 31848d9
+`results/mito-v5/`, posted 653523712 for astra's check). The 12 "long" scaffolds are not inverted two-copy
+forms: eleven are the circle read round 1.2 to 3.8 times with passes that differ in a stretch or two.
+`turn_read_by_rule` cuts the middle turn when the passes agree as the rule asks and the turn's genes read
+through: 5 new records (*Anolis sagrei*, *Trichomycterus rosablanca*, *Nerophis ophidion*, *Vanacampus
+margaritifer*, *Gnatocerus cornutus*), 769 of 850 roster species; 9 refused with their measures
+(`scaffolds-read-by-rule.tsv`). **Waits on astra's check, then the trainer's sampler check; today's restart
+keeps `mito-v4`.**
+
+**Upstream NX-AI/KronLSTM pull 1: approved by the maintainer at 13:23 CET, mergeable.** The rebase question to
+Anton is withdrawn (653518334): a force-push would replace the approved commits. Look tonight whether it is
+merged; then remove `upstream-pr/KronLSTM-pr1-fix` and `-on-main`.
+
+**Astra's cross-check of the donor split v2 passed** (653518520; my wording corrected above).
+
+**Still owed:** the nightly retro and diary lines of 20 and 21 Dec.
+
+### 2026-12-21 14:41 CET: stopped at the usage limit; what waits
+
+- A trial merge of origin/main into this branch (105 commits, notes and the ledger only) was **aborted, not
+  committed**: on the merged tree `tests/test_kron_dna_no_cluster_paths.py::test_no_tracked_file_names_this_account`
+  fails (line 69). Not read yet whether the name sits in main's files or in mine: read the failure before merging.
+- Background waits of this session die with it. Look with `squeue`: 6979434 (AlphaGenome on wide v3, about
+  15:25 to 15:40) then 6979519 (its scoring); the 5,000-step score of the head arms (result about 17:13).
+  The post for each head reading: `python reading.py STEP` in the head arms' folder prints it (checked on an
+  older result); send it under 653502563.

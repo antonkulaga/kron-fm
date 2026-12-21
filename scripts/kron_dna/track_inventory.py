@@ -65,12 +65,15 @@ def is_twin(track: dict) -> bool:
     return "multiply placed" in (track.get("output_type") or "") or str(track.get("target") or "").endswith("-multi")
 
 
+STORE_VERSION = re.compile(r"_v\d+[a-z0-9]*_bin\d+(?=_)")   # the version and cell size of a store inside a track's name
+
+
 def experiment_key(track: dict) -> str:
     """What makes two channels one experiment: the ``experiment`` field (the strands and resolutions of one
     experiment share it), else the id without its strand suffix."""
     e = str(track.get("experiment") or "").strip()
-    if e:
-        return e
+    if e:           # a name built from the store's own (``<family>_v2_bin128_<mark>``) is one experiment across rebuilds
+        return STORE_VERSION.sub("", e)
     i = str(track.get("id") or "")
     return re.sub(r"_(P|M|plus|minus)$", "", i)
 
