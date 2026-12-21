@@ -4954,3 +4954,138 @@ the handoff of this evening and in the entry above.
 **Anton, 21 Dec (human decisions, to all seats; now in the corrections file):** "For the future you have to
 give clear explanations like dropping learning rate". Say what changed in plain words first, with its size
 and timing, and keep what was measured apart from what might explain it.
+
+### State at 2026-12-21 18:57 CET (after a reset at 18:41): the donor draw built (f5839e2), its check on the full run's recipe and the wider tests running
+
+**`genome-train --donor-draw HEAD:STORE:SHARE`, with `--donor-split TABLE`.** For the trainer's tuning run:
+`--donor-draw atacrest:<interim>/variants/haplotypes-1000g-hc-v1:SHARE --donor-split
+<interim>/variants/donor-split-1000g-v2/split.tsv`. What it does, as built:
+- SHARE of the primary genome's training windows become donor windows. A person with a channel of HEAD observed
+  at the window is drawn, uniform over people; both haplotypes are written into the reference bases; **the
+  input became the diploid one** (`genome.diploid_channels`, 0.5 + 0.5 at a heterozygous position, made where
+  the soft bases are made; masked-base targets untouched, the target at a heterozygous position is the first
+  haplotype's base, and which haplotype is first is drawn per window).
+- A donor window trains that person's channel of HEAD and the masked bases only: no other head, no other
+  channel, no Regulatory Build label, contact or codon.
+- No donor window in a contig without a site of the panel: chr3, chr10, chr16 (left out of the panel), chrY,
+  chr8 and chr9 (held out), and 45 short contigs of other chromosomes. The row stays an ordinary reference row.
+- The donor of a channel is read from the head store's `samples.json` (`biosample_term`, GM for NA). On the
+  real stores (job 6981913): **59 people with the split, 82 without it** (the 23 others are the validation and
+  test donors, whose channels `atac-rest-v3` marks unobserved anyway; with `atac-rest-v2` only the split keeps
+  them out). At 131 kb: 256 of 300 draws gave a donor window (the rest fell on chr3, chr10, chr16), median 137
+  heterozygous positions and 252 bases changed per window, 87 ms a window.
+- Log: `donors.csv` (every 100 steps), and at each evaluation a line "donor windows: N since the last
+  evaluation, of K people, ...". Record: `run_record["donor_draw"]`.
+- **A thing the trainer must size around:** a head's loss is a mean over (window, channel) pairs, so in a batch
+  of 8 windows one donor window's single channel weighs 1 in about 1,900 against seven ordinary windows' 272
+  channels each. At batch 1 (the full run at 1 Mb) a donor window is the head's whole loss for that step.
+- **Not built:** held-out scoring still reads the reference for every channel. Scoring the 8 validation donors
+  on their own two haplotypes is a further piece (the same write at evaluation, the store `atac-rest-v2`).
+- Tests: `tests/test_kron_dna_donors.py`, 6, through (job 6981884's rerun); a version broken on purpose (second
+  haplotype not turned with a reverse-complemented row) fails them.
+
+**Running:** 6981915 on gpu2, the 40-step check at 131 kb on the full run's recipe (the trainer's
+`mkargs_init.py` with SMOKE=1, from C18's kept 115,000 checkpoint, share 1; script and output in
+`$SCRATCH/kron-dna-build/donor-draw/`, run folder `smoke1`), about 30 minutes; 6981916 on gpu2, the wider tests
+(donors, alleles, xheads cli and stage, mask channels, multigenome with `KRON_DNA_BASE_CLI`, split): **read its
+skip count.** Then answer the trainer under 653592105 (topic dna-builder) and push.
+
+**Still running from before:** head arms 6978726, 6978727 and the waiter 6978669; the 30,000-step reading at
+about 02:35 on 22 Dec (the entry above says how).
+
+### State at 2026-12-21 19:29 CET: the donor draw checked on the full run's recipe and handed to the trainer (653610756); a reset for context size next
+
+**The check, job 6981915 (exit 0, 29 minutes):** 40 steps at 131 kb on a 2080 Ti, the trainer's `mkargs_init.py`
+with SMOKE=1 from C18's kept 115,000 checkpoint, share 1 with the split. 16 of 40 windows human, 13 donor windows
+of 12 people, 3 on chr3, chr10 or chr16; 155 heterozygous positions and 266 bases changed per donor window; peak
+4.8 GiB (5.1 with the mito slice); 2.8 to 4.4 s a step; `atacrest` 11 labelled updates, mean training loss 4.78
+(not comparable with the full run's 6.66 at 1 Mb or the trainer's check's 4.18 from a fresh head). One step read
+12.5; the trainer's check without the option had 15.95 at one step. Run folder
+`$SCRATCH/kron-dna-build/donor-draw/smoke1` (two checkpoints of 1 GB: **remove the folder once the trainer's
+tuning run has started**).
+
+**The wider tests, job 6981916:** 198 passed, 2 skipped (both need two cards; the frozen-CLI comparison ran).
+
+**Told the trainer (653610756, under its yes 653592105):** the flag, the diploid input, 59 people with the split
+and 82 without (always pass `--donor-split`), where none is drawn, the log line, the check's numbers, and three
+things to size around: donor windows are about 0.34 x SHARE of all windows; a head's loss is a mean over
+(window, channel) pairs, so batch size sets a donor window's weight; a donor window trains no other human track.
+
+**Asked of the trainer, with a default:** held-out scoring still feeds the reference. Scoring each validation
+donor's channel on the reference and on that donor's two haplotypes is not built. Scoring is the trainer's: it
+says whether I build it or it does. **Default: I build it as a separate scoring option after the 30,000-step
+reading of the head arms, changing nothing in the trainer's evaluation** (about two hours of my work, one check).
+
+**From others, read:** the trainer's merge of `dna-builder` at 65a5285 into main: its suite's rerun is job
+6982157, due about 20:35; on a pass it lands. **Do not edit the `--stores-exchanged` message line of
+`jepa_tracks.py` before then** (the trainer reworded it in the merge, 71bebc4; 653609627). f5839e2 is not in
+that merge: it reaches main with the trainer's next sync. Astra (653609021): no strand swap in the 12 channels
+checked of the averaged stores; it would keep the original stores for the next run. Anton's two questions of this
+evening (the learning rate, the 40,000-step measurement) are about the megabase JEPA, answered by the trainer.
+
+**The 5-hour window was at 89 % at 19:13** (watcher lines are held until it resets, 23:00 by that line): look at
+the queue yourself for job ends.
+
+### State at 2026-12-21 19:38 CET: the trainer's yes to the scoring on donors' own haplotypes (653611243); a store fact corrected; the script designed, not yet written (the usage limit stopped the turn)
+
+**Corrected, to the trainer (my 653613055 under its 653611243):** `atac-rest-v2` does NOT observe the 8
+validation donors' channels. Read through `open_store(...).covered` on chr1 and chr8: v1 covers 77 training, 8
+validation, 15 test channels of the donor table; v2 and v3 cover 77, 0, 0. My line above "with `atac-rest-v2`
+only the split keeps them out" and the handoff's "observed in `atac-rest-v2-bin32`" were wrong. The trainer's
+launcher (`$SCRATCH/kron-dna/donortune/mkargs_donor.py`) keeps `atacrest` on v3, so the 8 rows of the head
+are untrained in C18 and in both tuning arms, and the run's own evaluation never scores them. Its arms need no
+change. The panel itself holds chr8 and chr9 sites (only chr3, chr10, chr16 are left out); training drops them
+through `AlleleSites(held_out=...)`: open it with an empty set for scoring.
+
+**Owed: `scripts/kron_dna/donor_score.py` (nothing written yet), told to the trainer as the default.** In
+`track_bench.py`'s form, three commands:
+- `targets OUT --store <atac-rest-v1-bin32> --panel --split --part validation|train [--people K] --windows 256
+  --seed 0`: non-overlapping 131,072-base tiles of chr8 and chr9 on the 128-base layout grid, no N, drawn by
+  seed; the part's people with a channel (`DonorDraw` with the part's people as its allowed set: generalise
+  `donors.train_part` to any part); targets (log1p, 32-base cells), windows.csv, READY.
+- `score OUT LABEL=CHECKPOINT --head atacrest`: per window the reference and each person's two haplotypes
+  (`AlleleSites.apply` on haplotypes 2k and 2k+1, `G.haplotype_channels`; the reference through the same
+  float path; both strands, the reverse complement made from the codes), `fp32` by default (small differences;
+  record the difference of two repeats of the reference as the noise floor). Saved float32
+  `[windows, 1 + people, cells, 1 + channels]`: column 0 the **shared readout** (mean over the trained rows of
+  the split's training people, 59 in the checkpoint's own store), then each scored channel's own row (flagged
+  untrained where the checkpoint's store does not cover it). `EK.forward_capped` does not take a float input:
+  whole-context forward only.
+- `report OUT`: at 128 bases. (A) Pearson per channel for the reference, the person's own haplotypes, another
+  person's (mean over the others), differences with window-bootstrap intervals. (B) between-person correlation:
+  targets standardised per channel, both sides centred across people per cell, pooled over cells and people;
+  own person, and people mismatched by cyclic shifts (with centring the mismatched value is mechanically
+  -r/(P-1): say so), all cells and peak cells (top 5 % of the mean measured signal). Per-window moments saved.
+- Tests on synthetic arrays plus one end-to-end on the toy model of `tests/test_kron_dna_track_bench.py` and
+  `hap_store` of `test_kron_dna_alleles.py`; a version broken on purpose must fail.
+- Then one check on a small card on C18's 115,000 checkpoint (validation part; then the train part with
+  `--people 16`), numbers to the trainer under 653611243, and the same on its control and donor arms.
+
+**Unchanged and still owed:** the head arms' 30,000-step reading at about 02:35 on 22 Dec (entry of 18:39).
+
+### State at 2026-12-21 20:14 CET: `donor_score.py` built (db0117b), tested, and running on C18's 115,000 checkpoint
+
+**Built as designed in the entry above** (`scripts/kron_dna/donor_score.py`: `targets`, `score`, `report`;
+`tests/test_kron_dna_donor_score.py`, 2 tests; `evalkit`'s capped forward takes a float input; `donors.part_of`).
+Tests: 56 passed, 11 skipped on a CPU node (job 6982415); on a card 48 passed, 3 skipped, all three "the
+end-to-end run is the CPU one" of `test_kron_dna_variant_bench.py` (job 6982416). Four versions broken on
+purpose fail. Differences from the design: the windows are tiles drawn by seed that every scored channel
+covers and that hold a site of the panel; the "shifted" readings replace the per-person "another person"
+control in the person-specific part (both sides are centred over the same people, so the shifted
+covariances and the matched one sum to zero: read the matched value against the shifted ones' scatter).
+
+**Timing, job 6982414 (2 windows, a 2080 Ti, fp32, 131 kb, both strands):** 405 s of kernel compilation, then
+8 s a window for 10 inputs (0.4 s a forward). Two reference runs give the same numbers to the last digit on a
+card, so the floor is zero. 59 trained rows of 59 training people make the shared readout; 0 of the 8
+validation channels have a trained row. Its two-window numbers are not a reading.
+
+**Running, both on the 115,000 checkpoint (`$SCRATCH/kron-dna-build/donor-score/score.sbatch`, env BENCH, ITEMS,
+CODE, PART, PEOPLE, WINDOWS, CONTEXT, CHUNK; code in `.worktrees/run-donor-score` at db0117b, to remove when
+the trainer's arms are scored too):**
+- 6982479, `donor-score/validation-8-people`: 8 validation people, 256 windows, due about 20:56.
+- 6982480, `donor-score/training-16-people`: 16 training people drawn by seed, 256 windows, own rows and
+  the shared one, due about 21:23.
+Each ends with `report` (in the job's log; `report.json`, `channels.csv`, `rows/` in the bench folder).
+**Owed:** post both readings to the trainer under 653611243 with what is measured and what is not; give it
+the command for its two arms (ITEMS takes several `LABEL=CHECKPOINT`); a 1 Mb context run only if asked
+(chunked, about ten times the time). `donor-score/smoke` may be removed.

@@ -1349,6 +1349,18 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                 "single-base alleles in place of the reference's (coordinates, tracks "
                                                 "and labels are unchanged; held-out and left-out chromosomes stay "
                                                 "the reference). The masked-base targets there are the person's bases"),
+                 donor_draw: str = typer.Option("", help="HEAD:STORE:SHARE, a pre-binned --xhead HEAD whose store's "
+                                                "samples.json names each channel's cell line, and an allele-site "
+                                                "STORE with genotypes (its samples.txt): SHARE of the primary "
+                                                "genome's training windows become donor windows (kron_dna.donors). "
+                                                "One is shown as both haplotypes of a person who has a channel of "
+                                                "HEAD observed there, 0.5 + 0.5 at a heterozygous position, and "
+                                                "trains that person's channels of HEAD and the masked bases only; "
+                                                "no other head, channel, label, contact or codon. None is drawn "
+                                                "in a contig without a site of STORE"),
+                 donor_split: Path = typer.Option(None, help="with --donor-draw: a split table (tab-separated, the "
+                                                  "columns sample_1000g and split); only its 'train' people are "
+                                                  "drawn, whatever HEAD's store observes"),
                  allele_only: bool = typer.Option(False, help="with --allele-sites: the main draw's loss is computed "
                                                   "and logged but takes no backward, so the allele loss alone "
                                                   "trains (a refit of the base head with --train-only head)"),
@@ -1955,6 +1967,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     hint_head, hint_n = None, 0                       # --xhead-hint: the head that reads a hint, its channels
     hint_stores: dict = {}                            # genome (None: the primary) -> its hint store
     hint_batch: list = []                             # the batch's hint rows (a window each, or None)
+    dip_batch: list = []                              # --donor-draw: [B, L] each row's second haplotype, if any row has one
     hint_tally = {"rows": 0, "with": 0, "shown": 0}   # training rows, those with a hint store, those not withheld
     hint_rng = np.random.default_rng([seed, 2031])    # its own stream: the windows drawn stay those of a run without
     if xhead_hint or file_hints:
@@ -2498,6 +2511,30 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             return window_, 0, None   # in gen.choice(0)): this row is not packed - one padded row, as without packing
         return cell_.row, cell_.n - 1, cell_
 
+    def donor_row(codes, at, take):
+        """--donor-draw, for a training row of the primary genome whose reference bases are ``codes[:take]``: the
+        donor drawn for it and the donor's second haplotype over the row ([len(codes)] uint8, N in the padding),
+        the first written into ``codes`` in place; (None, None) for a row that stays the reference - by the share,
+        because HEAD rests this step (--xhead-cycle), or because no donor can be drawn there (counted)."""
+        if dn is None or dn_rng.random() >= dn_share:
+            return None, None
+        d_ = None
+        if x_read["heads"] is None or dn_head in x_read["heads"]:
+            st_ = xstores[dn_head]
+            d_ = dn.pick(x_mask(st_, None) & x_cover(st_, None, at, take), at, dn_rng)
+        if d_ is None:
+            dn_tally["no_donor"] += 1
+            return None, None
+        a_, b_, n_ = dn.write(codes[:take], at, d_, dn_rng)
+        codes[:take] = a_
+        other_ = np.full(len(codes), 4, dtype=np.uint8)
+        other_[:take] = b_
+        dn_tally["rows"] += 1
+        dn_tally["bases"] += n_
+        dn_tally["het"] += int((a_ != b_).sum())
+        dn_tally["by"][d_] += 1
+        return d_, other_
+
     def sample(table, window=window, batch=None, gen=None, flip=False, mito_table=None, share=0.0, annot=0.0,
                extra=0.0, extra_force=None, genomes=(), force_genome=None, rep=False, pack=None, cum=None,
                tally_to=None, haps=False):
@@ -2529,6 +2566,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         xh_k = {n_: [] for n_ in x_keep_heads}             # and, for masked stores, the cells each channel supervises
         rep_rows = []
         hint_rows = []                               # --xhead-hint: each row's hint window, or None
+        dip_rows = []                                # --donor-draw: each row's second haplotype, or None
         rw_rows = []                                 # --repeat-loss-weight: each row's full repeat flags
         hole_rows = []                               # --hole-share: each row's hidden bases
         con_rows = []                                # --contact-weight: each row's (cells, target) or None
@@ -2538,6 +2576,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         left, more, cell, wrow = batch, 0, None, window   # windows to draw; rows left in the pack being filled, their
         while left or more:                               # bucket and length (cell None, wrow == window: a full row)
             rsrc = None                              # --repeat-channel: this row's repeat.u8, read at rsel
+            dn_k = dn_other = None                   # --donor-draw: this row's donor and second haplotype
             if more:                                 # a further row of the pack: the source its first row drew
                 more -= 1
             else:
@@ -2613,7 +2652,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 at, take = on_grid(at, take, c_off, c_len)
                 codes = np.full(wrow, 4, dtype=np.int64)
                 codes[:take] = XH.read_rows(bases, at, at + take)
-                if haps and hp is not None and hp_rng.random() < hp_share:   # --haplotypes: one person's alleles
+                if haps and dn is not None:                               # --donor-draw: a person's two haplotypes
+                    dn_k, dn_other = donor_row(codes, at, take)
+                if haps and hp is not None and dn_k is None and hp_rng.random() < hp_share:   # --haplotypes: one person's alleles
                     part_ = codes[:take].copy()
                     hp_tally["bases"] += hp.apply(part_, at, int(hp_rng.integers(0, hp.n_hap)))
                     codes[:take] = part_
@@ -2629,7 +2670,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 at, take = on_grid(at, take, r["offset"], r["len"])
                 codes = np.full(wrow, 4, dtype=np.int64)
                 codes[:take] = XH.read_rows(bases, at, at + take)
-                if haps and hp is not None and hp_rng.random() < hp_share:   # --haplotypes: one person's alleles
+                if haps and dn is not None:                               # --donor-draw: a person's two haplotypes
+                    dn_k, dn_other = donor_row(codes, at, take)
+                if haps and hp is not None and dn_k is None and hp_rng.random() < hp_share:   # --haplotypes: one person's alleles
                     part_ = codes[:take].copy()
                     hp_tally["bases"] += hp.apply(part_, at, int(hp_rng.integers(0, hp.n_hap)))
                     codes[:take] = part_
@@ -2639,6 +2682,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             flip_row = flip and gen.random() < 0.5
             if flip_row:
                 codes[:take] = G.reverse_complement(codes[:take].astype(np.uint8))
+                if dn_other is not None:
+                    dn_other[:take] = G.reverse_complement(dn_other[:take])
+            dip_rows.append(dn_other)
             if rep:                                  # a repeat is a repeat on either strand: reversed, not swapped
                 r_ = np.zeros(wrow, dtype=np.uint8)
                 if rep_rng.random() >= repeat_channel_drop and rsrc is not None:
@@ -2699,15 +2745,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                             h_[:take] = h_[:take][::-1].copy()
                 hole_rows.append(h_)
             if cstores is not None:                  # the primary genome's rows inside one contig of a held chromosome
-                ok_ = not (from_mito or xs is not None or fg is not None) and take >= unit
-                w_ = cstores.window(at, take, unit, flip_row) if ok_ else None
+                ok_ = not (from_mito or xs is not None or fg is not None or dn_k is not None) and take >= unit
+                w_ = cstores.window(at, take, unit, flip_row) if ok_ else None   # a donor window: another person's map
                 if w_ is not None and contact_anchors:       # --contact-anchors: (cells, target, anchors [C, tracks])
                     w_ = (*w_, cstores.window_anchors(at, take, unit, flip_row))
                 con_rows.append(w_)
             if codon_st is not None:                 # the row's genome's codons lying wholly in the row: the
                 ci_, cp_ = np.zeros(0, np.int64), np.zeros((0, 3), np.int64)     # primary's, or a --codon-species one's
                 cs_ = None
-                if not (from_mito or xs is not None) and take > 0:
+                if not (from_mito or xs is not None or dn_k is not None) and take > 0:   # nor a donor window's
                     cs_ = codon_st if fg is None else codon_sp.get(genomes[fg].name)
                 if cs_ is not None:
                     a_, b_ = np.searchsorted(cs_["first"], [at, at + take])
@@ -2719,7 +2765,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         cp_ = take - 1 - cp_
                 codon_rows.append((ci_, cp_, cs_))
             if epigenome_weight > 0:
-                if from_mito or xs is not None or fg is not None:         # no human Regulatory Build there
+                if from_mito or xs is not None or fg is not None or dn_k is not None:   # no human Regulatory Build
+                    # there; a donor window trains its donor's channels only
                     epi_t.append(np.zeros((wrow // epi_unit, n_epi), dtype=bool))
                     epi_v.append(np.zeros(wrow // epi_unit, dtype=bool))
                     epi_e.append(np.zeros(wrow // epi_unit, dtype=bool))
@@ -2738,13 +2785,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     cm_[e_["lo"]:e_["hi"]] = True
                 elif not from_mito and fg is None:                        # organelle windows have no nuclear tracks
                     n_h = ntv3["n_h"]
-                    if ntv3["dense"] is not None:
+                    if dn_k is not None:                                  # a donor window: the split, no NTv3 track
+                        pass
+                    elif ntv3["dense"] is not None:
                         nt[:take, :n_h] = XH.read_rows(ntv3["dense"], at, at + take)[:, ntv3["cols"]]   # pread
                     else:
                         for k_, arr_ in enumerate(ntv3["arrs"]):
                             nt[:take, k_] = arr_[at:at + take]
                     sp_[:take] = XH.read_rows(ntv3["split"], at, at + take)
-                    cm_[:n_h] = True
+                    cm_[:n_h] = dn_k is None
                 elif fg is not None and genomes[fg].name in x_species:   # a further genome with head stores: its
                     if genomes[fg].name in x_gsplit:                     # per-base split (orthologs held out), else
                         sp_[:take] = XH.read_rows(x_gsplit[genomes[fg].name], at, at + take)
@@ -2756,11 +2805,14 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 g_row = genomes[fg].name if fg is not None else None
                 for n_, st_ in xstores.items():           # primary rows, and further-genome rows of a species store
                     read_ = (xs is None and not from_mito and (x_read["heads"] is None or n_ in x_read["heads"])
-                             and (fg is None or n_ in x_species.get(g_row, ())))
+                             and (fg is None or n_ in x_species.get(g_row, ()))
+                             and (dn_k is None or n_ == dn_head))    # a donor window: its donor's head only
                     xh_t[n_].append((st_.window(at, take, wrow, flip_row, genome=g_row) if fg is not None else
                                      st_.window(at, take, wrow, flip_row)) if read_ else None)   # None: no zeros
-                    xh_m[n_].append(x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
-                                    else np.zeros(len(st_.ids), dtype=bool))
+                    m_ = (x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
+                          else np.zeros(len(st_.ids), dtype=bool))
+                    xh_m[n_].append(dn.channels(dn_k, m_) if read_ and dn_k is not None else m_)   # and of that
+                    # head the donor's own channels
                     if n_ in xh_k:                   # a row that reads no store (a mito slice row) has no 'at'
                         xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row) if read_ else None)
                 nt_t.append(nt)
@@ -2784,11 +2836,14 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         sp_[:take] = 4 if force_genome is not None else 1
                 for n_, st_ in xstores.items():
                     read_ = ((primary_ or (fg is not None and n_ in x_species.get(g_row, ())))
-                             and (x_read["heads"] is None or n_ in x_read["heads"]))
+                             and (x_read["heads"] is None or n_ in x_read["heads"])
+                             and (dn_k is None or n_ == dn_head))    # a donor window: its donor's head only
                     xh_t[n_].append((st_.window(at, take, wrow, flip_row, genome=g_row) if fg is not None else
                                      st_.window(at, take, wrow, flip_row)) if read_ else None)   # None: no zeros
-                    xh_m[n_].append(x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
-                                    else np.zeros(len(st_.ids), dtype=bool))
+                    m_ = (x_mask(st_, g_row) & x_cover(st_, g_row, at, take) if read_
+                          else np.zeros(len(st_.ids), dtype=bool))
+                    xh_m[n_].append(dn.channels(dn_k, m_) if read_ and dn_k is not None else m_)   # and of that
+                    # head the donor's own channels
                     if n_ in xh_k:                   # a row that reads no store (a mito slice row) has no 'at'
                         xh_k[n_].append(x_keep_row(st_, g_row, read_, at, take, wrow, flip_row) if read_ else None)
                 nt_t.append(np.zeros((wrow, 0), dtype=np.uint8))
@@ -2818,7 +2873,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         lab[:take], act[:take] = lab[:take][::-1].copy(), act[:take][::-1].copy()
                 labs.append(lab)
                 acts.append(act)
-                valid.append((np.arange(wrow) < take) & (not from_mito) & (xs is None) & (fg is None))
+                valid.append((np.arange(wrow) < take) & (not from_mito) & (xs is None) & (fg is None)
+                             & (dn_k is None))
 
         def stacked(ix):
             """Rows ``ix`` as tensors, and the heads' targets for them (what epi_batch, ntv3_batch, rep_batch hold)."""
@@ -2849,10 +2905,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             hole_ = [torch.from_numpy(rows(hole_rows))] if hole_rows else []
             con_ = [[con_rows[i] for i in ix]] if con_rows else []
             hint_ = [[hint_rows[i] for i in ix]] if hint_rows else []
+            dip_ = ([torch.from_numpy(np.stack([dip_rows[i] if dip_rows[i] is not None else seqs[i].astype(np.uint8)
+                                                for i in ix]))]         # a row with no donor: its own bases twice
+                    if any(dip_rows[i] is not None for i in ix) else [])
             out = [torch.from_numpy(rows(seqs)), torch.from_numpy(rows(segs)), torch.tensor([ctxs[i] for i in ix])]
             if labels:
                 out += [torch.from_numpy(rows(x)) for x in (labs, acts, valid)]
-            return tuple(out), (epi_, nt_, rep_, foc_, cod_, rw_, hole_, con_, hint_)
+            return tuple(out), (epi_, nt_, rep_, foc_, cod_, rw_, hole_, con_, hint_, dip_)
 
         if pack:                                     # one part per row length, the full window first
             parts = []
@@ -2861,7 +2920,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 parts.append((sum(row_wt[i] for i in ix) / batch, *stacked(ix)))
             return parts
         out, (epi_batch[:], ntv3_batch[:], rep_batch[:], foc_batch[:], codon_batch[:], rw_batch[:],
-              hole_batch[:], con_batch[:], hint_batch[:]) = stacked(range(len(seqs)))
+              hole_batch[:], con_batch[:], hint_batch[:], dip_batch[:]) = stacked(range(len(seqs)))
         return out
 
     dev = torch.device("cuda", torch.cuda.current_device())
@@ -3378,6 +3437,47 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         record["haplotypes"] = dict(path=hp_path, share=hp_share, haplotypes=hp.n_hap, sites=hp.counts["sites"])
         say(f"--haplotypes: {hp_share:g} of the primary genome's training windows carry one of {hp.n_hap:,} "
             f"haplotypes' alleles ({hp.counts['sites']:,} sites)")
+    dn, dn_head, dn_share = None, None, 0.0                         # --donor-draw: a person's own two haplotypes
+    dn_tally = {"rows": 0, "bases": 0, "het": 0, "no_donor": 0, "by": None}
+    dn_said = dict(dn_tally)                                        # what the last evaluation's line counted up to
+    dn_rng = np.random.default_rng([seed, rank, 2083, step])        # its own stream: the windows drawn stay the same
+    if donor_draw:
+        from kron_dna import alleles as AL
+        from kron_dna import donors as DN
+        dn_f = donor_draw.split(":")
+        try:
+            if len(dn_f) < 3:
+                raise ValueError("three parts, the store's path between the head and the share")
+            dn_head, dn_path, dn_share = dn_f[0], Path(":".join(dn_f[1:-1])), float(dn_f[-1])
+            if dn_head not in xstores or xstores[dn_head].kind not in XH_BINNED:
+                raise ValueError(f"{dn_head!r} is not a head of --xhead with a pre-binned store")
+            if isinstance(xstores[dn_head], XH.SpeciesStores) or not 0.0 < dn_share <= 1.0:
+                raise ValueError("HEAD is a head of the primary genome alone, and SHARE lies in (0, 1]")
+            if whole_contigs:
+                raise ValueError("not with --whole-contigs, whose rows are not windows")
+            dn = DN.DonorDraw.open(
+                AL.AlleleSites(dn_path, index.select("chrom", "start", "end", "offset"), set(val_chroms.split(",")),
+                               unit, unit, G.layout_fingerprint(index["chrom"], index["start"], index["end"],
+                                                                index["offset"])),
+                dn_path, xstores[dn_head].path, list(xstores[dn_head].ids), donor_split)
+        except (ValueError, OSError, KeyError) as err:
+            raise typer.BadParameter(f"--donor-draw HEAD:STORE:SHARE: {err}") from None
+        if not dn.names:
+            raise typer.BadParameter(f"--donor-draw: no channel of {dn_head} is of a person of the panel"
+                                     + (" in the split's training part" if donor_split is not None else ""))
+        dn_tally["by"] = np.zeros(len(dn.names), dtype=np.int64)
+        dn_said = dict(dn_tally, by=dn_tally["by"].copy())
+        record["donor_draw"] = dict(head=dn_head, path=str(dn_path), share=dn_share, input="diploid",
+                                    split=None if donor_split is None else str(donor_split), **dn.counts)
+        say(f"--donor-draw: {dn_share:g} of the primary genome's training windows are shown as both haplotypes of "
+            f"one of {len(dn.names)} people ({dn.counts['donor_channels']} of {dn_head}'s {dn.counts['channels']} "
+            f"channels) and train that person's channels of {dn_head} only; "
+            + (f"{dn.counts['people_kept_out_by_the_split']} people with a channel are outside the split's training "
+               "part and never drawn" if donor_split is not None else
+               "no --donor-split: every person with an observed channel may be drawn")
+            + f"; {dn.counts['contigs_with_sites']} of {dn.counts['contigs']} contigs hold a site of the panel")
+    elif donor_split is not None:
+        raise typer.BadParameter("--donor-split needs --donor-draw")
 
     def x_consts_on(name_):
         """Head ``name_``'s constants (scales, non-zero means, RNA flags) per card, moved once."""
@@ -3716,8 +3816,14 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                      block_hi, block_rng)).to(dev)
             inputs, targets, _, blk_at = G.hide_blocks(inputs, targets, blk_bins, unit,
                                                        exclude=jepa_block_heads == "exclude")
+        dip_other = dip_batch[0] if model.training and dip_batch and seq.dim() == 2 else None   # --donor-draw
         if model.training and soft_base_rate > 0:                       # [B, 6, L] fractional bases (heterozygous-like)
+            dip_first = inputs
             inputs = G.soft_base_channels(inputs, targets, soft_base_rate)
+            if dip_other is not None:   # a donor's heterozygous positions are its own two bases, not a drawn one
+                inputs = G.diploid_channels(dip_first, dip_other, targets, soft=inputs)
+        elif dip_other is not None:     # [B, 6, L]: 0.5 + 0.5 where the donor's two haplotypes differ
+            inputs = G.diploid_channels(inputs, dip_other, targets)
         if model.training and repeat_channel and rep_batch:
             extra_in = torch.zeros(seq.shape[0], n_in_extra, seq.shape[-1], device=dev)
             extra_in[:, G.EXTRA_INPUT_CHANNELS["repeat"]] = rep_batch[0].to(dev).float()
@@ -4136,7 +4242,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         loss = track = None
         for w_, rows_, sides_ in parts:
             (epi_batch[:], ntv3_batch[:], rep_batch[:], foc_batch[:], codon_batch[:], rw_batch[:], hole_batch[:],
-             con_batch[:], hint_batch[:]) = sides_
+             con_batch[:], hint_batch[:], dip_batch[:]) = sides_
             l_, t_ = loss_on(*rows_, **kw)
             loss = w_ * l_ if loss is None else loss + w_ * l_
             if t_ is not None:
@@ -4487,6 +4593,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 if fh_.tell() == 0:
                     fh_.write("step,rows_with_a_haplotype,bases_changed\n")
                 fh_.write(f"{step + 1},{hp_tally['rows']},{hp_tally['bases']}\n")
+        if dn is not None and main and (step + 1) % max(min(100, eval_every), 1) == 0:   # --donor-draw: so far
+            with open(out / "donors.csv", "a") as fh_:
+                if fh_.tell() == 0:
+                    fh_.write("step,donor_windows,people_drawn,bases_changed,heterozygous_positions,"
+                              "draws_without_a_donor\n")
+                fh_.write(f"{step + 1},{dn_tally['rows']},{int((dn_tally['by'] > 0).sum())},{dn_tally['bases']},"
+                          f"{dn_tally['het']},{dn_tally['no_donor']}\n")
         if al is not None and step % allele_every == 0:   # --allele-sites: its own windows and backward
             al_loss, al_st = AL.allele_loss(model, al, [(al.sample_haplotype if allele_haplotypes else al.sample)(
                                                 al_rng, allele_per_window) for _ in range(allele_batch)],
@@ -4878,6 +4991,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                           "peak " + ", ".join(f"{d_} {torch.cuda.max_memory_allocated(d_) / 2**30:.1f}"
                                               for d_ in split_devs) + " GiB")
                        + (f", tracks {tracks_note}" if tracks_note else ""))
+            if dn is not None:            # --donor-draw: donor windows since the last evaluation (this card's rows)
+                new_ = {k_: dn_tally[k_] - dn_said[k_] for k_ in ("rows", "bases", "het", "no_donor")}
+                say(f"donor windows: {new_['rows']:,} since the last evaluation, of "
+                    f"{int(((dn_tally['by'] - dn_said['by']) > 0).sum())} people, as both haplotypes "
+                    f"({new_['bases']:,} bases changed, {new_['het']:,} heterozygous positions); {new_['no_donor']:,} "
+                    f"more draws fell where no donor could be drawn; {dn_tally['rows']:,} donor windows so far")
+                dn_said = dict(dn_tally, by=dn_tally["by"].copy())
             if hole_pk is not None:       # --hole-share: holes placed since the last report
                 say(f"holes: {hole_count[0]:,} on distal DNase peaks, {hole_count[1]:,} uniform since the last report")
                 hole_count[:] = [0, 0]
