@@ -3212,3 +3212,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   20-step check on a small card is not possible at 1 Mb: 36 GB; check its arguments by a dry print and its first
   150 steps on the card).
 - The daily line for 21 Dec is posted (653697675); the diary's line for 21 Dec covers the evening (9de2b9d).
+- 00:16: **the direct readings (6984239, 6984238; posted under Anton's question, 653700526, source
+  `posts/contact-maps-gain-direct.md`; a paragraph in the kept table): "plus contact maps" against the same 27
+  track genomes +0.004 [-0.005, +0.017] (total RNA-seq +0.040 [+0.015, +0.072], ATAC-seq +0.006 [+0.002, +0.009]
+  higher); "plus contacts between two windows" +0.001 [-0.006, +0.009] (histone +0.009 [+0.001, +0.016]);
+  everything with the maps against the same data without -0.009 [-0.016, +0.001] (histone -0.013 [-0.022, -0.003],
+  ATAC-seq -0.004 [-0.009, -0.000] lower). No consistent gain at 131 kb.** The writer (653698174, corrected
+  653699879) and astra (653698231) answered the same question in agreement; **astra's design for the megabase
+  twin: the same seed, data order and schedule, only the contact loss off, both encoders read at 131 kb and at
+  1 Mb, at 30,000 (and 50,000 if it runs on).**
