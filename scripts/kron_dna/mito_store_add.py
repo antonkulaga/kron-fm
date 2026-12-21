@@ -65,6 +65,7 @@ MIDDLE = "own assembly, the middle turn of a scaffold read round the circle more
 BLOCK = 500                    # bases of a turn compared at a time with the scaffold's other pass over them
 MAX_DIFFERING = 0.15           # share of a turn's blocks that may differ from the other pass
 MAX_TURN = 1.5                 # a turn longer than this many times the relative's mitogenome is not taken
+MIN_COVER = 0.6                # of the bait protein, for a gene to count as found (the scan's own floor)
 
 
 # ---------------------------------------------------------------- pure parts (tested)
@@ -142,7 +143,8 @@ def period(seq: str, least: int, k: int = 24, step: int = 50, places: int = 3) -
 
 def gene_hits(paf: str, contig: str) -> list[dict]:
     """The scan's protein alignments on ``contig`` (miniprot's PAF, the query named ``accession|GENE``): gene, start,
-    end, residues matched, frameshifts and stop codons of each."""
+    end, residues matched, frameshifts and stop codons of each, and the share of the bait protein it covers
+    (unrounded: 301 of 502 residues is under a floor of 0.6 and must stay under it)."""
     out = []
     for line in paf.splitlines():
         a = line.split("\t")
@@ -150,7 +152,8 @@ def gene_hits(paf: str, contig: str) -> list[dict]:
             continue
         tag = {x[:2]: x[5:] for x in a[12:] if x[2:5] == ":i:"}
         out.append(dict(gene=a[0].split("|")[-1], start=int(a[7]), end=int(a[8]), match=int(a[9]),
-                        frameshifts=int(tag.get("fs", 0)), stops=int(tag.get("st", 0))))
+                        frameshifts=int(tag.get("fs", 0)), stops=int(tag.get("st", 0)),
+                        cover=(int(a[3]) - int(a[2])) / max(int(a[1]), 1)))
     return out
 
 
@@ -172,52 +175,91 @@ def middle_turn(seq: str, p: int, hits: list[dict] = (), k: int = 24, reach: int
     return 0, 0
 
 
+def other_pass_edits(seq: str, q: int, length: int, p: int, k: int = 20, band: int = 80) -> int | None:
+    """The edit distance (capped at ``band`` + 1) between ``seq[q:q + length]`` and the scaffold's other pass over
+    the same stretch, found where one of its ``k``-mers lies about ``p`` further on or back; the least over the
+    places found; None when none is found."""
+    n, slack, x = len(seq), max(p // 20, 64), seq[q:q + length]
+    best, tried = None, set()
+    for a in range(0, len(x) - k + 1, 20):
+        for sign in (1, -1):
+            lo = q + a + sign * p - slack
+            j = seq.find(x[a:a + k], max(lo, 0), max(lo + 2 * slack + k, 0))
+            at = j - a
+            if j >= 0 and at >= 0 and at + len(x) <= n and at not in tried:
+                tried.add(at)
+                d = edit_distance(x, seq[at:at + len(x)], band)
+                best = d if best is None else min(best, d)
+        if best is not None and best <= MAX_OVERLAP_EDITS * len(x):
+            break
+    return best
+
+
 def passes_compared(seq: str, s: int, e: int, p: int, block: int = BLOCK, k: int = 20) -> dict:
-    """The turn ``seq[s:e]`` against the scaffold's other pass over the same stretch, ``block`` bases at a time: a
-    block's partner is where one of its ``k``-mers lies about ``p`` further on or back. ``blocks``; ``twice_read``
-    (a partner found); ``differing`` (a partner with more than ``MAX_OVERLAP_EDITS`` edits per base, or none found
-    where the scaffold reaches a full block beyond: a stretch the two passes render differently, as a repeat array
-    of another length); ``edits`` over the blocks that agree."""
+    """The turn ``seq[s:e]`` against the scaffold's other pass over the same stretch, ``block`` bases at a time
+    (:func:`other_pass_edits`). ``blocks``; ``twice_read`` (another pass found); ``differing`` (another pass with
+    more than ``MAX_OVERLAP_EDITS`` edits per base, or none found where the scaffold reaches a full block beyond:
+    a stretch the two passes render differently, as a repeat array of another length); ``edits`` over the blocks
+    that agree."""
     seq, n, slack = seq.upper(), len(seq), max(p // 20, 64)
     out = dict(blocks=0, twice_read=0, differing=0, edits=0)
     for q in range(s, e, block):
-        x = seq[q:min(q + block, e)]
-        if len(x) < 2 * k:
+        length = min(q + block, e) - q
+        if length < 2 * k:
             continue
         out["blocks"] += 1
-        best, tried = None, set()
-        for a in range(0, len(x) - k + 1, 20):
-            for sign in (1, -1):
-                lo = q + a + sign * p - slack
-                j = seq.find(x[a:a + k], max(lo, 0), max(lo + 2 * slack + k, 0))
-                at = j - a
-                if j >= 0 and at >= 0 and at + len(x) <= n and at not in tried:
-                    tried.add(at)
-                    d = edit_distance(x, seq[at:at + len(x)], 80)
-                    best = d if best is None else min(best, d)
-            if best is not None and best <= MAX_OVERLAP_EDITS * len(x):
-                break
-        reached = q + p + len(x) + slack <= n or q - p - slack >= 0
+        best = other_pass_edits(seq, q, length, p, k)
         if best is None:
-            out["differing"] += reached
+            out["differing"] += q + p + length + slack <= n or q - p - slack >= 0
             continue
         out["twice_read"] += 1
-        if best > max(1, MAX_OVERLAP_EDITS * len(x)):
+        if best > max(1, MAX_OVERLAP_EDITS * length):
             out["differing"] += 1
         else:
             out["edits"] += best
     return out
 
 
-def genes_inside(hits: list[dict], s: int, e: int) -> dict:
-    """The genes whose alignment lies wholly in ``s``..``e``: how many, and the frameshifts and stop codons of each
-    gene's best alignment there (the most residues matched)."""
+def best_inside(hits: list[dict], s: int, e: int) -> dict[str, dict]:
+    """Per gene, its best alignment (the most residues matched) among those lying wholly in ``s``..``e`` and
+    covering at least ``MIN_COVER`` of the bait protein, the scan's own floor for a gene found: a short fragment
+    of a gene is not the gene (astra's review of mito-v5, 21 Dec 2026)."""
     best: dict[str, dict] = {}
     for h in hits:
-        if s <= h["start"] and h["end"] <= e and (h["gene"] not in best or h["match"] > best[h["gene"]]["match"]):
+        if s <= h["start"] and h["end"] <= e and h.get("cover", 1.0) >= MIN_COVER \
+                and (h["gene"] not in best or h["match"] > best[h["gene"]]["match"]):
             best[h["gene"]] = h
+    return best
+
+
+def genes_inside(hits: list[dict], s: int, e: int) -> dict:
+    """The genes found wholly in ``s``..``e`` (:func:`best_inside`): how many, and the frameshifts and stop codons
+    of each gene's best alignment there."""
+    best = best_inside(hits, s, e)
     return dict(genes=len(best), frameshifts=sum(h["frameshifts"] for h in best.values()),
                 stops=sum(h["stops"] for h in best.values()))
+
+
+def genes_undecided(seq: str, hits: list[dict], s: int, e: int) -> list[str]:
+    """The genes of the turn ``s``..``e`` whose bases differ between the passes (more than ``MAX_OVERLAP_EDITS`` a
+    base) while nothing says which pass is right: an alignment of the gene in another pass reads through as the
+    turn's does, or there is none to read. A gene whose other pass bears a frameshift or a stop codon is decided
+    for the turn. **When several comparisons are available, the closest pass decides** (:func:`other_pass_edits`
+    takes the least over the passes found): a gene the turn shares exactly with one other pass is corroborated by
+    it, though a third pass differ (*Nerophis ophidion*'s ND4L: the middle copy equals the last, the first differs
+    by 1 base in 294). **A missing comparison does not flag a gene**: where the scaffold has no second pass over
+    it (*Gnatocerus cornutus*'s COX1, COX2 and ND2) the gene is read once and taken on the turn's own reading. (*Vanacampus margaritifer*, 21 Dec 2026: COX1 is 12 bases shorter in the middle pass than in the
+    first, in frame, so both read through and no check of one pass alone sees it.)"""
+    out = []
+    for g, h in sorted(best_inside(hits, s, e).items()):
+        d = other_pass_edits(seq.upper(), h["start"], h["end"] - h["start"], e - s)
+        if d is None or d <= MAX_OVERLAP_EDITS * (h["end"] - h["start"]):
+            continue
+        others = [o for o in hits if o["gene"] == g and not (s <= o["start"] and o["end"] <= e)
+                  and o.get("cover", 1.0) >= MIN_COVER]
+        if not others or any(o["frameshifts"] == 0 and o["stops"] == 0 for o in others):
+            out.append(g)
+    return out
 
 
 def turn_read_by_rule(seq: str, verdict: str, relative_len: int, n_genes: int, hits: list[dict],
@@ -234,9 +276,10 @@ def turn_read_by_rule(seq: str, verdict: str, relative_len: int, n_genes: int, h
       and in one the genes of the end pass bore frameshifts where the inner pass of the same genes bore none.
       Taken when the middle half of the overlap agrees within ``MAX_OVERLAP_EDITS``.
 
-    Either way the turn must hold as many genes as the scan found on the scaffold, none with a frameshift or a
-    stop codon: the middle turn takes each base from the pass further from a scaffold end, and the genes say
-    whether that pass reads through."""
+    Either way the turn must hold as many genes as the scan found on the scaffold (each covering ``MIN_COVER``
+    of its bait), none with a frameshift or a stop codon: the middle turn takes each base from the pass further
+    from a scaffold end, and the genes say whether that pass reads through. And no gene may differ between the
+    passes while both read through (:func:`genes_undecided`): which pass is right is then not known."""
     n = len(seq)
     p = period(seq, max(relative_len // 2, 1)) if verdict == "long" else n - overlap
     if p <= 0 or p >= n:
@@ -245,7 +288,7 @@ def turn_read_by_rule(seq: str, verdict: str, relative_len: int, n_genes: int, h
     if not e:
         return seq, dict(period=p), f"repeats itself at {p:,} bases but no turn could be cut near its middle"
     m = dict(period=p, turns=round(n / p, 2), turn_start=s, turn_bases=e - s, **passes_compared(seq, s, e, e - s),
-             **genes_inside(hits, s, e))
+             **genes_inside(hits, s, e), genes_undecided_between_passes=genes_undecided(seq, hits, s, e))
     why = []
     if verdict == "long":
         if e - s > MAX_TURN * relative_len:
@@ -262,6 +305,9 @@ def turn_read_by_rule(seq: str, verdict: str, relative_len: int, n_genes: int, h
         why.append(f"{m['genes']} genes lie whole in the turn where the scaffold has {n_genes}")
     if m["frameshifts"] or m["stops"]:
         why.append(f"the turn's genes bear {m['frameshifts']} frameshifts and {m['stops']} stop codons")
+    if m["genes_undecided_between_passes"]:
+        why.append(f"the passes differ inside {', '.join(m['genes_undecided_between_passes'])} and no frameshift or "
+                   "stop codon says which pass is right")
     return (seq[s:e] if not why else seq), m, "; ".join(why)
 
 

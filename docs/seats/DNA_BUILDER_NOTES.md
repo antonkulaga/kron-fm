@@ -4575,10 +4575,10 @@ rows not joined): retry.
   review of 16 Dec asks for forward substitution and a valid mask on the chunked layer; upstream main has moved,
   pull 2 is merged; the pull request is MERGEABLE, so **no rebase is needed**). Astra's fix (attachments of
   653380539) is applied on the head as one commit, ba1ff7d, in the worktree
-  `/data/uq2347/scratch/upstream-pr/KronLSTM-pr1-fix` (branch `kronlstm-plain-review-fix`); its two files equal
+  `$SCRATCH/upstream-pr/KronLSTM-pr1-fix` (branch `kronlstm-plain-review-fix`); its two files equal
   astra's rebased copy; it merges into upstream main without conflict (`KronLSTM-pr1-fix-on-main`). Tests on a
   2080 Ti in the upstream environment: job 6973300, `upstream-pr/work/kron-dna-build-upstream-pr1-fix-tests-6973300.out`.
-  **NOT pushed.** If the tests pass on both: `git -C /data/uq2347/scratch/upstream-pr/KronLSTM-pr1-fix push fork
+  **NOT pushed.** If the tests pass on both: `git -C $SCRATCH/upstream-pr/KronLSTM-pr1-fix push fork
   kronlstm-plain-review-fix:kronlstm-plain` (a fast-forward of the fork branch, no rewrite), a short factual
   comment on the pull request naming the commit and the tests, and the commit posted under 653380539. The pull
   requests were opened by this seat on Anton's word of 7 Dec; a rebase or force-push stays his to ask.
@@ -4861,3 +4861,96 @@ merged; then remove `upstream-pr/KronLSTM-pr1-fix` and `-on-main`.
   15:25 to 15:40) then 6979519 (its scoring); the 5,000-step score of the head arms (result about 17:13).
   The post for each head reading: `python reading.py STEP` in the head arms' folder prints it (checked on an
   older result); send it under 653502563.
+
+### State at 2026-12-21 18:14 CET: 5,000-step reading and the wide v3 table posted, mito-v6 for astra's final check
+
+**A tool call was interrupted at the terminal at 14:41** (the 5-hour window stood at 100 % then). I waited and
+did nothing until Anton asked "Any jepa progress" in the JEPA topic (653558404, 16:40); I took that as his word
+to go on. My reading, not his words.
+
+**Head arms: 5,000 steps posted under his question (653586220).** On the board's 24 tracks: fresh heads on the
+frozen JEPA encoder 0.438, the control (fresh heads on the frozen KronGenome encoder, frame + protein 380,000)
+0.463, -0.026 [-0.056, +0.006], 11 / 13 tracks: not shown to differ. **My scoring job had scored 34 tracks**
+(the 24 and 10 eCLIP rows of the track table) and read -0.034 [-0.059, -0.012]; astra caught it and answered
+Anton first from my saved predictions (653559646). `score.sbatch` now passes `--panel
+track24/first-framep.json` and writes the 34-track file beside it; `reading.py STEP` prints the post and
+refuses a file that is not on 24 tracks. Scoring takes 27 minutes, not 70. **10,000 steps: score job 6981468
+started 18:10; then post `reading.py 10000` under 653558404** (edit the "Measured" words if the file is
+re-scored; add where the runs are). **30,000: about 03:00 on 22 Dec** (arms end about 02:26 and 00:56 by the
+last intervals; waiter 6978669). Each reading also goes into the paper repository,
+`results/heads-on-frozen-encoders/` (README table, the JSON files). `train_loss` in `metrics.csv` is
+non-zero at steps 1,000, 8,000 (both arms alike) and 11,000: the recipe's, no fault.
+
+**AlphaGenome on the condition-matched wide benchmark v3: done and posted for the writer (653586694).** Jobs
+6979434 (10 min on the card the trainer's restart freed) and 6979519. AlphaGenome 1 0.610, frame + protein
+380,000 0.568, ours − AlphaGenome -0.042 [-0.052, -0.030]; all-normal 320,000 0.563. Ours ahead on ATAC-seq
+(+0.033) and the 44 provisional splice rows by plain intervals, neither once widened. The checks written
+before held: the 3,457 unchanged channels read exactly as in v2's scoring (0.613, 0.572); the 95 narrowed
+TF ChIP-seq channels rise for AlphaGenome from 0.468 to 0.496. Paper repository 412eecf
+(`results/track-wide-v3-condition-matched/`). `.worktrees/run-ag-wide3` removed. Nothing more owed here
+unless the writer asks.
+
+**Mitochondria: `mito-v6` = v4 + four (768 of 850), for astra's final check (653589115).** Astra's review of
+v5 (653524634): *Vanacampus margaritifer*'s COX1 is 12 bases shorter, in frame, in the middle pass; four pass.
+The rule now refuses it itself (`genes_undecided`, eab91bb) and counts a gene only at 0.6 of its bait.
+`mito-v5` is not for use (its README says so). **Then the trainer's sampler check; a later restart takes v6.**
+
+**This file named the account in two lines** (the upstream pull request's worktree path), so
+`test_no_tracked_file_names_this_account` failed on this branch since 21 Dec morning; fixed. That was the
+failure on the trial merge of main.
+
+### State at 2026-12-21 18:24 CET: an --init fault found and fixed, the donor draw proposed, mito-v6 passed by astra
+
+**The trainer's two questions (653588958, topic dna-builder), answered 653591560.**
+1. **A fault of mine in the `--init` id matching.** A head column several genomes share (the mouse strains'
+   `mm10_b6:esc_atac` in `dnase196b`, column 609; `mm10_b6:hep_rna` in `rna462b`, column 1036) was named by
+   the last genome when the checkpoint's ids were rebuilt and by the first in the live head, so its readout row
+   was not copied: at the 64 bp full run's restart of 21 Dec (job 6980109) those two rows started fresh. Fixed
+   in 55c4b80 (`xheads.identity_channel_ids`; `cli.py`'s init path calls it, **the trainer's yes asked for
+   that cli.py change**). Test job 6981579 (xheads cli, stage, and the multigenome comparison with
+   `KRON_DNA_BASE_CLI`): **read its skip count and tell the trainer under 653588958.**
+2. **Donor haplotypes: nothing pairs a donor with its channel yet.** `--haplotypes` writes a random person's
+   haplotype with labels unchanged. Proposed: a donor draw inside `genome-train` (a donor whose channel of
+   `atac-rest-v3` is observed; both haplotypes written into the window from `haplotypes-1000g-hc-v1`; only
+   that donor's channel trained; no chr3, chr10, chr16), against the trainer's form of a `--genome` per
+   haplotype (116 genomes of 3.1 GB). **I said I start at 19:30 by default, about 3 hours of my work and one
+   smoke.** Found since: the training path already feeds soft inputs (`G.soft_base_channels` at the
+   `--soft-base-rate` step, `[B, 6, L]`), so the diploid input (`G.haplotype_channels`) fits there; a
+   row's channel mask today comes from its genome (`SpeciesStores.mask(genome)`), so the natural build is a
+   virtual genome per donor: hg38's bases with the donor's alleles written at read time, its store the donor's
+   channel. Read `multigenome.load_further_genomes` and the sampler (cli.py about 2500 to 2700) first.
+
+**`mito-v6` passed astra's data review (653590176).** Its two details are in af63dff (coverage unrounded; the
+closest other pass decides, said in the rule). **Waits for the trainer's sampler check only.**
+
+**Anton's "Explain 0.504, chart of its changes" (653591574, human decisions)** is about the megabase JEPA; astra
+took it (653591796). Not mine.
+
+### State at 2026-12-21 18:39 CET, before a reset for context size: 10,000-step reading posted, the donor draw is next
+
+**Head arms, 10,000 steps, posted under Anton's question (653596746):** fresh heads on the frozen JEPA encoder
+0.490, the control (fresh heads on the frozen KronGenome encoder) 0.515, -0.025 [-0.046, +0.001], 10 / 14
+tracks: not shown to differ, the gap unchanged from 5,000 (-0.026). JEPA encoder ahead on ATAC-seq
+(+0.017 [+0.011, +0.023]) and histone ChIP-seq (+0.025 [+0.009, +0.041]), behind on total RNA-seq
+(-0.103 [-0.176, -0.023]) and PRO-cap, in both readings. Paper repository row added. **30,000 steps: the arms
+end at about 02:04 (JEPA, 6978726) and 00:57 (control, 6978727) on 22 Dec; waiter 6978669 queues the scoring
+(27 minutes); reading at about 02:35: `python reading.py 30000` in the runs' folder, post under 653558404,
+add the row and the files to `results/heads-on-frozen-encoders/`, then say what 30,000 steps show and
+remove `.worktrees/run-heads-frozen`.**
+
+**The `--init` fix: tests through** (job 6981579, 112 passed, none skipped, the frozen-CLI comparison ran);
+the trainer said yes to the `cli.py` change and syncs tonight (653592105, answered 653593282). C17's own
+start at 91,000 lost the same two rows (the trainer's note).
+
+**`mito-v6`: passed astra's review and the trainer's sampler check (653592184).** Astra's wording is in the
+rule (commit after af63dff). Nothing owed.
+
+**The donor draw: the trainer's yes (653592105), build it now.** What it needs from me: the flag and its
+share, the donor read from `samples.json` of `atac-rest-v3`, a log line counting donor windows per
+evaluation, and which input it became. Its tuning run starts from the full run's latest kept checkpoint at
+131 kb on a small card and scores the 8 validation donors from `atac-rest-v2`. What I know of the code is in
+the handoff of this evening and in the entry above.
+
+**Anton, 21 Dec (human decisions, to all seats; now in the corrections file):** "For the future you have to
+give clear explanations like dropping learning rate". Say what changed in plain words first, with its size
+and timing, and keep what was measured apart from what might explain it.

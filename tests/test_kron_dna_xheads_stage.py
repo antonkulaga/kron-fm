@@ -699,3 +699,10 @@ def test_strains_of_one_species_share_a_channel_the_primary_genome_lacks(tmp_pat
     assert both.consts("cpu", genome="strain2")[1].tolist() == pytest.approx([0.6, 1.2])   # its own constants there
     with pytest.raises(ValueError):                           # the order matters: strain2 comes after strain1
         X.SpeciesStores(a, {"strain2": s2, "strain1": s1})
+    # a checkpoint's stage names its columns as the live head does, so an --init matches every readout row: the
+    # shared column bears the first strain's name (named by the last, it matched nothing and started fresh, 21 Dec)
+    assert X.identity_channel_ids(both.identity) == both.ids
+    assert X.identity_channel_ids(apart.identity) == apart.ids
+    assert X.identity_channel_ids(a.identity) == a.ids                                    # no further genome
+    gap = dict(both.identity, species={"strain1": dict(both.identity["species"]["strain1"], channels=[3])})
+    assert X.identity_channel_ids(gap) == ["h1"]             # a column no genome names: the primary's ids alone
