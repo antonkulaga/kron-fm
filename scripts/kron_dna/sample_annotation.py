@@ -6,7 +6,14 @@ beforehand (no signal data): ``report-experiments.tsv`` (ENCODE's report of ever
 ``single/<accession>.json`` for accessions the report lacks (other record types), ``files/<accession>.json`` for
 tracks known by a file accession only, ``report-HumanDonor.tsv`` and ``report-MouseDonor.tsv`` (the donor records). Rows of other sources keep their inventory columns and are named by source.
 
-    uv run python scripts/kron_dna/sample_annotation.py EXPERIMENTS.tsv ENCODE_DIR OUT_DIR
+FANTOM5 CAGE rows (``CNhs`` libraries) take FANTOM5's own sample tables when ``--fantom-sheets`` names their folder
+(``HumanSamples2.0.sdrf.xlsx``, ``MouseSamples2.3.sdrf.xlsx``, as published under ``datafiles/LATEST/basic``) and
+``--fantom-select`` the selection tables the stores were built from (``prep_fantom_ctss.py``; the file name in
+their ``url`` holds the library and FANTOM5's sample id). The table names no donor: "donor1" in a description is
+counted within one cell type, so ``donors`` stays empty and the description is kept whole in ``biosample_summary``.
+
+    uv run python scripts/kron_dna/sample_annotation.py EXPERIMENTS.tsv ENCODE_DIR OUT_DIR \
+        [--fantom-sheets DIR --fantom-select SELECT.tsv ...]
 """
 from __future__ import annotations
 
@@ -15,6 +22,9 @@ import csv
 import json
 import re
 import sys
+import urllib.parse
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 import typer
@@ -103,7 +113,77 @@ def from_record(j: dict) -> dict:
     return out
 
 
-def annotate(inventory: list[dict], report: dict, single: dict, files: dict, audit: dict | None = None) -> list[dict]:
+XL = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+NOT_STATED = ("", "na", "n/a", "?", "u", "unclassifiable", "select cell type", "anatomical system")
+SEX = {"m": "male", "f": "female", "male": "male", "female": "female", "mixed": "mixed", "mixture": "mixed"}
+
+
+def read_xlsx(path: Path) -> list[dict]:
+    """A spreadsheet's first sheet as one dict per row under its header row (text and numbers as text; the
+    standard library is enough for a flat table, and no spreadsheet package is a dependency here)."""
+    with zipfile.ZipFile(path) as z:
+        strings = ["".join(t.text or "" for t in si.iter(XL + "t"))
+                   for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall(XL + "si")]
+        rows = []
+        for r in ET.fromstring(z.read("xl/worksheets/sheet1.xml")).iter(XL + "row"):
+            cells = {}
+            for c in r.findall(XL + "c"):
+                v = c.find(XL + "v")
+                text = "" if v is None else strings[int(v.text)] if c.get("t") == "s" else (v.text or "")
+                cells[re.match(r"[A-Z]+", c.get("r")).group(0)] = text.strip()
+            rows.append(cells)
+    head = rows[0] if rows else {}
+    return [{head[k]: v for k, v in r.items() if k in head} for r in rows[1:]]
+
+
+def stated(value: str) -> str:
+    """A cell of FANTOM5's sample table, '' where it says nothing (its many spellings of undefined)."""
+    v = (value or "").strip()
+    return "" if v.lower() in NOT_STATED or v.lower().startswith(("undefined", "unknown")) else v
+
+
+def fantom_sample(row: dict) -> dict:
+    """Our fields from one row of FANTOM5's sample table. The header's own misspellings are matched by the word
+    in brackets. A plain number in the human table's age column is years (161 of the 164 rows that also say
+    "N years old" agree; the three that do not are kept as written, the age here and the stage beside it);
+    any other age text is kept as it stands, without a unit."""
+    get = lambda word: next((v for k, v in row.items() if word in k.lower().replace(" ", "")), "")
+    species = re.search(r"\(([^)]+)\)", get("[species]"))
+    species = species.group(1) if species else stated(get("[species]"))
+    age = stated(get("[age]"))
+    cell, tissue = stated(get("[celltype]")), stated(get("[tissue]"))
+    if cell.lower().startswith("cell mixture"):
+        cell = ""
+    out = dict(species=species, sex=SEX.get(get("[sex]").lower(), ""), age=age,
+               age_units="year" if species == "Homo sapiens" and re.fullmatch(r"\d+(\.\d+)?", age) else "",
+               life_stage=stated(get("[developmentalstage]")), biosample_term=cell or tissue,
+               biosample_term_id=stated(get("[ff_ontology]")), biosample_class=stated(get("[category]")),
+               biosample_summary="; ".join(x for x in (get("[description]"), tissue and f"tissue: {tissue}",
+                                                        cell and f"cell type: {cell}") if x),
+               lab=stated(get("[provider]")))
+    return out
+
+
+def fantom_samples(select_tables: list[Path], sheets: list[Path]) -> dict:
+    """Library (``CNhs...``) -> our fields: the selection tables give each library's FANTOM5 sample id (the
+    file name is ``<description>.<library>.<sample id>.<assembly>...``, percent-encoded twice in the table),
+    the sample tables give the sample."""
+    samples = {}
+    for p in sheets:
+        samples.update({r.get("Source Name", ""): r for r in read_xlsx(p)})
+    out = {}
+    for p in select_tables:
+        with p.open() as f:
+            for r in csv.DictReader(f, delimiter="\t"):
+                name = urllib.parse.unquote(urllib.parse.unquote(r["url"].rsplit("/", 1)[-1]))
+                m = re.search(r"\.(CNhs\d+)\.([^.]+)\.", name)
+                if m and m.group(2) in samples:
+                    out[m.group(1)] = fantom_sample(samples[m.group(2)])
+    return out
+
+
+def annotate(inventory: list[dict], report: dict, single: dict, files: dict, audit: dict | None = None,
+             fantom: dict | None = None) -> list[dict]:
     rows = []
     for x in inventory:
         e = x["experiment"] or ""
@@ -131,6 +211,7 @@ def annotate(inventory: list[dict], report: dict, single: dict, files: dict, aud
         else:
             add["source"] = next((name for prefix, name in OTHER if e.startswith(prefix)), "other")
             add["measured"] = store_kind(x.get("stores", ""))
+            add.update((fantom or {}).get(e, {}))            # FANTOM5's own sample table, where given
         rows.append({**x, **add})
     return rows
 
@@ -172,7 +253,9 @@ def donor_table(rows: list[dict], donors: dict) -> list[dict]:
     return out
 
 
-def main(experiments: Path, encode: Path, out: Path) -> None:
+def main(experiments: Path, encode: Path, out: Path,
+         fantom_sheets: Path = typer.Option(None, help="folder of FANTOM5's *Samples*.sdrf.xlsx"),
+         fantom_select: list[Path] = typer.Option([], help="selection table of a FANTOM5 CAGE store (repeat)")) -> None:
     csv.field_size_limit(10 ** 9)
     inventory = list(csv.DictReader(experiments.open(), delimiter="\t"))
     with (encode / "report-experiments.tsv").open() as f:
@@ -185,7 +268,8 @@ def main(experiments: Path, encode: Path, out: Path) -> None:
         with (encode / "report-audit.tsv").open() as f:
             f.readline()
             audit = {r["Accession"]: r for r in csv.DictReader(f, delimiter="\t")}
-    rows = annotate(inventory, report, single, files, audit)
+    fantom = fantom_samples(fantom_select, sorted(fantom_sheets.glob("*Samples*.sdrf.xlsx"))) if fantom_sheets else {}
+    rows = annotate(inventory, report, single, files, audit, fantom)
     out.mkdir(parents=True, exist_ok=True)
     with (out / "experiments-annotated.tsv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]), delimiter="\t")
@@ -204,10 +288,14 @@ def main(experiments: Path, encode: Path, out: Path) -> None:
     filled = lambda r, k: bool(r[k]) and set(r[k].split(",")) != {"unknown"}
     by_source = collections.Counter(r["source"] for r in rows)
     enc = [r for r in rows if r["source"].startswith("ENCODE experiment")]
+    f5 = [r for r in rows if r["source"] == "FANTOM5 CAGE"]
     summary = dict(encode_report_fetched=stamp, rows=len(rows), by_source=dict(by_source.most_common()),
                    not_measured=dict(collections.Counter((r["measured"], r["genome"], r["stores"]) and
                                                          f"{r['measured']} | {r['genome']} | {r['stores']}"
                                                          for r in rows if r["measured"] != "yes")),
+                   fantom5_rows=len(f5), fantom5_libraries_in_the_sample_tables=len(fantom),
+                   filled_of_fantom5_rows={k: sum(filled(r, k) for r in f5)
+                                           for k in ("species", "biosample_term", "sex", "age", "life_stage")},
                    encode_experiment_rows=len(enc),
                    filled_of_encode_experiment_rows={k: sum(filled(r, k) for r in enc) for k in FIELDS.values()},
                    experiments_with_more_than_one_donor=len({r["encode_experiment"] for r in enc

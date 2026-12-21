@@ -36,6 +36,10 @@ def test_two_strands_are_one_experiment_and_a_multiply_placed_twin_is_none():
     got = ti.tracks_of("binned.json", rec, "s-v1-bin32")
     assert len({(t["assay"], t["experiment"]) for t in got}) == 3
     assert {t["experiment"] for t in got} == {"ENCSR1", "x_u", "liver-donor"}
+    # a name stamped with its store's version and cell size is one experiment in the rebuilt store too
+    old, new = (dict(experiment=f"liver_chip_villar2015_{v}_bin128_H3K27acu") for v in ("v1", "v2"))
+    assert ti.experiment_key(old) == ti.experiment_key(new) == "liver_chip_villar2015_H3K27acu"
+    assert ti.experiment_key(dict(experiment="ENCSR000AAA")) == "ENCSR000AAA"
 
 
 def test_a_record_without_tracks_is_read_from_its_ids_and_a_contact_map_is_one_experiment():

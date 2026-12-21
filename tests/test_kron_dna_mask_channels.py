@@ -144,3 +144,59 @@ def test_a_channel_under_a_name_of_ours_takes_another_experiments_annotation_and
     far = ss.channel_rows(dict(ids=["z"], tracks=[dict(id="z", experiment="ours", assay="CAGE")]), "chm13", {}, key,
                           {"z": ("ENCSR7", "")}, lambda acc, assay: dict(assay=assay, donors="ENCDO3", measured="yes"))
     assert far[0]["donors"] == "ENCDO3" and far[0]["annotation_via"] == "ENCSR7" and far[0]["annotated"]
+
+
+def xlsx(path, rows):
+    """A minimal spreadsheet: inline shared strings, one sheet, empty cells left out as a real one leaves them."""
+    import zipfile
+    strings = sorted({v for r in rows for v in r if v != ""})
+    cell = lambda i, j, v: f'<c r="{chr(65 + j)}{i + 1}" t="s"><v>{strings.index(v)}</v></c>'
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    sheet = "".join(f'<row r="{i + 1}">' + "".join(cell(i, j, v) for j, v in enumerate(r) if v != "") + "</row>"
+                    for i, r in enumerate(rows))
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("xl/sharedStrings.xml", f"<sst {ns}>" + "".join(f"<si><t>{v}</t></si>" for v in strings) + "</sst>")
+        z.writestr("xl/worksheets/sheet1.xml", f"<worksheet {ns}><sheetData>{sheet}</sheetData></worksheet>")
+
+
+def test_a_fantom5_library_takes_its_sample_from_fantom5s_own_table_and_gets_no_donor(tmp_path):
+    head = ["Source Name", "Charateristics [ff_ontology]", "Charateristics [description]", "Characteristics [Category]",
+            "Chracteristics [Species]", "Characteristics [Sex]", "Characteristics [Age]",
+            "Characteristics [Developmental stage]", "Characteristics[Tissue]", "Characteristics [Cell type]",
+            "Characteristics [Provider]"]
+    xlsx(tmp_path / "HumanSamples2.0.sdrf.xlsx", [head,
+         ["11253-116F2", "FF:11253-116F2", "Prostate Epithelial Cells (polarized), donor1", "primary cells",
+          "Human (Homo sapiens)", "M", "56", "56 years old adult", "prostate", "epithelial cell", "Cell systems"],
+         ["10010-101B2", "FF:10010-101B2", "adipose tissue, adult, pool1", "tissues", "Human (Homo sapiens)",
+          "mixed", "UNDEFINED", "", "adipose tissue", "CELL MIXTURE - tissue sample", "N/A"],
+         ["10099-102C9", "FF:10099-102C9", "odd row", "cell lines", "Human (Homo sapiens)", "28", "fetal",
+          "UNDEFINED_DEV_STAGE", "UNDEFINED_TISSUE_TYPE", "unclassifiable", ""]])
+    xlsx(tmp_path / "MouseSamples2.3.sdrf.xlsx", [head,
+         ["453-14F2", "FF:453-14F2", "whole body, embryo E16", "developmental", "Mouse (Mus musculus)", "mixture",
+          "", "16 days embryo", "whole body", "CELL MIXTURE - tissue sample", ""]])
+    base = "https://example.org/basic/human.primary_cell.hCAGE/"
+    (tmp_path / "select.tsv").write_text("experiment\turl\n" + "".join(f"{e}\t{base}{n}\n" for e, n in (
+        ("CNhs1", "Prostate%2520Epithelial%2520Cells%2520%2528polarized%2529%252c%2520donor1.CNhs1.11253-116F2.hg38.nobarcode.ctss.bed.gz"),
+        ("CNhs1", "Prostate%2520Epithelial%2520Cells%2520%2528polarized%2529%252c%2520donor1.CNhs1.11253-116F2.hg38.nobarcode.ctss.bed.gz"),
+        ("CNhs2", "adipose%2520tissue%252c%2520adult%252c%2520pool1.CNhs2.10010-101B2.hg38.nobarcode.ctss.bed.gz"),
+        ("CNhs3", "odd.CNhs3.10099-102C9.hg38.nobarcode.ctss.bed.gz"),
+        ("CNhs4", "whole%2520body%252c%2520embryo%2520E16.CNhs4.453-14F2.mm10.nobarcode.ctss.bed.gz"),
+        ("CNhs5", "no%2520such%2520sample.CNhs5.99999-999Z9.hg38.nobarcode.ctss.bed.gz"))))
+    f = sa.fantom_samples([tmp_path / "select.tsv"], sorted(tmp_path.glob("*Samples*.sdrf.xlsx")))
+    assert set(f) == {"CNhs1", "CNhs2", "CNhs3", "CNhs4"}                       # a library without a sample row: none
+    a = f["CNhs1"]
+    assert (a["species"], a["sex"], a["age"], a["age_units"], a["life_stage"]) == ("Homo sapiens", "male", "56", "year",
+                                                                                 "56 years old adult")
+    assert (a["biosample_term"], a["biosample_class"], a["biosample_term_id"]) == ("epithelial cell", "primary cells",
+                                                                                 "FF:11253-116F2")
+    assert a["biosample_summary"] == "Prostate Epithelial Cells (polarized), donor1; tissue: prostate; cell type: epithelial cell"
+    assert a["lab"] == "Cell systems" and "donors" not in a                    # "donor1" is no donor identifier
+    b, c, d = f["CNhs2"], f["CNhs3"], f["CNhs4"]
+    assert (b["sex"], b["age"], b["biosample_term"], b["lab"]) == ("mixed", "", "adipose tissue", "")
+    assert (c["sex"], c["age"], c["age_units"], c["life_stage"], c["biosample_term"]) == ("", "fetal", "", "", "")
+    assert (d["species"], d["sex"], d["life_stage"], d["age_units"]) == ("Mus musculus", "mixed", "16 days embryo", "")
+    row = lambda e, g: dict(group="g", assay="CAGE", genome=g, experiment=e, target="", biosample="x",
+                            stores="cage-fantom5-v1-bin128")
+    rows = sa.annotate([row("CNhs1", "hg38"), row("CNhs4", "mm39"), row("CNhs5", "hg38")], {}, {}, {}, None, f)
+    assert [r["sex"] for r in rows] == ["male", "mixed", ""] and all(r["source"] == "FANTOM5 CAGE" for r in rows)
+    assert all(r["measured"] == "yes" and r["donors"] == "" for r in rows) and rows[1]["species"] == "Mus musculus"

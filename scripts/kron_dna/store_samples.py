@@ -102,7 +102,9 @@ def main(annotated: Path, tracks: Path, out: Path, write: bool = False,
     if lookup is not None:
         with lookup.open() as f:
             for r in csv.DictReader(f, delimiter="\t"):
-                looked.setdefault((r["genome"], r["store"]), {})[r["id"]] = (r["metadata_lookup"], r.get("donor", ""))
+                # the name looked up is keyed as the table keys it (a store's version inside a name is dropped)
+                looked.setdefault((r["genome"], r["store"]), {})[r["id"]] = (key(dict(experiment=r["metadata_lookup"])),
+                                                                            r.get("donor", ""))
     elsewhere = None
     if encode is not None:
         spec = importlib.util.spec_from_file_location("sample_annotation", Path(__file__).with_name("sample_annotation.py"))
