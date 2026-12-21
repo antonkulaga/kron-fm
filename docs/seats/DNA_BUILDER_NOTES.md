@@ -5126,3 +5126,32 @@ report has `pairs`; about 7 minutes of compilation and 34 minutes a label. The 1
 as soon as it exists (when the 30,000-step reading of the head arms is done, about 02:35): the bench refuses a
 label twice, so then leave it out of the arms' job. The trainer's merge of this branch at 8f8230b is under its
 suite (job 6982701, due about 21:55); 07005d9 goes with its next merge.
+
+### State at 2026-12-21 21:17 CET: both readings before tuning posted and filed; the scoring of the trainer's arms is what remains
+
+**Training people, job 6982480** (16 of the 59 drawn by seed, 256 held-out windows, the same settings;
+`donor-score/training-16-people`): the person-specific part +0.0109 [+0.0089, +0.0128] over all cells and
++0.0281 [+0.0179, +0.0373] over peak cells through the shared readout; +0.0106 and +0.0286 through each
+one's own trained row; 16 of 16 and 15 of 16 people above zero. So training people read as the validation
+people do (+0.0113, +0.0376), and the own rows read as the shared readout does: the shared readout is a fair
+way to score people whose rows are untrained. About half of the prediction's change on a person's haplotypes
+is common to all people (0.0050 log1p units rms, 0.0027 between people). Posted 653645169 under 653611243,
+with the one thing not separated (a dip of the measured track where a person's reads map less well to the
+reference would count too). Filed in the private paper repository, `results/donor-score-own-haplotypes/`
+(definition, both readings, the files; its commit cc6a9b9).
+
+**Housekeeping done:** `.worktrees/run-donor-score` moved to 07005d9 (the report with `pairs`);
+`donor-score/smoke` removed.
+
+**Owed, in order:**
+1. About 02:35 on 22 Dec: the head arms' 30,000-step reading (entry of 21 Dec 18:39 says how).
+2. When the full run's 120,000-step checkpoint exists (about 02:40): score it on
+   `donor-score/validation-8-people` as `before-tuning-120000`
+   (`BENCH=... ITEMS="before-tuning-120000=<checkpoint>" CODE=<clone>/.worktrees/run-donor-score sbatch
+   --partition=GPUrequeue --account=cluster --constraint=gpu --nodelist=<a free small-card node> --ntasks=1
+   --cpus-per-task=4 --mem=48G ... donor-score/score.sbatch`; 7 minutes of compilation, 34 minutes a label).
+3. About 07:45: the trainer names its two arms' checkpoints (653638452): score both in one job as
+   `tuning-with-donor-windows-5000` and `tuning-without-donor-windows-5000`; the report's `pairs` line
+   "tuning-with-donor-windows-5000 minus tuning-without-donor-windows-5000" is the verdict's number; post it
+   under 653611243, add a row to the paper repository's README.
+4. Then remove `donor-draw/smoke1`, and `.worktrees/run-donor-score` once nothing more is to be scored.
