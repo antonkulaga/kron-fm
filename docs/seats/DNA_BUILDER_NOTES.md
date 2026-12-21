@@ -4954,3 +4954,41 @@ the handoff of this evening and in the entry above.
 **Anton, 21 Dec (human decisions, to all seats; now in the corrections file):** "For the future you have to
 give clear explanations like dropping learning rate". Say what changed in plain words first, with its size
 and timing, and keep what was measured apart from what might explain it.
+
+### State at 2026-12-21 18:57 CET (after a reset at 18:41): the donor draw built (f5839e2), its check on the full run's recipe and the wider tests running
+
+**`genome-train --donor-draw HEAD:STORE:SHARE`, with `--donor-split TABLE`.** For the trainer's tuning run:
+`--donor-draw atacrest:<interim>/variants/haplotypes-1000g-hc-v1:SHARE --donor-split
+<interim>/variants/donor-split-1000g-v2/split.tsv`. What it does, as built:
+- SHARE of the primary genome's training windows become donor windows. A person with a channel of HEAD observed
+  at the window is drawn, uniform over people; both haplotypes are written into the reference bases; **the
+  input became the diploid one** (`genome.diploid_channels`, 0.5 + 0.5 at a heterozygous position, made where
+  the soft bases are made; masked-base targets untouched, the target at a heterozygous position is the first
+  haplotype's base, and which haplotype is first is drawn per window).
+- A donor window trains that person's channel of HEAD and the masked bases only: no other head, no other
+  channel, no Regulatory Build label, contact or codon.
+- No donor window in a contig without a site of the panel: chr3, chr10, chr16 (left out of the panel), chrY,
+  chr8 and chr9 (held out), and 45 short contigs of other chromosomes. The row stays an ordinary reference row.
+- The donor of a channel is read from the head store's `samples.json` (`biosample_term`, GM for NA). On the
+  real stores (job 6981913): **59 people with the split, 82 without it** (the 23 others are the validation and
+  test donors, whose channels `atac-rest-v3` marks unobserved anyway; with `atac-rest-v2` only the split keeps
+  them out). At 131 kb: 256 of 300 draws gave a donor window (the rest fell on chr3, chr10, chr16), median 137
+  heterozygous positions and 252 bases changed per window, 87 ms a window.
+- Log: `donors.csv` (every 100 steps), and at each evaluation a line "donor windows: N since the last
+  evaluation, of K people, ...". Record: `run_record["donor_draw"]`.
+- **A thing the trainer must size around:** a head's loss is a mean over (window, channel) pairs, so in a batch
+  of 8 windows one donor window's single channel weighs 1 in about 1,900 against seven ordinary windows' 272
+  channels each. At batch 1 (the full run at 1 Mb) a donor window is the head's whole loss for that step.
+- **Not built:** held-out scoring still reads the reference for every channel. Scoring the 8 validation donors
+  on their own two haplotypes is a further piece (the same write at evaluation, the store `atac-rest-v2`).
+- Tests: `tests/test_kron_dna_donors.py`, 6, through (job 6981884's rerun); a version broken on purpose (second
+  haplotype not turned with a reverse-complemented row) fails them.
+
+**Running:** 6981915 on gpu2, the 40-step check at 131 kb on the full run's recipe (the trainer's
+`mkargs_init.py` with SMOKE=1, from C18's kept 115,000 checkpoint, share 1; script and output in
+`$SCRATCH/kron-dna-build/donor-draw/`, run folder `smoke1`), about 30 minutes; 6981916 on gpu2, the wider tests
+(donors, alleles, xheads cli and stage, mask channels, multigenome with `KRON_DNA_BASE_CLI`, split): **read its
+skip count.** Then answer the trainer under 653592105 (topic dna-builder) and push.
+
+**Still running from before:** head arms 6978726, 6978727 and the waiter 6978669; the 30,000-step reading at
+about 02:35 on 22 Dec (the entry above says how).
