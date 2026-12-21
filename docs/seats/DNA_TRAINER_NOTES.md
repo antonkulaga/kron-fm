@@ -2577,3 +2577,9 @@ reports them.**
   `record_sha256` only, so `--xhead-rebuilt dnase303r` takes it; the head's held-out mean is then over 182
   channels and does not continue its curve; the JEPA sources take the same path change (`-bin8`).** Its tool is
   ed823a8 on `dna-builder`, one commit after my merge (a script and a test; merge it with the next sync).
+- 03:40: **per-genome readout armed for the runs on KronGenome's data** (`jepatracks/species_when.sh NAME AGAINST
+  SOURCES LABEL=CKPT...`, `species-probe` of code 1b1c7be over the 27 genomes of
+  `sources-krongenome-tracks.json`, each genome's own held-out tracks, paired against the 18-genome KronLSTM
+  predictor experiment): `species-everything-10k.json` (6973016, submitted now) and, at their 30,000-step
+  checkpoints, `species-<run>-30k.json` for the four runs. Untested command on these sources: read its first
+  output before quoting it; logs `sw-*.log`.
