@@ -3187,3 +3187,28 @@ everything is behind the 18-genome megabase run at equal steps.**
   `.worktrees/pytest-22dec-6983536.out`).** On a pass: `git merge main` in the worktree, `git merge --ff-only
   merge-22dec` in the clone, push, remove the worktree and branch, tell the builder. On a failure: read it (gpu4
   has a dead fourth card: a CUDA failure there is the node's first), tell the builder, land nothing.
+
+22 Dec 00:08 CET. **Anton asks whether contact maps give a gain; answered with what is measured; two direct readings run; a megabase twin without contact maps is planned for the first free A100 card.**
+- **Anton, JEPA 00:02 (653697449): "do we get any gain from contact maps as they give hints to long context?"
+  Answered 653698530 (source `posts/contact-maps-gain.md`): no gain measured so far.** At 131 kb and 30,000 steps
+  "plus contact maps" 0.427 and "plus contacts between two windows, to 20 Mb" 0.425 against 0.434 (the KronLSTM
+  predictor experiment on 18 genomes), the same 27 genomes without maps 0.424; the megabase gain (+0.088) came on
+  18 genomes without any map; the megabase JEPA on everything trains on the 116 maps and has no twin without
+  them; its held-out `contact_r` (`metrics.csv`) rises: 0.115 at 5,000, 0.169 at 30,000, 0.201 at 50,000, 0.236 at
+  52,500. The column `pair_r` of the between-windows run is negative (-0.41 to -0.49): its sign is not known to
+  me, not said to Anton; ask the builder before it is used.
+- **Direct paired readings at 131 kb, both on gpu4, due about 00:30: 6984239
+  (`probe-contact-maps-30k-against-the-same-27-genomes-without-contacts.json`: "plus contact maps" and "plus
+  contacts between two windows" against `full-krongenome-track-genomes` at 30,000) and 6984238
+  (`probe-everything-with-contact-maps-30k-against-the-same-data-without-contacts.json`:
+  `full-krongenome-everything` against `full-plus-genomes-without-tracks-and-mitochondria` at 30,000).** The
+  manifests of each pair differ only in the contact records (and the code revision for the between-windows run).
+  **Owed: both numbers under 653698530, and a row in the kept table.**
+- **Planned, said to Anton with the order: "megabase JEPA on everything, without the contact maps"**, the recipe
+  of job 6975066 (step 0 to 30,000) with the contact records and `--contact-weight` taken out, about 9 hours on
+  an A100 card, compared with the megabase JEPA on everything at 30,000 (0.504). **It goes first on the card that
+  frees about 04:50 on 23 Dec, ahead of the megabase control on 18 genomes with the KronLSTM track encoder**
+  (he may swap the order). To do before then: the launcher (a copy of the megabase launcher, a new folder, a
+  20-step check on a small card is not possible at 1 Mb: 36 GB; check its arguments by a dry print and its first
+  150 steps on the card).
+- The daily line for 21 Dec is posted (653697675); the diary's line for 21 Dec covers the evening (9de2b9d).
