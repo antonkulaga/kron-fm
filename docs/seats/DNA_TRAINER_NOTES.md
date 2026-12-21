@@ -3056,3 +3056,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   I name the checkpoints, it scores C18's 120,000 and both arms in one job with the paired difference.
 
 21 Dec 21:54 CET. **The third merge's suite passed (6982701: 1,762 passed, 15 skipped, 66 minutes); landing it.**
+- 21:57: **landed: main f5f24cd, pushed** (the builder's 8f8230b: the donor draw, `donor_score.py`). Worktree and
+  branch `merge-21dec-night` removed; the builder told (653657451); the state post says it. Main also carries the
+  kit pin 1b88edf (v0.1.398, committed in this clone at 21:03 by the pin's mover). **Next merge: the builder's
+  44a37c4 and 07005d9 (the paired difference in the score's report).** The arms' code stays
+  `.worktrees/run-f5839e2`, the one the 20-step check ran on.
