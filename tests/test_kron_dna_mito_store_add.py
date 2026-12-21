@@ -190,8 +190,37 @@ def test_ends_that_overlap_inexactly_give_the_middle_turn_when_only_the_scaffold
 def test_gene_hits_are_read_from_the_scan_and_long_rows_enter_only_by_rule():
     paf = ("NC_1.1|ATP6\t221\t0\t221\t-\tNW_9.1\t32903\t27150\t27813\t459\t663\t0\tAS:i:825\tfs:i:2\tst:i:1\tcg:Z:221M\n"
            "NC_1.1|COX1\t509\t12\t509\t+\tNW_other\t900\t10\t800\t700\t790\t0\tfs:i:0\tst:i:0\n")
-    assert ms.gene_hits(paf, "NW_9.1") == [dict(gene="ATP6", start=27150, end=27813, match=459, frameshifts=2, stops=1)]
+    assert ms.gene_hits(paf, "NW_9.1") == [dict(gene="ATP6", start=27150, end=27813, match=459, frameshifts=2, stops=1,
+                                                cover=1.0)]
     found = [row(), row(genome="c", verdict="long"), row(genome="d", verdict="damaged"), row(genome="g", role="control")]
     assert [r["genome"] for r in ms.taken_rows(found, by_rule=True)] == ["frog_x", "c"]
     inside = ms.genes_inside(hits_of(GENES, [0, 16000], 40000, {("ND5", 1): 2}), 3000, 19000)
     assert inside == dict(genes=4, frameshifts=0, stops=0)              # COX1 from the second pass, ND5 from the first
+
+
+def test_a_fragment_of_a_gene_is_not_the_gene():
+    """The scan's floor holds in the turn too: an alignment over less than 0.6 of its bait does not count."""
+    hits = hits_of(GENES, [0], 16000)
+    hits[1]["cover"] = 0.45                                              # ND5, a fragment
+    assert ms.genes_inside(hits, 0, 16000)["genes"] == 3 and sorted(ms.best_inside(hits, 0, 16000)) == ["COX1", "CYTB", "ND1"]
+    hits[1]["cover"] = 0.6
+    assert ms.genes_inside(hits, 0, 16000)["genes"] == 4
+
+
+def test_a_gene_that_differs_between_passes_while_both_read_through_refuses_the_turn():
+    """A pipefish's kind (astra's review of mito-v5): COX1 is 12 bases shorter in the middle pass than in the first,
+    in frame, so neither pass bears a frameshift and the passes still agree in all but one block."""
+    c = circle(16000)
+    short = c[:1700] + c[1712:]                                          # 12 bases gone inside COX1 (1,000..2,500)
+    seq = c + short + c[:9000]                                           # the middle turn is cut from the second pass
+    hits = (hits_of(GENES, [0], len(seq)) + hits_of([("COX1", 1000, 2488)] + [(g, a - 12, b - 12) for g, a, b in GENES[1:]], [16000], len(seq))
+            + hits_of(GENES, [31988], len(seq)))
+    out, m, why = ms.turn_read_by_rule(seq, "long", 16000, 4, hits)
+    assert m["frameshifts"] == 0 and m["genes"] == 4 and m["differing"] <= 2      # nothing else would stop it
+    assert m["genes_undecided_between_passes"] == ["COX1"] and out == seq
+    assert why == "the passes differ inside COX1 and no frameshift or stop codon says which pass is right"
+    decided = [dict(h, frameshifts=2) if h["gene"] == "COX1" and not 5000 <= h["start"] < 21000 else h for h in hits]
+    out, m, why = ms.turn_read_by_rule(seq, "long", 16000, 4, decided)   # the other passes of COX1 are broken: decided
+    assert why == "" and m["genes_undecided_between_passes"] == [] and len(out) in (15988, 16000)
+    same = hits_of(GENES, [0, 16000, 32000], 41000)
+    assert ms.genes_undecided(c * 2 + c[:9000], same, 12500, 28500) == []          # passes that agree: nothing to decide
