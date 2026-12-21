@@ -1144,3 +1144,33 @@ def test_pairs_pad_to_the_largest_rectangle_and_a_window_without_a_partner_is_al
     assert (codes[1] == 4).all() and (ca[1] == -1).all() and bool(torch.isnan(target[1]).all())
     assert bool(torch.isnan(target[0, 1]).all()) and bool(torch.isnan(target[2, :, 1]).all())
     assert sep[0, 0].tolist() == [5, 5] and sep[2, :, 0].tolist() == [7, 7]
+
+
+def test_a_resume_sees_a_store_that_changed_under_the_same_name(tmp_path):
+    """The masked DNase store of 21 Dec 2026: the same 303 channels under the same head name at another path. The
+    saved settings of a source cannot tell the two apart; the stores' paths and record hashes can."""
+    def store(name, record, text):
+        d = tmp_path / name
+        d.mkdir()
+        (d / record).write_text(text)
+        return d
+
+    v2, v3 = store("dnase-rest-v2-bin8", "binned.json", '{"ids": ["a"]}'), store("dnase-rest-v3-bin8", "binned.json", '{"ids": ["a"], "masked": 1}')
+    rna, hic, bare = store("rna", "binned.json", "{}"), store("map-5kb", "hic.json", "{}"), tmp_path / "bare"
+    bare.mkdir()
+    spec = lambda d: [dict(name="human", genome="hg38", stores=[f"dnase303r:{d}", f"rna:{rna}", f"odd:{bare}"],
+                           contacts=[str(hic)]), dict(name="pig", genome="pig", stores=[f"liver:{rna}"])]
+    was, now = J.store_identities(spec(v2)), J.store_identities(spec(v3))
+    assert set(was["human"]) == {"dnase303r", "rna", "odd", "contacts:map-5kb"} and was["human"]["odd"]["record_sha256"] is None
+    assert was["human"]["rna"] == was["pig"]["liver"] and len(was["human"]["rna"]["record_sha256"]) == 64
+    assert J.store_changes(was, J.store_identities(spec(v2))) == []                   # the same list again
+    moved = J.store_changes(was, now)
+    assert len(moved) == 1 and moved[0].startswith("human/dnase303r: another path") and "v3-bin8" in moved[0]
+    assert J.store_changes(was, now, {"dnase303r"}) == [] and J.store_changes(was, now, {"human/dnase303r"}) == []
+    assert J.store_changes(was, now, {"pig/dnase303r"}) == moved                      # named for another source
+    (v2 / "binned.json").write_text('{"ids": ["a"], "rebuilt": true}')               # rewritten in place
+    assert J.store_changes(was, J.store_identities(spec(v2))) == [f"human/dnase303r: the record at {v2.resolve()} changed"]
+    fewer = J.store_identities([dict(name="human", genome="hg38", stores=[f"rna:{rna}", f"new:{rna}"])])
+    lines = J.store_changes(was, fewer, {"dnase303r", "new", "odd"})                  # a flag excuses no coming or going
+    assert "human/dnase303r: the store is gone" in lines and "human/new: the store is new" in lines
+    assert "pig: the source is gone" in lines and "human/contacts:map-5kb: the store is gone" in lines
