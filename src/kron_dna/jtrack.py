@@ -925,6 +925,44 @@ def masked_base_term(model, seq: torch.Tensor, prob: float = 0.15,
     return G.masked_base_loss(logits, targets), int((targets != -100).sum())
 
 
+def pad_contacts(items: list) -> tuple[torch.Tensor, torch.Tensor] | None:
+    """A batch's contact targets as two tensors: ``items`` holds, per window, ``(cells [bins], target [C, reach,
+    maps])`` as :meth:`kron_dna.contacts.ContactStores.window` gives them, or None for a window the maps do not
+    cover. Returns ``cells [B, bins]`` (-1 on a window without maps) and ``target [B, C_max, reach, maps]`` (NaN
+    past a window's own cells and on a window without maps); None when no window has maps."""
+    got = [i for i in items if i is not None]
+    if not got:
+        return None
+    bins, (_, reach, maps) = len(got[0][0]), got[0][1].shape
+    c_max = max(i[1].shape[0] for i in got)
+    cells = torch.full((len(items), bins), -1, dtype=torch.long)
+    target = torch.full((len(items), c_max, reach, maps), float("nan"))
+    for k, i in enumerate(items):
+        if i is not None:
+            cells[k] = torch.from_numpy(np.ascontiguousarray(i[0]))
+            target[k, :i[1].shape[0]] = torch.from_numpy(np.ascontiguousarray(i[1]))
+    return cells, target
+
+
+def contact_term(head, states: torch.Tensor, cells: torch.Tensor, target: torch.Tensor) -> tuple[torch.Tensor, dict]:
+    """The contact maps' term on the DNA states of a window, as ``genome-train`` trains its contact head: ``head``
+    (:class:`kron_dna.contacts.ContactHead`) gives ``log1p(observed / expected)`` for every pair of the window's
+    contact cells up to its reach from ``states`` ``[B, bins, d]``; the loss is the squared error on the pairs
+    the maps measured with both ends inside the window (``target`` NaN elsewhere). Returns the loss and what to
+    log: the loss, the measured pairs it counted, and the Pearson between prediction and target over pairs two or
+    more cells apart, averaged over the maps that have any (higher is better). A pair further apart than the
+    window is long never reaches this term: at 131,072 bases and 5 kb cells that is everything past 130 kb."""
+    from kron_dna import contacts as CT
+    pred = head(states.float(), cells.to(states.device), target.shape[1])
+    target = target.to(states.device)
+    loss = CT.contact_loss(pred, target)
+    with torch.no_grad():
+        r = CT.contact_correlation(pred, target)
+        has = (~torch.isnan(target[..., 2:, :])).reshape(-1, target.shape[-1]).any(0)
+        r = float(r[has].mean()) if bool(has.any()) else float("nan")
+    return loss, dict(contact=float(loss.detach()), contact_pairs=float((~torch.isnan(target)).sum()), contact_r=r)
+
+
 def draw_window(contigs: list, length: int, grid: int, rng: np.random.Generator) -> int:
     """The global offset (a multiple of ``grid``) of a window of ``length`` bases inside one contig, contigs drawn
     by their room."""

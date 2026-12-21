@@ -993,3 +993,42 @@ def test_a_window_of_unknown_bases_gives_a_zero_loss_that_still_has_a_graph():
     assert n == 0 and float(loss) == 0.0
     loss.backward()                                                    # no NaN into the weights
     assert torch.isfinite(m.head.weight.grad).all()
+
+
+# ----------------------------------------------------------------------------------------------- contact maps' term
+
+def test_the_contact_term_counts_measured_pairs_alone_and_reaches_the_dna_states():
+    from kron_dna import contacts as CT
+    torch.manual_seed(0)
+    head = CT.ContactHead(d_model=16, width=8, reach=4, tracks=2)
+    states = torch.randn(2, 12, 16, requires_grad=True)                # 12 bins: 3 contact cells of 4 bins
+    cells = torch.arange(3).repeat_interleave(4).expand(2, 12).clone()
+    cells[1] = -1                                                      # the second window has no maps
+    target = torch.full((2, 3, 4, 2), float("nan"))
+    target[0, 0, 0], target[0, 0, 1], target[0, 0, 2], target[0, 1, 1] = 1.0, 2.0, 0.5, 3.0
+    loss, parts = J.contact_term(head, states, cells, target)
+    assert parts["contact_pairs"] == 8.0 and math.isfinite(float(loss)) and float(loss) > 0
+    loss.backward()
+    assert float(states.grad[0].abs().sum()) > 0 and float(states.grad[1].abs().sum()) == 0   # no maps: no gradient
+    same, _ = J.contact_term(head, states.detach(), cells, torch.where(torch.isnan(target), target, target))
+    target2 = target.clone()
+    target2[0, 2, 3] = float("nan")                                    # an unmeasured pair stays out whatever it holds
+    again, _ = J.contact_term(head, states.detach(), cells, target2)
+    assert float(same) == pytest.approx(float(again))
+
+
+def test_a_batch_with_no_measured_pair_costs_nothing_and_reports_no_correlation():
+    from kron_dna import contacts as CT
+    head = CT.ContactHead(d_model=16, width=8, reach=4, tracks=2)
+    loss, parts = J.contact_term(head, torch.randn(1, 8, 16), torch.zeros(1, 8, dtype=torch.long).fill_(-1),
+                                 torch.full((1, 2, 4, 2), float("nan")))
+    assert float(loss) == 0.0 and parts["contact_pairs"] == 0.0 and math.isnan(parts["contact_r"])
+
+
+def test_contact_targets_pad_to_the_longest_window_and_mark_a_window_without_maps():
+    a = (np.array([0, 0, 1]), np.ones((2, 4, 1), dtype=np.float32))
+    b = (np.array([0, 1, 2]), np.ones((3, 4, 1), dtype=np.float32))
+    assert J.pad_contacts([None, None]) is None
+    cells, target = J.pad_contacts([a, None, b])
+    assert cells.shape == (3, 3) and target.shape == (3, 3, 4, 1)
+    assert cells[1].tolist() == [-1, -1, -1] and bool(torch.isnan(target[1]).all()) and bool(torch.isnan(target[0, 2]).all())
