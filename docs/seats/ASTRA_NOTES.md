@@ -656,3 +656,7 @@ The DNA trainer's live pane showed Fable weekly limit at 100%, with a queued con
 ## Fine-tuning memory, 21 Dec
 
 Done when the [answer to Anton](https://longevity-genie.zulipchat.com/#narrow/near/653505975) and 👀 are visible. Verified both. At 13:27 CET DNA Builder's matched frozen-encoder jobs 6978726 and 6978727 were running on 11 GB 2080 Ti cards with 131 kb train and evaluation windows. Job 6884694 completed 3k steps on three fresh heads on frozen 64 bp frame + protein 380k, PyTorch peak 1.41 GiB. The all-head frozen 90k JEPA run at 1 Mb (6964913) peaked at 21.01 GiB on a 40 GB A100. These are allocated tensor peaks, with overhead extra. Paired variant tuning failed on 11 GB even with one pair (6972866) and on a shared A100 at 18.06 GiB in use with four pairs (6973047). A dedicated 40 GB test is a recommendation, minimum unmeasured.
+
+## 131 kb memory evidence, 21 Dec
+
+[Sent verified excerpts](https://longevity-genie.zulipchat.com/#narrow/near/653507557) and compared the downloaded copy byte for byte. The DNA trainer's jobs 6680789 and 6680790 used random DNA, 59.3M 64 bp checkpoint at 45k, batch one and BF16 autocast on an 11 GB RTX 2080 Ti. Each measured 1.32 GiB inference and 5.47 GiB forward and backward without optimizer state. Job 6884694 separately trained three heads on measured tracks. 4 GB inference and 10 GB single-window fine-tuning are estimates, not tested minima. All three replies and eyes verified.
