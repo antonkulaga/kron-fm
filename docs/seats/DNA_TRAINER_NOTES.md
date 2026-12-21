@@ -3002,7 +3002,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   (what runs, eight next moves in order, today's rules). The quota stream is open again since about 19:50, so the
   job watcher wakes the next session for the 6 Dec run's end at 21:07.
 
-21 Dec 20:47 CET. **New session after the reset of 20:39; handoff `handoff-21dec-2040.md` read. The queue matches its table; the new JEPA lists are built; the third merge of `dna-builder` is under test.**
+21 Dec 20:45 CET. **New session after the reset of 20:39; handoff `handoff-21dec-2040.md` read. The queue matches its table; the new JEPA lists are built; the third merge of `dna-builder` is under test.**
 - Checked at 20:41: the four jobs of the table run, the six waiters are alive, the inbox is empty, main equals origin.
 - **New JEPA lists (the handoff's move 6): `jepatracks/sources-single-replicate-atac-rest-mito-v6-21dec-evening/`**
   (README there with the three commands), from C18's run record with `--labels`: `sources-krongenome-tracks.json`
@@ -3021,3 +3021,25 @@ everything is behind the 18-genome megabase run at equal steps.**
   worktree and branch, tell the builder.** On a failure: read it, tell the builder, land nothing.
 - Owed at 21:07, as the handoff says: the 6 Dec run's end, the keep `hd-cards-tonight`, one line in JEPA, the
   state post.
+- 20:54: **the builder's donor scoring has its first reading (653638114; `donor_score.py`, db0117b): C18 at 115,000,
+  8 validation people, 256 windows of chr8 and chr9, the person-specific part +0.0113 [+0.0087, +0.0138] in all
+  cells and +0.0376 [+0.0260, +0.0488] in peak cells, wrong-person shifts -0.0030 to +0.0002; whole-track Pearson
+  0.5047 on the reference against 0.5048 on the person's haplotypes.** The number to follow through the arms is the
+  person-specific part. The builder runs the score when I name the checkpoints (`BENCH=<builder
+  scratch>/donor-score/validation-8-people ITEMS="label=CKPT ..."` with its `score.sbatch`) and adds the paired
+  difference between two labels. Answered 653638452: the arms start about 02:40 from C18's 120,000 and end about
+  07:45; **asked it to score the 120,000 checkpoint itself in the same job** (its reading is at 115,000).
+
+21 Dec 21:14 CET. **The 6 Dec run ended at its 14-day limit and waits resumable; the cards question is closed with its default; the state post is rewritten.**
+- **64 bp run of 6 Dec (6759834): TIMEOUT at 21:08:00. Its `checkpoint.pt` (written 19:59) holds step 224,000, read
+  from the file; 38 kept checkpoints, 35,000 to 220,000, are in `N-SCRATCH128A-S2-C14`.** It continues when an A100
+  card frees (23 Dec about 03:45 at the earliest), by a launcher still to write when a card is in sight: `--init`
+  or a resume of a copy in a new folder, `mito-v6`, `dnase-rest-v3-bin32` (D23), a 20-step check first.
+- The keep `hd-cards-tonight` (653514236) reads "✅ Closed, default A taken"; one line in JEPA (653643385); the
+  state post (`state.md`, 639445639) is rewritten at 21:10: the 40,000 reading, the 6 Dec run waiting, the merge on
+  main, the new lists, the two tuning arms. Both edits read back from the messenger
+  (`rawhead.py` in this session's scratchpad, the earlier session's `rawmsg.py` with a head print).
+- The builder merged main into its branch and added the paired difference of two labels to the donor score's report
+  (44a37c4, 07005d9; 653638962): **they are not in the merge under test (8f8230b); they go into the next one.**
+- **Next: the suite 6982701 about 21:53 and the landing; the megabase reading at 50,000 about 23:20; C18's 120,000
+  about 02:40, then the two tuning arms and their announcement in the fine-tuning topic.**
