@@ -34,3 +34,16 @@ def test_an_output_is_cut_to_the_windows_cells_and_its_tracks_averaged():
     assert np.isclose(got[0, 1], 5.0)                       # the mean of a 10 track and a 0 track
     with pytest.raises(ValueError):
         WA.cells_of(v, 48, lo, [[0]])
+
+
+def test_what_is_stored_is_signal_not_its_logarithm():
+    """The defect of 20 Dec 2026: this script stored log1p and the scorer it feeds takes log1p itself, so
+    AlphaGenome's side was logged twice and read 0.503 where its signal reads 0.568. A cell holding 100 is
+    stored as 100; a negative output is floored at zero; and the index says which it is."""
+    res, lo = 128, (WA.CTX - WA.WIN) // 2
+    v = np.zeros((WA.CTX // res, 2), dtype=np.float32)
+    v[:, 0], v[:, 1] = 100.0, -3.0
+    got = WA.stored(v, res, lo, [[0], [1]])
+    assert np.allclose(got[:, 0], 100.0), "a logged value would read about 4.6"
+    assert np.all(got[:, 1] == 0.0)
+    assert WA.UNITS == "signal"

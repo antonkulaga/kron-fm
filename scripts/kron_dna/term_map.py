@@ -161,11 +161,72 @@ def release_of(path: str | Path) -> str:
     return "unstated"
 
 
+def encode_terms(path: str | Path) -> dict:
+    """``{folded name or synonym: {term id}}`` from ENCODE's ``BiosampleType`` registry (its search API with
+    ``type=BiosampleType``), which is **what ENCODE meant by the names our stores carry**.
+
+    Most of our biosamples are ENCODE's, so for a name an ontology does not have, the registry that issued
+    the name is the next authority rather than a closer-looking string. It is not a fourth ontology: it says
+    which term ENCODE assigned, and some of what it assigns is not an ontology term at all.
+
+    **An ``NTR:`` id is not an ontology term.** It is ENCODE's "new term requested" placeholder, issued where
+    ENCODE asked an ontology for a term and has not got one. It names the thing inside ENCODE and nothing
+    outside it, so it can never serve as the identity this table exists to provide -- it cannot join a human
+    track to a mouse one. It is recorded, clearly marked, because *"no ontology term exists for this"* is the
+    answer for a name, and a better answer than silence: it tells whoever does the rest by hand that there is
+    nothing to find. The single largest unmatched name we hold, ``left cerebral cortex`` at 382 channels, is
+    one of these."""
+    import json
+    out: dict = {}
+    doc = json.loads(Path(path).read_text())
+    for r in doc.get("@graph", []):
+        tid, name = r.get("term_id"), r.get("term_name")
+        if not tid or not name:
+            continue
+        tid = normalise_id(tid)
+        out.setdefault(fold(name), set()).add(tid)
+        for s in r.get("synonyms") or []:
+            out.setdefault(fold(s), set()).add(tid)
+    return out
+
+
+def with_encode(folded: str, got: tuple, enc: dict) -> tuple[str, str, str]:
+    """An ontology match, or what ENCODE's registry says for a name the ontologies did not have.
+
+    The ontologies go first: a term's own definition outranks a registry's use of a name. Where both speak
+    and **disagree**, no id is given and both are named, for the same reason two ontology terms that fold
+    together give none -- nothing here is in a position to choose."""
+    tid, label, how = got
+    ids = enc.get(folded) or set()
+    if tid:
+        if ids and tid not in ids:
+            # an NTR on ENCODE's side is not a disagreement. NTR means "no ontology term existed when we
+            # asked"; an ontology that now carries exactly this label has answered that request, and the
+            # placeholder is stale rather than a rival. `fibroblast of breast` is CL:4006000 and ENCODE
+            # still has NTR:0003079 against it.
+            if all(i.startswith("NTR:") for i in ids):
+                return (tid, label, f"{how}, over a stale ENCODE NTR")
+            return ("", f"{tid} | {' | '.join(sorted(ids))}", f"{how}, and ENCODE disagrees")
+        return got
+    if how != "none" or not ids:
+        return got                                  # ambiguous or obsolete stays what it is
+    if len(ids) > 1:
+        return ("", " | ".join(sorted(ids)), "ambiguous in ENCODE")
+    one = next(iter(ids))
+    if one.startswith("NTR:"):
+        return ("", one, "ENCODE NTR: no ontology term exists")
+    return (one, "", "ENCODE registry")
+
+
 def main(argv: list[str]) -> None:
     names_tsv, out_tsv = Path(argv[0]), Path(argv[1])
-    obos = [Path(a) for a in argv[2:] if not a.startswith("prefixes=")]
-    o = dict(a.split("=", 1) for a in argv[2:] if "=" in a and a.startswith("prefixes="))
-    want = tuple(p for p in o.get("prefixes", "UBERON:,CL:,EFO:,BTO:,CLO:").split(",") if p)
+    rest = [a for a in argv[2:] if "=" not in a]
+    o = dict(a.split("=", 1) for a in argv[2:] if "=" in a)
+    obos = [Path(a) for a in rest]
+    want = tuple(p for p in o.get("prefixes", "UBERON:,CL:,EFO:,BTO:,CLO:,NTR:").split(",") if p)
+    enc = encode_terms(o["encode"]) if "encode" in o else {}
+    if enc:
+        print(f"{len(enc):,} folded names from ENCODE's BiosampleType registry", flush=True)
     for p in obos:
         print(f"{p.name}: {release_of(p)}", flush=True)
     ix = merge(*[index(parse_obo(p), want) for p in obos])
@@ -176,23 +237,42 @@ def main(argv: list[str]) -> None:
     head, body = rows[0], rows[1:]
     col = {c: i for i, c in enumerate(head)}
     counts: dict = {}
-    out = ["\t".join(["folded", "channels", "spellings", "term_id", "term_label", "how"])]
+    chan: dict = {}
+    done = done_ch = total_ch = 0
+    out = ["\t".join(["folded", "channels", "spellings", "genomes", "term_id", "term_label", "how"])]
+    cross = cross_ch = 0
+    spread: dict = {}
     for r in body:
         folded = r[col["folded"]]
-        tid, label, how = match(folded, ix)
-        counts[how.split(",")[0]] = counts.get(how.split(",")[0], 0) + 1
-        out.append("\t".join([folded, r[col["channels"]], r[col["spellings"]], tid, label, how]))
+        tid, label, how = with_encode(folded, match(folded, ix), enc) if enc else match(folded, ix)
+        n = int(r[col["channels"]])
+        # the whole `how`, never its first clause: "label, and ENCODE disagrees" carries no id and must
+        # not be counted among the labels that do -- the same blurring the copy-number filter avoids by
+        # counting "abnormal" and "no call" apart
+        key = how
+        counts[key] = counts.get(key, 0) + 1
+        chan[key] = chan.get(key, 0) + n
+        total_ch += n
+        if tid:                      # counted by whether a row carries an id, never by the wording of how
+            done += 1
+            done_ch += n
+        genomes = r[col["genomes"]] if "genomes" in col else ""
+        if tid and genomes.count(",") >= 1:       # an id and more than one genome
+            cross += 1
+            cross_ch += n
+            spread[genomes.count(",") + 1] = spread.get(genomes.count(",") + 1, 0) + 1
+        out.append("\t".join([folded, r[col["channels"]], r[col["spellings"]], genomes, tid, label, how]))
     out_tsv.write_text("\n".join(out) + "\n")
-    done = counts.get("label", 0) + counts.get("exact synonym", 0)
-    chan = {h: 0 for h in counts}
-    for r, line in zip(body, out[1:]):
-        chan[line.split("\t")[5].split(",")[0]] = chan.get(line.split("\t")[5].split(",")[0], 0) + int(
-            r[col["channels"]])
-    print(f"{done:,} of {len(body):,} names matched "
-          f"({sum(v for k, v in chan.items() if k in ('label', 'exact synonym')):,} of "
-          f"{sum(chan.values()):,} channels)")
+    print(f"{done:,} of {len(body):,} names carry an ontology id "
+          f"({done_ch:,} of {total_ch:,} channels)")
     for h in sorted(counts, key=lambda k: -counts[k]):
         print(f"  {h}: {counts[h]:,} names, {chan.get(h, 0):,} channels")
+    print(f"{cross:,} names carry an id *and* are held in more than one genome ({cross_ch:,} channels)")
+    print("  these are genomes, not species: two assemblies of one species count as two, and we hold no "
+          "assembly-to-species map, so this is an upper bound on what is cross-species")
+    for k in sorted(spread, reverse=True)[:1]:
+        print(f"  the widest spans {k} genomes; by genome count: "
+              + ", ".join(f"{g}: {spread[g]}" for g in sorted(spread, reverse=True)))
     print(f"wrote {out_tsv}")
 
 

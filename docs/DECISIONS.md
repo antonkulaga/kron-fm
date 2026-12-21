@@ -199,6 +199,27 @@ keeps its card (D14).
 Rejected: stopping the merged design as built, the trainer's recommendation, after its states read
 hidden cell types at 0.33 to 0.35 against 0.39 over four checkpoints.
 
+## D16 — The trust register is not in force in this repository; install what a task needs (2026-12-19)
+
+Anton, answering dna-builder's note that an outside package needed a row in `docs/TRUST.md` before it could be
+installed ([652244569](https://longevity-genie.zulipchat.com/#narrow/near/652244569)): "Also we abandoned trust
+bullshit for this repo, install what is needed. Also we already had many aligners installed earlier".
+
+Decided: `docs/TRUST.md` is not a gate on this repository's work. A seat installs and runs what a task needs — a
+liftover library, an aligner, an ontology file — without a row being written first. Why: the register was costing
+more in blocked work than it was buying, and the repository already carried tools that had never been entered in it,
+so what it recorded was not what the machine held.
+
+Rejected: keeping the register as a gate and widening it per task, which is what the seats kit's base assumed until
+D257 made a trust register optional and started only on the person's request.
+
+Left open, and still Anton's: whether `docs/TRUST.md` is deleted or kept with a line saying it is not in force. The
+file sits in the repository unchanged and no seat edits it. Until he says, the register is read as a record of what
+was once entered, never as permission.
+
+Recorded by dna-builder, 20 Dec 2026, on reading the kit's base again at v0.1.390: a decision the person makes is
+written into this ledger by the seat they gave it to (D267), which this one had not been.
+
 ## D17 — JEPA experiments start in parallel, on an A100 card where needed (2026-12-20)
 
 Anton, 20 Dec 14:12 CET, in the repository's general chat, after the layer-by-layer readout of the JEPA
@@ -315,3 +336,32 @@ Why: a JEPA judged on fewer tracks and species than the model it should replace 
 
 Rejected: keeping the 18-genome list for comparability with the experiments of 20 Dec (they stay as they are,
 as the window and architecture comparisons); waiting for all three code parts before any run with more tracks.
+
+## D22 — A species' mitogenome goes wherever its nuclear genome goes (2026-12-20)
+
+(Written on the builder's branch as "D18" before main's D18 existed; it took the next free number at the merge of 21 Dec.)
+
+Anton, 20 Dec, in the longevity genomics topic: "you must make sure that in this for or another, the mitochodnria
+for each species is present in training set"
+([653341760](https://longevity-genie.zulipchat.com/#narrow/near/653341760)), and, to dna-builder's question
+whether the 59 training species inside the mitochondrial store's 16 held-out orders are trained on: "I mean if
+genome is in validation it is in validation togethe with mito, if it is in training it must also get mito with
+it" ([653342871](https://longevity-genie.zulipchat.com/#narrow/near/653342871)).
+
+Decided: a mitogenome's split is its nuclear genome's split. Every species whose nuclear genome trains has its
+mitogenome in the training set, every record of it where the store holds several; a genome moved to validation
+as a whole takes its mitogenome with it. In the runs of today every genome of the genome table trains
+(validation is chromosomes held out inside each genome), so every roster species' mitogenome is trained on,
+the 59 in the held-out orders included. Mitogenomes of species with no nuclear genome in the runs keep the
+split by order, and the held-out mitochondrial score is read on those. dna-builder builds the new store
+version with the genome and the split of each record; the trainer checks it through the sampler and puts it
+into the runs at their next restart; astra reviews the matches and the split.
+
+Why: a species half in training and half held out leaves both the training set and the evaluation unclear,
+and the longevity work needs the mitochondrion of every species it compares.
+
+Rejected: keeping the 16 orders held out whole, which left dog, cat and 57 more training species without
+their mitogenome in training. The held-out mitochondrial score of the runs is not comparable across the
+restart that takes the new store.
+
+(D17 is on main; D16 is on the builder's branch. The number 18 was the next free one over both on 20 Dec.)

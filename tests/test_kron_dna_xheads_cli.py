@@ -858,6 +858,46 @@ def test_a_plain_resume_takes_a_genome_added_to_the_splice_head_only_when_told(g
     assert g.filter((pl.col("head") == "splice") & (pl.col("genome") == "gB")).height > 0
 
 
+def test_a_plain_resume_takes_a_further_genomes_store_in_another_unit_only_when_told(genomes, tmp_path, monkeypatch):
+    """The liver stores of 21 Dec: a further genome's store is built again in another unit (other scales and
+    non-zero means, the same channels) and the run is resumed in place on it. Refused as another store, also with
+    --xhead-rebuilt (a rebuild keeps its constants); --xhead-species-reunit names the head, and then the stage, its
+    counts and the optimizer go on and the state records the constants before and after."""
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    (tmp_path / "gb1").mkdir()
+    (tmp_path / "gb2").mkdir()
+    gb1, gb2 = make_store(tmp_path / "gb1", genomes["gB"]), make_store(tmp_path / "gb2", genomes["gB"])
+    rec = json.loads((gb2 / "dense.json").read_text())
+    (gb2 / "dense.json").write_text(json.dumps(dict(rec, scales=[3.5] * 3, nonzero_mean=[1.4] * 3)))
+    base = child + ["--genome", "gB:0.3:0", "--xhead-only", "0"]
+    out = tmp_path / "run"
+    res, _ = run(cli, monkeypatch, root, out, base + ["--xhead-species", f"dnase=gB:{gb1}", "--stop-step", "8"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    mid = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert mid["xstage"]["state"]["stores"]["dnase"]["species"]["gB"]["scales"] == [3.0] * 3
+    again = [a for a in base if a not in ("--init", str(parent / "checkpoint.pt"), "--start-step", "4")] + [
+        "--xhead-species", f"dnase=gB:{gb2}"]
+    res, _ = run(cli, monkeypatch, root, out, again)
+    text = MGT.flat(res.output + repr(res.exception))
+    assert res.exit_code != 0 and "species.gB.nonzero_mean" in text and "species_reunit=True" in text
+    res, _ = run(cli, monkeypatch, root, out, again + ["--xhead-rebuilt", "dnase"])
+    assert res.exit_code != 0 and "species.gB.scales differ" in MGT.flat(res.output + repr(res.exception))
+    res, _ = run(cli, monkeypatch, root, out, again + ["--xhead-species-reunit", "nohead"])
+    assert res.exit_code != 0 and "names heads this run does not have" in MGT.flat(res.output + repr(res.exception))
+    res, _ = run(cli, monkeypatch, root, out, again + ["--xhead-species-reunit", "dnase"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "--xhead-species-reunit: head dnase, genome gB: the store's constants moved" in MGT.flat(res.output)
+    end = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    st = end["xstage"]["state"]
+    assert st["stores"]["dnase"]["species"]["gB"]["path"] == str(gb2) and st["active"] == mid["xstage"]["state"]["active"]
+    (change,) = st["store_changes"]
+    assert (change["head"], change["genome"]) == ("dnase", "gB") and change["was"] != change["now"]
+    assert change["scales"] == [[3.0] * 3, [3.5] * 3] and change["nonzero_mean"] == [[1.0] * 3, [1.4] * 3]
+    assert st["updates"]["dnase"] > mid["xstage"]["state"]["updates"]["dnase"] and end["step"] == STEPS
+    assert end["config"]["xheads"] == mid["config"]["xheads"]            # the same outputs
+    assert end["xstage"]["state"]["stores"]["dnase"]["scales"] == mid["xstage"]["state"]["stores"]["dnase"]["scales"]
+
+
 def test_a_further_genome_without_some_heads_stores_trains_those_heads_on_the_primary_only(genomes, tmp_path,
                                                                                             monkeypatch):
     """(14 Dec, astra's loading audit) gB has a splice store and no DNase store: its rows build no DNase targets

@@ -2934,8 +2934,8 @@ is not a reason to change a genome's score.
 clean. `test_kron_dna_multigenome.py::test_default_path_draws_what_3c90c8c_draws` compares every read and
 every forward pass against an older revision and **skips itself** unless `KRON_DNA_BASE_CLI` names that
 revision's file — so my green run had never run it. The trainer's full suite blocked the merge.
-**Set `KRON_DNA_BASE_CLI=/data/uq2347/scratch/kron-dna/testrun/cli/cli_3c90c8c.py` before calling any
-`cli.py` change clean**, and read the skip count, not just the pass count:
+**Set `KRON_DNA_BASE_CLI` to the frozen `cli_3c90c8c.py` under the test-run scratch tree (`testrun/cli/`)
+before calling any `cli.py` change clean**, and read the skip count, not just the pass count:
 [[a-skipped-test-reads-like-a-passing-one]].
 
 ### Planned: the copy-number subset test for the two-map result (astra, 652220320 / 652222389)
@@ -3271,3 +3271,1170 @@ corrected twice); the term table's first pass (599 of 1,649 names, 75.8 % of cha
 Four of the five were caught after the claim was public; the fifth — the scale explanation for the
 predictor gap — was written as two readings *before* the number existed, so the measurement could falsify
 it instead of being fitted to it. That is the only one that cost nothing to retract.
+
+### AlphaGenome v1 on the wide benchmark, running (2026-12-20 04:40 CET)
+
+**Job 6958383**, `kron-dna-build-ag-wide`, gpu13 card 1, which dna-trainer freed and offered (653059004).
+Its script sits beside the benchmark in the build scratch tree (`ag-wide.sbatch`) and runs the clone's
+`scripts/kron_dna/track_wide_ag.py` **from the worktree `.worktrees/ag-wide`, pinned at 3108322**, so
+commits on the branch cannot change the code under it.
+
+**The fold rule, checked rather than assumed.** AlphaGenome's all-folds model trained on chr8 and chr9, so
+it is not used. Each window is scored by the fold model that held it out: `test_strict_fold1` covers 23 of
+the 41 benchmark windows, `test_strict_fold3` the other 18, **41 of 41 with no overlap**. Counted against
+the AlphaGenome working tree's `meta/window_folds.csv`; both id columns are integers, which is what makes
+the subset filter work at all — a string-against-integer mismatch there filters to nothing and reports a
+clean zero.
+
+**Memory and the card.** One output type per call, the measured path (~16.8 GiB peak, 0.1–0.2 s a window
+once compiled); `--together` is faster and has never been measured here. The job refuses to start above
+17,000 MiB in use on card 1, so if the fixed-target twin (arm B) takes the card first it exits instead of
+crowding it. Card 0 holds another run at 37 GB and is untouched.
+
+**Outputs** land under the benchmark's `pred/alphagenome-fold-1__test_strict_fold1/` and
+`.../fold-3__test_strict_fold3/` (`tracks_128.npy`, `index.json`). Ours is already measured in the paper
+repo's `results/track-wide-ours-paired.json`: frame + protein 380k **0.571**, 64bp all-normal 320k 0.566.
+
+**Next after it lands:** score the two fold runs against the frozen targets, then the by-assay table with
+family intervals that the writer asked for. AlphaGenome's weights and outputs are non-commercial —
+evaluation only, nothing from them feeds a training job.
+
+### ⚠ The account leaked into `docs/`, where my own scan never looked (2026-12-20 04:40 CET)
+
+The auto-mode classifier refused the commit above on its first draft, for sensitive information — and it
+was **right**, which is the part worth recording. I had written four absolute scratch paths into this file,
+and this file is tracked in a public repository. My own account scan reads `scripts`, `src` and `tests`;
+`docs/` is not in `LOOK_IN`, so nothing of mine would ever have caught it.
+
+Three tracked files under `docs/` carry the account today: this one (one line, fixed in the same commit by
+naming the file instead of its path), `DNA_BUILDER.md` (my priming, one line — not mine to edit), and
+`DNA_TRAINER_NOTES.md` (fifteen, the trainer's). The scan is being widened to `docs/` with those two as
+exceptions that only shrink.
+
+**Third time in one night that a check passed because it did not look**: `*.py` only while 132 launchers
+leaked; the per-suffix guard counting files in total; and now the folders themselves. The classifier caught
+what three of my own tests could not, which is the argument for having both.
+
+### AlphaGenome v1 on the wide benchmark, measured (2026-12-20 05:06 CET)
+
+Job 6958383, 9 min 33 on gpu13 card 1, exit 0. Each window scored by the fold model that held it out
+(fold-1 over 23 windows, fold-3 over 18, all 41 covered, none twice). All 3,728 channels on all 8 output
+types, none unserved, median 0.69 s a call. Scored by `track_pair_ci.py --rescale-a`, which already takes a
+per-fold side as `a.npy@rows.json+b.npy@rows.json` — my own `track_wide_ag_join.py` duplicated that and
+was removed (f37c907); its one judgement, the refusal of a window two pieces claim, is now a test on the
+scorer, where it had none.
+
+| family | tracks | AlphaGenome ↑ | frame + protein 380k ↑ | ours − AG | ahead on |
+|---|---|---|---|---|---|
+| **all** | 3,728 | 0.503 | **0.571** | **+0.068 [+0.050, +0.088]** | 957 / **2,771** |
+| **DNASE** | 297 | **0.783** | 0.747 | **−0.036 [−0.065, −0.015]** | **211** / 86 |
+| ATAC | 75 | 0.686 | 0.709 | +0.023 [−0.001, +0.042] | 28 / 47 |
+| CHIP_HISTONE | 1,520 | 0.494 | 0.569 | +0.075 [+0.057, +0.092] | 311 / 1,209 |
+| CHIP_TF | 1,204 | 0.416 | 0.456 | +0.040 [+0.003, +0.078] | 329 / 875 |
+| RNA_SEQ | 466 | 0.560 | 0.711 | +0.151 [+0.126, +0.195] | 58 / 408 |
+| CAGE | 98 | 0.465 | 0.620 | +0.155 [−0.007, +0.247] | — |
+| PROCAP | 24 | 0.512 | 0.634 | +0.122 [−0.013, +0.209] | — |
+| SPLICE_SITE_USAGE *(provisional)* | 44 | 0.445 | 0.712 | +0.266 [+0.187, +0.372] | 1 / 43 |
+
+**AlphaGenome is ahead on DNase, clear of zero.** Our overall lead comes from the ChIP families, 2,724 of
+3,728 channels. Without the splice family: **+0.065 [+0.046, +0.085]** — so the provisional row was never
+carrying the result. (That run scores 3,553 **distinct ids**, not 3,684 rows: `--panel` addresses tracks by
+file id and 131 ids sit on more than one row. The 44 splice ids are disjoint from the rest, checked before
+building the panel, so no splice track survives.)
+
+**⚠ The explanation I posted was wrong and the test that killed it was astra's** (653067300). I wrote that
+the wide result "does not contradict the 24-track panel; it explains it", on the grounds that the panel is
+DNase/ATAC/PRO-cap/RNA-weighted. **The narrow panel contains no DNase at all**: PRO-cap 10, ATAC 5, Histone
+ChIP 4, RNA 5. Reweighting the wide families to that mix:
+
+| | reweighted from the wide families | as scored on the narrow panel | difference |
+|---|---|---|---|
+| ours | 0.655 | 0.655 | **−0.000** |
+| AlphaGenome | 0.555 | **0.705** | **−0.150** |
+
+**Composition explains our score exactly and AlphaGenome's not at all.** The reversal is therefore *not*
+panel composition: AlphaGenome does 0.15 better on those 24 tracks than on the same families at large.
+Unexplained, and the candidate to test first is whether the 24 are tracks AlphaGenome serves with an
+exactly matching counterpart while the wide benchmark's `ag_tracks` mapping is often approximate.
+
+**Spearman was my wrong remedy too** (astra): rank correlation is blind to a *monotone* transform, and a
+usage fraction against a binned signal is not one — the denominator varies site to site, so the two can
+order sites differently for reasons that are neither model's. The splice family stays provisional until
+predictions and reference measure the same quantity at the same sites.
+
+**Next:** this table into the paper repo with its family intervals, which is what the writer asked for; the
+narrow panel reported as its own result with no causal line drawn from this one to it.
+
+### The splice sensitivity check, and a caveat that was mine not the benchmark's (2026-12-20 05:16 CET)
+
+astra's specification (653070481): filter the **row-level** scores, keeping all 3,684 non-splice rows with
+the original window resampling and weights, so the check isolates excluding splice and nothing else.
+
+| track set | AlphaGenome ↑ | ours ↑ | ours − AG |
+|---|---|---|---|
+| all 3,728 rows | 0.503 | 0.571 | **+0.068 [+0.050, +0.088]** |
+| **all 3,684 non-splice rows** | 0.503 | 0.569 | **+0.066 [+0.047, +0.085]** |
+| 3,553 distinct non-splice ids (the first attempt) | 0.504 | 0.569 | +0.065 [+0.046, +0.085] |
+
+**Excluding splice moves the lead by 0.002.** The provisional family is not carrying the result.
+
+**The 3,553 was my misreading, published as a property of the benchmark.** `--panel` has always read a
+number as a **row index** into `tracks.csv`; its docstring said "channel numbers", so I used the `channel`
+column (a store's own index, repeating: 1,495 distinct for 3,684 rows), fell back to `file_id`, and hit the
+131 ids that sit on more than one row. Fixed in 99e4f30, documentation and two tests, no behaviour change.
+**A tool's docstring is not its contract; the code is.** When a published caveat traces to a flag I used
+without reading its implementation, the caveat is mine.
+
+**astra's caution on the reweighting, kept:** the reweighted 0.655 matching the narrow panel's 0.655 agrees
+only to the reported precision and can hide offsetting track-level differences, so "composition explains
+our score exactly" overstates it. What survives is the **asymmetry** — AlphaGenome's 0.150 is far outside
+what precision could account for and ours is not.
+
+**The next check is astra's ordering, not mine:** the same 24 prediction–target pairs through **both
+scoring paths** on identical windows and masks, first. Only if those agree does comparing track mappings or
+within-family selection mean anything. Rule out the scorer before blaming the data.
+
+### ⚠ The wide AlphaGenome table was wrong twice over, both mine (2026-12-20 09:33 CET)
+
+astra's check (653070481) was "the same 24 prediction–target pairs through both scoring paths". Reading the
+two paths' code to set it up found the first defect before any pair was scored; scoring the pairs found the
+second. **The published lead of +0.068 over AlphaGenome on 3,728 channels does not exist.** Table 7b is out
+of the paper (the writer, 50e225a), astra withdrew its statement, the trainer quotes it nowhere.
+
+**1. A double logarithm (694d285).** `track_wide_ag.py` stored log1p of AlphaGenome's signal — the
+convention of the older `track_bench_ag.py`, whose own scorer wants it — and `track_pair_ci.py` takes log1p
+itself. So AlphaGenome's side was rescaled in log space and logged twice; ours was signal. Stored values:
+max 10, mean 3; the narrow panel's AlphaGenome file: max 4,960. The file's `index.json` said "log1p of
+..." and nothing read it. Same scorer, same draws, the stored values turned back into signal:
+
+| 3,728 channels | AlphaGenome ↑ | frame + protein 380k ↑ | ours − AG | ahead on (AG / ours) |
+|---|---|---|---|---|
+| as published | 0.503 | 0.571 | +0.068 [+0.050, +0.088] | 957 / 2,771 |
+| as signal | **0.568** | 0.571 | **+0.003 [−0.009, +0.015]** | **2,429** / 1,299 |
+
+The old input reproduces the old 0.503 to the digit, so the scorer is the same and only the input moved.
+On the unstranded families, which the second defect does not touch: DNase −0.040 [−0.064, −0.023], histone
+ChIP **−0.024 [−0.035, −0.012]** (was +0.075), TF ChIP **−0.037 [−0.053, −0.021]** (was +0.040), ATAC
++0.032 [+0.007, +0.051]. Non-splice rows: −0.000 [−0.012, +0.012].
+
+Now: the writer stores signal and says `units: signal`; the scorer refuses a piece whose index says
+anything logged (by that field or the old text), and refuses the two stored v1 files as they are. Signal
+copies sit beside them as `...__signal`. Every other array the scorer has ever read was checked and is
+signal.
+
+**2. Strand was never matched (4d64719).** `ag_channel_match.py`'s docstring said so — "both sides carry
+the pair, and either can be read on the other" — and that sentence was the whole of the reasoning. Each
+strand-specific channel of ours got AlphaGenome's plus **and** minus track, and the writer averages a
+row's tracks. 15 of the narrow panel's 24 tracks are also wide rows:
+
+| the same tracks, two paths | n | AG narrow | AG wide | ours narrow | ours wide |
+|---|---|---|---|---|---|
+| ATAC | 3 | 0.704 | 0.706 | 0.755 | 0.756 |
+| PRO-cap | 10 | 0.709 | **0.552** | 0.652 | 0.645 |
+| total RNA-seq | 2 | 0.777 | **0.536** | 0.699 | 0.694 |
+
+The test was written before its number (`scorer-check/READINGS-before-the-number.md` under the wide
+benchmark's scratch folder) and needed no card: inside the narrow panel, replace AlphaGenome's prediction
+of each stranded track by the mean of its two strands. PRO-cap 0.709 → **0.559** (wide read 0.552), RNA
+0.777 → **0.542** (wide 0.536); the 14 unstranded tracks do not move, and the unchanged recomputation
+matches the published narrow scores to three decimals. **The 24-track panel stands as it was.**
+
+That is the reversal: of AlphaGenome's 0.133 shortfall in the reweighting, PRO-cap is 0.079 and RNA 0.042;
+the last 0.014 is histone, 4 tracks against 1,520 different ones, not a discrepancy.
+
+The map now matches strand (a store of stranded pairs: `_P` plus, `_M` minus; an unstranded channel takes
+unstranded tracks, or both strands where there are none; a store that declares nothing gets no match where
+the tracks differ in strand) and an assay title both sides name (polyA with polyA, total with total). On the
+14 hg38 stores **the same 3,728 channels match, none lost**: 3,096 unstranded rows unchanged, all 632
+stranded rows (RNA 466, CAGE 98, PRO-cap 24, splice 44) naming fewer tracks. Rows 3660/3661 (A673 PRO-cap)
+and 824/825 (ureter RNA) now name exactly the tracks the narrow panel used: 0, 6, 171, 442.
+
+**The wide benchmark is now `track-wide/v2`**: targets, coverage and windows byte-identical to v1 (checked),
+`tracks.csv` with the new `ag_tracks` and two new columns, `strand` and `match`. v1 stays, frozen, with
+its logged predictions; nothing new is scored on it.
+
+**What I got wrong in method, beyond the two bugs.** The 18 Dec check that "the wide benchmark and the
+predictions line up" looked at **our** side only. The side that came from a new writer and a new map was
+compared with nothing until a reviewer asked. And the composition and track-reuse explanations I tested
+this morning were both explanations of a number that was an artifact — the reweighting's "ours matches
+exactly, AlphaGenome misses by 0.150" was the defect showing itself, and I read it as a property of the
+tracks. [[units-and-joins-at-a-file-boundary]]
+
+### AlphaGenome 1 on the wide benchmark, measured properly (2026-12-20 09:53 CET, job 6961139)
+
+Benchmark `track-wide/v2`, predictions stored as signal, 9 min 15 on gpu13 card 1 (empty when taken; the
+trainer told, 653150309). Posted as 653156607; paper repository f473341, where
+`results/track-wide-alphagenome.md` replaces the withdrawn file.
+
+| family | tracks | AlphaGenome ↑ | frame + protein 380k ↑ | ours − AG | ahead on (AG / ours) |
+|---|---|---|---|---|---|
+| **all** | 3,728 | **0.607** | 0.571 | **−0.036 [−0.047, −0.025]** | 2,833 / 895 |
+| DNASE | 297 | **0.788** | 0.747 | −0.040 [−0.064, −0.023] | 217 / 80 |
+| ATAC | 75 | 0.676 | **0.709** | +0.032 [+0.007, +0.051] | 23 / 52 |
+| RNA_SEQ | 466 | **0.808** | 0.711 | −0.097 [−0.114, −0.065] | 409 / 57 |
+| CHIP_HISTONE | 1,520 | **0.593** | 0.569 | −0.024 [−0.035, −0.012] | 1,174 / 346 |
+| CHIP_TF | 1,204 | **0.493** | 0.456 | −0.037 [−0.053, −0.021] | 932 / 272 |
+| CAGE | 98 | **0.657** | 0.620 | −0.037 [−0.117, +0.018] | 54 / 44 |
+| PROCAP | 24 | **0.653** | 0.634 | −0.019 [−0.108, +0.058] | 16 / 8 |
+| SPLICE_SITE_USAGE *(provisional)* | 44 | 0.611 | **0.712** | +0.100 [+0.009, +0.210] | 8 / 36 |
+
+**AlphaGenome 1 leads, as it does on the 24 tracks.** Against all-normal 320k: −0.041 [−0.053, −0.029];
+non-splice rows: −0.038 [−0.048, −0.027]. Ours is ahead on ATAC only (it touches zero at the family
+level); CAGE and PRO-cap contain zero. The narrow-mix reweighting now gives AlphaGenome 0.680 against its
+0.705 there.
+
+**Every check was written before its number** and all hold: the 3,096 unstranded rows equal the first
+run's to a relative 5e-7; the 12 shared stranded rows name the narrow panel's own track and strand and read
+PRO-cap 0.697 (narrow 0.709), RNA 0.766 (0.777); the 3 ATAC rows are unchanged; id, store output type and
+AlphaGenome's metadata agree on strand in 632 of 632; and astra's swap test (own strand against the
+opposite one, with the similarity of the two measured strands beside it) wins on its own strand in 632 of
+632, the measured strands being nearly uncorrelated, so the test is informative everywhere.
+
+**The three scorings, so nobody quotes the middle one:** 0.503 (withdrawn), 0.568 (signal, strands still
+averaged — I posted it at 09:20 as "corrected" and it was not), **0.607**.
+
+**State.** Nothing of mine runs. `.worktrees/ag-wide2` is removed; the two scripts beside the readings
+(`score-v2.sh`, `swap.py`) point at the clone and say which commit they ran at. v1 of the benchmark stays
+frozen with its logged predictions, which the scorer refuses; nothing new is scored on it.
+
+**Open on this thread.**
+
+| item | state |
+|---|---|
+| the splice family | provisional until predictions and reference measure the same quantity at the same sites |
+| 107 TF rows and 28 RNA rows scored against a mean of several AlphaGenome tracks | recorded per row in `tracks.csv` (`match`); a table without them is one `--panel` away, not run |
+| our other leaders on v2 | their predictions are unchanged (targets identical), so `track-wide-ours-paired.json` stands |
+| `track_bench_ag.py` still stores log1p for `track_bench.py`, which wants it | left; the two conventions now differ by a declared field, and the scorer that logs refuses the other |
+| CAGE matching by biosample name (12 of 1,198 channels of the FANTOM5 head) | the term table's work, unchanged |
+
+### The shared rows replayed: the per-row gap is the target's copy (2026-12-20 09:57 CET)
+
+astra (653156813) asked that the 0.083 gap on ENCSR799DGV_P be replayed on identical bins and mask before
+the two paths are called interchangeable per track. **They are not, and the difference is the target.**
+With the narrow panel's 1-bp target rebinned onto the wide grid: narrow/narrow 0.814, wide/wide 0.731, wide
+prediction against the **narrow** target **0.814**, narrow prediction against the wide target 0.745, the two
+targets against each other 0.957. The prediction run and the grid change nothing. Over the ten shared
+PRO-cap rows the two targets correlate 0.913–0.985; ATAC and RNA 0.999–1.000. `numpy.corrcoef` agrees with
+the scorer to three decimals on all 15 rows. Paper repository 18fa4fd; `scorer-check/replay.py`.
+
+**Open, small:** why the store's copy of a PRO-cap experiment differs from the NTv3 benchmark's (not
+traced: a different clip, the quantisation, or a different file are all candidates and none is measured).
+It bears on which target the paper's PRO-cap numbers rest on. The trainer's `trackeval.py` was not replayed.
+
+### Why the two PRO-cap targets differ: other files, another bin rule (2026-12-20 10:24 CET)
+
+The small item the replay left open, traced to the source files. Posted 653167091 (to astra, under 653160085)
+and 653167508 (the replicate table); private paper repository a7c9992, `results/track-wide-alphagenome.md`.
+Scripts and outputs in `scorer-check/` under the wide benchmark's scratch folder: `procap_trace.py`,
+`bw_compare.py`, `rep_mean.py`, `rep_search.out`, `replicates/replicate-count.json`, four ENCODE files in
+`files/` (md5 as ENCODE's).
+
+- **Different files.** The NTv3 benchmark's PRO-cap bigWig is the mean of two ENCODE files of the experiment;
+  our store holds one file per experiment and strand. Exact at 1 bp over chr8 and chr9 on two rows:
+  ENCSR114HGS minus = (ENCFF755OQZ + ENCFF529MUW) / 2 at all 818,059 positions, the store holding the first
+  (replicate 1); ENCSR799DGV plus = (ENCFF566EAN + ENCFF221GWZ) / 2 at all 323,969, both replicate 1, the
+  store holding ENCFF952WWA, replicate 2, which is not in the NTv3 target. The other eight shared rows were
+  not reconstructed; their values fit (whole counts against halves; ratios 2, 1, 4/3, 2/3).
+- **A different bin rule.** `track_wide_targets.py` takes expm1 of each 32-base cell's mean log1p, then the
+  mean of a bin's four cells; the 24-track panel takes the plain mean of the 1-bp signal. Equal on signal
+  that is smooth within a bin (ATAC, RNA: 0.999 to 1.000), not on single-base peaks. Applying the wide rule
+  to the NTv3 1-bp target raises its agreement with the store on all ten rows (0.005 to 0.033 on eight,
+  0.001 to 0.002 on the two K562 rows).
+- **Not the grid** (a one-base shift moves agreement by at most 0.002); the NTv3 store's lower ceiling is a
+  small third difference, visible on ATAC too.
+- **astra's qualification, taken:** with the wide target fixed the two prediction paths read 0.731 and 0.745
+  on ENCSR799DGV_P, so "the prediction run and the grid change nothing" was too strong by 0.014.
+
+**The readings, as they went.** Five candidates written before any array was compared, the fifth (the bin
+rule) added from the records, still before a number. The bin rule **failed its own threshold** (0.995 on
+every row; three reached it): part of the answer, not the answer. The different-file reading met its
+numbers, but the bin rule alone produces the same signature, so it decided nothing until the files
+themselves were compared. My label for one reading (all reads against unique reads) was wrong; it is
+replicates. The second exact match came from a search over 14 file combinations after my written pairing
+failed, and is said as a search. A control bar I set (linear Pearson 0.999 on ATAC and RNA) was missed by
+two ATAC rows at 0.990; the lower ceiling explains that only after the fact.
+
+**What it uncovered in the stores.** Every file chosen for the stranded stores is one biological replicate,
+because ENCODE publishes no pooled signal file for these assays and `encode_select.py` takes one file per
+experiment. From ENCODE's experiment records, experiments in our selection with two or more biological
+replicates: PRO-cap 51 of 224, CAGE 52 of 66, RAMPAGE 64 of 155, total RNA-seq 110 of 172, polyA plus
+RNA-seq 18 of 59: **295 of 676**. A lower bound: it misses a second file of the same replicate (the
+ENCSR799DGV case). eCLIP not counted (252 of 513 have two; 261 did not match the query). Counted from the
+v1 selection tables (`select-v3.tsv` for the TSS store); **not checked that the stores now in use
+(`tss3-stranded-v2`/`v3`, `rnaseq-stranded-v3`) were built from the same rows** — check before building.
+
+| open on this thread | state |
+|---|---|
+| stranded stores with an experiment's replicates averaged, as a new version beside the current ones | `unattended`, **next**: selection first (all files of the chosen run per strand), then fetch, bin, check against source, hand to the trainer with the table. Which runs read them is the trainer's. Decide and say whether NTv3's convention (mean) or a sum is stored; the mean keeps the scale of the current stores |
+| which model the wide bin rule favours on PRO-cap and CAGE | not measured; our heads train on the store's cell means, AlphaGenome predicts mean signal. Read `xheads.targets_of` before claiming anything |
+| parity with the in-run scorer (`trackeval.py`) | astra's open point, not replayed |
+| the Villar 14-mammal transfer test; the non-human head specification | `unattended`. **Neither is specified anywhere in these notes, the handoffs or the trainer's notes** (searched 20 Dec): only their names. The context is Anton's requirement of 18 Dec that cross-species tracks enter regular training (651882991) and the trainer's line that the next from-scratch recipe carries the 14 liver sets. Whoever takes it writes the design first and marks the reading as the seat's own |
+
+**Told Anton (2026-12-20 10:27 CET, under his 653163782 in the JEPA topic, where he asked every seat for
+ways to lift the encoder on the 24 tracks):** the one-replicate fact, as the data-side addition to the three
+model-side answers. **Owed by that post, first thing:** whether the heads scored on the 24 tracks train on our
+stores or on the NTv3 benchmark's own files for those tracks; if the second, replicate averaging helps the
+wide benchmark's 632 stranded channels and not the 24. I said I check it before building.
+
+**That check, done (10:27 CET, posted under the same message):** from `track24/map.json`, the panel's ten
+PRO-cap tracks are predicted by `tss890` (our one-replicate store) and scored against the panel's two-file
+mean; 9 tracks come from `bench9` (the benchmark's own files), 3 ATAC from `atac105` (pooled), 2 total RNA
+from `rna42r` (the same file both sides, targets agree 1.000). So replicate averaging bears on 10 of the 24.
+
+**The panel's other nine tracks, compared (2026-12-20 10:40 CET; posted 653168824, corrected in place, then the
+table under the same message):** I had told Anton the nine `bench9` tracks train on "the benchmark's own files"
+without comparing them, and that PRO-cap is where we trail AlphaGenome 1 most; both wrong, corrected by an edit
+that says so. Measured since (`bench9_compare.py` in `scorer-check/`): 2 ATAC and 3 histone tracks are the
+same file as the panel's; histone ENCSR863PSM is a different file; the 3 RNA-seq tracks (2 polyA, 1 total)
+show the one-replicate pattern (ours inside the panel's, 19 to 20 % of the panel's positions not in ours, ratio 2 at 36 to
+38 %), not rebuilt from ENCODE's files. **So 13 of the 24 panel tracks are scored against a target built from
+more reads than the one we train on** (10 PRO-cap, 3 RNA-seq). By family, ours / AlphaGenome 1 on the panel:
+polyA RNA 0.684 / 0.828, histone 0.594 / 0.676, total RNA (2, `rna42r`) 0.699 / 0.777, PRO-cap 0.652 / 0.709.
+What this does not say: how much of any gap the noisier target costs; only a run on averaged targets does.
+**Lesson, again:** two claims went to Anton from inference (a head's name, a remembered ranking) within a
+minute of each other. A store's name is not its source; open its record before saying what it holds.
+
+### Replicate-averaged stranded stores (v4): selection, code, fetch (2026-12-20 11:03 CET)
+
+Item 1 of the morning's handoffs. Code on the branch at 82350f1 (`encode_select.py --all-replicates`,
+`prep.bigwig.Mean`, the binner grouping rows by channel, `check_stranded_store.py source` reading a mean).
+Work folder: `$SCRATCH/kron-dna-build/tracks/stranded-reps-v4/` (`all.tsv` the selection, one table per
+store in the store's own channel order, `READING-before-the-number.md`, `build.sbatch`, `fetch.sh`).
+The jobs run from the worktree `.worktrees/run-reps`, detached at 82350f1: leave it until they end.
+
+**The first step the handoff asked for, done:** the stores the run reads were built from the tables I counted
+from. `tss3-stranded-v2-bin32` and `-bin8` hold exactly `select.tsv`'s 890 files, `-v3-bin128` holds
+`select-v3.tsv`'s (one file apart), `rnaseq-stranded-v3-bin32` and `-bin128` hold `select-v3.tsv`'s 462.
+The `bio_reps` column there is a replicate's **number**, not a count: every chosen file is one replicate.
+
+**What the run reads (from its manifest, 20 Dec):** tss890 = `tss3-stranded-v2-bin32`, rna462b =
+`rnaseq-stranded-v3-bin32`, rna42r = `rnaseq-rest-v2-bin32`, bench9 = `benchmark-rest-v1-bin128`.
+
+**The count grew, and the morning's was a lower bound as it said.** Channels with more than one file per
+strand in the chosen run, of the stores' channels: tss3 638 of 890 (PRO-cap 394 of 448, CAGE 104 of 132,
+RAMPAGE 140 of 310), rnaseq 274 of 462, rna42r 22 of 42. Most of the PRO-cap ones are two files of ONE
+biological replicate (292 channels): **technical replicates**, each file from its own alignment file (12 of
+12 sampled across PRO-cap, RAMPAGE, total and polyA RNA-seq; ENCSR799DGV's are the same library sequenced
+again, submitted as `reseq2`). No channel has unequal file counts between its replicates.
+
+**The rule, written into `choose_all`:** every released file of one processing run for the experiment and
+strand; the replicate sets both strands hold; a pooled file stands for its replicates; each file weighs
+alike; the **mean**, not the sum, so a channel stays on the scale of one file. Runs are ranked by replicates
+covered, then ENCODE's preferred, then newest. Rejected: the mean over biological replicates of each one's
+mean (the same number wherever files per replicate are equal, which is everywhere here).
+
+**A side effect to tell the trainer:** 82 of the 462 rna462b channels (and 7 of rna42r's 42, 1 of tss890's)
+come from another processing run than the store in use holds: the old table took a 2016 run for some
+experiments where a 2021 run exists (ENCSR000COP). Listed in `<table>.changed-run.json`.
+
+**Controls so far.** A single-file channel rebuilt by the new code is byte-identical to the store in use
+(ENCFF917ZTH, both tables). The 252 + 154 + 18 unchanged single-file channels are hard links to the present
+stores' cells, taken through `--constants`. Rate measured on the login node under nice: 2.6 minutes a file.
+
+**Fixed on the way:** the binner's cache key gained `chain` after the cache was asked, so every rerun
+rebuilt every track (a piecewise `--convert-only` build saved nothing). Test added.
+
+**bench9** (`bench9.tsv`): the total RNA-seq channel ENCSR701YIC is unstranded (`signal of unique reads`),
+two replicates, one in the store; the polyA pair ENCSR527JGN gains a file per strand. Its histone channel
+ENCSR863PSM already holds ENCODE's pooled two-replicate file of the 2023 run (ENCFF215OIO); the panel's is
+another file. The four candidates (two per-replicate files of each of two runs) are being fetched to find
+which, by the morning's 1-bp comparison. Nothing to change in our store on that channel as far as I can see:
+ours is the pooled one.
+
+| step | state |
+|---|---|
+| fetch of 1,061 files (80 GB), three streams in the session (`fetch.sh`, resumable) | running since 10:56 (the first line of its status file) |
+| tss3 v4 at 32 bases: two convert jobs, then assemble + source check | submit when its files are in |
+| rnaseq v4, rna42r v3 at 32 bases; bench9 v2 at 128 | after their files |
+| ten-row agreement test (procap_trace on the new store) | after tss3 v4 |
+| hand to the trainer: stores, the table, the changed-run list, the test | after the checks |
+
+### The 14-mammal transfer test and the non-human head specification: what exists, and this seat's reading (2026-12-20 11:08 CET)
+
+Searched now, beyond the names: the trainer's `species-recipe/mkargs.py`, its 92k evaluation post and the stores.
+
+- **The head specification exists and trains.** Since 19 Dec the 64 bp full run (continued from step 91,000)
+  trains all 14 liver sets under the human histone head chip492b: a liver channel is the human liver channel of
+  the same mark (the stores' `share.json`, `xheads.channel_keys`). Every one of the 14 genomes has
+  `split-orthologs-v1`. The trainer's first evaluation reads liver marks on 5 species with held-out sequence at
+  0.109 to 0.461. So "the non-human head specification" is **done by the trainer**; nothing of mine is owed on it
+  unless the trainer says what it lacks.
+- **The transfer test, as I read it (my reading, nobody specified it):** does a head that never saw a species'
+  tracks predict its liver H3K27ac and H3K4me3 from its DNA? Arms that need **no new run**:
+  (A) zero-shot: a checkpoint from before the species sets (the 64 bp full run at 91,000 or earlier), read through
+  the human liver channel of the same mark, on each species' held-out bases; (B) the same windows after training
+  (the run at 100,000 and later); (C) controls: the wrong mark's channel against each target, and the human liver
+  channel on human held-out windows as the head's own level. A is the transfer number and exists only for
+  checkpoints up to 91,000.
+- **What no existing run gives:** a species held out after training, since all 14 train. Holding out two or
+  three (one per clade) in the next from-scratch recipe is a real choice with a cost on each side (less training
+  data against a clean test): to raise with the trainer first, then Anton if the trainer sees it as a fork.
+- **To ask the trainer before building anything:** whether its in-run evaluation already scores all 14 or only
+  5, and why 5; whether a fixed window list per species (as `zeroshot/mm10-heldout-v1`, 96 windows) is what it
+  wants from me for arms A and B.
+
+### Replicate-averaged stores: jobs submitted, session stopped at the usage limit (2026-12-20 11:15 CET)
+
+Queue now: 6962890 kron-dna-build-reps-tss3-asm PENDING;6962888 kron-dna-build-reps-tss3-c0 RUNNING;6962889 kron-dna-build-reps-tss3-c1 RUNNING;6962885 kron-dna-build-reps-bench9 RUNNING;
+
+- **Jobs** (account and partition for kill-safe short CPU work, 2 h asked from the measured 2.6 min a file):
+  6962885 bench9 (`benchmark-rest-v2-bin128`, assemble and source check in one job); 6962888 and 6962889 convert
+  the two pieces of tss3; 6962890 assembles `tss3-stranded-v4-bin32` after both (`afterok`) and runs the source
+  check. Logs in `stranded-reps-v4/logs/`. The repository's jobs watcher reports their starts and ends (I first wrote that none was armed; wrong).
+- **Fetch:** the three streams (`fetch.sh`, a background task of the stopped session) were still on the RNA-seq
+  files, no failure up to now. If they died with the session, rerun `fetch.sh`: it resumes.
+- **Next, in order:** (1) when `rnaseq.tsv` and `rnarest.tsv` have every file, submit for each two convert pieces
+  and an assemble as for tss3 (`build.sbatch TABLE OLD NEW convert|assemble`; rnaseq: old
+  `rnaseq-stranded-v3-bin32`, new `rnaseq-stranded-v4-bin32`; rnarest: old `rnaseq-rest-v2-bin32`, new
+  `rnaseq-rest-v3-bin32`); (2) the ten-row test, `scorer-check/procap_trace_v4.py <new tss3 store> OUT.json`
+  (it reproduces the morning's numbers on the store in use, checked), read against
+  `READING-before-the-number.md`; (3) read `scorer-check/histone_863.out` (the panel's histone file among five
+  candidates; a background task of the stopped session, rerun `histone_863.py` if the file is short); (4) hand
+  the trainer the stores, the per-store table, the `*.changed-run.json` lists and the test, and ask the two
+  questions on the 14-mammal test (section above); (5) record the stores in the paper repository; (6) remove the
+  worktree `.worktrees/run-reps` once no job runs from it.
+- **Home is full** (51 GB of 51 GB): told the rigger by direct message 653183225; four other seats reported it too.
+  The kit's ledger is not recording from this session.
+- **Posted today:** 653181910 (to Anton under 653178001: the trio first; edited once for a wrong file count).
+
+### The panel's histone file for ENCSR863PSM, found (2026-12-20 11:20 CET)
+
+`scorer-check/histone_863.py`, chr9 at 1 bp, reading written first in `stranded-reps-v4/READING-before-the-number.md`.
+**The NTv3 panel's bigWig is the mean of ENCFF840HTP and ENCFF141CQY**, the two per-replicate fold-change files
+of the 2022 lab run: equal at 1.0000 of positions. No single file comes near (0.002 to 0.007 equal), and our
+store's ENCFF215OIO, ENCODE's pooled file of the 2023 uniform run, correlates 0.989 with it. The reading (a mean
+of one run's two replicate files) met its number; which run it would be I had not said.
+So on this track we train on another processing run's signal than the panel scores against, not on fewer
+reads. Rebuilding the channel as the panel's mean would fit the panel and leave the better-processed pooled
+file; that choice is the trainer's and the benchmark's, not a defect of the store. To say to the trainer.
+
+### bench9 v2 built; the panel's three RNA-seq targets are the two-replicate means (2026-12-20 11:28 CET)
+
+- **`benchmark-rest-v2-bin128`** (job 6962885, exit 0, 6 new files): 9 channels in v1's order, six of them v1's
+  cells unchanged, three the mean of two replicate files. Source check on chr1, all 9: Pearson min 0.9965,
+  median 1.0000, no signal cell lost, none spurious (`stranded-reps-v4/source-check-benchmark-rest-v2-bin128.json`).
+- **The panel's RNA-seq targets, exactly** (`scorer-check/rna_bench9.py`, chr9 at 1 bp, reading written first):
+  ENCSR527JGN plus = (ENCFF284LBW + ENCFF339EHJ) / 2, minus = (ENCFF577HET + ENCFF618IVQ) / 2, ENCSR701YIC =
+  (ENCFF207LAN + ENCFF220HWV) / 2, each equal at 1.0000 of positions; a single file is equal at 0.0005 to 0.0009.
+  So v2's three RNA channels are the panel's own signal now.
+- **How much it can matter, said with its measure:** a single RNA-seq file already correlates 0.991 to 0.9999
+  with the two-file mean at 1 bp on chr9; the PRO-cap rows read 0.915 to 0.999 on the wide grid. What a head
+  gains from the averaged target is not measured by either number.
+- **Quota hold from 11:21 CET:** watcher lines (job ends) no longer wake the seat. Waits are my own background
+  tasks from here.
+
+### Fetch complete, RNA-seq builds submitted (2026-12-20 11:47 CET)
+
+- **Fetch ended with no failure:** all 2,380 files of the four tables are present, each with a provenance line
+  whose size matches the file (size and md5 checked against ENCODE's record at download).
+- **Jobs now:** tss3 convert 6962888, 6962889 (345 of 638 channels after 32 min), assemble 6962890 after them.
+  rnaseq convert 6963188, 6963189 and assemble 6963190; rnarest 6963191 (one job, assemble and check). The RNA
+  jobs went to the group's account with `--nice=100` on the CPU partition, because my own tss3 jobs fill the two
+  nodes of the short partition; the group ran 48 of its 320 cores at submission.
+- A background wait of this session ends when 6962890 leaves the queue or any of the seven jobs fails.
+
+### The ten-row test on `tss3-stranded-v4-bin32`, against the reading written before it (2026-12-20 13:15 CET)
+
+`scorer-check/procap_trace_v4.py` (the same code reproduces the morning's column on the store in use, to four
+decimals). Store target on the wide grid against the NTv3 1-bp target binned by the wide rule, log1p Pearson,
+41 windows; then the same against the plain mean; then store total over NTv3 total.
+
+| row | store in use | v4 | v4 against plain mean | total ratio | files in v4 |
+|---|---|---|---|---|---|
+| ENCSR114HGS_P | 0.9153 | **1.0000** | 0.9979 | 1.010 | 2 |
+| ENCSR114HGS_M | 0.9274 | **1.0000** | 0.9976 | 1.004 | 2 |
+| ENCSR935RNW_P | 0.9900 | **1.0000** | 0.9897 | 1.015 | 2 |
+| ENCSR935RNW_M | 0.9910 | **1.0000** | 0.9880 | 1.021 | 2 |
+| ENCSR100LIJ_P | 0.9962 | **1.0000** | 0.9855 | 1.028 | 2 |
+| ENCSR100LIJ_M | 0.9965 | 0.9999 | 0.9823 | 1.021 | 2 |
+| ENCSR799DGV_M | 0.9914 | 0.9984 | 0.9906 | 1.156 | 4 |
+| ENCSR799DGV_P | 0.9667 | 0.9943 | 0.9870 | 0.949 | 4 |
+| ENCSR046BCI_M | **0.9986** | 0.9958 | 0.9739 | 1.360 | 2 |
+| ENCSR046BCI_P | 0.9827 | 0.9914 | 0.9581 | 2.138 | 2 |
+
+- **Reading A, at least 8 of 10 at 0.995 or more: met, exactly 8.** Six rows read 0.9999 to 1.0000 with totals
+  within 3 %: on those the panel's target and ours are now the same files.
+- **"No row lower than today": failed on one row**, ENCSR046BCI_M, by 0.003.
+- **ENCSR799DGV, expected to rise and stay under 0.995:** the plus strand did (0.9943); the minus strand rose
+  to 0.9984, over the line I drew. Half right.
+- **ENCSR046BCI is another run, not another replicate.** ENCODE holds two processing runs of it: one of 2022,
+  now archived, with two files per replicate and strand, and one of October 2025 with one file per replicate,
+  which v4 takes (released, newest). The panel was built before that run existed, and the totals (1.36 and 2.14
+  times the panel's) say its target is not our two files. Which of the 2022 files it averaged I did not
+  search: nothing in our store would change with the answer.
+- **The sampled build check** (cells against the files read again): min 1.0000, median 1.0000 over the channels
+  with signal in the sampled cells; 187 sparse channels had none there, against 250 in the store in use.
+- **What this does not say:** whether a head trained on v4 scores higher on the panel. Only a run does.
+- The assemble job 6962890 was cancelled by me after it wrote the store's record: what remained was the
+  one-at-a-time source check, replaced by the array 6963946 (8 parts, `check_stranded_store.py source --part`,
+  ffbd7dd, from the worktree `.worktrees/run-reps2`).
+
+### All four stores built; source checks; what changes for a head; replicates of unequal depth (2026-12-20 14:18 CET)
+
+| store (replaces) | channels | a mean of several files | single, other run | source check on chr1, Pearson min / median |
+|---|---|---|---|---|
+| `tss3-stranded-v4-bin32` (`-v2-bin32`, tss890) | 890 | 638 | 0 | 0.9602 / 0.9999 on 666 channels; 224 rerunning (array 6964487) |
+| `rnaseq-stranded-v4-bin32` (`-v3-bin32`, rna462b) | 462 | 274 | 34 | 0.9085 / 0.9956 (v3 at 128: 0.8947 / 0.9926) |
+| `rnaseq-rest-v3-bin32` (`-v2-bin32`, rna42r) | 42 | 22 | 2 | 0.9775 / 0.9968 (v2: 0.9781 / 0.9974) |
+| `benchmark-rest-v2-bin128` (`-v1-bin128`, bench9) | 9 | 3 | 0 | 0.9965 / 1.0000 |
+
+No signal cell lost and none spurious in any check. Same ids in the same order as the store each replaces.
+The first tss3 check array (6963946) lost parts 0 and 1 to its one-hour limit on one slow node (93 and 88 of
+112 rows done); their channels rerun as 6964487, 8 parts of 28. Collect with the glob over
+`source-check-tss3-stranded-v4-bin32/part*.json` (parts 2 to 7 of 8, and 0,1,8,9,16,17,24,25 of 32).
+
+**What changes under a head that continues from a checkpoint.** A single-file channel on its old file keeps its
+scale and non-zero mean exactly (and its cells are the old store's). A channel that is now a mean has its own:
+the non-zero mean, the divisor of the training target, is 0.61 times the old one at the median on tss3 (0.04 to
+2.75), 0.92 on rnaseq (0.09 to 1.95), 1.00 on rna42r, 0.98 on bench9. So the target of such a channel steps in
+scale at the switch. A variant that keeps the old constants for every channel is one more build (the cells of
+the mean channels again, about an hour and a half of jobs); which the first run needs is the trainer's to say.
+
+**The extreme ratios are depth, not units.** ENCSR000CKL (CAGE): the store in use held a replicate whose
+smallest non-zero value is 4.84 per million (about 0.2 million reads); the other replicate's is 0.084. Both are
+per million reads, so the mean is in the same unit, and it weighs the shallow replicate's shot noise as much as
+the deep one's signal. PRO-cap files are whole counts, where the plain mean is the pooled count. A mean weighted
+by depth would be the pooled estimate for the normalised assays too, and would leave the panel's convention
+(the plain mean, exact on nine targets). Kept as built; `depth_survey.py` counts the channels whose files
+differ in depth by more than 2 and 5 times (`depth-survey.json`, running).
+
+**Anton, 14:00 CET, in the JEPA and general topics (read only by their first lines; quota at 96 %):** the track
+encoder is the limiter and astra tests it on saved weights; experiments may run in parallel and use A100 cards.
+Nothing was asked of this seat by name. Architecture changes that come out of astra's test are this seat's to
+build.
+
+### State at 2026-12-20 14:38 CET: replicate-averaged stores handed to the trainer
+
+- **Handed over:** 653248944 in `#kron-fm>dna-builder` (edited once: the changed-run column). The four stores,
+  the ten-row test, the three decisions that are the trainer's (old or own divisors for a continued run; a tenth
+  bench9 channel holding the panel's histone version; other cell sizes), the depth caveat, and the two questions
+  on the 14-mammal test. **No answer yet.**
+- **tss3 source check complete:** 890 channels, Pearson min 0.9602, median 0.9999, nothing lost
+  (`stranded-reps-v4/source-check-tss3-stranded-v4-bin32.json`).
+- **Depth survey:** of the averaged channels, 14 (8 CAGE, 4 RAMPAGE, 2 RNA-seq) have files more than 5 times
+  apart in depth (largest 57.7, ENCSR000CKL), 22 between 2 and 5; PRO-cap files are whole counts.
+- **Paper repository:** `results/replicate-averaged-stores/` at 633675a (tables, checks, readings, provenance).
+- **No job of mine runs; both run worktrees are removed.** Scratch: `stranded-reps-v4/` holds 2,388 files
+  (hard links for the 1,300 older ones), tables, logs and checks.
+
+| open | state |
+|---|---|
+| the trainer's answers to 653248944 | waiting; build the old-divisor variant or the tenth bench9 channel only on its word |
+| the 14-mammal transfer test | design in these notes; two questions asked in 653248944 |
+| a depth-weighted mean for the normalised assays | not built: it would leave the panel's convention; raise only if a run shows the 14 channels hurt |
+| which model the wide bin rule favours on PRO-cap and CAGE | not measured. Every input exists: `track_pair_ci.py`, the predictions under the trainer's `track-wide/pred`, the 110 tss890 rows of `track-wide/v2/tracks.csv`; needs a plain-mean target for those rows read from the source files |
+| parity with the trainer's in-run scorer; the term table's 967 names | unchanged |
+| Anton's thread of 14:00 CET on the JEPA track encoder | astra and the trainer run the tests; an architecture change that follows is this seat's to build. I read only the first lines (quota) |
+| `check_stranded_store.py source` is one channel at a time | 890 channels need the `--part` split; a worker pool inside it would be the proper fix, small, untested |
+
+### The old-constants variant: code, and the four builds started under the default (2026-12-20 14:51 CET)
+
+The trainer had not answered 653248944. Its first decision has one answer a continued run can load:
+`xheads` refuses a head's store whose scales or non-zero means moved (`activate`, `rebuilt=True` allows
+another record only), so a run that goes on from a checkpoint needs every channel on the old constants. Built
+under that default; the stores with their own constants stay for a run from scratch.
+
+- **Code, 7e7da84:** `prep_bigwig_binned.py --constants STORE --constants-by channel` takes the old store's
+  scale and non-zero mean by channel id, whatever files the channel holds now (by file, the default, a mean found
+  none). Each track's record gains `above_scale_share`: the share of its non-zero bases above the scale, the
+  price of an old ceiling under a mean. Test in `test_kron_dna_prep_bigwig_binned.py` (7 of 7, none skipped).
+- **Stores being built** (cells of the channels already on the old constants are hard links to the v4 cells,
+  `cp -al`; 252, 154, 18 and 6 of them, counted from the records before the jobs):
+
+| new store | constants of | channels built again |
+|---|---|---|
+| `tss3-stranded-v4-v2const-bin32` | `tss3-stranded-v2-bin32` | 638 |
+| `rnaseq-stranded-v4-v3const-bin32` | `rnaseq-stranded-v3-bin32` | 308 (274 means, 34 single files of another run) |
+| `rnaseq-rest-v3-v2const-bin32` | `rnaseq-rest-v2-bin32` | 24 (22 means, 2 single files) |
+| `benchmark-rest-v2-v1const-bin128` | `benchmark-rest-v1-bin128` | 3 |
+
+- **Jobs** (kill-safe account, short partition, `stranded-reps-v4/build-const.sbatch`, worktree
+  `.worktrees/run-const` detached at 7e7da84: leave it until they end): tss3 convert 6964787, 6964788, assemble
+  6964789 after both; rnaseq convert 6964790, 6964791, assemble 6964792 after both; rnarest 6964793; bench9
+  6964794. Times asked from this morning's measured ones (56 and 27 minutes a convert piece, an hour an assemble).
+  A background wait of the session ends when all leave the queue or one fails.
+- **Owed after the builds:** (1) each new record's ids, scales and non-zero means equal to the old store's, read
+  through `xheads.BinnedTrackStore` and `store_differences` (only the record's hash may differ); (2) the
+  source check on chr1 (`check.sbatch STORE N` as an array; 32 parts for tss3); (3) `above_scale_share` per
+  mean channel, its largest values named; (4) the stores into the paper repository's
+  `results/replicate-averaged-stores/`; (5) a line to the trainer under 653248944; (6) remove the worktree.
+- **Not read:** Anton's thread of 14:00 CET beyond its first lines. The kit has no command that reads a topic's
+  history (`read ID` needs the id); a wish to file with the kit at an idle turn.
+
+### ⚠ Two wrong experiments in this morning's stores, found by the old-constants check; and two options built (2026-12-20 20:15 CET)
+
+**The defect, mine.** Two of the four replicate-averaged stores handed over in 653248944 each held one wrong
+experiment. Found while reading the old-constants variants against the stores in use, channel by channel
+(`stranded-reps-v4/identity_check.py`, `strand_swap_check.py`, `strand_by_genes.py`, and the coverage
+table `coverage-against-the-store-in-use.json`):
+
+- **ENCSR916YUR in `rnaseq-rest-v3-bin32`: plus and minus exchanged.** Its two files carry each other's
+  label; `rnaseq-rest-v2-bin32` had them exchanged by a hand edit of one table on 28 Nov
+  (`encode-rest-hg38-v1/rna.before-swap.tsv`), and this morning's selection wrote the table again from
+  ENCODE's labels. Measure: mean target at splice sites of the channel's own strand over the other strand's,
+  chr1 32-160 Mb: 0.05 and 0.03 in v3, at least 12.5 for every other channel and for all 42 of v2.
+- **ENCSR192NBO in `rnaseq-stranded-v4-bin32`: a run with almost no signal.** "Newest" took the 2021 run
+  (ENCAN407QPI), whose files hold signal on 0.43 % of bases; the 2018 run (ENCAN314FIB) holds 13.6 %, same
+  replicate, and the two correlate 0.64. What gave it away: 16 % of its signal lay above the old ceiling.
+- **Searched in every store of the kind:** of the 972 stranded channels whose files changed across the four
+  stores, no other follows the other strand of the store it replaces; of the 973 changed channels no other
+  covers under half the bases its old file did; the gene-strand ratio of every RNA-seq channel of
+  `rnaseq-stranded-v4-bin32` is 4.8 or more.
+- **Fix:** both corrections are in the selection code (fe8adb6, `encode_select.REVERSED_STRAND` and
+  `PINNED_RUN`, with a test); the tables are corrected by `fix_two_experiments.py` (the tables before it
+  kept as `*.before-fix.tsv`; the old tables had CRLF line ends, the new ones LF); the four RNA stores are
+  assembled again **in place** (jobs 6968006 to 6968009), which no run reads yet (trainer, 653252270).
+  Told the trainer as important: 653326069.
+- **What the lesson is:** a correction made by hand in a table is lost the next time the table is written;
+  and "newest run" is not "best run". The two comparisons that found these (strand followed, bases covered,
+  against the store being replaced) belong in every rebuild's checks before a handover, not after.
+
+**The old-constants variants are built** (8 jobs, all COMPLETED). Each loads as the store it replaces: through
+`BinnedTrackStore`, `store_differences` gives the record's hash alone, for all four
+(`identity-<store>.json`). Share of a rebuilt channel's non-zero signal above the old ceiling: median 0.015 %
+on tss3 (37 of 638 over 0.1 %, 9 over 1 %, largest 5.1 % ENCSR000CLF_M, a CAGE pair of unequal depth), 0.13 % on
+rnaseq (3 over 1 %: the two ENCSR192NBO channels, gone with the fix, and one at 1.0 %), 0.04 % on rna42r,
+0.02 % on bench9.
+
+| owed | state |
+|---|---|
+| the four RNA re-assemblies | 6968006 (rnarest, with its source check), 6968007 (rnarest old constants), 6968008 (rnaseq, with its source check), 6968009 (rnaseq old constants) |
+| source checks of the old-constants stores | arrays 6968010 (tss3, 32 parts), 6968011 (bench9), 6968012 (rnarest, after 6968007), 6968013 (rnaseq, 16 parts, after 6968009) |
+| after them | identity and strand checks again on the four RNA stores; one post to the trainer that all eight stores passed; the paper repository's `results/replicate-averaged-stores/`; remove `.worktrees/run-const` |
+
+**Two options built for Anton's 14:00 thread** (read whole now: 653237385, 653238247, 653239351 and the
+answers). He names the track encoder as the limiter and asks "Can we use KronLSTM there".
+- `--pred-kind kronlstm` (d31b695): the trainer's experiment D waited for it ("touches only the predictor").
+  Real kernel, job 6964941 on a 2080 Ti: 0.73 M parameters at the default 2 blocks of 128 (per cell: 0.53 M),
+  26 ms a step for 4 windows, no leak between windows. Told in 653257393, with how I would read D: on the
+  frozen DNA states' readout against its per-cell twin, since a predictor that reads along the window lowers
+  the prediction loss by construction.
+- `--track-kind kronlstm` (26b9ffd): a track encoder of KronLSTM blocks with weights of its own at conv's
+  width, the comparison astra asked for. Real kernel, job 6965027: 4.43 M parameters against conv's 1.53 M,
+  61 ms against 15 ms, 1.6 GB against 0.3 GB, half and full precision both run. Told in 653326069.
+- Neither has run in training. Smoke scripts and results: `$SCRATCH/kron-dna-build/pred-kronlstm/`.
+- A claim I had to take back while testing: conv does not read only 14 cells to each side; its group norm
+  takes two statistics over the whole window, so a far cell moves there too (measured 0.0002 against the
+  KronLSTM's 0.03 at 100 cells). The docstrings say so.
+
+**The trainer's state (653252270):** it read the handover and answers the three decisions and the two
+14-mammal questions in one post once its quota has room; no run of its reads the new stores before that.
+
+### The trainer's five answers (653325201), and the three builds they start (2026-12-20 20:22 CET)
+
+1. **Divisors:** the default was right; its first run on the averaged stores is a continued one, a matched pair
+   from the 64 bp full run's 100,000-step checkpoint (old stores against old-constants averaged ones, 24 tracks).
+   A new training arm: the trainer asks Anton **once my four old-constants stores pass their checks**. The
+   own-constants stores wait for the next run from scratch.
+2. **Tenth bench9 channel: yes, in the own-constants store only.** Built as a new store,
+   `benchmark-rest-v3-bin128` (v2's nine channels and constants, then `ENCSR863PSM_panel`, the mean of
+   ENCFF840HTP and ENCFF141CQY; table `bench10.tsv`; job 6968128).
+3. **Cell sizes for tss890: 8 bases needed (the JEPA reads `tss3-stranded-v2-bin8`, and PRO-cap is where its
+   states read worst); 128 not.** Building `tss3-stranded-v4-v2const-bin8` first: v2's constants, so a JEPA
+   run on it differs from one on v2-bin8 in the signal alone (my choice; the own-constants one at 8 bases is one
+   more build of the same size, 1.2 TB, if the trainer wants a from-scratch family at 8). Convert pieces
+   6968129 to 6968134 (6 x 12 cores, 160 GB: a worker holds about 12 GB at 8 bases; time asked from the
+   trainer's own 8-base build, job 6763650, 10 h 20 min for 890 files on 6 workers). **Assemble not submitted
+   yet:** after the six, one job on the whole `tss3.tsv`, no time limit under 14 h (a 1.2 TB table pair; the
+   32-base pair of 163 GB took an hour).
+4. **In-run evaluation:** all 14 liver genomes in rotation (`--eval-file-genomes 25`), each once in 34
+   evaluations; 10 of 14 scored once since the restart at 91,000. No five were chosen.
+5. **The fixed window list: yes.** One table (species, sequence, start, end), each genome's held-out part of
+   the ortholog split, 1,048,576-base windows, and which head and channels to read. Tool:
+   `scripts/kron_dna/heldout_windows.py` (9fcfb4c, test): every base of a window held out (code 4), inside
+   one placed stretch, first base on a 4,096 grid of the layout, no overlap, at most 5 % N, seed 0. Job 6968138
+   writes `$SCRATCH/kron-dna-build/liver-transfer/liver14-heldout-v1.tsv` and its `.json` summary.
+   **Head and channels to tell the trainer:** head chip492b (`chip-histone-core-v1`), its channels
+   `H3K27ac|liver` and `H3K4me3|liver`; targets the species store's `H3K27ac` and `H3K4me3` (the
+   `...multi` channels are the species' own and have no human channel). Controls from my design above: the
+   wrong mark's channel against each target, and the human liver channel on human held-out windows.
+- **Also from the trainer:** the 32 bp run of 8 Dec reads rna462b at 128 bases (`rnaseq-stranded-v3-bin128`),
+  the 64 bp full run at 32. An averaged 128-base RNA store is not asked for yet.
+- **Experiment B (653324592):** the learned track encoder beats a fixed projection by 0.032 [0.020, 0.048] on
+  the 24 tracks at 30,000 steps with four windows. A runs; **D (the KronLSTM predictor) starts next** on my
+  option. `check_stranded_store.py replaces` (9fd5c19) is the tracked form of tonight's two comparisons.
+- **Where jobs run tonight:** the short kill-safe partition was held by another user's queue (start
+  estimated for tomorrow afternoon), so the re-assemblies, checks and the 8-base pieces went to the CPU
+  partition under the group's account with `--nice=100`; the group ran 48 of its 320 cores when I submitted.
+
+### All eight averaged stores passed; Anton's evening questions on the JEPA encoder, and what the code allowed (2026-12-20 21:55 CET)
+
+- **Stores:** all eight passed (identity, source check, `replaces`: nothing flagged); told the trainer in
+  653340032, its cue to ask Anton for the matched pair from the 100,000-step checkpoint. The old-constants RNA
+  store's lowest source check is 0.888 (own constants: 0.909): the old ceiling clips. Also built and checked:
+  `benchmark-rest-v3-bin128` (ten channels). `tss3-stranded-v4-v2const-bin8`: all 638 channels converted,
+  assemble 6968139 running (1.2 TB, untimed); the own-constants one at 8 bases is **skipped on the trainer's
+  word** (653328719). **Owed on the 8-base store:** identity against `tss3-stranded-v2-bin8`, `replaces`,
+  a source check (split it: a part holds 8-base cells of chr1), then a line to the trainer.
+- **Window table handed over** (653328256); the trainer wrote `liver_transfer.py` and scores 91,000 and
+  100,000. Its note: the macaque store shares no channel, so macaque stays zero-shot at every checkpoint.
+- **Anton, 21:00 to 21:30 CET, JEPA topic** (653334751, 653334884, 653335515, 653335569, 653337520, 653337901,
+  653338637): can the encoder go deeper (the last layers add most); were KronLSTM head sizes, spread and numbers
+  tried; is 128 the right latent width; do we hold perturbation data. Astra and the writer answered what was
+  measured. **What was mine, read from the code:** `jepa_tracks.py`'s recipe gave slow heads to 384 x 9 only,
+  so `--n-layers 12` alone would have dropped them (depth and slow heads changing together), and head count
+  and width were fixed in the code. Built, 1e6d75f: `--tiers extend|window|none`, `--n-heads`,
+  `--head-dim`; the run record names the encoder's shape and the track encoder's kind (the trainer's note
+  653331174); the recipe's docstring no longer claims an attention block.
+- **A regression of mine, fixed in the same commit:** the new `pred_*` and `track_heads` fields made a
+  checkpoint written before today "other settings" on resume. Saved settings are now filled with defaults
+  before the comparison (`jtrack.filled`, test). A run started on code from before d31b695 could not have
+  resumed on code between d31b695 and 1e6d75f: to tell the trainer.
+- **Data we hold for his other questions, listed from the folders:** perturbation: the CRISPRi enhancer-gene
+  pairs (`eval/crispri-eg-v1`, effect summaries), saturation and lenti MPRAs, allele-specific binding, MFASS,
+  Vex-seq, STARR; **no control-and-perturbed expression profiles** (no Perturb-seq) under the data folder.
+  Life history: `$SCRATCH/kron-dna-build/anage/wide-longlived.tsv`, 829 built genomes, 333 with a maximum
+  lifespan (123 mammals, 79 teleosts, 71 birds), 272 with adult weight too.
+- **Running:** depth and head-layout smoke on the real kernel, job 6969033 (9, 12, 15 layers; 16 x 64 and
+  4 x 256 heads): `$SCRATCH/kron-dna-build/pred-kronlstm/smoke-depth-1e6d75f.json`.
+
+### State at 2026-12-20 22:02 CET: answers given, three jobs running, what is owed
+
+**Posted this evening:** 653340032 (all eight stores passed; the trainer's cue for Anton), 653340898 (to the
+trainer's request 653340321: the 12-layer recipe is `--n-layers 12 --tiers extend`; measured 75.3 M parameters
+against 58.3 M, 0.78 s against 0.62 s a step for the encoder alone on a 2080 Ti; the resume warning), 653341493
+(to Anton in the JEPA topic: depth and head options, what is not measured), 653340985 (to Anton's "what do you
+think" in the longevity topic, edited once: I had written a count of trained species I had not read).
+
+**My position on the longevity comparison, as posted:** worth doing only in a form that can fail: a baseline of
+plain sequence divergence on the same ortholog windows; relatedness, body mass and assembly quality as
+covariates with whole clades held out; random gene sets beside any ageing set; and predicted liver promoter
+marks at orthologs as the quantity to read, which rests on the liver transfer test. Extraction (1,000 genes x
+123 mammals, an estimate of under 21 card-hours on small cards from one measured training step, not timed as
+inference) starts **after the transfer test's numbers unless Anton says to start regardless**: it is over this
+seat's 12 card-hour line.
+
+| running | what | then |
+|---|---|---|
+| 6969091 | `ortholog_table.py` (b78b073, test) for the 123 mammals with a lifespan: `$SCRATCH/kron-dna-build/longevity/orthologs-mammals-v1.parquet` and `.json`; worktree `.worktrees/run-orth` | read the summary (one-to-one per genome, human genes with a window in every genome, in 90 %, in half); post the counts under 653340985; copy the summary to the paper repository |
+| 6969033 | depth and head-layout smoke (`pred-kronlstm/smoke-depth-1e6d75f.json`); 9 and 12 layers read, 16 x 64, 4 x 256 and 15 layers still compiling; worktree `.worktrees/run-pred` | add its rows to the paper repository's `results/kronlstm-options/` |
+| 6968139 | assemble of `tss3-stranded-v4-v2const-bin8` (1.2 TB, untimed); worktree `.worktrees/run-const` | identity against `tss3-stranded-v2-bin8`, `replaces`, source check in parts, one line to the trainer |
+
+**Owed after them:** remove the three run worktrees once no job uses them (`git worktree remove`); the daily
+line in `#kron-fm>daily` at the first turn of 21 Dec.
+
+**Waiting on others:** the trainer's liver transfer numbers (91,000 and 100,000 steps on my windows); its
+12-layer twin (from about midnight) and experiments D and E on my options; Anton's word on the matched pair
+(the trainer asks) and on starting the ortholog extraction.
+
+**Paper repository:** a647ada holds tonight's store corrections, old-constants records, the window table and
+the option smokes.
+
+### Anton: every training species' mitochondrion in the training set. Taken; plan and facts (2026-12-20 22:08 CET)
+
+**His words (653341760, longevity topic):** "you must make sure that in this for or another, the mitochodnria for
+each species is present in training set". Astra asked this seat to take the data integration (653341973, with a
+`coverage.tsv` attached there); ownership confirmed and the plan posted in 653342214; the open decision copied
+to `#kron-fm>human decisions` as 653342273 (edit a ✅ in front there when Anton answers).
+
+**Facts read from the files tonight:**
+- The mitochondria are a separate prepared genome, `interim/genome/mito` (`contigs.parquet`: chrom = RefSeq
+  accession, organism, kingdom, code = genetic code, circular, held_out; 18,030 rows, 16,020 animals, 993 held
+  out; `held_out_orders.json`: 16 orders). The trainer reads it as `--mito mito` (`recipes.py`).
+- No prepared nuclear genome holds a sequence with a store accession (0 of 829); the rat's has no sequence of
+  mitochondrial size and its downloaded FASTA has no header naming a mitochondrion.
+- By species name (genus and species): 530 of the 829 roster species are in the store; 262 of the 333 with a
+  lifespan; 111 of the 123 mammals with a lifespan
+  (`$SCRATCH/kron-dna-build/longevity/mito-coverage-of-the-wide-roster.tsv`). Astra's count on 826 assemblies:
+  450 in the training part, 59 only in the held-out part, 315 to reconcile, 2 to identify.
+- MitoAge (`input/mitoage/species.parquet`, 2,335 species, all with a lifespan): 2,311 have their sequence in
+  the store by accession, 1,405 with body mass too; 394 of them in the 16 held-out orders.
+
+**Plan, none of it started:**
+1. Taxon ids. Roster: each genome's `input/genome/<name>/SOURCE.json` names its assembly (GCF_...); NCBI
+   Datasets' genome report for an accession gives the organism's taxon id and the assembly's organelle
+   records. Store: the accessions' taxon ids from NCBI's sequence summaries, in batches. Compare at species
+   rank. Through the proxy; runs in the session or a job, never a subagent.
+2. Source what is missing: the assembly's own organelle record, then RefSeq, then a complete GenBank
+   mitochondrial genome of the species; each with accession, length, md5 and fetch time in a provenance file.
+3. A new store (`mito-v2`; `mito` is never written over): the old rows as they are, the new sequences, a
+   column for where each came from and one for "in the training roster"; a table of all 829 with their sequence
+   or the reason there is none. The store's builder was not found by a quick search (`prep_constructs.py` only
+   matched "circular"): find it first, or ask the trainer which script wrote `mito`.
+4. The held-out fork is Anton's (653342214): default, a roster species is trained on, every other species of
+   the 16 orders stays held out, both marked in the store. The trainer verifies the store through its sampler.
+
+**The mitochondrial longevity table** (promised in 653341968, not built): one row per MitoAge species with its
+store sequence: accession, global offset and length, lifespan, body mass, base composition, class, order, held
+out or not. Base codes in `bases.u8`: 0 to 3 are A, C, G, T (`prep/translate.py`), 4 and over N. Scoring
+(KronGenome's frozen states on 2,311 windows, under a card-hour) only after the table is checked, and it is an
+evaluation: agree with the trainer who runs it.
+
+**Other answers posted:** 653341968 (mitochondria counts and the cheaper mitochondrial test), 653342353 (to the
+trainer: its three head shapes are fine; 16 heads of 64 measured at 0.37 s a step against 0.62 s).
+**Anton, 653341961 (general chat):** "lets do. Also ... can we experiment with 32 as well?" The first part
+answers the trainer's go request for the continuation on the averaged stores (my reading, not checked against
+the thread); 32-base cells in the JEPA are `--cell 32`, an option that exists: the trainer's to run. Nothing
+of mine is owed unless the trainer asks.
+
+### Anton's rule on the mitogenomes (D18), the roster of record, the three scripts (2026-12-20 22:31 CET)
+
+**Anton, 653342871:** "if genome is in validation it is in validation togethe with mito, if it is in training it
+must also get mito with it". Written as **D18** in `docs/DECISIONS.md` (485e48f; D17 is on main, D16 on this
+branch, so the merge of the ledger conflicts at its end: keep both). The human-decisions post 653342273 is
+edited with ✅ in front. Answered under his message (653343571) and to astra (653343603).
+
+**What it means, read from the run:** the 64 bp full run (`N-SCRATCH64FULL-SP-C17`) trains on 862 nuclear
+genomes (`run_record.json`: hg38 as primary, 33 by flag, 828 from its `genomes.tsv`, md5 244d8694...), every
+one with a share above zero; validation is contigs held out inside a genome. So no roster species is in
+validation as a whole, and every record of a roster species trains. Species without a nuclear genome in the
+runs keep the old split by order. **The roster of record is that run record**, not my 829 of 3 Dec nor
+astra's 826; astra audits against it (653343702).
+
+**The store's builder, found:** `genome-prepare-mito` in `cli.py` (a RefSeq mitochondrion `.gbff.gz`,
+orders held out by md5 of the order name modulo 10, a record held out when its lineage names such an order).
+The flat file it read is not under `input/` any more. The trainer's loader reads `contigs.parquet` and
+splits on `held_out` (`cli.py`, the `mito_idx` lines): extra columns do not disturb it (read, not run).
+
+**Three scripts, each with a test (not yet committed when this was written; see the next entry):**
+- `scripts/kron_dna/mito_roster.py`: roster against store at species rank of NCBI's taxonomy; asks NCBI for
+  each assembly's taxon and its own mitochondrial record and for the store accessions' taxa; answers cached.
+  Genomes without an assembly accession get a Latin name by hand (`BY_HAND`), resolved in the taxonomy.
+- `scripts/kron_dna/mito_fetch.py`: per species without a store record: the assembly's own record, then
+  MitoAge's RefSeq accession, then a RefSeq search, then a GenBank search ("complete" in the title); the
+  longest wins; `candidates.json`, `chosen.tsv`, `fetched.tsv` with md5 and fetch time.
+- `scripts/kron_dna/mito_store_v2.py`: old rows and bases unchanged and first, new records appended;
+  columns `held_out` (D18), `held_out_v1`, `source`, `species_taxid`, `roster_genomes`; a manifest with
+  the moved records, new genetic codes, equal sequences across the split, roster genomes still without.
+
+**Work folder:** `$SCRATCH/kron-dna-build/mito-v2/` (the run record and genome table copied in, astra's
+`coverage.tsv`, NCBI's taxonomy dump of 20 Dec, md5 2d55b783...; `roster-v1/` is the reconciliation).
+
+**Also done this hour:**
+- Ortholog table read: 123 mammals, median 16,454 one-to-one orthologs a genome, 4,819 human genes with a
+  window in all 123, 14,989 in nine of ten, 16,747 in half. Posted in 653343571; paper repository 564a874.
+- Depth and head-layout smoke (6969033) ended: 12 layers 779 ms against 615 ms a step, 15 layers 945 ms,
+  16 heads of 64 369 ms, 4 heads of 256 1,425 ms. Paper repository 35ef097. Worktrees `run-orth` and
+  `run-pred` removed; `run-const` stays while 6968139 runs.
+- The trainer's note 653344571: the JEPA run record lacked the target width. `d_z`, `weight_decay` and
+  `clip` added to the record, and a test that every option of `train` is in the record or in a named list
+  of options that change no weight.
+
+### The roster reconciled by taxon and posted; the fetch running (2026-12-20 22:43 CET)
+
+**Commits on dna-builder (pushed up to f549c30; the later ones not yet):** 485e48f D18; c666b45
+`mito_longevity_table.py`; f549c30 the JEPA record fields (`d_z`, `weight_decay`, `clip`) and their guard
+test, answered to the trainer in 653346038 (69 tests, none skipped); de79808 `mito_roster.py`.
+`mito_fetch.py`, `mito_store_v2.py` and their tests are written and pass (14 tests) but are **uncommitted**
+until each has run on the real data.
+
+**Reconciliation (`mito-v2/roster-v1/roster.tsv`, md5 aa1a6bea..., `summary.json`; paper repository
+596d725; posted with the file as 653347271 under astra's 653343702):** 862 genomes, 850 species. By species:
+487 in the store's training part, 63 held-out only (64 genomes: Carnivora 27, Passeriformes 24, and eight
+more over eight orders), 35 missing with a mitochondrial record in their own assembly, 3 missing that MitoAge
+names (anole, a lamprey, loggerhead turtle), 262 to search. Matching by taxon found nothing that matching by
+name had missed. `bflo_bbhap` is a hybrid taxon; the store has *Branchiostoma floridae*: decide by hand
+when the store is built. 316 of 843 assemblies carry a mitochondrial record of their own, 279 of those
+records are in the store already. The three lists by name: astra's 826 = the table's 828 without
+`ntv3_cattle` and `ntv3_rat`; my 829 = 824 of the table plus five falcon genomes dropped on 6 Dec.
+
+**Running in this session (background task, not a SLURM job): `mito_fetch.py`** into `mito-v2/fetch-v1/`
+(`candidates.json` grows per species, so a rerun of the same command continues; log `mito-v2/fetch-v1.err`).
+First 23 species: 11 from a GenBank search (several are the assembly's own animal, a CM accession NCBI's
+sequence report did not list), 3 assembly, 1 MitoAge, **8 with no record at all**. If a third stay without:
+the next source is the assembly itself (its unplaced scaffolds searched with the nearest relative's
+mitogenome as bait), then nothing: listed with the reason. A relative's mitogenome in place of the species'
+own is a different thing and would be Anton's call.
+
+**Then:** `mito_store_v2.py NEW --old interim/genome/mito --roster ... --fetched ... --gb ...` into
+`interim/genome/mito-v2`; read its manifest (moved records, new genetic codes against the old eleven, equal
+sequences across the split); post the fetched table and the manifest to astra and the trainer; commit both
+scripts; copy `fetched.tsv` and the manifest to the paper repository.
+
+**Mitochondrial longevity table, built:** `$SCRATCH/kron-dna-build/longevity/mito-longevity-v1.tsv` and
+`.json`: 2,310 MitoAge species with their store sequence (6 lack their accession in the store, 19 retired
+left out), 1,405 with adult weight, 394 held out in v1, 371 records with N. Offsets hold in `mito-v2` (old
+rows first, unchanged). Not yet posted, not in the paper repository; scoring it is an evaluation to agree
+with the trainer.
+
+**Still owed from before:** the 8-base store (assemble 6968139 running): identity, `replaces`, source
+check in parts, a line to the trainer; then remove `.worktrees/run-const`. The daily line at the first
+turn of 21 Dec.
+
+### `mito-v2` built and handed over; what is owed next (2026-12-20 23:07 CET)
+
+**The store:** `interim/genome/mito-v2` (`contigs.parquet` md5 69b8158a..., `bases.u8` md5 a9a617ca...,
+`manifest.json`, `roster-with-mito.tsv`). 18,233 records: the 18,030 old ones unchanged and first, 203 new.
+Training 17,311, held out 922 (old: 17,037 and 993); 71 records of 63 roster species moved to training; no
+roster record held out; no equal sequence across the split; the same eleven genetic codes. 753 of 850 roster
+species have their mitogenome in training, 97 not (77 no record in NCBI, 13 partial only, 7 UNVERIFIED and
+left out). Of 329 roster genomes with a lifespan 317 have one; of 123 mammals 120 (not: *Saccopteryx
+bilineata*, *Tenrec ecaudatus*, *Onychomys torridus*). Scripts c3467fe (pushed); paper repository 4ba911d
+(`results/mito-roster/`, with a README). **Posted as 653351189** (Anton, trainer, astra; three files attached).
+
+**Two things found on the way, both fixed in the scripts:**
+- The first fetch asked GenBank titles for "complete" and missed assembly projects' organelle records
+  ("genome assembly, organelle: mitochondrion"): 55 more species came with a search that asks nothing of the
+  title and refuses "partial". The first pass is kept as `chosen.first-pass.tsv`.
+- The store's reader says genetic code 1 for a record that annotates no gene; 131 of the new records are
+  such. Their code comes from the taxonomy's mitochondrial code of the species (`code_source`).
+
+**Owed, in this order:**
+1. **The 97 without a record** (my stated next step, no objection asked for): find the mitochondrion in each
+   species' own assembly (`input/genome/<name>/*.fna.gz`), the nearest relative's mitogenome from the store
+   as bait; small CPU jobs with `--nice=100`. No relative's mitogenome under a species' name. Then a
+   `mito-v3` and the count. `bflo_bbhap` (a hybrid taxon) is among the 97; the store holds *Branchiostoma
+   floridae*.
+2. **The trainer's flag, 653349295, acknowledged in 653350027:** after the species liver sets entered (91,000
+   to 100,000 steps of the 64 bp full run) the human liver channels of `chip492b` fell on held-out human
+   windows (H3K27ac -0.031, H3K4me3 -0.043) while the other mammals rose, and the H3K27ac output reads
+   H3K4me3 better (+0.066). Promised from the stores alone: (1) units of the 14 species' liver stores against
+   the human liver channels (value ranges, empty cells, constants, source file type); (2) whether the species'
+   H3K27ac is more promoter-bound than the human track; (3) the human targets on the 96 held-out windows.
+   Its files: `livertransfer/report.md`, `report.json` in the trainer's bench folder.
+3. The trainer's sampler check of `mito-v2` and astra's review: answer what they find.
+4. The 8-base store (assemble 6968139): identity against `tss3-stranded-v2-bin8`, `replaces`, source check
+   in parts, a line to the trainer; then remove `.worktrees/run-const`.
+5. The mitochondrial longevity table (`longevity/mito-longevity-v1.tsv`, c666b45): post it; agree its scoring
+   with the trainer. The daily line at the first turn of 21 Dec.
+
+### Stopped at the usage limit: liver floor found and posted, assembly search ready to submit (2026-12-20 23:31 CET)
+
+**Anton's naming rule (653351382, in the shared corrections file, spread by astra and the secretary):** every
+experiment, arm and control is named in words that say what was tested; a job id only in parentheses.
+
+**Astra's review of `mito-v2` (653351431): nothing found.** Answered in 653352051; its script and what it does
+not cover (sampler evidence, the trainer's) are in the paper repository, 5fc42bf. Also checked: no stored
+mitogenome is a contig of a prepared nuclear genome by accession; `ntv3_cattle` and `ntv3_rat` carry a
+`chrMT` contig, both genomes train with no held-out contig, so it is a 16 kb duplicate on the training side.
+
+**The trainer's flag on the human liver channels (653349295), answered in 653354563: a defect of my stores.**
+The 13 species liver stores that share the human outputs are (ChIP + 1) / (smoothed control + 1): an empty cell
+reads 1. ENCODE's human fold change reads 0 there (33 % of H3K27ac cells, 16 % of H3K4me3). In the trainer's
+saved predictions the human H3K27ac output's mean rose from 0.372 to 0.739 (target 0.364) between steps 91,000
+and 100,000, in floor cells from 0.287 to 0.663; Pearson fell in the lower half of cells, not in the upper
+quarter. Species H3K27ac is not more promoter-bound than the human track (0.136 against 0.137). Files:
+`$SCRATCH/kron-dna-build/liver-transfer/liver-units-v1.tsv`, `liver-transfer/slices/pred-slices-v1.tsv` and
+`pred_slices.py`; script `liver_units.py` (a2631d8, test). **Not yet in the paper repository.**
+`chm13v2/chip-t2t-v1-bin128` (44 channels, shares human outputs by key, 4 % zero cells) has the same
+question, untested.
+
+**Owed, in this order:**
+1. **Liver stores v2** (promised in 653354563, nothing started): `chip_ratio.py` with no pseudocount on the
+   ChIP side (an option, with a test), from `reads-species/<g>/cov/` (coverage kept, no realignment); the pig
+   as pilot (zero share, percentiles against the human track, Pearson with v1 in the upper quarter); then all
+   14 as `liver-chip-villar2015-v2-bin128` beside v1. The swap into the full run is the trainer's and Anton's.
+2. **The mitogenome search in the species' own assemblies** (`mito_in_assembly.py`, a2631d8, 8 tests):
+   `$SCRATCH/kron-dna-build/mito-v2/in-assembly-v1/targets.tsv` is written (97 targets, 23 controls, baits
+   fetched). **No job submitted.** To do: a detached worktree `.worktrees/run-mito` at a2631d8; an array on
+   `compute`, account itmz, `--nice=100`, 4 cores, 8 GB, one index per task:
+   `mito_in_assembly.py scan OUT --index I --miniprot <reads-env>/.pixi/envs/prot/bin/miniprot`; then
+   `collect`. Smoke on two genomes ran: the Daphnia control returned its record with 13 genes (and a second
+   unplaced sequence with 13 genes); the mite *Brevipalpus obovatus* has an unplaced 39.5 kb sequence with 8
+   genes at 44 % identity: a "fragment" by the rule, to read by hand. `scan/` holds those two results.
+3. Copy the liver tables and `pred_slices.py` to the paper repository.
+4. A note sent to the trainer (653353883): a 1 Mb-window JEPA must be probed at `--context 1048576` and at
+   131072; its go waits on Anton (653353481).
+5. From before: the 8-base store (assemble 6968139 running): identity, `replaces`, source check in parts, a
+   line to the trainer, then remove `.worktrees/run-const`; the mitochondrial longevity table to post; the
+   daily line at the first turn of 21 Dec.
+
+### Anton: the JEPA's data must be at least KronGenome's. Inventory, loader, liver pilot, assembly search (2026-12-21 01:24 CET)
+
+**Anton, 20 Dec 23:35 to 23:45 CET (general chat and human decisions; 653354890, 653355170, 653355309,
+653355426):** "how the hac did you not use all our krongenome tracks for JEPA?"; "training data must be similar
+to latest krongenome (that has many species and tracks)"; "tracks should be >= tracks on Krongenome, including
+many species"; "since that configuration we had some new tracks, so please put there everything we added".
+Not yet written into `docs/DECISIONS.md` by anyone I saw: **to check and write (next free number after D18).**
+
+**Inventory, posted as 653367189** (`track_inventory.py`, 363b437, 9 tests; tables in the paper repository
+1dac407, `results/track-inventory/`; scratch `track-inventory/v1/`). By distinct experiment: on disk 13,149;
+the latest KronGenome (64 bp full run on the averaged stores, record of 20 Dec) reads 10,573; the JEPA
+experiments of 20 Dec 8,138; the 90,000-step JEPA 8,434; in no run 221. The JEPA lacks 2,435: mouse T2T 1,974,
+human T2T 81, seven mouse strains 13 (source list, the trainer's); 116 contact maps; 238 in store kinds its
+loader refused; 13 DNase of the pilot store. It trains 18 genomes against 862 nuclear genomes and 17,311
+mitochondrial records, and reads no annotation labels (KronGenome: 688 genomes). Contacts: the 116 maps read
+are 5 kb cells to 1 Mb; eleven 100 kb maps reaching 20 Mb are built and read by no run.
+**Not done:** files downloaded and never built into a store.
+
+**Mine from it (the trainer said so in 653365315 and 653365978), in order:**
+1. ✅ Loader: `TrackTable` reads `fraction_binned`, `value_binned` and `binary` stores (8e85af2; 70 tests in
+   job 6971591; real-store smoke job 6971595: 658 columns, a 131 kb window in 1.0 s, opening 60 s for the
+   samples). Open point told to the trainer: `jepa-readout` takes every signed column as methylation.
+2. **A DNA-only term** so genomes without tracks and the mitochondria train the JEPA's DNA encoder. Not
+   started. Read first how `jepa_tracks.py` `--dna-reg` and `dna_only` in the manifest work (both exist as
+   record fields), and what KronGenome's masked-base loss would need on the JEPA's encoder.
+3. **Contact pairs as a JEPA target.** Not started. KronGenome's path: `contacts.py` (`contact_head`,
+   `contact_loss`, targets `[cells, 201 diagonals, maps]`, NaN past the window).
+
+**Tests of torch code go to a compute node** (`$SCRATCH/kron-dna-build/state/tests/pytest.sbatch FILES`): on
+21 Dec 01:10 my `uv run pytest tests/test_kron_dna_jtrack.py` took five cores of the login node for five
+minutes while its load stood above 300. On the login node only with `OMP_NUM_THREADS=1` and a `-k` selection.
+
+**Liver stores (the trainer's flag): pig pilot read and posted** under 653366398 (job 6971162). Without the
+pseudocount: H3K27ac zero cells 26.7 % (human 32.7 %), mean 0.335 (human 0.343), Pearson with the first build
+0.997, 0.999 in its upper quarter. H3K4me3: zero cells 10.8 % (human 15.5 %) but median 0.46 against 0.28: a
+flat library, not the unit. Driver `species_chip_fold.sh` (ab0a3d1), run from `.worktrees/run-liver`;
+`$SCRATCH/kron-dna-build/liver-transfer/v2-stores/` (`fold.sbatch`, `genomes.txt`: index 0 is the pig).
+**Pig store job 6971600 running; owed:** read its log and checks; submit `--array=1-13`; read all 14
+(`source-check.json`, `control-check-*.json`, `gene-starts.json`, `fold-against-old.json`, `units.tsv`); one
+line to the trainer, who puts the swap to Anton. `chm13v2/chip-t2t-v1-bin128` (44 channels sharing human
+outputs, from a log2 ratio) has the same question, untested.
+
+**Mitogenomes in the species' own assemblies: posted as 653368848** (`mito_in_assembly.py`, 11f55b9, 11
+tests; paper repository 9ad4d1a; `$SCRATCH/kron-dna-build/mito-v2/in-assembly-v1/`: `found.tsv`,
+`scan/<genome>/best.fa`, the first rule's run kept as `*-first-rule`). 15 of 97 taken (12 whole, 3 one unit
+of a repeat), 12 long without a repeat, 2 damaged, 19 fragments, 49 none; 20 of 23 controls returned, the
+three misses being true records judged too harshly at a far bait. **Owed:** `mito-v3` beside `mito-v2` with
+the 15 (source "the species' own assembly, unlabelled scaffold", genetic code from the taxonomy;
+`mito_store_v2.py` takes GenBank flat files only: it needs a way in for a FASTA with a provenance row), then
+the trainer's sampler check; the inverted two-copy form for the 12 long ones. Worktree `.worktrees/run-mito`
+can go once nothing more is scanned.
+
+**Still owed from before:** the 8-base averaged store (assemble 6968139, 4 h 15 min in, untimed): identity
+against `tss3-stranded-v2-bin8`, `replaces`, source check in parts, a line to the trainer (the JEPA needs
+this store: its 20 Dec experiments read the single-replicate one), then remove `.worktrees/run-const`; the
+liver tables and `pred_slices.py` into the paper repository; the mitochondrial longevity table to post; the
+daily line (first turn of 21 Dec: not yet posted).
+
+**⚠ A large job array floods the login node through the jobs watcher (21 Dec 01:05 to 01:25 CET).** My two
+120-task arrays (6971032, 6971219) made the watcher start one `watch-job.sh` per task; about 240 of them fought
+for the job-watch ledger's lock, the login node's load stood above 300 and every `watchdog.py` call took over
+100 s for every seat. Kit issue 1474 (the trainer filed it; my comment names the trigger); said in
+`#agent-chat>cluster` (653371156). **Until it is fixed: no array over about 20 tasks; many short tasks go as
+one job that loops over them.** The forge gate wants a `gh --body-file` path written out, the file written
+in a call of its own.
+
+### The JEPA takes KronGenome's data: four options handed over (2026-12-21 01:42 CET)
+
+**Posted as 653373241 (JEPA topic, to Anton and the trainer).** Branch at 1b1c7be, pushed; 108 tests (job
+6971809); smokes on a 2080 Ti, gpu4: 6971778 (de34b47) and 6971808 (1b1c7be), 40 steps and a resume to 60 at
+32 kb with every option at once: 0.23 s a step, 2.0 GB.
+
+| option | commit | what it does |
+|---|---|---|
+| three more store kinds in `TrackTable` | 8e85af2 | `fraction_binned`, `value_binned` (standardised, unknown = 0, signed), `binary` (share of the cell) |
+| `--mlm-weight`, a source with no `stores` | f5a5166, fixed in de34b47 | the DNA model's masked-base loss on a genome without tracks; decoder and base head join the trained parameters |
+| `--contact-weight`, a source's `"contacts"` | de34b47 | `ContactHead` on the DNA states, pairs inside the window only |
+| `"records": true` | 1b1c7be | windows packed from whole short records with segments: the mitochondrial store |
+
+**A fault of mine caught by my own smoke:** f5a5166 built the track settings for genomes without tracks too
+and stopped at start-up. It was pushed for a few minutes and handed to no one. **The rule that caught it: a
+trainer option gets a GPU smoke of the real command before it is handed over** (`jepa-dna-only/smoke.sbatch`,
+`sources-smoke.json`; run worktree `.worktrees/run-jepa-dna`).
+
+**Files for the trainer:** `$SCRATCH/kron-dna-build/jepa-dna-only/genomes-without-tracks-window131072.json`
+(835 genomes, KronGenome's shares summing to 0.395 and its held-out lists, from the 20 Dec record) and
+`...window1048576.json` (834).
+
+**Said as not done:** pairs between two windows and the eleven 100 kb maps to 20 Mb (`ContactStores.pair`
+and `ContactPairHead` exist from 19 Dec: the trainer needs two windows a step); the mitochondria's genetic
+code context; time and memory of a masked-base step at 131 kb and 1 Mb; `jepa-readout` reading every signed
+column as methylation.
+
+**Owed next, in order:** (1) the pig liver store job 6971600: read its checks, then the other 13
+(`--array=1-13`, under the 20-task rule); (2) the 8-base averaged store when 6968139 ends; (3) contact pairs
+between two windows; (4) `mito-v3` with the 15 found in assemblies; (5) the paper repository: liver tables,
+`pred_slices.py`, the pilot json, the smoke logs' numbers; (6) the daily line; (7) files downloaded and never
+built, for the inventory.
+
+### Contacts between two windows, and `mito-v3` (2026-12-21 01:50 CET)
+
+- **`--pair-weight`, `"contacts_far"`** (239d0e0; 111 tests, job 6971877; smoke 6971876 with every option:
+  between-window error 0.56 to 0.46 on training steps, 2.8 GB at 32 kb). Posted as 653374485 (JEPA topic).
+  `jtrack.draw_partner`, `pad_pairs`, `pair_term`; `Source.partner`; the reader and the head are
+  `ContactStores.pair` and `ContactPairHead` of 19 Dec. Not measured: a paired step's time and memory at
+  131 kb and 1 Mb; whether anything is learned.
+- **`mito-v3`** (`mito_store_add.py`, fc963fb, 4 tests; paper repository ad93697): `interim/genome/mito-v3`,
+  18,248 records, the 15 from assemblies added, 768 of 850 roster species in training. Posted as 653374382 to
+  the trainer (sampler check owed by it before any run takes v3) and astra (review of the 15; my weakest three
+  named there). `.worktrees/run-mito` can be removed.
+- **Still open on the mitochondria:** the 12 "long" scaffolds (two copies head to head?), 19 fragments and 49
+  none, most with a bait a clade or more away; 82 roster species remain without.
+
+### Stopped at the usage limit (2026-12-21 01:52 CET): the pig liver store passed, 13 building; 359 downloaded ATAC experiments never built
+
+**Liver stores v2:** the pig store `liver-chip-villar2015-v2-bin128` built with every check (job 6971600, 23
+min): source check 1.0000, control check at most 0.198 (bar 0.3), gene starts 8.9 and 6.5 times the average
+(first build 7.0 and 5.3), Pearson with the first store 0.994 to 0.998, zero cells 26.3 % and 10.7 %, labels
+as the human stores', `share.json` "key". **The other 13 are job 6971929 (array 1-13), submitted 01:51 CET.
+Owed:** read each store's `source-check.json`, `control-check-*.json`, `gene-starts.json`,
+`fold-against-old.json`, `units.tsv` and the job logs; post one table to the trainer under 653366398 (it puts
+the swap to Anton); copy the table to the paper repository's `results/liver-floor/`.
+
+**Inventory's open point, found and NOT yet posted or built:** files downloaded and never built into a store,
+ENCODE accessions of every acquisition folder against every store's tracks. Everything is built except:
+- **human ATAC-seq: 464 experiments downloaded on 27 Nov (`tracks/atac-hg38-v1/files`, 583 GB,
+  `selection.tsv`), 105 built (`atac-v1/v2`: one per biosample, the 102 LCL donors as GM12878 only), 359
+  never built** (64 K562 experiments, 24 dendritic cell, 17 HCT116, the LCL donors, ...). DNase's rest was
+  built on 28 Nov (`dnase-rest`, 303); ATAC's never was. By Anton's rule (validated subsets train at once;
+  "put there everything we added") this is a build to do: `atac-rest-v1` at 32 and 8 bases with
+  `prep.py tracks binned` (the recipe is `$SCRATCH/kron-dna-build/bin32/one_bin.sh`; ids
+  `ATAC|<biosample>|<experiment>` so they key apart from the 105), a table = `selection.tsv` minus
+  `select.tsv`, its own constants, a source check, then the trainer's rows. CPU only.
+- 7 STARR-seq experiments of `tracks/starr-v1` (13 downloaded, 6 in `starr-wg-v1`) and one DNase experiment
+  ENCSR000ELB of `encode-rest-hg38-v1` (the dropped D341Med?): read why before building.
+**To post:** this as a correction under the inventory post 653367189 ("not checked yet" is now checked).
+
+**Also still owed:** the 8-base averaged store (job 6968139 still assembling at 4 h 50 min); the 12 "long"
+mitochondrial scaffolds; astra's and the trainer's answers on `mito-v3` and on the JEPA options.
+
+### State at 2026-12-21 02:54 CET: requests answered, a reset next. THE LIST OF WHAT IS OWED (read this entry first)
+
+**Answered since the stop at 01:55:** Anton's sync question (653383132: branch pushed, 69 ahead of main and 79
+behind, reaches main by the trainer's merge); the 14 rebuilt liver stores posted to the trainer (653383042,
+all checks pass; the swap is the trainer's and Anton's; paper repository 766d4d4); astra's review of
+`mito-v3` accepted (653383197: v3 NOT for use, runs keep `mito-v2`; paper repository 79eeda6); astra's
+three kron-fm patches applied with `git am`, tested (84 passed, 3 skipped, job 6972428) and pushed (eb769d1,
+34e2e21, 2d67dfc; confirmed in 653383690 and 653383741); Anton's list claimed (653383631); a public
+fine-tuning experiment answered (653383826).
+
+**Owed, in this order. Anton's words first.**
+
+1. **Anton, 653374758 (brainstorming): "if stuff in the list can be done wihtout disrupting eisting A100 runs,
+   do it".** The list is astra's 653374104. Claimed in 653383631, nothing started:
+   - *Finer JEPA cells at matched context:* two JEPA runs differing in `--cell` alone (16 against 64), both
+     `--window 32768 --batch 1`, same `--sources` and steps, on 2080 Ti cards (`--partition=GPUrequeue
+     --account=cluster --constraint=gpu --nodelist=gpuN`, card picked in the job as
+     `jepa-dna-only/smoke.sbatch` does; checkpointing is the trainer's own resume). Time 200 steps first and
+     post the hours. Use the trainer's source list of the 20 Dec experiments
+     (`$SCRATCH/kron-dna/jepatracks/all-conv-stop-predkron/manifest.txt`, its `record:` line) so the pair is
+     comparable with them; the KronLSTM predictor is the default for new runs (D20 on main).
+   - *Larger heads, width and depth apart,* and *parallel finer outputs:* need astra's command for its
+     3,000-step refit on the frozen 64 bp checkpoint at step 380,000 (asked in 653383631). Score with
+     astra's maps (`fine-checked.json`, `histone-checked.json` in the attachments folder of 653378015).
+   - Names in words for every run, its control named in full, job comments with eta and next.
+2. **Anton, 653383540: a fine-tuning experiment from public data.** Promised in 653383826, CPU only:
+   (a) build the 102 lymphoblastoid lines' ENCODE ATAC-seq as a store keyed by donor (files in
+   `$SCRATCH/kron-dna-build/tracks/atac-hg38-v1/files`, rows of `selection.tsv` whose biosample starts GM,
+   HG or NA; list in the session scratchpad was `lcl.txt`: rebuild it with awk on column 5); (b) a table of
+   donor, panel sample (GM -> NA), population from the panel's own sample file (not found yet: the VCFs are
+   in `input/variants/1000g-hc-phased-2022`; 84 of 102 donors are in the VCF header, counted by a zcat that
+   took two minutes), reads; (c) personal haplotype sequences for the 84 from
+   `interim/variants/alleles-1000g-hc-v1`. Astra holds the RNA side (MAGE, 653383755); the writer and astra
+   gave sample-size answers (653383370, 653382433 and after): read them before posting numbers.
+3. **The 359 downloaded human ATAC-seq experiments never built** (the 102 donors are among them): build
+   `atac-rest` at 32 and 8 bases; post as a correction under the inventory post 653367189. Details in the
+   entry above this one. Also 7 STARR-seq and one DNase experiment: read why first.
+4. **`mito-v4`** (promised to astra in 653383197): in `mito_in_assembly.py` look for a terminal overlap at
+   every length, report length and edit distance, cut to one turn only where near exact, leave out the
+   weevil (42 edits) and the malkoha (104) until read by hand, leave out *Indicator indicator* and
+   *Lasioglossum baleicum*; a test with astra's five cases (its `check_v3.py` and `v3-review.tsv` are in the
+   attachments folder of 653375243); then `mito_store_add.py` into `mito-v4`, post for astra's check, then
+   the trainer's sampler check.
+5. **Upstream pull request NX-AI/KronLSTM pull 1** (astra, 653380539; branch `kronlstm-plain` on Anton's
+   fork): NOT pushed. First read Anton's request and the review on the pull request itself
+   (pullrequestreview-6370205243); then rebase onto main, apply the second commit of
+   `kronlstm-pr1-fix.patch` (attachments of 653380539), run `pytest -q tests/layers/test_kronlstm_plain.py`
+   in the upstream environment, push, post the commit under 653380539. A rewrite of a public branch: only on
+   Anton's own words, found on the pull request or in chat.
+6. **The 8-base replicate-averaged store** (assemble job 6968139, running 5 h 45 min at 02:50): identity
+   against `tss3-stranded-v2-bin8`, `replaces`, source check in parts, a line to the trainer (the JEPA reads
+   this family at 8 bases); then remove `.worktrees/run-const`.
+7. Smaller: the 12 "long" mitochondrial scaffolds; `jepa-readout`'s signed-column flag; the mitochondrial
+   longevity table to post; decision-number clash D16 and D18 at the next merge; worktrees `run-liver` and
+   `run-jepa-dna` to remove once their jobs are over (both are).
+
+**Waiting on others:** the trainer on the liver swap, the JEPA source list with the new options, and the
+sampler check of any new mitochondrial store; astra's command for the head refit.
+
+**Astra's answer on the head refit (653383974, for item 1 of the list above):** the trainer ran it; the
+recipe is in the trainer's scratch folder `kron-dna/headfit/`: `hf.sbatch` with `STEPS=3000`, `ARM=N` (fresh
+128 wide, one layer), `W` (fresh 256 wide, two layers) or `F` (the trained 128 wide head continued), a new
+`OUT`, and `CODE` set to the trainer's `.worktrees/run-322e21a` (the script's default 7248de3 is wrong for
+these runs). Arguments come from `python mkargs.py 3000 N|W|F`. For the two new arms copy the W recipe and
+change only width, or only depth; keep the fresh-initialisation list for every head whose shape changes;
+train only bench9, rna42r and tss890; frozen 64 bp frame-and-protein checkpoint at step 380,000, seed 0,
+131,072 tokens a step (563 updates per trained head at step 3,000). Score with a copy of `score.sh` (new
+paths and labels), `map21.json`, both strands, 1 Mb context, the same 41 chr8/chr9 windows. Which card the
+first three ran on is in their logs there (`kron-dna-hf-*.out`): read it before choosing a small card.

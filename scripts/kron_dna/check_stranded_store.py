@@ -10,6 +10,15 @@ strand, of the other strand, and in all cells. ``splice`` (the store ``prep_gtex
 whether the store's non-zero cells are the cells the junction tables put a site in, whether their values rank alike,
 and how much of the signal lies in cells with an annotated site of the track's kind and strand. Both hold the whole
 ``target.f16`` in memory.
+
+    uv run python scripts/kron_dna/check_stranded_store.py replaces NEW_STORE OLD_STORE OUT.json [--splice SPLICE_SITES_DIR]
+
+``replaces`` reads a rebuilt store against the store it replaces, channel by channel, before it is handed over (it
+was written after a handover, 20 Dec 2026: a strand correction made by hand in one table was lost when the table was
+written again, and "the newest processing run" took a run with almost no signal). For every channel whose files
+changed: which strand of the old store it follows, and the share of bases it covers against the old file's. With
+``--splice``, every stranded RNA-seq channel of the new store is also read against the genes. It exits 1 when a
+channel is flagged, so a job that runs it fails where a reader would have had to look.
 """
 from __future__ import annotations
 
@@ -133,7 +142,9 @@ def splice(store: Path, tables: Path, labels: Path, out: Path, name: str = "hg38
 
 @app.command()
 def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: float = 0.95, name: str = "hg38",
-           log2_ratio: bool = False) -> None:
+           log2_ratio: bool = False,
+           part: str = typer.Option("", help="K/N: only the tracks whose channel is K modulo N, so N jobs share a "
+                                             "store of many tracks (each writes its own OUT)")) -> None:
     """Every cell of ``chrom`` against the bigWig read again, for the tracks whose sampled check at build time
     (``check_pearson_cells_vs_bigwig``, a few thousand cells: for a sparse track a handful with signal) fell under
     ``below``: Pearson and rank correlation of the cell means of log1p signal, and the share of the source's
@@ -142,19 +153,21 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
     import pyBigWig
 
     from kron_core.paths import interim_dir
+    from kron_dna.prep.bigwig import Mean, Pow2, Signed
 
     meta = json.loads((store / "binned.json").read_text())
     n, t, b = meta["cells"], meta["n_tracks"], meta["bin"]
     lg = np.memmap(store / "log1p.f16", dtype=np.float16, mode="r", shape=(n, t))
     idx = pl.read_parquet(interim_dir("genome", name) / "contigs.parquet").filter(pl.col("chrom") == chrom).sort("start")
     rows = []
+    pk, pn = (int(v) for v in part.split("/")) if isinstance(part, str) and part else (0, 1)
     for k, tr in enumerate(meta["tracks"]):
         r0 = tr.get("check_pearson_cells_vs_bigwig")
-        if r0 is not None and r0 == r0 and r0 >= below:
+        if k % pn != pk or (r0 is not None and r0 == r0 and r0 >= below):
             continue
-        bw = pyBigWig.open(str(bigwigs / f"{tr['file']}.bigWig"))
-        head = bw.header()
-        sign = -1.0 if head["maxVal"] <= 0 and head["minVal"] < 0 else 1.0
+        # a channel of several files (an experiment's replicates) is their per-base mean, as the store was built
+        each = [(Pow2 if log2_ratio else Signed)(pyBigWig.open(str(bigwigs / f"{m}.bigWig"))) for m in tr["file"].split("+")]
+        bw = each[0] if len(each) == 1 else Mean(each)
         xs, ys = [], []
         for s0, e0, off in zip(idx["start"], idx["end"], idx["offset"]):
             c0, c1 = -(-off // b), (off + e0 - s0) // b               # whole cells inside the stretch
@@ -164,7 +177,7 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
             raw = bw.values(chrom, a, a + (c1 - c0) * b, numpy=True)
             # as the store was built: a ratio from its log2; a file of negative numbers turned (a minus strand);
             # in a file of both signs the negative values are no signal
-            raw = np.nan_to_num(np.exp2(raw)) if log2_ratio else np.maximum(np.nan_to_num(raw) * sign, 0)
+            raw = np.maximum(np.nan_to_num(raw), 0)
             xs.append(np.log1p(raw).reshape(c1 - c0, b).mean(1))
             ys.append(np.asarray(lg[c0:c1, k], dtype=np.float64))
         bw.close()
@@ -181,6 +194,95 @@ def source(store: Path, bigwigs: Path, out: Path, chrom: str = "chr1", below: fl
         typer.echo(f"{len(rows)} tracks on {chrom}: Pearson min {np.nanmin(a_('pearson')):.4f} median "
                    f"{np.nanmedian(a_('pearson')):.4f}; signal cells zero in the store: max {a_('lost').max():.3f}; "
                    f"store cells with signal the source lacks: {int(a_('spurious').sum())}")
+
+
+def replaced_rows(new: Path, old: Path, start: int = 32_000_000, bases: int = 128_000_000,
+                  splice: Path | None = None) -> list[dict]:
+    """One row per channel of ``new`` whose files differ from ``old``'s, and with ``splice`` one per stranded
+    RNA-seq channel besides. Read on the cells of ``bases`` bases from global base ``start`` of the layout:
+
+    - ``own`` and ``other``: Pearson of the channel's log1p cells with the old store's channel of the same id and
+      with the old channel of the other strand. A channel that follows the other strand has its files exchanged
+      against the old store (which of the two stores is right, the genes say: ``strand_ratio``);
+    - ``covered``: the share of bases the channel's files hold a value on, over the old channel's;
+    - ``strand_ratio`` (``splice``: a splice-sites folder, ``splice.u8`` and its ``bits``): the mean target in the
+      cells with an annotated splice site of the channel's own strand alone over those of the other strand alone.
+      A stranded RNA-seq channel reads well above 1; one whose strands are exchanged, well below."""
+    a, b = (json.loads((s / "binned.json").read_text()) for s in (new, old))
+    if a["ids"] != b["ids"] or a["bin"] != b["bin"] or a["cells"] != b["cells"]:
+        raise ValueError("the two stores differ in channel ids, cell size or layout: not a store and its rebuild")
+    ids, t, cells, bin_ = a["ids"], len(a["ids"]), a["cells"], a["bin"]
+    lo = min(start // bin_, cells - 1)
+    n = min(bases // bin_, cells - lo)
+    at = {i: k for k, i in enumerate(ids)}
+    partner = lambda i: at.get(i[:-1] + ("M" if i.endswith("_P") else "P")) if i.endswith(("_P", "_M")) else None
+    files = lambda tr: list(tr.get("files") or [tr["file"]])
+    changed = [k for k in range(t) if files(a["tracks"][k]) != files(b["tracks"][k])]
+    rows = {k: dict(id=ids[k], files_new=files(a["tracks"][k]), files_old=files(b["tracks"][k]), changed=True)
+            for k in changed}
+    if changed:
+        A, B = (np.memmap(s / "log1p.f16", dtype=np.float16, mode="r", shape=(cells, t)) for s in (new, old))
+        col = lambda m, k: np.asarray(m[lo:lo + n, k], dtype=np.float32)
+        r = lambda x, y: float(np.corrcoef(x, y)[0, 1]) if x.std() > 0 and y.std() > 0 else float("nan")
+        for k in changed:
+            x, p = col(A, k), partner(ids[k])
+            rows[k].update(own=r(x, col(B, k)), other=r(x, col(B, p)) if p is not None else None,
+                           covered=(1 - a["tracks"][k]["nan_share"]) / max(1 - b["tracks"][k]["nan_share"], 1e-12),
+                           constants_kept=(a["scales"][k], a["nonzero_mean"][k]) == (b["scales"][k], b["nonzero_mean"][k]))
+    if splice is not None:
+        bits = json.loads((splice / "splice.json").read_text())["bits"]
+        lab = np.memmap(splice / "splice.u8", dtype=np.uint8, mode="r")
+        f = np.bitwise_or.reduce(np.asarray(lab[lo * bin_:(lo + n) * bin_]).reshape(n, bin_), axis=1)
+        plus = bit(f, bits["donor_plus"]) | bit(f, bits["acceptor_plus"])
+        minus = bit(f, bits["donor_minus"]) | bit(f, bits["acceptor_minus"])
+        plus, minus = plus & ~minus, minus & ~plus
+        T = np.memmap(new / "target.f16", dtype=np.float16, mode="r", shape=(cells, t))
+        for k, i in enumerate(ids):
+            if partner(i) is None or "RNA-seq" not in a["assays"][k]:
+                continue
+            x = np.asarray(T[lo:lo + n, k], dtype=np.float64)
+            mp, mm = float(x[plus].mean()) if plus.any() else 0.0, float(x[minus].mean()) if minus.any() else 0.0
+            own, oth = (mp, mm) if i.endswith("_P") else (mm, mp)
+            rows.setdefault(k, dict(id=i, files_new=files(a["tracks"][k]), changed=False))["strand_ratio"] = own / max(oth, 1e-12)
+    return [rows[k] for k in sorted(rows)]
+
+
+def flagged(rows: list[dict], coverage_floor: float = 0.5, strand_floor: float = 2.0) -> list[dict]:
+    """The rows a reader must look at, each with its ``why``: a changed channel that follows the old store's other
+    strand, one that covers under ``coverage_floor`` of the bases its old files did, and a stranded RNA-seq channel
+    whose own-strand splice sites carry under ``strand_floor`` times the other strand's signal."""
+    out = []
+    for r in rows:
+        why = []
+        if r.get("other") is not None and r.get("own") is not None and r["other"] > r["own"]:
+            why.append("follows the other strand of the store it replaces")
+        if r.get("covered") is not None and r["covered"] < coverage_floor:
+            why.append(f"covers {r['covered']:.3f} of the bases its old files did")
+        if r.get("strand_ratio") is not None and r["strand_ratio"] < strand_floor:
+            why.append(f"own-strand splice sites carry {r['strand_ratio']:.2f} times the other strand's signal")
+        if why:
+            out.append(dict(r, why=why))
+    return out
+
+
+@app.command()
+def replaces(new: Path, old: Path, out: Path, start: int = 32_000_000, bases: int = 128_000_000,
+             splice: Path = typer.Option(None, help="a splice-sites folder: stranded RNA-seq channels against the genes"),
+             coverage_floor: float = 0.5, strand_floor: float = 2.0) -> None:
+    """A rebuilt store against the store it replaces (:func:`replaced_rows`, :func:`flagged`); exit 1 on a flag."""
+    rows = replaced_rows(new, old, start, bases, splice if isinstance(splice, Path) else None)
+    bad = flagged(rows, coverage_floor, strand_floor)
+    out.write_text(json.dumps(dict(new=new.name, old=old.name, start=start, bases=bases, rows=rows, flagged=bad), indent=1))
+    ch = [r for r in rows if r["changed"]]
+    sr = [r["strand_ratio"] for r in rows if r.get("strand_ratio") is not None]
+    typer.echo(f"{new.name} against {old.name}: {len(ch)} channels on other files"
+               + (f", lowest correlation with their old channel {np.nanmin([r['own'] for r in ch]):.3f}, lowest share "
+                  f"of the old coverage {min(r['covered'] for r in ch):.3f}" if ch else "")
+               + (f"; {len(sr)} stranded RNA-seq channels against the genes, lowest ratio {min(sr):.2f}" if sr else "")
+               + f"; flagged: {len(bad)}")
+    for r in bad:
+        typer.echo(f"  {r['id']}: {'; '.join(r['why'])}", err=True)
+    raise typer.Exit(1 if bad else 0)
 
 
 @app.command()

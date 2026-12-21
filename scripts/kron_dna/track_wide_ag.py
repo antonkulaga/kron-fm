@@ -16,6 +16,12 @@ holds it.
 Writes ``BENCH/pred/<label>/tracks_128.npy`` float32 ``[rows, 1024, tracks]`` (its own units; NaN for a track whose
 output type this version does not serve) and ``index.json``. AlphaGenome's weights and outputs are non-commercial:
 nothing written here feeds a training job.
+
+**The values are the signal itself, never its logarithm**, because ``track_pair_ci.py`` reads them and takes log1p
+itself. Until 20 Dec 2026 this script stored log1p, as the older ``track_bench_ag.py`` does for its own scorer, so
+AlphaGenome's side was rescaled in log space and logged twice: it read 0.503 over the wide benchmark's 3,728
+channels where its signal reads 0.568, and a lead of ours of 0.068 was published that the signal does not show.
+``index.json`` says ``units: signal``, and the scorer refuses a piece whose index says anything logged.
 """
 from __future__ import annotations
 
@@ -31,6 +37,8 @@ import numpy as np
 import polars as pl
 
 WIN, CTX, BIN = 131072, 1048576, 128
+#: what ``tracks_128.npy`` holds, written into ``index.json`` and read by the scorer
+UNITS = "signal"
 #: our assay kinds, as ag_channel_match wrote them into tracks.csv, are already AlphaGenome's output type names
 
 
@@ -42,6 +50,11 @@ def cells_of(values: np.ndarray, resolution: int, lo: int, cols: list[list[int]]
     v = np.asarray(values[lo // resolution:(lo + WIN) // resolution], dtype=np.float64)
     v = v.reshape(WIN // BIN, BIN // resolution, v.shape[1]).mean(1)
     return np.stack([v[:, c].mean(1) for c in cols], 1)
+
+
+def stored(values: np.ndarray, resolution: int, lo: int, cols: list[list[int]]) -> np.ndarray:
+    """What is written per window: :func:`cells_of`, floored at zero, as signal (:data:`UNITS`), not logged."""
+    return np.maximum(cells_of(values, resolution, lo, cols), 0)
 
 
 def plan(tracks: list[dict]) -> dict:
@@ -115,8 +128,7 @@ def main() -> None:
             for t in group:
                 d = getattr(o, t.lower())
                 rows_, cols = zip(*by_type[t])
-                pred[k][:, list(rows_)] = np.log1p(np.maximum(
-                    cells_of(np.asarray(d.values), int(d.resolution), lo, list(cols)), 0))
+                pred[k][:, list(rows_)] = stored(np.asarray(d.values), int(d.resolution), lo, list(cols))
             del o
         if k % 4 == 0:
             print(f"window {k + 1}/{win.height}, {time.time() - t0:.0f} s", flush=True)
@@ -128,7 +140,7 @@ def main() -> None:
         windows=win["row"].to_list(), benchmark_windows=win["w"].to_list(),
         tracks_scored=sorted(t for v in by_type.values() for t, _ in v), output_types=sorted(by_type),
         output_types_not_served=absent,
-        values="log1p of the mean signal per 128-base cell, AlphaGenome's own units",
+        units=UNITS, values="the mean signal per 128-base cell, AlphaGenome's own units, not logged",
         seconds_median_per_call=round(float(np.median(times)), 2), seconds=round(time.time() - t0, 1),
         versions={p: version(p) for p in ("alphagenome", "alphagenome-research", "jax")}), indent=1))
     print(f"done: {label}, {win.height} windows, {time.time() - t0:.0f} s, median {np.median(times):.2f} s a call", flush=True)

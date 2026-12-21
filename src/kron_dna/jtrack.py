@@ -54,15 +54,37 @@ class JTrackConfig:
     track_kind: str = "conv"    # "conv": learned (a linear map of all channels, then convolutions along the genome);
                                 # "core": merged (Anton 651854373): a linear map of all channels into the DNA
                                 # encoder's own core, which then reads the tracks with the weights it reads DNA with;
-                                # "fixed": the control, a fixed random projection
+                                # "fixed": the control, a fixed random projection;
+                                # "kronlstm": learned, as conv, with track_layers bidirectional KronLSTM blocks of
+                                # the encoder's own in place of the convolutions (Anton, 20 Dec: "Which is the
+                                # weakest, track encoder? Can we use KronLSTM there"; "core" shares the DNA
+                                # encoder's weights, this one has its own, at conv's width, as astra asked for
+                                # the comparison)
     track_width: int = 256
-    track_layers: int = 3       # conv: residual blocks, kernel 5, dilations 1, 2, 4, ...
+    track_layers: int = 3       # conv: residual blocks, kernel 5, dilations 1, 2, 4, ...; kronlstm: blocks
+    track_heads: int = 8        # kronlstm: heads per block; track_width / track_heads must lie in [16, 256]
     pred_hidden: int = 512
     pred_layers: int = 2        # hidden layers of the per-cell predictor
+    pred_kind: str = "mlp"      # "mlp": per cell, the two lines above; "kronlstm": the predictor reads along the
+                                # window (Anton, 20 Dec: "Can we use KronLSTM there"; the trainer's experiment D): a
+                                # linear map to pred_width, pred_blocks bidirectional KronLSTM blocks with weights
+                                # of their own, each row its own segment, a norm and a linear map to d_z
+    pred_width: int = 128       # kronlstm: the blocks' width. Narrow by default, so that what the prediction
+                                # needs still has to be in the DNA encoder's states
+    pred_blocks: int = 2        # kronlstm: the number of blocks
+    pred_heads: int = 4         # kronlstm: heads per block; pred_width / pred_heads must lie in [16, 256]
     seed: int = 0               # of the fixed projection
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def filled(saved: dict) -> dict:
+    """A saved :class:`JTrackConfig` with every field it was written without at that field's default: what a
+    resume compares with the settings asked now. A checkpoint from before an option existed was trained with the
+    option's default, so it is the same run, where comparing the dicts as saved refused it (found 20 Dec 2026,
+    the day ``pred_kind`` and ``track_heads`` were added)."""
+    return JTrackConfig(**saved).to_dict()
 
 
 # ---------------------------------------------------------------------------------------------------------- data
@@ -107,6 +129,25 @@ def cpg_sites_of(st, at: int, length: int, flip: bool = False) -> tuple[np.ndarr
     return base, z
 
 
+def sparse_stats(st, sample: int = 2_000_000, chunk: int = 4000) -> tuple[np.ndarray, np.ndarray]:
+    """``(mean [T], std [T])`` of a sparse store's known values, from ``sample`` rows in runs of ``chunk`` spread
+    evenly over the store (the same rows at every opening). A channel with no known value in the sample gets 0
+    and 1; the spread is never under 0.05."""
+    n = int(st.fraction.shape[0])
+    starts = np.unique(np.linspace(0, max(n - chunk, 0), max(min(sample, n) // chunk, 1)).astype(np.int64))
+    tot = np.zeros(len(st.ids), dtype=np.float64)
+    sq, cnt = tot.copy(), tot.copy()
+    for a in starts:
+        v = np.asarray(XH.read_rows(st.fraction, int(a), int(a) + chunk), dtype=np.float64)
+        ok = np.isfinite(v)
+        v = np.where(ok, v, 0.0)
+        tot, sq, cnt = tot + v.sum(0), sq + np.square(v).sum(0), cnt + ok.sum(0)
+    mean = np.where(cnt > 0, tot / np.maximum(cnt, 1), 0.0)
+    var = np.where(cnt > 1, sq / np.maximum(cnt, 1) - np.square(mean), 1.0)
+    std = np.where(cnt > 1, np.sqrt(np.maximum(var, 0.0)), 1.0)
+    return mean.astype(np.float32), np.maximum(std, 0.05).astype(np.float32)
+
+
 class TrackTable:
     """The measured tracks of a window as one table: every channel of the given track stores, on cells of ``cell``
     bases. Two kinds of store are read: pre-binned ones (kind ``tracks_binned``,
@@ -117,10 +158,21 @@ class TrackTable:
 
     ``cell`` is the table's own cell, which may be finer than the DNA encoder's: a sharp assay is read at 32 bases
     (Anton, 18 Dec: ATAC at 32 bp or lower) while the encoder steps at 64; the model then takes ``sub`` table cells
-    per encoder cell (:func:`fold_cells`)."""
+    per encoder cell (:func:`fold_cells`).
 
-    KINDS = ("tracks_binned", "tracks", "cpg_sites")
-    PER_BASE = ("tracks", "cpg_sites")
+    Three more kinds are read since 21 Dec (Anton, 20 Dec: the JEPA's tracks must be at least KronGenome's):
+    ``fraction_binned`` (:class:`kron_dna.xheads.MethylStore`: the methylated fraction of a cell, unknown where it
+    has too few reads) and ``value_binned`` (:class:`kron_dna.xheads.ValueStore`: one number on the cells that were
+    measured, as missense scores, splice-site usage or reporter activity) are *sparse*: a known cell reads as its
+    value standardised by the channel's genome mean and spread (from a sample at opening), an unknown one as 0,
+    as a methylation site does; averaged over a coarser read bin, the mean is over the known cells alone. Their
+    columns are ``signed``. ``binary`` (:class:`kron_dna.xheads.LabelStore`: 0/1 labels per base, as gene
+    structure, reading frame and splice sites from an annotation) reads as the share of the cell's bases that
+    carry the label, covered everywhere."""
+
+    KINDS = ("tracks_binned", "tracks", "cpg_sites", "fraction_binned", "value_binned", "binary")
+    PER_BASE = ("tracks", "cpg_sites", "binary")
+    SPARSE = ("fraction_binned", "value_binned")
 
     def __init__(self, stores: dict, cell: int = 64, finest: int | None = None) -> None:
         """``finest``: read every store at its own resolution instead of the cell's (Anton, 18 Dec: "if we have
@@ -137,6 +189,9 @@ class TrackTable:
             if kind not in self.KINDS:
                 raise ValueError(f"{name}: a {kind or type(st).__name__} store is not a binned track store "
                                  f"or a per-base one")
+            if kind in self.SPARSE and getattr(st, "pos", None) is not None:
+                raise ValueError(f"{name}: a per-CpG store is opened as CpgSites (TrackTable.open does), "
+                                 f"not as a store of cells")
             b = 1 if kind in self.PER_BASE else int(st.bin)
             if b <= 0 or (max(b, self.cell) % min(b, self.cell)):
                 raise ValueError(f"{name}: bin {b} does not nest with the {self.cell}-base cell")
@@ -148,7 +203,8 @@ class TrackTable:
         # sites keep single bases whatever ``finest`` says (a site is one base; its neighbours are other sites)
         self.read_bins = [self.cell if self.finest is None else 1 if st.kind == "cpg_sites"
                           else min(max(b, self.finest), self.cell) for st, b in zip(self.stores, self.bins)]
-        self.signed = [st.kind == "cpg_sites" for st in self.stores]
+        self.signed = [st.kind == "cpg_sites" or st.kind in self.SPARSE for st in self.stores]
+        self.stats = [sparse_stats(st) if st.kind in self.SPARSE else None for st in self.stores]
         for name, b, rb in zip(self.names, self.bins, self.read_bins):
             if self.cell % rb or (max(b, rb) % min(b, rb)):
                 raise ValueError(f"{name}: read at {rb} bases, which does not nest with its bin {b} "
@@ -186,7 +242,22 @@ class TrackTable:
         out = np.zeros((cells, self.n), dtype=np.float32)
         cov = np.ones(self.n, dtype=bool)
         k = 0
-        for st, c, b, rb, sub in zip(self.stores, self.channels, self.bins, self.read_bins, self.subs):
+        for st, c, b, rb, sub, stats in zip(self.stores, self.channels, self.bins, self.read_bins, self.subs,
+                                             self.stats):
+            if st.kind in self.SPARSE:
+                v = np.asarray(XH.read_rows(st.fraction, at // b, at // b + length // b), dtype=np.float32)
+                known = np.isfinite(v)
+                z = np.where(known, (v - stats[0]) / stats[1], 0.0).astype(np.float32)
+                if flip:                                           # the other strand: reversed, each channel its partner's
+                    z, known = z[::-1][:, st.swap], known[::-1][:, st.swap]
+                if b < rb:                                         # the known cells of the read bin, averaged
+                    n = known.reshape(length // rb, rb // b, c).sum(1)
+                    z = z.reshape(length // rb, rb // b, c).sum(1) / np.maximum(n, 1)
+                elif b > rb:
+                    z = np.repeat(z, b // rb, axis=0)
+                out[:, k:k + sub * c] = z.reshape(cells, sub * c)
+                k += sub * c
+                continue
             if st.kind == "cpg_sites":
                 base, z = cpg_sites_of(st, at, length, flip)
                 if rb == 1:                                        # every site at its own base of the cell
@@ -203,6 +274,9 @@ class TrackTable:
                 continue
             if st.kind == "tracks":
                 rows = self._dense(st, at, length, flip)
+                ok = np.ones(c, dtype=bool)
+            elif st.kind == "binary":
+                rows = st.window(at, length, length, flip).astype(np.float32)
                 ok = np.ones(c, dtype=bool)
             else:
                 rows = np.asarray(XH.read_rows(st.target, at // b, at // b + length // b), dtype=np.float32)
@@ -291,7 +365,12 @@ class TrackEncoder(nn.Module):
     The input is log1p of the table, each channel centred and scaled by running statistics (:class:`RunningNorm`:
     raw, every channel is non-negative and carries the same coverage signal, which makes the first layer's outputs
     one direction). ``fixed``: ``h`` is ``z``, a fixed random projection standardised by running
-    statistics, with no trained parameter."""
+    statistics, with no trained parameter. ``kronlstm``: conv's layout (a linear map of all channels to
+    ``track_width``, ``track_layers`` blocks, a norm, a linear map to ``d_z``) with bidirectional KronLSTM blocks
+    of its own for the convolutions, each row its own segment: a cell's state may then hold anything measured in
+    its window, where conv's three convolutions reach 14 cells to each side and the rest of the window enters only
+    through the two statistics of each group norm. Call it in the run's precision (the caller's
+    autocast), as the DNA core is; ``h`` comes back in full precision."""
 
     def __init__(self, c: JTrackConfig) -> None:
         super().__init__()
@@ -315,8 +394,16 @@ class TrackEncoder(nn.Module):
             self.blocks = nn.ModuleList(_ResConv(c.track_width, 2 ** i) for i in range(c.track_layers))
             self.out_norm = nn.GroupNorm(1, c.track_width)
             self.out = nn.Linear(c.track_width, c.d_z)
+        elif self.kind == "kronlstm":
+            from kron_core.bidirectional import BiKronLSTMBlock
+
+            self.inp = nn.Linear(n, c.track_width)
+            self.blocks = nn.ModuleList(BiKronLSTMBlock(c.track_width, c.track_heads, 3 * c.track_width, 0.0, i)
+                                        for i in range(c.track_layers))
+            self.out_norm = nn.RMSNorm(c.track_width, eps=1e-5)
+            self.out = nn.Linear(c.track_width, c.d_z)
         else:
-            raise ValueError(f"track_kind {self.kind!r}: conv, core or fixed")
+            raise ValueError(f"track_kind {self.kind!r}: conv, core, kronlstm or fixed")
 
     def features(self, x: torch.Tensor) -> torch.Tensor:
         """The table as the encoder reads it before centring: log1p of the non-negative targets, ``sub`` table
@@ -351,6 +438,14 @@ class TrackEncoder(nn.Module):
             if core is None:
                 raise ValueError("a track encoder of kind core needs the DNA encoder's core")
             h = core(self.inp(x)).float()
+            return h, self.out(h)
+        if self.kind == "kronlstm":
+            b, cells = x.shape[0], x.shape[1]
+            cu = torch.arange(0, b * cells + 1, cells, device=x.device, dtype=torch.int32)   # a row, a segment
+            h = self.inp(x)
+            for block in self.blocks:
+                h = block(h, cu)
+            h = self.out_norm(h).float()
             return h, self.out(h)
         h = self.inp(x).transpose(1, 2)                           # [B, width, cells]
         for block in self.blocks:
@@ -403,19 +498,48 @@ def hide_mask(groupings: list, rng: np.random.Generator, dna_only: float = 0.3) 
 
 
 class Predictor(nn.Module):
-    """Per cell: DNA state -> predicted track state. Small on purpose: what the prediction needs has to be in the
-    DNA encoder's states."""
+    """DNA states -> predicted track states, ``[B, cells, d_dna]`` -> ``[B, cells, d_z]``.
+
+    ``pred_kind`` "mlp": per cell. Small on purpose: what the prediction needs has to be in the DNA encoder's
+    states.
+
+    ``pred_kind`` "kronlstm": the predictor reads along the window, forward and backward, with weights of its
+    own: a cell's prediction may use the DNA states of the cells around it. What that can buy is a target the
+    track encoder computes from its own neighbourhood (at three layers its convolutions reach 14 cells to each
+    side, and their group norm reads the whole window) and a single DNA state does not hold; what it can cost is the reason for the small predictor, since work the predictor does along
+    the window need not be in the DNA encoder's states, which are what every readout reads. So a run with it
+    is judged on the frozen DNA states' readout against its per-cell twin, never on its own prediction loss,
+    which a wider predictor lowers by construction."""
 
     def __init__(self, c: JTrackConfig) -> None:
         super().__init__()
-        layers, d = [], c.d_dna
-        for _ in range(c.pred_layers):
-            layers += [nn.Linear(d, c.pred_hidden), nn.GELU()]
-            d = c.pred_hidden
-        self.net = nn.Sequential(*layers, nn.Linear(d, c.d_z))
+        self.kind = c.pred_kind
+        if c.pred_kind == "mlp":
+            layers, d = [], c.d_dna
+            for _ in range(c.pred_layers):
+                layers += [nn.Linear(d, c.pred_hidden), nn.GELU()]
+                d = c.pred_hidden
+            self.net = nn.Sequential(*layers, nn.Linear(d, c.d_z))
+        elif c.pred_kind == "kronlstm":
+            from kron_core.bidirectional import BiKronLSTMBlock
+
+            self.inp = nn.Linear(c.d_dna, c.pred_width)
+            self.blocks = nn.ModuleList(BiKronLSTMBlock(c.pred_width, c.pred_heads, 3 * c.pred_width, 0.0, i)
+                                        for i in range(c.pred_blocks))
+            self.norm = nn.RMSNorm(c.pred_width, eps=1e-5)
+            self.out = nn.Linear(c.pred_width, c.d_z)
+        else:
+            raise ValueError(f"pred_kind must be mlp or kronlstm, got {c.pred_kind!r}")
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
-        return self.net(h)
+        if self.kind == "mlp":
+            return self.net(h)
+        b, cells = h.shape[0], h.shape[1]
+        cu = torch.arange(0, b * cells + 1, cells, device=h.device, dtype=torch.int32)   # each row its own segment
+        x = self.inp(h)
+        for block in self.blocks:
+            x = block(x, cu)
+        return self.out(self.norm(x))
 
 
 class Readout(nn.Module):
@@ -759,6 +883,198 @@ def training_contigs(contigs, held_out: tuple[str, ...], length: int, grid: int)
         if r["end"] - r["start"] >= length + grid:
             out.append((ch, int(r["start"]), int(r["end"]), int(r["offset"])))
     return out
+
+
+def split_contigs(contigs, held_out, length: int, grid: int) -> tuple[list, list]:
+    """``(training, held-out)`` contigs, each ``(chrom, start, end, offset)``, of a genome whose sequences have any
+    names (a genome without tracks: every sequence with room for a window of ``length`` bases on the ``grid``
+    counts, where :func:`training_contigs` keeps numbered chromosomes). ``held_out``: None, each row's own
+    ``held_out`` flag (the prepared genome's, as KronGenome's further genomes are split; no such column: nothing
+    is held out), or the names of the held-out sequences."""
+    train, val = [], []
+    for r in contigs:
+        if r["end"] - r["start"] < length + grid:
+            continue
+        is_held = bool(r.get("held_out") or False) if held_out is None else r["chrom"] in held_out
+        (val if is_held else train).append((r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])))
+    return train, val
+
+
+def check_sources(with_tracks: int, dna_only: int, mlm_weight: float) -> None:
+    """The source list of a run makes sense: at least one genome has tracks (the JEPA's target), and a genome
+    without any trains only through the masked-base term, so that term must be on."""
+    if with_tracks < 1:
+        raise ValueError("no source has a track store: the JEPA needs one genome with tracks")
+    if dna_only and mlm_weight <= 0:
+        raise ValueError(f"{dna_only} source(s) have no track store: they train only with --mlm-weight above 0")
+    if mlm_weight < 0:
+        raise ValueError("--mlm-weight is 0 or more")
+
+
+def pack_records(rows: list, bases, window: int, unit: int, rng: np.random.Generator,
+                 least: int = 1024) -> tuple[np.ndarray, np.ndarray]:
+    """One window made of whole short sequences laid end to end, for a store whose records are shorter than a
+    window (the mitochondria: 16 kb against 131 kb): ``(codes [window] int64, segments [window / unit] int64)``.
+    ``rows``: ``(offset, length, circular)`` per record of ``bases``; records are drawn evenly with replacement
+    until the window is full. Each gives a whole number of ``unit`` bases (the model's cell: a segment starts on
+    a cell), at most what is left of the window: a circular record from a random base, round the circle; a
+    linear one from a random start. A record that would give under ``least`` bases ends the packing, and the
+    rest of the window is N in a segment of its own, which no loss counts. ``segments`` numbers the records in
+    the window, so the model's recurrence restarts at each one and no record reads another."""
+    codes = np.full(window, 4, dtype=np.int64)
+    segments = np.zeros(window // unit, dtype=np.int64)
+    at, k = 0, 0
+    while window - at >= max(least, unit) and rows:
+        off, length, circular = rows[int(rng.integers(len(rows)))]
+        take = min(int(length) // unit * unit, window - at)
+        if take < max(least, unit):
+            if int(length) // unit * unit >= max(least, unit):   # the record is long enough: only the room ran out
+                break
+            if all(int(r[1]) // unit * unit < max(least, unit) for r in rows):
+                break                                            # no record can ever be placed
+            continue
+        if circular:
+            start = int(rng.integers(length))
+            pos = (start + np.arange(take)) % int(length)
+        else:
+            start = int(rng.integers(0, int(length) - take + 1))
+            pos = start + np.arange(take)
+        codes[at:at + take] = np.asarray(bases[int(off) + pos]) if circular else np.asarray(bases[int(off) + start:int(off) + start + take])
+        segments[at // unit:(at + take) // unit] = k
+        at, k = at + take, k + 1
+    segments[at // unit:] = k
+    return codes, segments
+
+
+def masked_base_term(model, seq: torch.Tensor, prob: float = 0.15, generator: torch.Generator | None = None,
+                     segments: torch.Tensor | None = None) -> tuple[torch.Tensor, int]:
+    """The DNA model's own masked-base loss on ``seq`` ``[B, L]`` (codes 0..4), as ``genome-train`` trains every
+    genome: ``prob`` of the known bases become MASK, the whole model runs (tower, core, decoder, base readout) and
+    the cross-entropy counts the masked bases alone. Returns the loss and how many bases it counted; a window of N
+    only gives a zero tied to the model. This is what lets a genome without measured tracks, and the mitochondria,
+    train the JEPA's DNA encoder (Anton, 20 Dec: the JEPA's data at least KronGenome's, "including many
+    species"). ``segments`` ``[B, L / cell]``: the pieces of a window packed from short records
+    (:func:`pack_records`), each read on its own."""
+    from kron_dna import genome as G
+    inputs, targets = G.mask_bases(seq, prob, generator=generator)
+    logits = model(inputs)[0] if segments is None else model(inputs, segments=segments.to(seq.device))[0]
+    return G.masked_base_loss(logits, targets), int((targets != -100).sum())
+
+
+def pad_contacts(items: list) -> tuple[torch.Tensor, torch.Tensor] | None:
+    """A batch's contact targets as two tensors: ``items`` holds, per window, ``(cells [bins], target [C, reach,
+    maps])`` as :meth:`kron_dna.contacts.ContactStores.window` gives them, or None for a window the maps do not
+    cover. Returns ``cells [B, bins]`` (-1 on a window without maps) and ``target [B, C_max, reach, maps]`` (NaN
+    past a window's own cells and on a window without maps); None when no window has maps."""
+    got = [i for i in items if i is not None]
+    if not got:
+        return None
+    bins, (_, reach, maps) = len(got[0][0]), got[0][1].shape
+    c_max = max(i[1].shape[0] for i in got)
+    cells = torch.full((len(items), bins), -1, dtype=torch.long)
+    target = torch.full((len(items), c_max, reach, maps), float("nan"))
+    for k, i in enumerate(items):
+        if i is not None:
+            cells[k] = torch.from_numpy(np.ascontiguousarray(i[0]))
+            target[k, :i[1].shape[0]] = torch.from_numpy(np.ascontiguousarray(i[1]))
+    return cells, target
+
+
+def contact_term(head, states: torch.Tensor, cells: torch.Tensor, target: torch.Tensor) -> tuple[torch.Tensor, dict]:
+    """The contact maps' term on the DNA states of a window, as ``genome-train`` trains its contact head: ``head``
+    (:class:`kron_dna.contacts.ContactHead`) gives ``log1p(observed / expected)`` for every pair of the window's
+    contact cells up to its reach from ``states`` ``[B, bins, d]``; the loss is the squared error on the pairs
+    the maps measured with both ends inside the window (``target`` NaN elsewhere). Returns the loss and what to
+    log: the loss, the measured pairs it counted, and the Pearson between prediction and target over pairs two or
+    more cells apart, averaged over the maps that have any (higher is better). A pair further apart than the
+    window is long never reaches this term: at 131,072 bases and 5 kb cells that is everything past 130 kb."""
+    from kron_dna import contacts as CT
+    pred = head(states.float(), cells.to(states.device), target.shape[1])
+    target = target.to(states.device)
+    loss = CT.contact_loss(pred, target)
+    with torch.no_grad():
+        r = CT.contact_correlation(pred, target)
+        has = (~torch.isnan(target[..., 2:, :])).reshape(-1, target.shape[-1]).any(0)
+        r = float(r[has].mean()) if bool(has.any()) else float("nan")
+    return loss, dict(contact=float(loss.detach()), contact_pairs=float((~torch.isnan(target)).sum()), contact_r=r)
+
+
+def draw_partner(contigs: list, off: int, length: int, grid: int, max_sep: int, rng: np.random.Generator,
+                 tries: int = 50) -> int | None:
+    """The layout offset (a multiple of ``grid``) of a second window of ``length`` bases on the same chromosome as
+    the window at layout offset ``off``: inside one of ``contigs`` (``(chrom, start, end, offset)``), not
+    overlapping the first, its first base at most ``max_sep`` bases from the first's on the chromosome. For a
+    contact between two loci further apart than a window (:meth:`kron_dna.contacts.ContactStores.pair`). None
+    when the first window is in none of the contigs or no such place is found in ``tries`` draws."""
+    home = next((c for c in contigs if c[3] <= off and off + length <= c[3] + (c[2] - c[1])), None)
+    if home is None:
+        return None
+    pos_a = home[1] + (off - home[3])
+    spans = []
+    for ch, s_, e_, o_ in contigs:
+        lo, hi = max(s_, pos_a - max_sep), min(e_ - length, pos_a + max_sep)
+        if ch == home[0] and hi >= lo:
+            spans.append((lo, hi, s_, o_))
+    if not spans:
+        return None
+    room = np.array([hi - lo + 1 for lo, hi, _, _ in spans], dtype=np.float64)
+    for _ in range(tries):
+        lo, hi, s_, o_ = spans[int(rng.choice(len(spans), p=room / room.sum()))]
+        at = (o_ + int(rng.integers(lo, hi + 1)) - s_) // grid * grid
+        pos_b = s_ + (at - o_)
+        if lo <= pos_b <= hi and abs(pos_b - pos_a) >= length and at >= o_:
+            return int(at)
+    return None
+
+
+def pad_pairs(items: list):
+    """A batch's between-window contact targets: ``items`` holds per window None or ``(codes_b [L], cells_a
+    [bins], cells_b [bins], target [C_a, C_b, maps], separation [C_a, C_b])``. Returns the five as tensors,
+    padded to the batch's largest ``C_a`` and ``C_b`` (target NaN, separation 0 there); a window without a
+    partner gets unknown bases, cells of -1 and a target of NaN. None when no window has a partner."""
+    got = [i for i in items if i is not None]
+    if not got:
+        return None
+    length, bins, maps = len(got[0][0]), len(got[0][1]), got[0][3].shape[-1]
+    ca, cb = max(i[3].shape[0] for i in got), max(i[3].shape[1] for i in got)
+    codes = torch.full((len(items), length), 4, dtype=torch.long)
+    cells_a = torch.full((len(items), bins), -1, dtype=torch.long)
+    cells_b = torch.full((len(items), bins), -1, dtype=torch.long)
+    target = torch.full((len(items), ca, cb, maps), float("nan"))
+    sep = torch.zeros((len(items), ca, cb), dtype=torch.long)
+    for k, i in enumerate(items):
+        if i is not None:
+            codes[k] = torch.from_numpy(np.ascontiguousarray(i[0]))
+            cells_a[k], cells_b[k] = (torch.from_numpy(np.ascontiguousarray(v)) for v in (i[1], i[2]))
+            a_, b_ = i[3].shape[:2]
+            target[k, :a_, :b_] = torch.from_numpy(np.ascontiguousarray(i[3]))
+            sep[k, :a_, :b_] = torch.from_numpy(np.ascontiguousarray(i[4]))
+    return codes, cells_a, cells_b, target, sep
+
+
+def pair_term(head, states_a: torch.Tensor, states_b: torch.Tensor, cells_a: torch.Tensor, cells_b: torch.Tensor,
+              separation: torch.Tensor, target: torch.Tensor) -> tuple[torch.Tensor, dict]:
+    """The contacts between two windows of one chromosome, from each window's DNA states: ``head``
+    (:class:`kron_dna.contacts.ContactPairHead`) answers ``log1p(observed / expected)`` for cell ``i`` of the
+    first against cell ``j`` of the second, given how many cells apart they are; the loss is the squared error
+    over the pairs the maps measured (``target`` NaN elsewhere). This is how a contact further apart than a
+    window reaches the model. Returns the loss and what to log: the loss, the pairs counted, and the Pearson
+    between prediction and target over them, all maps pooled (higher is better; NaN under three pairs)."""
+    from kron_dna import contacts as CT
+    dev = states_a.device
+    target = target.to(dev)
+    pred = head(states_a.float(), cells_a.to(dev), states_b.float(), cells_b.to(dev), separation.to(dev),
+                target.shape[1], target.shape[2])
+    loss = CT.contact_loss(pred, target)
+    ok = ~torch.isnan(target)
+    r = float("nan")
+    if int(ok.sum()) >= 3:
+        with torch.no_grad():
+            x, y = pred.float()[ok], CT.contact_target(target)[ok]
+            x, y = x - x.mean(), y - y.mean()
+            den = float(x.norm() * y.norm())
+            r = float((x * y).sum()) / den if den > 0 else float("nan")
+    return loss, dict(pair=float(loss.detach()), pair_pairs=float(ok.sum()), pair_r=r)
 
 
 def draw_window(contigs: list, length: int, grid: int, rng: np.random.Generator) -> int:

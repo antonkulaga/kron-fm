@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 spec = importlib.util.spec_from_file_location(
     "track_pair_ci", Path(__file__).resolve().parents[1] / "scripts" / "kron_dna" / "track_pair_ci.py")
@@ -205,3 +206,142 @@ def test_blocking_the_draws_does_not_change_the_result(tmp_path):
             assert np.allclose(whole[g], part[g], equal_nan=True), g
     one = TP.compare(ma, mb, groups, [len(want)], draws=500, seed=0)
     assert one["all"]["ci95"][0] > 0                        # the weaker side is behind, blocked or not
+
+
+def test_two_pieces_that_claim_the_same_window_are_refused(tmp_path):
+    """The refusal the per-fold arrangement rests on, which had no test. A model scored per fold is only
+    comparable because each window has exactly one fold entitled to score it: AlphaGenome's fold-1 holds
+    out 23 of the wide benchmark's windows and fold-3 the other 18, with no overlap. Two pieces claiming
+    one window means the subsets are not what they were taken to be, and preferring either would hide that
+    behind a number."""
+    want, good, _ = toy()
+    np.save(tmp_path / "t.npy", want)
+    (tmp_path / "tracks.csv").write_text("channel,file_id,assay\n0,E0,ATAC\n1,E1,ATAC\n2,E2,RNA\n3,E3,eCLIP\n")
+    np.save(tmp_path / "a1.npy", good[[2, 3, 4, 5]])
+    np.save(tmp_path / "a2.npy", good[[5, 6, 7]])                      # window 5 in both
+    (tmp_path / "a1.json").write_text(json.dumps(dict(windows=[2, 3, 4, 5])))
+    (tmp_path / "a2.json").write_text(json.dumps(dict(windows=[5, 6, 7])))
+    np.save(tmp_path / "same.npy", good)
+    with pytest.raises(ValueError, match="overlap"):
+        TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+                a=f"ref={tmp_path / 'a1.npy'}@{tmp_path / 'a1.json'}+{tmp_path / 'a2.npy'}@{tmp_path / 'a2.json'}",
+                b=[f"same={tmp_path / 'same.npy'}"], rescale_a=True, draws=50, seed=0)
+    assert not (tmp_path / "out.json").exists(), "nothing is written when the pieces do not partition"
+
+
+def test_a_panel_of_row_indices_takes_every_row_where_a_panel_of_ids_collapses_duplicates(tmp_path):
+    """What cost a published caveat. A benchmark's file_id can repeat -- the wide benchmark has 131 ids on
+    more than one row -- and a name resolves to one row, so an id-named panel of "everything but splice"
+    scored 3,553 tracks where the rows numbered 3,684. Row indices address each row exactly once."""
+    rows = [dict(channel="0", file_id="E0", assay="ATAC"), dict(channel="1", file_id="E0", assay="ATAC"),
+            dict(channel="0", file_id="E1", assay="RNA")]
+    (tmp_path / "ids.json").write_text(json.dumps(dict(tracks=["E0", "E1"])))
+    (tmp_path / "idx.json").write_text(json.dumps(dict(tracks=[0, 1, 2])))
+    by_id = TP.panel_tracks(tmp_path / "ids.json", rows)
+    by_idx = TP.panel_tracks(tmp_path / "idx.json", rows)
+    assert len(by_id) == 2 and len(by_idx) == 3, "two names cannot reach three rows; three indices can"
+    assert sorted(by_idx.tolist()) == [0, 1, 2]
+
+
+def test_a_row_index_outside_the_table_is_refused(tmp_path):
+    rows = [dict(channel="0", file_id="E0", assay="ATAC")]
+    (tmp_path / "p.json").write_text(json.dumps(dict(tracks=[0, 7])))
+    with pytest.raises(ValueError, match="outside"):
+        TP.panel_tracks(tmp_path / "p.json", rows)
+
+
+def test_an_index_says_logged_by_its_units_or_by_the_older_text():
+    assert TP.logged({}) == "" and TP.logged(dict(windows=[0])) == ""
+    assert TP.logged(dict(units="signal", values="log1p was the old text")) == "", "the units field decides"
+    assert TP.logged(dict(units="log1p")) == "log1p"
+    assert TP.logged(dict(values="log1p of the mean signal per 128-base cell")).startswith("log1p")
+    assert TP.logged(dict(values="the mean signal per 128-base cell, not logged")) == ""
+
+
+def test_a_piece_whose_index_says_it_is_logged_is_refused(tmp_path):
+    """The scorer takes the logarithm itself. On 20 Dec 2026 AlphaGenome's wide predictions were stored as
+    log1p and scored here: rescaled in log space and logged twice, they read 0.503 where the signal reads
+    0.568, and a lead of ours was published that did not exist. The stored files said what they were in
+    their index, and nothing read it."""
+    want, good, _ = toy()
+    np.save(tmp_path / "t.npy", want)
+    (tmp_path / "tracks.csv").write_text("channel,file_id,assay\n0,E0,ATAC\n1,E1,ATAC\n2,E2,RNA\n3,E3,eCLIP\n")
+    np.save(tmp_path / "a.npy", np.log1p(good))
+    np.save(tmp_path / "same.npy", good)
+    for said in (dict(units="log1p"), dict(values="log1p of the mean signal per 128-base cell, its own units")):
+        (tmp_path / "a.json").write_text(json.dumps(dict(windows=list(range(len(want))), **said)))
+        with pytest.raises(ValueError, match="must be signal"):
+            TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+                    a=f"ref={tmp_path / 'a.npy'}@{tmp_path / 'a.json'}", b=[f"same={tmp_path / 'same.npy'}"],
+                    rescale_a=True, draws=50, seed=0)
+    assert not (tmp_path / "out.json").exists()
+    (tmp_path / "a.json").write_text(json.dumps(dict(windows=list(range(len(want))), units="signal")))
+    np.save(tmp_path / "a.npy", good)
+    TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+            a=f"ref={tmp_path / 'a.npy'}@{tmp_path / 'a.json'}", b=[f"same={tmp_path / 'same.npy'}"],
+            rescale_a=True, draws=50, seed=0)
+    assert (tmp_path / "out.json").exists()
+
+
+def test_a_logged_prediction_scores_differently_from_its_signal():
+    """Why the refusal matters: logging a prediction before the scorer does is not harmless under Pearson of
+    log1p. The same prediction, in another unit and rescaled, scores lower logged than as signal here."""
+    want, good, _ = toy(seed=3, w=20, cells=256, t=6)
+    theirs = good * 40.0                                              # another model's own unit
+    as_signal = TP.pearson(TP.moments(TP.rescaled(theirs, want), want).sum(0))
+    as_logged = TP.pearson(TP.moments(TP.rescaled(np.log1p(theirs), want), want).sum(0))
+    assert np.all(as_logged < as_signal - .01), (as_logged, as_signal)
+
+
+def test_calibration_splits_each_fold_and_fits_both_sides_without_test_labels(tmp_path):
+    want, good, _ = panel_setup(tmp_path)
+    for i, ids in enumerate(([8, 1, 4], [3, 5, 6])):
+        np.save(tmp_path / f"{i}.npy", good[ids] * (2 if i == 0 else 8))
+        (tmp_path / f"{i}.json").write_text(json.dumps({"windows": ids}))
+    (tmp_path / "reserved.json").write_text("[1, 3]")
+    (tmp_path / "match.csv").write_text(
+        "file_id,benchmark_strand,ag_strand,match_grade\nE0,+,+,exact\nE1,-,-,exact\nE2,.,.,unknown\nE3,.,.,different\n")
+    output = tmp_path / "out.json"
+
+    def run():
+        TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", output,
+                a="a=" + "+".join(f"{tmp_path}/{i}.npy@{tmp_path}/{i}.json" for i in range(2)),
+                b=[f"b={tmp_path}/good.npy"], calibration=tmp_path / "reserved.json",
+                matches=tmp_path / "match.csv", draws=50)
+        return json.loads(output.read_text())
+
+    result = run()
+    assert result["windows"] == [8, 4, 5, 6] and result["pieces"] == [2, 2]
+    assert result["match_grades"] == ["exact", "exact", "unknown", "different"]
+    assert result["b"]["b"]["match: exact"]["tracks"] == 2
+    assert abs(result["b"]["b"]["all"]["a_minus_b"]) < 1e-10
+    ratios = want[[1, 3]].sum(1, dtype=float) / good[[1, 3]].sum(1, dtype=float)
+    assert np.allclose(result["calibration"]["a"], ratios / np.array([[2], [8]]))
+    assert np.allclose(result["calibration"]["b"]["b"], ratios)
+    want[[8, 4, 5, 6]] *= 17
+    np.save(tmp_path / "t.npy", want)
+    assert run()["calibration"] == result["calibration"]
+    path = tmp_path / "match.csv"
+    path.write_text(path.read_text().replace("E1,-,-", "E1,-,+"))
+    with pytest.raises(ValueError, match="unverified"):
+        run()
+
+
+@pytest.mark.parametrize("ids", [[], [False], [32], [1, 1], list(range(30))])
+def test_bad_calibration_split(tmp_path, ids):
+    panel_setup(tmp_path)
+    path = tmp_path / "reserved.json"
+    path.write_text(json.dumps(ids))
+    with pytest.raises(ValueError, match="calibration"):
+        TP.main(tmp_path / "t.npy", tmp_path / "tracks.csv", tmp_path / "out.json",
+                a=f"a={tmp_path}/good.npy", b=[f"b={tmp_path}/poor.npy"], calibration=path)
+
+
+@pytest.mark.parametrize("bad", [0, -1, np.nan, np.inf])
+def test_no_silent_fallback_for_bad_calibration_data(bad):
+    from kron_dna.track_calibration import calibrate
+
+    want, good, _ = toy()
+    good[0, :, 0] = bad
+    with pytest.raises(ValueError):
+        calibrate(good, want, np.arange(len(good)) == 0)

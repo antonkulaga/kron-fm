@@ -1,7 +1,11 @@
 """A per-base track benchmark scored from a model's binned heads, for models that have no head of the benchmark's own.
 
     uv run python scripts/kron_dna/track_bench_map.py WINDOWS.csv MAP.json OUT_DIR LABEL=CHECKPOINT [...]
-        [--context 1048576] [--chunk 131072] [--one-strand]
+        [--context 1048576] [--chunk 131072] [--one-strand] [--requirements REQUIREMENTS.json]
+
+Use ``--requirements`` to enforce per-track source files, expected heads, recorded updates and pair
+eligibility before inference. Maps can embed these checks as ``requirements``. An explicit conflicting
+file is refused. See kron_dna.track_requirements for the format and the offline check.
 
 ``WINDOWS.csv``: rows of 131,072-base windows (``chrom``, ``start``, ``end``, 0-based half-open) on the primary
 genome. ``MAP.json``: ``{"genome", "tracks": n, "map": [{"track": k, "head": NAME, "channel": c, "id": ...}, ...]}``:
@@ -55,9 +59,9 @@ def check_ids(record_ids: list, entries: list[dict], head: str) -> None:
     for e in entries:
         if str(e["head"]) == head and "id" in e:
             c = int(e["channel"])
-            if c >= len(record_ids) or str(record_ids[c]) != str(e["id"]):
+            if c < 0 or c >= len(record_ids) or str(record_ids[c]) != str(e["id"]):
                 raise ValueError(f"head {head} channel {c}: the checkpoint has "
-                                 f"{record_ids[c] if c < len(record_ids) else 'no such channel'!r}, the map {e['id']!r}")
+                                 f"{record_ids[c] if 0 <= c < len(record_ids) else 'no such channel'!r}, the map {e['id']!r}")
 
 
 def coords(win) -> list[tuple]:
@@ -104,6 +108,8 @@ def main(argv: list[str]) -> None:
             opts["chunk"] = int(argv.pop(0))
         elif a == "--one-strand":
             opts["both"] = False
+        elif a == "--requirements":
+            opts["requirements"] = Path(argv.pop(0))
         elif a == "--device":
             opts["device"] = argv.pop(0)
         else:
@@ -113,6 +119,9 @@ def main(argv: list[str]) -> None:
     TB = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(TB)
     m = json.loads(map_file.read_text())
+    if "requirements" in m or "requirements" in opts:
+        from kron_dna.track_requirements import resolve_rules
+        opts["requirements"] = resolve_rules(m, opts.get("requirements"))
     heads = by_head(m["map"])
     win = pl.read_csv(windows)
     assert (win["end"] - win["start"] == WIN).all(), "every window must be 131,072 bases"
@@ -141,6 +150,11 @@ def main(argv: list[str]) -> None:
             stores[h] = X.open_store(stores_rec[h]["path"])
             if stores[h].kind != "tracks_binned":
                 raise SystemExit(f"{label}: head {h} is {stores[h].kind}, a binned track head is needed")
+        evidence = {}
+        if "requirements" in opts:
+            from kron_dna.track_requirements import check
+            evidence = check(m["map"], state["run_record"], int(state["step"]),
+                             Path(where).with_name("xheads.csv"), opts["requirements"])
         model = model.to(dev).eval()
         model.x_active, model.x_span = set(heads), (flank, flank + WIN)
         unit = 2 ** model.config.n_down
@@ -177,6 +191,7 @@ def main(argv: list[str]) -> None:
         (out / f"{name}.json").write_text(json.dumps(dict(
             label=label, checkpoint=Path(where).name, run=Path(where).parent.name, step=int(state.get("step", -1)),
             context=context, chunk=opts["chunk"], both_strands=opts["both"], windows=win.height, map=m["map"],
+            **({"requirements": opts["requirements"], "verified": evidence} if evidence else {}),
             units="signal per 128-base bin, the stores' own units", seconds=round(time.time() - t0, 1),
             commit=((state.get("run_record") or {}).get("source") or {}).get("commit")), indent=1))
         print(f"{label}: {win.height} windows in {time.time() - t0:.0f} s -> {out / name}.npy", flush=True)
