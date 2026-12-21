@@ -3030,7 +3030,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   difference between two labels. Answered 653638452: the arms start about 02:40 from C18's 120,000 and end about
   07:45; **asked it to score the 120,000 checkpoint itself in the same job** (its reading is at 115,000).
 
-21 Dec 21:14 CET. **The 6 Dec run ended at its 14-day limit and waits resumable; the cards question is closed with its default; the state post is rewritten.**
+21 Dec 21:11 CET. **The 6 Dec run ended at its 14-day limit and waits resumable; the cards question is closed with its default; the state post is rewritten.**
 - **64 bp run of 6 Dec (6759834): TIMEOUT at 21:08:00. Its `checkpoint.pt` (written 19:59) holds step 224,000, read
   from the file; 38 kept checkpoints, 35,000 to 220,000, are in `N-SCRATCH128A-S2-C14`.** It continues when an A100
   card frees (23 Dec about 03:45 at the earliest), by a launcher still to write when a card is in sight: `--init`
@@ -3043,3 +3043,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   (44a37c4, 07005d9; 653638962): **they are not in the merge under test (8f8230b); they go into the next one.**
 - **Next: the suite 6982701 about 21:53 and the landing; the megabase reading at 50,000 about 23:20; C18's 120,000
   about 02:40, then the two tuning arms and their announcement in the fine-tuning topic.**
+- 21:15: **waiter for the paired reading at 50,000 armed: `jepatracks/probe_when_full3.sh` (pid 2752354, log
+  `pwf-megabase-everything-50k-against-its-own-40k.log`): once `checkpoint-step50000.pt` exists it submits the
+  readout against the run's own 40,000 and 30,000 at 1 Mb of context,
+  `probe-megabase-everything-50k-against-its-own-40k.json`,** its comment with a real eta. The older waiter
+  1079395 gives the reading against the megabase window on 18 genomes.
+- 21:19: the builder's second half (653645169, a notice): 16 training people on chr8 and chr9 read as the 8
+  validation people (+0.0109 [+0.0089, +0.0128] all cells through the shared readout, +0.0106 through their own
+  rows), so the shared readout is fair and before tuning a training person is known no better than a held-out
+  one. About half of what the haplotypes change in the prediction is common to all people. **Not separated: a
+  measured dip where a person's reads map less well to the reference; say it beside the arms' verdict.** Standing:
+  I name the checkpoints, it scores C18's 120,000 and both arms in one job with the paired difference.
+
+21 Dec 21:54 CET. **The third merge's suite passed (6982701: 1,762 passed, 15 skipped, 66 minutes); landing it.**
