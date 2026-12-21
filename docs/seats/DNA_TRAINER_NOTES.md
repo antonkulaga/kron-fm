@@ -3233,3 +3233,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   the KronGenome encoder, both frozen) about 02:50.** Anton's question of 22:10 gets its first answer about 04:30.
 - The 32 bp run's panels at 150,000 are whole (asb, eqtl, mfass, genes all exit 0): its board row comes with the
   board loop; read it at the next wake and post the milestone line.
+- 01:00: **the 32 bp run's row at 150,000 is on the board (00:33) and its milestone line is posted
+  (`posts/milestone-2026-12-22-32bp-150k.md`, kept as `kron-dna-milestone-2026-12-22-32bp-150k`): fixed-window
+  loss 1.688 as the mean of 146,000 to 151,000 (`eval_fixed.csv` in the run's folder; 1.691 around 140,000, 1.696
+  around 130,000); first on the three held-out tests; genic F1 0.755 on the 6 short-lived species against 0.729
+  at 140,000, 0.851 on 3 species against 0.820; 24 tracks 0.643 against 0.643.** State post updated. The run ends
+  at its limit on 23 Dec 23:17 at about step 174,000; gpu11 drains, so its continuation needs another card:
+  a question for Anton before then only if two runs then want one card.
