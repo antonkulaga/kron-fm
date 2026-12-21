@@ -4,6 +4,8 @@ Cluster paths are written relative to two roots that this file does not name: `$
 folder) and `$KRON_FM_DATA` (the kron-fm data folder). The builder's own scratch is `$SCRATCH/kron-dna-build/`; the
 trainer's is `$SCRATCH/kron-dna/`.
 
+Diary: DNA_BUILDER_DIARY.md
+
 ## Started 2026-11-18
 
 Sources read: the priming, the kit's trainer and runner roles, the trainer's plan
