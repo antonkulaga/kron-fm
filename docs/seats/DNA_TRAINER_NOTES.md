@@ -2978,3 +2978,23 @@ everything is behind the 18-genome megabase run at equal steps.**
   20-step check 6982221 passed: read it first), and are scored by that script.**
 - Quota: 94 % of the 5-hour window at 19:36; a stop before 23:00 is possible. Waiting then: the 40,000 reading
   (post to Anton), the suite 6982157 and the merge's landing, the 6 Dec run's end at 21:07 with the keep's edit.
+
+21 Dec 20:35 CET. **The 40,000 reading is posted; the second merge of `dna-builder` is on main; the donor launcher passed its check.**
+- **Megabase JEPA on everything at 40,000 steps: 0.517 on the 24 tracks at 1 Mb of context; against its own 30,000
+  +0.014 [+0.004, +0.024] (PRO-cap +0.028 [+0.012, +0.043], ATAC-seq +0.006 [+0.001, +0.011], histone ChIP-seq
+  -0.008 [-0.016, -0.000]); 20,000 against 30,000 +0.001 [-0.008, +0.007]; against the megabase-window experiment on
+  18 genomes at 30,000 (0.526) -0.009 [-0.023, +0.008].** Files `probe-megabase-everything-40k-context-1mb.json`,
+  `probe-megabase-everything-40k-against-its-own-30k.json`. Held-out prediction loss 1.031 over 37,500 to 40,000
+  (1.030 before 30,000, 1.043 after the raise). Posted to Anton under his "What about 40k measurement" (653629675,
+  source `posts/megabase-40k.md`, chart `posts/megabase_curve.py` with the 40,000 point); kept table edited.
+  **The control differs in three things, read from both manifests: 18 genomes against 862 sources, a convolutional
+  track encoder of 29.2 M against the KronLSTM one of 118.8 M, `dnase-rest-v2-bin8` against v3. My first wording
+  called it "the same model"; rewritten within minutes. Read the manifest before describing a control.**
+  `keep_step_from_rolling.sh RUN STEP` keeps any step that is a multiple of 250 from the rolling checkpoint; an edit
+  of a post with an attachment must carry the upload link in its text (`scratchpad/rawmsg.py` read it).
+- **Merge landed: main e8a0824, pushed** (suite 6982157: 1,754 passed, 15 skipped). Worktree and branch removed; the
+  builder told (653631160). Not in main: the donor draw f5839e2 and the donor scoring (next merge).
+- **Donor launcher check 6982221 passed:** exit 0, 2 donor windows of 2 people in 20 steps (share 0.5), peak 5.14 GiB,
+  3.6 s a step at 131 kb. 5,000 steps are about 5 hours an arm. Arms start from C18's 120,000 at about 02:40.
+- **Owed at 21:07:** the 6 Dec run's end, the keep `hd-cards-tonight`, one line in JEPA, the state post
+  (`state.md`: the 40,000 reading, the 6 Dec run waiting). Then the reset (context past 260,000 tokens).
