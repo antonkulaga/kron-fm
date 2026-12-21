@@ -4719,8 +4719,8 @@ tolerance, a seam at positions means a fault in the split.
 **The two head arms were restarted five minutes in.** The first pair (6978665, 6978666) would have died at its
 first evaluation: the recipe evaluates inside training at megabase windows, which does not fit an 11 GB card (the
 trainer's smoke of the same recipe, 6964912, ran out of memory exactly there). `heads.sbatch` now sets
-`--eval-window 131072`; the pair runs as **6978726 (JEPA encoder, gpu5) and 6978727 (KronGenome encoder, the
-control, gpu6)**, same folders, the three waiter jobs unchanged (6978667, 6978668, 6978669). The first 12 minutes
+`--eval-window 131072`; the pair runs as **6978726 (JEPA encoder) and 6978727 (KronGenome encoder, the
+control)**, same folders, the three waiter jobs unchanged (6978667, 6978668, 6978669). The first 12 minutes
 of such a job are Triton kernel compilation (`ptxas` children, a fresh cache per job): the card idles and nothing
 is wrong. The first `step` line comes at step 1,000 (`--eval-every 1000`), so no rate can be read before it.
 Card memory at 13:37, before any evaluation: 5.9 GiB (JEPA arm), 5.7 GiB (control), posted for Anton's question on
@@ -4736,7 +4736,7 @@ bit-identical, a split by rows exactly zero. One to four of 8,192 values of v2l 
 tolerance on CUDA is now atol 1e-4 (a split without its halo is off by more than 1e-2). First rerun failed
 because the fixture gives a `torch.device`, not a string (`device.type`); second run 6978920: read it, then
 commit `tests/test_kron_dna_split.py` and tell the trainer (its 653428627). Float64 was not possible (the model
-builds float32 input inside). gpu4's card 3 answers "Unable to determine the device handle ... Unknown Error" to
+builds float32 input inside). One small-card node's card 3 (the node of job 6978863) answers "Unable to determine the device handle ... Unknown Error" to
 nvidia-smi: tell the rigger.
 
 **Inventory and sample table rebuilt (owed items 4 and 5), 467e19d, paper repository 6921cdf.**
