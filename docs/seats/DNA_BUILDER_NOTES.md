@@ -4583,3 +4583,15 @@ rows not joined): retry.
 - **Jobs running:** JEPA twin 6972704 (ends about 08:25; readout waiters 6972975, 6972976), head arms 6973057 and
   6973058 with the score job 6973087 after them, `atac-rest-v1` 6973013 then 6973014, the 8-base assemble
   6968139 (writing `log1p.f16` since 23:18). Each is described in the two entries above.
+
+### Stopped at the usage limit (2026-12-21 04:20 CET)
+
+- **Sidecars complete:** `samples.json` rewritten in all 238 stores with astra's channel lookup (653396737;
+  `$SCRATCH/kron-dna-build/sample-annotation/v1/sidecar-channel-lookup-astra.tsv`; ab07b23, `--lookup`,
+  `--encode`): 41,798 of 41,798 channels annotated, 32,928 with a donor. **Not yet told to astra and Anton; not yet
+  copied to the paper repository (`stores-coverage.tsv`).** Still to do from astra's 653395937: the archived
+  SK-N-SH ATAC-seq ENCSR182EZJ is superseded by ENCSR587TRP (its file is still released): say so in the table.
+- **Upstream pull request fix: NOT pushed.** Test job 6973300's last lines when I stopped: `pick_card: no unclaimed card with 9000 MB free pick_card: no unclaimed card with 9000 MB free pick_card: no unclaimed card with 9000 MB free pick_card: no unclaimed card with 9000 MB free `. Read the whole
+  log before any push (steps in the entry above).
+- Everything else is as the two entries above say; the open questions with Anton are the 8 ESM-2 missense
+  channels (653394950) and nothing else.
