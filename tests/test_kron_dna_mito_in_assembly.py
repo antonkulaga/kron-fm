@@ -62,13 +62,40 @@ def test_a_gene_counts_once_per_contig_by_its_best_alignment_and_only_when_most_
     assert got["ctg1"]["COX1"]["frameshifts"] == 0 and got["ctg2"]["CYTB"]["stops"] == 2
 
 
-def test_the_verdict_needs_the_genes_and_a_mitogenomes_length():
+def test_the_verdict_needs_the_genes_a_mitogenomes_length_and_whole_reading_frames():
     assert ma.verdict(13, 16_500, 16_800) == "whole"
     assert ma.verdict(11, 14_000, 16_800) == "whole"
-    assert ma.verdict(13, 34_000, 16_800) == "long"                  # two copies end to end
+    assert ma.verdict(13, 34_000, 16_800) == "long"                  # longer and no repeat: joined to something else
+    assert ma.verdict(13, 34_000, 16_800, unit=16_700) == "whole, one unit of a repeat"
+    assert ma.verdict(13, 16_500, 16_800, broken=3) == "damaged"     # a nuclear copy decays; two slips are allowed
+    assert ma.verdict(13, 16_500, 16_800, broken=2) == "whole"
     assert ma.verdict(13, 9_000, 16_800) == "fragment"               # every gene cannot be there at half the length
     assert ma.verdict(6, 16_500, 16_800) == "fragment"
     assert ma.verdict(2, 16_500, 16_800) == "none"                   # two genes: as likely a nuclear copy
+
+
+def _random_dna(n, seed):
+    import random
+    r = random.Random(seed)
+    return "".join(r.choice("ACGT") for _ in range(n))
+
+
+def test_a_circle_read_round_twice_gives_one_copys_length_and_a_plain_sequence_gives_none():
+    unit = _random_dna(5000, 1)
+    twice = unit[1200:] + unit + unit[:900]                          # starts mid-circle, 1.94 copies
+    assert ma.unit_of_repeat(twice, 4000, 7500) == (5000, 1.0)
+    assert ma.unit_of_repeat(_random_dna(9700, 2), 4000, 7500) == (0, 0.0)
+    assert ma.unit_of_repeat(unit + _random_dna(4700, 3), 4000, 7500) == (0, 0.0)     # a mitogenome joined to something else
+    assert ma.unit_of_repeat(twice, 6000, 7500) == (0, 0.0)          # a shift outside a mitogenome's length is not looked for
+
+
+def test_a_few_differences_between_the_copies_still_count_as_a_repeat():
+    unit = _random_dna(5000, 4)
+    other = list(unit)
+    for i in range(0, 5000, 250):                                    # 20 differences in 5000: 99.6 % equal
+        other[i] = "A" if other[i] != "A" else "C"
+    p, same = ma.unit_of_repeat(unit + "".join(other), 4000, 7500)
+    assert p == 5000 and 0.99 < same < 1.0
 
 
 def test_a_control_is_returned_by_either_of_its_accessions_whatever_the_version():
@@ -87,6 +114,16 @@ def test_short_sequences_pass_long_ones_do_not_and_a_named_mitochondrion_passes_
     assert [(h.split()[0], s, named) for h, s, named in kept] == [("u1", "ACGTACGT", False), ("m1", "A" * 30, True)]
 
 
-def test_the_best_contig_has_the_most_genes_then_the_better_alignments():
-    rows = [dict(contig="a", n_genes=5, score=900), dict(contig="b", n_genes=13, score=400), dict(contig="c", n_genes=13, score=500)]
+def test_the_best_contig_has_the_best_verdict_then_the_most_genes_then_the_better_alignments():
+    rows = [dict(contig="a", verdict="fragment", n_genes=5, score=900), dict(contig="b", verdict="whole", n_genes=13, score=400),
+            dict(contig="c", verdict="whole", n_genes=13, score=500), dict(contig="d", verdict="long", n_genes=13, score=999)]
     assert ma.best_contig(rows)["contig"] == "c" and ma.best_contig([]) is None
+
+
+def test_a_control_is_returned_by_its_record_or_by_an_equal_second_copy_of_it():
+    rows = [dict(contig="NW_1.1", genes="A,B", score=19131), dict(contig="NC_9.1", genes="A,B", score=19116),
+            dict(contig="NW_2.1", genes="A", score=900)]
+    assert ma.same_copy(rows[1], rows, "NC_9.1,KP1.1")
+    assert ma.same_copy(rows[0], rows, "NC_9.1,KP1.1")               # another copy: same genes, score within 1 %
+    assert not ma.same_copy(rows[2], rows, "NC_9.1,KP1.1")
+    assert not ma.same_copy(rows[0], rows[:1], "NC_9.1")             # the record itself was not found: nothing to equal

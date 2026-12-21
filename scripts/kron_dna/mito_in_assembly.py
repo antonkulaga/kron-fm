@@ -20,12 +20,23 @@ known to hold its mitogenome under a stated accession: the same search, the spec
 baits, must return that accession, or the method does not work in that class and a "none" there means nothing.
 
 ``scan`` (one row of ``targets.tsv``, a cluster job): ``scan/<genome>/contigs.tsv``, every sequence with a gene
-found, and ``best.fa``. ``collect``: ``found.tsv``, one row per genome with its verdict:
+found, each with its verdict, and ``best.fa``. ``collect``: ``found.tsv``, one row per genome with its verdict:
 
 - ``whole``: at least ``WHOLE_GENES`` of the thirteen genes on one sequence 0.8 to 1.5 times a relative's length;
-- ``long``: the genes on a sequence longer than that (a repeat, two copies end to end): to be read by hand;
+- ``whole, one unit of a repeat``: the genes on a longer sequence that is the mitogenome several times end to end
+  (a circle read round more than once): the sequence equals itself shifted by one mitogenome's length, and one
+  such length of it is taken;
+- ``long``: the genes on a longer sequence that is no such repeat (joined to something else): never taken;
+- ``damaged``: the genes are there with more than ``MAX_BROKEN`` frameshifts and stop codons in them: a copy in
+  the nuclear genome or an uncorrected assembly, never taken;
 - ``fragment``: fewer genes or a shorter sequence: a partial mitogenome, listed and never taken;
 - ``none``: no sequence with ``FRAGMENT_GENES`` genes.
+
+An assembly often holds its mitogenome more than once (the labelled record and unplaced copies of it, 20 Dec:
+three of 23 controls), so the sequence chosen is the best by verdict, then genes, then alignment score, and a
+control counts as returned when the chosen sequence is its record or equal in genes and score to it. The gene
+bar is set for a near relative: with the bait a phylum away the controls showed nine genes on the true record
+(lancelet, sea louse), so every verdict is reported with how far the bait was.
 """
 from __future__ import annotations
 
@@ -44,6 +55,8 @@ EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 AGENT = "mito-roster/1 (python urllib)"
 GENES = ("ATP6", "ATP8", "COX1", "COX2", "COX3", "CYTB", "ND1", "ND2", "ND3", "ND4", "ND4L", "ND5", "ND6")
 WHOLE_GENES, FRAGMENT_GENES = 11, 3
+MAX_BROKEN = 2                        # frameshifts and stop codons over the genes found, for a sequence to be taken
+RANK = {"whole": 0, "whole, one unit of a repeat": 1, "long": 2, "damaged": 3, "fragment": 4, "none": 5}
 MIN_COVER = 0.6                       # of the bait protein, for a gene to count as found
 ROMAN = {"I": "1", "II": "2", "III": "3", "IV": "4", "V": "5", "VI": "6"}
 
@@ -143,15 +156,39 @@ def paf_genes(lines, min_cover: float = MIN_COVER) -> dict[str, dict[str, dict]]
     return out
 
 
-def verdict(n_genes: int, length: int, relative_len: int) -> str:
-    """whole, long, fragment or none (the module's text says what each means)."""
+def verdict(n_genes: int, length: int, relative_len: int, broken: int = 0, unit: int = 0) -> str:
+    """The module's verdicts. ``broken``: frameshifts and stop codons over the genes found; ``unit``: the length of
+    one copy when the sequence is the mitogenome several times end to end, else 0."""
     if n_genes < FRAGMENT_GENES:
         return "none"
-    if n_genes >= WHOLE_GENES and length > 1.5 * relative_len:
-        return "long"
-    if n_genes >= WHOLE_GENES and length >= 0.8 * relative_len:
+    if n_genes < WHOLE_GENES or length < 0.8 * relative_len:
+        return "fragment"
+    if broken > MAX_BROKEN:
+        return "damaged"
+    if length <= 1.5 * relative_len:
         return "whole"
-    return "fragment"
+    return "whole, one unit of a repeat" if unit else "long"
+
+
+def unit_of_repeat(seq: str, lo: int, hi: int, k: int = 24, step: int = 400, least: float = 0.98) -> tuple[int, float]:
+    """(length of one copy, identity) when ``seq`` equals itself shifted by a length within ``lo``..``hi`` (a circle
+    read round more than once), else (0, 0.0). The shift is the commonest distance from a ``k``-mer to its next
+    exact copy, tried every ``step`` bases; the identity is the share of equal bases between the sequence and
+    itself at that shift, which must reach ``least``."""
+    seq = seq.upper()
+    gaps: dict[int, int] = {}
+    for i in range(0, max(len(seq) - k, 0), step):
+        j = seq.find(seq[i:i + k], i + 1)
+        if j > 0 and lo <= j - i <= hi:
+            gaps[j - i] = gaps.get(j - i, 0) + 1
+    if not gaps:
+        return 0, 0.0
+    p = max(gaps, key=gaps.get)
+    n = len(seq) - p
+    if n < 0.5 * min(p, len(seq) - p + 1) or n <= 0:
+        return 0, 0.0
+    same = sum(1 for a, b in zip(seq[:n], seq[p:]) if a == b) / n
+    return (p, round(same, 4)) if same >= least else (0, 0.0)
 
 
 def returned(contig: str, expected: str) -> bool:
@@ -160,8 +197,19 @@ def returned(contig: str, expected: str) -> bool:
 
 
 def best_contig(rows: list[dict]) -> dict | None:
-    """Of an assembly's sequences with genes: the most genes, then the highest summed alignment score."""
-    return max(rows, key=lambda r: (r["n_genes"], r["score"]), default=None)
+    """Of an assembly's sequences with genes: the best verdict, then the most genes, then the highest summed
+    alignment score, then the one labelled a mitochondrion."""
+    return max(rows, key=lambda r: (-RANK.get(r.get("verdict", "none"), 9), r["n_genes"], r["score"],
+                                    bool(r.get("named_mitochondrion"))), default=None)
+
+
+def same_copy(best: dict, rows: list[dict], expected: str) -> bool:
+    """Whether the chosen sequence stands for a control's record: it is the record, or the record is among the
+    sequences found with the same genes and an alignment score within one part in a hundred (a second copy)."""
+    if returned(best.get("contig", ""), expected):
+        return True
+    rec = next((r for r in rows if returned(r["contig"], expected)), None)
+    return bool(rec) and rec["genes"] == best["genes"] and abs(int(rec["score"]) - int(best["score"])) <= 0.01 * int(rec["score"])
 
 
 def keep_lengths(records, min_len: int, max_len: int):
@@ -306,8 +354,8 @@ def baits(a) -> None:
     print(f"{len(rows)} genomes ({sum(r['role'] == 'control' for r in rows)} controls) -> {a.out / 'targets.tsv'}")
 
 
-CONTIG_COLS = ["contig", "length", "n_genes", "genes", "missing", "identity", "frameshifts", "stops", "score",
-               "n_share", "named_mitochondrion", "header"]
+CONTIG_COLS = ["contig", "verdict", "length", "unit", "unit_identity", "n_genes", "genes", "missing", "identity",
+               "frameshifts", "stops", "score", "n_share", "named_mitochondrion", "header"]
 
 
 def scan(a) -> None:
@@ -340,32 +388,45 @@ def scan(a) -> None:
                            stdout=f, check=True)
         with open(paf) as f:
             found = paf_genes(f)
+        seqs = {h.split()[0]: q for h, q, _ in keep_lengths(fasta_records(cand, 10 * a.max_len), 0, 10 * a.max_len)
+                if h.split()[0] in found}
+        rel = int(t["relative_len"] or 0)
         for name, genes in found.items():
             head, length, n_share = kept[name]
-            rows.append(dict(contig=name, length=length, n_genes=len(genes), genes=",".join(g for g in GENES if g in genes),
+            broken = sum(h["frameshifts"] + h["stops"] for h in genes.values())
+            unit, unit_id = (unit_of_repeat(seqs[name], int(0.8 * rel), int(1.5 * rel))
+                             if rel and len(genes) >= WHOLE_GENES and length > 1.5 * rel else (0, 0.0))
+            rows.append(dict(contig=name, verdict=verdict(len(genes), length, rel, broken, unit), unit=unit or "",
+                             unit_identity=unit_id or "",
+                             length=length, n_genes=len(genes), genes=",".join(g for g in GENES if g in genes),
                              missing=",".join(g for g in GENES if g not in genes),
                              identity=round(sum(h["identity"] for h in genes.values()) / len(genes), 3),
                              frameshifts=sum(h["frameshifts"] for h in genes.values()),
                              stops=sum(h["stops"] for h in genes.values()), score=sum(h["score"] for h in genes.values()),
                              n_share=n_share, named_mitochondrion=name in named, header=head[:200]))
-        rows.sort(key=lambda r: (-r["n_genes"], -r["score"]))
+        rows.sort(key=lambda r: (RANK[r["verdict"]], -r["n_genes"], -r["score"]))
     write_tsv(out / "contigs.tsv", rows, CONTIG_COLS)
     best = best_contig(rows)
     if best:
-        seq = next(s for h, s, _ in keep_lengths(fasta_records(cand, 10 * a.max_len), 0, 10 * a.max_len)
-                   if h.split()[0] == best["contig"])
-        (out / "best.fa").write_text(f">{best['contig']}\n{seq}\n")
+        seq = seqs[best["contig"]]
+        if best["unit"]:
+            seq = seq[:int(best["unit"])]
+        (out / "best.fa").write_text(f">{best['contig']} {best['verdict']}, {len(seq)} bases\n{seq}\n")
+    copies = sum(1 for r in rows if RANK[r["verdict"]] <= 1)
+    control_ok = same_copy(best, rows, t["expected"]) if best and t["role"] == "control" else None
     summary = dict(genome=t["genome"], sequences=n_all, kept=n_kept, named_mitochondrion=named,
-                   contigs_with_a_gene=len(rows), read_seconds=round(read_s), seconds=round(time.time() - start),
+                   contigs_with_a_gene=len(rows), whole_copies=copies, control_ok=control_ok,
+                   read_seconds=round(read_s), seconds=round(time.time() - start),
                    min_len=a.min_len, max_len=a.max_len, best=best)
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     cand.unlink()
     print(json.dumps(summary))
 
 
-FOUND_COLS = ["genome", "role", "species", "class", "order", "verdict", "control_ok", "contig", "length", "relative_len",
-              "n_genes", "missing", "identity", "frameshifts", "stops", "n_share", "named_mitochondrion", "expected",
-              "relative_rank", "relative_species", "sequences", "kept", "other_contigs_with_genes", "why"]
+FOUND_COLS = ["genome", "role", "species", "class", "order", "verdict", "control_ok", "bait_distance", "contig", "length",
+              "unit", "unit_identity", "relative_len", "n_genes", "missing", "identity", "frameshifts", "stops", "n_share",
+              "named_mitochondrion", "whole_copies", "expected", "relative_rank", "relative_species", "sequences", "kept",
+              "other_contigs_with_genes", "why"]
 
 
 def collect(a) -> None:
@@ -379,14 +440,15 @@ def collect(a) -> None:
             continue
         s = json.loads(p.read_text())
         b = s["best"] or {}
-        v = verdict(b.get("n_genes", 0), b.get("length", 0), int(t["relative_len"] or 0)) if b else "none"
+        v = b.get("verdict", "none") if b else "none"
         ok = ""
         if t["role"] == "control":
-            ok = str(returned(b.get("contig", ""), t["expected"]) and v == "whole").lower()
-        rows.append(dict(row, verdict=v, control_ok=ok, sequences=s["sequences"], kept=s["kept"],
+            ok = str(bool(s.get("control_ok")) and RANK[v] <= 1).lower()
+        rows.append(dict(row, verdict=v, control_ok=ok, bait_distance=t["relative_rank"].split(",")[0],
+                         sequences=s["sequences"], kept=s["kept"], whole_copies=s.get("whole_copies", ""),
                          other_contigs_with_genes=max(s["contigs_with_a_gene"] - 1, 0),
-                         **{k: b.get(k, "") for k in ("contig", "length", "n_genes", "missing", "identity", "frameshifts",
-                                                      "stops", "n_share", "named_mitochondrion")}))
+                         **{k: b.get(k, "") for k in ("contig", "length", "unit", "unit_identity", "n_genes", "missing",
+                                                      "identity", "frameshifts", "stops", "n_share", "named_mitochondrion")}))
     write_tsv(a.out / "found.tsv", rows, FOUND_COLS)
     for role in ("control", "target"):
         r = [x for x in rows if x["role"] == role]
