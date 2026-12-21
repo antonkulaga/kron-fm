@@ -1298,33 +1298,49 @@ class Stage:
             if unknown:
                 raise ValueError(f"the checkpoint's stage has other heads than this run: {sorted(unknown)}")
 
-    def activate(self, name: str, identity: dict, rebuilt: bool = False, species_added: bool = False) -> None:
+    def activate(self, name: str, identity: dict, rebuilt: bool = False, species_added: bool = False,
+                 species_reunit: bool = False) -> None:
         """Adopt head ``name``'s store at this step (a checkpoint boundary); a second call must give the same store.
         ``rebuilt``: the store was built again (another record) with every channel id and every constant the head
         decodes with unchanged, so the head goes on; the change is kept in the state's ``store_changes`` (head,
         stage step, the record before and after). ``species_added``: the store has further genomes the head was
         not trained on before (the head's outputs and every genome it had are unchanged), kept in ``store_changes``
-        the same way with ``was`` None. Anything else that differs is still refused."""
+        the same way with ``was`` None. ``species_reunit``: a further genome's store was built again in another
+        unit, so its scales and non-zero means moved with its record and path (its channel ids, bin, genome, size
+        and head columns did not). That genome's rows decode with their own store's constants
+        (:meth:`SpeciesStores.consts`), so the head goes on and trains those rows toward the new target; the change
+        is kept in ``store_changes`` with the constants before and after. The primary store's constants are never
+        excused: every row of the primary genome decodes with them. Anything else that differs is still refused."""
         if name not in self.state["updates"]:
             raise ValueError(f"head {name!r} is not registered: {self.plan.heads}")
         saved = self.state["stores"].get(name)
         if saved is not None and saved != identity:
             moved = store_differences(saved, identity)
             new = {f"species.{g}" for g in set(identity.get("species") or {}) - set(saved.get("species") or {})}
+            reunit = ("record_sha256", "path") + CONSTANTS
             left = [m for m in moved if not (species_added and m in new)
-                    and not (rebuilt and m.endswith(("record_sha256", ".path")))]
+                    and not (rebuilt and m.endswith(("record_sha256", ".path")))
+                    and not (species_reunit and m.startswith("species.") and m.count(".") >= 2
+                             and m.rsplit(".", 1)[1] in reunit)]
             if left:
+                consts = [m for m in left if m.startswith("species.") and m.rsplit(".", 1)[1] in CONSTANTS]
                 raise ValueError(f"head {name!r} was activated on another store ({', '.join(left)} differ)"
                                  + ("" if rebuilt else "; a store rebuilt with the same channels and constants is "
                                                        "taken with rebuilt=True")
                                  + ("" if species_added or not new else "; further genomes added to it with "
-                                                                         "species_added=True"))
+                                                                         "species_added=True")
+                                 + ("" if species_reunit or not consts else "; a further genome's store rebuilt in "
+                                    "another unit (its own scales and non-zero means) with species_reunit=True"))
             records = lambda i: {"": i.get("record_sha256"),
                                  **{g: e.get("record_sha256") for g, e in (i.get("species") or {}).items()}}
             was, now = records(saved), records(identity)
+            before, after = saved.get("species") or {}, identity.get("species") or {}
+            consts = lambda g: {k: [before[g].get(k), after[g].get(k)] for k in CONSTANTS
+                                if g in before and g in after and before[g].get(k) != after[g].get(k)}
             self.state.setdefault("store_changes", []).extend(
-                dict(head=name, genome=g or None, stage_step=self.state["stage_step"], was=was.get(g), now=now.get(g))
-                for g in sorted(now) if was.get(g) != now.get(g))
+                dict(head=name, genome=g or None, stage_step=self.state["stage_step"], was=was.get(g), now=now.get(g),
+                     **(consts(g) if g else {}))
+                for g in sorted(now) if was.get(g) != now.get(g) or (g and consts(g)))
             self.state["stores"][name] = identity
         if saved is None:
             self.state["stores"][name] = identity
@@ -1369,6 +1385,9 @@ class Stage:
             s["phase"] = "joint"
             return "joint"
         return None
+
+
+CONSTANTS = ("scales", "nonzero_mean")       # what a store's rows decode with
 
 
 def store_differences(saved: dict, now: dict) -> list[str]:
