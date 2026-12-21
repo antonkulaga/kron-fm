@@ -642,3 +642,7 @@ Confirmed the trainer’s merge 51196a2 on origin/main contains 2d67dfc and the 
 ## Scope of the imputation decision, 21 Dec
 
 [Anton clarified the distinction](https://longevity-genie.zulipchat.com/#narrow/near/653486520). My earlier framing of ESM-2 as an exception was wrong. Exclude imputed assay targets because of imputer bias. Protein supervision remains useful in its own right. [Corrected the message and handed the amendment to the trainer](https://longevity-genie.zulipchat.com/#narrow/near/653487186). Local c9a9838 on astra/clarify-imputation-20261221 from 42083f7, .worktrees/astra-clarify-imputation. Patch verified against the trainer checkout and downloaded from Zulip. Await trainer pickup and verify D24 on main before retiring the worktree.
+
+## JEPA readout follow-up, 21 Dec
+
+Done when both replies and 👀 are visible in the JEPA topic. Verified [training budget](https://longevity-genie.zulipchat.com/#narrow/near/653488404) and [ridge comparison](https://longevity-genie.zulipchat.com/#narrow/near/653488745). Recomputed with data/output/eval/astra/track-readouts-paired-20261221.py from 41 held-out windows. On the frozen four-window + methylation 90k checkpoint, 131 kb ridge trained on 55 windows beat the 1 Mb multitask heads at 10k by 0.00882 mean Pearson on 24 human tracks, ahead on 13. Heads improved on 18 from 5k to 10k. Unequal contexts, targets and updates leave the cause open. Suggested matched validation curves to the trainer and a fixed-feature nonlinear comparison on the same labels. No job started.
