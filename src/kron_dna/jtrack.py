@@ -129,6 +129,25 @@ def cpg_sites_of(st, at: int, length: int, flip: bool = False) -> tuple[np.ndarr
     return base, z
 
 
+def sparse_stats(st, sample: int = 2_000_000, chunk: int = 4000) -> tuple[np.ndarray, np.ndarray]:
+    """``(mean [T], std [T])`` of a sparse store's known values, from ``sample`` rows in runs of ``chunk`` spread
+    evenly over the store (the same rows at every opening). A channel with no known value in the sample gets 0
+    and 1; the spread is never under 0.05."""
+    n = int(st.fraction.shape[0])
+    starts = np.unique(np.linspace(0, max(n - chunk, 0), max(min(sample, n) // chunk, 1)).astype(np.int64))
+    tot = np.zeros(len(st.ids), dtype=np.float64)
+    sq, cnt = tot.copy(), tot.copy()
+    for a in starts:
+        v = np.asarray(XH.read_rows(st.fraction, int(a), int(a) + chunk), dtype=np.float64)
+        ok = np.isfinite(v)
+        v = np.where(ok, v, 0.0)
+        tot, sq, cnt = tot + v.sum(0), sq + np.square(v).sum(0), cnt + ok.sum(0)
+    mean = np.where(cnt > 0, tot / np.maximum(cnt, 1), 0.0)
+    var = np.where(cnt > 1, sq / np.maximum(cnt, 1) - np.square(mean), 1.0)
+    std = np.where(cnt > 1, np.sqrt(np.maximum(var, 0.0)), 1.0)
+    return mean.astype(np.float32), np.maximum(std, 0.05).astype(np.float32)
+
+
 class TrackTable:
     """The measured tracks of a window as one table: every channel of the given track stores, on cells of ``cell``
     bases. Two kinds of store are read: pre-binned ones (kind ``tracks_binned``,
@@ -139,10 +158,21 @@ class TrackTable:
 
     ``cell`` is the table's own cell, which may be finer than the DNA encoder's: a sharp assay is read at 32 bases
     (Anton, 18 Dec: ATAC at 32 bp or lower) while the encoder steps at 64; the model then takes ``sub`` table cells
-    per encoder cell (:func:`fold_cells`)."""
+    per encoder cell (:func:`fold_cells`).
 
-    KINDS = ("tracks_binned", "tracks", "cpg_sites")
-    PER_BASE = ("tracks", "cpg_sites")
+    Three more kinds are read since 21 Dec (Anton, 20 Dec: the JEPA's tracks must be at least KronGenome's):
+    ``fraction_binned`` (:class:`kron_dna.xheads.MethylStore`: the methylated fraction of a cell, unknown where it
+    has too few reads) and ``value_binned`` (:class:`kron_dna.xheads.ValueStore`: one number on the cells that were
+    measured, as missense scores, splice-site usage or reporter activity) are *sparse*: a known cell reads as its
+    value standardised by the channel's genome mean and spread (from a sample at opening), an unknown one as 0,
+    as a methylation site does; averaged over a coarser read bin, the mean is over the known cells alone. Their
+    columns are ``signed``. ``binary`` (:class:`kron_dna.xheads.LabelStore`: 0/1 labels per base, as gene
+    structure, reading frame and splice sites from an annotation) reads as the share of the cell's bases that
+    carry the label, covered everywhere."""
+
+    KINDS = ("tracks_binned", "tracks", "cpg_sites", "fraction_binned", "value_binned", "binary")
+    PER_BASE = ("tracks", "cpg_sites", "binary")
+    SPARSE = ("fraction_binned", "value_binned")
 
     def __init__(self, stores: dict, cell: int = 64, finest: int | None = None) -> None:
         """``finest``: read every store at its own resolution instead of the cell's (Anton, 18 Dec: "if we have
@@ -159,6 +189,9 @@ class TrackTable:
             if kind not in self.KINDS:
                 raise ValueError(f"{name}: a {kind or type(st).__name__} store is not a binned track store "
                                  f"or a per-base one")
+            if kind in self.SPARSE and getattr(st, "pos", None) is not None:
+                raise ValueError(f"{name}: a per-CpG store is opened as CpgSites (TrackTable.open does), "
+                                 f"not as a store of cells")
             b = 1 if kind in self.PER_BASE else int(st.bin)
             if b <= 0 or (max(b, self.cell) % min(b, self.cell)):
                 raise ValueError(f"{name}: bin {b} does not nest with the {self.cell}-base cell")
@@ -170,7 +203,8 @@ class TrackTable:
         # sites keep single bases whatever ``finest`` says (a site is one base; its neighbours are other sites)
         self.read_bins = [self.cell if self.finest is None else 1 if st.kind == "cpg_sites"
                           else min(max(b, self.finest), self.cell) for st, b in zip(self.stores, self.bins)]
-        self.signed = [st.kind == "cpg_sites" for st in self.stores]
+        self.signed = [st.kind == "cpg_sites" or st.kind in self.SPARSE for st in self.stores]
+        self.stats = [sparse_stats(st) if st.kind in self.SPARSE else None for st in self.stores]
         for name, b, rb in zip(self.names, self.bins, self.read_bins):
             if self.cell % rb or (max(b, rb) % min(b, rb)):
                 raise ValueError(f"{name}: read at {rb} bases, which does not nest with its bin {b} "
@@ -208,7 +242,22 @@ class TrackTable:
         out = np.zeros((cells, self.n), dtype=np.float32)
         cov = np.ones(self.n, dtype=bool)
         k = 0
-        for st, c, b, rb, sub in zip(self.stores, self.channels, self.bins, self.read_bins, self.subs):
+        for st, c, b, rb, sub, stats in zip(self.stores, self.channels, self.bins, self.read_bins, self.subs,
+                                             self.stats):
+            if st.kind in self.SPARSE:
+                v = np.asarray(XH.read_rows(st.fraction, at // b, at // b + length // b), dtype=np.float32)
+                known = np.isfinite(v)
+                z = np.where(known, (v - stats[0]) / stats[1], 0.0).astype(np.float32)
+                if flip:                                           # the other strand: reversed, each channel its partner's
+                    z, known = z[::-1][:, st.swap], known[::-1][:, st.swap]
+                if b < rb:                                         # the known cells of the read bin, averaged
+                    n = known.reshape(length // rb, rb // b, c).sum(1)
+                    z = z.reshape(length // rb, rb // b, c).sum(1) / np.maximum(n, 1)
+                elif b > rb:
+                    z = np.repeat(z, b // rb, axis=0)
+                out[:, k:k + sub * c] = z.reshape(cells, sub * c)
+                k += sub * c
+                continue
             if st.kind == "cpg_sites":
                 base, z = cpg_sites_of(st, at, length, flip)
                 if rb == 1:                                        # every site at its own base of the cell
@@ -225,6 +274,9 @@ class TrackTable:
                 continue
             if st.kind == "tracks":
                 rows = self._dense(st, at, length, flip)
+                ok = np.ones(c, dtype=bool)
+            elif st.kind == "binary":
+                rows = st.window(at, length, length, flip).astype(np.float32)
                 ok = np.ones(c, dtype=bool)
             else:
                 rows = np.asarray(XH.read_rows(st.target, at // b, at // b + length // b), dtype=np.float32)

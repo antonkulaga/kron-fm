@@ -331,9 +331,88 @@ def test_signed_columns_skip_log1p_and_the_running_statistics():
 
 def test_table_refuses_a_store_that_is_not_binned_tracks_or_does_not_nest():
     with pytest.raises(ValueError, match="not a binned track store"):
-        J.TrackTable({"a": types.SimpleNamespace(kind="binary", bin=1, ids=["x"])})
+        J.TrackTable({"a": types.SimpleNamespace(kind="contacts", bin=5000, ids=["x"])})
     with pytest.raises(ValueError, match="nest"):
         J.TrackTable({"a": fake_store(8, 1, 48, 0)}, cell=64)
+
+
+def sparse_store(values: np.ndarray, bin: int, kind: str = "fraction_binned", swap=None):
+    c = values.shape[1]
+    return types.SimpleNamespace(kind=kind, bin=bin, ids=[f"c{i}" for i in range(c)], fraction=values.astype(np.float16),
+                                 swap=np.arange(c) if swap is None else np.asarray(swap))
+
+
+def test_a_methylation_cell_reads_standardised_and_an_unknown_cell_reads_zero():
+    v = np.full((8, 2), np.nan, dtype=np.float32)
+    v[:, 0] = [0.0, 1.0, 0.0, 1.0, np.nan, np.nan, 1.0, np.nan]       # known mean 0.6, spread 0.49
+    v[2, 1] = 0.5                                                      # one known value: spread floored
+    t = J.TrackTable({"m": sparse_store(v, 64)}, cell=64)
+    assert t.signed == [True] and t.n == 2
+    mean, std = t.stats[0]
+    np.testing.assert_allclose(mean, [0.6, 0.5], atol=1e-3)
+    np.testing.assert_allclose(std[0], np.std([0, 1, 0, 1, 1]), atol=1e-3)
+    assert std[1] == 1.0                                               # a single value says nothing of the spread
+    x, cov = t.read(0, 512)
+    assert cov.all() and x.shape == (8, 2)
+    np.testing.assert_allclose(x[:4, 0], (np.array([0, 1, 0, 1]) - 0.6) / std[0], atol=2e-3)
+    assert x[4, 0] == 0 and x[5, 0] == 0 and x[7, 0] == 0              # unknown: neither high nor low
+    assert x[2, 1] == 0 and (x[[0, 1, 3], 1] == 0).all()               # its only value is its own mean
+
+
+def test_sparse_cells_finer_than_the_read_bin_average_over_the_known_ones_alone():
+    v = np.array([[1.0], [np.nan], [3.0], [5.0], [np.nan], [np.nan], [np.nan], [-1.0]], dtype=np.float32)
+    t = J.TrackTable({"v": sparse_store(v, 32, kind="value_binned")}, cell=64)
+    mean, std = t.stats[0]
+    x, _ = t.read(0, 256)
+    z = (v[:, 0] - mean[0]) / std[0]
+    np.testing.assert_allclose(x[:, 0], [z[0], (z[2] + z[3]) / 2, 0.0, z[7]], atol=1e-3)
+
+
+def test_a_sparse_store_coarser_than_the_cell_is_repeated_and_a_flip_takes_the_partner_channel():
+    v = np.array([[1.0, 2.0], [3.0, np.nan]], dtype=np.float32)
+    t = J.TrackTable({"v": sparse_store(v, 128, kind="value_binned", swap=[1, 0])}, cell=64)
+    (m0, m1), (s0, s1) = t.stats[0]
+    x, _ = t.read(0, 256)
+    np.testing.assert_allclose(x[:, 0], np.repeat((v[:, 0] - m0) / s0, 2), atol=1e-3)
+    f, _ = t.read(0, 256, flip=True)
+    np.testing.assert_allclose(f[:, 0], [0, 0, (2.0 - m1) / s1, (2.0 - m1) / s1], atol=1e-3)   # reversed, partner's z
+    np.testing.assert_allclose(f[:, 1], np.repeat(((v[:, 0] - m0) / s0)[::-1], 2), atol=1e-3)
+
+
+def test_labels_read_as_the_share_of_a_cells_bases_and_flip_as_the_store_flips():
+    from kron_dna import xheads as XH
+    bits = np.zeros(256, dtype=np.uint8)
+    bits[0:16] = 1                                                     # plus-strand label on a quarter of cell 0
+    bits[192:256] = 2                                                  # minus-strand label on all of cell 3
+    st = XH.LabelStore(path=None, ids=["cds_plus", "cds_minus"], labels=bits, swap=np.array([1, 0]),
+                       positives=np.array([16, 64]), genome="g")
+    t = J.TrackTable({"genes": st}, cell=64)
+    assert t.signed == [False] and t.bins == [1]
+    x, cov = t.read(0, 256)
+    np.testing.assert_allclose(x[:, 0], [0.25, 0, 0, 0])
+    np.testing.assert_allclose(x[:, 1], [0, 0, 0, 1])
+    f, _ = t.read(0, 256, flip=True)                                   # the other strand: reversed, strands exchanged
+    np.testing.assert_allclose(f[:, 0], [1, 0, 0, 0])
+    np.testing.assert_allclose(f[:, 1], [0, 0, 0, 0.25])
+    fine = J.TrackTable({"genes": st}, cell=64, finest=16)
+    y, _ = fine.read(0, 256)
+    assert y.shape == (4, 8) and y[0, 0] == 1.0 and y[0, 2] == 0.0     # sub-bin after sub-bin, each all channels
+
+
+def test_a_per_cpg_store_given_as_cells_is_refused():
+    st = sparse_store(np.zeros((4, 1), dtype=np.float32), 1)
+    st.pos = np.arange(4)
+    with pytest.raises(ValueError, match="CpgSites"):
+        J.TrackTable({"cpg": st})
+
+
+def test_sparse_statistics_are_the_same_at_every_opening_and_survive_a_channel_with_no_value():
+    rng = np.random.default_rng(0)
+    v = rng.normal(2.0, 3.0, (50_000, 2)).astype(np.float32)
+    v[:, 1] = np.nan
+    a, b = J.sparse_stats(sparse_store(v, 32)), J.sparse_stats(sparse_store(v, 32))
+    np.testing.assert_array_equal(a[0], b[0])
+    assert abs(a[0][0] - 2.0) < 0.05 and abs(a[1][0] - 3.0) < 0.05 and (a[0][1], a[1][1]) == (0.0, 1.0)
 
 
 # --------------------------------------------------------------------------------------------------------- modules
