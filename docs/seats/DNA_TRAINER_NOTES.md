@@ -2777,3 +2777,38 @@ window holds at 30,000; both gpu12 cards were lost to another user; the restart 
 - Builder: JEPA resume check is 4c9a2f0 on `dna-builder` (`--stores-exchanged`); `tss3-stranded-v4-v2const-bin8`
   and `atac-rest-v2-bin8` are ready for the JEPA lists. **Owed tonight: sync `dna-builder` into main; rebuild the
   masked JEPA lists with those two stores under a new folder name (never in place).**
+
+21 Dec 14:33 CET. **The averaged stores do not win; the restart's check passed and the swap is armed; megabase
+everything is behind the 18-genome megabase run at equal steps.**
+- **Megabase JEPA on everything, against the megabase-window experiment on 18 genomes at the same step, 1 Mb of
+  context: 10k 0.469 against 0.503, -0.034 [-0.053, -0.007]; 20k 0.504 against 0.524, -0.019 [-0.036, -0.001]**
+  (131 kb of context: 0.447 / 0.493 and 0.491 / 0.512). Human windows: 6,509 of its 20,000 steps against 10,832, so
+  it is level per human step (the 18-genome run read 0.503 at 10k). Posted to Anton (653516941, source
+  `posts/megabase-everything-10k-20k.md`). **Owed: these rows in the kept table; the 30k reading (~17:15) with a
+  per-genome readout (`species_when.sh` on the masked list); waiters for 50k, 100k, 150k.** The continuation to
+  150,000 is queued behind the run: 6979125 (`afterok:6975066`, same folder, `STEPS=150000`, keep list with
+  50000,100000,150000).
+- **Averaged stores at 105,000 (D18's test): 0.606 against the run's own 0.620 on the 24 tracks, -0.014 [-0.028,
+  +0.007]; ATAC-seq +0.015 [+0.009, +0.020]; polyA RNA -0.136 [-0.167, -0.004]; total RNA -0.055 [-0.107, +0.000].
+  The restart keeps the single-replicate stores (`AVG=0`).** Posted in general chat (653519755, source
+  `posts/avgstores-verdict.md`; script `avgstores/pair105k.py`, output `pair105k.out`). Two store questions put to
+  the builder and astra there: one strand of ENCSR527JGN falls 0.698 -> 0.430 (benchmark-rest-v2-v1const), and in
+  all five PRO-cap experiments one strand rises and the other falls (tss3-stranded-v4-v2const). **The JEPA lists
+  read the averaged RNA stores (`rnaseq-stranded-v4-v3const`, `rnaseq-rest-v3-v2const`, `benchmark-rest-v2-v1const`):
+  revisit when they answer.**
+- **Restart check passed (6979087, 14:29): exit 0, `mito:` 17,322 / 922, the new head `atacrest` initialised,
+  step-20 line with every genome, peak 5.1 GiB.** It ran with AVG=1 and `atac-rest-v2-bin32`; the real start is
+  `AVG=0 ATAC=atac-rest-v3-bin32` (v3: the 62 shallow K562 channels unobserved too, 272 of 357 train; the builder,
+  653515144: differs from v2 in the record hash alone).
+- **Swap armed: `restart-21dec/swap-to-c18.sh` (pid 3965253, log `swap-to-c18.log`) waits for the run's next
+  checkpoint (114,000, about 15:25), cancels 6943260 and submits `init.sbatch` with `FROM_RUN` into
+  `N-SCRATCH64FULL-SP-C18`.** A job id in `restart-21dec/after.job` runs first on the freed card (offered to the
+  builder for its 10-minute AlphaGenome job, 653521895). **After the start: read the first lines (init from the
+  copy `checkpoint-step114000.pt` of the old folder, 14 liver rows, the heads), add `[N-SCRATCH64FULL-SP-C18]=
+  scratch64full` to `eval2080/panel/auto_panel9.sh` and restart that loop (pid 4090270, by PID), and set the panel
+  code for its checkpoints (`submit_one.sh`: `scratch64full-1[1-9][0-9]k` from 115k on needs `run-51196a2`, the
+  new head is in the checkpoint); post the restart in general chat with what it reads.**
+- **Inference memory, measured (6979062): 3,914 MiB at 131 kb of context, 2,192 MiB at 1 Mb** (whole card,
+  nvidia-smi each second; the reader passes a long sequence in 131 kb pieces). Posted (653518969). An
+  order-turned rerun (6979274, `vram/infer-vram-order.sbatch`) says whether the 131 kb peak was the first start:
+  correct the post if it changes.
