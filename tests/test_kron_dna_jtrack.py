@@ -929,3 +929,67 @@ def test_the_weight_is_the_caller_s_to_apply_and_it_scales_the_norm():
     base = shared(x).pow(2).mean()
     got = J.grad_norms(dict(one=base, ten=10.0 * base), list(shared.parameters()))
     assert abs(got["ten"] - 10.0 * got["one"]) < 1e-5 * max(got["ten"], 1.0)
+
+
+# ------------------------------------------------------------------------------- genomes without tracks (DNA only)
+
+def test_a_genome_without_tracks_is_split_by_its_own_flags_or_by_the_names_given():
+    contigs = [dict(chrom="NC_1", start=0, end=5000, offset=0, held_out=False),
+               dict(chrom="NW_2", start=0, end=5000, offset=5000, held_out=True),
+               dict(chrom="NW_3", start=0, end=900, offset=10000, held_out=False),     # no room for a window
+               dict(chrom="scaf", start=100, end=4100, offset=10900)]                  # no flag: trained on
+    train, val = J.split_contigs(contigs, None, 1024, 128)
+    assert [c[0] for c in train] == ["NC_1", "scaf"] and [c[0] for c in val] == ["NW_2"]
+    assert train[1] == ("scaf", 100, 4100, 10900)
+    train, val = J.split_contigs(contigs, ("NC_1",), 1024, 128)                         # names override the flags
+    assert [c[0] for c in train] == ["NW_2", "scaf"] and [c[0] for c in val] == ["NC_1"]
+    train, val = J.split_contigs(contigs, (), 1024, 128)                                # nothing held out
+    assert len(train) == 3 and val == []
+
+
+def test_a_source_list_needs_a_genome_with_tracks_and_the_masked_base_term_for_one_without():
+    J.check_sources(1, 0, 0.0)
+    J.check_sources(2, 800, 0.5)
+    with pytest.raises(ValueError, match="needs one genome with tracks"):
+        J.check_sources(0, 5, 1.0)
+    with pytest.raises(ValueError, match="--mlm-weight above 0"):
+        J.check_sources(1, 5, 0.0)
+    with pytest.raises(ValueError, match="0 or more"):
+        J.check_sources(1, 0, -1.0)
+
+
+class _BaseReader(nn.Module):
+    """A stand-in for the DNA model: logits per base from an embedding of the input codes (it sees MASK as code 5)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.emb = nn.Embedding(6, 8)
+        self.head = nn.Linear(8, 4)
+        self.seen = None
+
+    def forward(self, seq):
+        self.seen = seq.clone()
+        return self.head(self.emb(seq)), None, None
+
+
+def test_the_masked_base_term_counts_masked_known_bases_alone_and_trains_the_model():
+    torch.manual_seed(0)
+    m = _BaseReader()
+    seq = torch.randint(0, 4, (2, 400))
+    seq[0, :50] = 4                                                    # N: never masked, never counted
+    g = torch.Generator().manual_seed(1)
+    loss, n = J.masked_base_term(m, seq, 0.25, g)
+    masked = m.seen == 5
+    assert n == int(masked.sum()) and 140 < n < 240                     # a quarter of the 750 known bases
+    assert not bool(masked[0, :50].any()) and bool((m.seen[~masked] == seq[~masked]).all())
+    assert abs(float(loss) - math.log(4)) < 0.5                        # an untrained reader: about chance
+    loss.backward()
+    assert m.head.weight.grad is not None and float(m.head.weight.grad.abs().sum()) > 0
+
+
+def test_a_window_of_unknown_bases_gives_a_zero_loss_that_still_has_a_graph():
+    m = _BaseReader()
+    loss, n = J.masked_base_term(m, torch.full((1, 64), 4), 0.5)
+    assert n == 0 and float(loss) == 0.0
+    loss.backward()                                                    # no NaN into the weights
+    assert torch.isfinite(m.head.weight.grad).all()

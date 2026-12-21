@@ -114,3 +114,51 @@ def test_the_run_record_names_every_option_that_shapes_the_model_or_its_training
     unnamed = [o for o in options if not re.search(rf"\b{o}\b", block)]
     assert set(unnamed) == NOT_IN_THE_RECORD, sorted(set(unnamed) ^ NOT_IN_THE_RECORD)
     assert {"d_z", "weight_decay", "clip"} <= set(options) - set(unnamed)
+
+
+def _load_trainer():
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "jepa_tracks_sources", Path(__file__).parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py")
+    JT = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(JT)
+    return JT
+
+
+def test_a_source_without_stores_draws_from_every_sequence_and_reads_dna_alone(monkeypatch):
+    """A genome without tracks (Anton, 20 Dec: the JEPA's data at least KronGenome's, many species): no table, its
+    windows from any sequence with room, the prepared genome's own held-out flags, and a read gives bases only."""
+    import numpy as np
+
+    JT = _load_trainer()
+
+    class FakeGenome:
+        def __init__(self, name):
+            self.bases = (np.arange(40_000) % 4).astype(np.uint8)
+            self.contigs = [dict(chrom="NC_000001.1", start=0, end=20_000, offset=0, held_out=False),
+                            dict(chrom="NW_000002.1", start=0, end=20_000, offset=20_000, held_out=True)]
+
+    monkeypatch.setattr(JT, "Genome", FakeGenome)
+    s = JT.Source(dict(name="frog", genome="frog", share=0.01), finest=8, window=8192, cell=64)
+    assert s.table is None and s.grid == 128
+    assert [c[0] for c in s.train] == ["NC_000001.1"] and [c[0] for c in s.val] == ["NW_000002.1"]
+    rng = np.random.default_rng(0)
+    off = s.draw(rng)
+    assert off is not None and off % 128 == 0 and off + 8192 <= 20_000
+    held = s.draw(rng, train=False)
+    assert held is not None and held >= 20_000
+    codes, x, cov = s.read(off, False)
+    assert codes.shape == (8192,) and x.size == 0 and cov.size == 0
+    flipped, _, _ = s.read(off, True)
+    assert (flipped == (3 - codes[::-1])).all()                        # the other strand
+    none = JT.Source(dict(name="frog", genome="frog", share=0.01, held_out=[]), finest=8, window=8192, cell=64)
+    assert len(none.train) == 2 and none.draw(rng, train=False) is None    # nothing held out: no held-out window
+
+
+def test_the_trainer_names_the_masked_base_options_in_its_record_and_log_columns():
+    from pathlib import Path
+
+    src = (Path(__file__).parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py").read_text()
+    assert "mlm_weight=mlm_weight, mlm_mask=mlm_mask" in src and '"mlm", "mlm_bases"]' in src

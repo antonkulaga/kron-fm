@@ -885,6 +885,46 @@ def training_contigs(contigs, held_out: tuple[str, ...], length: int, grid: int)
     return out
 
 
+def split_contigs(contigs, held_out, length: int, grid: int) -> tuple[list, list]:
+    """``(training, held-out)`` contigs, each ``(chrom, start, end, offset)``, of a genome whose sequences have any
+    names (a genome without tracks: every sequence with room for a window of ``length`` bases on the ``grid``
+    counts, where :func:`training_contigs` keeps numbered chromosomes). ``held_out``: None, each row's own
+    ``held_out`` flag (the prepared genome's, as KronGenome's further genomes are split; no such column: nothing
+    is held out), or the names of the held-out sequences."""
+    train, val = [], []
+    for r in contigs:
+        if r["end"] - r["start"] < length + grid:
+            continue
+        is_held = bool(r.get("held_out") or False) if held_out is None else r["chrom"] in held_out
+        (val if is_held else train).append((r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])))
+    return train, val
+
+
+def check_sources(with_tracks: int, dna_only: int, mlm_weight: float) -> None:
+    """The source list of a run makes sense: at least one genome has tracks (the JEPA's target), and a genome
+    without any trains only through the masked-base term, so that term must be on."""
+    if with_tracks < 1:
+        raise ValueError("no source has a track store: the JEPA needs one genome with tracks")
+    if dna_only and mlm_weight <= 0:
+        raise ValueError(f"{dna_only} source(s) have no track store: they train only with --mlm-weight above 0")
+    if mlm_weight < 0:
+        raise ValueError("--mlm-weight is 0 or more")
+
+
+def masked_base_term(model, seq: torch.Tensor, prob: float = 0.15,
+                     generator: torch.Generator | None = None) -> tuple[torch.Tensor, int]:
+    """The DNA model's own masked-base loss on ``seq`` ``[B, L]`` (codes 0..4), as ``genome-train`` trains every
+    genome: ``prob`` of the known bases become MASK, the whole model runs (tower, core, decoder, base readout) and
+    the cross-entropy counts the masked bases alone. Returns the loss and how many bases it counted; a window of N
+    only gives a zero tied to the model. This is what lets a genome without measured tracks, and the mitochondria,
+    train the JEPA's DNA encoder (Anton, 20 Dec: the JEPA's data at least KronGenome's, "including many
+    species")."""
+    from kron_dna import genome as G
+    inputs, targets = G.mask_bases(seq, prob, generator=generator)
+    logits = model(inputs)[0]
+    return G.masked_base_loss(logits, targets), int((targets != -100).sum())
+
+
 def draw_window(contigs: list, length: int, grid: int, rng: np.random.Generator) -> int:
     """The global offset (a multiple of ``grid``) of a window of ``length`` bases inside one contig, contigs drawn
     by their room."""

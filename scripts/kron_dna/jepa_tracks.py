@@ -150,11 +150,15 @@ def autocast_of(dtype: str):
     return torch.autocast("cuda", dtype=kinds.get(dtype, torch.float16), enabled=dtype in kinds)
 
 
-def used_parameters(model, seq: torch.Tensor, dtype: str) -> list:
+def used_parameters(model, seq: torch.Tensor, dtype: str, full: bool = False) -> list:
     """The encoder's parameters a pass to the core touches (a ``KronGenome`` also builds heads and a base readout,
-    which this model never runs): those that get a gradient from the core states."""
+    which this model never runs): those that get a gradient from the core states. ``full``: also those the whole
+    model's masked-base logits touch (the decoder and the base readout: a run with ``--mlm-weight`` trains them)."""
     with autocast_of(dtype):
-        J.dna_states(model, seq).float().pow(2).mean().backward()
+        probe = J.dna_states(model, seq).float().pow(2).mean()
+        if full:
+            probe = probe + model(seq)[0].float().pow(2).mean()
+        probe.backward()
     used = [p for p in model.parameters() if p.grad is not None]
     model.zero_grad(set_to_none=True)
     return used
@@ -166,21 +170,29 @@ class Source:
     """One genome with its measured tracks: where windows are drawn and what the track encoder reads there.
     ``spec``: ``name``, ``genome`` (a prepared genome's folder name), ``stores`` (``NAME:PATH`` each), ``share``
     (how often a step draws it), and where training may read: ``split`` (a per-base file, code 1 = training) or
-    ``held_out`` (chromosomes left out)."""
+    ``held_out`` (chromosomes left out).
+
+    A spec with no ``stores`` is a genome without tracks: ``table`` is None, its windows come from every sequence
+    with room (:func:`kron_dna.jtrack.split_contigs`; ``held_out`` absent: the prepared genome's own flags), and
+    a step on it trains the masked-base term alone (``train --mlm-weight``)."""
 
     def __init__(self, spec: dict, finest: int, window: int, cell: int = 64) -> None:
         self.name, self.share = spec["name"], float(spec.get("share", 1.0))
         self.gen = Genome(spec["genome"])
         f = int(spec.get("finest", finest))                  # a source may set its own (cattle and rat: 1)
-        self.table = J.TrackTable.open(list(spec["stores"]), cell=cell, finest=None if f >= cell else f)
+        stores = list(spec.get("stores") or [])
+        self.table = J.TrackTable.open(stores, cell=cell, finest=None if f >= cell else f) if stores else None
         self.split = np.memmap(spec["split"], dtype=np.uint8, mode="r") if spec.get("split") else None
         held = tuple(spec.get("held_out", ()))
-        self.window, self.grid = window, int(np.lcm(self.table.grid, cell))
+        self.window, self.grid = window, int(np.lcm(self.table.grid, cell)) if self.table else int(np.lcm(128, cell))
         if window % self.grid:
             raise typer.BadParameter(f"{self.name}: --window must be a multiple of {self.grid}")
         rows = [(r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])) for r in self.gen.contigs
                 if r["end"] - r["start"] >= window + self.grid]
-        if self.split is None:                           # by chromosome: numbered ones and X, minus the held-out
+        if self.table is None and self.split is None:    # no tracks: every sequence with room, its own held-out
+            self.train, self.val = J.split_contigs(self.gen.contigs, tuple(spec["held_out"]) if "held_out" in spec
+                                                   else None, window, self.grid)
+        elif self.split is None:                         # by chromosome: numbered ones and X, minus the held-out
             self.train = J.training_contigs(self.gen.contigs, held, window, self.grid)
             self.val = [r for r in rows if r[0] in held]
         else:
@@ -195,7 +207,10 @@ class Source:
         return bool((codes == 1).all()) if train else bool((codes != 1).all())
 
     def draw(self, rng: np.random.Generator, train: bool = True) -> int | None:
-        """The offset of a window wholly inside the training part (or wholly outside it); None after 200 misses."""
+        """The offset of a window wholly inside the training part (or wholly outside it); None after 200 misses,
+        or when that part has no sequence with room."""
+        if not (self.train if train else self.val):
+            return None
         for _ in range(200):
             off = J.draw_window(self.train if train else self.val, self.window, self.grid, rng)
             if self._fits(off, train):
@@ -206,6 +221,8 @@ class Source:
         codes = np.asarray(self.gen.bases[off:off + self.window]).astype(np.int64)
         if flip:
             codes = G.reverse_complement(codes)
+        if self.table is None:
+            return codes, np.zeros(0, dtype=np.float32), np.zeros(0, dtype=bool)
         x, cov = self.table.read(off, self.window, flip)
         return codes, x, cov
 
@@ -318,6 +335,12 @@ def train(out: Path,
           mse_weight: float = 0.1, stop_target: bool = False,
           dna_reg: float = typer.Option(1.0, help="factor on the DNA embedding's level, correlation and shape terms "
                                                   "(0: the DNA side is held by the prediction alone)"),
+          mlm_weight: float = typer.Option(0.0, help="weight of the DNA model's own masked-base loss on the steps "
+                                                     "that draw a source without stores (a genome without tracks: "
+                                                     "--sources entries with no \"stores\"), which is how such "
+                                                     "genomes train the encoder; the decoder and the base readout "
+                                                     "then train too. 0: off, and such a source is refused"),
+          mlm_mask: float = typer.Option(0.15, help="--mlm-weight: the share of known bases masked"),
           d_model: int = 384, n_layers: int = 9,
           n_heads: int = typer.Option(8, help="memory heads per direction of each core layer"),
           head_dim: int = typer.Option(128, help="width of one memory head (16..256), whatever --d-model"),
@@ -348,7 +371,14 @@ def train(out: Path,
     if finest < 1 or (finest < cell and cell % finest):
         raise typer.BadParameter(f"--finest must divide the encoder's {cell}-base cell")
     srcs = {sp["name"]: Source(sp, finest, window, cell) for sp in specs}
-    names = list(srcs)
+    all_names = list(srcs)
+    names = [n for n in all_names if srcs[n].table is not None]          # the genomes with tracks: the JEPA's
+    dna_names = [n for n in all_names if srcs[n].table is None]          # DNA alone: the masked-base term's
+    genome_of = {sp["name"]: sp["genome"] for sp in specs}
+    try:
+        J.check_sources(len(names), len(dna_names), mlm_weight)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from e
     dcfg = dna_recipe(d_model, n_layers, cell, n_heads, head_dim, tiers, window)
     jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
@@ -370,10 +400,11 @@ def train(out: Path,
     lab = read_labels(labels) if fuse else {}
     groupings, group_lines = {}, {}
     for sp in specs if fuse else []:
-        groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(sp, srcs[sp["name"]].table, lab)
+        if srcs[sp["name"]].table is not None:
+            groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(sp, srcs[sp["name"]].table, lab)
     dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train()
     probe_seq = torch.randint(0, 4, (1, 8192), device=dev)
-    dna_params = used_parameters(dna, probe_seq, dtype)
+    dna_params = used_parameters(dna, probe_seq, dtype, full=mlm_weight > 0)
     params = (dna_params + list(trk.parameters()) + list(pred.parameters()) + list(emb.parameters())
               + list(fuser.parameters()) + list(reads.parameters()))
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95))
@@ -402,7 +433,8 @@ def train(out: Path,
     code = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
                           capture_output=True, text=True).stdout.strip()
     n_par = lambda ps: sum(p.numel() for p in ps)                       # noqa: E731
-    record = dict(code=code, sources=[dict(sp, channels=srcs[sp["name"]].table.n) for sp in specs],
+    record = dict(code=code, sources=[dict(sp, channels=srcs[sp["name"]].table.n if srcs[sp["name"]].table else 0)
+                                      for sp in specs], mlm_weight=mlm_weight, mlm_mask=mlm_mask,
                   finest=finest, cell=cell, window=window, batch=batch, steps=steps, lr=lr,
                   weight_decay=weight_decay, clip=clip, d_z=d_z, warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
@@ -426,10 +458,12 @@ def train(out: Path,
         log.write(msg + "\n")
         log.flush()
 
-    say("jepa-tracks: " + "; ".join(f"{n} ({specs[i]['genome']}): "
+    say("jepa-tracks: " + "; ".join(f"{n} ({genome_of[n]}): "
                                    f"{sum(srcs[n].table.channels)} channels ({srcs[n].table.n} columns) of "
                                    f"{len(srcs[n].table.names)} stores, share "
-                                   f"{srcs[n].share:g}" for i, n in enumerate(names))
+                                   f"{srcs[n].share:g}" for n in names)
+        + (f"; {len(dna_names)} genomes without tracks, share {sum(srcs[n].share for n in dna_names):g} together, "
+           f"on the masked-base term at weight {mlm_weight:g} ({mlm_mask:g} of the bases masked)" if dna_names else "")
         + f"; stores read down to {finest} bases; {cell}-base cells; DNA encoder {record['parameters']['dna'] / 1e6:.1f} M, track "
           f"encoders {record['parameters']['track'] / 1e6:.2f} M ({track_kind}), predictors "
           f"{record['parameters']['pred'] / 1e6:.2f} M ("
@@ -471,6 +505,11 @@ def train(out: Path,
     for n in names:                                   # fixed held-out windows per genome (none: it has no held-out part)
         offs = [srcs[n].draw(vrng, train=False) for _ in range(per)]
         val[n] = [collate([srcs[n].read(o, False)]) for o in offs if o is not None]
+    val_dna = []                                      # up to 16 fixed held-out windows of the genomes without tracks
+    for n in dna_names:
+        o = srcs[n].draw(vrng, train=False) if len(val_dna) < 16 else None
+        if o is not None:
+            val_dna.append(collate([srcs[n].read(o, False)])[0])
     if step0 == 0:      # a fresh run: both states start at spread 1, where the regulariser has a gradient
         with torch.no_grad():
             for i, n in enumerate(names):
@@ -488,13 +527,13 @@ def train(out: Path,
                 del items, x0, cov0
     q: queue.Queue = queue.Queue(maxsize=4 * max(workers, 1))
     stop = threading.Event()
-    shares = np.array([srcs[n].share for n in names], dtype=np.float64)
+    shares = np.array([srcs[n].share for n in all_names], dtype=np.float64)
     shares = shares / shares.sum()
 
     def feeder(k: int) -> None:
         rng = np.random.default_rng([seed, step0, k])
         while not stop.is_set():
-            n = names[int(rng.choice(len(names), p=shares))]
+            n = all_names[int(rng.choice(len(all_names), p=shares))]
             offs = [o for o in (srcs[n].draw(rng) for _ in range(batch)) if o is not None]
             if not offs:
                 continue
@@ -572,11 +611,19 @@ def train(out: Path,
                 parts_["grad_jepa"], parts_["grad_readout"] = g_["jepa"] / s_, g_["readout"] / s_
         return out_
 
+    def mlm_step(codes, gen_=None):
+        """A step on a genome without tracks: the DNA model's masked-base loss, weighted."""
+        with autocast_of(dtype):
+            l_, k_ = J.masked_base_term(dna, codes.to(dev), mlm_mask, gen_)
+        return mlm_weight * l_, dict(total=float(mlm_weight * l_.detach()), mlm=float(l_.detach()), mlm_bases=float(k_))
+
     def evaluate() -> dict:
         dna.eval(), trk.eval(), pred.eval(), emb.eval(), fuser.eval(), reads.eval()
         g = torch.Generator(device=dev).manual_seed(seed)
         acc: dict = {}
         with torch.no_grad():
+            for codes_ in val_dna:
+                acc.setdefault("mlm", []).append(mlm_step(codes_, g)[1]["mlm"])
             for n in names:
                 for item in val[n]:
                     _, p = forward(n, *item, gen_=g, diagnostics=True)
@@ -592,6 +639,7 @@ def train(out: Path,
     fields = None
     acc: dict = {}
     seen = {n: 0 for n in names}
+    seen_dna = 0
     t0, t_data, t_step = time.time(), 0.0, 0.0
     sig = torch.Generator(device=dev).manual_seed(seed + 1 + step0)
     hide_rng = np.random.default_rng([seed, step0, 999])
@@ -604,11 +652,14 @@ def train(out: Path,
         for g_ in opt.param_groups:
             g_["lr"] = lr * (step / warmup if step <= warmup
                              else 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(steps - warmup, 1))))
-        vis = J.hide_mask(groupings[n], hide_rng, dna_only) if fuse else None
-        if vis is not None:
-            shown[0] += bool(vis.any())
-            shown[1] += float(vis.mean())
-        loss, parts = forward(n, *item, gen_=sig, train_step=True, vis=vis)
+        if srcs[n].table is None:                     # a genome without tracks: the masked-base term alone
+            loss, parts = mlm_step(item[0], sig)
+        else:
+            vis = J.hide_mask(groupings[n], hide_rng, dna_only) if fuse else None
+            if vis is not None:
+                shown[0] += bool(vis.any())
+                shown[1] += float(vis.mean())
+            loss, parts = forward(n, *item, gen_=sig, train_step=True, vis=vis)
         if not torch.isfinite(loss):
             say(f"step {step}: the loss is not finite on {n} ({parts}); stopping")
             raise typer.Exit(2)
@@ -620,23 +671,30 @@ def train(out: Path,
         scaler.update()
         t_data += tb - ta
         t_step += time.time() - tb
-        seen[n] += 1
+        if n in seen:
+            seen[n] += 1
+        else:
+            seen_dna += 1
         for k_, v in parts.items():
             acc.setdefault(k_, []).append(v)
         if step % log_every == 0 or step == steps:
             row = dict(step=step, phase="train", **{k_: float(np.mean(v)) for k_, v in acc.items()})
             m = len(acc["total"])
-            say(f"step {step}: training, loss {row['total']:.4f} (pred {row['pred']:.4f}; DNA embedding/track state: "
-                f"reg {row['reg_dna']:.5f}/{row.get('reg_trk', float('nan')):.5f}, level "
-                f"{row['level_dna']:.3f}/{row.get('level_trk', float('nan')):.3f}, cov "
-                f"{row['cov_dna']:.3f}/{row.get('cov_trk', float('nan')):.3f}, sadl "
+            nan = float("nan")                        # a term no step of this stretch had (all on DNA-only genomes)
+            say(f"step {step}: training, loss {row['total']:.4f} (pred {row.get('pred', nan):.4f}; DNA embedding/track state: "
+                f"reg {row.get('reg_dna', nan):.5f}/{row.get('reg_trk', nan):.5f}, level "
+                f"{row.get('level_dna', nan):.3f}/{row.get('level_trk', nan):.3f}, cov "
+                f"{row.get('cov_dna', nan):.3f}/{row.get('cov_trk', nan):.3f}, sadl "
                 f"{row.get('sadl_dna', 0):.4f}/{row.get('sadl_trk', 0):.4f}), {t_step / m:.2f} s a step + "
                 f"{t_data / m:.2f} s waiting for data, {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB peak"
                 + (f"; tracks shown in {shown[0]} of {step - step0} steps, {shown[1] / max(step - step0, 1):.2f} "
                    f"of the columns on average" if fuse else "")
                 + (f"; readout {row['readout']:.4f} on {row['readout_columns']:.0f} hidden columns"
-                   if readout_weight else "")
-                + ("" if len(names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())))
+                   if readout_weight and "readout" in row else "")
+                + (f"; masked bases {row['mlm']:.4f} nats on {len(acc['mlm'])} steps of genomes without tracks"
+                   if "mlm" in row else "")
+                + ("" if len(all_names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())
+                   + (f", without tracks {seen_dna}" if dna_names else "")))
             acc, t_data, t_step = {}, 0.0, 0.0
             rows = [row]
             if step % eval_every == 0 or step == steps:
@@ -651,13 +709,15 @@ def train(out: Path,
                     f"{ev['std_min_emb']:.3f}, track {ev['std_min_trk']:.3f}; sample share DNA "
                     f"{ev['share_dna']:.3f}, track {ev['share_trk']:.3f}"
                     + (f"; readout {ev['readout']:.4f} (DNA alone, every measured column)" if readout_weight
-                       else ""))
+                       else "")
+                    + (f"; masked bases {ev['mlm']:.4f} nats on {len(val_dna)} held-out windows of genomes "
+                       f"without tracks" if "mlm" in ev else ""))
             if fields is None:
                 fields = (["step", "phase", "total", "pred", "mse", "corr", "reg_dna", "reg_trk", "level_dna",
                            "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna", "supply_dna",
                            "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
                            "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk",
-                           "readout", "readout_columns", "grad_jepa", "grad_readout"]
+                           "readout", "readout_columns", "grad_jepa", "grad_readout", "mlm", "mlm_bases"]
                           + [f"corr_{k_}" for k_ in names])
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
