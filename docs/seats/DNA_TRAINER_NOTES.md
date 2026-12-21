@@ -2846,3 +2846,24 @@ everything is behind the 18-genome megabase run at equal steps.**
   with `tss3-stranded-v4-v2const-bin8` and `atac-rest-v3-bin8` in a new folder; the megabase run on 18 genomes
   with the KronLSTM track encoder when a card frees; the donor tuning run's sizing (the builder has not said what
   reads the haplotypes); the builder's and astra's answer on the two per-strand oddities of the averaged stores.
+- 18:31: **Anton, "Explain 0.504, chart of its changes" (653591574): answered 653594427 with the chart** (`posts/megabase_curve.py` -> `megabase-curve.png`; points at 3,750 and 5,000 added: everything 0.409, 0.422; 18 genomes 0.448, 0.445). The flat stretch 20k to 30k is the cosine ending (a quarter of the peak at 20,000, zero at 30,000); the 18-genome run flattens too (0.524, 0.526). **Add the 50k, 100k, 150k points to the chart and post it with each reading.** Astra charts the per-track change 20k to 30k (653591796).
+- Anton's "so 150K steps with all the stuff including other species" answered (653589380): read as agreement with
+  the long run and no choice among A, B, C; the default stands at 21:10.
+- Rigger (653587167): gpu12's two A100 cards run a colleague's nanopore basecalling (bp2260, since about 10:41; genomics
+  work of the group, so allowed; only Anton's word to that colleague or the admins gets a card back); gpu11 was
+  drained by root on 17 Dec ("Kill task failed"), no return date. **Plan on gpu13's two cards.**
+- Builder (653591560): the `--init` id matching lost two readout rows at the restart, the mouse strains' shared
+  channels `mm10_b6:esc_atac` (dnase196b, column 609) and `mm10_b6:hep_rna` (rna462b, column 1036); they retrain
+  from 114,000 (C17 lost the same two at 91,000). Fix 55c4b80 on `dna-builder` (my yes given for its `cli.py`
+  change, 653592105): next sync. Read the strain rows of `xheads_genomes.csv` with that in mind.
+- **Donor tuning run: the builder builds a donor draw inside `genome-train`** (a share of a head's windows takes a
+  donor whose channel is observed, writes the donor's haplotypes into the window, trains that channel; diploid input
+  if the training path takes it; about 3 hours, from 19:30). The haplotype store has substitutions only and lacks
+  chr3, chr10, chr16. Then I size the run: from the full run's latest kept checkpoint, 131 kb windows, a small card.
+- `mito-v6` passed the sampler check (`mitocheck/check_sampler_v6.out`, 17,326 / 922; posted 653592184): next restart
+  and next JEPA list.
+- The second merge of `dna-builder` (dee4154, worktree `.worktrees/merge-21dec-evening`, branch
+  `merge-21dec-evening`, 798cdc2) is under test: 6981470 (gpu7), output `.worktrees/pytest-21dec-evening-6981470.out`.
+  **On pass: `git merge --ff-only merge-21dec-evening` in the clone (merge main into the worktree first if main
+  moved: notes commits), push, remove the worktree and branch.** Two `forward_split` CUDA failures for `v2l` are
+  known round-off (the builder's 145132f, in this merge or the next).
