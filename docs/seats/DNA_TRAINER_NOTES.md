@@ -2478,3 +2478,24 @@ encoder. Five JEPA runs on KronGenome's data train. Clone pushed, seven local-on
 - `mito-v3` (15 mitogenomes found in assemblies) is not for use: astra found overlaps; runs keep `mito-v2`.
 - astra's patches (paired scorer, scoring checks, ONNX fix) are on `dna-builder` (2d67dfc); review at the merge.
 - The builder took astra's list of brainstorm tests on small cards (653383631): watch the small-card nodes fill.
+
+21 Dec 03:03 CET. **Anton's fine-tuning questions answered in samples per assay (653384661, fine-tuning topic); an
+allele-pair dose experiment is being checked.**
+- **What our history says on variant effects (source `posts/finetune-samples-per-assay.md`):** pair losses on
+  18,636 reporter (HAR) pairs: HAR 0.80-0.85 in the 32 bp run of 8 Dec against 0.66-0.70 without, and the 64 bp
+  full run fell from 0.746 (20k) to 0.675 (40k) after its pairs were dropped at 26k; 207,821 allele-specific
+  binding pairs: +0.02-0.03; 7,735 eQTL pairs: nothing; ~2,100 experiments on new genomes at 91k: every variant
+  score inside its noise at 100k. Estimates given: 1-2 reporter libraries, or 50-100 donors with genome + reads;
+  ~300 donors for between people (astra, writer); 1-10 experiments for a new tissue. His first copy of the
+  question (653384203, topic dna-trainer) was deleted by him; the answer is in `fine-tuning`.
+- **Said there, as what I start unless he objects: the dose curve.** `$KRON_DNA_BENCH/cfdose/`: `pairs-10/`,
+  `pairs-30/` (seeded subsets of the training rows of `cf-pairs-v1`: asb 20,782 / 62,346 of 207,821; hsub2
+  1,864 / 5,591 of 18,636; crispri, eqtl), `mkargs_dose.py` (the species recipe's short-run args from the full
+  run's kept 105,000 checkpoint, 131 kb windows, lr 1e-4, warmups 200, `--cf-weight 0.1 --cf-readout bench`,
+  PCT=0|10|30|100; PCT=0 is the control of the same tuning), `dose.sbatch`. **Check running: 6972549 (gpu8,
+  PCT=100, 20 steps); a background task reports it. It may not fit 11 GB (4 pairs = 8 extra 131 kb windows a
+  step): then `--cf-batch 2` in every arm or the arms go to an A100 card at 10:00. On pass: four arms of 20,000
+  steps on small cards (name them "pair dose 0 %", "10 %", "30 %", "100 %"), then the panel on each (HAR,
+  binding, eQTL on chr8/9; `eval2080/panel/submit_one.sh` with CODE_OVERRIDE=run-ac2fb50) and the post in
+  `fine-tuning`.** The builder builds an 84-donor ATAC store and haplotype sequences (653383826); the tuning run
+  on it is mine to size when the store is posted. Astra prepares the MAGE RNA pilot.
