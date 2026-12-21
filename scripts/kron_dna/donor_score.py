@@ -40,6 +40,8 @@ where the store the checkpoint trained on does not observe it. Saved under ``BEN
   people (``shifted``: person p read against person p + s). Both sides are centred across the same people, so the
   shifted covariances sum with the matched one to zero: with no knowledge of a person all of them scatter around
   zero, and a matched value that stands apart from the shifted ones' scatter and from zero is the reading.
+  For two labels scored on the same windows (two arms of a tuning run), the difference of their matched values,
+  the windows resampled together (``pairs`` in report.json).
 
 A readout through the scored channels' own rows is reported only for channels the checkpoint trained
 (``--part train``: people whose track trained on the reference elsewhere, scored where it never trained).
@@ -438,19 +440,22 @@ def person_part(tgt: np.ndarray, pred: np.ndarray, person: np.ndarray, col: np.n
     return out
 
 
-def person_reading(part: dict, names: list[str], cnt: np.ndarray) -> dict:
-    out = dict(people=len(part["people"]), **part["sizes"])
+def person_reading(part: dict, names: list[str], cnt: np.ndarray) -> tuple[dict, dict]:
+    """The reading of :func:`person_part`'s sums, and per kind of cell the matched value with its resampled draws
+    (for the difference between two labels on the same windows)."""
+    out, draws = dict(people=len(part["people"]), **part["sizes"]), {}
     for name in ("all_cells", "peak_cells"):
         m = part[name]                                                           # [windows, people, 6]
         per_window = m.sum(1)
-        res = value_ci(float(pearson_from(per_window.sum(0))), pearson_from(cnt @ per_window))
+        draws[name] = (float(pearson_from(per_window.sum(0))), pearson_from(cnt @ per_window))
+        res = value_ci(*draws[name])
         res["per_person"] = {names[int(p)]: (None if not np.isfinite(v) else float(v))
                              for p, v in zip(part["people"], pearson_from(m.sum(0)))}
         res["people_above_zero"] = int(sum(v is not None and v > 0 for v in res["per_person"].values()))
         res["shifted"] = [None if not np.isfinite(v) else float(v) for v in pearson_from(part[name + "_shifted"].sum((1, 2)))]
         res["cells"] = int(per_window[:, 0].sum() / max(len(part["people"]), 1))
         out[name] = res
-    return out
+    return out, draws
 
 
 @app.command()
@@ -463,7 +468,8 @@ def report(bench: Path, labels: str = typer.Option("", help="a regular expressio
     tgt_all = np.load(bench / "target_128.npy")
     person, names = np.asarray(meta["person_of_channel"]), meta["people"]
     res, table = dict(written=time.strftime("%Y-%m-%d %H:%M:%S %Z"), part=meta["part"], people=names,
-                      channels=meta["channel_ids"], peak_share=peak_share, n_boot=n_boot, labels={}), []
+                      channels=meta["channel_ids"], peak_share=peak_share, n_boot=n_boot, labels={}, pairs={}), []
+    matched = {}                                  # label -> (its windows, {(readout, cells): (value, draws)})
     (bench / "rows").mkdir(exist_ok=True)
     for d in sorted((bench / "pred").iterdir()):
         if not (d / "index.json").exists() or (labels and not re.search(labels, d.name)):
@@ -489,7 +495,8 @@ def report(bench: Path, labels: str = typer.Option("", help="a regular expressio
             keep[f"{readout}_pearson"] = m
             if len(np.unique(person[use])) > 1:
                 part = person_part(tgt, pred, person, col, use, peak_share)
-                entry["person_specific"][readout] = person_reading(part, names, cnt)
+                entry["person_specific"][readout], got = person_reading(part, names, cnt)
+                matched.setdefault(d.name, (ix["windows"], {}))[1].update({(readout, k): v for k, v in got.items()})
                 for name in ("all_cells", "peak_cells", "all_cells_shifted", "peak_cells_shifted", "people", "peak"):
                     keep[f"{readout}_person_{name}"] = part[name]
         np.savez_compressed(bench / "rows" / f"{d.name}.npz", **keep)
@@ -512,6 +519,20 @@ def report(bench: Path, labels: str = typer.Option("", help="a regular expressio
             typer.echo(f"  {readout}: the prediction's change on a person's haplotypes, rms {v['rms_change']:.5f} "
                        f"log1p units ({v['rms_change_in_peak_cells']:.5f} in peak cells); between two reference runs "
                        f"{v['rms_between_reference_runs']:.5f} ({v['rms_between_reference_runs_in_peak_cells']:.5f})")
+    # two labels on the same windows: the difference of their person-specific parts, the windows resampled together
+    for a in sorted(matched):
+        for b in sorted(matched):
+            if a == b or matched[a][0] != matched[b][0]:
+                continue
+            both = sorted(set(matched[a][1]) & set(matched[b][1]))
+            res["pairs"][f"{a} minus {b}"] = pair = {}
+            for readout, cells in both:
+                (va, da), (vb, db) = matched[a][1][readout, cells], matched[b][1][readout, cells]
+                pair.setdefault(readout, {})[cells] = value_ci(va - vb, da - db)
+            if a < b:
+                typer.echo(f"\n{a} minus {b}, the person-specific part: " + "; ".join(
+                    f"{readout}, {cells.replace('_', ' ')} {pair[readout][cells]['value']:+.4f} "
+                    f"[{pair[readout][cells]['ci'][0]:+.4f}, {pair[readout][cells]['ci'][1]:+.4f}]" for readout, cells in both))
     (bench / "report.json").write_text(json.dumps(res, indent=1))
     if table:
         pl.DataFrame(table).write_csv(bench / "channels.csv")
