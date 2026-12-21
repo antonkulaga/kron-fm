@@ -2674,3 +2674,19 @@ from about 05:50; (2) the 64 bp full run's restart with four store changes, gpu1
   `AVG=1` for the four averaged stores; the diff of its arguments against the run's own is exactly these). **Its
   20-step check needs a whole A100 card (the run holds 37.3 GB): both variants (`AVG=1`, `AVG=0`), `STEPS=20
   FROM=<the run's kept 105,000 checkpoint> OUT=<a check folder>`.**
+- 04:20: **Stopped by the usage limit in mid-work. Nothing was submitted or cancelled in this session.** Left, in
+  order: (1) the merge tests (6972870, due about 04:37): on pass land `merge-21dec` as the handoff's move 1 says and
+  make the worktree `run-<commit>`; (2) the restart's 20-step check, both variants, on a whole A100 card, then
+  the megabase JEPA (`launch-megabase-everything.sh`, `COMMENT` in the environment). gpu13 card 1 holds 8 heads x
+  256 (13.9 GB) until about 07:05 after the 131 kb everything run ends at about 05:00: my plan was to pause that
+  twin at a fresh checkpoint when the everything run ends (its arguments: `--sources
+  jepatracks/sources-all-finest.json --finest 8 --track-kind conv --stop-target --dna-reg 0 --steps 30000 --keep
+  5000,10000,20000,30000 --head-dim 256`, folder `all-conv-stop-h8w256`, code as its manifest says) and resume it
+  on gpu12 card 0 after the averaged-stores continuation ends at about 10:00; not done; (3) the verdict posts as
+  the readouts land (10,000-step readouts of the long window and the three stage runs were running at 04:17;
+  `species-everything-10k.json` reads: human -0.032 [-0.039, -0.010], human T2T -0.021, mouse -0.012, mouse T2T
+  +0.031 [+0.004, +0.076], rat -0.044 against the 18-genome KronLSTM predictor experiment, 12 held-out windows a
+  genome, lists with the imputed DNase channels); (4) tell the builder about the resume check and the lists.
+  The builder writes condition, donor, sex and age into every store's record (653394950, 653396315): my owed list
+  of stores with unpassed conditions is covered by that; passing them as inputs is a design question for the
+  builder and Anton.
