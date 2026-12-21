@@ -4595,3 +4595,8 @@ rows not joined): retry.
   log before any push (steps in the entry above).
 - Everything else is as the two entries above say; the open questions with Anton are the 8 ESM-2 missense
   channels (653394950) and nothing else.
+
+- **Upstream pull request fix, tests read (2026-12-21 05:03 CET):** job 6973300 on a 2080 Ti, upstream
+  environment: `tests/layers/test_kronlstm_plain.py` 24 passed, none skipped or failed, on the pull request branch
+  with the fix (ba1ff7d) and again merged into upstream main (3688183). **Still not pushed**: the next session
+  pushes it as a fast-forward of the fork branch and comments on the pull request (steps in "In flight" above).
