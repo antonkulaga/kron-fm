@@ -4759,3 +4759,41 @@ list.
 the writer; needs AlphaGenome's own track conditions), item 6 (mitochondria: the trainer's sampler check, the 12
 long scaffolds), item 8 (the retro and diary lines of 20 and 21 Dec; the KronLSTM pull request's branches), and
 Anton's one word on rebasing the upstream pull request (653429090).
+
+### State at 2026-12-21 14:05 CET: rate posted to Anton, the trainer is back, three more things handed over
+
+**Head arms (6978726 JEPA encoder, 6978727 the control): step 1,000 after 42 and 36 minutes** (about 14 minutes
+of each is kernel compilation), so about 1.7 and 1.3 s a step by one interval. Posted to Anton under his question
+(653515195): 30,000 steps at about 04:30 and 01:40 on 22 Dec; readings at about 17:30 (5,000), 20:00 (10,000) and
+06:00 on 22 Dec (30,000). Job comments carry these times. Card memory after a full training and evaluation
+cycle is unchanged, 5.9 and 5.7 GiB (653515296, fine-tuning topic). A background wait reports step 2,000:
+**correct the times under 653515195 if they move by more than half an hour.** A head gets a labelled update in
+only 50 to 120 of 1,000 steps (windows are drawn over all genomes): said to Anton as the limit of an early reading.
+**Then, for each of 5,000, 10,000 and 30,000:** read `stepK-jepa-encoder-minus-krongenome-encoder.json` in the
+runs' folder, post it under 653502563 with both runs named in words and the control in full, copy it to the paper
+repository.
+
+**The trainer is back (13:50) and takes at about 17:00, in one `--init` restart of the 64 bp full run:** liver
+v2, `mito-v4`, `dnase-rest-v3-bin32`, the averaged stores if their comparison says so, and the new ATAC head.
+For it, built on its request (653513970, answered 653515144): **`hg38/atac-rest-v3-bin32` and `-bin8`** = v2
+with 62 shallow K562 channels also unobserved (60 under compounds or DMSO and 2 untreated, one laboratory, all
+flagged "extremely low read depth" by ENCODE; list in `atac-rest-v1/k562-compound-series-shallow.txt`). 85 of
+357 channels train nothing, 272 train; checked through `open_store` as v2 was; sidecars written. The 62 come
+back later by pointing the head at v2 with `--xhead-rebuilt`; the 23 of the donor split never do. It also said:
+`tss3-stranded-v4-v2const-bin8` and `atac-rest-v2-bin8` go into its next JEPA lists; it syncs `dna-builder`
+into main tonight. Anton has an open decision from the trainer on which megabase run pauses at 21:10 (653514171):
+not mine. Both large cards of one node are held by another user's job, so no large card is free.
+
+**Wide benchmark v3 (owed item 2), 6b935c3, paper repository ad21b6c, posted to the writer 653514369 (genomic
+benchmarks topic).** `ag_channel_match.py --by-condition`: 3,552 of v2's 3,728 channels are measured and have an
+AlphaGenome 1 track of the same condition (dropped: 95 treated or diseased, 56 imputed, 25 tagged on one side
+only); 95 kept channels have a narrowed AlphaGenome track list. Targets frozen in `track-wide/v3` (job 6979060).
+Interim, means only, on the 3,457 unchanged channels from the saved per-track scores: AlphaGenome 0.613,
+KronGenome frame + protein 380,000 0.572 (DNase-seq 0.793 against 0.729 on 233 measured channels).
+**Owed: the AlphaGenome pass on v3** (`ag-wide3.sbatch` in the scratch root; 9 minutes, a large card with 17
+GiB free and no running arm on it; its `REPO=` worktree `ag-wide2` no longer exists: make a worktree at the
+current commit and set it before submitting), then `track_pair_ci.py --rescale-a` with our prediction re-sliced
+to v3's channels, intervals, and the table in the same topic.
+
+**Also answered:** the trainer's two `forward_split` failures (653512937, test tolerance in 145132f, 65 passed on
+a card); the rigger told of the faulty card (653511944).
