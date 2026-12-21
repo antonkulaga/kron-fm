@@ -2515,3 +2515,33 @@ allele-pair dose experiment is being checked.**
 - **The builder on the liver restart (653385080): the resume guard refuses the rebuilt stores (scales and
   non-zero means moved); it builds a resume option for a further genome's store with moved constants, commit
   by about 04:30; I agreed (653385462).**
+
+21 Dec 03:28 CET. **Two more verdicts; the size-matched track encoder control runs; the dose check and one readout
+failed on my settings and are rerun.**
+- **Verdicts at 30,000 steps against the one-window control (0.438): 8 heads x 64 0.428, -0.011 [-0.016, -0.004],
+  worse; 16 heads x 64 0.429, -0.009 [-0.026, +0.002], not shown overall (four assays each down).** In the kept
+  table (edited 03:26). Not yet said in a post of their own: say them with the next verdicts (~04:35-04:50:
+  track width 64 / 256, slow heads cut).
+- **"Wide convolutional track encoder": 6972752 (gpu7), `--track-width 472` gives 81,309,496 track parameters
+  (the KronLSTM one: 81.3 M; width 704 gave 165 M and was cancelled).** 0.83 s a step; 10k ~05:40, 30k ~10:20.
+  Readout waiters: against `control` at 10k and 30k, and against the KronLSTM track encoder at 30k
+  (`probe-wide-conv-vs-kronlstm-track-encoder-30k.json`).
+- **Contacts between two windows (6972475): 0.89-0.99 s a step, 8.5 GB on its 11 GB card; 10k ~05:55, 30k
+  ~11:25.**
+- **Readouts of the runs on KronGenome's data need `KRON_DNA_BENCH` in `probe.sbatch`** (the newer code asks
+  for it): added; the "everything" run's 10k readout failed at 03:04 and is rerun (6972867). The other waiters
+  fire on the fixed launcher.
+- **Dose check failed: out of memory on 11 GB in the pair loss with 4 pairs a step.** `mkargs_dose.py` takes
+  `CF_BATCH`; rerun with one pair a step: 6972866 (gpu5), no waiter armed: look at
+  `cfdose/kron-dna-pair-dose-smoke-6972866.out`. If it passes: four arms, 20,000 steps, `CF_BATCH=1`, on gpu3 /
+  gpu5 / gpu7 with `--mem=64G`.
+- **Anton, non-human species (653385490): answered 653388916** (genome alone: genes F1 0.72 / 0.82, liver marks
+  0.52-0.54 through the human channel; 10-20 RNA-seq samples for a good annotation; 5-6 animals per age group
+  for age effects, said as general practice). The builder builds the table of all samples with donor
+  annotation (653387692); astra posted a partial one (653387836).
+- **Noon restart of the 64 bp full run needs the builder's `--xhead-species-reunit chip492b` (4024b9d on
+  `dna-builder`, 653387196): the run's code ac2fb50 lacks it. So before noon: merge `dna-builder` into main
+  (tests; astra's scorer patches reviewed in the same merge; its "D16"/"D18" renumbered), a worktree of the
+  merged commit as the restart's code, the 20-step launcher run with liver v2 + `mito-v2` (+ averaged stores),
+  the record compared with C17's.** After the swap a liver genome's held-out score is against a new target; the
+  human held-out windows continue their curve.
