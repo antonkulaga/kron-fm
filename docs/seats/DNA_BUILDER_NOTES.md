@@ -5155,3 +5155,39 @@ reference would count too). Filed in the private paper repository, `results/dono
    "tuning-with-donor-windows-5000 minus tuning-without-donor-windows-5000" is the verdict's number; post it
    under 653611243, add a row to the paper repository's README.
 4. Then remove `donor-draw/smoke1`, and `.worktrees/run-donor-score` once nothing more is to be scored.
+
+### State at 2026-12-21 22:10 CET: a third head run taken, on the megabase JEPA encoder (the trainer's 653660991, for Anton's 653660428)
+
+Anton asked in the JEPA topic whether a better new JEPA encoder is not training in parallel; it is (the megabase
+JEPA on everything, `$SCRATCH/kron-dna/jepatracks/megabase-everything-krongenome`, at 46,550 of 150,000 steps
+at 22:10), and nothing read it with trained heads. The trainer asked me for **"fresh decoder and heads on the
+frozen megabase JEPA encoder (50,000 steps)"**, my recipe unchanged, against my running control (6978727).
+Taken, answered 653661887 with the times; D17 covers the start (about 15 card-hours, over my 12-hour line).
+
+**Checked on its 40,000-step checkpoint:** the DNA encoder's configuration equals the 90,000-step encoder's key
+by key, and the trainer's `jepaheads/convert.py` keeps the same 303 tensors (58,024,768 parameters; `fuse`
+and `head` left out). So the recipe loads it as it is.
+
+**Built in `$SCRATCH/kron-dna-build/heads-on-frozen-encoders/`:**
+- `heads-megabase.sbatch`: the first JEPA head run's own argument list (the `args:` line of its manifest, not
+  a new call of `mkargs.py`, so a restart of the runs that script reads cannot change the recipe) with only
+  `--init` exchanged for `megabase-jepa-50000-encoder.pt`; code ac2fb50 in `.worktrees/run-heads-frozen`
+  (**keep that worktree until this run ends, about 14:15 on 22 Dec**; the entry of 18:39 said to remove it after
+  the 30,000-step reading: not yet). Run folder `fresh-heads-on-the-frozen-megabase-jepa-encoder`.
+- `start-megabase.sbatch`, **running as job 6983068**: waits for `checkpoint-step50000.pt` (about 23:09),
+  converts it, checks shape and that the weights are not the 90,000-step ones, starts the run on gpu2 and three
+  score waiters (5,000, 10,000, 30,000).
+- `score-megabase.sbatch` / `score-when-megabase.sbatch`: the board's 24 tracks at 1 Mb for the megabase arm,
+  then the paired difference to the control's saved predictions at the same step
+  (`stepK-megabase-jepa-encoder-minus-krongenome-encoder.json`), and to the first JEPA arm's
+  (`stepK-megabase-jepa-encoder-minus-jepa-90000-encoder.json`). The 30,000 score waits for the control's
+  30,000 predictions, which the first pair's scoring writes at about 02:35.
+
+**Owed for it:** look at 23:20 that the run started (the waiter's log, `squeue`); read the rate at step 1,000
+(about 23:55) and correct the times under 653661887 and in the job's comment if they move by more than half an
+hour (estimated from 1.78 s a step: checkpoints about 01:55, 04:20, 14:15; readings about 02:35, 05:00, 14:55);
+each reading posted in the JEPA topic under Anton's 653660428, both runs named in words, the control in full,
+with the two things that differ besides the encoder's training (the control keeps its trained context and input
+rows; this encoder had 50,000 steps, the first JEPA arm's 90,000). `reading.py` words the first pair only:
+write the megabase reading's text from the JSON by its pattern. Paper repository: a row in
+`results/heads-on-frozen-encoders/README.md`.
