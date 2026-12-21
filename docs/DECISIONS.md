@@ -315,3 +315,23 @@ Why: a JEPA judged on fewer tracks and species than the model it should replace 
 
 Rejected: keeping the 18-genome list for comparability with the experiments of 20 Dec (they stay as they are,
 as the window and architecture comparisons); waiting for all three code parts before any run with more tracks.
+
+## D23 — Imputed tracks come out of training (2026-12-21)
+
+Anton, 21 Dec, about 03:46 CET, in the repository's fine-tuning topic, on the builder's finding that 121 of the 303
+channels of the human store `dnase-rest` are ENCODE "imputation" records (Avocado's predicted DNase-seq signal for
+tissues where none was measured), read as measured DNase-seq by every KronGenome run since 28 Nov and by every JEPA
+run: "Meaning that we just learn bias of some imputer? I think we have to cut it".
+
+Decided: the 121 channels leave training. The builder's masked store (`hg38/dnase-rest-v3-bin8`, `-bin32`,
+`-bin128`: the same cells, a record that lists the 121 channels as unobserved) replaces `dnase-rest-v2` in the
+64 bp full run at its restart of 21 Dec, in every JEPA run started from 21 Dec 03:50 on, in the 64 bp run of 6 Dec
+when it continues after its 14-day limit, and in the 32 bp run of 8 Dec at its next restart. The JEPA experiments
+already running finish on the old store; they are compared with each other only. A track that is another model's
+output is never a training target again: a store's selection checks the record type before it enters a run.
+
+Why: a head trained on an imputer's output learns the imputer. None of the 24 benchmark tracks is among the 121,
+so no benchmark number rests on them.
+
+Rejected: keeping them because 90 of the 121 tissue conditions have no measured DNase-seq or ATAC-seq in our
+stores; restarting the two runs on the draining node gpu11 at once, where a stopped job cannot start again.
