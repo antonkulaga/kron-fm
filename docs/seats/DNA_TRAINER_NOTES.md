@@ -3160,3 +3160,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   encoder at 1 Mb and 131 kb); 1079397 for 150,000 (about 04:20 on 23 Dec). No per-genome waiter for 100,000 yet:
   `species_when2.sh` as 1514805 was armed, arm it tomorrow.** The megabase job's comment says the new times.
 - The 32 bp run of 8 Dec reached 150,000; the panel loop runs its board jobs (started 23:05).
+- 23:40: **Reset taken at a quiet point (the context is past 300,000 tokens). Handoff: `handoff-21dec-2340.md` in the
+  bench folder** (what runs, the waiters with their pids, eight next moves in order, today's rules). Next wake that
+  matters: the two donor tuning arms' start at about 04:35.
