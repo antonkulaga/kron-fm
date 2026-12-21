@@ -4564,3 +4564,22 @@ job 6973087 after both (`$SCRATCH/kron-dna-build/headfit-apart/score.sbatch`: `f
 
 **Sources that failed tonight:** FANTOM5's server answers 503 through the proxy (sample table for 1,496 CAGE
 rows not joined): retry.
+
+### In flight at 2026-12-21 04:16 CET (the usage window is at 92 %; job ends are not shown until 07:40)
+
+- **`mito-v4`: astra's data review passed (653395879); the trainer runs the sampler check.** Nothing owed by me
+  until it answers.
+- **Upstream pull request NX-AI/KronLSTM pull 1** (Anton's fork branch `kronlstm-plain`, head 1893a98; the
+  review of 16 Dec asks for forward substitution and a valid mask on the chunked layer; upstream main has moved,
+  pull 2 is merged; the pull request is MERGEABLE, so **no rebase is needed**). Astra's fix (attachments of
+  653380539) is applied on the head as one commit, ba1ff7d, in the worktree
+  `/data/uq2347/scratch/upstream-pr/KronLSTM-pr1-fix` (branch `kronlstm-plain-review-fix`); its two files equal
+  astra's rebased copy; it merges into upstream main without conflict (`KronLSTM-pr1-fix-on-main`). Tests on a
+  2080 Ti in the upstream environment: job 6973300, `upstream-pr/work/kron-dna-build-upstream-pr1-fix-tests-6973300.out`.
+  **NOT pushed.** If the tests pass on both: `git -C /data/uq2347/scratch/upstream-pr/KronLSTM-pr1-fix push fork
+  kronlstm-plain-review-fix:kronlstm-plain` (a fast-forward of the fork branch, no rewrite), a short factual
+  comment on the pull request naming the commit and the tests, and the commit posted under 653380539. The pull
+  requests were opened by this seat on Anton's word of 7 Dec; a rebase or force-push stays his to ask.
+- **Jobs running:** JEPA twin 6972704 (ends about 08:25; readout waiters 6972975, 6972976), head arms 6973057 and
+  6973058 with the score job 6973087 after them, `atac-rest-v1` 6973013 then 6973014, the 8-base assemble
+  6968139 (writing `log1p.f16` since 23:18). Each is described in the two entries above.
