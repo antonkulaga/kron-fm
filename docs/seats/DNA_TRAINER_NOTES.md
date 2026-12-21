@@ -2499,3 +2499,19 @@ allele-pair dose experiment is being checked.**
   binding, eQTL on chr8/9; `eval2080/panel/submit_one.sh` with CODE_OVERRIDE=run-ac2fb50) and the post in
   `fine-tuning`.** The builder builds an 84-donor ATAC store and haplotype sequences (653383826); the tuning run
   on it is mine to size when the store is posted. Astra prepares the MAGE RNA pilot.
+- 03:07: **short form for Anton's Telegram posted (653385306): 50-100 donors (genome + RNA-seq or ATAC-seq, same
+  tissue) for a variant-effect pilot, ~300 for between people, or 1-2 MPRA libraries of 10-20 thousand variants,
+  1-10 experiments for a new tissue; 30x short reads, phased computationally; phasing matters and the model
+  reads each haplotype as its own sequence.** Astra posted the same numbers (653385056).
+- **The writer's caveat (653384516): the KronLSTM track encoder is also larger (81.3 M against 29.2 M
+  parameters).** Control started 03:05: "wide convolutional track encoder" (6972635, gpu7, `--track-width 704`,
+  folder `all-conv-stop-wide-conv-track-encoder`, code `run-1e6d75f`, twin of the one-window control). **Read
+  `parameters.track` in its manifest: if it is not within about 10 % of 81.3 M, cancel and restart with the
+  width scaled; arm `probe_when2.sh` at 10k and 30k against `control`; then its times into the table and the
+  writer's thread.**
+- **Small-card nodes gpu8, gpu9, gpu10 have about 130-190 GB of memory: a second 96 G job there waits on
+  "Resources" with a start in January.** New small-card jobs go to gpu3, gpu5, gpu7 (about 700 GB) or ask 48 G
+  (a JEPA twin's process holds about 20 GB). The dose check (6972549) moved to gpu5 the same way.
+- **The builder on the liver restart (653385080): the resume guard refuses the rebuilt stores (scales and
+  non-zero means moved); it builds a resume option for a further genome's store with moved constants, commit
+  by about 04:30; I agreed (653385462).**
