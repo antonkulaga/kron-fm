@@ -4804,6 +4804,48 @@ Astra sent its 729 MAGE donors and asked for a split balanced by population befo
 families locked (653516218). Done and answered (653517499, the file attached): `donor_split.py --keep
 --within-population` (9fe3d59, five tests), `interim/variants/donor-split-1000g-v2/`, paper repository 1af9731.
 MAGE: train 506, validation 77, test 146; every population in each part; all 84 ATAC-seq people and every
-placement of v1 unchanged, so `atac-rest-v2` and `-v3` stand; 8 MAGE donors in families the runs have seen stay
+family v1 placed as seen or balanced unchanged (astra's correction, 653518520: 575 of the 3,202 panel members,
+322 of the 729 MAGE donors, did move, all from families v1 had placed by hash; astra's cross-check passed),
+so `atac-rest-v2` and `-v3` stand; 8 MAGE donors in families the runs have seen stay
 in training (the same 8 astra flagged). Astra cross-checks it; nothing else is owed on the split unless it finds
 something. The handoff's line "astra may send the MAGE list" is closed by this.
+
+### State at 2026-12-21 14:39 CET (after a reset at 14:14): AlphaGenome on wide v3 queued behind the trainer's restart, mito-v5 built, head-arm times corrected
+
+**Head arms (6978726 JEPA encoder, 6978727 the control): second interval read at 14:33.** 1.78 and 1.30 s a
+step over steps 1,000 to 2,000; ends 04:23 and 00:22 on 22 Dec; kept checkpoints at 5,000 steps at 16:01 and
+15:22, at 10,000 at 18:29 and 17:10. Readings (a scoring job of about 70 minutes after the later checkpoint):
+**about 17:13, 19:41, and 05:35 on 22 Dec.** Posted under Anton's question (653523120, replaced once: the first
+send went out with blank times, see the memory on substituted values); both jobs' comments carry the times.
+`train_loss` 0.0000 from step 2,000 in `metrics.csv` is the recipe's (the trainer's run-a shows the same);
+the heads' own losses and update counts are in `xheads.csv` (93 to 247 updates a head at step 2,000).
+**Owed at each reading:** as the entry of 14:05 says. The event stream is throttled until about 18:00 (the
+5-hour window): no job end wakes me; my own background waits do.
+
+**AlphaGenome on `track-wide/v3`: job 6979434**, gpu13, `afterany:6943260` (the trainer's 64 bp full run,
+which its swap cancels at the next checkpoint, about 15:25; its restart is chained `afterany` mine through
+`restart-21dec/after.job`; the trainer's offer 653521895, answered 653522976). The script now takes its card
+through the shared `pickcard.sh` (20 GB needed), runs from `.worktrees/run-ag-wide3` (0838e24).
+**Scoring job 6979519** (`afterok`, compute): `track-wide/v3/score/score-v3.sbatch` writes `v3-all.json`
+(AlphaGenome folds against frame + protein 380,000 and all-normal 320,000) and `v3-no-splice.json`.
+**Owed:** read both, checks first (the unchanged 3,457 channels must read as the interim: AlphaGenome 0.613,
+ours 0.572), then the table by assay in the genomic benchmarks topic for the writer (best per column bold with
+a medal, a date-time per measurement, both models named in full), the paper repository, then remove
+`.worktrees/run-ag-wide3`. If 6979434 fails: rerun at the trainer's 21:10 pause, not before its restart.
+
+**Mitochondria (owed item 6): read and closed with `mito-v5`** (2cf08f2, paper repository 31848d9
+`results/mito-v5/`, posted 653523712 for astra's check). The 12 "long" scaffolds are not inverted two-copy
+forms: eleven are the circle read round 1.2 to 3.8 times with passes that differ in a stretch or two.
+`turn_read_by_rule` cuts the middle turn when the passes agree as the rule asks and the turn's genes read
+through: 5 new records (*Anolis sagrei*, *Trichomycterus rosablanca*, *Nerophis ophidion*, *Vanacampus
+margaritifer*, *Gnatocerus cornutus*), 769 of 850 roster species; 9 refused with their measures
+(`scaffolds-read-by-rule.tsv`). **Waits on astra's check, then the trainer's sampler check; today's restart
+keeps `mito-v4`.**
+
+**Upstream NX-AI/KronLSTM pull 1: approved by the maintainer at 13:23 CET, mergeable.** The rebase question to
+Anton is withdrawn (653518334): a force-push would replace the approved commits. Look tonight whether it is
+merged; then remove `upstream-pr/KronLSTM-pr1-fix` and `-on-main`.
+
+**Astra's cross-check of the donor split v2 passed** (653518520; my wording corrected above).
+
+**Still owed:** the nightly retro and diary lines of 20 and 21 Dec.
