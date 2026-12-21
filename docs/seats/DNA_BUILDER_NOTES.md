@@ -5113,3 +5113,16 @@ person-specific parts, windows resampled together (07005d9, tested, pushed). **T
 for both readings (the benchmark's definition, the commit, the job ids); the trainer's two arms when it
 names checkpoints; the head arms' 30,000-step reading at about 02:35 on 22 Dec; remove
 `donor-score/smoke` and, once the trainer's tuning run has started, `donor-draw/smoke1`.
+
+### 2026-12-21 20:57 CET: the trainer's plan for its two arms (653638452, an info), and what I owe from it
+
+The arms start from the full run's kept **120,000-step** checkpoint at about 02:40 on 22 Dec and end about 07:45:
+"donor windows on half of the human windows" and its control "the same tuning without donor windows", 5,000
+steps each at 131 kb on a small card. The trainer names the checkpoints; **I run the score**, on
+`donor-score/validation-8-people`, **with the 120,000 checkpoint itself in the same job** (my reading is at
+115,000; a gain of both arms could be the full run's own). One job, three labels (`before-tuning-120000`,
+`tuning-without-donor-windows-5000`, `tuning-with-donor-windows-5000`), CODE at 07005d9 or later so the
+report has `pairs`; about 7 minutes of compilation and 34 minutes a label. The 120,000 checkpoint may be scored
+as soon as it exists (when the 30,000-step reading of the head arms is done, about 02:35): the bench refuses a
+label twice, so then leave it out of the arms' job. The trainer's merge of this branch at 8f8230b is under its
+suite (job 6982701, due about 21:55); 07005d9 goes with its next merge.
