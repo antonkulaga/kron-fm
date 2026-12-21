@@ -2812,3 +2812,37 @@ everything is behind the 18-genome megabase run at equal steps.**
   nvidia-smi each second; the reader passes a long sequence in 131 kb pieces). Posted (653518969). An
   order-turned rerun (6979274, `vram/infer-vram-order.sbatch`) says whether the 131 kb peak was the first start:
   correct the post if it changes.
+
+21 Dec 18:10 CET. **Back after the 5-hour limit (14:41 to 18:00). The full run is restarted (C18); the megabase JEPA is past 30,000 on its way to 150,000; the board's order is fixed.**
+- **Restart done 15:41: `swap-to-c18.sh` cancelled 6943260 at its 114,000 checkpoint, the builder's AlphaGenome
+  job ran its 10 minutes, then 6980109 (`N-SCRATCH64FULL-SP-C18`, gpu13 card 0, code `run-51196a2`, `--init` from
+  C17's `checkpoint-step114000.pt`, AVG=0, `atac-rest-v3-bin32` as head `atacrest`).** First evaluation: fixed-window
+  loss 1.627 at 115,000 (C17: 1.630 to 1.634 from 104k to 113k); the new head 0.545 over 272 channels after 218
+  labelled updates. Posted (653587927). Its log says "readout rows matched to the checkpoint's channels by id:
+  dnase196b 1022 of 1023 kept, rna462b 1613 of 1614 kept": one channel each not carried over; ask the builder
+  whether that is expected. 24-track row at 115,000: 6981467 (also the first test that the benchmark code,
+  the builder's `run-cpg`, loads a checkpoint with the new head). **Board loop: `eval2080/panel/auto_panel10.sh` in
+  the tmux session `kron-dna-auto-panel`** (herdr's server is not reachable from this session: `herdr tab list`
+  says none at either config path), with C18 mapped to `scratch64full`; `submit_one.sh` takes `run-51196a2` for
+  `scratch64full-12Xk` and later; 120,000 comes at about 02:40.
+- **Megabase JEPA on everything at 30,000: 0.504 against the megabase-window experiment's 0.526, -0.023 [-0.038,
+  -0.007]** (131 kb of context 0.491 / 0.512); per genome: human +0.012 [-0.008, +0.048], human T2T -0.050, mouse
+  -0.048, mouse T2T -0.062, cattle -0.021, rat -0.090 (each clear of zero). Posted to Anton (653585596, his "Any
+  jepa progress"); kept table edited. **The long run is 6979125, step 32,650 at 18:01, 1.03 s a step; readouts
+  armed at 50k, 100k, 150k (`pwf-megabase-everything-<k>k-context-1mb.log`), each against the megabase-window
+  experiment at 30,000 and with the run's own 30,000 beside it; due about 23:20, 22 Dec 13:40, 23 Dec 04:00.**
+  Anton, 15:xx in human decisions: "so 150K steps with all the stuff including other species"; astra answered
+  yes. He named no option for 21:10: **the default stands, the 6 Dec run ends at its limit at 21:10 and waits;
+  then edit the keep `hd-cards-tonight` with the outcome.**
+- **Board (Anton 653558289, "why sorting is weird"; astra found the hidden average): `board/render.py` now orders
+  by visible columns only (rank on the three held-out tests, ties by the 5-test rank, incomplete rows newest
+  first), a tie shares its medal, and the full run shows as training (`LIVE_DIRS` lacked C17 and C18). Posted anew
+  and answered (653586784).** **Owed: the reference models A, A3, D and F still carry letters (`NAME` in
+  `render.py`); their history is in the status file (F: 10 layers, D's recipe with block JEPA, November; A3: A
+  restarted with apes and four more heads): name them in words.**
+- Inference memory, both orders measured: the first start of a session peaks at 3.9 to 4.0 GB (kernels compile),
+  afterwards 2.1 GB at 131 kb and 2.2 GB at 1 Mb of context; post 653518969 rewritten.
+- **Still owed:** the sync of `dna-builder` into main (its 4c9a2f0 resume check, ed823a8, 145132f); the JEPA lists
+  with `tss3-stranded-v4-v2const-bin8` and `atac-rest-v3-bin8` in a new folder; the megabase run on 18 genomes
+  with the KronLSTM track encoder when a card frees; the donor tuning run's sizing (the builder has not said what
+  reads the haplotypes); the builder's and astra's answer on the two per-strand oddities of the averaged stores.
