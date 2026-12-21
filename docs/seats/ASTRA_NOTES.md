@@ -546,3 +546,7 @@ Anton [settled the split rule](https://longevity-genie.zulipchat.com/#narrow/nea
 ## JEPA track coverage, 20 Dec
 
 Anton [clarified the inventory boundary](https://longevity-genie.zulipchat.com/#narrow/near/653355426). The active KronGenome manifests are the starting point. Include tracks added since those manifests, across species, with provenance and replicate/version relationships. Review coverage against the resulting inventory and verify the sampler and loss consume each training source. Check evaluation-only records for leakage.
+
+## Track scoring and brainstorming audit, 21 Dec
+
+Active. Done when a reproducible check separates evaluation-label scaling from model performance, identifies exactly matched experiments, and maps prior proposals to implementations and measured outcomes. Deliver evidence, tests and remaining gaps to Anton and coordinate any scorer change with the builder. Keep the published scores intact.
