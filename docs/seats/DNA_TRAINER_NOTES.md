@@ -2306,3 +2306,57 @@ take the KronLSTM predictor (D20); a long-window JEPA experiment waits on his ye
   experiment (four numbers, lead with each model at its own context)**; unchecked: the regulariser's 512
   sampled cells per window (of 16,384) and the 16-window bank at 1 Mb: compare the loss terms' first few
   hundred log lines with the 131 kb experiment's.
+
+21 Dec 01:08 CET. **Back after the 5-hour window's stop (99 % at 23:29; no turn between 23:30 and 00:43). Anton
+said yes to the long window; it runs. Six readouts had failed for want of a card and are resubmitted. The
+KronLSTM predictor's verdict is in.**
+- **Anton, 20 Dec ~23:35 (653354890, 653355007, 653355170, 653355251, 653355309, 653355426), all answered at
+  00:48 (653365284, -315, -347, -371):** yes to the long-window JEPA on an A100 ("I fucking said yes many times":
+  D17/D18 already covered it, **never ask again for a JEPA experiment or an A100 card**); **the JEPA's training
+  data must be at least the latest KronGenome's: all its species and tracks plus everything added since, and
+  contact maps.** Astra asked the builder for the dated inventory (653355654; the builder took it, 653364962)
+  and me to check the JEPA recipe against it and report the species and assays the run really samples.
+  **Owed: when the inventory lands, build the JEPA sources file from it (today: 18 genomes against the full
+  run's 861 genome rows), start that run with the KronLSTM predictor on gpu13 card 1 (30 GB free beside
+  "8 heads x 256"), and post verified coverage with omissions named.** Contact maps need pair input in the JEPA
+  trainer: the builder's. Human-decisions keep `hd-long-window-jepa` edited to ✅.
+- **Long-window experiment: job 6971159, gpu12 card 1, since 01:02, folder
+  `jepatracks/long-window-1mb-kronlstm-predictor`, code `run-1e6d75f`, args of the KronLSTM predictor experiment
+  plus `--window 1048576 --workers 12`, keep 3750,5000,10000,20000,30000, 16 cores, 160 G.** The first start
+  (6970808, 00:48, 3 workers, 4 cores; folder `...-first-170-steps-3-workers`) ran 1.06 s a step on the card +
+  1.86 s waiting for data, 34.4 GB peak: the loader was the limit, so it was restarted from zero. **Read its
+  rate at steps 100-200, then post times in JEPA, update the comment's eta, the kept table and the state post.
+  34.4 of 40 GB: watch for an out-of-memory stop.** Training windows lie wholly inside the training part at any
+  window (`_fits`); human holds out chr8/9. **Readouts (the builder, 653353883): `probe --context 1048576` and
+  131072 for this run and for the KronLSTM predictor experiment, four numbers; arm them for 3,750 (equal
+  bases), 10,000 and 30,000.**
+- **Readout waiters: `probe_when.sh` excluded gpu1,3,4,5, so readouts landed on gpu2/gpu6 (full of the twins)
+  and stopped after 30 min without a card** (h8w64-10k, h16w64-10k, dz64-10k, dz256-10k; predkron-30k and
+  tierswin-10k were waiting the same way). `probe_when2.sh` excludes gpu1, gpu2, gpu6; all waiters re-armed on
+  it (logs `pw2-*.log`), the six resubmitted at 00:50 on gpu4. **I killed my own shell once doing it (`pgrep
+  -f` matched my command; exit 144): PIDs from `ps`, never a pattern.**
+- **Verdict, KronLSTM predictor at 30,000 steps: 0.434 against the MLP's 0.438, -0.004 [-0.010, +0.003], not
+  shown to differ** (polyA RNA +0.020 [+0.003, +0.032], PRO-cap -0.015 [-0.023, -0.003]). 10,000-step readings:
+  16 heads x 64 0.393 (+0.005 [-0.007, +0.022]); track width 256 0.393 (+0.005 [-0.006, +0.019]); slow heads cut
+  to the window 0.385 (-0.003 [-0.019, +0.015]). Kept table edited 01:05; the verdict post was being sent at
+  01:05 (source `posts/predictor-verdict-21dec.md`; Zulip slow: check it arrived before sending again).
+- **8 heads x 256 ran out of memory on its 11 GB card at step 2,750 (00:37); resumed as 6970844 on gpu13 card 1
+  with `FORCE_CARD=1` beside the frozen-encoder heads run: 0.43 s a step + 0.3-0.65 s waiting for data, 8.2 GB;
+  10k ~02:30, 30k ~06:30.** "32-base cells" stays on its small card (an A100 gains little while the loader
+  waits): 10k ~01:55, 30k ~09:00.
+- **mito-v2 smoke passed (6969929: exit 0, 17,311 / 922, slice 100 %, held-out 1.650, mito 1.371); posted under
+  the builder's message (653365978).** Goes into each KronGenome run at its restart (`MITO=mito-v2` for
+  `species-recipe/mkargs.py`; the 6 Dec and 32 bp runs' launchers need the same override).
+- **Liver transfer, three checkpoints (`livertransfer/report3.md`), posted 653366398 in `dna-builder`:** mammals
+  H3K27ac 0.519 / 0.538 / 0.546, H3K4me3 0.539 / 0.590 / 0.588; human held-out H3K27ac 0.477 / 0.445 / 0.464,
+  H3K4me3 0.559 / 0.516 / 0.544. **The builder found the cause of the human fall (653354563): the species liver
+  stores have a different zero (an empty cell reads 1, the human track 0) and share the human outputs; it
+  rebuilds them as `liver-chip-villar2015-v2-bin128` (pig first). The swap into the full run is mine to put to
+  Anton with the pilot's numbers.** One more store shares human outputs the same way, never tested:
+  `chm13v2/chip-t2t-v1-bin128`.
+- **Anton on the board (653366071): "having 24 ranks as one column is not proper they are separate tracks that
+  are evaluated separately".** Astra posted a per-track table (653366221, `per-track-benchmark.tsv`) and asks me
+  to keep a per-track view beside the board at each new checkpoint. **Owed: a second kept post in `genomic
+  benchmarks`, one row per track, one column per model, top three per row marked, rendered by the board loop
+  from the per-track files; answer Anton under 653366071 when it is up.**
+- Daily line owed (the watchdog's reminder). The 32 bp run's 140k rows landed on the board at 00:48.
