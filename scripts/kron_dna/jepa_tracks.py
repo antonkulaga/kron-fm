@@ -1067,7 +1067,10 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
             continue
         is_signed = np.repeat(np.array(src.table.signed), src.table.features)
         sharp = np.repeat(np.array(src.table.bins) <= readout_cell, src.table.features)   # at 64: every store
-        cols = np.flatnonzero(is_signed if methylation else ~is_signed & (sharp | (readout_cell >= 64)))
+        # --methylation reads the methylation stores alone: until 21 Dec 2026 it read every signed column, so a
+        # value store (reporter assay, missense scores) of a source was scored as methylation with them
+        is_methyl = np.repeat(np.array(src.table.methyl), src.table.features)
+        cols = np.flatnonzero(is_methyl if methylation else ~is_signed & (sharp | (readout_cell >= 64)))
         if not len(cols):
             skipped.append(sp["name"])
             continue

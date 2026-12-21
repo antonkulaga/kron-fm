@@ -347,7 +347,7 @@ def test_a_methylation_cell_reads_standardised_and_an_unknown_cell_reads_zero():
     v[:, 0] = [0.0, 1.0, 0.0, 1.0, np.nan, np.nan, 1.0, np.nan]       # known mean 0.6, spread 0.49
     v[2, 1] = 0.5                                                      # one known value: spread floored
     t = J.TrackTable({"m": sparse_store(v, 64)}, cell=64)
-    assert t.signed == [True] and t.n == 2
+    assert t.signed == [True] and t.n == 2 and t.methyl == [True]
     mean, std = t.stats[0]
     np.testing.assert_allclose(mean, [0.6, 0.5], atol=1e-3)
     np.testing.assert_allclose(std[0], np.std([0, 1, 0, 1, 1]), atol=1e-3)
@@ -362,6 +362,7 @@ def test_a_methylation_cell_reads_standardised_and_an_unknown_cell_reads_zero():
 def test_sparse_cells_finer_than_the_read_bin_average_over_the_known_ones_alone():
     v = np.array([[1.0], [np.nan], [3.0], [5.0], [np.nan], [np.nan], [np.nan], [-1.0]], dtype=np.float32)
     t = J.TrackTable({"v": sparse_store(v, 32, kind="value_binned")}, cell=64)
+    assert t.signed == [True] and t.methyl == [False]      # a value store is signed and is no methylation
     mean, std = t.stats[0]
     x, _ = t.read(0, 256)
     z = (v[:, 0] - mean[0]) / std[0]

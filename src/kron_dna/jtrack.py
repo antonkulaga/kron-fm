@@ -204,6 +204,9 @@ class TrackTable:
         self.read_bins = [self.cell if self.finest is None else 1 if st.kind == "cpg_sites"
                           else min(max(b, self.finest), self.cell) for st, b in zip(self.stores, self.bins)]
         self.signed = [st.kind == "cpg_sites" or st.kind in self.SPARSE for st in self.stores]
+        # which of the signed stores are methylation (single sites or a binned fraction): a readout "of the
+        # methylation" reads these alone; a value store (a reporter assay, a model's scores) is signed and is not
+        self.methyl = [st.kind in ("cpg_sites", "fraction_binned") for st in self.stores]
         self.stats = [sparse_stats(st) if st.kind in self.SPARSE else None for st in self.stores]
         for name, b, rb in zip(self.names, self.bins, self.read_bins):
             if self.cell % rb or (max(b, rb) % min(b, rb)):
