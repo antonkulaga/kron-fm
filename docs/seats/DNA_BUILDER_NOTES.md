@@ -4600,3 +4600,33 @@ rows not joined): retry.
   environment: `tests/layers/test_kronlstm_plain.py` 24 passed, none skipped or failed, on the pull request branch
   with the fix (ba1ff7d) and again merged into upstream main (3688183). **Still not pushed**: the next session
   pushes it as a fast-forward of the fork branch and comments on the pull request (steps in "In flight" above).
+
+### State at 2026-12-21 07:45 CET: head and cell results posted, the upstream fix pushed, two stores in their handover checks
+
+The weekly usage window is at 94 % (resets Friday 09:00 CET): job ends do not wake this seat. Look with `squeue`.
+
+- **Head width and depth apart: posted 653426954** (paper repository `results/head-width-and-depth/`). Width
+  alone (256 x 1 against the trainer's fresh 128 x 1 of 15 Dec) +0.021 [+0.002, +0.035]; depth alone +0.000
+  [-0.012, +0.014]; a second layer on the wide head -0.006 [-0.014, +0.002]. One seed, 563 updates a head.
+  Worktree `.worktrees/run-headfit` can be removed (no job uses it).
+- **JEPA cells at matched context, 10,000 steps: posted in the same message** (`results/jepa-cell-size-matched-context/`):
+  16-base cells 0.378, 64-base cells 0.361, 64 minus 16 = -0.017 [-0.026, -0.007]. **Owed: the 30,000-step
+  verdict** (twin job 6972704 at step 25,800 at 07:40; waiter 6972976 queues the readout into
+  `jepa-cell-matched/readout-step30000.json`); post under 653374758; then remove `.worktrees/run-cell-matched`.
+- **Upstream pull request NX-AI/KronLSTM pull 1: fix pushed** (ba1ff7d on the fork branch `kronlstm-plain`, a
+  fast-forward; 24 tests passed on the branch and merged into upstream main) **and the review answered**
+  (issuecomment-7904041144). Told Anton and astra in 653427344. It waits for the maintainers. Worktrees
+  `upstream-pr/KronLSTM-pr1-fix` and `-on-main` can be removed once it is merged.
+- **Sidecars complete** (astra told, 653427504; paper repository updated).
+- **`tss3-stranded-v4-v2const-bin8` assembled (job 6968139, 10 h 12 min).** Handover checks running: identity and
+  `replaces` (job 6975068, `stranded-reps-v4/handover8.sbatch`, outputs `identity-…-bin8.json`,
+  `replaces-…-bin8.json`), source check on chr1 in 16 parts (array 6975069, `source-check-tss3-stranded-v4-v2const-bin8/`;
+  `collect_source_checks.py` reads them). **Owed:** read all three, one line to the trainer (the JEPA reads this
+  family at 8 bases), write its sidecar (`store_samples.py --only`), then remove `.worktrees/run-const`.
+- **`atac-rest-v1-bin32` built** (357 channels, 2 h 16 min; built-in check r at least 0.9985; constants in the
+  range of `atac-v2`). Sidecar written: every channel has a donor; 120 treated, 9 modified, 9 disease; **62 of
+  the 69 "extremely low read depth" experiments are one K562 compound series** (non-zero mean 1.91 against 0.77
+  for the rest); 3 of the 100 lymphoblastoid donors are shallow. Source check on chr1 in 8 parts: array 6975086
+  (`atac-rest-v1/source-check-atac-rest-v1-bin32/`). The 8-base build (6973014) runs since 05:53. **Owed:** read
+  the source check; hand the store to the trainer with these facts and the donor split; its 8-base sidecar when
+  that build ends (`sidecar-channel-lookup.tsv` already lists it).
