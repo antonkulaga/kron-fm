@@ -3138,3 +3138,25 @@ everything is behind the 18-genome megabase run at equal steps.**
   takes 3 s, corrected by the builder at step 1,000 (about 00:15). About 65 small-card hours for the three.
   **Told Anton in JEPA (653674215) with what each difference says and that he can say stop. Owed: these arms as a
   section of the kept table at the 50,000 update; the builder posts the readings.**
+
+21 Dec 23:38 CET. **The megabase JEPA on everything reads 0.525 at 50,000 steps; posted with the chart; the three head arms run.**
+- **Readings at 50,000 (checkpoint 23:10; jobs 6983372, 6983396, 6983395, 6983394, per genome 6983373), 24 tracks:
+  0.525 at 1 Mb of context. Against its own 40,000 +0.007 [-0.003, +0.019] (total RNA +0.039 [+0.017, +0.060],
+  histone +0.009 [+0.002, +0.016], ATAC-seq +0.007 [+0.002, +0.012] up); against the megabase window on 18 genomes
+  at 30,000 (0.526) -0.002 [-0.011, +0.011]; against the older four-window JEPA at 90,000, at 1 Mb (0.519) +0.006
+  [-0.012, +0.029] with total RNA +0.078 [+0.010, +0.142] and ATAC-seq -0.011 [-0.018, -0.004], at 131 kb 0.499
+  against 0.517, -0.018 [-0.037, +0.001].** Read at 131 kb the run went 0.491, 0.504, 0.499: the gain comes with
+  the long context, and the head arms train on 131 kb windows (said to Anton). Held-out prediction loss 1.020 over
+  47,500 to 50,000 (column `pred` of the held-out rows of `metrics.csv`; 1.031 at 40,000). Per genome against the
+  18-genome run: human +0.022 [-0.002, +0.051], mouse T2T -0.078 [-0.099, -0.033], the rest not shown to differ.
+- **Posted to Anton in JEPA under his question (653688202, source `posts/megabase-50k.md`, chart
+  `posts/megabase_curve.py` with the 50,000 point and the older encoder's line; the 40,000 chart is
+  `megabase-curve-40k.png`); kept table edited (two new sections: against the older encoder, the three head
+  runs); state post rewritten 23:35; milestone line posted (`posts/milestone-2026-12-21-megabase-jepa-50k.md`).**
+- **The builder's three head arms started 23:15: frozen 6983397 (gpu10), "the encoder trained too" 6983402 (gpu8),
+  "from random weights" 6983406 (gpu9); it posts the readings and corrects the times at step 1,000 (about 00:15).**
+- **Waiters for 100,000 (about 14:00 on 22 Dec; 1.07 s a step from 46,250 to 51,250): 1079396 (against the megabase
+  window on 18 genomes), 3826641 (against its own 50,000 and 40,000), 3826639 and 3826640 (against the older
+  encoder at 1 Mb and 131 kb); 1079397 for 150,000 (about 04:20 on 23 Dec). No per-genome waiter for 100,000 yet:
+  `species_when2.sh` as 1514805 was armed, arm it tomorrow.** The megabase job's comment says the new times.
+- The 32 bp run of 8 Dec reached 150,000; the panel loop runs its board jobs (started 23:05).
