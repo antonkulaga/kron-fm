@@ -29,7 +29,7 @@ import typer
 FIELDS = ("experiment", "source", "measured", "role", "condition", "species", "biosample_term", "biosample_term_id",
           "biosample_class", "donors", "n_donors", "sex", "age", "age_units", "life_stage", "health_status", "ethnicity",
           "strain", "treatment", "genetic_modification", "disease", "encode_experiment", "encode_assay", "encode_status",
-          "encode_audit_error", "encode_audit_not_compliant", "replication_type")
+          "encode_audit_error", "encode_audit_not_compliant", "replication_type", "annotation_via")
 RECORDS = ("binned.json", "dense.json", "methyl.json", "cpg.json", "values.json")
 
 
@@ -40,20 +40,39 @@ def inventory_module():
     return mod
 
 
-def channel_rows(record: dict, genome: str, table: dict, key) -> list[dict]:
+def channel_rows(record: dict, genome: str, table: dict, key, lookup: dict | None = None, elsewhere=None) -> list[dict]:
     """One entry per channel of ``record``: its id and the ``FIELDS`` of the table row of its experiment on this
     genome (``table``: (genome, experiment) -> rows; a row of the channel's own assay is preferred where an
-    experiment name serves two assays). A channel without a row keeps its id and experiment and empty fields."""
+    experiment name serves two assays). A channel without a row keeps its id and experiment and empty fields.
+
+    ``lookup`` (channel id -> (experiment to take the annotation from, donor or '')) serves a channel whose stored
+    experiment name is our own: reads realigned to another assembly under a name of ours, the multiply placed
+    twin, a rebuilt store whose names carry its version. The annotation is that experiment's row on this genome,
+    else on any genome (``table`` under ``("*", experiment)``), else ``elsewhere(experiment, assay)`` (the source's
+    own record); the channel keeps its own ``experiment`` and says where the annotation came from
+    (``annotation_via``). A donor the lookup names fills an empty one."""
     ids = list(record.get("ids") or [])
     tracks = record.get("tracks") or [{} for _ in ids]
     assays = record.get("assays") or []
     out = []
     for k, (i, t) in enumerate(zip(ids, tracks)):
         e = key(dict(t, id=t.get("id") or i))
-        rows = table.get((genome, e)) or []
         assay = t.get("assay") or (assays[k] if k < len(assays) else "")
-        row = next((r for r in rows if r.get("assay") == assay), rows[0] if rows else {})
-        out.append({"id": i, **{f: row.get(f, "") for f in FIELDS}, "experiment": e, "annotated": bool(row)})
+        via, donor = (lookup or {}).get(i, ("", ""))
+        rows = table.get((genome, e)) or []
+        if via and (not rows or not any(r.get("donors") for r in rows)):
+            other = table.get((genome, via)) or table.get(("*", via)) or []
+            if not other and elsewhere is not None:
+                found = elsewhere(via, assay)
+                other = [found] if found else []
+            rows = other or rows
+        else:
+            via = ""
+        row = dict(next((r for r in rows if r.get("assay") == assay), rows[0] if rows else {}))
+        if donor and row and not row.get("donors"):
+            row["donors"], row["n_donors"] = donor, "1"
+        out.append({"id": i, **{f: row.get(f, "") for f in FIELDS}, "experiment": e, "annotated": bool(row),
+                    "annotation_via": via if row else ""})
     return out
 
 
@@ -68,12 +87,39 @@ def summary(store: str, genome: str, kind: str, channels: list[dict]) -> dict:
 
 
 def main(annotated: Path, tracks: Path, out: Path, write: bool = False,
-         only: str = typer.Option("", help="GENOME/STORE: that store alone")) -> None:
+         only: str = typer.Option("", help="GENOME/STORE: that store alone"),
+         lookup: Path = typer.Option(None, help="a table (genome, store, id, metadata_lookup, donor): channels "
+                                                "whose annotation is another experiment's"),
+         encode: Path = typer.Option(None, help="sample_annotation.py's ENCODE folder, for a looked-up accession "
+                                                "the table has on no genome")) -> None:
     key = inventory_module().experiment_key
     table: dict = {}
     with annotated.open() as f:
         for r in csv.DictReader(f, delimiter="\t"):
             table.setdefault((r["genome"], r["experiment"]), []).append(r)
+            table.setdefault(("*", r["experiment"]), []).append(r)
+    looked: dict = {}
+    if lookup is not None:
+        with lookup.open() as f:
+            for r in csv.DictReader(f, delimiter="\t"):
+                looked.setdefault((r["genome"], r["store"]), {})[r["id"]] = (r["metadata_lookup"], r.get("donor", ""))
+    elsewhere = None
+    if encode is not None:
+        spec = importlib.util.spec_from_file_location("sample_annotation", Path(__file__).with_name("sample_annotation.py"))
+        sa = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sa)
+        csv.field_size_limit(10 ** 9)
+        reports = {}
+        for name in ("report-experiments.tsv", "report-audit.tsv"):
+            with (encode / name).open() as f:
+                f.readline()
+                reports[name] = {r["Accession"]: r for r in csv.DictReader(f, delimiter="\t")}
+
+        def elsewhere(accession: str, assay: str):
+            if accession not in reports["report-experiments.tsv"]:
+                return None
+            return sa.annotate([dict(group="", assay=assay, genome="", experiment=accession, target="", biosample="",
+                                     stores="")], reports["report-experiments.tsv"], {}, {}, reports["report-audit.tsv"])[0]
     table_md5 = hashlib.md5(annotated.read_bytes()).hexdigest()
     lines = []
     for g in sorted(x for x in tracks.iterdir() if x.is_dir()):
@@ -90,7 +136,7 @@ def main(annotated: Path, tracks: Path, out: Path, write: bool = False,
                 continue
             if not record.get("ids"):
                 continue
-            channels = channel_rows(record, g.name, table, key)
+            channels = channel_rows(record, g.name, table, key, looked.get((g.name, s.name)), elsewhere)
             lines.append(summary(s.name, g.name, kind, channels))
             if write:
                 (s / "samples.json").write_text(json.dumps(dict(

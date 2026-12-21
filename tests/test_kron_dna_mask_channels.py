@@ -119,3 +119,28 @@ def test_every_channel_gets_its_experiments_row_and_a_channel_without_one_keeps_
     assert c[3]["experiment"] == "lonely" and c[3]["donors"] == "" and c[3]["measured"] == ""
     s = ss.summary("store", "hg38", "binned.json", c)
     assert (s["channels"], s["annotated"], s["donor"], s["sex"], s["age"], s["condition"]) == (4, 3, 3, 3, 2, 1)
+
+
+def test_a_channel_under_a_name_of_ours_takes_another_experiments_annotation_and_keeps_its_own_name():
+    ss = load("store_samples")
+    key = ss.inventory_module().experiment_key
+    record = dict(ids=["ENCSR9", "ENCSR9multi", "H3K27ac", "plain"], assays=["ATAC-seq"] * 4,
+                  tracks=[dict(id="ENCSR9", experiment="ENCSR9tu", assay="ATAC-seq"),
+                          dict(id="ENCSR9multi", experiment="ENCSR9tm", assay="ATAC-seq"),
+                          dict(id="H3K27ac", experiment="liver_v2_H3K27acu", assay="ChIP-seq"),
+                          dict(id="plain", experiment="ENCSR1", assay="ATAC-seq")])
+    hg = dict(assay="ATAC-seq", donors="", sex="female", measured="yes")
+    table = {("chm13", "ENCSR9tu"): [dict(assay="ATAC-seq", donors="", measured="yes")],   # a row of ours, no donor
+             ("*", "ENCSR9"): [hg], ("hg38", "ENCSR9"): [hg],
+             ("chm13", "liver_v1_H3K27acu"): [dict(assay="ChIP-seq", species="pig", measured="yes")],
+             ("chm13", "ENCSR1"): [dict(assay="ATAC-seq", donors="ENCDO5", measured="yes")]}
+    lookup = {"ENCSR9": ("ENCSR9", "ENCDO7"), "ENCSR9multi": ("ENCSR9", "ENCDO7"), "H3K27ac": ("liver_v1_H3K27acu", ""),
+              "plain": ("ENCSR404", "ENCDO0")}
+    c = ss.channel_rows(record, "chm13", table, key, lookup, lambda acc, assay: None)
+    assert [x["experiment"] for x in c] == ["ENCSR9tu", "ENCSR9tm", "liver_v2_H3K27acu", "ENCSR1"]   # names kept
+    assert c[0]["donors"] == c[1]["donors"] == "ENCDO7" and c[0]["sex"] == "female" and c[1]["annotation_via"] == "ENCSR9"
+    assert c[2]["species"] == "pig" and c[2]["annotation_via"] == "liver_v1_H3K27acu"
+    assert c[3]["donors"] == "ENCDO5" and c[3]["annotation_via"] == ""        # its own row had a donor: not replaced
+    far = ss.channel_rows(dict(ids=["z"], tracks=[dict(id="z", experiment="ours", assay="CAGE")]), "chm13", {}, key,
+                          {"z": ("ENCSR7", "")}, lambda acc, assay: dict(assay=assay, donors="ENCDO3", measured="yes"))
+    assert far[0]["donors"] == "ENCDO3" and far[0]["annotation_via"] == "ENCSR7" and far[0]["annotated"]
