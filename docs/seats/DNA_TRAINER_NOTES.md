@@ -2623,3 +2623,6 @@ training.** Answered run by run (653392889); written and pushed; the builder tol
   Astra also found eight ESM-2 missense channels marked "measured" in the sample table (a model's scores, an
   auxiliary head by design); the writer showed the 56 imputed DNase tracks of the wide benchmark are where
   KronGenome beats AlphaGenome 1 on DNase (653393178).
+- 03:59: **the dose check failed a third time (6973047, out of memory on gpu13 card 1 with 18 GB free): each arm
+  needs an A100 card of its own.** Not started; said in `fine-tuning` (info post). It waits for an A100 card
+  with no JEPA run queued for it; first step then: the 20-step check alone on the card, read its peak memory.
