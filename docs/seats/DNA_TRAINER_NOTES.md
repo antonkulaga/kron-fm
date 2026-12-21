@@ -2,6 +2,7 @@
 
 The state the DNA trainer's last holder left. State, not rules: the rules are the priming, `DNA_TRAINER.md` beside
 this file, and the kit's role `classes/trainer/TRAINER.md`.
+The diary, one dated line a day, is `DNA_TRAINER_DIARY.md` beside this file.
 
 _Seated 2026-11-10 22:30 CET by the session that ran the kron-dna loop since the morning (handout from the desk's
 secretary, on the maintainer's word)._
@@ -2846,3 +2847,78 @@ everything is behind the 18-genome megabase run at equal steps.**
   with `tss3-stranded-v4-v2const-bin8` and `atac-rest-v3-bin8` in a new folder; the megabase run on 18 genomes
   with the KronLSTM track encoder when a card frees; the donor tuning run's sizing (the builder has not said what
   reads the haplotypes); the builder's and astra's answer on the two per-strand oddities of the averaged stores.
+- 18:31: **Anton, "Explain 0.504, chart of its changes" (653591574): answered 653594427 with the chart** (`posts/megabase_curve.py` -> `megabase-curve.png`; points at 3,750 and 5,000 added: everything 0.409, 0.422; 18 genomes 0.448, 0.445). The flat stretch 20k to 30k is the cosine ending (a quarter of the peak at 20,000, zero at 30,000); the 18-genome run flattens too (0.524, 0.526). **Add the 50k, 100k, 150k points to the chart and post it with each reading.** Astra charts the per-track change 20k to 30k (653591796).
+- Anton's "so 150K steps with all the stuff including other species" answered (653589380): read as agreement with
+  the long run and no choice among A, B, C; the default stands at 21:10.
+- Rigger (653587167): gpu12's two A100 cards run a colleague's nanopore basecalling (bp2260, since about 10:41; genomics
+  work of the group, so allowed; only Anton's word to that colleague or the admins gets a card back); gpu11 was
+  drained by root on 17 Dec ("Kill task failed"), no return date. **Plan on gpu13's two cards.**
+- Builder (653591560): the `--init` id matching lost two readout rows at the restart, the mouse strains' shared
+  channels `mm10_b6:esc_atac` (dnase196b, column 609) and `mm10_b6:hep_rna` (rna462b, column 1036); they retrain
+  from 114,000 (C17 lost the same two at 91,000). Fix 55c4b80 on `dna-builder` (my yes given for its `cli.py`
+  change, 653592105): next sync. Read the strain rows of `xheads_genomes.csv` with that in mind.
+- **Donor tuning run: the builder builds a donor draw inside `genome-train`** (a share of a head's windows takes a
+  donor whose channel is observed, writes the donor's haplotypes into the window, trains that channel; diploid input
+  if the training path takes it; about 3 hours, from 19:30). The haplotype store has substitutions only and lacks
+  chr3, chr10, chr16. Then I size the run: from the full run's latest kept checkpoint, 131 kb windows, a small card.
+- `mito-v6` passed the sampler check (`mitocheck/check_sampler_v6.out`, 17,326 / 922; posted 653592184): next restart
+  and next JEPA list.
+- The second merge of `dna-builder` (dee4154, worktree `.worktrees/merge-21dec-evening`, branch
+  `merge-21dec-evening`, 798cdc2) is under test: 6981470 (gpu7), output `.worktrees/pytest-21dec-evening-6981470.out`.
+  **On pass: `git merge --ff-only merge-21dec-evening` in the clone (merge main into the worktree first if main
+  moved: notes commits), push, remove the worktree and branch.** Two `forward_split` CUDA failures for `v2l` are
+  known round-off (the builder's 145132f, in this merge or the next).
+
+21 Dec 18:37 CET. **Reset taken at about 620,000 tokens of context. Handoff: `handoff-21dec-1840.md` in the bench folder** (what runs with its due times, seven next moves in order, today's rules).
+- The full run at 115,000 reads 0.633 on the 24 tracks against 0.610 at 110,000, +0.023 [+0.012, +0.038] (paired,
+  `avgstores/pair105k.py scratch64full-115k scratch64full-110k`); posted with what changed and what is unknown
+  (653595796). The benchmark code loads C18's checkpoints.
+- Anton's correction of 18:27 (corrections file): name what changed in plain words first, its size and timing, then
+  what was measured and what is only a likely cause. My explanation of 0.504 is rewritten that way (653594427).
+- The builder's 55c4b80 passed its tests (653593282): merge it at the next sync.
+
+21 Dec 18:48 CET. **New session after the reset; handoff `handoff-21dec-1840.md` read. Nothing was submitted or cancelled; everything in its table runs.**
+- **Anton, human decisions 18:44: "If you think learning rate is too low can you fix it" (653598574). Answered
+  653599219 (source `posts/learning-rate-fixed.md`): it is fixed since 17:09, the long run's learning rate went from
+  zero back to 1.8e-4 of a 2.0e-4 peak at step 30,000 and falls to 1.5e-4 at 50,000, 1.0e-4 at 75,000, 0.5e-4 at
+  100,000, zero at 150,000** (`jepa_tracks.py` line 817: warm-up 500, then a cosine to `--steps`). Measured from the
+  run's `metrics.csv`, held-out prediction loss per 2,500 steps, lower is better: 1.030 before 30,000, 1.043 after
+  the change, 1.039 over 32,500 to 35,000 (1.034 at 35,000); the run's own held-out human correlation fell from
+  0.474 to 0.455. **The raise set the model back to about its level of step 20,000; say at the 50,000 reading
+  whether it passed 0.504, and read `metrics.csv` beside it.** The peak (2.0e-4) is untested and I said so.
+- Armed: the per-genome readout at 50,000 (`species_when2.sh`, pid 1514805, log `sw-megabase-everything-50k.log`,
+  result `species-megabase-everything-50k.json`, against the megabase-window experiment on 18 genomes at 30,000,
+  the run's own 30,000 beside it, list `sources-masked-dnase-21dec/sources-krongenome-tracks.json`).
+- Job comments updated with measured times and cards (megabase: card 1, 150,000 at about 03:40 on 23 Dec; full
+  run: card 0, 120,000 at about 02:40; the 6 Dec run ends 21:07:47 by `scontrol`, last `checkpoint.pt` 18:15 at
+  about step 223,000, kept 220,000).
+- The board's reference models are named in words since 18:20 (`render.py` `NAME`: "Nov 8-layer run [A] (524 kb
+  windows, no JEPA, from scratch)" and so on): that owed item is closed.
+- The panel loop submits at every 10,000th step only, so C18's first panel is 120,000 (about 02:40); its log is
+  empty until then. `watchdog.py unread` hangs from this session (stopped after 2 minutes): do not call it.
+- Not started, no dated job for them: new JEPA lists (`atac-rest-v3-bin8`, `mito-v6`, the single-replicate RNA
+  stores if the builder's answer on the averaged ones says so) in a new folder; the 6 Dec run's continuation
+  launcher (`--init`, `mito-v6`, `dnase-rest-v3-bin32`) and its 20-step check. gpu13's cards are held until
+  23 Dec 03:40 (megabase) and January (full run).
+- 18:55: **Reset taken at about 190,000 tokens (the watchdog's nudge at 170,000), at a quiet point. Handoff:
+  `handoff-21dec-1855.md` in the bench folder** (the 18:40 handoff's seven moves, still in order, with the
+  learning-rate answer and the armed per-genome waiter). The writer and astra answered Anton's learning-rate
+  question too, with the same figure (90.7 % of the peak at step 30,001).
+
+21 Dec 18:57 CET. **New session after the reset of 18:55; handoff `handoff-21dec-1855.md` read. Nothing was submitted or cancelled; the queue matches its table.**
+- Checked at 18:57: the five jobs of the table run (6979125, 6980109, 6759834, 6792655, 6981470); the waiters are alive
+  (`probe_when_full2.sh` 1079395, 1079396, 1079397; `species_when2.sh` 1514805; `board_loop.sh` 1928557;
+  `auto_panel10.sh` 1040786 in tmux `kron-dna-auto-panel`); the inbox is empty; main equals origin.
+- The new JEPA lists stay unbuilt, for a reason: `atac-rest-v3-bin8` (complete on disk, a new source `atacrest` on
+  human) and `mito-v6` are settled, but whether `tss890` moves to the averaged `tss3-stranded-v4-v2const-bin8`
+  waits on the builder's and astra's answer about the PRO-cap strands (653519755), and no run reads a new
+  "everything" list before a card frees on 23 Dec. Build them once, in a new folder, when that answer is in:
+  `mk_sources_krongenome.py` on C18's run record (it carries the `atacrest` head), then `mk_sources_everything.py
+  ... --mito-store mito-v6`; first reproduce `sources-masked-dnase-21dec/sources-krongenome-tracks.json` from C17's
+  record to be sure of the arguments.
+- Next, in the handoff's order: the merge's tests about 20:30, the 6 Dec run's end 21:07, the 50,000 reading 23:20.
+- 18:59: the job watcher woke me for six of the builder's jobs (`kron-dna-build-*`, let go): its donor-draw tests
+  failed after 43 s (6981884) and run again as 6981916 with a check on the full run's recipe (6981915, gpu2), so the
+  donor draw lands later than 22:30. Filed kit #1498: after `/clear` the prompt hook tells this session it "was
+  never given the base" although its start showed all five parts (the seat's repository differs from the working
+  directory); the line repeats at each prompt and needs no second read.
