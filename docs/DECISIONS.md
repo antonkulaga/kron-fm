@@ -285,3 +285,33 @@ against 0.387 (+0.006 [-0.018, +0.037], not shown to differ), with ATAC-seq, pol
 
 Rejected: restarting the running experiments tonight (it throws away 700 to 16,300 steps each); the MLP as the
 default until the 30,000-step verdict.
+
+## D21 — The JEPA trains on at least KronGenome's tracks and species, on long windows, with contact maps (2026-12-20)
+
+Anton, 20 Dec, 23:34 to 23:45 CET, in the repository's general chat and its human-decisions topic, on the
+trainer's ask whether a long-window JEPA experiment may start:
+
+- "I fucking said yes many times, I also said use A100", and before it: "We have A100 to do it and we have
+  contact maps, and in contact maps many parts are 1-2mb how the hac did you not use all our krongenome tracks
+  for JEPA?"
+- "I think training data must be similar to latest krongenome (that has many species and tracks)", then
+  "Also, tracks should be >= tracks on Krongenome, including many species", then, on "the latest running
+  KronGenome configuration": "I think since that configuration we had some new tracks, so please put there
+  everything we added".
+
+Decided: a JEPA experiment and an A100 card for it need no further go (D17 and D18 already said so; the
+trainer's ask of 23:23 was one too many). The long-window experiment runs (one 1,048,576-base window per step,
+KronLSTM predictor, started 21 Dec 00:48, restarted 01:02). The JEPA's training data is from now on at least
+what the latest KronGenome run reads, on every species it reads it on, plus every track built since, plus
+contact maps. The builder wrote the inventory (21 Dec 01:01: the JEPA experiments of 20 Dec read 8,138 of
+KronGenome's 10,573 experiments, on 18 genomes against 862, and no contact map) and builds what the JEPA code
+lacks: store kinds the loader refused (done, 8e85af2), a term for DNA without tracks (844 genomes and the
+mitochondria), contact pairs as a target. The trainer builds the source list from the KronGenome record
+(`mk_sources_krongenome.py`: 27 genomes with measured tracks today) and runs each stage as its code lands, with
+the species and tracks a run really samples named in its post.
+
+Why: a JEPA judged on fewer tracks and species than the model it should replace says little; contacts span 1 to
+2 Mb, beyond the 131 kb windows of every JEPA run so far.
+
+Rejected: keeping the 18-genome list for comparability with the experiments of 20 Dec (they stay as they are,
+as the window and architecture comparisons); waiting for all three code parts before any run with more tracks.
