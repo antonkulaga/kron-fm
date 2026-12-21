@@ -385,3 +385,16 @@ so no benchmark number rests on them.
 
 Rejected: keeping them because 90 of the 121 tissue conditions have no measured DNase-seq or ATAC-seq in our
 stores; restarting the two runs on the draining node gpu11 at once, where a stopped job cannot start again.
+
+## D24 — Exclude imputed assays and retain protein supervision (2026-12-21)
+
+Amends D23. [Anton clarified the scope](https://longevity-genie.zulipchat.com/#narrow/near/653486520)
+in the human decisions topic on 21 Dec. “I just wanted to get rid of the imputation data as it introduces bias,
+but additional data like esm-2 gives training signal from other modalities”.
+
+Exclude imputed assay targets, including the 121 Avocado DNase channels. Training against those predictions
+can teach the model the imputer’s biases. The masking and restart instructions in D23 still apply.
+
+Keep all eight ESM-2 missense scores as auxiliary targets in the protein task, four human and four mouse.
+They provide information from another modality. This supersedes the sentence in D23 that excludes every
+model output. A target’s source and purpose determine how it is used.
