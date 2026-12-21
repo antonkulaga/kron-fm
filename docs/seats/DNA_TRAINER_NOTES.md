@@ -2867,3 +2867,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   **On pass: `git merge --ff-only merge-21dec-evening` in the clone (merge main into the worktree first if main
   moved: notes commits), push, remove the worktree and branch.** Two `forward_split` CUDA failures for `v2l` are
   known round-off (the builder's 145132f, in this merge or the next).
+
+21 Dec 18:37 CET. **Reset taken at about 620,000 tokens of context. Handoff: `handoff-21dec-1840.md` in the bench folder** (what runs with its due times, seven next moves in order, today's rules).
+- The full run at 115,000 reads 0.633 on the 24 tracks against 0.610 at 110,000, +0.023 [+0.012, +0.038] (paired,
+  `avgstores/pair105k.py scratch64full-115k scratch64full-110k`); posted with what changed and what is unknown
+  (653595796). The benchmark code loads C18's checkpoints.
+- Anton's correction of 18:27 (corrections file): name what changed in plain words first, its size and timing, then
+  what was measured and what is only a likely cause. My explanation of 0.504 is rewritten that way (653594427).
+- The builder's 55c4b80 passed its tests (653593282): merge it at the next sync.
