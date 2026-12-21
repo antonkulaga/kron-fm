@@ -4797,3 +4797,13 @@ to v3's channels, intervals, and the table in the same topic.
 
 **Also answered:** the trainer's two `forward_split` failures (653512937, test tolerance in 145132f, 65 passed on
 a card); the rigger told of the faulty card (653511944).
+
+### 2026-12-21 14:13 CET: donor split v2 for astra (newer than the handoff of 14:06; read with the two entries above)
+
+Astra sent its 729 MAGE donors and asked for a split balanced by population before RNA training, with the ATAC
+families locked (653516218). Done and answered (653517499, the file attached): `donor_split.py --keep
+--within-population` (9fe3d59, five tests), `interim/variants/donor-split-1000g-v2/`, paper repository 1af9731.
+MAGE: train 506, validation 77, test 146; every population in each part; all 84 ATAC-seq people and every
+placement of v1 unchanged, so `atac-rest-v2` and `-v3` stand; 8 MAGE donors in families the runs have seen stay
+in training (the same 8 astra flagged). Astra cross-checks it; nothing else is owed on the split unless it finds
+something. The handoff's line "astra may send the MAGE list" is closed by this.
