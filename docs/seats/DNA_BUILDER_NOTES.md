@@ -4925,3 +4925,32 @@ closest other pass decides, said in the rule). **Waits for the trainer's sampler
 
 **Anton's "Explain 0.504, chart of its changes" (653591574, human decisions)** is about the megabase JEPA; astra
 took it (653591796). Not mine.
+
+### State at 2026-12-21 18:39 CET, before a reset for context size: 10,000-step reading posted, the donor draw is next
+
+**Head arms, 10,000 steps, posted under Anton's question (653596746):** fresh heads on the frozen JEPA encoder
+0.490, the control (fresh heads on the frozen KronGenome encoder) 0.515, -0.025 [-0.046, +0.001], 10 / 14
+tracks: not shown to differ, the gap unchanged from 5,000 (-0.026). JEPA encoder ahead on ATAC-seq
+(+0.017 [+0.011, +0.023]) and histone ChIP-seq (+0.025 [+0.009, +0.041]), behind on total RNA-seq
+(-0.103 [-0.176, -0.023]) and PRO-cap, in both readings. Paper repository row added. **30,000 steps: the arms
+end at about 02:04 (JEPA, 6978726) and 00:57 (control, 6978727) on 22 Dec; waiter 6978669 queues the scoring
+(27 minutes); reading at about 02:35: `python reading.py 30000` in the runs' folder, post under 653558404,
+add the row and the files to `results/heads-on-frozen-encoders/`, then say what 30,000 steps show and
+remove `.worktrees/run-heads-frozen`.**
+
+**The `--init` fix: tests through** (job 6981579, 112 passed, none skipped, the frozen-CLI comparison ran);
+the trainer said yes to the `cli.py` change and syncs tonight (653592105, answered 653593282). C17's own
+start at 91,000 lost the same two rows (the trainer's note).
+
+**`mito-v6`: passed astra's review and the trainer's sampler check (653592184).** Astra's wording is in the
+rule (commit after af63dff). Nothing owed.
+
+**The donor draw: the trainer's yes (653592105), build it now.** What it needs from me: the flag and its
+share, the donor read from `samples.json` of `atac-rest-v3`, a log line counting donor windows per
+evaluation, and which input it became. Its tuning run starts from the full run's latest kept checkpoint at
+131 kb on a small card and scores the 8 validation donors from `atac-rest-v2`. What I know of the code is in
+the handoff of this evening and in the entry above.
+
+**Anton, 21 Dec (human decisions, to all seats; now in the corrections file):** "For the future you have to
+give clear explanations like dropping learning rate". Say what changed in plain words first, with its size
+and timing, and keep what was measured apart from what might explain it.
