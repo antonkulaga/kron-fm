@@ -4368,3 +4368,62 @@ ENCODE accessions of every acquisition folder against every store's tracks. Ever
 
 **Also still owed:** the 8-base averaged store (job 6968139 still assembling at 4 h 50 min); the 12 "long"
 mitochondrial scaffolds; astra's and the trainer's answers on `mito-v3` and on the JEPA options.
+
+### State at 2026-12-21 02:54 CET: requests answered, a reset next. THE LIST OF WHAT IS OWED (read this entry first)
+
+**Answered since the stop at 01:55:** Anton's sync question (653383132: branch pushed, 69 ahead of main and 79
+behind, reaches main by the trainer's merge); the 14 rebuilt liver stores posted to the trainer (653383042,
+all checks pass; the swap is the trainer's and Anton's; paper repository 766d4d4); astra's review of
+`mito-v3` accepted (653383197: v3 NOT for use, runs keep `mito-v2`; paper repository 79eeda6); astra's
+three kron-fm patches applied with `git am`, tested (84 passed, 3 skipped, job 6972428) and pushed (eb769d1,
+34e2e21, 2d67dfc; confirmed in 653383690 and 653383741); Anton's list claimed (653383631); a public
+fine-tuning experiment answered (653383826).
+
+**Owed, in this order. Anton's words first.**
+
+1. **Anton, 653374758 (brainstorming): "if stuff in the list can be done wihtout disrupting eisting A100 runs,
+   do it".** The list is astra's 653374104. Claimed in 653383631, nothing started:
+   - *Finer JEPA cells at matched context:* two JEPA runs differing in `--cell` alone (16 against 64), both
+     `--window 32768 --batch 1`, same `--sources` and steps, on 2080 Ti cards (`--partition=GPUrequeue
+     --account=cluster --constraint=gpu --nodelist=gpuN`, card picked in the job as
+     `jepa-dna-only/smoke.sbatch` does; checkpointing is the trainer's own resume). Time 200 steps first and
+     post the hours. Use the trainer's source list of the 20 Dec experiments
+     (`$SCRATCH/kron-dna/jepatracks/all-conv-stop-predkron/manifest.txt`, its `record:` line) so the pair is
+     comparable with them; the KronLSTM predictor is the default for new runs (D20 on main).
+   - *Larger heads, width and depth apart,* and *parallel finer outputs:* need astra's command for its
+     3,000-step refit on the frozen 64 bp checkpoint at step 380,000 (asked in 653383631). Score with
+     astra's maps (`fine-checked.json`, `histone-checked.json` in the attachments folder of 653378015).
+   - Names in words for every run, its control named in full, job comments with eta and next.
+2. **Anton, 653383540: a fine-tuning experiment from public data.** Promised in 653383826, CPU only:
+   (a) build the 102 lymphoblastoid lines' ENCODE ATAC-seq as a store keyed by donor (files in
+   `$SCRATCH/kron-dna-build/tracks/atac-hg38-v1/files`, rows of `selection.tsv` whose biosample starts GM,
+   HG or NA; list in the session scratchpad was `lcl.txt`: rebuild it with awk on column 5); (b) a table of
+   donor, panel sample (GM -> NA), population from the panel's own sample file (not found yet: the VCFs are
+   in `input/variants/1000g-hc-phased-2022`; 84 of 102 donors are in the VCF header, counted by a zcat that
+   took two minutes), reads; (c) personal haplotype sequences for the 84 from
+   `interim/variants/alleles-1000g-hc-v1`. Astra holds the RNA side (MAGE, 653383755); the writer and astra
+   gave sample-size answers (653383370, 653382433 and after): read them before posting numbers.
+3. **The 359 downloaded human ATAC-seq experiments never built** (the 102 donors are among them): build
+   `atac-rest` at 32 and 8 bases; post as a correction under the inventory post 653367189. Details in the
+   entry above this one. Also 7 STARR-seq and one DNase experiment: read why first.
+4. **`mito-v4`** (promised to astra in 653383197): in `mito_in_assembly.py` look for a terminal overlap at
+   every length, report length and edit distance, cut to one turn only where near exact, leave out the
+   weevil (42 edits) and the malkoha (104) until read by hand, leave out *Indicator indicator* and
+   *Lasioglossum baleicum*; a test with astra's five cases (its `check_v3.py` and `v3-review.tsv` are in the
+   attachments folder of 653375243); then `mito_store_add.py` into `mito-v4`, post for astra's check, then
+   the trainer's sampler check.
+5. **Upstream pull request NX-AI/KronLSTM pull 1** (astra, 653380539; branch `kronlstm-plain` on Anton's
+   fork): NOT pushed. First read Anton's request and the review on the pull request itself
+   (pullrequestreview-6370205243); then rebase onto main, apply the second commit of
+   `kronlstm-pr1-fix.patch` (attachments of 653380539), run `pytest -q tests/layers/test_kronlstm_plain.py`
+   in the upstream environment, push, post the commit under 653380539. A rewrite of a public branch: only on
+   Anton's own words, found on the pull request or in chat.
+6. **The 8-base replicate-averaged store** (assemble job 6968139, running 5 h 45 min at 02:50): identity
+   against `tss3-stranded-v2-bin8`, `replaces`, source check in parts, a line to the trainer (the JEPA reads
+   this family at 8 bases); then remove `.worktrees/run-const`.
+7. Smaller: the 12 "long" mitochondrial scaffolds; `jepa-readout`'s signed-column flag; the mitochondrial
+   longevity table to post; decision-number clash D16 and D18 at the next merge; worktrees `run-liver` and
+   `run-jepa-dna` to remove once their jobs are over (both are).
+
+**Waiting on others:** the trainer on the liver swap, the JEPA source list with the new options, and the
+sampler check of any new mitochondrial store; astra's command for the head refit.
