@@ -2407,3 +2407,9 @@ board is up; the full-track JEPA source list is built and its check is queued; D
 - Decisions: D21 written and pushed (the builder's ask, 653370859). At the next merge of `dna-builder` its own
   "D16" and "D18" take the next free numbers on main.
 - Daily line posted (653371959).
+- 01:36: **the board loop posts the per-track table itself now** (`eval2080/board/board_loop.sh`, backup
+  `.bak-21dec-tracks`; restarted as pid 1928557): at each update it renders `post-tracks.md`, posts it anew, then
+  the main board with `--prune`, which deletes my other posts in that topic (my reply to Anton went with it, as
+  every reply there does). First pass: per-track 653372398, board 653372402. The averaged-stores continuation's
+  first fixed-window reading is posted (653372151: 1.635 at 101,000 against the run's 1.638). State post
+  rewritten 01:36.
