@@ -2922,3 +2922,59 @@ everything is behind the 18-genome megabase run at equal steps.**
   donor draw lands later than 22:30. Filed kit #1498: after `/clear` the prompt hook tells this session it "was
   never given the base" although its start showed all five parts (the seat's repository differs from the working
   directory); the line repeats at each prompt and needs no second read.
+
+21 Dec 19:24 CET. **Anton asks for a reading at 40,000 steps; the merge's suite had two failures and runs a second time; the watcher is throttled until 23:00.**
+- **Anton, general chat 19:1x: "What about 40k measurement" (653607752). Answered 653608311: a reading of the megabase
+  JEPA on everything at 40,000 steps comes at about 20:25.** The run keeps 50k, 100k, 150k only, so
+  `jepatracks/keep_step_from_rolling.sh RUN 40000` (pid 1877229, log `keep-megabase-everything-40k.log`) copies the
+  rolling `checkpoint.pt` written at step 40,000 (the run saves every 250 steps), checks its step field, drops the
+  optimizer and leaves `checkpoint-step40000.pt`; `probe_when_full2.sh` (pid 1877230, log
+  `pwf-megabase-everything-40k-context-1mb.log`) then submits the readout: `probe-megabase-everything-40k-context-1mb.json`
+  (about 8 minutes), against the megabase-window experiment on 18 genomes at 30,000, the run's own 30,000 beside it.
+  **Post it under his message with the chart (`posts/megabase_curve.py`, the 40,000 point added) and the held-out
+  prediction loss from `metrics.csv`; add the row to the kept table.** Astra and the writer answered him with the
+  run's step and time only.
+- **The merge's suite (6981470) ended 19:18: 2 failed, 1,749 passed, 15 skipped.** Both from the builder's branch:
+  its notes named the account (fixed by its 177a9e5), and its `--stores-exchanged` message said "another store"
+  inside the record block, which the run-record test reads as the option `store` being named. The merge worktree
+  now holds the builder's head 65a5285 (55c4b80 and the `mito_store_add` commits with it) and main; I reworded that
+  one message line (71bebc4), the two test files pass, and **the whole suite runs again: 6982157 on gpu7, due about
+  20:35 (output `.worktrees/pytest-21dec-evening-6982157.out`). On a pass: `git merge main` in the worktree if main
+  moved, `git merge --ff-only merge-21dec-evening` in the clone, push, remove the worktree and branch, tell the
+  builder.** The builder is told (653609627).
+- **Quota: the 5-hour window was 89 % used at 19:13 (resets 23:00); from 85 % the job watcher's lines neither wake me
+  nor show.** Until then my own background tasks wake me: one for the 40,000 reading, one for the suite and the
+  6 Dec run's end (21:07).
+
+21 Dec 19:32 CET. **The donor draw is built (the builder, f5839e2); the tuning run's launcher is written and under a 20-step check; its scoring is not settled, so no arm starts yet.**
+- **Builder 653610756:** `--donor-draw atacrest:<interim>/variants/haplotypes-1000g-hc-v1:SHARE --donor-split
+  <interim>/variants/donor-split-1000g-v2/split.tsv` (always pass the split); a donor window is one person's two
+  haplotypes as one diploid input, trains that person's `atacrest` channel and the masked bases only; 59 training
+  people; donor windows are about 0.34 x SHARE of all windows (40 % human, 85 % of those can carry a donor: no
+  chr3, chr10, chr16, chrY); its check (6981915) peaked at 4.8 to 5.1 GiB, 2.8 to 4.4 s a step at 131 kb.
+  It builds the scoring on the donors' own haplotypes after its 30,000-step reading tonight (my yes, 653611243).
+- **Launcher: `donortune/mkargs_donor.py` (C18's manifest args, 131 kb, one window a step, lr 1e-4, warmups 200,
+  `INIT`, `SHARE`; SHARE=0 is the control) and `donortune/donor.sbatch`; code worktree `.worktrees/run-f5839e2`.
+  Check: 6982221 (gpu3, share 0.5, 20 steps from C18's 115,000, folder `donortune/check-half-donor-windows`):
+  read its "donor windows:" line, peak memory and seconds a step.**
+- **Open with the builder (653611935, reply asked by 20:15): which output is read for a validation donor.** Their
+  channels are unobserved in `atac-rest-v3`, so never trained in either arm. My proposal: the mean of the 59
+  training lymphoblastoid channels, on the reference and on the donor's haplotypes, against the donor's measured
+  track from `atac-rest-v2`; per-donor Pearson r, and the between-person correlation of predicted (haplotypes minus
+  reference) with measured (donor minus the mean of the 8). **Planned arms, started only when the scoring is fixed:
+  "donor windows on half of the human windows" and its control "the same tuning without donor windows", 5,000
+  steps each (about 5 h each on a 2080 Ti), from C18's 120,000 checkpoint (about 02:40; the head has 6,000 steps
+  there against 1,000 at 115,000). Announce them in the fine-tuning topic with the time of the result.**
+- **Astra on the strand question (653609021): no strand swap in the 12 channels checked; it would keep the original
+  single-replicate stores for the next run.** So the new JEPA lists read the single-replicate stores, as C18 does:
+  build them from C18's record (`atacrest` on `atac-rest-v3-bin8`, `tss890` on `tss3-stranded-v2-bin8`) with
+  `mito-v6`, in a new folder, before the next "everything" run. Nothing blocks it now.
+- 19:38: **the scoring is settled with the builder (653613055, my yes under it).** Only `atac-rest-v1` observes the 8
+  validation donors (v2 and v3 mask all 23; "scored from v2" was wrong). The builder builds
+  `scripts/kron_dna/donor_score.py` now: on fixed chr8 and chr9 windows, each validation donor's measured track from
+  v1 against the prediction through the mean of the training donors' trained rows, on the reference, on the donor's
+  own haplotypes and on another validation donor's (the control); training donors through their own row too. First
+  numbers on C18's 115,000 tonight. **The two arms start from C18's 120,000 checkpoint at about 02:40 (if the
+  20-step check 6982221 passed: read it first), and are scored by that script.**
+- Quota: 94 % of the 5-hour window at 19:36; a stop before 23:00 is possible. Waiting then: the 40,000 reading
+  (post to Anton), the suite 6982157 and the merge's landing, the 6 Dec run's end at 21:07 with the keep's edit.
