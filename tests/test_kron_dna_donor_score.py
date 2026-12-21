@@ -281,6 +281,13 @@ def test_the_report_tells_a_model_that_knows_the_person(tmp_path):
     x = wrong["person_specific"]["shared_readout"]["all_cells"]
     assert x["value"] < 0 and x["ci"][1] < 0 and x["shifted"][0] > 0.8 and x["people_above_zero"] == 0
     assert wrong["pearson"]["shared_readout"]["own_minus_another"]["ci"][1] < 0
+    # two labels on the same windows: the difference of their matched values, the windows resampled together
+    full = json.loads((bench / "report.json").read_text())
+    gap = full["pairs"]["knows minus blind"]["shared_readout"]["all_cells"]
+    assert gap["value"] == pytest.approx(plain - b["value"], abs=1e-9) and gap["ci"][0] > 0.9 > 0
+    assert full["pairs"]["blind minus knows"]["shared_readout"]["all_cells"]["value"] == pytest.approx(-gap["value"])
+    assert set(full["pairs"]["knows minus blind"]) == {"shared_readout"}               # the readout both have
+    assert gap["ci"][1] - gap["ci"][0] < 0.12                                           # paired: not two intervals added
     rows = np.load(bench / "rows" / "knows.npz")
     assert rows["shared_readout_pearson"].shape == (12, 6, 5, 6) and rows["shared_readout_person_all_cells"].shape == (12, 4, 6)
     assert rows["shared_readout_person_all_cells_shifted"].shape == (3, 12, 4, 6)

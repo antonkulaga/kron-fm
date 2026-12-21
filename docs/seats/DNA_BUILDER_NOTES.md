@@ -5089,3 +5089,151 @@ Each ends with `report` (in the job's log; `report.json`, `channels.csv`, `rows/
 **Owed:** post both readings to the trainer under 653611243 with what is measured and what is not; give it
 the command for its two arms (ITEMS takes several `LABEL=CHECKPOINT`); a 1 Mb context run only if asked
 (chunked, about ten times the time). `donor-score/smoke` may be removed.
+
+### State at 2026-12-21 20:56 CET: first reading on the validation people posted (653638114); main merged (44a37c4); paired difference between labels added (07005d9)
+
+**Validation people before tuning, job 6982479** (C18 at 115,000 steps, head `atacrest`, 8 validation people,
+256 windows of 131 kb on chr8 and chr9, 131 kb context, both strands, fp32; read through the mean of the 59
+training people's rows; `$SCRATCH/kron-dna-build/donor-score/validation-8-people`, label
+`before-tuning-115000`): Pearson 0.5047 on the reference, 0.5048 on own haplotypes (+0.0001 [+0.0000,
++0.0003]); **the person-specific part +0.0113 [+0.0087, +0.0138] over all cells, +0.0376 [+0.0260, +0.0488]
+over peak cells, 8 of 8 people above zero in both**; wrong-person shifts -0.0030 to +0.0002 and -0.0163 to
++0.0032; the prediction moves 0.005 log1p units rms on a person's haplotypes (0.009 in peak cells); two
+reference runs equal to the last digit. Posted to the trainer under 653611243 as 653638114, with what is not
+measured (no ceiling, 1 Mb context, test people) and the default "name the checkpoints and I run it".
+
+**Since then:** the trainer's merge landed on main (e8a0824, its notice 653631160); `git merge origin/main`
+here is 44a37c4, pushed, answered 653638962. The handoff's "leave the `--stores-exchanged` line alone" is
+over. `report` now writes `pairs`: for two labels on the same windows, the difference of their
+person-specific parts, windows resampled together (07005d9, tested, pushed). **The worktree
+`.worktrees/run-donor-score` is still at db0117b** (job 6982480 runs from it): for the arms use CODE at
+07005d9 or later.
+
+**Owed:** the training-people reading (6982480, due about 21:15) under 653611243; the paper repository row
+for both readings (the benchmark's definition, the commit, the job ids); the trainer's two arms when it
+names checkpoints; the head arms' 30,000-step reading at about 02:35 on 22 Dec; remove
+`donor-score/smoke` and, once the trainer's tuning run has started, `donor-draw/smoke1`.
+
+### 2026-12-21 20:57 CET: the trainer's plan for its two arms (653638452, an info), and what I owe from it
+
+The arms start from the full run's kept **120,000-step** checkpoint at about 02:40 on 22 Dec and end about 07:45:
+"donor windows on half of the human windows" and its control "the same tuning without donor windows", 5,000
+steps each at 131 kb on a small card. The trainer names the checkpoints; **I run the score**, on
+`donor-score/validation-8-people`, **with the 120,000 checkpoint itself in the same job** (my reading is at
+115,000; a gain of both arms could be the full run's own). One job, three labels (`before-tuning-120000`,
+`tuning-without-donor-windows-5000`, `tuning-with-donor-windows-5000`), CODE at 07005d9 or later so the
+report has `pairs`; about 7 minutes of compilation and 34 minutes a label. The 120,000 checkpoint may be scored
+as soon as it exists (when the 30,000-step reading of the head arms is done, about 02:35): the bench refuses a
+label twice, so then leave it out of the arms' job. The trainer's merge of this branch at 8f8230b is under its
+suite (job 6982701, due about 21:55); 07005d9 goes with its next merge.
+
+### State at 2026-12-21 21:17 CET: both readings before tuning posted and filed; the scoring of the trainer's arms is what remains
+
+**Training people, job 6982480** (16 of the 59 drawn by seed, 256 held-out windows, the same settings;
+`donor-score/training-16-people`): the person-specific part +0.0109 [+0.0089, +0.0128] over all cells and
++0.0281 [+0.0179, +0.0373] over peak cells through the shared readout; +0.0106 and +0.0286 through each
+one's own trained row; 16 of 16 and 15 of 16 people above zero. So training people read as the validation
+people do (+0.0113, +0.0376), and the own rows read as the shared readout does: the shared readout is a fair
+way to score people whose rows are untrained. About half of the prediction's change on a person's haplotypes
+is common to all people (0.0050 log1p units rms, 0.0027 between people). Posted 653645169 under 653611243,
+with the one thing not separated (a dip of the measured track where a person's reads map less well to the
+reference would count too). Filed in the private paper repository, `results/donor-score-own-haplotypes/`
+(definition, both readings, the files; its commit cc6a9b9).
+
+**Housekeeping done:** `.worktrees/run-donor-score` moved to 07005d9 (the report with `pairs`);
+`donor-score/smoke` removed.
+
+**Owed, in order:**
+1. About 02:35 on 22 Dec: the head arms' 30,000-step reading (entry of 21 Dec 18:39 says how).
+2. When the full run's 120,000-step checkpoint exists (about 02:40): score it on
+   `donor-score/validation-8-people` as `before-tuning-120000`
+   (`BENCH=... ITEMS="before-tuning-120000=<checkpoint>" CODE=<clone>/.worktrees/run-donor-score sbatch
+   --partition=GPUrequeue --account=cluster --constraint=gpu --nodelist=<a free small-card node> --ntasks=1
+   --cpus-per-task=4 --mem=48G ... donor-score/score.sbatch`; 7 minutes of compilation, 34 minutes a label).
+3. About 07:45: the trainer names its two arms' checkpoints (653638452): score both in one job as
+   `tuning-with-donor-windows-5000` and `tuning-without-donor-windows-5000`; the report's `pairs` line
+   "tuning-with-donor-windows-5000 minus tuning-without-donor-windows-5000" is the verdict's number; post it
+   under 653611243, add a row to the paper repository's README.
+4. Then remove `donor-draw/smoke1`, and `.worktrees/run-donor-score` once nothing more is to be scored.
+
+### State at 2026-12-21 22:10 CET: a third head run taken, on the megabase JEPA encoder (the trainer's 653660991, for Anton's 653660428)
+
+Anton asked in the JEPA topic whether a better new JEPA encoder is not training in parallel; it is (the megabase
+JEPA on everything, `$SCRATCH/kron-dna/jepatracks/megabase-everything-krongenome`, at 46,550 of 150,000 steps
+at 22:10), and nothing read it with trained heads. The trainer asked me for **"fresh decoder and heads on the
+frozen megabase JEPA encoder (50,000 steps)"**, my recipe unchanged, against my running control (6978727).
+Taken, answered 653661887 with the times; D17 covers the start (about 15 card-hours, over my 12-hour line).
+
+**Checked on its 40,000-step checkpoint:** the DNA encoder's configuration equals the 90,000-step encoder's key
+by key, and the trainer's `jepaheads/convert.py` keeps the same 303 tensors (58,024,768 parameters; `fuse`
+and `head` left out). So the recipe loads it as it is.
+
+**Built in `$SCRATCH/kron-dna-build/heads-on-frozen-encoders/`:**
+- `heads-megabase.sbatch`: the first JEPA head run's own argument list (the `args:` line of its manifest, not
+  a new call of `mkargs.py`, so a restart of the runs that script reads cannot change the recipe) with only
+  `--init` exchanged for `megabase-jepa-50000-encoder.pt`; code ac2fb50 in `.worktrees/run-heads-frozen`
+  (**keep that worktree until this run ends, about 14:15 on 22 Dec**; the entry of 18:39 said to remove it after
+  the 30,000-step reading: not yet). Run folder `fresh-heads-on-the-frozen-megabase-jepa-encoder`.
+- `start-megabase.sbatch`, **running as job 6983068**: waits for `checkpoint-step50000.pt` (about 23:09),
+  converts it, checks shape and that the weights are not the 90,000-step ones, starts the run on gpu2 and three
+  score waiters (5,000, 10,000, 30,000).
+- `score-megabase.sbatch` / `score-when-megabase.sbatch`: the board's 24 tracks at 1 Mb for the megabase arm,
+  then the paired difference to the control's saved predictions at the same step
+  (`stepK-megabase-jepa-encoder-minus-krongenome-encoder.json`), and to the first JEPA arm's
+  (`stepK-megabase-jepa-encoder-minus-jepa-90000-encoder.json`). The 30,000 score waits for the control's
+  30,000 predictions, which the first pair's scoring writes at about 02:35.
+
+**Owed for it:** look at 23:20 that the run started (the waiter's log, `squeue`); read the rate at step 1,000
+(about 23:55) and correct the times under 653661887 and in the job's comment if they move by more than half an
+hour (estimated from 1.78 s a step: checkpoints about 01:55, 04:20, 14:15; readings about 02:35, 05:00, 14:55);
+each reading posted in the JEPA topic under Anton's 653660428, both runs named in words, the control in full,
+with the two things that differ besides the encoder's training (the control keeps its trained context and input
+rows; this encoder had 50,000 steps, the first JEPA arm's 90,000). `reading.py` words the first pair only:
+write the megabase reading's text from the JSON by its pattern. Paper repository: a row in
+`results/heads-on-frozen-encoders/README.md`.
+
+### State at 2026-12-21 22:47 CET: two more arms beside the megabase head run taken (the trainer's 653663480, for Anton's 653662904); the donor arms moved two hours
+
+**Anton, JEPA topic (653662904):** "did we get a good signal that training heads on frozen final encoder is
+better than training everything together on JEPA". The trainer answered no (653663299) and set a three-arm
+test from the megabase JEPA at 50,000 steps; the two new arms are mine, taken and answered 653673842:
+
+| arm (its run folder under `heads-on-frozen-encoders/`) | against the frozen megabase head run | node |
+|---|---|---|
+| `fresh-heads-on-the-frozen-megabase-jepa-encoder` (the frozen run; waiter 6983068 starts it) | | gpu2 |
+| `decoder-and-heads-on-the-megabase-jepa-encoder-trained-too` | `--freeze-core` dropped | gpu8 |
+| `same-recipe-from-random-weights-everything-trained` | `--init` and `--freeze-core` dropped | gpu9 |
+
+All take the first JEPA head run's `args:` line from its manifest. `heads-megabase-arms.sbatch` (ARM=trained |
+scratch; SMOKE=N and INIT for a check), `score-megabase-arm.sbatch`, `score-when-megabase-arm.sbatch`,
+`start-megabase-arms.sbatch` (**running as 6983266**: waits for `megabase-jepa-50000-encoder.pt`, starts both
+arms and three score waiters each). Scores: `stepK-<arm>-minus-megabase-jepa-encoder-frozen.json` (the
+question), `stepK-megabase-jepa-encoder-trained-too-minus-random-weights-everything-trained.json`,
+`stepK-<arm>-minus-krongenome-encoder.json`; an arm's score waits for the frozen run's score at that step.
+
+**Checks, 100 steps each on a 2080 Ti (6983121 trained on the shape-equal 90,000-step encoder, 6983120
+scratch; exit 0):** both build the 81.9 M-parameter model, peak 4.5 GiB; with the freeze dropped all 302
+encoder tensors moved (median relative change 0.26 %); from random weights none equals the encoder. **The
+step rate was not measured** (100 steps were mostly compilation): read it at step 1,000 of each arm (about
+00:15) and **correct the times under 653673842** (given there: frozen checkpoints about 01:55, 04:20, 14:15;
+the two arms, if 3 s a step, about 03:30, 07:40 and 00:20 on 23 Dec; readings 40 minutes later), and the
+jobs' comments (eta, next). About 50 card-hours for the two; D17 covers it.
+
+**The trainer's correction (653667455):** its donor tuning arms start about 04:35 and end about 09:50 (the full
+run's 120,000-step checkpoint comes about 04:30), keeping checkpoints at 1,000, 2,000, 3,000, 4,000 and
+5,000 steps: score the 120,000 checkpoint when it exists, and the arms along their checkpoints (one job per
+pair of checkpoints, labels `tuning-with-donor-windows-K` and `tuning-without-donor-windows-K`).
+
+**Owed, by the clock:** 23:20 see that all three megabase arms started; about 00:15 their rates and the
+corrected times; about 02:35 the first pair's 30,000-step reading and the megabase frozen run's 5,000-step
+reading; then each reading as it comes, posted in the JEPA topic under Anton's 653662904 (the three-arm
+question) with every run named in words; about 04:35 the donor score of the 120,000 checkpoint.
+
+### State at 2026-12-21 23:17 CET: the three megabase arms run
+
+The megabase JEPA's 50,000-step checkpoint was whole at 23:13; converted (303 tensors, none equal to the
+90,000-step encoder's). Jobs: **6983397** the frozen run (it pended on gpu2, which the trainer's job filled
+with 40 cores in the meantime; moved with `scontrol update ReqNodeList=gpu10`, started 23:16), **6983402**
+the encoder trained too (gpu8, 23:15), **6983406** from random weights (gpu9, 23:15). Score waiters:
+6983398/399/400 (frozen), 6983403/404/405 (trained), 6983407/408/409 (from random weights). All three on
+gpu8 to gpu10, the same card class. Next: the rates at step 1,000 and the corrected times under 653673842.
