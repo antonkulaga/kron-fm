@@ -2696,3 +2696,38 @@ from about 05:50; (2) the 64 bp full run's restart with four store changes, gpu1
   0.386 (-0.007 [-0.018, +0.012]); plus genomes without tracks and mitochondria 0.375 (-0.018 [-0.029, -0.001]).
   Posted in JEPA (source `posts/long-window-10k.md`). **Owed: these rows in the kept table
   (`posts/jepa-experiments-table.md`).** The merge tests still ran at 05:10 (1 h 42 min).
+
+21 Dec 07:52 CET. **Back after the usage stop (04:20 to 07:40). The merge is on main; the megabase JEPA on
+everything runs; the overnight verdicts are posted.**
+- **Merge landed and pushed: 51196a2** (the merge of `dna-builder` plus main's docs; `DNA_TRAINER_NOTES.md` off the
+  no-cluster-paths `KNOWN` list). Suite on the merge: 3 failed, 1727 passed (6972870). One was that stale list.
+  The other two, `test_forward_split_equals_forward_eval` for `v2l` on CUDA, fail on main before the merge with
+  the same values (6975097, both sides on one 2080 Ti): told the builder (653428627); no run uses a split forward.
+  **Restart code: worktree `run-51196a2`.** Not merged: the builder's ed823a8 and later.
+- **Megabase JEPA on everything KronGenome trains on: job 6975066, gpu13 card 1 (whole card), since 07:41, folder
+  `jepatracks/megabase-everything-krongenome`, code `run-239d0e0`, arguments in
+  `jepatracks/launch-megabase-everything.log`.** A background task reports step 150 or its stop. **Then: memory
+  (on an out-of-memory stop: `EXTRA=--checkpoint-core` and a fresh folder), seconds a step, the comment's eta and
+  next, the kept table's paragraph, readout waiters at 10k and 30k (`probe_when3.sh`, both contexts, against the
+  long-window run at the same step) and per-genome (`species_when.sh`).**
+- **Verdicts at 30,000 steps against the one-window control (0.438):** slow heads cut 0.444, +0.005 [-0.002,
+  +0.012]; 8 heads x 256 0.434, -0.004 [-0.012, +0.003]; 12-layer encoder 0.434, -0.005 [-0.009, -0.000]; track
+  width 64 0.428, -0.010 [-0.019, -0.003]; track width 256 0.426, -0.012 [-0.030, -0.003]. **Everything at 131 kb,
+  30k: 0.426 against the 18-genome KronLSTM predictor experiment's 0.434, -0.008 [-0.017, +0.004]**; per genome:
+  human -0.010 [-0.026, +0.004], human T2T -0.021 [-0.043, -0.005], mouse -0.023 [-0.028, -0.000], mouse T2T
+  +0.012 [-0.004, +0.033], C3H +0.074 [+0.044, +0.139]. 10k: wide convolutional track encoder 0.392, +0.005
+  [-0.010, +0.026]; contacts between two windows 0.386, -0.007 [-0.021, +0.012]. Posted to Anton (653428094, source
+  `posts/jepa-verdicts-21dec-0750.md`); kept table edited 07:45.
+- **Said in that post, to do: when the next A100 card frees (gpu12 card 1, the long window's 30k at about 10:10)
+  start the megabase run on the 18 genomes with the KronLSTM track encoder** (the long-window run's arguments plus
+  `--track-kind kronlstm`, its own list `sources-all-finest.json` as it stands, so that it differs from the long
+  window in the track encoder alone). It separates the track encoder from the data in the megabase-everything
+  comparison. Before it, on the same card: the restart's 20-step check, both variants (about 25 minutes).
+- **The averaged-stores continuation is slow: step 103,100 at 07:30 (10 s a step and long evaluations), so its
+  105,000 comes about 12:00-13:00 and the comparison about 14:00. One restart of the 64 bp full run, after that
+  verdict, with all changes; not two.** The full run kept 110,000 at 06:36 (fixed-window loss 1.632; 1.630 at
+  109,000) and is at 110,500, 6.2 s a step; its panel and 24-track rows for 110,000 are queued by the board loop.
+- UK Biobank wishlist (glucosuite-ml/builder for Anton, 653426938): answered 653428543 (Olink proteomics
+  must-have; NMR metabolomics, blood biochemistry and counts nice-to-have; phased whole genomes as astra said).
+- Builder told of the resume-check gap (653427767).
+- **Fable's weekly window is at 94 % (resets Fri 09:00): few and full turns.**
