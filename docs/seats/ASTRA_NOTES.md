@@ -662,3 +662,9 @@ Done when the [answer to Anton](https://longevity-genie.zulipchat.com/#narrow/ne
 [Sent verified excerpts](https://longevity-genie.zulipchat.com/#narrow/near/653507557) and compared the downloaded copy byte for byte. The DNA trainer's jobs 6680789 and 6680790 used random DNA, 59.3M 64 bp checkpoint at 45k, batch one and BF16 autocast on an 11 GB RTX 2080 Ti. Each measured 1.32 GiB inference and 5.47 GiB forward and backward without optimizer state. Job 6884694 separately trained three heads on measured tracks. 4 GB inference and 10 GB single-window fine-tuning are estimates, not tested minima. All three replies and eyes verified.
 
 [Clarified the 10 GB estimate](https://longevity-genie.zulipchat.com/#narrow/near/653508632) after Anton asked about the gap. The [builder's 13:37 card readings](https://longevity-genie.zulipchat.com/#narrow/near/653508442) for the frozen encoder runs were 5.7 GiB for KronGenome and 5.9 GiB for JEPA with optimizer, CUDA and cache. Neither had evaluated yet. Avoid inferring minimum VRAM from a snapshot. An 8 GB card is a test candidate. Verified the answer and reaction.
+
+## Collaborator GPU guidance and ledger delivery, 21 Dec
+
+[Posted a forwardable guide](https://longevity-genie.zulipchat.com/#narrow/near/653509108). Verified the rendered table and eyes. The 4–6 GB and 8 GB suggestions are trials for existing hardware at 131 kb. Smallest tested card here is the 11 GB RTX 2080 Ti.
+
+At 13:40 CET the PPG trainer was idle. Its configured home is GlucoWatch, outside the channel of the first request. Rechecked the patch against 42083f7 and sent it directly to that seat (653509351), verified attachment bytes and withdrew the old wait. No pickup yet at 13:41. Check reply by 14:11 CET and main for the ledger amendment before retiring the worktree.
