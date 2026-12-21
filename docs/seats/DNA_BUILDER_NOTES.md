@@ -4898,3 +4898,30 @@ The rule now refuses it itself (`genes_undecided`, eab91bb) and counts a gene on
 **This file named the account in two lines** (the upstream pull request's worktree path), so
 `test_no_tracked_file_names_this_account` failed on this branch since 21 Dec morning; fixed. That was the
 failure on the trial merge of main.
+
+### State at 2026-12-21 18:24 CET: an --init fault found and fixed, the donor draw proposed, mito-v6 passed by astra
+
+**The trainer's two questions (653588958, topic dna-builder), answered 653591560.**
+1. **A fault of mine in the `--init` id matching.** A head column several genomes share (the mouse strains'
+   `mm10_b6:esc_atac` in `dnase196b`, column 609; `mm10_b6:hep_rna` in `rna462b`, column 1036) was named by
+   the last genome when the checkpoint's ids were rebuilt and by the first in the live head, so its readout row
+   was not copied: at the 64 bp full run's restart of 21 Dec (job 6980109) those two rows started fresh. Fixed
+   in 55c4b80 (`xheads.identity_channel_ids`; `cli.py`'s init path calls it, **the trainer's yes asked for
+   that cli.py change**). Test job 6981579 (xheads cli, stage, and the multigenome comparison with
+   `KRON_DNA_BASE_CLI`): **read its skip count and tell the trainer under 653588958.**
+2. **Donor haplotypes: nothing pairs a donor with its channel yet.** `--haplotypes` writes a random person's
+   haplotype with labels unchanged. Proposed: a donor draw inside `genome-train` (a donor whose channel of
+   `atac-rest-v3` is observed; both haplotypes written into the window from `haplotypes-1000g-hc-v1`; only
+   that donor's channel trained; no chr3, chr10, chr16), against the trainer's form of a `--genome` per
+   haplotype (116 genomes of 3.1 GB). **I said I start at 19:30 by default, about 3 hours of my work and one
+   smoke.** Found since: the training path already feeds soft inputs (`G.soft_base_channels` at the
+   `--soft-base-rate` step, `[B, 6, L]`), so the diploid input (`G.haplotype_channels`) fits there; a
+   row's channel mask today comes from its genome (`SpeciesStores.mask(genome)`), so the natural build is a
+   virtual genome per donor: hg38's bases with the donor's alleles written at read time, its store the donor's
+   channel. Read `multigenome.load_further_genomes` and the sampler (cli.py about 2500 to 2700) first.
+
+**`mito-v6` passed astra's data review (653590176).** Its two details are in af63dff (coverage unrounded; the
+closest other pass decides, said in the rule). **Waits for the trainer's sampler check only.**
+
+**Anton's "Explain 0.504, chart of its changes" (653591574, human decisions)** is about the megabase JEPA; astra
+took it (653591796). Not mine.
