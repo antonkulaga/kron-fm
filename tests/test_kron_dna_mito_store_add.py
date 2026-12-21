@@ -48,3 +48,56 @@ def test_the_store_row_of_a_found_mitogenome():
                      code_source="taxonomy", species_taxid=8400, roster_genomes="frog_x")
     u = ms.new_record(row(verdict="whole, one unit of a repeat", unit="17000", length="50000"), 17000, 0, 2, 1)
     assert u["circular"] is True and u["source"] == "own assembly, one unit of a repeated scaffold"   # a whole circle
+
+
+def circle(n: int, seed: int = 0) -> str:
+    import random
+    rng = random.Random(seed)
+    return "".join(rng.choice("ACGT") for _ in range(n))
+
+
+def mutate(s: str, at: list[int]) -> str:
+    out = list(s)
+    for i in at:
+        out[i] = {"A": "C", "C": "G", "G": "T", "T": "A"}[out[i]]
+    return "".join(out)
+
+
+def test_edit_distance_within_its_band_and_capped_beyond_it():
+    assert ms.edit_distance("ACGTACGT", "ACGTACGT", 4) == 0
+    assert ms.edit_distance("ACGTACGT", "ACGAACGT", 4) == 1            # a substitution
+    assert ms.edit_distance("ACGTACGT", "ACGACGTT", 4) == 2            # a deletion and an insertion
+    assert ms.edit_distance("AAAAAAAA", "CCCCCCCC", 3) == 4            # more than the band: band + 1
+    assert ms.edit_distance("ACGT", "ACGTACGTAC", 3) == 4              # lengths further apart than the band
+
+
+def test_an_end_overlap_is_found_at_any_length_with_its_edits():
+    """The review's five cases in kind: a circle read 1.05 to 1.5 times, the second reading with 0 to many edits."""
+    c = circle(16000)
+    assert ms.end_overlap(c) == (0, 0)                                  # one turn: the ends do not meet
+    assert ms.end_overlap(c + c[:822]) == (822, 0)                      # 1.05 turns, exact (the scan's rule missed it)
+    assert ms.end_overlap(c + c[:3891]) == (3891, 0)
+    six = mutate(c[:2655], [100, 600, 1100, 1600, 2100, 2600])
+    assert ms.end_overlap(c + six) == (2655, 6)
+    many = mutate(c[:8000], list(range(50, 8000, 80)))                  # 100 substitutions
+    assert ms.end_overlap(c + many) == (8000, 100)
+    assert ms.end_overlap(c + c[:60]) == (0, 0)                         # too short to be seen at three places
+    assert ms.end_overlap("acgt" * 3) == (0, 0)
+
+
+def test_a_whole_scaffold_is_cut_to_one_turn_only_when_its_ends_agree():
+    c = circle(16000)
+    seq, source, circular, over, edits, why = ms.one_turn(c, "whole")
+    assert (seq, source, circular, over, why) == (c, ms.TAKEN["whole"], False, 0, "")
+    seq, source, circular, over, edits, why = ms.one_turn(c + c[:3891], "whole")
+    assert seq == c and source == ms.CUT and circular and (over, edits, why) == (3891, 0, "")
+    six = mutate(c[:2655], [100, 600, 1100, 1600, 2100, 2600])        # 6 in 2,655: under 0.003 a base, cut
+    seq, source, circular, over, edits, why = ms.one_turn(c + six, "whole")
+    assert seq == c and circular and (over, edits) == (2655, 6)
+    many = mutate(c[:8000], list(range(50, 8000, 80)))                 # 100 in 8,000: which copy is right is unknown
+    seq, source, circular, over, edits, why = ms.one_turn(c + many, "whole")
+    assert seq == c + many and not circular and "8,000 bases with 100 edits" in why and "by hand" in why
+    unit = ms.one_turn(c, "whole, one unit of a repeat")               # the scan cut it already
+    assert unit == (c, ms.TAKEN["whole, one unit of a repeat"], True, 0, 0, "")
+    r = ms.new_record(row(), 16000, 5, 2, 9, source=ms.CUT, circular=True)
+    assert r["circular"] is True and r["source"] == ms.CUT and r["end"] == 16000
