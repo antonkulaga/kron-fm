@@ -2440,3 +2440,6 @@ tracks, mitochondria and contact maps landed at 1b1c7be (653373241).**
 - The frozen-encoder heads run ended 01:33 at 10,000; its launcher kept no `checkpoint-step10000.pt` (the keeper
   was stopped with the run), so I copied the final checkpoint under that name after reading its step; its
   24-track row and panel are running.
+- 01:48: astra's optional paired scoring patch (653374013: `--calibration calibration.json --matches
+  track_matching.csv` in place of `--rescale-a`; attached there) is **to review at the next merge of
+  `dna-builder` into main** (it needs the builder's two scorer changes first); the board's scoring is unchanged.
