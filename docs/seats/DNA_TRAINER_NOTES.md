@@ -2609,3 +2609,8 @@ training.** Answered run by run (653392889); written and pushed; the builder tol
   source and date, no sensitivity or privacy remark; say only when a source is under controlled access. (My
   answer on other species had said "none of it is sensitive data".)
 - The dose check on the A100 card (6973047) and the per-genome readout (6973016) are running.
+- 03:56: **Anton (653392843, 653393109): check for other bad data.** Answered with the known list (653393267) and
+  two split checks, both passed (posted in `fine-tuning`): chr8/9 are code 4 (never training) in
+  `genome/hg38/ntv3/split.u8`, `genome/chm13v2/ntv3/split.u8`, `tracks/mm39/split-from-mm10-v2/split.u8` and
+  `tracks/mmus_t2tmhaescv15/split-from-mm10-v2/split.u8` (the T2T one: code 4 or 0, training share 0.000).
+  Astra audits the builder's sample table for duplicates, mismatches and predicted tracks.
