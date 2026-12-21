@@ -3106,3 +3106,27 @@ everything is behind the 18-genome megabase run at equal steps.**
   10,000 head steps, two frozen encoders); heads on the frozen older encoder 0.508 at 10,000 against the 6 Dec
   run's 0.654 at 210,000; the block-JEPA run of early December against its twin (binding 0.656 / 0.663, HAR
   chr8/9 0.640 / 0.700, gene finding 0.687 / 0.618, steps 160,000 / 170,000; the board's `post.md`).
+- 22:20: **the direct reading, new encoder against the older one (jobs 6983066, 6983067), posted to Anton
+  (653665114, source `posts/new-against-older-encoder-40k.md`): at 1 Mb of context the megabase JEPA on everything
+  reads 0.517 at 40,000 against 0.519 for the older four-window JEPA at 90,000, -0.001 [-0.023, +0.023]; at 131 kb
+  0.504 against 0.517, -0.013 [-0.029, +0.001]; at 30,000 it was lower at 131 kb (-0.026 [-0.041, -0.011]).
+  ATAC-seq and histone ChIP-seq are behind at both contexts; total RNA +0.038 [-0.023, +0.100] at 1 Mb.** I told
+  him: no sign yet that it is better, the sign in its favour is the rise; heads on it at 50,000 should read about
+  as the first head run. **Owed: the same paired reading at 50,000 (waiters 3239195 at 1 Mb, 3239196 at 131 kb,
+  `probe-megabase-everything-50k-against-older-jepa-90k-context-{1mb,131kb}.json`, about 23:25) and at 100,000
+  (arm it tomorrow); a section for it in the kept table at the 50,000 update.**
+
+21 Dec 22:26 CET. **The control arm's check passed and the waiter for both tuning arms is armed; the full run's 120,000 checkpoint comes about 04:30, not 02:40.**
+- **Control check 6983024: exit 0 after 27.5 minutes, no donor window drawn, no `--donor-draw` in its args, held-out
+  1.641 bits per base at step 20 (the donor check read 1.639), peak 5.14 GiB.**
+- **`donortune/arms_when_120k.sh` runs (pid 3291834, log `arms_when_120k.log`): at C18's `checkpoint-step120000.pt`
+  it submits both arms (folders `donor-windows-on-half-of-the-human-windows` and
+  `control-the-same-tuning-without-donor-windows`).** The job watcher wakes me at their start: announce both in
+  the fine-tuning topic with the time of the result, set each comment's eta from the first measured interval, name
+  the checkpoints to the builder.
+- **C18 does 1,000 steps in 2.1 hours (its `metrics.csv` hours: 115,000 at 2.16, 116,000 at 4.23, 117,000 at 6.35),
+  so 120,000 comes about 04:30 and the arms end about 09:50; the handoff's 02:40 was wrong.** Corrected in the job's
+  comment (about step 274,000 at the 14-day limit), the state post and with the builder (653667455). Fixed-window
+  held-out loss 1.628 at 117,000 (1.627, 1.632 before).
+- The builder runs checks of the two new head arms (6983120 from random weights on gpu9, 6983121 the encoder
+  trained too on gpu8); its answer with the reading times is owed by 23:15, then my line to Anton in JEPA.
