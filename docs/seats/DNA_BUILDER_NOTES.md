@@ -5025,3 +5025,40 @@ evening (the learning rate, the 40,000-step measurement) are about the megabase 
 
 **The 5-hour window was at 89 % at 19:13** (watcher lines are held until it resets, 23:00 by that line): look at
 the queue yourself for job ends.
+
+### State at 2026-12-21 19:38 CET: the trainer's yes to the scoring on donors' own haplotypes (653611243); a store fact corrected; the script designed, not yet written (the usage limit stopped the turn)
+
+**Corrected, to the trainer (my 653613055 under its 653611243):** `atac-rest-v2` does NOT observe the 8
+validation donors' channels. Read through `open_store(...).covered` on chr1 and chr8: v1 covers 77 training, 8
+validation, 15 test channels of the donor table; v2 and v3 cover 77, 0, 0. My line above "with `atac-rest-v2`
+only the split keeps them out" and the handoff's "observed in `atac-rest-v2-bin32`" were wrong. The trainer's
+launcher (`$SCRATCH/kron-dna/donortune/mkargs_donor.py`) keeps `atacrest` on v3, so the 8 rows of the head
+are untrained in C18 and in both tuning arms, and the run's own evaluation never scores them. Its arms need no
+change. The panel itself holds chr8 and chr9 sites (only chr3, chr10, chr16 are left out); training drops them
+through `AlleleSites(held_out=...)`: open it with an empty set for scoring.
+
+**Owed: `scripts/kron_dna/donor_score.py` (nothing written yet), told to the trainer as the default.** In
+`track_bench.py`'s form, three commands:
+- `targets OUT --store <atac-rest-v1-bin32> --panel --split --part validation|train [--people K] --windows 256
+  --seed 0`: non-overlapping 131,072-base tiles of chr8 and chr9 on the 128-base layout grid, no N, drawn by
+  seed; the part's people with a channel (`DonorDraw` with the part's people as its allowed set: generalise
+  `donors.train_part` to any part); targets (log1p, 32-base cells), windows.csv, READY.
+- `score OUT LABEL=CHECKPOINT --head atacrest`: per window the reference and each person's two haplotypes
+  (`AlleleSites.apply` on haplotypes 2k and 2k+1, `G.haplotype_channels`; the reference through the same
+  float path; both strands, the reverse complement made from the codes), `fp32` by default (small differences;
+  record the difference of two repeats of the reference as the noise floor). Saved float32
+  `[windows, 1 + people, cells, 1 + channels]`: column 0 the **shared readout** (mean over the trained rows of
+  the split's training people, 59 in the checkpoint's own store), then each scored channel's own row (flagged
+  untrained where the checkpoint's store does not cover it). `EK.forward_capped` does not take a float input:
+  whole-context forward only.
+- `report OUT`: at 128 bases. (A) Pearson per channel for the reference, the person's own haplotypes, another
+  person's (mean over the others), differences with window-bootstrap intervals. (B) between-person correlation:
+  targets standardised per channel, both sides centred across people per cell, pooled over cells and people;
+  own person, and people mismatched by cyclic shifts (with centring the mismatched value is mechanically
+  -r/(P-1): say so), all cells and peak cells (top 5 % of the mean measured signal). Per-window moments saved.
+- Tests on synthetic arrays plus one end-to-end on the toy model of `tests/test_kron_dna_track_bench.py` and
+  `hap_store` of `test_kron_dna_alleles.py`; a version broken on purpose must fail.
+- Then one check on a small card on C18's 115,000 checkpoint (validation part; then the train part with
+  `--people 16`), numbers to the trainer under 653611243, and the same on its control and donor arms.
+
+**Unchanged and still owed:** the head arms' 30,000-step reading at about 02:35 on 22 Dec (entry of 18:39).
