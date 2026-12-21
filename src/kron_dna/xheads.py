@@ -785,6 +785,26 @@ def train_counts(labels: np.ndarray, split: np.ndarray, bits: dict, step: int = 
     return pos, n
 
 
+def identity_channel_ids(identity: dict) -> list:
+    """A head's channel ids, column by column, from a store identity as a checkpoint's stage or a run record keeps
+    it: the primary's ``ids``, then each further genome's own channels as :class:`SpeciesStores` names them,
+    ``<genome>:<id>``. A column several genomes train (strains of one species sharing a channel the primary lacks)
+    bears the name of the genome that brought it, the first in the order given, as the live head's ``ids`` do:
+    named by the last one instead, the column matched no channel of the new head and an ``--init`` left its
+    readout row at fresh weights (the mouse strains' two shared channels, 21 Dec 2026). The primary's ids alone
+    when a column beyond them is named by no genome."""
+    primary = list(identity.get("ids") or [])
+    out = list(primary)
+    for g, e in (identity.get("species") or {}).items():
+        for i, c in zip(e.get("ids") or [], e.get("channels") or []):
+            c = int(c)
+            if c >= len(primary):
+                out += [None] * (c + 1 - len(out))
+                if out[c] is None:
+                    out[c] = f"{g}:{i}"
+    return out if None not in out else primary
+
+
 def store_of_record(entry: dict):
     """A head's store as a run record lists it (``xheads.stores[name]``): the store at its path, or, for a head
     with further genomes, the same :class:`SpeciesStores` (the channel map is checked against the record)."""
