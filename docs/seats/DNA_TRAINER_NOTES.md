@@ -3148,7 +3148,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   against 0.517, -0.018 [-0.037, +0.001].** Read at 131 kb the run went 0.491, 0.504, 0.499: the gain comes with
   the long context, and the head arms train on 131 kb windows (said to Anton). Held-out prediction loss 1.020 over
   47,500 to 50,000 (column `pred` of the held-out rows of `metrics.csv`; 1.031 at 40,000). Per genome against the
-  18-genome run: human +0.022 [-0.002, +0.051], mouse T2T -0.078 [-0.099, -0.033], the rest not shown to differ.
+  18-genome run: human +0.022 [-0.002, +0.051], mouse T2T -0.078 [-0.099, -0.033]; four mouse strains higher (B6 +0.077
+  [+0.012, +0.118], NOD +0.048 [+0.014, +0.084], DBA2 +0.042 [+0.006, +0.068], C3H +0.041 [+0.031, +0.105], one or
+  two tracks each); human T2T, mouse, cattle, rat and the strains AJ, PWK, WSB not shown to differ.
 - **Posted to Anton in JEPA under his question (653688202, source `posts/megabase-50k.md`, chart
   `posts/megabase_curve.py` with the 50,000 point and the older encoder's line; the 40,000 chart is
   `megabase-curve-40k.png`); kept table edited (two new sections: against the older encoder, the three head
@@ -3163,3 +3165,59 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 23:40: **Reset taken at a quiet point (the context is past 300,000 tokens). Handoff: `handoff-21dec-2340.md` in the
   bench folder** (what runs, the waiters with their pids, eight next moves in order, today's rules). Next wake that
   matters: the two donor tuning arms' start at about 04:35.
+
+21 Dec 23:41 CET. **New session after the reset (the clock read 23:36 at its first command); handoff `handoff-21dec-2340.md` read. The 50,000 post is completed with the mouse strains and the measured times; the fourth merge of `dna-builder` is under test.**
+- Checked: the queue matches the handoff's table, the eight waiters are alive, main equals origin. The wake for
+  6983396 (the reading against its own 40,000) was already posted: let go.
+- **The 50,000 post (653688202) edited in place, the chart link kept:** its per-genome line left out the seven
+  mouse strains; four read higher than on the megabase window on 18 genomes at 30,000 (numbers in the entry
+  above; tracks read from the stores' records: embryonic stem cell ATAC-seq, PRJNA923323, and hepatocyte total
+  RNA-seq, GSE213966; C3H has only the ATAC-seq), the liver sets 0.443 on average against 0.450 with no paired
+  interval. **A per-genome line names every genome group of the output, the strains and the liver sets too.**
+- **The megabase run's times, from the files: `checkpoint-step50000.pt` 23:10:59, step 51,500 at 23:37:37, 1.07 s a
+  step: the 100,000 checkpoint about 14:00 on 22 Dec (reading about 14:20), the 150,000 checkpoint about 04:50 on
+  23 Dec (reading about 05:10).** The handoff's 04:20 and the post's 13:40 and 04:00 were early. Corrected in the
+  post, the kept table, the state post and the job's comment (eta 04:50). An A100 card frees then, not at 04:20.
+- **Per-genome waiter for 100,000 armed: `species_when2.sh` pid 3875896, log `sw-megabase-everything-100k.log`,
+  result `species-megabase-everything-100k.json`, against the megabase window on 18 genomes at 30,000, the run's
+  own 50,000 beside it.**
+- **Fourth merge of `dna-builder` (its 07005d9: the donor score's paired difference of two labels; 33 lines of
+  `donor_score.py`, 7 of its test, its notes): worktree `.worktrees/merge-22dec`, branch `merge-22dec`, merge
+  commit 72942fc, no conflict. The whole suite: 6983536 on gpu4, due about 00:50 (output
+  `.worktrees/pytest-22dec-6983536.out`).** On a pass: `git merge main` in the worktree, `git merge --ff-only
+  merge-22dec` in the clone, push, remove the worktree and branch, tell the builder. On a failure: read it (gpu4
+  has a dead fourth card: a CUDA failure there is the node's first), tell the builder, land nothing.
+
+22 Dec 00:08 CET. **Anton asks whether contact maps give a gain; answered with what is measured; two direct readings run; a megabase twin without contact maps is planned for the first free A100 card.**
+- **Anton, JEPA 00:02 (653697449): "do we get any gain from contact maps as they give hints to long context?"
+  Answered 653698530 (source `posts/contact-maps-gain.md`): no gain measured so far.** At 131 kb and 30,000 steps
+  "plus contact maps" 0.427 and "plus contacts between two windows, to 20 Mb" 0.425 against 0.434 (the KronLSTM
+  predictor experiment on 18 genomes), the same 27 genomes without maps 0.424; the megabase gain (+0.088) came on
+  18 genomes without any map; the megabase JEPA on everything trains on the 116 maps and has no twin without
+  them; its held-out `contact_r` (`metrics.csv`) rises: 0.115 at 5,000, 0.169 at 30,000, 0.201 at 50,000, 0.236 at
+  52,500. The column `pair_r` of the between-windows run is negative (-0.41 to -0.49): its sign is not known to
+  me, not said to Anton; ask the builder before it is used.
+- **Direct paired readings at 131 kb, both on gpu4, due about 00:30: 6984239
+  (`probe-contact-maps-30k-against-the-same-27-genomes-without-contacts.json`: "plus contact maps" and "plus
+  contacts between two windows" against `full-krongenome-track-genomes` at 30,000) and 6984238
+  (`probe-everything-with-contact-maps-30k-against-the-same-data-without-contacts.json`:
+  `full-krongenome-everything` against `full-plus-genomes-without-tracks-and-mitochondria` at 30,000).** The
+  manifests of each pair differ only in the contact records (and the code revision for the between-windows run).
+  **Owed: both numbers under 653698530, and a row in the kept table.**
+- **Planned, said to Anton with the order: "megabase JEPA on everything, without the contact maps"**, the recipe
+  of job 6975066 (step 0 to 30,000) with the contact records and `--contact-weight` taken out, about 9 hours on
+  an A100 card, compared with the megabase JEPA on everything at 30,000 (0.504). **It goes first on the card that
+  frees about 04:50 on 23 Dec, ahead of the megabase control on 18 genomes with the KronLSTM track encoder**
+  (he may swap the order). To do before then: the launcher (a copy of the megabase launcher, a new folder, a
+  20-step check on a small card is not possible at 1 Mb: 36 GB; check its arguments by a dry print and its first
+  150 steps on the card).
+- The daily line for 21 Dec is posted (653697675); the diary's line for 21 Dec covers the evening (9de2b9d).
+- 00:16: **the direct readings (6984239, 6984238; posted under Anton's question, 653700526, source
+  `posts/contact-maps-gain-direct.md`; a paragraph in the kept table): "plus contact maps" against the same 27
+  track genomes +0.004 [-0.005, +0.017] (total RNA-seq +0.040 [+0.015, +0.072], ATAC-seq +0.006 [+0.002, +0.009]
+  higher); "plus contacts between two windows" +0.001 [-0.006, +0.009] (histone +0.009 [+0.001, +0.016]);
+  everything with the maps against the same data without -0.009 [-0.016, +0.001] (histone -0.013 [-0.022, -0.003],
+  ATAC-seq -0.004 [-0.009, -0.000] lower). No consistent gain at 131 kb.** The writer (653698174, corrected
+  653699879) and astra (653698231) answered the same question in agreement; **astra's design for the megabase
+  twin: the same seed, data order and schedule, only the contact loss off, both encoders read at 131 kb and at
+  1 Mb, at 30,000 (and 50,000 if it runs on).**
