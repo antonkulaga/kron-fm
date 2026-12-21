@@ -5089,3 +5089,27 @@ Each ends with `report` (in the job's log; `report.json`, `channels.csv`, `rows/
 **Owed:** post both readings to the trainer under 653611243 with what is measured and what is not; give it
 the command for its two arms (ITEMS takes several `LABEL=CHECKPOINT`); a 1 Mb context run only if asked
 (chunked, about ten times the time). `donor-score/smoke` may be removed.
+
+### State at 2026-12-21 20:56 CET: first reading on the validation people posted (653638114); main merged (44a37c4); paired difference between labels added (07005d9)
+
+**Validation people before tuning, job 6982479** (C18 at 115,000 steps, head `atacrest`, 8 validation people,
+256 windows of 131 kb on chr8 and chr9, 131 kb context, both strands, fp32; read through the mean of the 59
+training people's rows; `$SCRATCH/kron-dna-build/donor-score/validation-8-people`, label
+`before-tuning-115000`): Pearson 0.5047 on the reference, 0.5048 on own haplotypes (+0.0001 [+0.0000,
++0.0003]); **the person-specific part +0.0113 [+0.0087, +0.0138] over all cells, +0.0376 [+0.0260, +0.0488]
+over peak cells, 8 of 8 people above zero in both**; wrong-person shifts -0.0030 to +0.0002 and -0.0163 to
++0.0032; the prediction moves 0.005 log1p units rms on a person's haplotypes (0.009 in peak cells); two
+reference runs equal to the last digit. Posted to the trainer under 653611243 as 653638114, with what is not
+measured (no ceiling, 1 Mb context, test people) and the default "name the checkpoints and I run it".
+
+**Since then:** the trainer's merge landed on main (e8a0824, its notice 653631160); `git merge origin/main`
+here is 44a37c4, pushed, answered 653638962. The handoff's "leave the `--stores-exchanged` line alone" is
+over. `report` now writes `pairs`: for two labels on the same windows, the difference of their
+person-specific parts, windows resampled together (07005d9, tested, pushed). **The worktree
+`.worktrees/run-donor-score` is still at db0117b** (job 6982480 runs from it): for the arms use CODE at
+07005d9 or later.
+
+**Owed:** the training-people reading (6982480, due about 21:15) under 653611243; the paper repository row
+for both readings (the benchmark's definition, the commit, the job ids); the trainer's two arms when it
+names checkpoints; the head arms' 30,000-step reading at about 02:35 on 22 Dec; remove
+`donor-score/smoke` and, once the trainer's tuning run has started, `donor-draw/smoke1`.
