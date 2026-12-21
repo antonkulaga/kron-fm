@@ -2,7 +2,7 @@
 
     uv run python scripts/kron_dna/track_pair_ci.py TARGET.npy TRACKS.csv OUT.json
         --a LABEL=PRED.npy[@ROWS.json][+PRED2.npy@ROWS2.json ...] --b LABEL=PRED.npy [--b ...]
-        [--panel PANEL.json] [--rescale-a] [--draws 2000] [--seed 0]
+        [--panel PANEL.json] [--rescale-a | --calibration FILE] [--matches CSV] [--draws 2000] [--seed 0]
 
 ``TARGET.npy`` is ``[windows, cells, tracks]`` (signal per cell, natural units); a prediction is the same shape, or
 ``[rows, cells, tracks]`` with ``@ROWS.json``, a JSON file whose ``windows`` lists the target window of each row. Side
@@ -10,6 +10,14 @@
 not overlap); every ``--b`` is then read on the windows side a has. A track counts where side a has a number on it.
 ``--rescale-a``: side a's units are its own, so each piece is multiplied per track by sum(target) / sum(prediction)
 over the piece's windows before the logarithm, once, not again inside a resample.
+
+``--calibration FILE`` takes a JSON list of distinct target window indices, chosen before scoring.
+Reserve some but not all windows in each piece. Keep overlapping genomic contexts in the same split.
+Both sides get separate per-piece, per-track total ratios using only these rows. The reported windows,
+scores and bootstrap draws exclude them. Intervals condition on those fixed ratios. The selected panel
+must have complete nonnegative data and positive calibration totals on both sides.
+``--matches CSV`` adds match grades in output track order and separate scores by grade. It requires the
+track matching table in the same channel order, with file_id, benchmark_strand, ag_strand and match_grade.
 
 **Every array is signal, never its logarithm**: the logarithm is taken here. A piece whose ``ROWS.json`` says it is
 logged (``units`` other than ``signal``, or the older ``values`` text opening with ``log``) is refused, since a
@@ -28,8 +36,8 @@ The score is the benchmark's: per track, Pearson of log1p(prediction) against lo
 windows pooled; then the mean over the tracks of each ``assay`` of ``TRACKS.csv`` (columns ``channel``, ``assay``) and
 over all tracks. Written per ``--b``: side a's and its own score and ``a_minus_b`` with a 95% interval, per assay and
 for all tracks, with the number of tracks each side is ahead on (``a_ahead``, ``b_ahead``) and both sides' score per
-track (``per_track``, in the order of ``tracks``). Each assay group carries ``ci_family`` too, the same draws read at
-``1 - .05 / m`` for its ``m`` assay groups, since picking out whichever assay interval clears zero is ``m`` chances to be
+track (``per_track``, in the order of ``tracks``). Each assay or match group carries ``ci_family`` too, the same draws read at
+``1 - .05 / m`` for its ``m`` non-overall groups, since picking out whichever assay interval clears zero is ``m`` chances to be
 wrong and ``ci95`` alone does not say so. The interval resamples windows with replacement, the same draw for both sides (and for every track),
 inside each piece of side a separately; it says how much the difference depends on which windows were drawn, and
 nothing of training seeds or of other tracks.
@@ -106,7 +114,7 @@ def compare(ma: np.ndarray, mb: np.ndarray, groups: dict, pieces: list[int], dra
     6]`` of each side on the same windows; ``groups`` maps a name to its track indices.
 
     Each assay group also gets ``ci_family``, the interval of the same draws at ``1 - .05 / m`` with ``m`` the
-    number of assay groups: reading five assay intervals at 95% each and reporting the ones that clear zero is
+    number of non-overall groups: reading five assay intervals at 95% each and reporting the ones that clear zero is
     five chances to be wrong, and ``ci95`` alone does not say so. ``all`` is one comparison and keeps ``ci95``."""
     def by_group(r: np.ndarray) -> dict:              # r [..., tracks]
         return {g: np.nanmean(r[..., idx], -1) for g, idx in groups.items()}
@@ -117,7 +125,7 @@ def compare(ma: np.ndarray, mb: np.ndarray, groups: dict, pieces: list[int], dra
     da, db = draw_scores(ma, idx, groups, block), draw_scores(mb, idx, groups, block)
     out = {}
     ra, rb = pearson(ma.sum(0)), pearson(mb.sum(0))    # per track, for the count of tracks each side is ahead on
-    m = max(1, sum(1 for g in groups if g != "all"))   # the family is the assay groups, read together
+    m = max(1, sum(1 for g in groups if g != "all"))   # the family is the non-overall groups, read together
     q = .05 / m / 2
     for g, tracks in groups.items():
         d = da[g] - db[g]
@@ -154,6 +162,10 @@ def load_side(spec: str, n_windows: int) -> tuple[str, list[tuple[np.ndarray, np
             raise ValueError(f"{path}: its index says {logged(index)!r}; the logarithm is taken here, so a "
                              f"prediction must be signal")
         w = np.asarray(index["windows"]) if rows else np.arange(n_windows)
+        if w.ndim != 1 or w.dtype.kind not in "iu" or np.any((w < 0) | (w >= n_windows)):
+            raise ValueError(f"{path}: invalid window indices")
+        if len(np.unique(w)) != len(w):
+            raise ValueError(f"{path}: duplicate window indices")
         if len(w) != len(pred):
             raise ValueError(f"{path}: {len(pred)} rows, {len(w)} windows named")
         pieces.append((pred, w))
@@ -196,7 +208,8 @@ def panel_tracks(path: Path, rows: list[dict]) -> np.ndarray:
 
 
 def main(target: Path, tracks: Path, out: Path, a: str = typer.Option(...), b: list[str] = typer.Option(...),
-         panel: Path = None, rescale_a: bool = False, draws: int = 2000, seed: int = 0) -> None:
+         panel: Path = None, rescale_a: bool = False, draws: int = 2000, seed: int = 0,
+         calibration: Path = None, matches: Path = None) -> None:
     want = np.load(target, mmap_mode="r")
     with open(tracks) as f:
         rows = list(csv.DictReader(f))
@@ -212,23 +225,73 @@ def main(target: Path, tracks: Path, out: Path, a: str = typer.Option(...), b: l
     keep = np.flatnonzero(has)
     if not len(keep):
         raise ValueError("no track is left: side a has a number on none the panel names")
-    ma = np.concatenate([moments((rescaled(np.asarray(p), np.asarray(want[w])) if rescale_a else np.asarray(p))[..., keep],
-                                 np.asarray(want[w])[..., keep]) for p, w in pieces])
+    reserved = set()
+    if calibration is not None:
+        from kron_dna.track_calibration import calibrate, split_fold
+
+        if rescale_a:
+            raise ValueError("--calibration and --rescale-a are mutually exclusive")
+        ids = json.loads(calibration.read_text())
+        if (not isinstance(ids, list) or not ids or any(type(i) is not int for i in ids)
+                or len(set(ids)) != len(ids) or not set(ids).issubset(win.tolist())):
+            raise ValueError("expected distinct calibration windows present in side a")
+        reserved = set(ids)
+
+    def scored(arrays):
+        blocks, scales = [], []
+        for pred, (_, w) in zip(arrays, pieces, strict=True):
+            actual = want[w][..., keep]
+            if reserved:
+                fit, test = split_fold(w, reserved)
+                pred, factors = calibrate(pred, actual, fit)
+                actual = actual[test]
+                scales.append(factors.tolist())
+            blocks.append(moments(pred, actual))
+        return np.concatenate(blocks), scales
+
+    ma, scales_a = scored((rescaled(p, want[w]) if rescale_a else p)[..., keep] for p, w in pieces)
+    eval_pieces = [w[~np.isin(w, list(reserved))] if reserved else w for _, w in pieces]
+    win = np.concatenate(eval_pieces)
     groups = {"all": np.arange(len(keep))}
     for g in dict.fromkeys(r["assay"] for r in rows):
         idx = np.flatnonzero([rows[k]["assay"] == g for k in keep])
         if len(idx):
             groups[g] = idx
-    res = dict(target=str(target.name), a=label_a, windows=win.tolist(), pieces=[len(w) for _, w in pieces],
+    grades = []
+    if matches is not None:
+        with matches.open() as f:
+            table = list(csv.DictReader(f))
+        if len(table) != len(rows):
+            raise ValueError("match table length differs from track table")
+        for k in keep:
+            row = table[k]
+            if (row["file_id"] != named(rows[k], k) or row["ag_strand"] != row["benchmark_strand"]
+                    or not row["match_grade"].strip()):
+                raise ValueError(f"unverified match table row {k}")
+            grades.append(row["match_grade"])
+        for grade in dict.fromkeys(grades):
+            groups["match: " + grade] = np.flatnonzero(np.asarray(grades) == grade)
+    res = dict(target=str(target.name), a=label_a, windows=win.tolist(), pieces=[len(w) for w in eval_pieces],
                tracks=[named(rows[k], k) for k in keep], rescale_a=rescale_a, draws=draws, seed=seed,
                panel=str(panel.name) if panel is not None else None,
                score="per track Pearson of log1p over all cells of the windows pooled; mean over tracks",
                interval="windows resampled inside each piece of side a, both sides on the same draw", b={})
+    if grades:
+        res["match_grades"] = grades
+    if reserved:
+        res["calibration"] = dict(windows=sorted(reserved), a=scales_a, b={},
+                                  by_piece=[[int(i) for i in w if i in reserved] for _, w in pieces],
+                                  method="per fold per track target total / prediction total on reserved rows")
     for spec in b:
-        label_b, (one,) = load_side(spec, len(want))[0], load_side(spec, len(want))[1]
-        pb, wb = one
+        label_b, ((pb, wb),) = load_side(spec, len(want))
+        if label_b in res["b"]:
+            raise ValueError(f"duplicate model label {label_b}")
         at = {int(w): k for k, w in enumerate(wb)}
-        mb = moments(np.asarray(pb[[at[int(w)] for w in win]])[..., keep], np.asarray(want[win])[..., keep])
+        if any(int(i) not in at for _, w in pieces for i in w):
+            raise ValueError(f"{label_b}: missing comparison windows")
+        mb, scales_b = scored(pb[[at[int(i)] for i in w]][..., keep] for _, w in pieces)
+        if reserved:
+            res["calibration"]["b"][label_b] = scales_b
         res["b"][label_b] = compare(ma, mb, groups, res["pieces"], draws, seed)
         r = res["b"][label_b]["all"]
         typer.echo(f"{label_a} {r['a']:.3f} vs {label_b} {r['b']:.3f}: {r['a_minus_b']:+.3f} [{r['ci95'][0]:+.3f}, "
