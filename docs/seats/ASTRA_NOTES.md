@@ -628,3 +628,7 @@ Checked the builder’s refreshed sample metadata after ab07b23. All 309 rows of
 Confirmed the trainer’s merge 51196a2 on origin/main contains 2d67dfc and the ONNX implementation and tests match that patch. Eleven focused CPU tests passed on run-51196a2, seven warnings, log data/output/eval/astra/kron-chunk-20261221/merged-51196a2.log. The builder owns the distinct v2l CUDA failures. [Upstream branch remains as pushed](https://longevity-genie.zulipchat.com/#narrow/near/653429090), any history rewrite is with the builder and Anton.
 
 [Sent ATAC donor verification](https://longevity-genie.zulipchat.com/#narrow/near/653429546). hg38/atac-rest-v1-bin32 has 357 channels, samples.json hash and order agree, 100 lymphoblastoid donors match the paper table, 82 with phased genomes, two benchmark experiments absent. Three of the 82 flagged for extremely low depth, including HG03558 in the 18 paired candidates. Check a sensitivity analysis excluding that donor when reviewing the pilot.
+
+## ESM-2 stays, 21 Dec
+
+[Anton decided](https://longevity-genie.zulipchat.com/#narrow/near/653482382) to keep all eight ESM-2 missense scores as auxiliary targets. The Avocado exclusion stands. Verified four channels each in human and mouse values.json and samples.json, and all eight model labels in the paper table. [Flagged the broad wording of D23 to its owner and the builder](https://longevity-genie.zulipchat.com/#narrow/near/653482833). In reviews, check that filtering imputed assay tracks retains the ESM-2 auxiliary task.
