@@ -2590,3 +2590,22 @@ reports them.**
   the peak memory. The megabase "everything" JEPA run was meant for the next free A100 card too (~10:00 on
   gpu12): JEPA first, the dose arms where memory is left.** Anton said he has no time to wait for this run
   (653385241); it goes on at low priority and is reported when it has a result.
+
+21 Dec 03:52 CET. **D23 (Anton, 653392643: "I think we have to cut it"): the 121 imputed DNase channels leave
+training.** Answered run by run (653392889); written and pushed; the builder told (dna-builder topic).
+- **JEPA source lists rebuilt on `hg38/dnase-rest-v3-bin8`** (`mk_sources_krongenome.py` swaps it in;
+  `sources-all-finest.json`, `sources-krongenome-tracks*.json`, `-everything.json`, `-contacts-far.json`); the
+  lists the running experiments were started from are in `jepatracks/sources-with-imputed-dnase-20dec/`.
+  **Every JEPA run started from now on reads the masked store; say in each comparison which store each side
+  read** (the running experiments and their controls: v2 with the 121).
+- **Noon restart of the 64 bp full run, now four changes:** liver stores v2 (`--xhead-species-reunit chip492b`),
+  `mito-v2`, `dnase-rest-v3-bin32` (`--xhead-rebuilt dnase303r`), and the averaged stores if they win at noon.
+- **The 6 Dec run (limit 21:10 tonight) continues elsewhere on the masked store; the 32 bp run at its next
+  restart.** gpu11 drains: a job stopped there cannot start again on it.
+- **The merge worktree is one docs commit behind main now (D23, notes): after the tests pass, `git merge main`
+  inside `.worktrees/merge-21dec` (conflict in `docs/DECISIONS.md`: order D21, D22, D23), then main
+  fast-forwards to it.**
+- Anton's correction of 03:46 (person's corrections file): public data is used and reported as it is, with its
+  source and date, no sensitivity or privacy remark; say only when a source is under controlled access. (My
+  answer on other species had said "none of it is sensitive data".)
+- The dose check on the A100 card (6973047) and the per-genome readout (6973016) are running.
