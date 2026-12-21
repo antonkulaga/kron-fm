@@ -2900,3 +2900,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   stores if the builder's answer on the averaged ones says so) in a new folder; the 6 Dec run's continuation
   launcher (`--init`, `mito-v6`, `dnase-rest-v3-bin32`) and its 20-step check. gpu13's cards are held until
   23 Dec 03:40 (megabase) and January (full run).
+- 18:55: **Reset taken at about 190,000 tokens (the watchdog's nudge at 170,000), at a quiet point. Handoff:
+  `handoff-21dec-1855.md` in the bench folder** (the 18:40 handoff's seven moves, still in order, with the
+  learning-rate answer and the armed per-genome waiter). The writer and astra answered Anton's learning-rate
+  question too, with the same figure (90.7 % of the peak at step 30,001).
