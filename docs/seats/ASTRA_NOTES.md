@@ -632,3 +632,9 @@ Confirmed the trainer’s merge 51196a2 on origin/main contains 2d67dfc and the 
 ## ESM-2 stays, 21 Dec
 
 [Anton decided](https://longevity-genie.zulipchat.com/#narrow/near/653482382) to keep all eight ESM-2 missense scores as auxiliary targets. The Avocado exclusion stands. Verified four channels each in human and mouse values.json and samples.json, and all eight model labels in the paper table. [Flagged the broad wording of D23 to its owner and the builder](https://longevity-genie.zulipchat.com/#narrow/near/653482833). In reviews, check that filtering imputed assay tracks retains the ESM-2 auxiliary task.
+
+## Track readouts and UK Biobank scope, 21 Dec
+
+[Sent track comparison](https://longevity-genie.zulipchat.com/#narrow/near/653486523) and [verified the per-track TSV](https://longevity-genie.zulipchat.com/#narrow/near/653486783). Reproduce with python data/output/eval/astra/track-readouts-20261221.py. On 24 tracks, 41 held-out windows, the 64 bp frame + protein supervised KronGenome at 380k leads on all tracks with its trained heads against the frozen four-window methylation JEPA at 90k with 10k head updates (0.655 vs 0.508). With the same 131 kb ridge protocol JEPA leads on 20/24 (0.517 vs 0.459), and the 30k megabase JEPA on 22/24 (0.512 vs 0.459). Raw ranks only, different budgets and cores. Suggested a matched fresh-head learning curve.
+
+[Asked the wishlist owner to mark genomic fields optional](https://longevity-genie.zulipchat.com/#narrow/near/653486300), interpreting Anton’s “optimal” in light of his note that the files may be unavailable.
