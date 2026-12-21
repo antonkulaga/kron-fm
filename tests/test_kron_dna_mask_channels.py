@@ -98,3 +98,24 @@ def test_a_row_is_annotated_from_its_own_record_and_an_imputation_is_no_measurem
     one = {x["donor"]: x for x in donors}
     assert one["ENCDO1"]["sex"] == "female" and one["ENCDO1"]["experiments"] == 1 and one["ENCDO1"]["rows"] == 2
     assert one["ENCDO1"]["experiments_pooled_with_other_donors"] == 1 and one["ENCDO2"]["in_donor_report"] == "no"
+
+
+def test_every_channel_gets_its_experiments_row_and_a_channel_without_one_keeps_empty_fields():
+    ss = load("store_samples")
+    key = ss.inventory_module().experiment_key
+    record = dict(ids=["ENCFF1_P", "ENCFF1_M", "x", "lonely"], assays=["total RNA-seq"] * 4,
+                  tracks=[dict(id="ENCFF1_P", experiment="ENCSR1", assay="total RNA-seq"),
+                          dict(id="ENCFF1_M", experiment="ENCSR1", assay="total RNA-seq"),
+                          dict(id="x", experiment="ENCSR2", assay="polyA plus RNA-seq"), dict(id="lonely")])
+    table = {("hg38", "ENCSR1"): [dict(assay="total RNA-seq", donors="ENCDO1", sex="female", age="53", measured="yes")],
+             ("hg38", "ENCSR2"): [dict(assay="DNase-seq", donors="ENCDO9", sex="male", measured="yes"),
+                                  dict(assay="polyA plus RNA-seq", donors="ENCDO2", sex="male", measured="yes",
+                                       condition="treated: dexamethasone")],
+             ("mm10", "ENCSR1"): [dict(assay="total RNA-seq", donors="ENCDO7", measured="yes")]}
+    c = ss.channel_rows(record, "hg38", table, key)
+    assert [x["id"] for x in c] == record["ids"] and [x["annotated"] for x in c] == [True, True, True, False]
+    assert c[0]["donors"] == c[1]["donors"] == "ENCDO1" and c[0]["age"] == "53"      # both strands, one experiment
+    assert c[2]["donors"] == "ENCDO2" and c[2]["condition"] == "treated: dexamethasone"   # the row of its own assay
+    assert c[3]["experiment"] == "lonely" and c[3]["donors"] == "" and c[3]["measured"] == ""
+    s = ss.summary("store", "hg38", "binned.json", c)
+    assert (s["channels"], s["annotated"], s["donor"], s["sex"], s["age"], s["condition"]) == (4, 3, 3, 3, 2, 1)
