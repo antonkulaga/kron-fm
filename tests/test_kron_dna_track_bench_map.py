@@ -70,3 +70,18 @@ def test_the_same_windows_by_another_path_and_a_map_with_none_beside_it_both_pas
     bare = tmp_path / "bare.json"                                           # the 24-track map: nothing beside it
     bare.write_text("{}")
     TM.beside_its_own_windows(tmp_path / "copy.csv", bare, same)
+
+
+def test_negative_channel_cannot_silently_select_last_output():
+    with pytest.raises(ValueError, match="no such channel"):
+        TM.check_ids(["x", "last"], [dict(head="h", channel=-1, id="last")], "h")
+
+
+def test_command_does_not_override_embedded_requirements(tmp_path):
+    import json
+    m = tmp_path / "map.json"
+    m.write_text(json.dumps({"map": MAP, "requirements": {"E0": {"head": "fine"}}}))
+    replacement = tmp_path / "other.json"
+    replacement.write_text('{"E0":{"head":"old"}}')
+    with pytest.raises(ValueError, match="embedded checks"):
+        TM.main(["windows.csv", str(m), str(tmp_path), "--requirements", str(replacement)])
