@@ -220,7 +220,126 @@ was once entered, never as permission.
 Recorded by dna-builder, 20 Dec 2026, on reading the kit's base again at v0.1.390: a decision the person makes is
 written into this ledger by the seat they gave it to (D267), which this one had not been.
 
-## D18 — A species' mitogenome goes wherever its nuclear genome goes (2026-12-20)
+## D17 — JEPA experiments start in parallel, on an A100 card where needed (2026-12-20)
+
+Anton, 20 Dec 14:12 CET, in the repository's general chat, after the layer-by-layer readout of the JEPA
+encoder and the question whether his "yes, do improvements and testing on the tracks encoder i think it
+is our limiter" also started the fixed-target twin: "I see we have intersting results you can start
+experiments in parallel and use A100 if needed".
+
+Decided: the JEPA experiments asked for on 19 and 20 Dec start without a further go each, side by side,
+and may take an A100 card. The trainer started the fixed-target twin of the four-window 30,000-step run
+at once on the free A100 card (it says whether the learned track encoder or the four windows earn the
+readout), and trained heads on the frozen 90,000-step JEPA encoder follow on a small card. Astra tests the
+track encoder on saved weights. The KronLSTM predictor waits for the builder's option; the 16 bp encoder
+stays out.
+
+Why: the track encoder is the suspected limiter, and the encoder readout rose with every core layer.
+
+Rejected: one experiment at a time, each on its own go, as the trainer had asked three times. (D16 is on
+the builder's branch.)
+
+## D18 — Free A100 cards go to experiments; the averaged-stores continuation runs; every species' mitochondrion is trained on (2026-12-20)
+
+Anton, 20 Dec, evening, in the repository's chat, three calls in one hour.
+
+- 21:10 CET, on JEPA experiments D and E running on small cards: "if A100 is not used do it there we can fit
+  many experiments". Decided: an A100 card that reads free is used for the waiting experiment, the small cards
+  being the overflow. D and E were moved to the two free cards at 21:17; the width twins (64 and 256), the
+  12-layer twin and the head-layout twins follow the same rule.
+- 22:05 CET, on the trainer's ask whether one continuation of the 64 bp full run may train on the
+  replicate-averaged stores (5,000 steps, 10,000 steps, or no test): "lets do. Also, I belive in case of
+  krongenome 32 was as good as 64 bins, can we experiment with 32 as well?". Decided: the 5,000-step
+  continuation from the kept 100,000-step checkpoint runs (the trainer's recommended option, no other was
+  named), compared with the running run's own kept checkpoint at 105,000. The "32" is read by the trainer as a
+  JEPA twin with 32-base cells and said back to him as a reading; the other reading, the averaged-stores test on
+  the 32 bp run, is added if he says so.
+- 22:03 CET, on the mitochondria of the newly added species: "you must make sure that in this for or another,
+  the mitochodnria for each species is present in training set". Decided: the builder reconciles and fetches
+  the missing mitogenomes into a new version of the mitochondrial store; the trainer checks it through the
+  sampler and puts it into every run at its next restart and into the JEPA sources.
+
+Why: cards stood idle beside queued experiments; the averaged stores passed their checks; 527 of 824 named
+species of the full run's table had a mitogenome of their own in the store.
+
+Rejected: keeping the JEPA twins on small cards for a like-for-like card; no test of the averaged stores before
+the next restart; leaving the 16 held-out orders whole where they contain a species of the nuclear set.
+
+## D19 — Experiments carry names a person can read (2026-12-20)
+
+Anton, 20 Dec 23:08 CET, in the repository's JEPA topic, under the trainer's posts that called the night's JEPA
+experiments A, D, E, F, G, H, I and J: "Can you have a rule and tell it to all leading agents that we must have
+HUMAN_READABLE names of experiments, not a,b,c,d, not cryptic ids, some words I can actually read". At 23:11:
+"when you make research arms, experiments and other items, ALWAYS USE HUMAN READABLE NAMES, NEVER USE a,b,c,d or
+alphanumeric ideas".
+
+Decided: every experiment, run, arm and twin is named in words that say what it is or what it changes, wherever a
+person reads it: a post, a table, a job's comment, the state post, a report, a figure. A letter, a launcher code or
+a folder name follows in brackets where it helps tracing. The names of the night's experiments: "heads on the
+frozen JEPA encoder" (was A), "fixed track encoder against the learned one" (B), "KronLSTM predictor" (D),
+"KronLSTM track encoder" (E), "track width 64" and "track width 256" (F), "12-layer encoder" (G), "8 heads x 64",
+"16 heads x 64" and "8 heads x 256" (H), "slow heads cut to the window" (I), "32-base cells" (J); their control
+is "the one-window control" with its settings given in full where a number is compared. Astra wrote the rule
+into the person's corrections file, which every seat on this machine reads, posted it to all seats in
+`agent-chat` and asked the desk's secretary to spread it to every lead.
+
+Why: the same correction for the third time (28 Nov, "numerous one letter arm names"; 5 Dec, "tiers"); a reader
+of a dozen repositories' posts cannot hold a letter code per experiment.
+
+Rejected: letters with a legend in each post; readable names in tables only, with letters in the sentences.
+
+## D20 — New JEPA runs take the KronLSTM predictor (2026-12-20)
+
+Anton, 20 Dec, about 23:15 CET, in the repository's JEPA topic, under the trainer's table of the night's experiments:
+"I thought we were going with kronlstm predictor instead of MLP by default, did we not?". On 19 Dec he had said
+that KronLSTM was the best predictor in the glucose JEPA trios; the seats had turned that into one experiment and
+left the per-cell MLP as the default of every other run.
+
+Decided, as the trainer read him and said back to him (653353402): every JEPA run started from now on has the
+KronLSTM predictor (`--pred-kind kronlstm`), and its control is a run with that predictor. The nine experiments
+already running on the MLP finish on it, each against the one-window control with the MLP; what wins among them
+is repeated on the KronLSTM predictor. He may still say that they restart at once. If the KronLSTM predictor's
+own 30,000-step verdict shows it worse than the MLP, the trainer tells him before starting anything on it.
+
+Why: his experience with the glucose JEPA; at 10,000 steps the KronLSTM predictor read the 24 tracks at 0.393
+against 0.387 (+0.006 [-0.018, +0.037], not shown to differ), with ATAC-seq, polyA RNA and total RNA up.
+
+Rejected: restarting the running experiments tonight (it throws away 700 to 16,300 steps each); the MLP as the
+default until the 30,000-step verdict.
+
+## D21 — The JEPA trains on at least KronGenome's tracks and species, on long windows, with contact maps (2026-12-20)
+
+Anton, 20 Dec, 23:34 to 23:45 CET, in the repository's general chat and its human-decisions topic, on the
+trainer's ask whether a long-window JEPA experiment may start:
+
+- "I fucking said yes many times, I also said use A100", and before it: "We have A100 to do it and we have
+  contact maps, and in contact maps many parts are 1-2mb how the hac did you not use all our krongenome tracks
+  for JEPA?"
+- "I think training data must be similar to latest krongenome (that has many species and tracks)", then
+  "Also, tracks should be >= tracks on Krongenome, including many species", then, on "the latest running
+  KronGenome configuration": "I think since that configuration we had some new tracks, so please put there
+  everything we added".
+
+Decided: a JEPA experiment and an A100 card for it need no further go (D17 and D18 already said so; the
+trainer's ask of 23:23 was one too many). The long-window experiment runs (one 1,048,576-base window per step,
+KronLSTM predictor, started 21 Dec 00:48, restarted 01:02). The JEPA's training data is from now on at least
+what the latest KronGenome run reads, on every species it reads it on, plus every track built since, plus
+contact maps. The builder wrote the inventory (21 Dec 01:01: the JEPA experiments of 20 Dec read 8,138 of
+KronGenome's 10,573 experiments, on 18 genomes against 862, and no contact map) and builds what the JEPA code
+lacks: store kinds the loader refused (done, 8e85af2), a term for DNA without tracks (844 genomes and the
+mitochondria), contact pairs as a target. The trainer builds the source list from the KronGenome record
+(`mk_sources_krongenome.py`: 27 genomes with measured tracks today) and runs each stage as its code lands, with
+the species and tracks a run really samples named in its post.
+
+Why: a JEPA judged on fewer tracks and species than the model it should replace says little; contacts span 1 to
+2 Mb, beyond the 131 kb windows of every JEPA run so far.
+
+Rejected: keeping the 18-genome list for comparability with the experiments of 20 Dec (they stay as they are,
+as the window and architecture comparisons); waiting for all three code parts before any run with more tracks.
+
+## D22 — A species' mitogenome goes wherever its nuclear genome goes (2026-12-20)
+
+(Written on the builder's branch as "D18" before main's D18 existed; it took the next free number at the merge of 21 Dec.)
 
 Anton, 20 Dec, in the longevity genomics topic: "you must make sure that in this for or another, the mitochodnria
 for each species is present in training set"
@@ -246,3 +365,36 @@ their mitogenome in training. The held-out mitochondrial score of the runs is no
 restart that takes the new store.
 
 (D17 is on main; D16 is on the builder's branch. The number 18 was the next free one over both on 20 Dec.)
+
+## D23 — Imputed tracks come out of training (2026-12-21)
+
+Anton, 21 Dec, about 03:46 CET, in the repository's fine-tuning topic, on the builder's finding that 121 of the 303
+channels of the human store `dnase-rest` are ENCODE "imputation" records (Avocado's predicted DNase-seq signal for
+tissues where none was measured), read as measured DNase-seq by every KronGenome run since 28 Nov and by every JEPA
+run: "Meaning that we just learn bias of some imputer? I think we have to cut it".
+
+Decided: the 121 channels leave training. The builder's masked store (`hg38/dnase-rest-v3-bin8`, `-bin32`,
+`-bin128`: the same cells, a record that lists the 121 channels as unobserved) replaces `dnase-rest-v2` in the
+64 bp full run at its restart of 21 Dec, in every JEPA run started from 21 Dec 03:50 on, in the 64 bp run of 6 Dec
+when it continues after its 14-day limit, and in the 32 bp run of 8 Dec at its next restart. The JEPA experiments
+already running finish on the old store; they are compared with each other only. A track that is another model's
+output is never a training target again: a store's selection checks the record type before it enters a run.
+
+Why: a head trained on an imputer's output learns the imputer. None of the 24 benchmark tracks is among the 121,
+so no benchmark number rests on them.
+
+Rejected: keeping them because 90 of the 121 tissue conditions have no measured DNase-seq or ATAC-seq in our
+stores; restarting the two runs on the draining node gpu11 at once, where a stopped job cannot start again.
+
+## D24 — Exclude imputed assays and retain protein supervision (2026-12-21)
+
+Amends D23. [Anton clarified the scope](https://longevity-genie.zulipchat.com/#narrow/near/653486520)
+in the human decisions topic on 21 Dec. “I just wanted to get rid of the imputation data as it introduces bias,
+but additional data like esm-2 gives training signal from other modalities”.
+
+Exclude imputed assay targets, including the 121 Avocado DNase channels. Training against those predictions
+can teach the model the imputer’s biases. The masking and restart instructions in D23 still apply.
+
+Keep all eight ESM-2 missense scores as auxiliary targets in the protein task, four human and four mouse.
+They provide information from another modality. This supersedes the sentence in D23 that excludes every
+model output. A target’s source and purpose determine how it is used.
