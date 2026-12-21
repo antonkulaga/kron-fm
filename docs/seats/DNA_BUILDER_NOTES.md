@@ -5237,3 +5237,28 @@ with 40 cores in the meantime; moved with `scontrol update ReqNodeList=gpu10`, s
 the encoder trained too (gpu8, 23:15), **6983406** from random weights (gpu9, 23:15). Score waiters:
 6983398/399/400 (frozen), 6983403/404/405 (trained), 6983407/408/409 (from random weights). All three on
 gpu8 to gpu10, the same card class. Next: the rates at step 1,000 and the corrected times under 653673842.
+
+### State at 2026-12-22 00:27 CET: the megabase arms' rates; times corrected under the trainer's request (653703744)
+
+Measured: the frozen run (6983397) printed step 1,000 after 0.666 h and step 2,000 after 1.118 h (1.6 s a step
+between them; my first JEPA head run took 0.703 and 1.198 h). The encoder-trained run (6983402) and the run from
+random weights (6983406) each printed step 1,000 after 1.090 h, start-up included; their rate is one point, taken
+as 3.2 s a step if start-up is the frozen run's 0.2 h. The first pair: the JEPA arm at 25,000 after 10.98 h, the
+control at 28,000 after 10.93 h.
+
+Times given (posted as 653703744 in topic dna-builder, the jobs' comments updated):
+
+- frozen megabase run: checkpoints about 01:55, 03:55, 12:15 on 22 Dec; readings 40 minutes after each;
+- encoder trained too, and from random weights: about 03:50, 08:15 on 22 Dec, 01:50 on 23 Dec; to be corrected
+  only if step 2,000 (about 01:15) moves them by more than half an hour;
+- the first pair's 30,000-step reading: about 02:50 on 22 Dec.
+
+The trainer's reading of this encoder (653688202): 0.525 on the 24 tracks read at 1 Mb, 0.499 read at 131 kb,
+"so they may use less of this encoder than a megabase head run would": a caveat to carry in every megabase
+reading, since my arms train on 131 kb windows.
+
+Daily line posted (653703917); the diary's 21 Dec line extended with the evening's work.
+
+Owed, in order: the first pair's 30,000-step reading (under Anton's 653558404); the megabase readings at 5,000,
+10,000, 30,000 (under Anton's 653662904); the donor score of the 120,000-step checkpoint (exists about 04:30)
+and of the trainer's two tuning arms (04:35 to 09:50; it names the checkpoints).
