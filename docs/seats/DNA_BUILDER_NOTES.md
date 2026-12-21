@@ -4228,3 +4228,69 @@ question, untested.
 5. From before: the 8-base store (assemble 6968139 running): identity, `replaces`, source check in parts, a
    line to the trainer, then remove `.worktrees/run-const`; the mitochondrial longevity table to post; the
    daily line at the first turn of 21 Dec.
+
+### Anton: the JEPA's data must be at least KronGenome's. Inventory, loader, liver pilot, assembly search (2026-12-21 01:24 CET)
+
+**Anton, 20 Dec 23:35 to 23:45 CET (general chat and human decisions; 653354890, 653355170, 653355309,
+653355426):** "how the hac did you not use all our krongenome tracks for JEPA?"; "training data must be similar
+to latest krongenome (that has many species and tracks)"; "tracks should be >= tracks on Krongenome, including
+many species"; "since that configuration we had some new tracks, so please put there everything we added".
+Not yet written into `docs/DECISIONS.md` by anyone I saw: **to check and write (next free number after D18).**
+
+**Inventory, posted as 653367189** (`track_inventory.py`, 363b437, 9 tests; tables in the paper repository
+1dac407, `results/track-inventory/`; scratch `track-inventory/v1/`). By distinct experiment: on disk 13,149;
+the latest KronGenome (64 bp full run on the averaged stores, record of 20 Dec) reads 10,573; the JEPA
+experiments of 20 Dec 8,138; the 90,000-step JEPA 8,434; in no run 221. The JEPA lacks 2,435: mouse T2T 1,974,
+human T2T 81, seven mouse strains 13 (source list, the trainer's); 116 contact maps; 238 in store kinds its
+loader refused; 13 DNase of the pilot store. It trains 18 genomes against 862 nuclear genomes and 17,311
+mitochondrial records, and reads no annotation labels (KronGenome: 688 genomes). Contacts: the 116 maps read
+are 5 kb cells to 1 Mb; eleven 100 kb maps reaching 20 Mb are built and read by no run.
+**Not done:** files downloaded and never built into a store.
+
+**Mine from it (the trainer said so in 653365315 and 653365978), in order:**
+1. ✅ Loader: `TrackTable` reads `fraction_binned`, `value_binned` and `binary` stores (8e85af2; 70 tests in
+   job 6971591; real-store smoke job 6971595: 658 columns, a 131 kb window in 1.0 s, opening 60 s for the
+   samples). Open point told to the trainer: `jepa-readout` takes every signed column as methylation.
+2. **A DNA-only term** so genomes without tracks and the mitochondria train the JEPA's DNA encoder. Not
+   started. Read first how `jepa_tracks.py` `--dna-reg` and `dna_only` in the manifest work (both exist as
+   record fields), and what KronGenome's masked-base loss would need on the JEPA's encoder.
+3. **Contact pairs as a JEPA target.** Not started. KronGenome's path: `contacts.py` (`contact_head`,
+   `contact_loss`, targets `[cells, 201 diagonals, maps]`, NaN past the window).
+
+**Tests of torch code go to a compute node** (`$SCRATCH/kron-dna-build/state/tests/pytest.sbatch FILES`): on
+21 Dec 01:10 my `uv run pytest tests/test_kron_dna_jtrack.py` took five cores of the login node for five
+minutes while its load stood above 300. On the login node only with `OMP_NUM_THREADS=1` and a `-k` selection.
+
+**Liver stores (the trainer's flag): pig pilot read and posted** under 653366398 (job 6971162). Without the
+pseudocount: H3K27ac zero cells 26.7 % (human 32.7 %), mean 0.335 (human 0.343), Pearson with the first build
+0.997, 0.999 in its upper quarter. H3K4me3: zero cells 10.8 % (human 15.5 %) but median 0.46 against 0.28: a
+flat library, not the unit. Driver `species_chip_fold.sh` (ab0a3d1), run from `.worktrees/run-liver`;
+`$SCRATCH/kron-dna-build/liver-transfer/v2-stores/` (`fold.sbatch`, `genomes.txt`: index 0 is the pig).
+**Pig store job 6971600 running; owed:** read its log and checks; submit `--array=1-13`; read all 14
+(`source-check.json`, `control-check-*.json`, `gene-starts.json`, `fold-against-old.json`, `units.tsv`); one
+line to the trainer, who puts the swap to Anton. `chm13v2/chip-t2t-v1-bin128` (44 channels sharing human
+outputs, from a log2 ratio) has the same question, untested.
+
+**Mitogenomes in the species' own assemblies: posted as 653368848** (`mito_in_assembly.py`, 11f55b9, 11
+tests; paper repository 9ad4d1a; `$SCRATCH/kron-dna-build/mito-v2/in-assembly-v1/`: `found.tsv`,
+`scan/<genome>/best.fa`, the first rule's run kept as `*-first-rule`). 15 of 97 taken (12 whole, 3 one unit
+of a repeat), 12 long without a repeat, 2 damaged, 19 fragments, 49 none; 20 of 23 controls returned, the
+three misses being true records judged too harshly at a far bait. **Owed:** `mito-v3` beside `mito-v2` with
+the 15 (source "the species' own assembly, unlabelled scaffold", genetic code from the taxonomy;
+`mito_store_v2.py` takes GenBank flat files only: it needs a way in for a FASTA with a provenance row), then
+the trainer's sampler check; the inverted two-copy form for the 12 long ones. Worktree `.worktrees/run-mito`
+can go once nothing more is scanned.
+
+**Still owed from before:** the 8-base averaged store (assemble 6968139, 4 h 15 min in, untimed): identity
+against `tss3-stranded-v2-bin8`, `replaces`, source check in parts, a line to the trainer (the JEPA needs
+this store: its 20 Dec experiments read the single-replicate one), then remove `.worktrees/run-const`; the
+liver tables and `pred_slices.py` into the paper repository; the mitochondrial longevity table to post; the
+daily line (first turn of 21 Dec: not yet posted).
+
+**⚠ A large job array floods the login node through the jobs watcher (21 Dec 01:05 to 01:25 CET).** My two
+120-task arrays (6971032, 6971219) made the watcher start one `watch-job.sh` per task; about 240 of them fought
+for the job-watch ledger's lock, the login node's load stood above 300 and every `watchdog.py` call took over
+100 s for every seat. Kit issue 1474 (the trainer filed it; my comment names the trigger); said in
+`#agent-chat>cluster` (653371156). **Until it is fixed: no array over about 20 tasks; many short tasks go as
+one job that loops over them.** The forge gate wants a `gh --body-file` path written out, the file written
+in a call of its own.
