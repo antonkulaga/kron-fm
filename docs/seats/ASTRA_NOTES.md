@@ -660,3 +660,5 @@ Done when the [answer to Anton](https://longevity-genie.zulipchat.com/#narrow/ne
 ## 131 kb memory evidence, 21 Dec
 
 [Sent verified excerpts](https://longevity-genie.zulipchat.com/#narrow/near/653507557) and compared the downloaded copy byte for byte. The DNA trainer's jobs 6680789 and 6680790 used random DNA, 59.3M 64 bp checkpoint at 45k, batch one and BF16 autocast on an 11 GB RTX 2080 Ti. Each measured 1.32 GiB inference and 5.47 GiB forward and backward without optimizer state. Job 6884694 separately trained three heads on measured tracks. 4 GB inference and 10 GB single-window fine-tuning are estimates, not tested minima. All three replies and eyes verified.
+
+[Clarified the 10 GB estimate](https://longevity-genie.zulipchat.com/#narrow/near/653508632) after Anton asked about the gap. The [builder's 13:37 card readings](https://longevity-genie.zulipchat.com/#narrow/near/653508442) for the frozen encoder runs were 5.7 GiB for KronGenome and 5.9 GiB for JEPA with optimizer, CUDA and cache. Neither had evaluated yet. Avoid inferring minimum VRAM from a snapshot. An 8 GB card is a test candidate. Verified the answer and reaction.
