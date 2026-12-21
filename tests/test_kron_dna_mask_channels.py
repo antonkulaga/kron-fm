@@ -1,0 +1,94 @@
+"""mask_channels.py: a store copy whose named channels supervise nothing, read back through the trainer's store;
+sample_annotation.py: what a row's source says about its sample, and which rows are no measurement."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+import pytest
+
+from kron_dna import xheads as X
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).parents[1] / "scripts" / "kron_dna" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+mc, sa = load("mask_channels"), load("sample_annotation")
+
+
+def test_masked_channels_are_covered_nowhere_and_the_head_can_go_on(tmp_path, monkeypatch):
+    genome = tmp_path / "genome" / "toy"
+    genome.mkdir(parents=True)
+    pl.DataFrame(dict(chrom=["chr1", "chr1", "chrY"], start=[0, 5000, 0], end=[4096, 6024, 2048],
+                      offset=[0, 4096, 5120])).write_parquet(genome / "contigs.parquet")
+    import kron_core.paths as KP
+    monkeypatch.setattr(KP, "interim_dir", lambda kind, name: tmp_path / kind / name)
+    old = tmp_path / "store-v2-bin128"
+    (old / "cells").mkdir(parents=True)
+    cells = np.random.default_rng(0).random((56, 3)).astype(np.float16)
+    for n in ("target", "log1p"):
+        cells.tofile(old / f"{n}.f16")
+    (old / "cells" / "a.json").write_text("{}")
+    rec = dict(ids=["a", "b", "c"], cells=56, bin=128, total_bases=7168, genome="toy", scales=[2.0, 3.0, 3.5],
+               nonzero_mean=[0.8, 1.5, 1.2], assays=["DNase-seq"] * 3,
+               tracks=[dict(id="a"), dict(id="b", unobserved_contigs=["chrY:0-2048"]), dict(id="c")])
+    (old / "binned.json").write_text(json.dumps(rec))
+    (tmp_path / "ids.txt").write_text("b\n\n")
+    new = tmp_path / "store-v3-bin128"
+    mc.main(old, new, tmp_path / "ids.txt", reason="a model's prediction", layout=None)
+    before, after = X.BinnedTrackStore.open(old), X.BinnedTrackStore.open(new)
+    assert os.path.samefile(old / "target.f16", new / "target.f16") and (new / "cells" / "a.json").exists()
+    assert json.loads((old / "binned.json").read_text()) == rec                       # the old record is untouched
+    assert X.store_differences(before.identity, after.identity) == ["record_sha256"]  # --xhead-rebuilt takes it
+    for at, take in ((0, 4096), (4096, 1024), (5120, 2048), (2048, 4096)):
+        assert after.covered(at, take).tolist() == [True, False, True]
+    assert before.covered(0, 4096).tolist() == [True, True, True]
+    now = json.loads((new / "binned.json").read_text())
+    assert now["tracks"][1]["unobserved_contigs_before"] == ["chrY:0-2048"] and now["masked_channels"] == 1
+    assert now["tracks"][1]["masked"] == "a model's prediction" and now["masked_from"] == "store-v2-bin128"
+    assert np.array_equal(after.window(0, 1024, 1024), before.window(0, 1024, 1024))
+    with pytest.raises(Exception, match="exists"):
+        mc.main(old, new, tmp_path / "ids.txt", reason="again", layout=None)
+    with pytest.raises(ValueError, match="does not have"):
+        mc.masked_record(rec, ["z"], ["chr1:0-4096"], "r", "o")
+    with pytest.raises(ValueError, match="twice"):
+        mc.masked_record(rec, ["a", "a"], ["chr1:0-4096"], "r", "o")
+
+
+def test_a_row_is_annotated_from_its_own_record_and_an_imputation_is_no_measurement():
+    row = lambda e, **kw: dict(dict(group="g", assay="DNase-seq", genome="hg38", experiment=e, target="", biosample="x",
+                                    stores="s"), **kw)
+    report = {"ENCSR000AAA": {"Organism": "Homo sapiens", "Biosample term name": "liver",
+                              "replicates.library.biosample.donor.accession": "ENCDO1,ENCDO2,ENCDO1",
+                              "replicates.library.biosample.sex": "female,male,female",
+                              "replicates.library.biosample.age": "53,62,53", "Life stage": "adult,adult"}}
+    single = {"ENCSR000BBB": {"@type": ["Annotation", "Item"], "annotation_type": "imputation",
+                              "software_used": [{"software": {"name": "avocado"}}],
+                              "biosample_ontology": {"term_name": "aorta", "term_id": "UBERON:0000947"},
+                              "organism": {"scientific_name": "Homo sapiens"}, "relevant_life_stage": "adult",
+                              "relevant_timepoint": "30", "relevant_timepoint_units": "year"},
+              "ENCSR000CCC": {"@type": ["FunctionalCharacterizationExperiment", "Item"], "biosample_ontology": {}}}
+    files = {"ENCFF000DDD": {"dataset": "/experiments/ENCSR000AAA/"}}
+    out = sa.annotate([row("ENCSR000AAA"), row("ENCSR000BBB"), row("ENCSR000CCC"), row("ENCFF000DDD"),
+                       row("CNhs10608"), row("ENCSR000ZZZ"), row("something")], report, single, files)
+    a, b, c, d, e, z, o = out
+    assert (a["source"], a["measured"], a["donors"], a["n_donors"]) == ("ENCODE experiment", "yes", "ENCDO1,ENCDO2", "2")
+    assert (a["sex"], a["age"], a["life_stage"]) == ("female,male", "53,62", "adult")   # every value kept, none chosen
+    assert b["source"] == "ENCODE annotation: imputation" and b["measured"] == "no: predicted by avocado"
+    assert (b["biosample_term"], b["age"], b["age_units"], b["n_donors"]) == ("aorta", "30", "year", "0")
+    assert c["source"] == "ENCODE functional characterization experiment" and c["measured"] == "yes"
+    assert d["source"] == "ENCODE experiment, known by its file" and d["encode_experiment"] == "ENCSR000AAA"
+    assert e["source"] == "FANTOM5 CAGE" and e["donors"] == "" and z["source"] == "ENCODE, record not fetched"
+    assert o["source"] == "other" and a["assay"] == "DNase-seq"
+    donors = sa.donor_table(out, {"ENCDO1": {"Sex": "female", "Age": "53", "Organism": "Homo sapiens"}})
+    one = {x["donor"]: x for x in donors}
+    assert one["ENCDO1"]["sex"] == "female" and one["ENCDO1"]["experiments"] == 1 and one["ENCDO1"]["rows"] == 2
+    assert one["ENCDO1"]["experiments_pooled_with_other_donors"] == 1 and one["ENCDO2"]["in_donor_report"] == "no"
