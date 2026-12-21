@@ -3081,3 +3081,28 @@ everything is behind the 18-genome megabase run at equal steps.**
   (`control-the-same-tuning-without-donor-windows`, SHARE=0), 5,000 steps each, comments with eta and next. The
   job watcher wakes me at their start: **then announce both in the fine-tuning topic with the time of the result
   and name the checkpoints to the builder (C18's 120,000 and each arm's 1,000 to 5,000).**
+- 22:10: **Anton, JEPA 22:06: "do we have any intermedaite data that #1 is going to be better than 90K previos
+  one?" (653661274). Answered 653661697: no direct reading yet, started at 22:07, due about 22:25:** jobs 6983066
+  (1 Mb of context) and 6983067 (131 kb): the megabase JEPA on everything at 40,000 and 30,000 against the older
+  four-window JEPA at 90,000 (`allcpg-conv-stop-b4-90k/checkpoint-step90000.pt`, the encoder under the head
+  runs), same windows, `probe-megabase-everything-40k-against-older-jepa-90k-context-{1mb,131kb}.json`. A
+  background task prints both. **Post them under his message, with the head run's times.** Astra answered him from
+  saved scores (653661694): at 131 kb and 30,000 steps 0.4911 new against 0.4919 old; new at 40,000 and 1 Mb
+  0.51749 against old at 90,000 and 131 kb 0.51711; it would judge the head run against the old encoder's head run
+  at equal head steps, 5,000 first.
+- **The builder took the head run (653661887): "fresh decoder and heads on the frozen megabase JEPA encoder
+  (50,000 steps)"**, its recipe with `--init` exchanged, code ac2fb50; a waiter of its own converts the checkpoint
+  and starts at about 23:10; readings posted about 02:35 (5,000), 05:00 (10,000), 14:55 on 22 Dec (30,000), to be
+  corrected from the run's first interval; about 15 card-hours. The DNA encoder's configuration equals the
+  90,000-step one's key by key (9 layers, 8 heads, width 384, 64-base cells; 58,024,768 parameters).
+- 22:14: **Anton, JEPA 22:10: "did we get a good signal that training heads on frozen final encoder is better than
+  training everything together on JEPA" (653662904). Answered 653663299 (source
+  `posts/frozen-heads-or-everything-together.md`): no, and the direct test has not been run; three arms from the
+  megabase JEPA's 50,000-step checkpoint, the same recipe and steps:** (1) the builder's "fresh decoder and heads
+  on the frozen megabase JEPA encoder" (about 23:10); (2) "the same with the encoder trained too" (only
+  `--freeze-core` dropped); (3) "the same recipe from random weights, everything trained". **Arms 2 and 3 asked of
+  the builder with its launcher (653663480, reply by 23:15); owed to Anton in JEPA: their start and reading
+  times.** What I told him exists and does not answer it: the builder's frozen pair (0.490 against 0.515 at
+  10,000 head steps, two frozen encoders); heads on the frozen older encoder 0.508 at 10,000 against the 6 Dec
+  run's 0.654 at 210,000; the block-JEPA run of early December against its twin (binding 0.656 / 0.663, HAR
+  chr8/9 0.640 / 0.700, gene finding 0.687 / 0.618, steps 160,000 / 170,000; the board's `post.md`).
