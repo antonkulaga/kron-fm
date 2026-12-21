@@ -4713,3 +4713,49 @@ and frozen (its encoder never had them): say so with the result.
 (`$SCRATCH/kron-dna-build/state/split-v2l/diag.py`, output beside it): size and place of the difference per
 architecture, case and device, and the failing cases in float64. Read it and judge: round-off everywhere means a
 tolerance, a seam at positions means a fault in the split.
+
+### State at 2026-12-21 13:49 CET (after a reset at 13:17): head arms restarted once, donor split and FANTOM5 annotation done
+
+**The two head arms were restarted five minutes in.** The first pair (6978665, 6978666) would have died at its
+first evaluation: the recipe evaluates inside training at megabase windows, which does not fit an 11 GB card (the
+trainer's smoke of the same recipe, 6964912, ran out of memory exactly there). `heads.sbatch` now sets
+`--eval-window 131072`; the pair runs as **6978726 (JEPA encoder, gpu5) and 6978727 (KronGenome encoder, the
+control, gpu6)**, same folders, the three waiter jobs unchanged (6978667, 6978668, 6978669). The first 12 minutes
+of such a job are Triton kernel compilation (`ptxas` children, a fresh cache per job): the card idles and nothing
+is wrong. The first `step` line comes at step 1,000 (`--eval-every 1000`), so no rate can be read before it.
+Card memory at 13:37, before any evaluation: 5.9 GiB (JEPA arm), 5.7 GiB (control), posted for Anton's question on
+minimum card memory (653508442, fine-tuning topic; astra used it in its text for collaborators, 653509108).
+**Owed to Anton, first:** the measured rate and real times under 653502563 (JEPA topic) as soon as step 1,000 is
+printed, the comments of both jobs updated with eta and next; the card memory after the first evaluation as a
+correction under 653508442 if it rose; then each reading at 5,000, 10,000 and 30,000 steps.
+
+**`forward_split` for `v2l` on a card (owed item 1): round-off, not a seam.** Diagnostic 6978731
+(`state/split-v2l/diag.py`): the split differs from the whole pass by at most 1.6e-5 (v2) and 2.7e-5 (v2l) on
+values near 0.8, per-position median 3e-6 to 8e-6, no larger near the seam than elsewhere, the same call twice
+bit-identical, a split by rows exactly zero. One to four of 8,192 values of v2l crossed atol 1e-5. The test's core
+tolerance on CUDA is now atol 1e-4 (a split without its halo is off by more than 1e-2). First rerun failed
+because the fixture gives a `torch.device`, not a string (`device.type`); second run 6978920: read it, then
+commit `tests/test_kron_dna_split.py` and tell the trainer (its 653428627). Float64 was not possible (the model
+builds float32 input inside). gpu4's card 3 answers "Unable to determine the device handle ... Unknown Error" to
+nvidia-smi: tell the rigger.
+
+**Inventory and sample table rebuilt (owed items 4 and 5), 467e19d, paper repository 6921cdf.**
+`track-inventory/v2`: 6,593 stores, 13,506 experiments (the 357 of `atac-rest-v1` are new and read by no run;
+liver v2 no longer counted twice: `experiment_key` drops a store's version inside a track name).
+`sample-annotation/v2`: FANTOM5's sample tables joined to all 1,496 CAGE rows (898 libraries; sex 1,168, stage
+894, age 353; no donor in FANTOM5's table). Fetched from the Life Science Database Archive's copy
+(`dbarchive.biosciencedbc.jp/data/fantom5/datafiles/LATEST/basic/`): FANTOM5's own server still answers 503
+through the proxy. `samples.json` rewritten in 241 stores (43,402 channels, all annotated; nothing fell).
+
+**Donor split (owed item 3), a20843d, paper repository d3c1195, posted 653511339 (fine-tuning topic).**
+`interim/variants/donor-split-1000g-v1/` (`split.tsv` for the whole panel by family, `record.json`). Of the 84
+ATAC-seq people with a phased genome: 3 seen (GM12878; GM18861 and GM18907, whose benchmark tracks train outside
+chr8/9), 58 train, 8 validation, 15 test. **`hg38/atac-rest-v2-bin32` and `-bin8`** = v1 with the 23 channels
+of validation and test people unobserved (hard links; checked through `open_store`; sidecars written). The
+trainer is to take v2, not v1. Offered to astra: a v2 of the split balanced over all MAGE donors if it sends the
+list.
+
+**Still owed from the list of 13:09:** item 2 (the wide benchmark on measured targets matched by condition, for
+the writer; needs AlphaGenome's own track conditions), item 6 (mitochondria: the trainer's sampler check, the 12
+long scaffolds), item 8 (the retro and diary lines of 20 and 21 Dec; the KronLSTM pull request's branches), and
+Anton's one word on rebasing the upstream pull request (653429090).
