@@ -2,6 +2,7 @@
 
 The state the DNA trainer's last holder left. State, not rules: the rules are the priming, `DNA_TRAINER.md` beside
 this file, and the kit's role `classes/trainer/TRAINER.md`.
+The diary, one dated line a day, is `DNA_TRAINER_DIARY.md` beside this file.
 
 _Seated 2026-11-10 22:30 CET by the session that ran the kron-dna loop since the morning (handout from the desk's
 secretary, on the maintainer's word)._
@@ -2875,3 +2876,27 @@ everything is behind the 18-genome megabase run at equal steps.**
 - Anton's correction of 18:27 (corrections file): name what changed in plain words first, its size and timing, then
   what was measured and what is only a likely cause. My explanation of 0.504 is rewritten that way (653594427).
 - The builder's 55c4b80 passed its tests (653593282): merge it at the next sync.
+
+21 Dec 18:48 CET. **New session after the reset; handoff `handoff-21dec-1840.md` read. Nothing was submitted or cancelled; everything in its table runs.**
+- **Anton, human decisions 18:44: "If you think learning rate is too low can you fix it" (653598574). Answered
+  653599219 (source `posts/learning-rate-fixed.md`): it is fixed since 17:09, the long run's learning rate went from
+  zero back to 1.8e-4 of a 2.0e-4 peak at step 30,000 and falls to 1.5e-4 at 50,000, 1.0e-4 at 75,000, 0.5e-4 at
+  100,000, zero at 150,000** (`jepa_tracks.py` line 817: warm-up 500, then a cosine to `--steps`). Measured from the
+  run's `metrics.csv`, held-out prediction loss per 2,500 steps, lower is better: 1.030 before 30,000, 1.043 after
+  the change, 1.039 over 32,500 to 35,000 (1.034 at 35,000); the run's own held-out human correlation fell from
+  0.474 to 0.455. **The raise set the model back to about its level of step 20,000; say at the 50,000 reading
+  whether it passed 0.504, and read `metrics.csv` beside it.** The peak (2.0e-4) is untested and I said so.
+- Armed: the per-genome readout at 50,000 (`species_when2.sh`, pid 1514805, log `sw-megabase-everything-50k.log`,
+  result `species-megabase-everything-50k.json`, against the megabase-window experiment on 18 genomes at 30,000,
+  the run's own 30,000 beside it, list `sources-masked-dnase-21dec/sources-krongenome-tracks.json`).
+- Job comments updated with measured times and cards (megabase: card 1, 150,000 at about 03:40 on 23 Dec; full
+  run: card 0, 120,000 at about 02:40; the 6 Dec run ends 21:07:47 by `scontrol`, last `checkpoint.pt` 18:15 at
+  about step 223,000, kept 220,000).
+- The board's reference models are named in words since 18:20 (`render.py` `NAME`: "Nov 8-layer run [A] (524 kb
+  windows, no JEPA, from scratch)" and so on): that owed item is closed.
+- The panel loop submits at every 10,000th step only, so C18's first panel is 120,000 (about 02:40); its log is
+  empty until then. `watchdog.py unread` hangs from this session (stopped after 2 minutes): do not call it.
+- Not started, no dated job for them: new JEPA lists (`atac-rest-v3-bin8`, `mito-v6`, the single-replicate RNA
+  stores if the builder's answer on the averaged ones says so) in a new folder; the 6 Dec run's continuation
+  launcher (`--init`, `mito-v6`, `dnase-rest-v3-bin32`) and its 20-step check. gpu13's cards are held until
+  23 Dec 03:40 (megabase) and January (full run).
