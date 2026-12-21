@@ -181,7 +181,11 @@ class Source:
     (:func:`kron_dna.jtrack.pack_records`), training records and held-out ones by the store's ``held_out`` flags.
 
     ``contacts`` (optional): the genome's contact-map stores, all of one cell size and reach
-    (:class:`kron_dna.contacts.ContactStores`); a window's pairs then come with it for ``train --contact-weight``."""
+    (:class:`kron_dna.contacts.ContactStores`); a window's pairs then come with it for ``train --contact-weight``.
+
+    ``contacts_far`` (optional): contact-map stores whose reach is longer than a window (the 100 kb maps out to
+    20 Mb). ``partner`` then draws a second window of the same chromosome within that reach, and ``read`` with it
+    gives the contacts between the two (``train --pair-weight``)."""
 
     def __init__(self, spec: dict, finest: int, window: int, cell: int = 64) -> None:
         self.name, self.share = spec["name"], float(spec.get("share", 1.0))
@@ -201,14 +205,18 @@ class Source:
             ok = [r for r in self.gen.contigs if (r["end"] - r["start"]) // unit * unit >= 1024]
             pick = lambda held_: [(int(r["offset"]), int(r["end"] - r["start"]), bool(r.get("circular", False)))  # noqa: E731
                                   for r in ok if bool(r.get("held_out") or False) == held_]
-            self.unit, self.train, self.val, self.contacts = unit, pick(False), pick(True), None
+            self.unit, self.train, self.val, self.contacts, self.far = unit, pick(False), pick(True), None, None
             if not self.train:
                 raise typer.BadParameter(f"{self.name}: no training record of 1,024 bases or more")
             return
-        self.contacts = None
-        if spec.get("contacts"):
+        self.contacts = self.far = None
+        if spec.get("contacts") or spec.get("contacts_far"):
             from kron_dna import contacts as CT
-            self.contacts = CT.ContactStores([Path(p_) for p_ in spec["contacts"]], pl.DataFrame(self.gen.contigs))
+            layout = pl.DataFrame(self.gen.contigs)
+            if spec.get("contacts"):
+                self.contacts = CT.ContactStores([Path(p_) for p_ in spec["contacts"]], layout)
+            if spec.get("contacts_far"):
+                self.far = CT.ContactStores([Path(p_) for p_ in spec["contacts_far"]], layout)
         if window % self.grid:
             raise typer.BadParameter(f"{self.name}: --window must be a multiple of {self.grid}")
         rows = [(r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])) for r in self.gen.contigs
@@ -245,9 +253,24 @@ class Source:
                 return off
         return None
 
-    def read(self, off, flip: bool):
-        """``(codes, table, covered, contacts, segments)`` of the window ``draw`` gave: the last two are None
-        unless the source has contact maps, or packs short records."""
+    def partner(self, rng: np.random.Generator, off, train: bool = True) -> int | None:
+        """A second window for the one at ``off``: same chromosome, the same part (training or held out), no
+        overlap, within the far maps' reach. None without far maps, or when none is found."""
+        if self.far is None or not isinstance(off, (int, np.integer)):
+            return None
+        rows = self.train if train else self.val
+        for _ in range(20):
+            b = J.draw_partner(rows, int(off), self.window, self.grid, (self.far.diagonals - 1) * self.far.cell, rng)
+            if b is None:
+                return None
+            if self._fits(b, train):
+                return b
+        return None
+
+    def read(self, off, flip: bool, partner: int | None = None):
+        """``(codes, table, covered, contacts, segments, pair)`` of the window ``draw`` gave: the last three are
+        None unless the source has contact maps, packs short records, or ``partner`` names a second window
+        (then ``pair`` is its bases and the contacts between the two, :func:`kron_dna.jtrack.pad_pairs`)."""
         empty = np.zeros(0, dtype=np.float32), np.zeros(0, dtype=bool)
         if self.records:
             _, train, seed = off
@@ -255,15 +278,23 @@ class Source:
                                         np.random.default_rng(seed))
             if flip:
                 codes, seg = G.reverse_complement(codes), seg[::-1].copy()
-            return codes, *empty, None, seg
+            return codes, *empty, None, seg, None
         codes = np.asarray(self.gen.bases[off:off + self.window]).astype(np.int64)
         if flip:
             codes = G.reverse_complement(codes)
         if self.table is None:
-            return codes, *empty, None, None
+            return codes, *empty, None, None, None
         x, cov = self.table.read(off, self.window, flip)
         con = self.contacts.window(off, self.window, self.cell, flip) if self.contacts is not None else None
-        return codes, x, cov, con, None
+        pair = None
+        got = self.far.pair(off, partner, self.window, self.cell) if partner is not None and self.far is not None else None
+        if got is not None:
+            cells_a, cells_b, target, sep = got
+            codes_b = np.asarray(self.gen.bases[partner:partner + self.window]).astype(np.int64)
+            if flip:                                     # both windows on the other strand: their bins run backwards
+                codes_b, cells_a, cells_b = G.reverse_complement(codes_b), cells_a[::-1].copy(), cells_b[::-1].copy()
+            pair = (codes_b, cells_a, cells_b, target, sep)
+        return codes, x, cov, con, None, pair
 
 
 def groupings_of(spec: dict, table, labels: dict) -> tuple[list, str]:
@@ -311,10 +342,12 @@ def read_labels(files: list) -> dict:
 def collate(items):
     """A batch of ``Source.read`` results: codes, table, covered, and the contact targets of the windows that have
     any (:func:`kron_dna.jtrack.pad_contacts`; None when none has), and the segments of windows packed from
-    short records (None for whole windows)."""
+    short records (None for whole windows), and the between-window contacts of the windows that came with a
+    partner (:func:`kron_dna.jtrack.pad_pairs`; None when none did)."""
     seg = None if items[0][4] is None else torch.from_numpy(np.stack([i[4] for i in items]))
     return (torch.from_numpy(np.stack([i[0] for i in items])), torch.from_numpy(np.stack([i[1] for i in items])),
-            torch.from_numpy(np.stack([i[2] for i in items])), J.pad_contacts([i[3] for i in items]), seg)
+            torch.from_numpy(np.stack([i[2] for i in items])), J.pad_contacts([i[3] for i in items]), seg,
+            J.pad_pairs([i[5] for i in items]))
 
 
 @app.command()
@@ -390,7 +423,19 @@ def train(out: Path,
                                                          "pair of the window's contact cells the maps measured, as "
                                                          "genome-train's does. Only pairs with both ends inside "
                                                          "the window count: at 131 kb that is up to 130 kb. 0: off"),
-          contact_width: int = typer.Option(64, help="--contact-weight: the contact head's width"),
+          contact_width: int = typer.Option(64, help="--contact-weight and --pair-weight: the heads' width"),
+          pair_weight: float = typer.Option(0.0, help="weight of the contacts between two windows, on the steps of "
+                                                      "a source that names \"contacts_far\" stores (maps whose "
+                                                      "reach is longer than a window): a second window of the same "
+                                                      "chromosome is drawn within the maps' reach, the DNA encoder "
+                                                      "reads it too, and a pair head answers every measured pair "
+                                                      "between the two. This is how a contact past the window's "
+                                                      "length reaches the model. 0: off"),
+          pair_share: float = typer.Option(0.5, help="--pair-weight: the share of such a source's steps that draw "
+                                                     "a second window (each costs a second pass of the encoder)"),
+          pair_grad: str = typer.Option("both", help="--pair-weight: both (the term trains the encoder through "
+                                                     "both windows) | first (the second window's states are "
+                                                     "read without a gradient: about the memory of one window)"),
           d_model: int = 384, n_layers: int = 9,
           n_heads: int = typer.Option(8, help="memory heads per direction of each core layer"),
           head_dim: int = typer.Option(128, help="width of one memory head (16..256), whatever --d-model"),
@@ -456,16 +501,25 @@ def train(out: Path,
     from kron_dna import contacts as CT
     con_heads = torch.nn.ModuleDict({n: CT.ContactHead(d_model, contact_width, srcs[n].contacts.diagonals,
                                                        len(srcs[n].contacts.names)) for n in con_names}).to(dev)
+    pair_names = [n for n in names if srcs[n].far is not None] if pair_weight > 0 else []
+    if pair_weight > 0 and not pair_names:
+        raise typer.BadParameter("--pair-weight: no source with tracks names \"contacts_far\" stores")
+    if pair_weight < 0 or not 0.0 < pair_share <= 1.0 or pair_grad not in ("both", "first"):
+        raise typer.BadParameter("--pair-weight is 0 or more, --pair-share in (0, 1], --pair-grad both or first")
+    pair_heads = torch.nn.ModuleDict({n: CT.ContactPairHead(d_model, contact_width, srcs[n].far.diagonals,
+                                                            len(srcs[n].far.names)) for n in pair_names}).to(dev)
     lab = read_labels(labels) if fuse else {}
     groupings, group_lines = {}, {}
     for sp in specs if fuse else []:
         if srcs[sp["name"]].table is not None:
             groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(sp, srcs[sp["name"]].table, lab)
     dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train(), con_heads.train()
+    pair_heads.train()
     probe_seq = torch.randint(0, 4, (1, 8192), device=dev)
     dna_params = used_parameters(dna, probe_seq, dtype, full=mlm_weight > 0)
     params = (dna_params + list(trk.parameters()) + list(pred.parameters()) + list(emb.parameters())
-              + list(fuser.parameters()) + list(reads.parameters()) + list(con_heads.parameters()))
+              + list(fuser.parameters()) + list(reads.parameters()) + list(con_heads.parameters())
+              + list(pair_heads.parameters()))
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95))
     scaler = torch.amp.GradScaler("cuda", enabled=dtype == "fp16")
     out.mkdir(parents=True, exist_ok=True)
@@ -492,6 +546,11 @@ def train(out: Path,
                 raise typer.BadParameter(f"{ck} was trained without a contact head: resume it with "
                                          "--contact-weight 0, or start a run of its own")
             con_heads.load_state_dict(s["contact"])
+        if pair_names:
+            if "pair" not in s:
+                raise typer.BadParameter(f"{ck} was trained without a pair head: resume it with --pair-weight 0, "
+                                         "or start a run of its own")
+            pair_heads.load_state_dict(s["pair"])
         opt.load_state_dict(s["optimizer"])
         step0 = int(s["step"])
     code = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
@@ -502,6 +561,9 @@ def train(out: Path,
                   contact_weight=contact_weight, contact_width=contact_width,
                   contacts={n: dict(maps=srcs[n].contacts.names, cell=srcs[n].contacts.cell,
                                     reach_cells=srcs[n].contacts.diagonals) for n in con_names},
+                  pair_weight=pair_weight, pair_share=pair_share, pair_grad=pair_grad,
+                  pairs={n: dict(maps=srcs[n].far.names, cell=srcs[n].far.cell, reach_cells=srcs[n].far.diagonals)
+                         for n in pair_names},
                   finest=finest, cell=cell, window=window, batch=batch, steps=steps, lr=lr,
                   weight_decay=weight_decay, clip=clip, d_z=d_z, warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
@@ -532,6 +594,9 @@ def train(out: Path,
         + "".join(f"; {n}: {len(srcs[n].contacts.names)} contact maps at {srcs[n].contacts.cell} bases, pairs up to "
                   f"{min(srcs[n].contacts.diagonals - 1, window // srcs[n].contacts.cell) * srcs[n].contacts.cell:,} "
                   f"bases apart inside a window, weight {contact_weight:g}" for n in con_names)
+        + "".join(f"; {n}: {len(srcs[n].far.names)} contact maps at {srcs[n].far.cell:,} bases between two windows "
+                  f"up to {(srcs[n].far.diagonals - 1) * srcs[n].far.cell:,} bases apart, on {pair_share:g} of its "
+                  f"steps, weight {pair_weight:g}, gradient through {pair_grad}" for n in pair_names)
         + (f"; {len(dna_names)} genomes without tracks, share {sum(srcs[n].share for n in dna_names):g} together, "
            f"on the masked-base term at weight {mlm_weight:g} ({mlm_mask:g} of the bases masked)" if dna_names else "")
         + f"; stores read down to {finest} bases; {cell}-base cells; DNA encoder {record['parameters']['dna'] / 1e6:.1f} M, track "
@@ -556,6 +621,8 @@ def train(out: Path,
             state["readout"] = reads.state_dict()
         if con_names:
             state["contact"] = con_heads.state_dict()
+        if pair_names:
+            state["pair"] = pair_heads.state_dict()
         if with_opt:
             state["optimizer"] = opt.state_dict()
         tmp = Path(str(path) + ".tmp")
@@ -576,7 +643,8 @@ def train(out: Path,
     val: dict = {}
     for n in names:                                   # fixed held-out windows per genome (none: it has no held-out part)
         offs = [srcs[n].draw(vrng, train=False) for _ in range(per)]
-        val[n] = [collate([srcs[n].read(o, False)]) for o in offs if o is not None]
+        val[n] = [collate([srcs[n].read(o, False, srcs[n].partner(vrng, o, train=False) if n in pair_names else None)])
+                  for o in offs if o is not None]     # with far maps: each with a held-out partner window
     val_dna = []                                      # up to 16 fixed held-out windows of the genomes without tracks
     for n in dna_names:
         o = srcs[n].draw(vrng, train=False) if len(val_dna) < 16 else None
@@ -610,7 +678,9 @@ def train(out: Path,
             offs = [o for o in (srcs[n].draw(rng) for _ in range(batch)) if o is not None]
             if not offs:
                 continue
-            item = (n, collate([srcs[n].read(o, bool(rng.integers(2))) for o in offs]))
+            want_pair = n in pair_names and rng.random() < pair_share
+            item = (n, collate([srcs[n].read(o, bool(rng.integers(2)), srcs[n].partner(rng, o) if want_pair else None)
+                                for o in offs]))
             while not stop.is_set():
                 try:
                     q.put(item, timeout=1.0)
@@ -624,7 +694,8 @@ def train(out: Path,
     bank_dna: list = []
     bank_trk: dict = {n: [] for n in names}
 
-    def forward(n, codes, x, cov, con=None, seg=None, gen_=None, diagnostics=False, train_step=False, vis=None):
+    def forward(n, codes, x, cov, con=None, seg=None, pair=None, gen_=None, diagnostics=False, train_step=False,
+                vis=None):
         """``vis`` (merged design): the columns this step shows. They enter the core with the DNA; the target
         is the track state of the others. None, or nothing shown: DNA alone predicts every track.
         With a readout head, the DNA states also answer the hidden columns' own values (:class:`J.Readout`),
@@ -670,6 +741,15 @@ def train(out: Path,
             parts_.update(cparts)
             out_ = (total_ + contact_weight * c_, parts_)
             parts_["total"] = float(out_[0].detach())
+        if n in pair_heads and pair is not None:       # a second window of the chromosome: the contacts between
+            with autocast_of(dtype):
+                with torch.set_grad_enabled(pair_grad == "both" and torch.is_grad_enabled()):
+                    hb = J.dna_states(dna, pair[0].to(dev))
+                p_, pparts = J.pair_term(pair_heads[n], hd, hb, pair[1], pair[2], pair[4], pair[3])
+            total_, parts_ = out_
+            parts_.update(pparts)
+            out_ = (total_ + pair_weight * p_, parts_)
+            parts_["total"] = float(out_[0].detach())
         if readout_weight:
             # the columns this step hid and the genome measures: never one the model was given as an input
             scored = J.scored_columns(cov.to(dev), v, trk[n].sub)
@@ -700,6 +780,7 @@ def train(out: Path,
 
     def evaluate() -> dict:
         dna.eval(), trk.eval(), pred.eval(), emb.eval(), fuser.eval(), reads.eval(), con_heads.eval()
+        pair_heads.eval()
         g = torch.Generator(device=dev).manual_seed(seed)
         acc: dict = {}
         with torch.no_grad():
@@ -713,7 +794,9 @@ def train(out: Path,
                         if k_ == "corr":
                             acc.setdefault(f"corr_{n}", []).append(v)
         dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train(), con_heads.train()
-        return {k_: float(np.nanmean(v)) if k_ == "contact_r" else float(np.mean(v)) for k_, v in acc.items()}
+        pair_heads.train()
+        return {k_: float(np.nanmean(v)) if k_ in ("contact_r", "pair_r") else float(np.mean(v))
+                for k_, v in acc.items()}
 
     keep_at = {int(s) for s in keep.split(",") if s}
     mfile = out / "metrics.csv"
@@ -775,6 +858,7 @@ def train(out: Path,
                 + (f"; masked bases {row['mlm']:.4f} nats on {len(acc['mlm'])} steps of genomes without tracks"
                    if "mlm" in row else "")
                 + (f"; contacts {row['contact']:.4f} on {len(acc['contact'])} steps" if "contact" in row else "")
+                + (f"; between two windows {row['pair']:.4f} on {len(acc['pair'])} steps" if "pair" in row else "")
                 + ("" if len(all_names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())
                    + (f", without tracks {seen_dna}" if dna_names else "")))
             acc, t_data, t_step = {}, 0.0, 0.0
@@ -795,14 +879,16 @@ def train(out: Path,
                     + (f"; masked bases {ev['mlm']:.4f} nats on {len(val_dna)} held-out windows of genomes "
                        f"without tracks" if "mlm" in ev else "")
                     + (f"; contacts: squared error {ev['contact']:.4f}, Pearson {ev['contact_r']:.3f} over pairs two "
-                       f"or more cells apart (higher is better)" if "contact" in ev else ""))
+                       f"or more cells apart (higher is better)" if "contact" in ev else "")
+                    + (f"; contacts between two windows: squared error {ev['pair']:.4f}, Pearson {ev['pair_r']:.3f} "
+                       f"(higher is better)" if "pair" in ev else ""))
             if fields is None:
                 fields = (["step", "phase", "total", "pred", "mse", "corr", "reg_dna", "reg_trk", "level_dna",
                            "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna", "supply_dna",
                            "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
                            "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk",
                            "readout", "readout_columns", "grad_jepa", "grad_readout", "mlm", "mlm_bases", "contact",
-                           "contact_pairs", "contact_r"]
+                           "contact_pairs", "contact_r", "pair", "pair_pairs", "pair_r"]
                           + [f"corr_{k_}" for k_ in names])
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
@@ -1420,7 +1506,7 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     ys = []
     t0 = time.time()
     for o in offs[0] + offs[1]:
-        codes, x, cov, _, _ = src.read(o, False)
+        codes, x, cov, *_ = src.read(o, False)
         ys.append(torch.from_numpy(np.log1p(x[:, tcols].clip(min=0))))
         c_, x_ = torch.from_numpy(codes).to(dev)[None], torch.from_numpy(x).to(dev)[None]
         cov_ = torch.from_numpy(cov).to(dev)[None]
@@ -1615,7 +1701,7 @@ def jepa_readout(out: Path, checkpoints: list[str] = typer.Argument(..., help="L
     moms: dict = {}
     t0 = time.time()
     for o in offs[1]:
-        codes, x, _, _, _ = src.read(o, False)
+        codes, x, *_ = src.read(o, False)
         y = torch.from_numpy(np.log1p(x[:, tcols].clip(min=0))).to(dev)
         c_, x_ = torch.from_numpy(codes).to(dev)[None], torch.from_numpy(x).to(dev)[None]
         with torch.no_grad():

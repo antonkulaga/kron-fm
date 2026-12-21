@@ -1090,3 +1090,56 @@ def test_the_masked_base_term_passes_the_segments_to_the_model():
     assert m.got is not None and m.got.shape == (1, 4)
     J.masked_base_term(m, torch.randint(0, 4, (1, 256)), 0.2)
     assert m.got is None
+
+
+# ------------------------------------------------------------------------------- contacts between two windows
+
+def test_a_partner_window_is_on_the_same_chromosome_apart_from_the_first_and_within_reach():
+    contigs = [("chr1", 0, 100_000, 0), ("chr1", 150_000, 400_000, 100_000), ("chr2", 0, 300_000, 350_000)]
+    rng = np.random.default_rng(0)
+    off = 20_000 // 128 * 128                                          # on chr1's first piece, chromosome base 19,968
+    seen = set()
+    for _ in range(200):
+        b = J.draw_partner(contigs, off, 8192, 128, 120_000, rng)
+        assert b is not None and b % 128 == 0
+        piece = next(c for c in contigs if c[3] <= b and b + 8192 <= c[3] + c[2] - c[1])
+        assert piece[0] == "chr1"                                      # never another chromosome
+        pos_b = piece[1] + (b - piece[3])
+        assert 8192 <= abs(pos_b - off) <= 120_000                     # no overlap, within reach on the chromosome
+        seen.add(piece[1])
+    assert seen == {0}                                                 # the second piece starts 150 kb on: out of reach
+    far = {next(c for c in contigs if c[3] <= b and b + 8192 <= c[3] + c[2] - c[1])[1]
+           for b in (J.draw_partner(contigs, off, 8192, 128, 300_000, rng) for _ in range(200))}
+    assert far == {0, 150_000}                                         # with a longer reach both pieces are drawn
+    assert J.draw_partner(contigs, 10**9, 8192, 128, 120_000, rng) is None
+    assert J.draw_partner([("chr3", 0, 9000, 0)], 0, 8192, 128, 120_000, rng) is None      # no room for a second window
+
+
+def test_the_pair_term_counts_measured_pairs_and_trains_both_windows():
+    from kron_dna import contacts as CT
+    torch.manual_seed(0)
+    head = CT.ContactPairHead(d_model=16, width=8, reach=6, tracks=2)
+    a, b = torch.randn(1, 8, 16, requires_grad=True), torch.randn(1, 8, 16, requires_grad=True)
+    cells = torch.arange(2).repeat_interleave(4).unsqueeze(0)
+    target = torch.full((1, 2, 2, 2), float("nan"))
+    target[0, 0, 0], target[0, 1, 1, 0] = torch.tensor([1.0, 2.0]), 0.5
+    sep = torch.tensor([[[3, 4], [2, 9]]])                             # 9 is past the head's reach: clamped, not an error
+    loss, parts = J.pair_term(head, a, b, cells, cells, sep, target)
+    assert parts["pair_pairs"] == 3.0 and float(loss) > 0 and -1.0 <= parts["pair_r"] <= 1.0
+    loss.backward()
+    assert float(a.grad.abs().sum()) > 0 and float(b.grad.abs().sum()) > 0
+    none, parts = J.pair_term(head, a.detach(), b.detach(), cells, cells, sep, torch.full((1, 2, 2, 2), float("nan")))
+    assert float(none) == 0.0 and math.isnan(parts["pair_r"])
+
+
+def test_pairs_pad_to_the_largest_rectangle_and_a_window_without_a_partner_is_all_unknown():
+    one = (np.zeros(64, dtype=np.int64), np.zeros(4, dtype=np.int64), np.ones(4, dtype=np.int64),
+           np.ones((1, 2, 3), dtype=np.float32), np.full((1, 2), 5))
+    two = (np.ones(64, dtype=np.int64), np.zeros(4, dtype=np.int64), np.zeros(4, dtype=np.int64),
+           np.ones((2, 1, 3), dtype=np.float32), np.full((2, 1), 7))
+    assert J.pad_pairs([None]) is None
+    codes, ca, cb, target, sep = J.pad_pairs([one, None, two])
+    assert codes.shape == (3, 64) and target.shape == (3, 2, 2, 3) and sep.shape == (3, 2, 2)
+    assert (codes[1] == 4).all() and (ca[1] == -1).all() and bool(torch.isnan(target[1]).all())
+    assert bool(torch.isnan(target[0, 1]).all()) and bool(torch.isnan(target[2, :, 1]).all())
+    assert sep[0, 0].tolist() == [5, 5] and sep[2, :, 0].tolist() == [7, 7]

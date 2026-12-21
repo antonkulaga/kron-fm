@@ -149,8 +149,9 @@ def test_a_source_without_stores_draws_from_every_sequence_and_reads_dna_alone(m
     assert off is not None and off % 128 == 0 and off + 8192 <= 20_000
     held = s.draw(rng, train=False)
     assert held is not None and held >= 20_000
-    codes, x, cov, con, seg = s.read(off, False)
-    assert codes.shape == (8192,) and x.size == 0 and cov.size == 0 and con is None and seg is None
+    codes, x, cov, con, seg, pair = s.read(off, False)
+    assert codes.shape == (8192,) and x.size == 0 and cov.size == 0 and con is None and seg is None and pair is None
+    assert s.partner(rng, off) is None                                 # no far maps: no second window
     flipped, *_ = s.read(off, True)
     assert (flipped == (3 - codes[::-1])).all()                        # the other strand
     none = JT.Source(dict(name="frog", genome="frog", share=0.01, held_out=[]), finest=8, window=8192, cell=64)
@@ -162,6 +163,7 @@ def test_the_trainer_names_the_masked_base_options_in_its_record_and_log_columns
 
     src = (Path(__file__).parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py").read_text()
     assert "mlm_weight=mlm_weight, mlm_mask=mlm_mask" in src and '"mlm", "mlm_bases", "contact"' in src
+    assert "pair_weight=pair_weight, pair_share=pair_share, pair_grad=pair_grad" in src and '"pair_r"]' in src
 
 
 def test_a_batch_carries_its_windows_contact_targets_padded_and_none_when_no_window_has_any():
@@ -170,10 +172,10 @@ def test_a_batch_carries_its_windows_contact_targets_padded_and_none_when_no_win
     JT = _load_trainer()
     codes = np.zeros(256, dtype=np.int64)
     x, cov = np.zeros((4, 3), dtype=np.float32), np.ones(3, dtype=bool)
-    assert JT.collate([(codes, x, cov, None, None)])[3] is None
+    assert JT.collate([(codes, x, cov, None, None, None)])[3] is None
     a = (np.array([0, 0, 1, 1]), np.ones((2, 5, 3), dtype=np.float32))
     b = (np.array([0, 1, 2, 2]), np.full((3, 5, 3), 2.0, dtype=np.float32))
-    c, _, _, con, seg = JT.collate([(codes, x, cov, a, None), (codes, x, cov, None, None), (codes, x, cov, b, None)])
+    c, _, _, con, seg = JT.collate([(codes, x, cov, a, None, None), (codes, x, cov, None, None, None), (codes, x, cov, b, None, None)])[:5]
     assert seg is None
     cells, target = con
     assert c.shape == (3, 256) and cells.tolist() == [[0, 0, 1, 1], [-1, -1, -1, -1], [0, 1, 2, 2]]
@@ -202,8 +204,9 @@ def test_a_store_of_short_records_gives_packed_windows_with_segments_and_its_own
     assert s.table is None and len(s.train) == 2 and len(s.val) == 1          # the 500-base record is too short
     rng = np.random.default_rng(0)
     o = s.draw(rng)
-    codes, x, cov, con, seg = s.read(o, False)
-    assert codes.shape == (8192,) and seg.shape == (128,) and x.size == 0 and con is None
+    codes, x, cov, con, seg, pair = s.read(o, False)
+    assert codes.shape == (8192,) and seg.shape == (128,) and x.size == 0 and con is None and pair is None
+    assert s.partner(rng, o) is None                                   # packed records have no partner window
     assert set(codes.tolist()) <= {0, 1, 4} and len(np.unique(seg)) >= 2      # training records only, several of them
     again = s.read(o, False)
     assert (again[0] == codes).all()                                          # the same draw reads the same window
@@ -212,4 +215,4 @@ def test_a_store_of_short_records_gives_packed_windows_with_segments_and_its_own
     f = s.read(o, True)
     assert (f[0] == JT.G.reverse_complement(codes)).all() and (f[4] == seg[::-1]).all()
     batch = JT.collate([s.read(o, False), s.read(o, True)])
-    assert batch[4].shape == (2, 128) and batch[3] is None
+    assert batch[4].shape == (2, 128) and batch[3] is None and batch[5] is None

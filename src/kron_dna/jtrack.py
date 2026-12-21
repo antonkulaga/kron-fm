@@ -999,6 +999,84 @@ def contact_term(head, states: torch.Tensor, cells: torch.Tensor, target: torch.
     return loss, dict(contact=float(loss.detach()), contact_pairs=float((~torch.isnan(target)).sum()), contact_r=r)
 
 
+def draw_partner(contigs: list, off: int, length: int, grid: int, max_sep: int, rng: np.random.Generator,
+                 tries: int = 50) -> int | None:
+    """The layout offset (a multiple of ``grid``) of a second window of ``length`` bases on the same chromosome as
+    the window at layout offset ``off``: inside one of ``contigs`` (``(chrom, start, end, offset)``), not
+    overlapping the first, its first base at most ``max_sep`` bases from the first's on the chromosome. For a
+    contact between two loci further apart than a window (:meth:`kron_dna.contacts.ContactStores.pair`). None
+    when the first window is in none of the contigs or no such place is found in ``tries`` draws."""
+    home = next((c for c in contigs if c[3] <= off and off + length <= c[3] + (c[2] - c[1])), None)
+    if home is None:
+        return None
+    pos_a = home[1] + (off - home[3])
+    spans = []
+    for ch, s_, e_, o_ in contigs:
+        lo, hi = max(s_, pos_a - max_sep), min(e_ - length, pos_a + max_sep)
+        if ch == home[0] and hi >= lo:
+            spans.append((lo, hi, s_, o_))
+    if not spans:
+        return None
+    room = np.array([hi - lo + 1 for lo, hi, _, _ in spans], dtype=np.float64)
+    for _ in range(tries):
+        lo, hi, s_, o_ = spans[int(rng.choice(len(spans), p=room / room.sum()))]
+        at = (o_ + int(rng.integers(lo, hi + 1)) - s_) // grid * grid
+        pos_b = s_ + (at - o_)
+        if lo <= pos_b <= hi and abs(pos_b - pos_a) >= length and at >= o_:
+            return int(at)
+    return None
+
+
+def pad_pairs(items: list):
+    """A batch's between-window contact targets: ``items`` holds per window None or ``(codes_b [L], cells_a
+    [bins], cells_b [bins], target [C_a, C_b, maps], separation [C_a, C_b])``. Returns the five as tensors,
+    padded to the batch's largest ``C_a`` and ``C_b`` (target NaN, separation 0 there); a window without a
+    partner gets unknown bases, cells of -1 and a target of NaN. None when no window has a partner."""
+    got = [i for i in items if i is not None]
+    if not got:
+        return None
+    length, bins, maps = len(got[0][0]), len(got[0][1]), got[0][3].shape[-1]
+    ca, cb = max(i[3].shape[0] for i in got), max(i[3].shape[1] for i in got)
+    codes = torch.full((len(items), length), 4, dtype=torch.long)
+    cells_a = torch.full((len(items), bins), -1, dtype=torch.long)
+    cells_b = torch.full((len(items), bins), -1, dtype=torch.long)
+    target = torch.full((len(items), ca, cb, maps), float("nan"))
+    sep = torch.zeros((len(items), ca, cb), dtype=torch.long)
+    for k, i in enumerate(items):
+        if i is not None:
+            codes[k] = torch.from_numpy(np.ascontiguousarray(i[0]))
+            cells_a[k], cells_b[k] = (torch.from_numpy(np.ascontiguousarray(v)) for v in (i[1], i[2]))
+            a_, b_ = i[3].shape[:2]
+            target[k, :a_, :b_] = torch.from_numpy(np.ascontiguousarray(i[3]))
+            sep[k, :a_, :b_] = torch.from_numpy(np.ascontiguousarray(i[4]))
+    return codes, cells_a, cells_b, target, sep
+
+
+def pair_term(head, states_a: torch.Tensor, states_b: torch.Tensor, cells_a: torch.Tensor, cells_b: torch.Tensor,
+              separation: torch.Tensor, target: torch.Tensor) -> tuple[torch.Tensor, dict]:
+    """The contacts between two windows of one chromosome, from each window's DNA states: ``head``
+    (:class:`kron_dna.contacts.ContactPairHead`) answers ``log1p(observed / expected)`` for cell ``i`` of the
+    first against cell ``j`` of the second, given how many cells apart they are; the loss is the squared error
+    over the pairs the maps measured (``target`` NaN elsewhere). This is how a contact further apart than a
+    window reaches the model. Returns the loss and what to log: the loss, the pairs counted, and the Pearson
+    between prediction and target over them, all maps pooled (higher is better; NaN under three pairs)."""
+    from kron_dna import contacts as CT
+    dev = states_a.device
+    target = target.to(dev)
+    pred = head(states_a.float(), cells_a.to(dev), states_b.float(), cells_b.to(dev), separation.to(dev),
+                target.shape[1], target.shape[2])
+    loss = CT.contact_loss(pred, target)
+    ok = ~torch.isnan(target)
+    r = float("nan")
+    if int(ok.sum()) >= 3:
+        with torch.no_grad():
+            x, y = pred.float()[ok], CT.contact_target(target)[ok]
+            x, y = x - x.mean(), y - y.mean()
+            den = float(x.norm() * y.norm())
+            r = float((x * y).sum()) / den if den > 0 else float("nan")
+    return loss, dict(pair=float(loss.detach()), pair_pairs=float(ok.sum()), pair_r=r)
+
+
 def draw_window(contigs: list, length: int, grid: int, rng: np.random.Generator) -> int:
     """The global offset (a multiple of ``grid``) of a window of ``length`` bases inside one contig, contigs drawn
     by their room."""
