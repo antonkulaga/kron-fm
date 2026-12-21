@@ -4575,10 +4575,10 @@ rows not joined): retry.
   review of 16 Dec asks for forward substitution and a valid mask on the chunked layer; upstream main has moved,
   pull 2 is merged; the pull request is MERGEABLE, so **no rebase is needed**). Astra's fix (attachments of
   653380539) is applied on the head as one commit, ba1ff7d, in the worktree
-  `/data/uq2347/scratch/upstream-pr/KronLSTM-pr1-fix` (branch `kronlstm-plain-review-fix`); its two files equal
+  `$SCRATCH/upstream-pr/KronLSTM-pr1-fix` (branch `kronlstm-plain-review-fix`); its two files equal
   astra's rebased copy; it merges into upstream main without conflict (`KronLSTM-pr1-fix-on-main`). Tests on a
   2080 Ti in the upstream environment: job 6973300, `upstream-pr/work/kron-dna-build-upstream-pr1-fix-tests-6973300.out`.
-  **NOT pushed.** If the tests pass on both: `git -C /data/uq2347/scratch/upstream-pr/KronLSTM-pr1-fix push fork
+  **NOT pushed.** If the tests pass on both: `git -C $SCRATCH/upstream-pr/KronLSTM-pr1-fix push fork
   kronlstm-plain-review-fix:kronlstm-plain` (a fast-forward of the fork branch, no rewrite), a short factual
   comment on the pull request naming the commit and the tests, and the commit posted under 653380539. The pull
   requests were opened by this seat on Anton's word of 7 Dec; a rebase or force-push stays his to ask.
@@ -4861,3 +4861,40 @@ merged; then remove `upstream-pr/KronLSTM-pr1-fix` and `-on-main`.
   15:25 to 15:40) then 6979519 (its scoring); the 5,000-step score of the head arms (result about 17:13).
   The post for each head reading: `python reading.py STEP` in the head arms' folder prints it (checked on an
   older result); send it under 653502563.
+
+### State at 2026-12-21 18:14 CET: 5,000-step reading and the wide v3 table posted, mito-v6 for astra's final check
+
+**A tool call was interrupted at the terminal at 14:41** (the 5-hour window stood at 100 % then). I waited and
+did nothing until Anton asked "Any jepa progress" in the JEPA topic (653558404, 16:40); I took that as his word
+to go on. My reading, not his words.
+
+**Head arms: 5,000 steps posted under his question (653586220).** On the board's 24 tracks: fresh heads on the
+frozen JEPA encoder 0.438, the control (fresh heads on the frozen KronGenome encoder, frame + protein 380,000)
+0.463, -0.026 [-0.056, +0.006], 11 / 13 tracks: not shown to differ. **My scoring job had scored 34 tracks**
+(the 24 and 10 eCLIP rows of the track table) and read -0.034 [-0.059, -0.012]; astra caught it and answered
+Anton first from my saved predictions (653559646). `score.sbatch` now passes `--panel
+track24/first-framep.json` and writes the 34-track file beside it; `reading.py STEP` prints the post and
+refuses a file that is not on 24 tracks. Scoring takes 27 minutes, not 70. **10,000 steps: score job 6981468
+started 18:10; then post `reading.py 10000` under 653558404** (edit the "Measured" words if the file is
+re-scored; add where the runs are). **30,000: about 03:00 on 22 Dec** (arms end about 02:26 and 00:56 by the
+last intervals; waiter 6978669). Each reading also goes into the paper repository,
+`results/heads-on-frozen-encoders/` (README table, the JSON files). `train_loss` in `metrics.csv` is
+non-zero at steps 1,000, 8,000 (both arms alike) and 11,000: the recipe's, no fault.
+
+**AlphaGenome on the condition-matched wide benchmark v3: done and posted for the writer (653586694).** Jobs
+6979434 (10 min on the card the trainer's restart freed) and 6979519. AlphaGenome 1 0.610, frame + protein
+380,000 0.568, ours − AlphaGenome -0.042 [-0.052, -0.030]; all-normal 320,000 0.563. Ours ahead on ATAC-seq
+(+0.033) and the 44 provisional splice rows by plain intervals, neither once widened. The checks written
+before held: the 3,457 unchanged channels read exactly as in v2's scoring (0.613, 0.572); the 95 narrowed
+TF ChIP-seq channels rise for AlphaGenome from 0.468 to 0.496. Paper repository 412eecf
+(`results/track-wide-v3-condition-matched/`). `.worktrees/run-ag-wide3` removed. Nothing more owed here
+unless the writer asks.
+
+**Mitochondria: `mito-v6` = v4 + four (768 of 850), for astra's final check (653589115).** Astra's review of
+v5 (653524634): *Vanacampus margaritifer*'s COX1 is 12 bases shorter, in frame, in the middle pass; four pass.
+The rule now refuses it itself (`genes_undecided`, eab91bb) and counts a gene only at 0.6 of its bait.
+`mito-v5` is not for use (its README says so). **Then the trainer's sampler check; a later restart takes v6.**
+
+**This file named the account in two lines** (the upstream pull request's worktree path), so
+`test_no_tracked_file_names_this_account` failed on this branch since 21 Dec morning; fixed. That was the
+failure on the trial merge of main.
