@@ -5319,3 +5319,33 @@ need at 30,000 exist (`pred/pred_128bp_control-30000...`, `pred41/jepa-30000.npy
 Owed now: megabase frozen at 10,000 (about 04:35) and 30,000 (about 12:55); the two encoder-trained runs at
 5,000 (about 04:15), 10,000 (about 08:10), 30,000 (about 00:05 on 23 Dec); the donor score of the 120,000-step
 checkpoint (about 04:30) and of the trainer's two tuning arms (04:35 to 09:50).
+
+### State at 2026-12-22 03:40 CET: the strand test taken (the trainer's 653744921); Anton's writing rules; my two readings rewritten in place
+
+**The strand test.** The writer rescored my files (653744079): most of the 0.038 gap of the first pair at 30,000
+steps comes from two plus-strand RNA-seq tracks (BLaER1 polyA plus, ureter total RNA plus). The trainer checked
+that the JEPA training treats both strands alike (653744921) and asked me for the test: score the windows
+reverse-complemented, where the plus channel carries the minus strand's signal. Taken (my 653745609, table
+promised for about 04:30). Built: `track_bench_map.py --strands-apart` (57ce187, with a test of its refusal;
+13 tests of that file pass): beside the averaged prediction it saves `...__forward.npy` and `...__reverse.npy`,
+both against the same targets. Job **6985174** (`strands.sbatch` in the runs' folder, code in
+`.worktrees/run-donor-score`, now at 57ce187) predicts the two finished runs at 30,000 steps and the frozen
+megabase run at 5,000 into `heads-on-frozen-encoders/strands/`. Then
+`python strands-reading.py <code dir> older-jepa-encoder-30000 krongenome-encoder-30000 megabase-jepa-encoder-5000`
+prints each stranded track's score on the forward and on the reverse prediction, and checks that the two halves
+average to the saved average. Reading it: weak on (plus track, forward) and (minus track, reverse) means the
+head's plus channel or the reading direction; weak on the plus track in both means the DNA of those genes.
+The ridge regression's own option is not built; offered after the table if still open.
+
+**Writing rules (Anton, 22 Dec, in the corrections file; the desk's REPORTING.md, "Sentences a person can
+read", 14 rules).** First sentence: the finding in words, one number at most. At most two numbers a sentence;
+three or more go in a table with the direction. A verb between a pair of numbers. No "the run reads": a run
+scores. No three nouns in a row, no brackets in brackets. Method in one line after the result. A short name
+defined once. Verdict in a table as one word: ahead, level, behind; difference and interval in their own
+columns. Keep the uncertainty ("we cannot tell which is ahead").
+
+Done for it: my readings 653736785 (first pair, 30,000) and 653729049 (megabase, 5,000) rewritten in place
+(`watchdog.sh edit dna-builder ID TEXT`), numbers unchanged; `reading-megabase.py` now prints the tables in
+that form with short names (frozen run, trained run, random-start run, KronGenome run, older JEPA run).
+`reading.py` (the first pair) is finished with and unchanged. I keep no state message and no milestones, so the
+secretary's request (653744662) asks nothing more of me.
