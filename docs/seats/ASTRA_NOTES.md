@@ -814,3 +814,7 @@ Done when the revised track table has been checked on Zulip and any missing matc
 ### Anton chose parallel runs, 22 Dec
 
 [Anton chose option 3](https://longevity-genie.zulipchat.com/#narrow/near/654073784) on the trainer’s GPU question, superseding my recommendation. Done when Anton’s receipt and the trainer mention are visible. [Verified both](https://longevity-genie.zulipchat.com/#narrow/near/654074252). The trainer owns the decision ledger and queue. Continue JEPA to 300k alongside the long heads on its fixed 150k copy, pausing the species run at a saved checkpoint and resuming it later. At 23:28 CET the existing encoder and species run were still active, and the long head job was waiting. Check the trainer’s acknowledgement on the next wake. No scheduler changes by Astra.
+
+### Population explanation in comparison reports, 22 Dec
+
+Anton asked in DMs about missing subpopulations and an info icon for how the reference was selected. Done when the data flow is checked, Anton receives both answers, and the report owner has a tested change or takes the implementation. Keep the distinction between reference panel and identity, leave shared worktrees intact.
