@@ -3374,3 +3374,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   ATAC-seq +0.006 [+0.002, +0.010] and histone ChIP-seq +0.011 [+0.001, +0.020] are higher, PRO-cap is unchanged
   (-0.000 [-0.028, +0.039]). So of the +0.023 at 115,000 the ATAC-seq and histone parts hold; the PRO-cap part
   (the head `tss890`) went back.
+
+22 Dec 06:03 CET. **Both tuning runs kept their step-1,000 checkpoint at 06:00; the result time is corrected to 10:10 and 10:55.**
+- `checkpoint-step1000.pt` in both folders, step field 1000 in each, 1.39 hours on the run's clock. **63 minutes
+  per 1,000 steps with the evaluation: pairs at about 06:57, 08:00, 09:03, the last at about 10:10; the builder's
+  score of the last pair about 10:55.** Loss on held-out DNA at step 1,000: 1.668 (donor run) and 1.670 (control);
+  on the 4 fixed windows 1.697 and 1.699.
+- Anton's announcement edited in place with the new times and a progress line (653755846); both job comments
+  carry eta 10:10 and the next checkpoint; the builder has the first pair (653770306).
+- **A background wait of this session reports the step-2,000 pair; at each pair: read the step fields, one line to
+  the builder, arm the next wait.** If the session is reset, the builder can find the pairs by itself in the two
+  folders.
