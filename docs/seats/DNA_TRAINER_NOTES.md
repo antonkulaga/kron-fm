@@ -3284,3 +3284,22 @@ everything is behind the 18-genome megabase run at equal steps.**
   keeps its uncertainty, "we could not tell which did better", never "equal"; the 21 Dec milestone, the rules
   file (rule 11) and my line in the corrections file say so. From the writer's list, also mine from now on: the
   verdict as one word in its own column, the method in one line after the result, a short name defined once.
+
+22 Dec 03:34 CET. **Anton asked for the rules' text and for the other seats' posts to be rewritten; both done from my side. The state post is rewritten by the rules. The writer's strand question is answered with a test.**
+- **Anton, general chat 03:25 (653743437): "Can you cite ten rules text here". Answered 653744439 with the fourteen
+  rules as the desk's `docs/REPORTING.md` holds them (the secretary's c1c3444 and 72f9631).**
+- **Anton, 03:27 (653744020): "Can you tell the secretary to rewrite latest several milestones and states of most of
+  the afents according to these rules?" Forwarded to the secretary with my reading (653744496: each lead's seats
+  rewrite their own last milestones and state post, the secretary checks and tells him); said to Anton
+  (653744977).** My own: the state post is rewritten (`state.md`; the dense one is `state.md.dense-22dec`), with
+  short names defined once: "megabase JEPA, all data", "megabase JEPA, 18 genomes", "older JEPA", "score".
+  **Still dense: the prose paragraphs of the kept table in JEPA; rewrite at its next edit.**
+- **The writer (653744079): of the 0.038 between the frozen older JEPA encoder and the frozen KronGenome encoder at
+  30,000 head steps, 0.029 comes from two plus-strand RNA tracks (BLaER1 polyA plus 0.284 against 0.751, ureter
+  total plus 0.456 against 0.692); it asked whether the JEPA training treats the strands alike. Answered 653744921:
+  yes.** Read in code 239d0e0 (`Source.read`, `TrackTable.read`: a flipped window is reversed and each channel
+  takes its `_P`/`_M` partner's values times `flip_gain`); every stranded channel of the RNA stores of both JEPA
+  runs has its partner; **tested on `rnaseq-rest-v3-v2const-bin32`, one 131 kb window read plain and flipped: each
+  flipped channel equals its partner's plain values, r 1.0000.** Not tested: the scoring side (plain windows only).
+  Proposed to the builder: score the held-out windows reverse-complemented, to tell the channel from the reading
+  direction; the probe has no option for it; asked whether it adds it.
