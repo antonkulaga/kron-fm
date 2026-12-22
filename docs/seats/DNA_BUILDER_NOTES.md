@@ -5712,3 +5712,23 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   `stem.weight`, whose base columns and bias must be equal).
 - The writer corrected one sentence of my 30,000-step post (654070536): the "ranges over five RNA-seq tracks" were
   the two assay means. Filed as a correction in the paper repository's copy.
+
+### State at 2026-12-23 00:23 CET: the two new head runs passed their 20-step checks; ready for the encoder at 150,000 JEPA steps
+
+- The first two checks (6995710, 6995711) trained the decoder alone: `sbatch --export=ALL,TRAIN=a,b,c` cuts the value
+  at the first comma. Cancelled, resubmitted with TRAIN in the environment (6995754, 6995755, exit 0); the script now
+  refuses a TRAIN without the decoder or the heads.
+- `check-rows.py` against the frozen run on the same encoder (100,000 JEPA steps): context run: of the 322 tensors
+  outside the decoder and heads only `context.weight` differs (5 rows left zero in 20 steps); context-and-inputs run:
+  only `context.weight` and `stem.weight`, the 6 base columns and the bias equal bit for bit, the repeat channel
+  (column 6) left zero, the other 7 reserved columns stay zero (nothing feeds them). Counts in the logs: 58,302,453
+  frozen in the context run, 58,271,733 in the context-and-inputs run (the frozen run freezes 58,400,757).
+- Told the trainer (reply under 654079982). The smoke folders are removed.
+- **At the trainer's line (about 04:50):** convert the checkpoint (`jepaheads/convert.py SRC megabase-jepa-150000-encoder.pt`),
+  check it (the paper repository's `check-converted-encoder.py` ... 150000), then three submissions with
+  ENCSTEP=150000, STEPS=30000: `heads-megabase.sbatch` (OUT fresh-heads-on-the-frozen-megabase-jepa-encoder-at-150000-steps);
+  `heads-megabase-rows.sbatch` twice with `TRAIN=... sbatch` in the environment (OUT
+  fresh-heads-on-the-megabase-jepa-encoder-at-150000-steps-context-rows-trained, CODE the frozen run's worktree; and
+  ...-context-rows-and-extra-inputs-trained, CODE `.worktrees/run-stem-extra`); score waiters at 5,000, 10,000,
+  30,000 with ARM=frozen150000, context150000, inputs150000; a `link-final.sbatch` job for the three; read each
+  log's `--train-only` line after the start.
