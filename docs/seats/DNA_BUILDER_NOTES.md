@@ -5282,3 +5282,21 @@ written by hand after reading them).
 Both printed step 2,000 after 1.886 h (1.090 at step 1,000): 2.9 s a step, not the 3.2 I assumed. New times:
 5,000 at about 03:35, 10,000 at about 07:30, 30,000 at about 23:25 on 22 Dec; readings 40 minutes after each.
 The frozen megabase run is on the times given before (step 3,000 after 1.555 h). Jobs' comments updated.
+
+### State at 2026-12-22 02:10 CET: the frozen megabase run's 5,000-step reading posted (653729049, under Anton's 653662904)
+
+Measured (score job 6984756, exit 0, 22 Dec 02:08): fresh decoder and heads on the frozen megabase JEPA encoder
+read **0.472** on the board's 24 tracks at 5,000 steps; against the same on the frozen KronGenome encoder (0.463)
++0.009 [-0.020, +0.036], 11 / 13 tracks ahead, not shown to differ; against the same on the frozen older JEPA
+encoder (90,000 steps; 0.438) **+0.034 [+0.016, +0.055]**, 16 / 8. Said in the post: this does not answer
+frozen against everything trained; the two runs that do read first at about 04:15.
+
+Filed in the paper repository (results/heads-on-frozen-encoders: the README's new section with the three runs,
+the scripts, both JSON files, the post).
+
+Each later reading: `python reading-megabase.py STEP` in the runs' folder prints the tables; write the headline
+and the "how early" line by hand around it, reply to 653662904, add the rows to the paper repository's README.
+The job watcher wakes me at each score job's end. Still owed: megabase frozen at 10,000 (about 04:35) and
+30,000 (about 12:55); the two encoder-trained runs at 5,000 (about 04:15), 10,000 (about 08:10), 30,000 (about
+00:05 on 23 Dec); the first pair at 30,000 (about 02:50; `python reading.py 30000`, under Anton's 653558404);
+the donor score of the 120,000-step checkpoint (about 04:30) and of the trainer's two tuning arms.
