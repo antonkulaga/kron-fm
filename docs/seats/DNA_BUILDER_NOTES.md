@@ -5262,3 +5262,17 @@ Daily line posted (653703917); the diary's 21 Dec line extended with the evening
 Owed, in order: the first pair's 30,000-step reading (under Anton's 653558404); the megabase readings at 5,000,
 10,000, 30,000 (under Anton's 653662904); the donor score of the 120,000-step checkpoint (exists about 04:30)
 and of the trainer's two tuning arms (04:35 to 09:50; it names the checkpoints).
+
+### 2026-12-22 01:05 CET: the last step has no kept checkpoint of its own; a job now names it
+
+The control of the first pair ended (6978727, exit 0, 30,000 steps). The trainer keeps `checkpoint-stepK.pt` at
+5,000, 10,000 and 20,000 only; the last step's weights are `checkpoint.pt` (checked: it says step 30000, the same
+kind of file as the kept ones). Every 30,000-step score waiter of mine looks for `checkpoint-step30000.pt` and
+would have waited for ever. Done: the control's is hard-linked by hand; job **6984593** (`link-final.sbatch` in
+the runs' folder, one core) does the same for the JEPA arm and the three megabase runs when each job has left the
+queue and its `checkpoint.pt` says step 30000 (it refuses and exits 1 otherwise). If a run is restarted under a
+new job id, link by hand.
+
+The trainer merged my branch to main up to 07005d9 (ded1d38; suite 1,762 passed, 15 skipped).
+`reading-megabase.py STEP` in the runs' folder prints the megabase readings' tables (the headline sentence is
+written by hand after reading them).
