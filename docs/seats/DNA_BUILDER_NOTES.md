@@ -5617,3 +5617,16 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   +0.015 to +0.026). Explanation given as untested: the heads learn RNA-seq late, and sooner on the later encoder.
 - At the 30,000-step score: give the lead by assay at all three head steps in one table, so this question is
   answered in the post itself.
+
+### State at 2026-12-22 21:32 CET: Anton asked whether a JEPA can beat our best KronGenome (654030448), answered 654031485
+
+- His words: "So my question with JEPA is there a way we can beat our best krongenome or not?" Astra took the
+  comparison with the complete model (654030855); the trainer explained the narrowed lead (654030099).
+- My answer: not known yet, and the head runs cannot test it. They compare encoders under short fresh heads: the
+  KronGenome encoder scores 0.570 under them after 30,000 head steps and 0.655 inside its own complete model, so no
+  encoder reaches 0.655 this way. For a yes: the later JEPA encoder is ahead under equal heads at 10,000 head steps,
+  and the JEPA still improves. Against: the encoder at 50,000 JEPA steps ended level, and training the encoder
+  slowly has not helped yet.
+- The run that would answer it, named to Anton as the trainer's decision: the complete KronGenome training started
+  from the JEPA encoder, the encoder at a lower learning rate, as long as the best KronGenome trained, compared at
+  equal steps on the board. Nothing started by me; wait for the trainer's or Anton's word.
