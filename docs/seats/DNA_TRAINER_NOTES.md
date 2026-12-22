@@ -3476,3 +3476,21 @@ everything is behind the 18-genome megabase run at equal steps.**
   score about 17:20; the builder lets it go on to 30,000 if it is still clearly ahead of the trained run. The
   strand recheck at 30,000 (653862438): the plus channel no longer wins; the weak plus-strand RNA-seq tracks are
   smaller with the megabase encoder and still there. Kept table and state post updated (backups `.bak-1320`).
+- 14:25: **megabase JEPA, all data, at 100,000 steps: 0.547 on the 24 tracks at 1 Mb of context, clearly ahead of
+  every earlier JEPA** (checkpoint 14:00; probe jobs 6988060, 6988084, 6988085, 6988086 and the per-genome job
+  6988082, all exit 0). Against its own 50,000 (0.525): +0.022 [+0.012, +0.031] (ATAC-seq +0.023, histone +0.018,
+  polyA RNA-seq +0.081 clear of zero). Against megabase JEPA, 18 genomes, at 30,000 (0.526): +0.021 [+0.010,
+  +0.034]. Against the older JEPA at 90,000: at 1 Mb (0.519) +0.028 [+0.011, +0.051]; at 131 kb 0.529 against
+  0.517, +0.012 [-0.001, +0.025], level. Held-out prediction loss (mean of `pred` over the held-out rows of
+  97,500 to 100,000): 0.996, from 1.020 around 50,000; `contact_r` 0.278 from 0.204. Per genome against megabase
+  JEPA, 18 genomes, at 30,000: 19 of 27 sets ahead (human, cattle, rat, strains B6 AJ DBA2 NOD WSB C3H, liver
+  clup csab ddel lalb mbid mdom ocun shar sscr cjac mmul), 8 level (human T2T, mouse, mouse T2T, strain PWK,
+  liver rnor bbor fcat), none behind; liver mean 0.530 from 0.443. Posted in JEPA with the chart (653882320, file
+  `posts/megabase-100k.md`, chart script `posts/megabase_curve.py` now writes `megabase-curve-100k.png`; the
+  50,000 version is `megabase_curve.py.bak-50k`); kept table, state post, milestone 653882941. Job comment of
+  6979125: next readout at 150,000, about 05:10 on 23 Dec (still 1.07 s a step).
+- 14:25: **asked the builder (653882514, `wait:`) for its frozen head run on the 100,000-step encoder**, control:
+  its frozen run on the 50,000-step encoder (0.558 at 30,000 head steps). I ask for the same on the 150,000-step
+  encoder tomorrow. Open: its job id and first score time.
+- The session runs the kit at v0.1.400 since the 14:05 reload; the folder of v0.1.398 is gone, so the kit path
+  is `.../seats/0.1.400`. `watchdog.py read ID` does not find my own posts; `rawhead.py` does.
