@@ -5434,3 +5434,16 @@ landed on gpu2 (four cards) and two waited.
 Next: at each report's end read `validation-8-people/report.json`, post under 653611243 (both runs, the paired
 difference with its verdict), add the row to the paper repository; at the megabase score jobs' end
 `reading-megabase.py 10000`, reply under Anton's 653662904.
+
+### State at 2026-12-22 08:01 CET: the trained and random-start megabase runs at 10,000 steps posted (653789751, under Anton's 653662904)
+
+Score jobs 6986333, 6986334, exit 0. At 10,000 steps: frozen run 0.526, trained run 0.321, random-start run 0.296,
+KronGenome run 0.515, older JEPA run 0.490. Trained minus frozen **-0.205 [-0.234, -0.172]** (0 of 24 tracks);
+random-start minus frozen -0.230 [-0.268, -0.192]; trained minus random-start +0.025 [+0.014, +0.039] (19 of 24).
+New script `gap-change.py` (scratch, heads-on-frozen-encoders): the change of a gap between two steps with a window
+bootstrap. From 5,000 to 10,000: trained minus frozen -0.037 [-0.056, -0.018] (the gap grew); random-start minus
+frozen -0.011 [-0.036, +0.010]; trained minus random-start -0.027 [-0.042, -0.007]. Filed in the paper repository.
+
+Measured rates give new times: the frozen run reaches 30,000 steps at about 12:50 (post about 13:15); the trained
+and random-start runs at about 23:15 (post about 23:45). `reading-tuning.py` in the donor-score folder prints the
+tables for the tuning pairs from `report.json`.
