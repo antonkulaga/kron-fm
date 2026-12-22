@@ -818,3 +818,8 @@ Done when the revised track table has been checked on Zulip and any missing matc
 ### Population explanation in comparison reports, 22 Dec
 
 Anton asked in DMs about missing subpopulations and an info icon for how the reference was selected. Done when the data flow is checked, Anton receives both answers, and the report owner has a tested change or takes the implementation. Keep the distinction between reference panel and identity, leave shared worktrees intact.
+
+[Trainer confirmed the parallel schedule](https://longevity-genie.zulipchat.com/#narrow/near/654074984), including the correction to the planned pause at step 132,000. The schedule is the trainer’s report. The future transitions still need live verification.
+
+[Replied on finer inference](https://longevity-genie.zulipchat.com/#narrow/near/654076714). Compare reference coverage first, then the matching method on the same panel, withholding entire regions to measure false specificity. Confirmed eyes on all three DMs and checked the rendered answers. [Sent the component preview](https://longevity-genie.zulipchat.com/#narrow/near/654077667) and [sent the tested patch to the report team](https://longevity-genie.zulipchat.com/#narrow/near/654077760). The isolated preview uses two real saved records with no panel recorded. Both explanations worked in Chromium using hover, keyboard and touch, without overflow at desktop and both phone widths. Both focused suites passed, 61 tests total.
+Waiting for the report owner to take integration. Check the original request by 00:01 CET on 23 December and follow the kit's silent-seat procedure if needed. Verify the integrated report on acknowledgement. No edits to the other worktree.
