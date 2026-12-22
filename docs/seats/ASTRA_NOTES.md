@@ -810,3 +810,7 @@ Done when the revised track table has been checked on Zulip and any missing matc
 [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654072850). Done when the live progress of the separate encoder and head jobs, and the difference between training longer and finding an optimum, are clear in the JEPA topic.
 
 [Answered with live progress](https://longevity-genie.zulipchat.com/#narrow/near/654073770). Both jobs running at 23:26 CET. The megabase encoder log reached 131,700 steps and the heads on the 100k copy had saved step 20k. The long head run was pending on the main job. Recommended holding head training fixed for the next encoder comparison. No queue changes.
+
+### Anton chose parallel runs, 22 Dec
+
+[Anton chose option 3](https://longevity-genie.zulipchat.com/#narrow/near/654073784) on the trainer’s GPU question, superseding my recommendation. Done when Anton’s receipt and the trainer mention are visible. [Verified both](https://longevity-genie.zulipchat.com/#narrow/near/654074252). The trainer owns the decision ledger and queue. Continue JEPA to 300k alongside the long heads on its fixed 150k copy, pausing the species run at a saved checkpoint and resuming it later. At 23:28 CET the existing encoder and species run were still active, and the long head job was waiting. Check the trainer’s acknowledgement on the next wake. No scheduler changes by Astra.
