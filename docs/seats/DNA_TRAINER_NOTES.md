@@ -3571,3 +3571,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   on 23 Dec (job 6988218); the milestone waits for it. Kept table (row, lead paragraph, one new small table) and
   state post (lead, the two rows now at 10,000 steps) re-kept at 19:35. Megabase JEPA, all data: step 118,100 at
   19:22, about 1.06 s a step with its checkpoints, so the end stays about 04:50 on 23 Dec.
+- 21:28: **The 32 bp run's row at 160,000 is on the board (results.tsv, measured 20:53) and its milestone is posted
+  (654029081, `posts/milestone-2026-12-22-32bp-160k.md`, kept as `kron-dna-milestone-2026-12-22-32bp-160k`).**
+  Against the row at 150,000: loss on held-out DNA 1.685 as the mean of 156,000 to 161,000 (1.688 before); MFASS
+  0.390 (0.365; its highest so far, inside noise 0.035); vexseq 0.465 (0.388; swings 0.39 to 0.47); binding chr8/9
+  0.662 (0.657); 24 tracks 0.639 (0.643); genic F1 0.831 on 3 species (0.851) and 0.723 on the 6 short-lived
+  species (0.755; beyond noise 0.021, back at the 140,000 value); HAR chr8/9 0.696 (0.765; 108 sites, has moved
+  0.23 between neighbours). The run is now sixth on the board's three held-out tests (rank 7.3), from first.
+  State post updated. Its last row, at 170,000, about 18:00 on 23 Dec; the run stops 23:17 that day.
+- The session runs the kit's v0.1.403 after a reload at about 21:20; the base text's changes are read (two new
+  detail files, HANDED_ON.md and LINKS.md; never stop a process or job I did not start without the person's word).
