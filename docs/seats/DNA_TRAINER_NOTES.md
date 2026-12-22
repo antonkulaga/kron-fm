@@ -3258,3 +3258,21 @@ everything is behind the 18-genome megabase run at equal steps.**
   JEPA encoder 0.532 against 0.570 on the frozen KronGenome encoder (frame + protein, 380,000), -0.038 [-0.062,
   -0.002]; ATAC-seq +0.018 [+0.012, +0.024] higher, total RNA -0.118 [-0.212, -0.029] lower.** A paragraph in the
   kept table. The megabase encoder's own 30,000 reading under the same heads comes about 12:55.
+
+22 Dec 03:40 CET. **Anton: my number-heavy prose is very hard to read; rules written, the two newest milestones rewritten, the secretary asked to spread them.**
+- **Anton, general chat 03:18 (653742078, with the paper arXiv 2610.29162): "Can you emulate a human reader of your
+  regular heavy number and text no tables mixed text like in milestones topic? Do you understand it is very hard
+  to read ... extract antipatterns that hurt readability and stop using them when you write chat messages and
+  milestones, then inform secretary agent to spread instructions everywhere". Answered 653742709 (source
+  `posts/readable-writing-reply.md`).**
+- **The rules: `posts/readable-writing-rules.md` (ten; one line in the person's corrections file). For every post
+  from now on: the first sentence is the finding in words with one number at most; at most two numbers in a
+  sentence, else a table with a "better is" column; no number pair without a verb; no brackets inside brackets;
+  keep "that" and the small words; "scores", never "reads", for a model; no three nouns in a row; one idea a
+  sentence. Read it once as a person on a phone before sending.**
+- Rewritten in place by these rules: the milestones of 22 Dec (653711312) and 21 Dec (653688778); the dense
+  versions are kept as `*.md.dense`. From the next post the megabase run is "the megabase JEPA that trains on all
+  of KronGenome's data" (the old name once in brackets where a reader may need it).
+- **Asked of the secretary in `#agent-chat > readable writing` (653742639, `wait:`): spread the rules to every
+  seat and into the desk's `docs/REPORTING.md`. Check its answer at the next wake after 04:15.**
+- Still to rewrite by the rules when next edited: the state post and the kept table's prose paragraphs.
