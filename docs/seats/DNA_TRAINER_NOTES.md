@@ -3328,3 +3328,21 @@ everything is behind the 18-genome megabase run at equal steps.**
   looked up the window of the strand gap (653752503): on the plus strand only the last 70 kb of ZHX2, whose start
   lies 123 kb before the window; its guess, not measured: the older JEPA encoder, trained on 131 kb windows, cannot
   carry a promoter's signal that far; it proposed a test by distance to the builder.
+
+22 Dec 04:36 CET. **The 64 bp full run kept its 120,000 checkpoint at 04:29; both tuning runs started from it at 04:30 and are announced.**
+- **Jobs 6985423 ("donor windows on half of the human windows", gpu3 card 0) and 6985424 (the control, gpu3 card
+  1), started 04:30:19 by `arms_when_120k.sh`; comments carry eta 09:45 and next "held-out reading at step 1,000,
+  ~05:35".** The donor run printed `--donor-draw: 0.5 of the primary genome's training windows ... 59 people`; the
+  control printed none. The checkpoint's `step` field reads 120000.
+- **Announced to Anton in fine-tuning (653755846, source `posts/donor-tuning-started.md`): end about 09:45, the
+  builder's score about 10:30 (my estimate of its scoring time; correct it at the first checkpoint).** The builder
+  has the checkpoint to score now and the folders of the two runs (653755903). **Owed: at each pair of kept
+  checkpoints (1,000 about 05:35, then hourly) check the `step` field and tell the builder in its topic; set both
+  comments from the first measured interval.**
+- The full run's fixed-window loss: 1.625 at 118,000, 1.633 at 119,000, 1.636 at 120,000 (1.627 to 1.632 from
+  115,000 to 117,000; 1.630 to 1.634 before the restart). The last value is the highest since the restart: within
+  the spread of single evaluations so far; look at 121,000 to 123,000 before saying anything.
+- The panel loop takes a checkpoint that has not changed for 10 minutes: the board jobs for `scratch64full-120k`
+  come at its pass after 04:39. **Then read the first shard's log (the panel code for C18, `run-51196a2`, has not
+  run on a panel yet), and when the rows are in: `avgstores/pair105k.py scratch64full-120k scratch64full-115k` for
+  the 24 tracks (0.633 at 115,000 against 0.610 at 110,000).**
