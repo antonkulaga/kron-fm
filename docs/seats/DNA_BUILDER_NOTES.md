@@ -5368,3 +5368,18 @@ then `strands-reading.py`). The ridge regression's option is not built; left unl
 
 Both filed in the paper repository. The full run stood at step 119,000 at 04:05: its 120,000-step checkpoint
 (for the donor score) did not exist yet; the trainer names it.
+
+### State at 2026-12-22 04:20 CET: the frozen megabase run at 10,000 steps posted (653753104); a context test for the writer's idea runs
+
+**Frozen megabase run, 10,000 steps (score job 6985289, exit 0, 04:18).** 0.526; minus the KronGenome run
+(0.515) +0.011 [-0.008, +0.029], 16 of 24 tracks ahead, level; minus the older JEPA run (0.490) +0.036 [+0.011,
++0.054], 18 of 24, ahead. Filed in the paper repository.
+
+**The writer's idea (653752503).** The window that carries much of the plus-strand gap holds the last 70 kb of
+ZHX2 (plus strand, 193 kb; its start 123 kb before the window) and DERL1 (minus). Its proposed cause, not
+measured: the older JEPA encoder trained on 131 kb windows and never had to carry a promoter's signal that far.
+My test (answered as 653753149, table promised for about 04:45): job **6985371** (`context131.sbatch`) predicts
+both finished runs at 30,000 steps with `--context 131072` into `heads-on-frozen-encoders/context131/`. If the
+KronGenome run loses its lead on the plus-strand tracks without the flank, distance is the cause. To read:
+per-track Pearson on the 41 windows of `context131/pred_128bp_<label>__ctx131072.npy` beside
+`strands/pred_128bp_<label>__ctx1048576.npy`, and the same without window 40.
