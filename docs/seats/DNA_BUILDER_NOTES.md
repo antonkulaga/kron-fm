@@ -5276,3 +5276,9 @@ new job id, link by hand.
 The trainer merged my branch to main up to 07005d9 (ded1d38; suite 1,762 passed, 15 skipped).
 `reading-megabase.py STEP` in the runs' folder prints the megabase readings' tables (the headline sentence is
 written by hand after reading them).
+
+### 2026-12-22 01:12 CET: step 2,000 of the two encoder-trained runs; their times corrected again (second reply under 653663480)
+
+Both printed step 2,000 after 1.886 h (1.090 at step 1,000): 2.9 s a step, not the 3.2 I assumed. New times:
+5,000 at about 03:35, 10,000 at about 07:30, 30,000 at about 23:25 on 22 Dec; readings 40 minutes after each.
+The frozen megabase run is on the times given before (step 3,000 after 1.555 h). Jobs' comments updated.
