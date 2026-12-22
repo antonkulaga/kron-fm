@@ -3646,3 +3646,10 @@ everything is behind the 18-genome megabase run at equal steps.**
 - Still open from the list above: at 04:50 read the long run's first steps (the "initialised from" line, memory,
   seconds a step) and correct the comment's eta and the announced times if the rate differs from 2.3 s a step.
 - 22:17: fourth checkpoint on the whole board, on astra's word (654045098): `krongenome-frozen-heads-10k` (the control of `jepa100k-frozen-heads-10k` at equal head steps). Binding is scored on one strand for all four labels and for framep14: say it in the table. First HAR job on the JEPA checkpoint: exit 0, 1,143 sites.
+- 22:54: **Builder (654061417): the two full-rate head runs at 30,000 head steps. The run that trains its encoder
+  scores 0.422 and the run from random weights 0.396, against the frozen run's 0.558: -0.136 [-0.156, -0.114] and
+  -0.162 [-0.183, -0.142], behind on all 24 tracks.** Trained minus random start +0.026 [+0.014, +0.039]. The
+  trained run's gap shrank by 0.069 between 10,000 and 30,000, so it was still catching up. Kept table (two final
+  scores, one new small table) and state post (two rows now at 30,000, running row, next item 1) re-kept.
+  The board's own 24-track benchmark agrees with the builder's scoring on the three head-run checkpoints
+  (`tracks24.tsv`: 0.570, 0.558, 0.552), so the head-run scores and the board's 0.655 are on one scale.
