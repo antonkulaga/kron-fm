@@ -3425,3 +3425,8 @@ everything is behind the 18-genome megabase run at equal steps.**
 - Tuning runs: `checkpoint-step3000.pt` kept at 08:16 in both (67 minutes for the third thousand); loss on held-out
   DNA 1.6875 and 1.6885 (these windows change at each evaluation; both runs move together). The end stays about
   10:35. The builder scores the pairs by itself; its reports of 1,000 and 2,000 are due about 08:30.
+- 08:21: the builder took the fourth head run (653793446): `--inherit-lr` would also slow the fresh decoder, so it
+  writes a small option that gives the encoder alone its own factor (about 45 minutes with its test and a check);
+  the run starts about 09:15 on a small card, set up for 30,000 steps and stopped at 10,000; scores posted about
+  13:40 (5,000) and 17:40 (10,000). **Owed when its job number comes: one line to Anton in JEPA with the job and
+  these times, and the row in the kept table.**
