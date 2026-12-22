@@ -5447,3 +5447,29 @@ frozen -0.011 [-0.036, +0.010]; trained minus random-start -0.027 [-0.042, -0.00
 Measured rates give new times: the frozen run reaches 30,000 steps at about 12:50 (post about 13:15); the trained
 and random-start runs at about 23:15 (post about 23:45). `reading-tuning.py` in the donor-score folder prints the
 tables for the tuning pairs from `report.json`.
+
+### State at 2026-12-22 08:39 CET: a fourth megabase head run, "the encoder trained too, at a tenth of the learning rate" (the trainer's 653793207)
+
+- **Donor score, tuning pairs at 1,000 and 2,000 steps: posted (653793624, under 653611243).** Donor run minus
+  control run: at 1,000 all cells -0.0017 [-0.0031, -0.0002], peak cells -0.0085 [-0.0144, -0.0029]; at 2,000
+  +0.0008 [-0.0008, +0.0023] and +0.0100 [+0.0041, +0.0169]. The sign flips between checkpoints (control run's peak
+  cells +0.0388 then +0.0270; donor run +0.0303 then +0.0371): one pair gives no verdict. Neither run is above the
+  starting point (+0.0117 all cells, +0.0390 peak). The waiter 6986341 started the pair at 3,000 (6986522, 6986523,
+  report 6986524). **Not yet in the paper repository's README: add the rows with the next pair.**
+- **New option `--core-lr-scale S`** (commit 9423937 on the branch `encoder-rate`, worktree
+  `.worktrees/run-encoder-rate`, based on the trained run's commit ac2fb50): the part `--freeze-core` would
+  freeze trains at S x `--inherit-lr`; a role "core" in the optimizer after "inherited"; the plan saves
+  `core_scale` only when it is not 1. Test `test_core_lr_scale_gives_the_core_side_its_own_share_of_the_inherited_rate`
+  passes; `tests/test_kron_dna_xheads_stage.py` 36 passed, 13 skipped (the cuda variants, no card on the login node).
+  **Still to do: read the result of the xheads CLI tests (background), run
+  `tests/test_kron_dna_multigenome.py` (its default-path comparison must run, not skip), cherry-pick 9423937 onto
+  `dna-builder`, push, tell the trainer the commit.**
+- **The run**: job 6986598 (gpu4), folder `the-encoder-trained-too-at-a-tenth-of-the-learning-rate`, script
+  `heads-megabase-encoder-rate.sbatch` (the trained run's args + `--core-lr-scale 0.1`, `--stop-step 10000` of
+  `--steps 30000`; to go on: the same command with STOP=30000). Log: core side 58,400,757 parameters at peak 4e-5,
+  decoder side at 4e-4; the frozen run freezes the same 58,400,757. Score waiters 6986621 (5,000) and 6986622
+  (10,000), arm `slow` in `score-megabase-arm.sbatch` (pairs: minus the trained run, minus the frozen run, minus
+  the KronGenome run). `reading-megabase.py` knows it as the "slow-encoder run". Told the trainer: 5,000 written
+  about 12:45, posted about 13:10; 10,000 about 16:45, posted about 17:10 (653796417).
+- **A 20-step check** (job 6986599, folder `check-encoder-rate`): when it ends, submit it again with SMOKE=40 to
+  test the resume; remove the folder afterwards.
