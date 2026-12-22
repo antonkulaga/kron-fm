@@ -3419,7 +3419,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   frozen run about 13:15, the other two about 23:45.
 - **Asked of the builder (653793207, `wait:`, reply by 09:00): "the encoder trained too, at a tenth of the
   learning rate", controls the trained and the frozen run at equal steps, 10,000 steps with scores at 5,000 and
-  10,000, resumable; `--inherit-lr` or a new option is its call. Told Anton in JEPA (653793392), with the cost and
+  10,000, resumable; `--inherit-lr` or a new option is its call. Told Anton in JEPA (653793357), with the cost and
   that he can say no (D17: no go needed).** Owed: its job and first-score time in JEPA, its row in the kept table.
 - Kept table and state post carry the 10,000 scores.
 - Tuning runs: `checkpoint-step3000.pt` kept at 08:16 in both (67 minutes for the third thousand); loss on held-out
