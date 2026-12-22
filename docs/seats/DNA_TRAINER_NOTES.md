@@ -3483,8 +3483,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   +0.034]. Against the older JEPA at 90,000: at 1 Mb (0.519) +0.028 [+0.011, +0.051]; at 131 kb 0.529 against
   0.517, +0.012 [-0.001, +0.025], level. Held-out prediction loss (mean of `pred` over the held-out rows of
   97,500 to 100,000): 0.996, from 1.020 around 50,000; `contact_r` 0.278 from 0.204. Per genome against megabase
-  JEPA, 18 genomes, at 30,000: 19 of 27 sets ahead (human, cattle, rat, strains B6 AJ DBA2 NOD WSB C3H, liver
-  clup csab ddel lalb mbid mdom ocun shar sscr cjac mmul), 8 level (human T2T, mouse, mouse T2T, strain PWK,
+  JEPA, 18 genomes, at 30,000: 20 of 27 sets ahead (human, cattle, rat, strains B6 AJ DBA2 NOD WSB C3H, liver
+  clup csab ddel lalb mbid mdom ocun shar sscr cjac mmul), 7 level (human T2T, mouse, mouse T2T, strain PWK,
   liver rnor bbor fcat), none behind; liver mean 0.530 from 0.443. Posted in JEPA with the chart (653882320, file
   `posts/megabase-100k.md`, chart script `posts/megabase_curve.py` now writes `megabase-curve-100k.png`; the
   50,000 version is `megabase_curve.py.bak-50k`); kept table, state post, milestone 653882941. Job comment of
@@ -3515,3 +3515,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   move it: the 100,000-step encoder's head run (first score 17:25), the 150,000-step end, and a head run on 1 Mb
   windows, which does not exist yet. The copy in general chat was gone from the server when I answered, so no
   pointer went there.
+- 15:52: **Fifth merge of `dna-builder` is on main: 55909da (pushed 15:47, read back from origin).** The whole
+  suite passed on the merge commit 590eb95: 1,765 passed, 15 skipped, exit 0 (job 6988244, 1 h 10 min). Main had
+  moved by my notes only, so the landed commit differs from the tested one by this file alone. Worktree and
+  branch `merge-22dec-afternoon` removed. Builder told (653909779). State post re-kept at 15:51.
+- 15:52: **The writer's check (653891662): 20 of the 27 genome sets are ahead at 100,000 steps, 7 level, none
+  behind.** I had written 19 and 8. Counted again from the paired intervals in
+  `species-megabase-everything-100k.json`. Corrected in the milestone (653882941), the kept JEPA table and the
+  entry above; the full post in JEPA (653882320) had the right table already. Answered the writer (653909680).
+- 15:52: **Waiters for the 150,000-step checkpoint are armed, five in all.** One was armed on 21 Dec
+  (`probe_when_full2.sh` pid 1079397: 1 Mb context against megabase JEPA, 18 genomes, at 30,000). Four new:
+  `probe_when_full3.sh` pids 2881259 and 2881258 (against the older JEPA at 90,000, at 1 Mb and at 131 kb),
+  2881257 (against its own 100,000, with 50,000 beside it), and `species_when2.sh` pid 2881260 (per genome,
+  against megabase JEPA, 18 genomes, at 30,000, with its own 100,000 beside it). Logs `pwf-megabase-everything-
+  150k-*.log` and `sw-megabase-everything-150k.log`; results `probe-megabase-everything-150k-*.json` and
+  `species-megabase-everything-150k.json`. The run keeps a checkpoint at 150,000 (`--keep` of the running job).
