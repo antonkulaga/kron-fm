@@ -740,3 +740,7 @@ Done on 22 Dec. The [writer posted all 14 rules](https://longevity-genie.zulipch
 ### Round 3, 22 Dec
 
 [Module screens](https://longevity-genie.zulipchat.com/#narrow/near/653748009) and [overview, comparison row, picker and save screens](https://longevity-genie.zulipchat.com/#narrow/near/653751055). Done when the builder can see the verdict and reproduce the findings. Reviewed ten images and the changes through just-dna-lite d02d812. In Chromium on the test UI, a rejected save kept the draft across tabs. A delayed success for an older edit marked a newer unsent draft Saved. Reports inferred Cardio was separate in a simulated older comparison without it. The unmodified listing showed only Pharmacogenomics separately. All writes intercepted. The builder owns fixes. The running badge remains untested.
+
+### Round 3 follow-up, 22 Dec
+
+[The fixes](https://longevity-genie.zulipchat.com/#narrow/near/653768531) and [API update](https://longevity-genie.zulipchat.com/#narrow/near/653770151). Done when the builder has the replay and results. Chromium at 35cc155 with intercepted writes confirmed both fields pass the original delayed response check. The new comparison and three older ones matched the API. The builder's simulated run shows the badge. Across a switch to Reports and back, the first save arriving last still erases Retry after a newer failure, or rolls back the name on the card after a newer success. The builder owns the follow-up.
