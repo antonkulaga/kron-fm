@@ -5513,3 +5513,33 @@ The waiter 6986341 ended by itself. `.worktrees/run-donor-score` can go once the
 Open now: the megabase readings (slow-encoder run at 5,000 about 13:25 and at 10,000 about 17:20; frozen run at
 30,000 about 13:15; trained and random-start runs at 30,000 about 23:45), the strand recheck of the frozen megabase
 run at 30,000.
+
+### State at 2026-12-22 13:19 CET: the frozen megabase run at 30,000 steps, its strand recheck, the slow-encoder run at 5,000 steps
+
+All three posted and filed in the paper repository.
+
+- **Frozen megabase run at 30,000 steps** (run job 6983397 and score job 6987762, exit 0; post 653862254 under
+  Anton's 653662904): 0.558; KronGenome run 0.570, older JEPA run 0.532. Frozen minus KronGenome -0.012
+  [-0.030, +0.018] (level, 13 of 24 tracks); frozen minus older JEPA +0.026 [+0.011, +0.040]. By assay against
+  the KronGenome run: ATAC-seq +0.019 [+0.014, +0.025], total RNA-seq -0.065 [-0.136, -0.007], the rest level.
+  Gap change 10,000 to 30,000: frozen minus KronGenome -0.022 [-0.035, +0.001].
+- **Strand recheck at 30,000 steps** (job 6987763, exit 0; post 653862438 under the trainer's 653744921): the
+  channel effect of 5,000 steps is gone (plus-strand tracks 0.508 from the plus channel, 0.503 from the minus
+  channel; minus-strand tracks 0.565 from the minus channel, 0.489 from the plus channel). The plus-strand RNA-seq
+  tracks lie between the older JEPA run and the KronGenome run.
+- **Slow-encoder run at 5,000 steps** (score job 6987807, exit 0; post 653864639 under Anton's 653662904; told the
+  trainer in 653864771 under 653793207): 0.458. Minus the trained run +0.154 [+0.113, +0.193] (21 of 24); minus
+  the frozen run -0.014 [-0.044, +0.021]; minus the KronGenome run -0.005 [-0.026, +0.026]. Behind the frozen run
+  on polyA (-0.065) and total RNA-seq (-0.100).
+
+Said to Anton and the trainer: if the slow-encoder run is still clearly ahead of the trained run at 10,000 steps, I
+let it go on to 30,000 without asking again (`STOP=30000` with the same OUT in `heads-megabase-encoder-rate.sbatch`;
+then a score waiter for 30,000 with ARM=slow, and a new control is not needed: the trained and frozen runs have
+predictions at 30,000).
+
+`.worktrees/run-donor-score` removed (57ce187 is on `dna-builder`; `strands.sbatch`, `context131.sbatch` and
+`donor-score/pair.sh` name it: recreate with `git worktree add --detach .worktrees/run-donor-score 57ce187` before
+running one of them again).
+
+Open now: the slow-encoder run at 10,000 steps (score about 17:20, waiter 6986622); the trained and random-start
+runs at 30,000 steps (about 23:45, waiters 6983405, 6983409).
