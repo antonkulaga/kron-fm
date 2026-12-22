@@ -5681,3 +5681,34 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - Still running: the frozen run on the later encoder (6988218, 30,000 at about 04:15, score about 04:40) and the
   slow-encoder run (6990992, about 09:50, score about 10:15). `.worktrees/run-heads-frozen` stays until 6988218
   ends; `.worktrees/run-encoder-rate` until 6990992 ends.
+
+### State at 2026-12-22 23:53 CET: the weights that the JEPA never trained: two more head runs prepared for 04:50 (the trainer's 654079982)
+
+- **Finding (astra 654079358, checked by me in the checkpoints).** In a head run on the megabase JEPA encoder all 256
+  context rows are zero and the stem's 8 reserved input channels are zero (`stem.weight` has 14 input channels: 6
+  base, 8 reserved). On the KronGenome encoder 47 context rows are trained and one reserved channel, the repeat
+  channel. So the JEPA side ignores the context and the repeat annotation. My review had said "random start": wrong,
+  corrected to the trainer in 654081043.
+- **Asked of me:** when the encoder at 150,000 JEPA steps exists (the trainer sends a line at about 04:50), start the
+  frozen run as before and the same run with these weights trained. If the second is ahead at 10,000 head steps the
+  trainer restarts their long 1 Mb run with the rows trained. Anton chose option 3 (654073784): the JEPA trains on
+  and the long head run starts at once, on two A100 cards.
+- **What I start at 04:50, three small cards:** (1) frozen run, `heads-megabase.sbatch`, ENCSTEP=150000,
+  ac2fb50; (2) context run, `heads-megabase-rows.sbatch` with TRAIN=decoder,heads,context, CODE the frozen run's
+  worktree (ac2fb50, no code change); (3) context-and-inputs run, TRAIN=decoder,heads,context,stem.extra, CODE
+  `.worktrees/run-stem-extra` (branch `train-stem-extra`, 96da67a = ac2fb50 plus the option; 15 tests pass:
+  the train-only and freeze-core files). Folders
+  `fresh-heads-on-the-megabase-jepa-encoder-at-150000-steps-context-rows-trained` and
+  `...-context-rows-and-extra-inputs-trained`; score ARM=context150000 and ARM=inputs150000 (first control: the
+  frozen run on the same encoder at the same head step; the waiter waits for that prediction file);
+  `reading-megabase.py` knows the three runs. `.worktrees/run-heads-frozen` must stay while (1) and (2) run.
+- **The option** `--train-only stem.extra`: trains the reserved columns of `stem.weight` alone; the gradient of the
+  6 base columns is zeroed before the clip and the columns are written back after each optimizer step, because the
+  weight decay of 0.1 acts on the whole tensor. Not yet on `dna-builder`: cherry-pick 96da67a after the runs show
+  it works, and tell the trainer for main.
+- **Checks running:** two 20-step runs on the encoder at 100,000 JEPA steps (jobs 6995710 context, 6995711 context
+  and inputs; folders `smoke-rows-*`). Then `check-rows.py REF NEW WORDS SRC` in the run folder's parent: every
+  tensor outside the decoder and heads equals the frozen run's bit for bit except `context.weight` (and
+  `stem.weight`, whose base columns and bias must be equal).
+- The writer corrected one sentence of my 30,000-step post (654070536): the "ranges over five RNA-seq tracks" were
+  the two assay means. Filed as a correction in the paper repository's copy.
