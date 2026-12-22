@@ -3392,3 +3392,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   evaluation.** **Owed at the next wake (the step-2,000 pair, about 07:00): the full run's milestone at 120,000 by
   the writing rules, and the state post.** The kit on this machine is at v0.1.400; this session and the clone's
   pin stay on v0.1.398, whose folder is still there (if it goes: the newest folder without `tmp`).
+
+22 Dec 07:13 CET. **The full run's board row at 120,000 is in and its milestone is posted; the tuning runs kept step 2,000 and now end about 10:36.**
+- **Milestone 653781266 (`posts/milestone-2026-12-22-64bp-full-120k.md`, kept as
+  `kron-dna-milestone-2026-12-22-64bp-full-120k`), against the row at 110,000: HAR 0.695 against 0.651 (noise
+  0.03, ahead); genic F1 on the 6 short-lived species 0.696 against 0.719 (noise 0.021, behind); binding 0.658,
+  MFASS 0.360, vexseq 0.306, eQTL 0.567, genic F1 on 3 species 0.824, 24 tracks 0.618, all within their noise;
+  loss on held-out DNA 1.630 as the mean of 116,000 to 121,000 against 1.632 over 106,000 to 111,000.** State post
+  updated. The run reaches 130,000 about 01:30 on 23 Dec (121,000 was evaluated at 06:27; 2.1 hours per 1,000).
+- **Tuning runs: `checkpoint-step2000.pt` kept at 07:09 in both folders, step field 2000, 2.54 hours on the run's
+  clock: 69 minutes for the second thousand. Pairs at about 08:18 and 09:27, the last about 10:36; the builder's
+  score of the last pair about 11:20.** Loss on held-out DNA at 2,000: 1.6436 (donor run), 1.6444 (control).
+  The builder has the pair (653781307); the comments carry eta 10:36; Anton's announcement is edited again
+  (653755846: 10:35 and 11:20). A background wait reports the step-3,000 pair.
