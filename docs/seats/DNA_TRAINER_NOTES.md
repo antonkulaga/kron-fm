@@ -3385,3 +3385,10 @@ everything is behind the 18-genome megabase run at equal steps.**
 - **A background wait of this session reports the step-2,000 pair; at each pair: read the step fields, one line to
   the builder, arm the next wait.** If the session is reset, the builder can find the pairs by itself in the two
   folders.
+- 06:34: all board jobs of `scratch64full-120k` ended with exit 0 (the last at 06:28); the board loop writes the row
+  at its next pass (every 10 minutes). Already in the side tables: genic F1 0.824 on 3 species (0.807 at 110,000)
+  and 0.696 on the 6 short-lived species (0.719 at 110,000, noise ±0.021); 24 tracks 0.618. **The full run's loss on
+  held-out DNA at 121,000 is 1.624, its lowest since the restart: the 1.636 at 120,000 was a single high
+  evaluation.** **Owed at the next wake (the step-2,000 pair, about 07:00): the full run's milestone at 120,000 by
+  the writing rules, and the state post.** The kit on this machine is at v0.1.400; this session and the clone's
+  pin stay on v0.1.398, whose folder is still there (if it goes: the newest folder without `tmp`).
