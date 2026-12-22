@@ -3316,3 +3316,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   writing rules (tables, short names); the state post leads with it.** Next scores: the frozen run at 10,000 about
   04:35, the other two about 08:10; 30,000 about 12:55 and about 00:05 on 23 Dec.
 - The builder runs the strand test on its two finished head runs (job 6985174; its table about 04:30).
+- 04:15: **the builder's strand test (653752178, `track_bench_map.py --strands-apart`, its 57ce187): on the older
+  JEPA encoder the two plus-strand RNA tracks are weak in the forward and in the reverse-complement prediction, so
+  neither the head's plus channel nor the DNA direction is the cause; one window, chr8:122,904,451-123,035,523,
+  carries much of the gap (without it the BLaER1 plus track rises from 0.284 to 0.462).** Open with the builder:
+  which genes lie there; and a channel effect in the frozen megabase run at 5,000 steps (its plus channel predicts
+  better whichever strand), checked again at 30,000. I asked for no ridge option.
