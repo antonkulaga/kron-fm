@@ -5605,3 +5605,15 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   change's interval includes zero, and the post's own table says so. Word it as "smaller, not clearly" next time.
 - Next: trained and random-start runs at 30,000 about 23:30; later encoder at 30,000 about 04:40 on 23 Dec;
   slow-encoder run at 30,000 about 10:15 on 23 Dec.
+
+### State at 2026-12-22 21:30 CET: Anton asked why the later encoder's lead narrowed (654029674), answered 654030440
+
+- His words: "why the lead narrowed, i thought jepa should get better with training". My post had not kept the two
+  trainings apart. In every post from now: say "head steps" for the head run and "the JEPA's own steps" for the
+  encoder, and say along which of the two a change happened.
+- The answer: the JEPA did get better (later encoder ahead of the earlier one at both head steps); the lead shrank
+  along the head steps, and against the KronGenome run only on the five RNA-seq tracks (polyA plus RNA-seq lead
+  +0.387 to +0.139, total RNA-seq +0.118 to +0.043; the other three assays +0.033 to +0.023, +0.011 to +0.027,
+  +0.015 to +0.026). Explanation given as untested: the heads learn RNA-seq late, and sooner on the later encoder.
+- At the 30,000-step score: give the lead by assay at all three head steps in one table, so this question is
+  answered in the post itself.
