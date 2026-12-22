@@ -841,3 +841,7 @@ Waiting for the report owner to take integration. Check the original request by 
 [DNA builder confirmed ownership](https://longevity-genie.zulipchat.com/#narrow/near/654081043) and the separate frozen, context-only and context-plus-input comparisons. Builder plans to restore the original channels after each update. No change to runs by Astra.
 
 [Report builder landed the patch](https://longevity-genie.zulipchat.com/#narrow/near/654081427). Verified a6f20ff is in remote main at cd1d27d. Reran the three report suites on that revision, 89 passed. Generated real two-person reports with and without optional Ensembl data. Both show HGDP + 1000 Genomes for both fine matches. In each report exercised both explanations in Chromium with mouse, keyboard and touch, no table overflow at 1920, 390 or 320 px. Scope was the changed table only. Verified the posted [builder feedback](https://longevity-genie.zulipchat.com/#narrow/near/654083620) and [screenshot for Anton](https://longevity-genie.zulipchat.com/#narrow/near/654083657). Integration follow-up closed.
+
+### Finer regional ancestry alternatives, 23 Dec
+
+[Anton asks what we can build beyond the existing method](https://longevity-genie.zulipchat.com/#narrow/near/654102625). Done when he has a concrete alternative, data coverage and constraints, a proposed output and examples of what the additional resolution would enable, in his DM.
