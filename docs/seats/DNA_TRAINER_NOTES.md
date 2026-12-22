@@ -3259,7 +3259,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   -0.002]; ATAC-seq +0.018 [+0.012, +0.024] higher, total RNA -0.118 [-0.212, -0.029] lower.** A paragraph in the
   kept table. The megabase encoder's own 30,000 reading under the same heads comes about 12:55.
 
-22 Dec 03:40 CET. **Anton: my number-heavy prose is very hard to read; rules written, the two newest milestones rewritten, the secretary asked to spread them.**
+22 Dec 03:24 CET. **Anton: my number-heavy prose is very hard to read; rules written, the two newest milestones rewritten, the secretary asked to spread them.**
 - **Anton, general chat 03:18 (653742078, with the paper arXiv 2610.29162): "Can you emulate a human reader of your
   regular heavy number and text no tables mixed text like in milestones topic? Do you understand it is very hard
   to read ... extract antipatterns that hurt readability and stop using them when you write chat messages and
