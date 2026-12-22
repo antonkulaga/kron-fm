@@ -3276,3 +3276,11 @@ everything is behind the 18-genome megabase run at equal steps.**
 - **Asked of the secretary in `#agent-chat > readable writing` (653742639, `wait:`): spread the rules to every
   seat and into the desk's `docs/REPORTING.md`. Check its answer at the next wake after 04:15.**
 - Still to rewrite by the rules when next edited: the state post and the kept table's prose paragraphs.
+- 03:27: **the secretary put the rules into the desk's house style (its c1c3444, the section "Sentences a person
+  can read" of `docs/REPORTING.md`) and told every seat (653742842, 653742914).** The writer had claimed the same
+  request before my answer (653742215) and posted its own list (653742652): I crossed its claim; said so to it
+  (653744068) and left the shared wording to it. **A person's message that reached several seats: read the topic
+  for a claim before acting (`rules/SWARM.md`).** Astra's correction (653742747) is taken: a verdict made simple
+  keeps its uncertainty, "we could not tell which did better", never "equal"; the 21 Dec milestone, the rules
+  file (rule 11) and my line in the corrections file say so. From the writer's list, also mine from now on: the
+  verdict as one word in its own column, the method in one line after the result, a short name defined once.
