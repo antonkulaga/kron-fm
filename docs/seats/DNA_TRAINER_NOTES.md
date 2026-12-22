@@ -3440,3 +3440,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   on the trained run's code ac2fb50; the slow part is the 58,400,757 parameters that the frozen run freezes).**
   Scores posted by the builder about 13:25 (5,000) and 17:20 (10,000) (653796417, corrected 653797960). Said to Anton in JEPA
   (653796586); a row in the kept table; the state post. The option comes to main with the builder's next merge.
+- 08:58: the tuning runs at 3,000 steps (the builder, 653800191): donor run +0.0121, control +0.0114, donor minus
+  control +0.0006 [-0.0005, +0.0019] in all cells and +0.0024 [-0.0021, +0.0073] in peak cells; both level with
+  the starting point. Three pairs, three verdicts (behind, ahead in peaks, level): no steady gain so far. The
+  progress table in fine-tuning has the row (653755846).
