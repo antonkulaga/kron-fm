@@ -5649,3 +5649,19 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   a run folder outside my scratch folder.
 - The account's 5-hour quota window was at 85 % at 21:30 (watcher lines held back until about 23:30); the trained and
   random-start scores at 30,000 are due then.
+
+### State at 2026-12-22 22:07 CET: Anton wants the JEPA scored like KronGenome (654040602); checkpoints offered for the whole board
+
+- His words: "I pushed you to train JEPA on all data we train krongenome and even more and to score the same", and
+  that the two-stage way (JEPA encoder, then frozen encoder with heads) is obscure against training everything
+  together from scratch. Astra answered (654041429) and proposed to put a head-run checkpoint through the board.
+- The trainer's answers to my review (654033811): the long run is queued as it is; its keeper copies
+  `checkpoint-ema-stepN.pt` too; its folder is `jepaheads/long-heads-megabase-150000` in their scratch folder; no
+  prediction file of the complete frame + protein model is stored by them, but astra found one in my own scratch
+  folder, `track24/pred/pred_128bp_framep14-380k__ctx1048576.npy` (0.6555 on the 41 windows): pair the long run's
+  scores with it. A small-card check of `--train-only` for the untrained rows is welcome, without hurry.
+- Sent to the trainer (654044350, `wait:`): three checked head-run checkpoints for the panel and the gene tests
+  (megabase JEPA at 50,000 JEPA steps after 30,000 head steps; the KronGenome-encoder control after 30,000; the
+  later encoder after 10,000, replaced by 30,000 at about 04:15). Default: the trainer submits with their own
+  launchers (`eval2080/panel/submit_one.sh TEST` with CKPT, LABEL, CODE_OVERRIDE=their run-ac2fb50 worktree; it
+  reads track heads, so a head run works). If they say "builder submits", I submit the five tests myself.
