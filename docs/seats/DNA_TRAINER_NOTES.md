@@ -3667,3 +3667,17 @@ everything is behind the 18-genome megabase run at equal steps.**
   The board's main table keeps one row per family at its latest head step, so the 10,000-step control shows only
   in the JEPA topic's table. Gene finding is recorded by itself (`genes.tsv`, `genes6.tsv`):
   krongenome-frozen-heads-30k 0.773 on 3 species, 0.703 on 6.
+- 23:26: **Anton, 654072850 (JEPA): "why do you freeze stuff at 50K JEPA encoder, while krongenome has 300K steps.
+  Are we training longer and optimized JEPA encoders to train heads on top of them?"** Answered (`posts/why-50k-encoder.md`):
+  50,000 was the newest checkpoint on 21 Dec; 100,000 is under heads now, 150,000 gets the short and the long
+  head run; the JEPA has had about a tenth of KronGenome's training time (150,000 steps = 45 h at 1.07 s a step;
+  the frame + protein run's last 10,000 steps took 11.9 h, so 380,000 cost about 19 days at that rate).
+- **OPEN DECISION, asked 23:25 (654073562 in JEPA; copy kept as `decision-a100-after-jepa-150k` in human decisions,
+  654073584): the A100 card freed at about 04:50.** Option 1 (default, queued): long head run now. Option 2: JEPA
+  on to 300,000 first (45 h), long head run after, about 02:00 on 25 Dec. Option 3 (my recommendation): both,
+  by pausing the 64 bp full run C18 (6980109, gpu13 card 0, about step 123,000). **Without Anton's word: option 1,
+  nothing paused.** On option 2: `scancel 6994790`, continue the JEPA with the launcher that made the 150,000 run
+  (RESUME=1 STEPS=300000, KEEP with 200000,250000,300000; the cosine restarts at half of the peak rate), re-point
+  6990618's dependency, re-time the long head run and its waiters (labels say jepa150k). On option 3: stop C18
+  at a checkpoint boundary only on his word, start the JEPA continuation on its card. When he answers: edit the
+  kept copy to ✅ with the outcome, and write the decision into docs/DECISIONS.md.
