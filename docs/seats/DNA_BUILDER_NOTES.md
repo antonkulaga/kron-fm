@@ -5565,3 +5565,30 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - The trainer will ask for the same on the encoder at 150,000 steps (about 04:50 on 23 Dec): convert, check with
   the scratchpad check (shapes equal to the 50,000-step encoder, step right), then the same three submissions with
   E=150000; `reading-megabase.py` needs that run's entry.
+
+### State at 2026-12-22 17:23 CET: the slow-encoder run at 10,000 steps (it goes on to 30,000), the later encoder at 5,000
+
+- **Slow-encoder run, 10,000 head steps** (score job 6990880, exit 0): it scores 0.499; the trained run 0.321, the
+  frozen run 0.526, the KronGenome run 0.515. Minus the trained run +0.178 [+0.151, +0.208] (ahead, 24 of 24);
+  minus the frozen run -0.027 [-0.047, +0.005] (level, 9 of 24); minus the KronGenome run -0.016 [-0.033, +0.012]
+  (level, 11 of 24). The clear loss against the frozen run is on the two polyA plus RNA-seq tracks (0.346 where
+  the frozen run scores 0.538, -0.192 [-0.247, -0.104]). Gap change 5,000 to 10,000: against the trained run
+  +0.024 [-0.011, +0.063], against the frozen run -0.013 [-0.051, +0.025] (no clear change;
+  `gap-change-5000-10000-slow-encoder.json`). Posted 653941586 under Anton's 653662904.
+- **It goes on to 30,000**: job 6990992 (submitted 17:18, the same script with `STOP=30000` and the same folder),
+  as announced in 653864639. Ends at about 09:50 on 23 Dec; waiter 6990993 queues the score (about 10:15). To check
+  at the next turn: its log says that it went on from step 10,000.
+- **Frozen run on the later encoder, 5,000 head steps** (score job 6990881, exit 0): it scores 0.525; the frozen run
+  on the encoder at 50,000 steps 0.472, the KronGenome run 0.463. Minus the frozen run +0.053 [+0.026, +0.074]
+  (ahead, 20 of 24); minus the KronGenome run +0.062 [+0.033, +0.089] (ahead, 19 of 24). The first time a JEPA
+  encoder is clearly ahead of the KronGenome encoder under the same fresh heads. The five RNA-seq tracks carry
+  0.047 of the 0.062, and these tracks moved most between scores in the earlier runs, so the lead may shrink.
+  Posted 653941500 under Anton's 653889298 (his question of 14:44: is there a run that trains heads and encoder
+  together, and how does the best JEPA compare with KronGenome; the trainer and astra had answered it from the
+  earlier scores). Pointer to the trainer: 653941843.
+- Next scores: later encoder at 10,000 about 19:45; trained and random-start runs at 30,000 about 23:30; later
+  encoder at 30,000 about 04:40 on 23 Dec; slow-encoder run at 30,000 about 10:15 on 23 Dec.
+- `gap-change.py` writes `gap-change-K1-K2.json` whatever pairs it is given: rename the file after a run for a new
+  set of pairs (done here), or the earlier set is overwritten. `score-megabase-arm.sbatch` rewrites the
+  trained-minus-random-start pair file at each call (same numbers, a new file time).
+- The trainer merged this branch into main as 55909da (653909779; the whole suite passed there).
