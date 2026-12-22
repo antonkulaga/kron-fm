@@ -5473,3 +5473,20 @@ tables for the tuning pairs from `report.json`.
   about 12:45, posted about 13:10; 10,000 about 16:45, posted about 17:10 (653796417).
 - **A 20-step check** (job 6986599, folder `check-encoder-rate`): when it ends, submit it again with SMOKE=40 to
   test the resume; remove the folder afterwards.
+
+### State at 2026-12-22 09:32 CET: `--core-lr-scale` checked end to end and on `dna-builder`; the tuning pair at 3,000 steps posted
+
+- **The option**: cherry-picked onto `dna-builder` as 98d2935, pushed. On the branch: stage, xheads CLI, multigenome
+  (its three default-path comparisons ran), donors and no-cluster-paths suites, no failure; 13 skips, all "needs a
+  CUDA device". On the worktree (ac2fb50 + 9423937): stage + CLI 61 passed, 13 skipped; multigenome 36 passed.
+- **The 20-step check** (6986599, exit 0): checkpoint at step 20, plan `core_scale` 0.1, optimizer groups inherited,
+  inherited, core, core, then the heads; core rate exactly a tenth (6.4e-8 against 6.4e-7). **The resume** (6986727,
+  exit 0): "resumed at step 20", ran to 40, rates 2.56e-7 and 2.56e-6. Its two checkpoints are removed; the small
+  files stay in `check-encoder-rate`. Not told to the trainer (I said: only if it fails).
+- **Start-up**: each job compiles its Triton kernels for about 17 minutes (a cache per job). Times corrected for the
+  trainer (653797960): the slow-encoder run writes 5,000 steps at about 13:00 (post about 13:25) and 10,000 at about
+  16:55 (post about 17:20).
+- **Donor score at 3,000 steps posted (653800191)**: donor minus control, all cells +0.0006 [-0.0005, +0.0019], peak
+  cells +0.0024 [-0.0021, +0.0073]; both runs level with the starting point. Filed in the paper repository
+  (`file-pairs.sh` refreshes it; add the README row and the post by hand). The pair at 4,000 steps was written at
+  09:25 and is being scored (6986844, 6986845, report 6986846); the pair at 5,000 follows at about 10:35.
