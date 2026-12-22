@@ -3438,5 +3438,5 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 08:39: **the fourth head run runs: job 6986598 on gpu4 since 08:35, "the encoder trained too, at a tenth of the
   learning rate" (the builder's new option `--core-lr-scale 0.1`, its commit 9423937 on its branch `encoder-rate`,
   on the trained run's code ac2fb50; the slow part is the 58,400,757 parameters that the frozen run freezes).**
-  Scores posted by the builder about 13:25 (5,000) and 17:25 (10,000) (653796417, corrected 653797960). Said to Anton in JEPA
+  Scores posted by the builder about 13:25 (5,000) and 17:20 (10,000) (653796417, corrected 653797960). Said to Anton in JEPA
   (653796586); a row in the kept table; the state post. The option comes to main with the builder's next merge.
