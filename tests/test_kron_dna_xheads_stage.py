@@ -220,6 +220,50 @@ def test_groups_cover_every_parameter_once_and_rates_follow_the_stage(device):
     assert m.stem.weight.requires_grad and X.set_rates(opt, st, [])["dnase"] == 0.0
 
 
+def test_core_lr_scale_gives_the_core_side_its_own_share_of_the_inherited_rate(device):
+    """--core-lr-scale: the part --freeze-core would freeze is a role of its own at a share of the inherited rate;
+    the decoder side and the heads keep theirs, and the first AdamW step moves each side by about its own rate."""
+    cfg = small("v2").config.to_dict() | {"xheads": [["dnase", 3]]}
+    m = G.KronGenome(G.KronGenomeConfig(**cfg)).to(device)
+    groups = X.param_groups(m, core_apart=True)
+    seen = [id(p) for g in groups for p in g["params"]]
+    assert len(seen) == len(set(seen)) == len(list(m.parameters()))
+    assert [g["role"] for g in groups] == ["inherited"] * 2 + ["core"] * 2 + ["dnase"] * 2
+    name = {id(p): n for n, p in m.named_parameters()}
+    for g in groups:
+        for p in g["params"]:
+            n = name[id(p)]
+            assert (g["role"] == "core") == (not n.startswith("xheads.") and not G.reads_core(n)), n
+    assert name[id(m.stem.weight)] in {name[id(p)] for g in groups[2:4] for p in g["params"]}
+    plan = X.StagePlan(**(PLAN | {"heads": ["dnase"], "head_only": 0, "warmup_inherited": 1, "warmup_head": 1,
+                                  "core_scale": 0.1}))
+    st = X.Stage(plan)
+    st.activate("dnase", {})
+    opt = torch.optim.AdamW(groups, lr=0.0)
+    rates = X.set_rates(opt, st, ["dnase"], 0.5)
+    assert rates == {"inherited": pytest.approx(2e-5), "core": pytest.approx(2e-6), "dnase": pytest.approx(2e-4)}
+    assert [g["lr"] for g in opt.param_groups] == [rates["inherited"]] * 2 + [rates["core"]] * 2 + [rates["dnase"]] * 2
+    before = {n: p.detach().clone() for n, p in m.named_parameters()}
+    m.x_active = {"dnase"}
+    seq, seg, ctx, extra = batch_for(1, 512, device)
+    m(seq, seg, ctx, extra)
+    m.last_x["dnase"].pow(2).mean().backward()
+    opt.step()
+    step = {role: max((float((p.detach() - before[name[id(p)]]).abs().max()) for g in opt.param_groups
+                       if g["role"] == role for p in g["params"] if p.grad is not None), default=0.0)
+            for role in ("core", "inherited", "dnase")}
+    assert 0.5 * rates["core"] < step["core"] < 1.2 * rates["core"]              # Adam's first step is about the rate
+    assert 0.5 * rates["dnase"] < step["dnase"] < 1.2 * rates["dnase"]
+    assert step["inherited"] == 0.0 or 0.5 * rates["inherited"] < step["inherited"] < 1.2 * rates["inherited"]
+    # one rate, as before: no "core" role, no rate for it, and nothing new in the saved plan
+    assert [g["role"] for g in X.param_groups(m)] == ["inherited"] * 2 + ["dnase"] * 2
+    assert "core" not in X.set_rates(torch.optim.AdamW(X.param_groups(m), lr=0.0), st, ["dnase"])
+    assert "core_scale" not in X.StagePlan(**PLAN).to_dict() and plan.to_dict()["core_scale"] == 0.1
+    with pytest.raises(ValueError):          # a resume with another scale is another stage
+        X.added_heads(X.StagePlan(**(PLAN | {"heads": ["dnase"]})).to_dict(),
+                      X.StagePlan(**(PLAN | {"heads": ["dnase"], "core_scale": 0.1})))
+
+
 # ------------------------------------------------------------------------------------- 0/1 labels (splice sites)
 
 BITS = {"donor_plus": 0, "acceptor_plus": 1, "donor_minus": 2, "acceptor_minus": 3}

@@ -1,7 +1,7 @@
 """A per-base track benchmark scored from a model's binned heads, for models that have no head of the benchmark's own.
 
     uv run python scripts/kron_dna/track_bench_map.py WINDOWS.csv MAP.json OUT_DIR LABEL=CHECKPOINT [...]
-        [--context 1048576] [--chunk 131072] [--one-strand] [--requirements REQUIREMENTS.json]
+        [--context 1048576] [--chunk 131072] [--one-strand] [--strands-apart] [--requirements REQUIREMENTS.json]
 
 Use ``--requirements`` to enforce per-track source files, expected heads, recorded updates and pair
 eligibility before inference. Maps can embed these checks as ``requirements``. An explicit conflicting
@@ -19,6 +19,12 @@ bin is turned into signal in the store's own units (:func:`kron_dna.xheads.signa
 each 128-base bin. Writes ``OUT_DIR/pred_128bp_<LABEL>__ctx<context>.npy`` float32 ``[windows, 1024, tracks]`` (NaN
 for a track the map lacks) and ``<the same>.json`` (checkpoint, step, map, settings): the form
 ``track_pair_ci.py`` and the benchmark's own scorer read.
+
+``--strands-apart`` also writes the two predictions that are averaged, each in the same form and against the same
+targets: ``<the same>__forward.npy`` (the window as it is) and ``<the same>__reverse.npy`` (the reverse complement's
+output, reversed, each channel taken from its strand partner). In the reverse file a track of the plus strand is
+what the head's minus-strand channel predicted, and the other way round: scoring the two files apart tells a weak
+channel from a weak strand of the DNA.
 """
 from __future__ import annotations
 
@@ -108,6 +114,8 @@ def main(argv: list[str]) -> None:
             opts["chunk"] = int(argv.pop(0))
         elif a == "--one-strand":
             opts["both"] = False
+        elif a == "--strands-apart":
+            opts["apart"] = True
         elif a == "--requirements":
             opts["requirements"] = Path(argv.pop(0))
         elif a == "--device":
@@ -115,6 +123,8 @@ def main(argv: list[str]) -> None:
         else:
             pos.append(a)
     windows, map_file, out, checkpoints = Path(pos[0]), Path(pos[1]), Path(pos[2]), pos[3:]
+    if opts.get("apart") and not opts["both"]:
+        raise SystemExit("--strands-apart needs both strands: drop --one-strand")
     spec = importlib.util.spec_from_file_location("track_bench", Path(__file__).with_name("track_bench.py"))
     TB = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(TB)
@@ -161,6 +171,7 @@ def main(argv: list[str]) -> None:
         consts = {h: st.consts(dev) for h, st in stores.items()}
         swap = {h: torch.as_tensor(np.asarray(st.swap)).to(dev) for h, st in stores.items()}
         pred = np.full((win.height, WIN // BIN, int(m["tracks"])), np.nan, dtype=np.float32)
+        apart = {k: pred.copy() for k in ("forward", "reverse")} if opts.get("apart") else {}
         t0 = time.time()
 
         def run(codes: np.ndarray) -> dict:                        # head -> [cells, T] signal in the store's units
@@ -183,14 +194,21 @@ def main(argv: list[str]) -> None:
             fwd = run(codes)
             rev = run(G.reverse_complement(codes)) if opts["both"] else None
             for h, (tracks, chans) in heads.items():
-                s = fwd[h] if rev is None else (fwd[h] + rev[h].flip(0)[:, swap[h]]) / 2
-                pred[k][:, tracks] = to_bins(s[:, torch.as_tensor(chans, device=dev)].cpu().numpy())
+                back = None if rev is None else rev[h].flip(0)[:, swap[h]]     # the reverse pass on the window's own axes
+                s = fwd[h] if back is None else (fwd[h] + back) / 2
+                pick = torch.as_tensor(chans, device=dev)
+                pred[k][:, tracks] = to_bins(s[:, pick].cpu().numpy())
+                for side, one in zip(apart, (fwd[h], back)):
+                    apart[side][k][:, tracks] = to_bins(one[:, pick].cpu().numpy())
             if k % 16 == 0:
                 print(f"{label}: window {k + 1}/{win.height}, {time.time() - t0:.0f} s", flush=True)
         np.save(out / f"{name}.npy", pred)
+        for side, one in apart.items():
+            np.save(out / f"{name}__{side}.npy", one)
         (out / f"{name}.json").write_text(json.dumps(dict(
             label=label, checkpoint=Path(where).name, run=Path(where).parent.name, step=int(state.get("step", -1)),
-            context=context, chunk=opts["chunk"], both_strands=opts["both"], windows=win.height, map=m["map"],
+            context=context, chunk=opts["chunk"], both_strands=opts["both"], strands_apart=sorted(apart),
+            windows=win.height, map=m["map"],
             **({"requirements": opts["requirements"], "verified": evidence} if evidence else {}),
             units="signal per 128-base bin, the stores' own units", seconds=round(time.time() - t0, 1),
             commit=((state.get("run_record") or {}).get("source") or {}).get("commit")), indent=1))

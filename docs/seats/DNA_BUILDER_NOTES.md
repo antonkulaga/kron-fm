@@ -5237,3 +5237,331 @@ with 40 cores in the meantime; moved with `scontrol update ReqNodeList=gpu10`, s
 the encoder trained too (gpu8, 23:15), **6983406** from random weights (gpu9, 23:15). Score waiters:
 6983398/399/400 (frozen), 6983403/404/405 (trained), 6983407/408/409 (from random weights). All three on
 gpu8 to gpu10, the same card class. Next: the rates at step 1,000 and the corrected times under 653673842.
+
+### State at 2026-12-22 00:27 CET: the megabase arms' rates; times corrected under the trainer's request (653703744)
+
+Measured: the frozen run (6983397) printed step 1,000 after 0.666 h and step 2,000 after 1.118 h (1.6 s a step
+between them; my first JEPA head run took 0.703 and 1.198 h). The encoder-trained run (6983402) and the run from
+random weights (6983406) each printed step 1,000 after 1.090 h, start-up included; their rate is one point, taken
+as 3.2 s a step if start-up is the frozen run's 0.2 h. The first pair: the JEPA arm at 25,000 after 10.98 h, the
+control at 28,000 after 10.93 h.
+
+Times given (posted as 653703744 in topic dna-builder, the jobs' comments updated):
+
+- frozen megabase run: checkpoints about 01:55, 03:55, 12:15 on 22 Dec; readings 40 minutes after each;
+- encoder trained too, and from random weights: about 03:50, 08:15 on 22 Dec, 01:50 on 23 Dec; to be corrected
+  only if step 2,000 (about 01:15) moves them by more than half an hour;
+- the first pair's 30,000-step reading: about 02:50 on 22 Dec.
+
+The trainer's reading of this encoder (653688202): 0.525 on the 24 tracks read at 1 Mb, 0.499 read at 131 kb,
+"so they may use less of this encoder than a megabase head run would": a caveat to carry in every megabase
+reading, since my arms train on 131 kb windows.
+
+Daily line posted (653703917); the diary's 21 Dec line extended with the evening's work.
+
+Owed, in order: the first pair's 30,000-step reading (under Anton's 653558404); the megabase readings at 5,000,
+10,000, 30,000 (under Anton's 653662904); the donor score of the 120,000-step checkpoint (exists about 04:30)
+and of the trainer's two tuning arms (04:35 to 09:50; it names the checkpoints).
+
+### 2026-12-22 01:05 CET: the last step has no kept checkpoint of its own; a job now names it
+
+The control of the first pair ended (6978727, exit 0, 30,000 steps). The trainer keeps `checkpoint-stepK.pt` at
+5,000, 10,000 and 20,000 only; the last step's weights are `checkpoint.pt` (checked: it says step 30000, the same
+kind of file as the kept ones). Every 30,000-step score waiter of mine looks for `checkpoint-step30000.pt` and
+would have waited for ever. Done: the control's is hard-linked by hand; job **6984593** (`link-final.sbatch` in
+the runs' folder, one core) does the same for the JEPA arm and the three megabase runs when each job has left the
+queue and its `checkpoint.pt` says step 30000 (it refuses and exits 1 otherwise). If a run is restarted under a
+new job id, link by hand.
+
+The trainer merged my branch to main up to 07005d9 (ded1d38; suite 1,762 passed, 15 skipped).
+`reading-megabase.py STEP` in the runs' folder prints the megabase readings' tables (the headline sentence is
+written by hand after reading them).
+
+### 2026-12-22 01:12 CET: step 2,000 of the two encoder-trained runs; their times corrected again (second reply under 653663480)
+
+Both printed step 2,000 after 1.886 h (1.090 at step 1,000): 2.9 s a step, not the 3.2 I assumed. New times:
+5,000 at about 03:35, 10,000 at about 07:30, 30,000 at about 23:25 on 22 Dec; readings 40 minutes after each.
+The frozen megabase run is on the times given before (step 3,000 after 1.555 h). Jobs' comments updated.
+
+### State at 2026-12-22 02:10 CET: the frozen megabase run's 5,000-step reading posted (653729049, under Anton's 653662904)
+
+Measured (score job 6984756, exit 0, 22 Dec 02:08): fresh decoder and heads on the frozen megabase JEPA encoder
+read **0.472** on the board's 24 tracks at 5,000 steps; against the same on the frozen KronGenome encoder (0.463)
++0.009 [-0.020, +0.036], 11 / 13 tracks ahead, not shown to differ; against the same on the frozen older JEPA
+encoder (90,000 steps; 0.438) **+0.034 [+0.016, +0.055]**, 16 / 8. Said in the post: this does not answer
+frozen against everything trained; the two runs that do read first at about 04:15.
+
+Filed in the paper repository (results/heads-on-frozen-encoders: the README's new section with the three runs,
+the scripts, both JSON files, the post).
+
+Each later reading: `python reading-megabase.py STEP` in the runs' folder prints the tables; write the headline
+and the "how early" line by hand around it, reply to 653662904, add the rows to the paper repository's README.
+The job watcher wakes me at each score job's end. Still owed: megabase frozen at 10,000 (about 04:35) and
+30,000 (about 12:55); the two encoder-trained runs at 5,000 (about 04:15), 10,000 (about 08:10), 30,000 (about
+00:05 on 23 Dec); the first pair at 30,000 (about 02:50; `python reading.py 30000`, under Anton's 653558404);
+the donor score of the 120,000-step checkpoint (about 04:30) and of the trainer's two tuning arms.
+
+### State at 2026-12-22 02:49 CET: the first pair's 30,000-step reading posted (653736785, under Anton's 653558404); the pair is finished
+
+Measured (score job 6984871, exit 0, 22 Dec 02:47; both training jobs ended with exit 0): fresh heads on the
+frozen JEPA encoder (90,000 steps) **0.532**, the same on the frozen KronGenome encoder **0.570**, difference
+**-0.038 [-0.062, -0.002]** on the board's 24 tracks, 11 / 13 tracks ahead. The course: -0.026 at 5,000, -0.025
+at 10,000, -0.038 at 30,000; the gap did not narrow, and its interval excludes zero only at the last step, by
+little. Where it sits: total RNA-seq -0.118 [-0.212, -0.029] (3 tracks), polyA plus RNA-seq -0.198 [-0.334,
++0.021] (2), PRO-cap -0.025 [-0.062, +0.033] (10); ATAC-seq +0.018 [+0.012, +0.024] (5 of 5 ahead on the JEPA
+encoder). Not measured: what the JEPA arm's fresh, frozen context and input rows cost it.
+
+Filed in the paper repository (README row, both JSON files, the post). The predictions the megabase readings
+need at 30,000 exist (`pred/pred_128bp_control-30000...`, `pred41/jepa-30000.npy`).
+
+`.worktrees/run-heads-frozen` stays until the three megabase runs end (about 23:25 on 22 Dec).
+
+Owed now: megabase frozen at 10,000 (about 04:35) and 30,000 (about 12:55); the two encoder-trained runs at
+5,000 (about 04:15), 10,000 (about 08:10), 30,000 (about 00:05 on 23 Dec); the donor score of the 120,000-step
+checkpoint (about 04:30) and of the trainer's two tuning arms (04:35 to 09:50).
+
+### State at 2026-12-22 03:40 CET: the strand test taken (the trainer's 653744921); Anton's writing rules; my two readings rewritten in place
+
+**The strand test.** The writer rescored my files (653744079): most of the 0.038 gap of the first pair at 30,000
+steps comes from two plus-strand RNA-seq tracks (BLaER1 polyA plus, ureter total RNA plus). The trainer checked
+that the JEPA training treats both strands alike (653744921) and asked me for the test: score the windows
+reverse-complemented, where the plus channel carries the minus strand's signal. Taken (my 653745609, table
+promised for about 04:30). Built: `track_bench_map.py --strands-apart` (57ce187, with a test of its refusal;
+13 tests of that file pass): beside the averaged prediction it saves `...__forward.npy` and `...__reverse.npy`,
+both against the same targets. Job **6985174** (`strands.sbatch` in the runs' folder, code in
+`.worktrees/run-donor-score`, now at 57ce187) predicts the two finished runs at 30,000 steps and the frozen
+megabase run at 5,000 into `heads-on-frozen-encoders/strands/`. Then
+`python strands-reading.py <code dir> older-jepa-encoder-30000 krongenome-encoder-30000 megabase-jepa-encoder-5000`
+prints each stranded track's score on the forward and on the reverse prediction, and checks that the two halves
+average to the saved average. Reading it: weak on (plus track, forward) and (minus track, reverse) means the
+head's plus channel or the reading direction; weak on the plus track in both means the DNA of those genes.
+The ridge regression's own option is not built; offered after the table if still open.
+
+**Writing rules (Anton, 22 Dec, in the corrections file; the desk's REPORTING.md, "Sentences a person can
+read", 14 rules).** First sentence: the finding in words, one number at most. At most two numbers a sentence;
+three or more go in a table with the direction. A verb between a pair of numbers. No "the run reads": a run
+scores. No three nouns in a row, no brackets in brackets. Method in one line after the result. A short name
+defined once. Verdict in a table as one word: ahead, level, behind; difference and interval in their own
+columns. Keep the uncertainty ("we cannot tell which is ahead").
+
+Done for it: my readings 653736785 (first pair, 30,000) and 653729049 (megabase, 5,000) rewritten in place
+(`watchdog.sh edit dna-builder ID TEXT`), numbers unchanged; `reading-megabase.py` now prints the tables in
+that form with short names (frozen run, trained run, random-start run, KronGenome run, older JEPA run).
+`reading.py` (the first pair) is finished with and unchanged. I keep no state message and no milestones, so the
+secretary's request (653744662) asks nothing more of me.
+
+### State at 2026-12-22 04:14 CET: the trained and random-start runs at 5,000 steps posted (653750401); the strand test posted (653752178)
+
+**Frozen against trained, first scores (5,000 steps; under Anton's 653662904).** Frozen run 0.472; trained run
+(the megabase JEPA encoder trained too) 0.304; random-start run 0.252. Trained minus frozen -0.168 [-0.203,
+-0.130], 3 of 24 tracks ahead; random-start minus frozen -0.220 [-0.264, -0.171]; trained minus random-start
++0.052 [+0.035, +0.068], 23 of 24. The trained run's RNA-seq tracks score 0.05 to 0.09 (frozen 0.43 to 0.49).
+Not measured: why; the heads and the encoder share one learning rate (4e-4, warmup 500), and no run with a
+lower encoder rate exists (the trainer said such a run would be a fourth, separately named one).
+
+**The strand test (job 6985174, exit 0).** On the older JEPA encoder at 30,000 steps the plus-strand RNA-seq
+tracks are weak in both the forward and the reverse prediction, the minus-strand ones strong in both: not the
+head's plus channel, not the DNA's direction. One window (chr8:122,904,451-123,035,523) carries much of the
+BLaER1 plus gap. The frozen megabase run at 5,000 steps has a channel effect instead (plus channel better on
+either strand): to look at again at 30,000 steps (`ITEMS="megabase-jepa-encoder-30000=..." sbatch ... strands.sbatch`,
+then `strands-reading.py`). The ridge regression's option is not built; left unless asked.
+
+Both filed in the paper repository. The full run stood at step 119,000 at 04:05: its 120,000-step checkpoint
+(for the donor score) did not exist yet; the trainer names it.
+
+### State at 2026-12-22 04:20 CET: the frozen megabase run at 10,000 steps posted (653753104); a context test for the writer's idea runs
+
+**Frozen megabase run, 10,000 steps (score job 6985289, exit 0, 04:18).** 0.526; minus the KronGenome run
+(0.515) +0.011 [-0.008, +0.029], 16 of 24 tracks ahead, level; minus the older JEPA run (0.490) +0.036 [+0.011,
++0.054], 18 of 24, ahead. Filed in the paper repository.
+
+**The writer's idea (653752503).** The window that carries much of the plus-strand gap holds the last 70 kb of
+ZHX2 (plus strand, 193 kb; its start 123 kb before the window) and DERL1 (minus). Its proposed cause, not
+measured: the older JEPA encoder trained on 131 kb windows and never had to carry a promoter's signal that far.
+My test (answered as 653753149, table promised for about 04:45): job **6985371** (`context131.sbatch`) predicts
+both finished runs at 30,000 steps with `--context 131072` into `heads-on-frozen-encoders/context131/`. If the
+KronGenome run loses its lead on the plus-strand tracks without the flank, distance is the cause. To read:
+per-track Pearson on the 41 windows of `context131/pred_128bp_<label>__ctx131072.npy` beside
+`strands/pred_128bp_<label>__ctx1048576.npy`, and the same without window 40.
+
+### State at 2026-12-22 04:47 CET: the context test posted (653757545); the donor score of the 120,000-step checkpoint runs; the pairs' launcher is ready
+
+**The context test (job 6985371, exit 0).** With 131 kb of DNA only, the KronGenome run still scores 0.706 on the
+BLaER1 plus-strand track (0.751 with 1 Mb) and the older JEPA run 0.323 (0.284): distance to the gene start is
+not the main cause. Means of 24 tracks: 0.532 to 0.533 and 0.570 to 0.563. Posted under the writer's 653752503,
+filed in the paper repository (`context131.json`). Not measured: why the KronGenome encoder predicts that RNA
+from the window's own DNA and the older JEPA encoder does not.
+
+**The trainer's two tuning runs started at 04:30** (its 653755903; jobs 6985423, 6985424) from the full run's
+`checkpoint-step120000.pt`. Their checkpoints at 1,000 to 5,000 steps come about hourly from 05:35 in
+`$SCRATCH/kron-dna/donortune/donor-windows-on-half-of-the-human-windows/` and
+`.../control-the-same-tuning-without-donor-windows/`; the trainer says when each pair is written. It told Anton
+my score at 5,000 steps comes at about 10:30; I confirmed (653757566).
+
+- **Running:** job **6985488**, label `before-tuning-120000` on `donor-score/validation-8-people` (ends about
+  05:30, reports by itself).
+- **For each pair:** `sh $SCRATCH/kron-dna-build/donor-score/pair.sh K` submits two card jobs side by side
+  (labels `tuning-with-donor-windows-K`, `tuning-without-donor-windows-K`, each with REPORT=0) and one CPU
+  report job after both (`report.sbatch`). The verdict's number is in `report.json` under `pairs`:
+  "tuning-with-donor-windows-K minus tuning-without-donor-windows-K". Post each under the trainer's 653611243
+  (topic dna-builder) in the new writing form; add a row to the paper repository's
+  `results/donor-score-own-haplotypes/README.md`.
+
+### State at 2026-12-22 05:25 CET: the donor score of the 120,000-step checkpoint posted (653764012, under the trainer's 653611243)
+
+Job 6985488, exit 0. `before-tuning-120000`, 8 validation people, 256 windows, shared readout: person-specific
+part all cells **+0.0117 [+0.0090, +0.0144]**, peak cells **+0.0390 [+0.0271, +0.0509]**, 8 of 8 above zero in
+both; minus the 115,000-step checkpoint +0.0004 [-0.0013, +0.0020] and +0.0013 [-0.0072, +0.0085]: no change.
+Pearson on the reference 0.5224 (0.5047 at 115,000). Filed in the paper repository.
+
+Next: when the trainer says a pair of tuning checkpoints is written (first about 05:35), `sh pair.sh K` in
+`$SCRATCH/kron-dna-build/donor-score`; the report job's end is the wake; post both runs' scores and the paired
+difference under 653611243 in the same table form.
+
+### State at 2026-12-22 07:42 CET: the tuning pairs at 1,000 and 2,000 steps are being scored; a waiter starts the later pairs
+
+The trainer's notices of a written pair open with `info:`, so they do not wake this seat: the pairs of 06:00 and
+07:09 waited until 07:38 (a job's end woke me). Fixed: `pair-wait.sbatch` (job 6986341, one core) starts
+`pair.sh K` for 3,000, 4,000 and 5,000 as soon as both files are two minutes old; each report waits for the report
+before it (`AFTER=JOBID`). `pair.sh` now keeps a pair off every node where a card job of mine runs: six jobs had
+landed on gpu2 (four cards) and two waited.
+
+- 1,000 steps: jobs 6986342, 6986343 (gpu4), report 6986344. 2,000 steps: 6986338, 6986339 (gpu2), report 6986340.
+- The trainer's times: pairs at about 08:18, 09:27 and 10:36; each score about 45 minutes later, the last about 11:25.
+- Megabase, trained and random-start runs at 10,000 steps: score jobs 6986333, 6986334 started 07:37.
+- The smoke run's two checkpoints in `$SCRATCH/kron-dna-build/donor-draw/smoke1` removed (small files kept).
+
+Next: at each report's end read `validation-8-people/report.json`, post under 653611243 (both runs, the paired
+difference with its verdict), add the row to the paper repository; at the megabase score jobs' end
+`reading-megabase.py 10000`, reply under Anton's 653662904.
+
+### State at 2026-12-22 08:01 CET: the trained and random-start megabase runs at 10,000 steps posted (653789751, under Anton's 653662904)
+
+Score jobs 6986333, 6986334, exit 0. At 10,000 steps: frozen run 0.526, trained run 0.321, random-start run 0.296,
+KronGenome run 0.515, older JEPA run 0.490. Trained minus frozen **-0.205 [-0.234, -0.172]** (0 of 24 tracks);
+random-start minus frozen -0.230 [-0.268, -0.192]; trained minus random-start +0.025 [+0.014, +0.039] (19 of 24).
+New script `gap-change.py` (scratch, heads-on-frozen-encoders): the change of a gap between two steps with a window
+bootstrap. From 5,000 to 10,000: trained minus frozen -0.037 [-0.056, -0.018] (the gap grew); random-start minus
+frozen -0.011 [-0.036, +0.010]; trained minus random-start -0.027 [-0.042, -0.007]. Filed in the paper repository.
+
+Measured rates give new times: the frozen run reaches 30,000 steps at about 12:50 (post about 13:15); the trained
+and random-start runs at about 23:15 (post about 23:45). `reading-tuning.py` in the donor-score folder prints the
+tables for the tuning pairs from `report.json`.
+
+### State at 2026-12-22 08:39 CET: a fourth megabase head run, "the encoder trained too, at a tenth of the learning rate" (the trainer's 653793207)
+
+- **Donor score, tuning pairs at 1,000 and 2,000 steps: posted (653793624, under 653611243).** Donor run minus
+  control run: at 1,000 all cells -0.0017 [-0.0031, -0.0002], peak cells -0.0085 [-0.0144, -0.0029]; at 2,000
+  +0.0008 [-0.0008, +0.0023] and +0.0100 [+0.0041, +0.0169]. The sign flips between checkpoints (control run's peak
+  cells +0.0388 then +0.0270; donor run +0.0303 then +0.0371): one pair gives no verdict. Neither run is above the
+  starting point (+0.0117 all cells, +0.0390 peak). The waiter 6986341 started the pair at 3,000 (6986522, 6986523,
+  report 6986524). **Not yet in the paper repository's README: add the rows with the next pair.**
+- **New option `--core-lr-scale S`** (commit 9423937 on the branch `encoder-rate`, worktree
+  `.worktrees/run-encoder-rate`, based on the trained run's commit ac2fb50): the part `--freeze-core` would
+  freeze trains at S x `--inherit-lr`; a role "core" in the optimizer after "inherited"; the plan saves
+  `core_scale` only when it is not 1. Test `test_core_lr_scale_gives_the_core_side_its_own_share_of_the_inherited_rate`
+  passes; `tests/test_kron_dna_xheads_stage.py` 36 passed, 13 skipped (the cuda variants, no card on the login node).
+  **Still to do: read the result of the xheads CLI tests (background), run
+  `tests/test_kron_dna_multigenome.py` (its default-path comparison must run, not skip), cherry-pick 9423937 onto
+  `dna-builder`, push, tell the trainer the commit.**
+- **The run**: job 6986598 (gpu4), folder `the-encoder-trained-too-at-a-tenth-of-the-learning-rate`, script
+  `heads-megabase-encoder-rate.sbatch` (the trained run's args + `--core-lr-scale 0.1`, `--stop-step 10000` of
+  `--steps 30000`; to go on: the same command with STOP=30000). Log: core side 58,400,757 parameters at peak 4e-5,
+  decoder side at 4e-4; the frozen run freezes the same 58,400,757. Score waiters 6986621 (5,000) and 6986622
+  (10,000), arm `slow` in `score-megabase-arm.sbatch` (pairs: minus the trained run, minus the frozen run, minus
+  the KronGenome run). `reading-megabase.py` knows it as the "slow-encoder run". Told the trainer: 5,000 written
+  about 12:45, posted about 13:10; 10,000 about 16:45, posted about 17:10 (653796417).
+- **A 20-step check** (job 6986599, folder `check-encoder-rate`): when it ends, submit it again with SMOKE=40 to
+  test the resume; remove the folder afterwards.
+
+### State at 2026-12-22 09:32 CET: `--core-lr-scale` checked end to end and on `dna-builder`; the tuning pair at 3,000 steps posted
+
+- **The option**: cherry-picked onto `dna-builder` as 98d2935, pushed. On the branch: stage, xheads CLI, multigenome
+  (its three default-path comparisons ran), donors and no-cluster-paths suites, no failure; 13 skips, all "needs a
+  CUDA device". On the worktree (ac2fb50 + 9423937): stage + CLI 61 passed, 13 skipped; multigenome 36 passed.
+- **The 20-step check** (6986599, exit 0): checkpoint at step 20, plan `core_scale` 0.1, optimizer groups inherited,
+  inherited, core, core, then the heads; core rate exactly a tenth (6.4e-8 against 6.4e-7). **The resume** (6986727,
+  exit 0): "resumed at step 20", ran to 40, rates 2.56e-7 and 2.56e-6. Its two checkpoints are removed; the small
+  files stay in `check-encoder-rate`. Not told to the trainer (I said: only if it fails).
+- **Start-up**: each job compiles its Triton kernels for about 17 minutes (a cache per job). Times corrected for the
+  trainer (653797960): the slow-encoder run writes 5,000 steps at about 13:00 (post about 13:25) and 10,000 at about
+  16:55 (post about 17:20).
+- **Donor score at 3,000 steps posted (653800191)**: donor minus control, all cells +0.0006 [-0.0005, +0.0019], peak
+  cells +0.0024 [-0.0021, +0.0073]; both runs level with the starting point. Filed in the paper repository
+  (`file-pairs.sh` refreshes it; add the README row and the post by hand). The pair at 4,000 steps was written at
+  09:25 and is being scored (6986844, 6986845, report 6986846); the pair at 5,000 follows at about 10:35.
+
+### State at 2026-12-22 11:08 CET: the donor score of the trainer's tuning runs is complete (final post 653831637, under 653611243)
+
+All five pairs scored (jobs exit 0), posted and filed in the paper repository. Donor run minus control run:
+
+| steps | all cells [95 %] | peak cells [95 %] |
+|---|---|---|
+| 1,000 | -0.0017 [-0.0031, -0.0002] | -0.0085 [-0.0144, -0.0029] |
+| 2,000 | +0.0008 [-0.0008, +0.0023] | +0.0100 [+0.0041, +0.0169] |
+| 3,000 | +0.0006 [-0.0005, +0.0019] | +0.0024 [-0.0021, +0.0073] |
+| 4,000 | +0.0005 [-0.0005, +0.0016] | +0.0017 [-0.0028, +0.0067] |
+| 5,000 | +0.0003 [-0.0008, +0.0013] | +0.0013 [-0.0032, +0.0062] |
+
+At 5,000 against the starting point (120,000 steps; +0.0117, +0.0390): donor run +0.0020 [+0.0007, +0.0034] all,
++0.0053 [-0.0003, +0.0123] peak; control run +0.0017 [+0.0006, +0.0029], +0.0041 [-0.0009, +0.0090]. Pearson on the
+reference 0.538 and 0.537 (start 0.522). Read: no measurable gain from donor windows; the tuning itself adds about
+0.002 in all cells in both runs. Posts: 653793624 (1,000 and 2,000), 653800191 (3,000), 653817175 (4,000).
+The waiter 6986341 ended by itself. `.worktrees/run-donor-score` can go once the megabase strand recheck at
+30,000 steps is done (it uses that worktree).
+
+Open now: the megabase readings (slow-encoder run at 5,000 about 13:25 and at 10,000 about 17:20; frozen run at
+30,000 about 13:15; trained and random-start runs at 30,000 about 23:45), the strand recheck of the frozen megabase
+run at 30,000.
+
+### State at 2026-12-22 13:19 CET: the frozen megabase run at 30,000 steps, its strand recheck, the slow-encoder run at 5,000 steps
+
+All three posted and filed in the paper repository.
+
+- **Frozen megabase run at 30,000 steps** (run job 6983397 and score job 6987762, exit 0; post 653862254 under
+  Anton's 653662904): 0.558; KronGenome run 0.570, older JEPA run 0.532. Frozen minus KronGenome -0.012
+  [-0.030, +0.018] (level, 13 of 24 tracks); frozen minus older JEPA +0.026 [+0.011, +0.040]. By assay against
+  the KronGenome run: ATAC-seq +0.019 [+0.014, +0.025], total RNA-seq -0.065 [-0.136, -0.007], the rest level.
+  Gap change 10,000 to 30,000: frozen minus KronGenome -0.022 [-0.035, +0.001].
+- **Strand recheck at 30,000 steps** (job 6987763, exit 0; post 653862438 under the trainer's 653744921): the
+  channel effect of 5,000 steps is gone (plus-strand tracks 0.508 from the plus channel, 0.503 from the minus
+  channel; minus-strand tracks 0.565 from the minus channel, 0.489 from the plus channel). The plus-strand RNA-seq
+  tracks lie between the older JEPA run and the KronGenome run.
+- **Slow-encoder run at 5,000 steps** (score job 6987807, exit 0; post 653864639 under Anton's 653662904; told the
+  trainer in 653864771 under 653793207): 0.458. Minus the trained run +0.154 [+0.113, +0.193] (21 of 24); minus
+  the frozen run -0.014 [-0.044, +0.021]; minus the KronGenome run -0.005 [-0.026, +0.026]. Behind the frozen run
+  on polyA (-0.065) and total RNA-seq (-0.100).
+
+Said to Anton and the trainer: if the slow-encoder run is still clearly ahead of the trained run at 10,000 steps, I
+let it go on to 30,000 without asking again (`STOP=30000` with the same OUT in `heads-megabase-encoder-rate.sbatch`;
+then a score waiter for 30,000 with ARM=slow, and a new control is not needed: the trained and frozen runs have
+predictions at 30,000).
+
+`.worktrees/run-donor-score` removed (57ce187 is on `dna-builder`; `strands.sbatch`, `context131.sbatch` and
+`donor-score/pair.sh` name it: recreate with `git worktree add --detach .worktrees/run-donor-score 57ce187` before
+running one of them again).
+
+Open now: the slow-encoder run at 10,000 steps (score about 17:20, waiter 6986622); the trained and random-start
+runs at 30,000 steps (about 23:45, waiters 6983405, 6983409).
+
+### State at 2026-12-22 14:28 CET: a fifth megabase head run, the frozen run on the encoder at 100,000 steps (the trainer's 653882514)
+
+The trainer's megabase JEPA scores 0.547 at 100,000 steps under the linear readout (0.525 at 50,000; their post
+653882320) and they asked for the frozen head run again on that encoder. Started: job 6988218 (14:26, a small card,
+30,000 head steps, code ac2fb50 in `.worktrees/run-heads-frozen`, which this run now pins too). Its argument line
+differs from the frozen run's in the `--init` file alone (checked with diff). The encoder was converted with the
+trainer's `jepaheads/convert.py` to `megabase-jepa-100000-encoder.pt` in the run folder's parent (303 tensors,
+the shapes of the 50,000-step one, none equal). Answered in 653883922.
+
+- Folder `fresh-heads-on-the-frozen-megabase-jepa-encoder-at-100000-steps`; name in posts "the frozen run on the
+  later encoder"; pred label `megabase-enc100000`; pair files
+  `stepK-megabase-jepa-encoder-at-100000-steps-frozen-minus-megabase-jepa-encoder-frozen.json` (first control: the
+  frozen run on the 50,000-step encoder, 0.472, 0.526, 0.558) and `...-minus-krongenome-encoder.json`.
+- Scripts: `heads-megabase.sbatch` takes `ENCSTEP` (default 50000); `score-megabase-arm.sbatch` and its waiter
+  take `ARM=frozenE`; `reading-megabase.py` knows the run. Waiters 6988219 (5,000), 6988220 (10,000), 6988221
+  (30,000); 6988222 names the last checkpoint.
+- Scores promised: 5,000 at about 17:25, 10,000 at about 19:35, 30,000 at about 04:25 on 23 Dec; posted under
+  Anton's 653662904.
+- The trainer will ask for the same on the encoder at 150,000 steps (about 04:50 on 23 Dec): convert, check with
+  the scratchpad check (shapes equal to the 50,000-step encoder, step right), then the same three submissions with
+  E=150000; `reading-megabase.py` needs that run's entry.
