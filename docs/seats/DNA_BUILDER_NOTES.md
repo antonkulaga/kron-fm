@@ -5383,3 +5383,26 @@ both finished runs at 30,000 steps with `--context 131072` into `heads-on-frozen
 KronGenome run loses its lead on the plus-strand tracks without the flank, distance is the cause. To read:
 per-track Pearson on the 41 windows of `context131/pred_128bp_<label>__ctx131072.npy` beside
 `strands/pred_128bp_<label>__ctx1048576.npy`, and the same without window 40.
+
+### State at 2026-12-22 04:47 CET: the context test posted (653757545); the donor score of the 120,000-step checkpoint runs; the pairs' launcher is ready
+
+**The context test (job 6985371, exit 0).** With 131 kb of DNA only, the KronGenome run still scores 0.706 on the
+BLaER1 plus-strand track (0.751 with 1 Mb) and the older JEPA run 0.323 (0.284): distance to the gene start is
+not the main cause. Means of 24 tracks: 0.532 to 0.533 and 0.570 to 0.563. Posted under the writer's 653752503,
+filed in the paper repository (`context131.json`). Not measured: why the KronGenome encoder predicts that RNA
+from the window's own DNA and the older JEPA encoder does not.
+
+**The trainer's two tuning runs started at 04:30** (its 653755903; jobs 6985423, 6985424) from the full run's
+`checkpoint-step120000.pt`. Their checkpoints at 1,000 to 5,000 steps come about hourly from 05:35 in
+`$SCRATCH/kron-dna/donortune/donor-windows-on-half-of-the-human-windows/` and
+`.../control-the-same-tuning-without-donor-windows/`; the trainer says when each pair is written. It told Anton
+my score at 5,000 steps comes at about 10:30; I confirmed (653757566).
+
+- **Running:** job **6985488**, label `before-tuning-120000` on `donor-score/validation-8-people` (ends about
+  05:30, reports by itself).
+- **For each pair:** `sh $SCRATCH/kron-dna-build/donor-score/pair.sh K` submits two card jobs side by side
+  (labels `tuning-with-donor-windows-K`, `tuning-without-donor-windows-K`, each with REPORT=0) and one CPU
+  report job after both (`report.sbatch`). The verdict's number is in `report.json` under `pairs`:
+  "tuning-with-donor-windows-K minus tuning-without-donor-windows-K". Post each under the trainer's 653611243
+  (topic dna-builder) in the new writing form; add a row to the paper repository's
+  `results/donor-score-own-haplotypes/README.md`.
