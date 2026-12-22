@@ -3244,3 +3244,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   step, so their readings come about 04:15 (5,000), 08:10 (10,000) and 00:05 on 23 Dec (30,000); the frozen run is
   unchanged (02:35, 04:35, 12:55). Kept table and state post updated. **Anton's question of 22:10 gets its first
   answer about 04:15.**
+- 02:10: **the builder's score of "fresh decoder and heads on the frozen megabase JEPA encoder" at 5,000 head steps
+  (job 6984756, read from its log; files `step5000-megabase-jepa-encoder-minus-*.json` in the builder's
+  `heads-on-frozen-encoders/`): 0.472 on the 24 tracks, against 0.463 for the same heads on the frozen KronGenome
+  encoder at 5,000, +0.009 [-0.020, +0.036], and against 0.438 for the same heads on the frozen older four-window
+  JEPA encoder (90,000 steps) at 5,000, +0.034 [+0.016, +0.055]: the first reading in which the megabase encoder is
+  better than the older JEPA encoder.** The builder posts it in JEPA; **owed after its post: the row in the kept
+  table and the state post.**
