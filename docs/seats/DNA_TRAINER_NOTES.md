@@ -3322,3 +3322,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   carries much of the gap (without it the BLaER1 plus track rises from 0.284 to 0.462).** Open with the builder:
   which genes lie there; and a channel effect in the frozen megabase run at 5,000 steps (its plus channel predicts
   better whichever strand), checked again at 30,000. I asked for no ridge option.
+- 04:20: **the frozen megabase head run at 10,000 head steps (the builder's job 6985289, read from its log): 0.526,
+  against 0.490 for the same heads on the frozen older JEPA encoder (+0.036 [+0.011, +0.054], ahead) and 0.515 on
+  the frozen KronGenome encoder (+0.011 [-0.008, +0.029], level).** Kept table and state post updated. The writer
+  looked up the window of the strand gap (653752503): on the plus strand only the last 70 kb of ZHX2, whose start
+  lies 123 kb before the window; its guess, not measured: the older JEPA encoder, trained on 131 kb windows, cannot
+  carry a promoter's signal that far; it proposed a test by distance to the builder.
