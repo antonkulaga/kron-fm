@@ -3621,3 +3621,27 @@ everything is behind the 18-genome megabase run at equal steps.**
   stay random); update 6990618's comment eta (now after 25 Dec 21:00) and the state post's queue; arm the board
   waiters for the kept checkpoints; stop or re-time the three waiters of 6990618 (pids 2897743, 2897745, 2897746);
   one plain line to the builder when `checkpoint-step150000.pt` exists; at the start read the run's first steps.
+- 22:13: **Anton, 654040437 and 654040602 (JEPA): the two-stage training reads as obscure to him, and "Why the fuck did it
+  happen? I pushed you to train JEPA on all data we train krongenome and even more and to score the same".** The
+  JEPA had only the 24 tracks; no board test. Answered (654045466, `posts/jepa-whole-board-22dec.md`): my miss as
+  the board's owner; the whole board runs now on three head-run checkpoints of the builder (its 654044350, code
+  `run-ac2fb50` through CODE_OVERRIDE): labels `jepa100k-frozen-heads-10k`, `krongenome-frozen-heads-30k`,
+  `jepa50k-frozen-heads-30k`; panel jobs 6994842-49, 6994851-58, 6994860-67, genes 6994850, 6994859, 6994868,
+  24 tracks 6994869-71; rows in `eval2080/vb/<test>-<label>`, read with `panel/report_one.sh LABEL`; genes logs
+  `panel/genes_hmm-<job>.out`. Due about 03:00 on 23 Dec. **Owed then: one table in JEPA with the complete
+  KronGenome's row (framep14-380k) beside the three, and the rows on the board (render.py NAME entries; the labels
+  are not in auto_panel.done, so the board loop does not record them by itself).**
+  **Lesson: a new kind of model goes through every board test the day it can produce the outputs; a result on one
+  test is said as "one test of N", with the missing ones named.**
+- Changed, not created today: `eval2080/panel/genes_hmm.sbatch` takes CODE_OVERRIDE (one added line; backup
+  `.bak-22dec-2210`). Created: `jepaheads/board_when.sh RUNDIR STEP LABEL [NOTIFY]` (whole board for a kept
+  head-run checkpoint; TESTS=none only notifies). Armed, pids 1744501-1744506: the builder's 100,000-step-encoder
+  run at 30,000 head steps (label `jepa100k-frozen-heads-30k`, about 04:15); the long run at 10k, 30k, 50k, 100k
+  (labels `jepa150k-long-heads-1mb-<N>k`); the plain line to the builder when `checkpoint-step150000.pt` exists.
+- **The long head run is announced (654046153, `posts/long-head-run-queued.md`): job 6994790, first 24-track score
+  about 12:00 on 23 Dec, board rows about 13:00 on 23 Dec, 02:00 and 15:00 on 24 Dec, 23:00 on 25 Dec; end about
+  21:00 on 25 Dec.** Job 6990618's comment now says eta 26 Dec 06:30; its announcement 653911195 is edited; its
+  three probe waiters (pids 2897743, 2897745, 2897746) stay armed and simply wait longer. Builder: recipe read and
+  agreed (654033271), answered (654033811, 654045634). State post and kept JEPA table re-kept.
+- Still open from the list above: at 04:50 read the long run's first steps (the "initialised from" line, memory,
+  seconds a step) and correct the comment's eta and the announced times if the rate differs from 2.3 s a step.
