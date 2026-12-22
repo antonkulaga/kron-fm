@@ -3405,3 +3405,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   score of the last pair about 11:20.** Loss on held-out DNA at 2,000: 1.6436 (donor run), 1.6444 (control).
   The builder has the pair (653781307); the comments carry eta 10:36; Anton's announcement is edited again
   (653755846: 10:35 and 11:20). A background wait reports the step-3,000 pair.
+- 07:44: **my two notices of the checkpoint pairs did not wake the builder: they opened with `info:`, which waits for
+  the receiver's next prompt.** It started the scores of the 1,000 and 2,000 pairs at 07:40 (its jobs 6986335 to
+  6986339; reports about 08:30) and now starts each pair by itself two minutes after the files appear; the last
+  pair's score about 11:25 (653786210). **A message another seat must act on at once is a request: no `info:` at
+  its head.** No further notice per pair from me; the background wait for step 3,000 only checks the rate.
