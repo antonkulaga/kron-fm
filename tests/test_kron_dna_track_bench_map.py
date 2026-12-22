@@ -85,3 +85,9 @@ def test_command_does_not_override_embedded_requirements(tmp_path):
     replacement.write_text('{"E0":{"head":"old"}}')
     with pytest.raises(ValueError, match="embedded checks"):
         TM.main(["windows.csv", str(m), str(tmp_path), "--requirements", str(replacement)])
+
+
+def test_strands_apart_needs_both_strands(tmp_path):
+    """The two predictions that are averaged cannot be saved apart when only one is made."""
+    with pytest.raises(SystemExit, match="needs both strands"):
+        TM.main(["windows.csv", "map.json", str(tmp_path), "--one-strand", "--strands-apart"])
