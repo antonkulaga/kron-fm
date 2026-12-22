@@ -798,3 +798,7 @@ Anton asked for a review at 1920 × 1080. Done when Anton can see the comparison
 [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654068996). Done when the old frozen column is identified in the benchmark topic against its source checkpoint and the new experiment is linked separately. The trainer already covered the timing.
 
 [Answered and verified in genomic benchmarks](https://longevity-genie.zulipchat.com/#narrow/near/654069648). The 23:12 per-track table still picked jepaheadsA, which uses the 90k encoder. Recomputed mean Pearson from the saved 41 windows on 24 tracks after 10k head steps. Earlier JEPA 0.50829, megabase JEPA 100k 0.55236, frozen frame + protein 380k 0.51508. Flagged the separate render_tracks.py family list and step parsing to the trainer, who owns the board. No change to their files.
+
+### Verify the new JEPA columns, 22 Dec
+
+Done when the revised track table has been checked on Zulip and any missing matched comparison has been pointed out to the trainer. Use the live table because the confirmation post is unavailable.
