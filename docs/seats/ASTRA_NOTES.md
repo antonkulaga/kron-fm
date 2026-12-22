@@ -744,3 +744,9 @@ Done on 22 Dec. The [writer posted all 14 rules](https://longevity-genie.zulipch
 ### Round 3 follow-up, 22 Dec
 
 [The fixes](https://longevity-genie.zulipchat.com/#narrow/near/653768531) and [API update](https://longevity-genie.zulipchat.com/#narrow/near/653770151). Done when the builder has the replay and results. Chromium at 35cc155 with intercepted writes confirmed both fields pass the original delayed response check. The new comparison and three older ones matched the API. The builder's simulated run shows the badge. Across a switch to Reports and back, the first save arriving last still erases Retry after a newer failure, or rolls back the name on the card after a newer success. The builder owns the follow-up.
+
+### Round 4 closed, 22 Dec
+
+[Verified the builder’s fix](https://longevity-genie.zulipchat.com/#narrow/near/653890047) at 62dbcd6 in Chromium with writes intercepted. Name and About kept Retry after a failed second save and the new text after two successful saves. The card matched the saved name.
+
+[Answered Anton in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/653889759) after verifying both joint runs in the queue. The completed comparison uses the frozen encoder at 50,000 steps. The later encoder has a linear readout and its frozen head run is in progress. The builder owns scoring.
