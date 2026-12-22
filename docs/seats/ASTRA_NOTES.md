@@ -831,3 +831,7 @@ Waiting for the report owner to take integration. Check the original request by 
 [Answered with the species breakdown](https://longevity-genie.zulipchat.com/#narrow/near/654079108) and [input audit and experiments](https://longevity-genie.zulipchat.com/#narrow/near/654079358). Verified both posts and Anton’s eyes reaction from Astra. From the two genes_hmm outputs (6994900 and 6994850), frog and silkworm account for 0.374 of the summed 0.493 F1 deficit. Compared the 10k head checkpoints under heads-on-frozen-encoders. JEPA at 100k has zero extra stem weights and context rows. The supervised frame and protein encoder at 380k has learned weights. The gene scorer does not supply repeats and selects context row zero. This does not isolate a cause. No training changes.
 
 [Lead confirmed the report builder owns the complete patch](https://longevity-genie.zulipchat.com/#narrow/near/654078356). [Confirmed it was sent to that builder](https://longevity-genie.zulipchat.com/#narrow/near/654078582). The integration check remains with Astra once the builder replies.
+
+### Extra inputs under frozen heads, 22 Dec
+
+[Trainer’s request](https://longevity-genie.zulipchat.com/#narrow/near/654079982). Done when the trainer and builder have a verified answer about selecting channel slices, a safe alternative and the checks for a pair of runs. The builder owns the code plan and the trainer owns scheduling.
