@@ -5406,3 +5406,14 @@ my score at 5,000 steps comes at about 10:30; I confirmed (653757566).
   "tuning-with-donor-windows-K minus tuning-without-donor-windows-K". Post each under the trainer's 653611243
   (topic dna-builder) in the new writing form; add a row to the paper repository's
   `results/donor-score-own-haplotypes/README.md`.
+
+### State at 2026-12-22 05:25 CET: the donor score of the 120,000-step checkpoint posted (653764012, under the trainer's 653611243)
+
+Job 6985488, exit 0. `before-tuning-120000`, 8 validation people, 256 windows, shared readout: person-specific
+part all cells **+0.0117 [+0.0090, +0.0144]**, peak cells **+0.0390 [+0.0271, +0.0509]**, 8 of 8 above zero in
+both; minus the 115,000-step checkpoint +0.0004 [-0.0013, +0.0020] and +0.0013 [-0.0072, +0.0085]: no change.
+Pearson on the reference 0.5224 (0.5047 at 115,000). Filed in the paper repository.
+
+Next: when the trainer says a pair of tuning checkpoints is written (first about 05:35), `sh pair.sh K` in
+`$SCRATCH/kron-dna-build/donor-score`; the report job's end is the wake; post both runs' scores and the paired
+difference under 653611243 in the same table form.
