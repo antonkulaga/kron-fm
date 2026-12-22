@@ -3370,3 +3370,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   are unchanged.** The comparison with 110,000 (0.610) runs in the background of this session. The other board
   jobs still run or wait (har started 05:25). **One milestone line when the row is whole, by the writing rules,
   led by the loss on held-out DNA (1.636 at 120,000; 1.625 to 1.633 over the five evaluations before).**
+- 05:39: the full run's 24 tracks at 120,000 against 110,000 (0.610): +0.008 [-0.007, +0.028], not shown to differ;
+  ATAC-seq +0.006 [+0.002, +0.010] and histone ChIP-seq +0.011 [+0.001, +0.020] are higher, PRO-cap is unchanged
+  (-0.000 [-0.028, +0.039]). So of the +0.023 at 115,000 the ATAC-seq and histone parts hold; the PRO-cap part
+  (the head `tss890`) went back.
