@@ -3346,3 +3346,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   come at its pass after 04:39. **Then read the first shard's log (the panel code for C18, `run-51196a2`, has not
   run on a panel yet), and when the rows are in: `avgstores/pair105k.py scratch64full-120k scratch64full-115k` for
   the 24 tracks (0.633 at 115,000 against 0.610 at 110,000).**
+- 04:47: the board jobs for `scratch64full-120k` were submitted at 04:43 (6985476 to 6985487; asb, genes and the 24
+  tracks run, the rest wait for nodes); no shard has printed yet: **read one asb shard's log at the next wake.**
+  The builder scores the 120,000 checkpoint now, due about 05:30; one label takes 41 minutes, each pair follows
+  its checkpoints by about 45 minutes, so 10:30 for the 5,000-step pair holds (653757566). Its test of the strand
+  gap by context (653757545): with 131 kb of DNA the KronGenome run keeps most of its lead on the plus-strand RNA
+  tracks, so the distance to the gene start is not the main cause.
