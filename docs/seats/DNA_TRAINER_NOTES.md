@@ -3589,3 +3589,26 @@ everything is behind the 18-genome megabase run at equal steps.**
   named as possible and unmeasured: the JEPA encoder predicts track states, so fresh heads use it at once.
   **Lesson: a post about head runs says which steps it counts, JEPA steps or head steps, in its first lines.**
   Promised there: ask the builder for the frozen head run on the 150,000-step checkpoint when it exists.
+- 21:40: **Anton, 654030448 (JEPA): "So my question with JEPA is there a way we can beat our best krongenome or
+  not?"** Astra took the gap analysis (654030855). Answered with the runs (654031523,
+  `posts/can-jepa-beat-krongenome.md`): no JEPA model was trained as a whole model yet; the best KronGenome (about
+  0.655 on the board) had heads for 380,000 steps, 1 Mb windows and the encoder trained along; the head runs had
+  30,000 steps, 131 kb, frozen. **Said there as my next step, under D17/D21 (no go needed): the A100 card that the
+  megabase JEPA frees at about 04:50 on 23 Dec goes to a long head run on 1 Mb windows on its 150,000-step
+  encoder; the test without contact maps (6990618) moves behind it; Anton can say if he wants the test first.**
+- **The long head run, prepared, NOT queued yet:** `jepaheads/heads-megabase-long.sbatch` (env OUT STEPS ENC [SRC]
+  [KEEPS] [WINDOW] [NEED_MB]; DRY=1 prints the args). Args = run A's as started (`jepaheads/run-a/manifest.txt`,
+  megabase windows, code `run-ac2fb50`), `--init` exchanged for the converted megabase JEPA encoder (converted in
+  the job from SRC by `convert.py` when ENC is missing), steps/stop-step/curriculum set to STEPS, each exchange
+  asserted. Plan: STEPS 100000 (one cosine), keeps 5k 10k 20k 30k 50k 75k 100k, OUT
+  `jepaheads/long-heads-megabase-150000`, ENC `jepaheads/megabase-jepa-150000-encoder.pt`, SRC
+  `jepatracks/megabase-everything-krongenome/checkpoint-step150000.pt`, gpu13, partition gpu1024, account cluster,
+  4 cores, 128G, NEED_MB 30000, `--dependency=afterany:6979125`; then `scontrol update JobId=6990618
+  Dependency=afterany:<new job>` so the two never start together. Run A measured 2.3 s a step with its evaluations
+  and 24.2 GB at megabase windows, so 100,000 steps take about 64 hours: 10,000 at about 11:15 on 23 Dec, 30,000
+  at about midnight, the end about 21:00 on 25 Dec. Scores: the board's `track24.sbatch` on each kept checkpoint
+  (a waiter like `jepaheads/bench_when.sh`, new labels), against 0.655.
+- **Smoke 6994704 (20 steps, 131 kb, a small card, the 100,000-step encoder, OUT `jepaheads/smoke-long`): a
+  background wait reports it.** Builder asked (654032301, reply by 23:30): read the script, say if the recipe
+  should differ for a long run; later run its 131 kb frozen head run on the 150,000-step encoder and score my
+  kept checkpoints with its scoring job. **Queue the run after the smoke passes and 23:30 or the builder's word.**
