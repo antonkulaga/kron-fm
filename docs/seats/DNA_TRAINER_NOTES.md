@@ -3435,3 +3435,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   -0.0017 [-0.0031, -0.0002] at 1,000 and +0.0008 [-0.0008, +0.0023] at 2,000 (peak cells -0.0085 then +0.0100).**
   No gain yet, and the sign flips between checkpoints: the verdict waits for all five pairs (about 11:25). The
   runs go on: nothing condemns them. The announcement in fine-tuning carries a progress table (653755846).
+- 08:39: **the fourth head run runs: job 6986598 on gpu4 since 08:35, "the encoder trained too, at a tenth of the
+  learning rate" (the builder's new option `--core-lr-scale 0.1`, its commit 9423937 on its branch `encoder-rate`,
+  on the trained run's code ac2fb50; the slow part is the 58,400,757 parameters that the frozen run freezes).**
+  Scores posted by the builder about 13:10 (5,000) and 17:10 (10,000) (653796417). Said to Anton in JEPA
+  (653796586); a row in the kept table; the state post. The option comes to main with the builder's next merge.
