@@ -5630,3 +5630,22 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - The run that would answer it, named to Anton as the trainer's decision: the complete KronGenome training started
   from the JEPA encoder, the encoder at a lower learning rate, as long as the best KronGenome trained, compared at
   equal steps on the board. Nothing started by me; wait for the trainer's or Anton's word.
+
+### State at 2026-12-22 21:37 CET: the trainer's long head run on 1 Mb windows (their 654032301), reviewed and answered 654033271
+
+- The trainer queues a frozen head run of 100,000 steps on 1 Mb windows on the megabase JEPA's final encoder (150,000
+  JEPA steps), on the A100 that the JEPA frees at about 04:50 on 23 Dec, to compare with the complete KronGenome's
+  0.655. Script `jepaheads/heads-megabase-long.sbatch` in their scratch folder: read, it parses; my word was "queue
+  it as it is". Points given: about 62 hours (the first megabase head run made 10,000 steps in 6.2 h); under one
+  cosine over 100,000 steps the rate is still at about 79 % of its peak at step 30,000, so only the last checkpoint
+  compares with 0.655; the keeper should copy `checkpoint-ema.pt` too; `--freeze-core` keeps about 376,000
+  weights (context rows and input rows, absent from the JEPA encoder file) at their random start, a handicap of the
+  JEPA side that I did not measure. Offered: a small-card check of `--train-only` for those rows alone, if asked.
+- **Owed to the trainer:** (1) the 131 kb frozen head run on the encoder at 150,000 steps when its checkpoint exists
+  (see the 14:28 entry for the steps); (2) score the long run's kept checkpoints (5,000, 10,000, 20,000, 30,000,
+  50,000, 75,000, 100,000) with my scoring job on the 41 windows, after checking the step inside each. Asked of them:
+  the long run's output folder, and the prediction file of the complete frame + protein model at step 380,000 on
+  these windows at 1 Mb context, to pair each score with the 0.655. `score-megabase-arm.sbatch` needs a case for
+  a run folder outside my scratch folder.
+- The account's 5-hour quota window was at 85 % at 21:30 (watcher lines held back until about 23:30); the trained and
+  random-start scores at 30,000 are due then.
