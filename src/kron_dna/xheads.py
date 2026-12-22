@@ -1174,9 +1174,15 @@ class StagePlan:
     lr_head: float = 4e-4                  # peak rate of each new head
     warmup_inherited: int = 200            # joint updates to the inherited peak
     warmup_head: int = 200                 # a head's own labelled updates to its peak
+    core_scale: float = 1.0                # the core side's rate as a share of the inherited rate (--core-lr-scale)
 
     def to_dict(self) -> dict:
-        return dict(self.__dict__)
+        """The settings as a checkpoint stores them. ``core_scale`` is written only when it is not 1, so a stage
+        saved before the setting existed still compares equal to the same run started again."""
+        out = dict(self.__dict__)
+        if out["core_scale"] == 1.0:
+            del out["core_scale"]
+        return out
 
 
 class Stage:
@@ -1306,7 +1312,8 @@ def extend_state(state: dict, added: list[str]) -> dict:
 def merge_optimizer_state(saved: dict, fresh: dict, n_old_groups: int) -> dict:
     """An optimizer state for a model that gained heads: ``saved`` (the checkpoint's) for its first ``n_old_groups``
     groups, ``fresh`` (this run's new optimizer) for the groups after them. The groups are role-ordered
-    (:func:`param_groups`: inherited, then each head in registration order), so a head appended at the end leaves
+    (:func:`param_groups`: inherited, the core side where it has its own rate, then each head in registration
+    order), so a head appended at the end leaves
     every earlier parameter's index unchanged; that is checked, group by group."""
     if len(saved["param_groups"]) != n_old_groups or len(fresh["param_groups"]) < n_old_groups:
         raise ValueError(f"the checkpoint's optimizer has {len(saved['param_groups'])} groups, expected {n_old_groups}")
@@ -1318,16 +1325,26 @@ def merge_optimizer_state(saved: dict, fresh: dict, n_old_groups: int) -> dict:
                 param_groups=list(saved["param_groups"]) + list(fresh["param_groups"][n_old_groups:]))
 
 
-def param_groups(model: G.KronGenome, weight_decay: float = 0.1) -> list[dict]:
+def param_groups(model: G.KronGenome, weight_decay: float = 0.1, core_apart: bool = False) -> list[dict]:
     """AdamW groups for a stage: the inherited weights (decayed, then norms/biases/embeddings as genome-train splits
-    them) and one pair per further head, each tagged ``role`` ("inherited" or the head's name) so a rate goes to it."""
+    them) and one pair per further head, each tagged ``role`` ("inherited" or the head's name) so a rate goes to it.
+    ``core_apart`` (--core-lr-scale): the inherited weights in two roles, "inherited" first for the decoder or fused
+    layer and the base heads reading it, then "core" for what --freeze-core would freeze
+    (:func:`kron_dna.genome.reads_core` false: stem, down path, core, its norm, context rows, the heads on the core
+    itself). The first group stays an "inherited" one, so the rate a log reads from it is the run's own."""
     def decays(n: str, p: torch.Tensor) -> bool:
         return p.ndim >= 2 and "context" not in n
 
     groups = []
     named = [(n, p) for n, p in model.named_parameters()]
     inherited = [(n, p) for n, p in named if not n.startswith("xheads.")]
-    for role, rows in [("inherited", inherited)] + [
+    first = [("inherited", inherited)]
+    if core_apart:
+        first = [("inherited", [(n, p) for n, p in inherited if G.reads_core(n)]),
+                 ("core", [(n, p) for n, p in inherited if not G.reads_core(n)])]
+        if not first[0][1] or not first[1][1]:
+            raise ValueError("--core-lr-scale: this model has no core side or no decoder side to give two rates")
+    for role, rows in first + [
             (h, [(n, p) for n, p in named if n.startswith(f"xheads.{h}.")]) for h in model.xheads]:
         groups.append(dict(params=[p for n, p in rows if decays(n, p)], weight_decay=weight_decay, role=role))
         groups.append(dict(params=[p for n, p in rows if not decays(n, p)], weight_decay=0.0, role=role))
@@ -1369,12 +1386,15 @@ def parse_scales(specs: list[str], heads: list[str]) -> dict[str, float]:
 
 def set_rates(opt: torch.optim.Optimizer, stage: Stage, labelled: list[str], factor: float = 1.0) -> dict[str, float]:
     """Set every group's rate for the coming step (``factor``: the run's schedule as a share of its peak, see
-    :meth:`Stage.lr_inherited`): the inherited groups from the stage, each head's own schedule
+    :meth:`Stage.lr_inherited`): the inherited groups from the stage (the "core" groups of
+    :func:`param_groups` at the plan's ``core_scale`` of it), each head's own schedule
     when it has labels in this step, else 0 (AdamW then leaves it alone: no gradient, and no decay at rate 0).
     In the head-only phase the caller also turns the inherited parameters' ``requires_grad`` off (:func:`freeze`),
     so their moment estimates do not move either. Returns the rates by role."""
     rates = {"inherited": stage.lr_inherited(factor), **{h: (stage.lr_head(h, factor) if h in labelled else 0.0)
                                                           for h in stage.plan.heads}}
+    if any(g["role"] == "core" for g in opt.param_groups):      # --core-lr-scale: the core side, a share of it
+        rates["core"] = rates["inherited"] * stage.plan.core_scale
     for g in opt.param_groups:
         g["lr"] = rates[g["role"]]
     return rates
