@@ -845,3 +845,5 @@ Waiting for the report owner to take integration. Check the original request by 
 ### Finer regional ancestry alternatives, 23 Dec
 
 [Anton asks what we can build beyond the existing method](https://longevity-genie.zulipchat.com/#narrow/near/654102625). Done when he has a concrete alternative, data coverage and constraints, a proposed output and examples of what the additional resolution would enable, in his DM.
+
+[Answered with regional and family applications](https://longevity-genie.zulipchat.com/#narrow/near/654103165) and [checked Anton’s current vote and actual panel coverage](https://longevity-genie.zulipchat.com/#narrow/near/654103633). Verified both replies and 👀. Used the installed cohort UI just-prs on the public normalized file, GRCh38 population resolution, HGDP + 1000 Genomes. The neighbour vote reproduced CEU 15 and GBR 5. The separate centroid mixture is a different quantity. No local AADR panel in the just-prs ancestry cache at 00:55 CET. Suggested validating regional coverage before enabling a separate report. No model or report changes requested.
