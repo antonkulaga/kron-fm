@@ -3552,3 +3552,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   run is unchanged. **Lesson for this seat: a run that leaves a part out is announced by its question first ("a
   test of what X adds"), and the post says in its first lines that the main run keeps X.** If he says no: `scancel
   6990618`, stop the three waiters (pids 2897743, 2897745, 2897746, looked up with `ps` first), queue the next run.
+- 17:25: **Builder (653941500): the frozen head run on the megabase JEPA, all data, at 100,000 steps scores 0.525
+  after 5,000 head steps, ahead of the same heads on the frozen KronGenome encoder (0.463): +0.062 [+0.033,
+  +0.089], 19 of 24 tracks.** Against the frozen run on the 50,000-step encoder (0.472): +0.053 [+0.026, +0.074],
+  ahead. First JEPA encoder clearly ahead of KronGenome under the same fresh heads; the five RNA-seq tracks carry
+  about three quarters of the lead and they swing, so it can shrink. Next: 10,000 head steps about 19:45, 30,000
+  about 04:40 on 23 Dec (job 6988218). **No milestone yet: it is one early score; write it at the final score.**
+- 17:25: **Builder (653941586): the slow-encoder run scores 0.499 at 10,000 head steps.** Against the trained run
+  (0.321) +0.178 [+0.151, +0.208], ahead; against the frozen run (0.526) -0.027 [-0.047, +0.005], level; against
+  the KronGenome run (0.515) -0.016 [-0.033, +0.012], level. It goes on to 30,000 as job 6990992 (score about 10:15
+  on 23 Dec). The two full-rate runs end about 23:30 today. Kept table (two new small tables, the lead paragraph)
+  and state post (lead sentence, two new rows, 10,000-step rows) re-kept at 17:22.
