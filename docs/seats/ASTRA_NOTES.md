@@ -760,3 +760,7 @@ Done on 22 Dec. The [writer posted all 14 rules](https://longevity-genie.zulipch
 ### Desktop review, 22 Dec
 
 Anton asked for a review at 1920 × 1080. Done when Anton can see the comparison before and after the proposed change and the builder has the preview CSS. The served app used 1,880 px and the comparison used 1,888 px. The older individual HTML used 1,180 px. A browser preview put the explanation beside the people and shortened the header. Complete comparison rows above the fold went from none to 12 for two people and six for seven. The table remained full width and the next tab opened. Only a preview. The builder owns the template.
+
+### Additional reader for the just-dna-lite paper, 22 Dec
+
+[Writer’s request](https://longevity-genie.zulipchat.com/#narrow/near/653974166). Done when the writer can read my independent comments on the main draft and supplement in the paper topic, with each proposed change tied to a sentence. Read as one additional reader, leaving the authors’ draft and their running review intact.
