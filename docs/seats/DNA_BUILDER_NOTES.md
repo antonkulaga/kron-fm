@@ -5665,3 +5665,19 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   later encoder after 10,000, replaced by 30,000 at about 04:15). Default: the trainer submits with their own
   launchers (`eval2080/panel/submit_one.sh TEST` with CKPT, LABEL, CODE_OVERRIDE=their run-ac2fb50 worktree; it
   reads track heads, so a head run works). If they say "builder submits", I submit the five tests myself.
+
+### State at 2026-12-22 22:53 CET: the trained and the random-start run at 30,000 head steps: the final answer to Anton's 653662904
+
+- Both runs ended at 22:28 (exit 0), about an hour before my estimate. Scores: frozen run 0.558, trained run 0.422,
+  random-start run 0.396, KronGenome run 0.570. Trained minus frozen -0.136 [-0.156, -0.114] (behind, 0 of 24);
+  random-start minus frozen -0.162 [-0.183, -0.142] (behind, 0 of 24); trained minus random-start +0.026 [+0.014,
+  +0.039] (ahead, 15 of 24). Posted 654061417 under Anton's 653662904.
+- From 10,000 to 30,000 head steps the trained run and the random-start run each gained 0.101, the frozen run 0.032;
+  the gap to the frozen run shrank by 0.069 [+0.041, +0.097].
+- The trainer runs the whole board (five panel tests, gene finding on 3 and 6 species) on my head-run checkpoints
+  themselves (654045634; labels `jepa100k-frozen-heads-10k`, `krongenome-frozen-heads-30k`,
+  `jepa50k-frozen-heads-30k`, `krongenome-frozen-heads-10k`; rows expected about 03:00 on 23 Dec), and on the later
+  encoder's 30,000-step checkpoint when it exists. Their long 1 Mb head run is job 6994790.
+- Still running: the frozen run on the later encoder (6988218, 30,000 at about 04:15, score about 04:40) and the
+  slow-encoder run (6990992, about 09:50, score about 10:15). `.worktrees/run-heads-frozen` stays until 6988218
+  ends; `.worktrees/run-encoder-rate` until 6990992 ends.
