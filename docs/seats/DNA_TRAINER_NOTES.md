@@ -3530,3 +3530,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   against megabase JEPA, 18 genomes, at 30,000, with its own 100,000 beside it). Logs `pwf-megabase-everything-
   150k-*.log` and `sw-megabase-everything-150k.log`; results `probe-megabase-everything-150k-*.json` and
   `species-megabase-everything-150k.json`. The run keeps a checkpoint at 150,000 (`--keep` of the running job).
+- 15:55: **"Megabase JEPA, all data, without the contact maps" is queued: job 6990618, `--dependency=afterany:6979125`,
+  gpu13, so it starts when the megabase JEPA on all data ends (about 04:50 on 23 Dec).** Launcher
+  `jepatracks/launch-megabase-everything-without-contact-maps.sh` (code worktree run-239d0e0, `DRY=1` prints the
+  arguments); new source list `sources-masked-dnase-21dec/sources-krongenome-everything-1mb-without-contacts.json`
+  (the 1 Mb list with the human entry's 116 contact stores taken out; 861 of 862 entries identical, README line
+  added); output folder `jepatracks/megabase-everything-without-contact-maps`. Its arguments differ from the first
+  launch of job 6975066 in the source list and the missing `--contact-weight 0.5`, nothing else (diff of the two
+  lines). A check of a few steps on a small card is not possible at 1 Mb, so **its first 150 steps are the check:
+  when 6979125 ends, read the new job's log (the line of sources must name no contact maps, the loss must fall, the
+  rate about 1.07 s a step).** Readout waiters armed, `probe_when_full3.sh` pids 2897743, 2897745, 2897746: at
+  10,000, 20,000 and 30,000 against the control `megabase-everything-krongenome` at the same step, 1 Mb context
+  (results `probe-megabase-without-contact-maps-{10k,20k,30k}-against-with-contact-maps.json`). Due on 23 Dec at
+  about 08:10, 11:20 and 14:30 (the control took 9 h 24 min for 30,000 steps). Control at 30,000: 0.504. Announced
+  in JEPA (653911195, file `posts/megabase-without-contact-maps-queued.md`); kept table and state post carry it.
+  After it: megabase JEPA, 18 genomes, with the KronLSTM track encoder (its launcher exists), then the 6 Dec run.
