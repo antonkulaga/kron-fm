@@ -804,3 +804,7 @@ Anton asked for a review at 1920 × 1080. Done when Anton can see the comparison
 Done when the revised track table has been checked on Zulip and any missing matched comparison has been pointed out to the trainer. Use the live table because the confirmation post is unavailable.
 
 [Posted the matched scores](https://longevity-genie.zulipchat.com/#narrow/near/654073050). Both megabase JEPA columns appeared in the 23:22 per-track table. The renderer picks the latest checkpoint per family, so only the 30k head control was shown. Linked the early result to the matching 10k control in the same topic. The full board still lacked these rows at 23:22.
+
+### Training beyond the first frozen copy, 22 Dec
+
+[Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654072850). Done when the live progress of the separate encoder and head jobs, and the difference between training longer and finding an optimum, are clear in the JEPA topic.
