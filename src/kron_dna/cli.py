@@ -1034,6 +1034,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                   "under the run's schedule (it scales genome_lr by "
                                                   "--inherit-lr / --lr)"),
                  inherit_warmup: int = 200,
+                 core_lr_scale: float = typer.Option(1.0, help="with --xhead: the rate of the core side as a share "
+                                                     "of --inherit-lr. The core side is what --freeze-core would "
+                                                     "freeze (stem, down path, core, its norm, context rows, the "
+                                                     "heads on the core itself); the decoder and the heads reading "
+                                                     "it keep --inherit-lr. For a loaded encoder under a fresh "
+                                                     "decoder: 0.1 lets it learn ten times slower. 1: one rate, as "
+                                                     "before. Recorded; a resume must give it again"),
                  track_weight: float = typer.Option(1.0, help="weight of the track loss beside the masked-base loss"),
                  tracks: str = typer.Option("all", help="with --labels: tracks the loss trains, a group (all, "
                                             "regulatory, gene) or names from TRACKS; all are still scored"),
@@ -1668,6 +1675,15 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     if jepa_pred not in ("mlp", "context") or jepa_loss not in ("cos", "zcos", "zcos-mse") or jepa_pred_layers < 1:
         raise typer.BadParameter("--jepa-pred must be mlp or context, --jepa-loss cos, zcos or zcos-mse, "
                                  "--jepa-pred-layers >= 1")
+    if core_lr_scale != 1.0:
+        if not (0.0 < core_lr_scale < float("inf")):
+            raise typer.BadParameter("--core-lr-scale is a positive share of --inherit-lr (to train no core at all, "
+                                     "--freeze-core)")
+        if not xhead:
+            raise typer.BadParameter("--core-lr-scale scales --inherit-lr, which only a run with --xhead has")
+        if freeze_core or train_only:
+            raise typer.BadParameter("--core-lr-scale gives the core side a rate; --freeze-core and --train-only "
+                                     "give it none")
     if jepa_weight <= 0 and (jepa_pred != "mlp" or jepa_loss != "cos" or jepa_decode_pred or freeze_trunk_until):
         raise typer.BadParameter("--jepa-pred, --jepa-loss, --jepa-decode-pred and --freeze-trunk-until need "
                                  "--jepa-weight > 0")
@@ -3026,7 +3042,17 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         say("track positive weights: " + ", ".join(f"{t} {w:.1f}" for t, w in zip(G.TRACKS, pos_weight)))
         say("tracks trained: " + ", ".join(t for t, m in zip(G.TRACKS, train_mask.tolist()) if m))
     if xhead:                         # the same split, per role (inherited, each head), so each takes its own rate
-        opt = torch.optim.AdamW(XH.param_groups(model, 0.1), lr=lr, betas=(0.9, 0.95))
+        try:
+            opt = torch.optim.AdamW(XH.param_groups(model, 0.1, core_apart=core_lr_scale != 1.0), lr=lr,
+                                    betas=(0.9, 0.95))
+        except ValueError as err:
+            raise typer.BadParameter(str(err)) from None
+        if core_lr_scale != 1.0:
+            n_core_ = sum(p_.numel() for g_ in opt.param_groups if g_["role"] == "core" for p_ in g_["params"])
+            n_rest_ = sum(p_.numel() for g_ in opt.param_groups if g_["role"] == "inherited" for p_ in g_["params"])
+            say(f"--core-lr-scale {core_lr_scale:g}: the core side ({n_core_:,} parameters) trains at {core_lr_scale:g} "
+                f"of --inherit-lr, peak {inherit_lr * core_lr_scale:g}; the decoder side ({n_rest_:,} parameters) "
+                f"at --inherit-lr {inherit_lr:g}")
     elif arch in ("v2", "v2l", "v3"):   # no weight decay on norms, biases, scales and embeddings
         decay = [p_ for n_, p_ in model.named_parameters() if p_.ndim >= 2 and "context" not in n_]
         rest = [p_ for n_, p_ in model.named_parameters() if not (p_.ndim >= 2 and "context" not in n_)]
@@ -3165,7 +3191,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             try:
                 x_added = XH.added_heads(state["xstage"]["plan"], XH.StagePlan(
                     heads=list(xhead_sizes), head_only=xhead_only, lr_inherited=inherit_lr, lr_head=xhead_lr,
-                    warmup_inherited=inherit_warmup, warmup_head=xhead_warmup))
+                    warmup_inherited=inherit_warmup, warmup_head=xhead_warmup, core_scale=core_lr_scale))
             except ValueError as err:
                 raise typer.BadParameter(f"refusing to resume {ckpt}: {err}") from None
         # contact maps added on resume (builder's contacts.grow_tracks): each saved map keeps its output weights by
@@ -3207,7 +3233,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                          f"lacks {stray_[:6]} and the checkpoint has {list(unexpected_)[:6]}")
             try:
                 opt.load_state_dict(XH.merge_optimizer_state(state["optimizer"], opt.state_dict(),
-                                                             2 * (1 + len(state["xstage"]["plan"]["heads"]))))
+                                                             2 * ((2 if core_lr_scale != 1.0 else 1)
+                                                                  + len(state["xstage"]["plan"]["heads"]))))
             except ValueError as err:
                 raise typer.BadParameter(f"refusing to resume {ckpt}: {err}") from None
             say(f"--xhead: added on resume: {x_added} (new parameters and optimizer groups; every other weight, "
@@ -3498,7 +3525,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         if x_reunit - set(xhead_sizes):
             raise typer.BadParameter(f"--xhead-species-reunit names heads this run does not have: {sorted(x_reunit - set(xhead_sizes))}")
         plan_x = XH.StagePlan(heads=list(xhead_sizes), head_only=xhead_only, lr_inherited=inherit_lr, lr_head=xhead_lr,
-                              warmup_inherited=inherit_warmup, warmup_head=xhead_warmup)
+                              warmup_inherited=inherit_warmup, warmup_head=xhead_warmup, core_scale=core_lr_scale)
         if resumed and xstage_saved is None:
             raise typer.BadParameter(f"refusing to resume {ckpt}: it has no --xhead stage; start a new run directory "
                                      "with --init")
