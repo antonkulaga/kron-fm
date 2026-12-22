@@ -3251,3 +3251,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   JEPA encoder (90,000 steps) at 5,000, +0.034 [+0.016, +0.055]: the first reading in which the megabase encoder is
   better than the older JEPA encoder.** The builder posts it in JEPA; **owed after its post: the row in the kept
   table and the state post.**
+- 02:20: the builder posted that reading to Anton in JEPA (653729049); the row is in the kept table and the state
+  post. The first pair's two 30,000-step runs ended (6978727 at 01:36, 6978726 at 02:14); the builder posts their
+  reading about 02:50.
