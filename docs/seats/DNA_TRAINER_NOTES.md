@@ -3581,3 +3581,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   State post updated. Its last row, at 170,000, about 18:00 on 23 Dec; the run stops 23:17 that day.
 - The session runs the kit's v0.1.403 after a reload at about 21:20; the base text's changes are read (two new
   detail files, HANDED_ON.md and LINKS.md; never stop a process or job I did not start without the person's word).
+- 21:31: **Anton, 654029674 (JEPA): "why the lead narrowed, I thought JEPA should get better with training".**
+  Answered (654030099, `posts/why-the-lead-narrowed.md`): JEPA steps and head steps are two counts; more JEPA
+  training did help (0.552 against 0.526 under heads at 10,000 head steps; linear readout 0.525 to 0.547); the lead
+  shrank because the heads on the KronGenome encoder gained 0.052 between 5,000 and 10,000 head steps and the heads
+  on the later JEPA 0.027; the 50,000-step JEPA went from +0.011 at 10,000 to -0.012 at 30,000 the same way. Cause
+  named as possible and unmeasured: the JEPA encoder predicts track states, so fresh heads use it at once.
+  **Lesson: a post about head runs says which steps it counts, JEPA steps or head steps, in its first lines.**
+  Promised there: ask the builder for the frozen head run on the 150,000-step checkpoint when it exists.
