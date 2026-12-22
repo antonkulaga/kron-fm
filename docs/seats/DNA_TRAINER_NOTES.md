@@ -3410,3 +3410,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   6986339; reports about 08:30) and now starts each pair by itself two minutes after the files appear; the last
   pair's score about 11:25 (653786210). **A message another seat must act on at once is a request: no `info:` at
   its head.** No further notice per pair from me; the background wait for step 3,000 only checks the rate.
+
+22 Dec 08:22 CET. **Head runs at 10,000 steps: the frozen encoder is further ahead; a fourth run with a lower rate for the encoder is asked of the builder.**
+- **The builder's post (653789751): "the encoder trained too" 0.321 and "from random weights, everything trained"
+  0.296 against the frozen run's 0.526: -0.205 [-0.234, -0.172] and -0.230 [-0.268, -0.192]; the trained run minus
+  the random-start run +0.025 [+0.014, +0.039] (+0.052 at 5,000). The two runs that train everything have RNA-seq
+  near zero.** Its guess, not measured: one rate (4e-4) for fresh heads and the loaded encoder. Final scores: the
+  frozen run about 13:15, the other two about 23:45.
+- **Asked of the builder (653793207, `wait:`, reply by 09:00): "the encoder trained too, at a tenth of the
+  learning rate", controls the trained and the frozen run at equal steps, 10,000 steps with scores at 5,000 and
+  10,000, resumable; `--inherit-lr` or a new option is its call. Told Anton in JEPA (653793392), with the cost and
+  that he can say no (D17: no go needed).** Owed: its job and first-score time in JEPA, its row in the kept table.
+- Kept table and state post carry the 10,000 scores.
+- Tuning runs: `checkpoint-step3000.pt` kept at 08:16 in both (67 minutes for the third thousand); loss on held-out
+  DNA 1.6875 and 1.6885 (these windows change at each evaluation; both runs move together). The end stays about
+  10:35. The builder scores the pairs by itself; its reports of 1,000 and 2,000 are due about 08:30.
