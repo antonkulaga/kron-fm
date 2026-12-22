@@ -3506,3 +3506,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   whole suite: job 6988244 on gpu3, due about 15:45 (output `.worktrees/pytest-22dec-afternoon-6988244.out`).**
   On a pass: `git merge main` in the worktree, `git merge --ff-only merge-22dec-afternoon` in the clone, push,
   remove the worktree and branch, tell the builder. On a failure: read it, tell the builder, land nothing.
+- 14:50: **Anton, JEPA 14:44 (653889298, the same words in general chat 653889236): "do you have an arm to train
+  heads+encoder together? And how our best JEPA compares to krongenome".** Answered in JEPA (653889612, file
+  `posts/heads-and-krongenome-answer.md`): three runs train the encoder too (full rate 0.321 against the frozen
+  0.526 at 10,000, behind; a tenth of the rate 0.458 against 0.472 at 5,000, level; random start 0.296, behind);
+  frozen megabase JEPA encoder 0.558 against the frozen KronGenome encoder 0.570 under the same heads at 30,000,
+  -0.012 [-0.030, +0.018], level; for scale the whole frame + protein model scores 0.655. Named what can still
+  move it: the 100,000-step encoder's head run (first score 17:25), the 150,000-step end, and a head run on 1 Mb
+  windows, which does not exist yet. A pointer in general chat.
