@@ -5490,3 +5490,26 @@ tables for the tuning pairs from `report.json`.
   cells +0.0024 [-0.0021, +0.0073]; both runs level with the starting point. Filed in the paper repository
   (`file-pairs.sh` refreshes it; add the README row and the post by hand). The pair at 4,000 steps was written at
   09:25 and is being scored (6986844, 6986845, report 6986846); the pair at 5,000 follows at about 10:35.
+
+### State at 2026-12-22 11:08 CET: the donor score of the trainer's tuning runs is complete (final post 653831637, under 653611243)
+
+All five pairs scored (jobs exit 0), posted and filed in the paper repository. Donor run minus control run:
+
+| steps | all cells [95 %] | peak cells [95 %] |
+|---|---|---|
+| 1,000 | -0.0017 [-0.0031, -0.0002] | -0.0085 [-0.0144, -0.0029] |
+| 2,000 | +0.0008 [-0.0008, +0.0023] | +0.0100 [+0.0041, +0.0169] |
+| 3,000 | +0.0006 [-0.0005, +0.0019] | +0.0024 [-0.0021, +0.0073] |
+| 4,000 | +0.0005 [-0.0005, +0.0016] | +0.0017 [-0.0028, +0.0067] |
+| 5,000 | +0.0003 [-0.0008, +0.0013] | +0.0013 [-0.0032, +0.0062] |
+
+At 5,000 against the starting point (120,000 steps; +0.0117, +0.0390): donor run +0.0020 [+0.0007, +0.0034] all,
++0.0053 [-0.0003, +0.0123] peak; control run +0.0017 [+0.0006, +0.0029], +0.0041 [-0.0009, +0.0090]. Pearson on the
+reference 0.538 and 0.537 (start 0.522). Read: no measurable gain from donor windows; the tuning itself adds about
+0.002 in all cells in both runs. Posts: 653793624 (1,000 and 2,000), 653800191 (3,000), 653817175 (4,000).
+The waiter 6986341 ended by itself. `.worktrees/run-donor-score` can go once the megabase strand recheck at
+30,000 steps is done (it uses that worktree).
+
+Open now: the megabase readings (slow-encoder run at 5,000 about 13:25 and at 10,000 about 17:20; frozen run at
+30,000 about 13:15; trained and random-start runs at 30,000 about 23:45), the strand recheck of the frozen megabase
+run at 30,000.
