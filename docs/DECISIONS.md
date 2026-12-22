@@ -398,3 +398,26 @@ can teach the model the imputer’s biases. The masking and restart instructions
 Keep all eight ESM-2 missense scores as auxiliary targets in the protein task, four human and four mouse.
 They provide information from another modality. This supersedes the sentence in D23 that excludes every
 model output. A target’s source and purpose determine how it is used.
+
+## D25 — The JEPA gets both A100 cards of gpu13: longer JEPA training and the whole-model test at once; JEPA models are scored on the whole board (2026-12-22)
+
+[Anton chose “option 3”](https://longevity-genie.zulipchat.com/#narrow/near/654073784) of the trainer's
+[question in the JEPA topic](https://longevity-genie.zulipchat.com/#narrow/near/654073562) on 22 Dec.
+
+Decided: when the megabase JEPA on all data ends at 150,000 steps, it trains on to 300,000 steps, and at the same
+time a long head run tests the whole model (fresh KronGenome decoder and heads on the frozen encoder after 150,000
+JEPA steps, 1 Mb windows, 100,000 head steps). The second card comes from the 64 bp full run with the species
+sets, which pauses after a checkpoint and continues by itself when the JEPA's continuation ends.
+
+Why: Anton asked whether a JEPA model can beat the best KronGenome, and why heads were trained on an encoder
+after only 50,000 steps (“Are we training longer and optimized JEPA encoders to train heads on top of them?”).
+The JEPA has had about a tenth of the best KronGenome's training time, and its score still rose between 50,000
+and 100,000 steps.
+
+Rejected: the long head run alone, with the JEPA stopped for about 2.7 days; and the longer JEPA first, with the
+whole-model answer about two days later.
+
+Also decided on 22 Dec, [in Anton's words](https://longevity-genie.zulipchat.com/#narrow/near/654040602): “I pushed
+you to train JEPA on all data we train krongenome and even more and to score the same”. Every head-run
+checkpoint on a JEPA encoder goes through every test of the genomic benchmarks board, with its control under the
+same heads beside it.

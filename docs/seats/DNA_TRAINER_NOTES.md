@@ -3681,3 +3681,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   6990618's dependency, re-time the long head run and its waiters (labels say jepa150k). On option 3: stop C18
   at a checkpoint boundary only on his word, start the JEPA continuation on its card. When he answers: edit the
   kept copy to ✅ with the outcome, and write the decision into docs/DECISIONS.md.
+- 23:30: **Anton, 654073784: "option 3". Written as D25 (docs/DECISIONS.md); the kept copy in human decisions is ✅
+  (654073584); confirmed to him (reply under 654073784) with the corrected step: the 64 bp full run is at 129,000
+  and pauses at 132,000, and it loses about two days.**
+- **Armed, pid 2520741: `jepatracks/pause-64bp-and-continue-jepa.sh` (log `pause-64bp-and-continue-jepa.log`).**
+  It waits for the megabase JEPA job 6979125 to end with `checkpoint-step150000.pt`; then for the next new row of
+  the 64 bp full run's `eval_fixed.csv` (132,000, about 05:33) and its `checkpoint.pt` and `checkpoint-ema.pt`;
+  then `scontrol requeuehold 6980109` (checked on a throwaway job 6995619: allowed; the run's script resumes its
+  own checkpoint.pt when requeued); then submits the JEPA's continuation (`launch-megabase-everything.sh`, STEPS
+  300000, KEEP up to 300000, the 150,000 run's code `run-239d0e0`; the cosine restarts at half of the peak rate,
+  as it did at 30,000); then sets 6980109's dependency to that job and releases it. Each step that does not look
+  as expected stops the script with a line in the log and touches nothing further.
+  **At the wake after 05:35 on 23 Dec: read that log; check the new JEPA job's first steps (loss continuous with
+  150,000, 1.07 s a step, the right card); correct its comment's eta; arm the readouts for 200,000, 250,000 and
+  300,000 (`probe_when_full3.sh`, `species_when2.sh`); tell the builder the checkpoints' names; put the paused
+  run on the board's state and in the state post.** The long head run 6994790 starts at 04:50 on card 1 as queued.
