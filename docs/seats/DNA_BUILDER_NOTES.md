@@ -5300,3 +5300,22 @@ The job watcher wakes me at each score job's end. Still owed: megabase frozen at
 30,000 (about 12:55); the two encoder-trained runs at 5,000 (about 04:15), 10,000 (about 08:10), 30,000 (about
 00:05 on 23 Dec); the first pair at 30,000 (about 02:50; `python reading.py 30000`, under Anton's 653558404);
 the donor score of the 120,000-step checkpoint (about 04:30) and of the trainer's two tuning arms.
+
+### State at 2026-12-22 02:49 CET: the first pair's 30,000-step reading posted (653736785, under Anton's 653558404); the pair is finished
+
+Measured (score job 6984871, exit 0, 22 Dec 02:47; both training jobs ended with exit 0): fresh heads on the
+frozen JEPA encoder (90,000 steps) **0.532**, the same on the frozen KronGenome encoder **0.570**, difference
+**-0.038 [-0.062, -0.002]** on the board's 24 tracks, 11 / 13 tracks ahead. The course: -0.026 at 5,000, -0.025
+at 10,000, -0.038 at 30,000; the gap did not narrow, and its interval excludes zero only at the last step, by
+little. Where it sits: total RNA-seq -0.118 [-0.212, -0.029] (3 tracks), polyA plus RNA-seq -0.198 [-0.334,
++0.021] (2), PRO-cap -0.025 [-0.062, +0.033] (10); ATAC-seq +0.018 [+0.012, +0.024] (5 of 5 ahead on the JEPA
+encoder). Not measured: what the JEPA arm's fresh, frozen context and input rows cost it.
+
+Filed in the paper repository (README row, both JSON files, the post). The predictions the megabase readings
+need at 30,000 exist (`pred/pred_128bp_control-30000...`, `pred41/jepa-30000.npy`).
+
+`.worktrees/run-heads-frozen` stays until the three megabase runs end (about 23:25 on 22 Dec).
+
+Owed now: megabase frozen at 10,000 (about 04:35) and 30,000 (about 12:55); the two encoder-trained runs at
+5,000 (about 04:15), 10,000 (about 08:10), 30,000 (about 00:05 on 23 Dec); the donor score of the 120,000-step
+checkpoint (about 04:30) and of the trainer's two tuning arms (04:35 to 09:50).
