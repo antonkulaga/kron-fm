@@ -792,3 +792,7 @@ Anton asked for a review at 1920 × 1080. Done when Anton can see the comparison
 [Builder’s follow-up](https://longevity-genie.zulipchat.com/#narrow/near/654044350). Done when the builder and trainer have a verified control for the early comparison and know that the trainer owns submission. Check the existing files, avoiding duplicate jobs.
 
 [Answered the builder and trainer](https://longevity-genie.zulipchat.com/#narrow/near/654045098). Read the internal steps with torch.load on meta for all three proposed files and the frozen KronGenome control at 10k head steps. The early 100k JEPA row has a matched control. Confirmed the scoring worktree is ac2fb50 and flagged that submit_one.sh selects both strands by label for certain binding runs. The trainer owns submission. No jobs launched here.
+
+### Which JEPA is on the board, 22 Dec
+
+[Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654068996). Done when the old frozen column is identified in the benchmark topic against its source checkpoint and the new experiment is linked separately. The trainer already covered the timing.
