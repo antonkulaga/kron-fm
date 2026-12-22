@@ -3455,3 +3455,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   donor run's log counts 789 donor windows over the 5,000 steps (168 in the last 1,000, of 53 people); held-out
   loss at step 5,000 is 1.471 bits per base in both. The builder scores the last pair itself (about 11:20); the
   verdict for Anton follows in fine-tuning. Two small cards on gpu3 are free again.
+- 11:15: **the donor tuning's verdict is out: no measurable gain from donor windows at 5,000 steps (the builder's
+  final score, 653831637).** Donor run +0.0137, control +0.0134, donor minus control +0.0003 [-0.0008, +0.0013]
+  in all cells and +0.0013 [-0.0032, +0.0062] in peak cells (the top 5 % of cells by mean measured signal): level.
+  Against the starting point (+0.0117): donor +0.0020 [+0.0007, +0.0034], control +0.0017 [+0.0006, +0.0029],
+  both ahead in all cells, level in peak cells. Pearson on the reference 0.538 and 0.537 (start 0.522). The dose
+  was small: 789 donor windows and 161 missed draws in 5,000 steps, so about 1,900 windows were of the primary
+  genome. Said to Anton in fine-tuning (653832041, file `posts/donor-tuning-verdict.md`), with the default: no
+  further ATAC-seq tuning run on my own, the RNA pilot (506 MAGE people in training) is the more telling test,
+  and a stronger ATAC-seq test (a donor window at every human step, 20,000 steps, about a day on two small
+  cards) only on his word. The announcement 653755846 carries the final table; the state post is updated; a
+  milestone is posted (`posts/milestone-2026-12-22-donor-tuning.md`); the builder is answered (653832390).
