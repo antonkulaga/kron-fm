@@ -823,3 +823,7 @@ Anton asked in DMs about missing subpopulations and an info icon for how the ref
 
 [Replied on finer inference](https://longevity-genie.zulipchat.com/#narrow/near/654076714). Compare reference coverage first, then the matching method on the same panel, withholding entire regions to measure false specificity. Confirmed eyes on all three DMs and checked the rendered answers. [Sent the component preview](https://longevity-genie.zulipchat.com/#narrow/near/654077667) and [sent the tested patch to the report team](https://longevity-genie.zulipchat.com/#narrow/near/654077760). The isolated preview uses two real saved records with no panel recorded. Both explanations worked in Chromium using hover, keyboard and touch, without overflow at desktop and both phone widths. Both focused suites passed, 61 tests total.
 Waiting for the report owner to take integration. Check the original request by 00:01 CET on 23 December and follow the kit's silent-seat procedure if needed. Verify the integrated report on acknowledgement. No edits to the other worktree.
+
+### Improvements for the megabase JEPA, 22 Dec
+
+[Anton asks about training, inputs and heads](https://longevity-genie.zulipchat.com/#narrow/near/654078300). Done when the JEPA thread has a ranked test plan tied to the measured gaps, the actual code and matched controls, with criteria to choose the next experiment. Suggestions only.
