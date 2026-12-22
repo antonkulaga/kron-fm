@@ -3704,3 +3704,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   `jepa50k-frozen-heads-30k`: genic 0.712 / 0.580, tracks 0.558. The label is now in `panel/auto_panel.done`.
   **Owed at about 03:30: the four-row table in JEPA with the controls' variant tests; check the board post shows
   the rows; the kept JEPA table gets D25's plan and these rows.**
+- 23:44: astra (654079358): in the frozen JEPA head-run checkpoint every extra input weight and context row is zero after 10,000 head steps, KronGenome's are learned; a training difference, not a proven cause. Asked the builder (reply under it, wait:, by 02:00): on the 150,000-step encoder run a pair on small cards, frozen as before and the same with these rows trained; if the second is ahead at 10,000 head steps, restart the long head run 6994790 with those rows trained. The long run starts frozen as queued.
