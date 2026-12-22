@@ -3513,4 +3513,5 @@ everything is behind the 18-genome megabase run at equal steps.**
   frozen megabase JEPA encoder 0.558 against the frozen KronGenome encoder 0.570 under the same heads at 30,000,
   -0.012 [-0.030, +0.018], level; for scale the whole frame + protein model scores 0.655. Named what can still
   move it: the 100,000-step encoder's head run (first score 17:25), the 150,000-step end, and a head run on 1 Mb
-  windows, which does not exist yet. A pointer in general chat.
+  windows, which does not exist yet. The copy in general chat was gone from the server when I answered, so no
+  pointer went there.
