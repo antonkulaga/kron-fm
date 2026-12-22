@@ -3653,3 +3653,17 @@ everything is behind the 18-genome megabase run at equal steps.**
   scores, one new small table) and state post (two rows now at 30,000, running row, next item 1) re-kept.
   The board's own 24-track benchmark agrees with the builder's scoring on the three head-run checkpoints
   (`tracks24.tsv`: 0.570, 0.558, 0.552), so the head-run scores and the board's 0.655 are on one scale.
+- 23:17: **Anton, 654068996 (genomic benchmarks): "do we have here any new JEPA experiments?"** Answered
+  (`posts/board-jepa-status-22dec.md`): none yet; the four rows with their due times (23:45, 01:00, 02:15, 03:30;
+  the cluster runs about three panel node-jobs at a time). Astra (654069648): the per-track table still showed the
+  older JEPA. **Changed, not created today: `eval2080/board/render.py` (four NAME entries for the head-run
+  families) and `render_tracks.py` (FAMILY: the three head-run families and the long run replace `jepaheadsA`;
+  a third tuple element names the step word); backups `.bak-22dec-2320`. Both parse and render.** Labels
+  `krongenome-frozen-heads-30k`, `jepa50k-frozen-heads-30k`, `krongenome-frozen-heads-10k` appended to
+  `panel/auto_panel.done`, so the board loop records their rows. **`jepa100k-frozen-heads-10k` is NOT in that
+  file yet: a background wait of mine runs `report_one.sh` on it when its jobs end, and the loop must not merge at
+  the same time. Append it after that report, then check the board post shows the row.** Later labels to append:
+  `jepa100k-frozen-heads-30k` (after about 04:15) and the long run's `jepa150k-long-heads-1mb-<N>k`.
+  The board's main table keeps one row per family at its latest head step, so the 10,000-step control shows only
+  in the JEPA topic's table. Gene finding is recorded by itself (`genes.tsv`, `genes6.tsv`):
+  krongenome-frozen-heads-30k 0.773 on 3 species, 0.703 on 6.
