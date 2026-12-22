@@ -3545,3 +3545,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   about 08:10, 11:20 and 14:30 (the control took 9 h 24 min for 30,000 steps). Control at 30,000: 0.504. Announced
   in JEPA (653911195, file `posts/megabase-without-contact-maps-queued.md`); kept table and state post carry it.
   After it: megabase JEPA, 18 genomes, with the KronLSTM track encoder (its launcher exists), then the 6 Dec run.
+- 15:58: **Anton, JEPA 15:55 (653911306), under the announcement: "Why no contact maps wtf?"** Answered (653911921,
+  file `posts/why-without-contact-maps.md`): the contact maps stay in the main run; the queued run removes them
+  once to measure what they add at 1 Mb, since at 131 kb no gain could be measured; he can swap the order or drop
+  the test before 04:50 on 23 Dec. The announcement's first sentence now says that it is a test and that the main
+  run is unchanged. **Lesson for this seat: a run that leaves a part out is announced by its question first ("a
+  test of what X adds"), and the post says in its first lines that the main run keeps X.** If he says no: `scancel
+  6990618`, stop the three waiters (pids 2897743, 2897745, 2897746, looked up with `ps` first), queue the next run.
