@@ -3444,3 +3444,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   control +0.0006 [-0.0005, +0.0019] in all cells and +0.0024 [-0.0021, +0.0073] in peak cells; both level with
   the starting point. Three pairs, three verdicts (behind, ahead in peaks, level): no steady gain so far. The
   progress table in fine-tuning has the row (653755846).
+- 10:10: the tuning runs at 4,000 steps (the builder, 653817175; checkpoints written 09:25): donor run +0.0138,
+  control +0.0134, donor minus control +0.0005 [-0.0005, +0.0016] in all cells and +0.0017 [-0.0028, +0.0067] in
+  peak cells: level. **Both runs are now above the starting point in all cells** (donor +0.0022 [+0.0008,
+  +0.0037], control +0.0017 [+0.0005, +0.0029]); in peak cells both are level with it. Pearson on the reference
+  0.539 and 0.538, the starting point 0.522. The progress table in fine-tuning has the row (653755846). The last
+  pair is written about 10:35; the builder's score about 11:20, then the verdict for Anton.
