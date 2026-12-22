@@ -3254,3 +3254,7 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 02:20: the builder posted that reading to Anton in JEPA (653729049); the row is in the kept table and the state
   post. The first pair's two 30,000-step runs ended (6978727 at 01:36, 6978726 at 02:14); the builder posts their
   reading about 02:50.
+- 02:50: **the builder's first pair at 30,000 head steps (653736785): fresh heads on the frozen older four-window
+  JEPA encoder 0.532 against 0.570 on the frozen KronGenome encoder (frame + protein, 380,000), -0.038 [-0.062,
+  -0.002]; ATAC-seq +0.018 [+0.012, +0.024] higher, total RNA -0.118 [-0.212, -0.029] lower.** A paragraph in the
+  kept table. The megabase encoder's own 30,000 reading under the same heads comes about 12:55.
