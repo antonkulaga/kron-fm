@@ -3430,3 +3430,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   the run starts about 09:15 on a small card, set up for 30,000 steps and stopped at 10,000; scores posted about
   13:40 (5,000) and 17:40 (10,000). **Owed when its job number comes: one line to Anton in JEPA with the job and
   these times, and the row in the kept table.**
+- 08:24: **the builder's scores of the tuning runs at 1,000 and 2,000 steps (653793624), the person-specific score
+  in all cells: start +0.0117; donor run +0.0112 then +0.0114; control +0.0129 then +0.0106; donor minus control
+  -0.0017 [-0.0031, -0.0002] at 1,000 and +0.0008 [-0.0008, +0.0023] at 2,000 (peak cells -0.0085 then +0.0100).**
+  No gain yet, and the sign flips between checkpoints: the verdict waits for all five pairs (about 11:25). The
+  runs go on: nothing condemns them. The announcement in fine-tuning carries a progress table (653755846).
