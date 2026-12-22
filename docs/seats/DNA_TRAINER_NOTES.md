@@ -3696,3 +3696,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   150,000, 1.07 s a step, the right card); correct its comment's eta; arm the readouts for 200,000, 250,000 and
   300,000 (`probe_when_full3.sh`, `species_when2.sh`); tell the builder the checkpoints' names; put the paused
   run on the board's state and in the state post.** The long head run 6994790 starts at 04:50 on card 1 as queued.
+- 23:35: **First whole board row of a JEPA model, posted in JEPA (654076932, `posts/jepa-first-board-row.md`):
+  `jepa100k-frozen-heads-10k` binding 0.670 / chr8,9 0.658; HAR 0.688 / 0.732; vexseq 0.296; MFASS 0.260; eQTL
+  0.566 / 0.565; genic F1 0.715 on 3 species, 0.561 on 6; 24 tracks 0.552.** Complete KronGenome (framep14-380k):
+  0.683 / 0.678; 0.692 / 0.712; 0.398; 0.380; 0.580 / 0.575; 0.837; 0.751; 0.655. Control so far
+  (`krongenome-frozen-heads-10k`): genic 0.722 / 0.643, tracks 0.515; at 30k: 0.773 / 0.703, tracks 0.570;
+  `jepa50k-frozen-heads-30k`: genic 0.712 / 0.580, tracks 0.558. The label is now in `panel/auto_panel.done`.
+  **Owed at about 03:30: the four-row table in JEPA with the controls' variant tests; check the board post shows
+  the rows; the kept JEPA table gets D25's plan and these rows.**
