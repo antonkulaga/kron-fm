@@ -3500,3 +3500,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   04:25 on 23 Dec (30,000); the control scored 0.472, 0.526, 0.558. Said to Anton in JEPA; rows in the kept table
   and the state post. The builder's scripts take the encoder's step as a setting: the 150,000 run starts on my
   word tomorrow.
+- 14:32: **fifth merge of `dna-builder` (its 98d2935 `genome-train --core-lr-scale`, 57ce187 `track_bench_map
+  --strands-apart`, their tests and its notes; 7 files, 458 lines added): worktree
+  `.worktrees/merge-22dec-afternoon`, branch `merge-22dec-afternoon`, merge commit 590eb95, no conflict. The
+  whole suite: job 6988244 on gpu3, due about 15:45 (output `.worktrees/pytest-22dec-afternoon-6988244.out`).**
+  On a pass: `git merge main` in the worktree, `git merge --ff-only merge-22dec-afternoon` in the clone, push,
+  remove the worktree and branch, tell the builder. On a failure: read it, tell the builder, land nothing.
+- 14:50: **Anton, JEPA 14:44 (653889298, the same words in general chat 653889236): "do you have an arm to train
+  heads+encoder together? And how our best JEPA compares to krongenome".** Answered in JEPA (653889612, file
+  `posts/heads-and-krongenome-answer.md`): three runs train the encoder too (full rate 0.321 against the frozen
+  0.526 at 10,000, behind; a tenth of the rate 0.458 against 0.472 at 5,000, level; random start 0.296, behind);
+  frozen megabase JEPA encoder 0.558 against the frozen KronGenome encoder 0.570 under the same heads at 30,000,
+  -0.012 [-0.030, +0.018], level; for scale the whole frame + protein model scores 0.655. Named what can still
+  move it: the 100,000-step encoder's head run (first score 17:25), the 150,000-step end, and a head run on 1 Mb
+  windows, which does not exist yet. The copy in general chat was gone from the server when I answered, so no
+  pointer went there.
