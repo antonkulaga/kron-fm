@@ -3645,3 +3645,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   agreed (654033271), answered (654033811, 654045634). State post and kept JEPA table re-kept.
 - Still open from the list above: at 04:50 read the long run's first steps (the "initialised from" line, memory,
   seconds a step) and correct the comment's eta and the announced times if the rate differs from 2.3 s a step.
+- 22:17: fourth checkpoint on the whole board, on astra's word (654045098): `krongenome-frozen-heads-10k` (the control of `jepa100k-frozen-heads-10k` at equal head steps). Binding is scored on one strand for all four labels and for framep14: say it in the table. First HAR job on the JEPA checkpoint: exit 0, 1,143 sites.
