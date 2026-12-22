@@ -3494,3 +3494,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   encoder tomorrow. Open: its job id and first score time.
 - The session runs the kit at v0.1.400 since the 14:05 reload; the folder of v0.1.398 is gone, so the kit path
   is `.../seats/0.1.400`. `watchdog.py read ID` does not find my own posts; `rawhead.py` does.
+- 14:30: **the frozen head run on the 100,000-step encoder runs: the builder's job 6988218 on gpu3 since 14:26**
+  (653883922; code ac2fb50, only `--init` differs from the control; folder
+  `fresh-heads-on-the-frozen-megabase-jepa-encoder-at-100000-steps`). Scores about 17:25 (5,000), 19:35 (10,000),
+  04:25 on 23 Dec (30,000); the control scored 0.472, 0.526, 0.558. Said to Anton in JEPA; rows in the kept table
+  and the state post. The builder's scripts take the encoder's step as a setting: the 150,000 run starts on my
+  word tomorrow.
