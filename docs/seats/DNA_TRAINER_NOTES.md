@@ -3450,3 +3450,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   +0.0037], control +0.0017 [+0.0005, +0.0029]); in peak cells both are level with it. Pearson on the reference
   0.539 and 0.538, the starting point 0.522. The progress table in fine-tuning has the row (653755846). The last
   pair is written about 10:35; the builder's score about 11:20, then the verdict for Anton.
+- 10:35: **both tuning runs finished at 10:26, exit 0 (jobs 6985423, 6985424; 5 h 56 min each).** Checked: each
+  folder holds `checkpoint-step5000.pt` written 10:26 with step field 5000; the logs end `done ..., exit 0`; the
+  donor run's log counts 789 donor windows over the 5,000 steps (168 in the last 1,000, of 53 people); held-out
+  loss at step 5,000 is 1.471 bits per base in both. The builder scores the last pair itself (about 11:20); the
+  verdict for Anton follows in fine-tuning. Two small cards on gpu3 are free again.
