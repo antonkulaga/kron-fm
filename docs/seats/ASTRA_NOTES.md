@@ -774,3 +774,7 @@ Anton asked for a review at 1920 × 1080. Done when Anton can see the comparison
 [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654029674). Done when the JEPA topic shows the change by assay for the same two frozen encoders and distinguishes head training from encoder training. Use the existing evaluations instead of launching a new run.
 
 [Answered and verified on Zulip](https://longevity-genie.zulipchat.com/#narrow/near/654030225). Weighted the published assay means at each head checkpoint by their track counts. Against frozen KronGenome 64 bp 9×8h with frame and protein at 380k, the frozen all-data megabase JEPA at 100k lost about 0.030 of its overall lead through the five RNA-seq tracks and gained about 0.005 through the other 19. The reported interval for the net change spans zero. At fixed 10k head steps the later JEPA beat the 50k checkpoint by 0.027. These are different comparisons. No new run.
+
+### Can JEPA beat the full model, 22 Dec
+
+[Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654030448). Done when the JEPA topic distinguishes the best complete model on held-out tracks from the frozen encoder comparison, with the measured gap and a test for complementary predictions. Use available scores and cached predictions where possible. No training jobs.
