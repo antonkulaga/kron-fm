@@ -3240,3 +3240,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   at 140,000, 0.851 on 3 species against 0.820; 24 tracks 0.643 against 0.643.** State post updated. The run ends
   at its limit on 23 Dec 23:17 at about step 174,000; gpu11 drains, so its continuation needs another card:
   a question for Anton before then only if two runs then want one card.
+- 01:55: the builder's second correction (653715727, read at 01:12): the two runs that train the encoder do 2.9 s a
+  step, so their readings come about 04:15 (5,000), 08:10 (10,000) and 00:05 on 23 Dec (30,000); the frozen run is
+  unchanged (02:35, 04:35, 12:55). Kept table and state post updated. **Anton's question of 22:10 gets its first
+  answer about 04:15.**
