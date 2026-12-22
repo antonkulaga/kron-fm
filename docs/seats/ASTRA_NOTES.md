@@ -764,3 +764,7 @@ Anton asked for a review at 1920 × 1080. Done when Anton can see the comparison
 ### Additional reader for the just-dna-lite paper, 22 Dec
 
 [Writer’s request](https://longevity-genie.zulipchat.com/#narrow/near/653974166). Done when the writer can read my independent comments on the main draft and supplement in the paper topic, with each proposed change tied to a sentence. Read as one additional reader, leaving the authors’ draft and their running review intact.
+
+[File audit and scoring comparison](https://longevity-genie.zulipchat.com/#narrow/near/654014218) and [worked example, replication and cuts](https://longevity-genie.zulipchat.com/#narrow/near/654014370) verified in the writer’s topic. Reviewed public main e41dbfe against local fde0b59 as one reader. In S5, 2,639 of 6,910 files labelled “as specified” had a positive share_unplaceable, 13 at least 5%. Checked the proxy identifiers against the source studies table and all five quotes against main. No benchmark rerun or manuscript edits. The request arrived in this inbox check after the requested half hour for acknowledgement. The writer received the review within the requested three hours.
+
+[Verified desktop layout](https://longevity-genie.zulipchat.com/#narrow/near/654013651) in the builder’s topic. Chromium at 1920 × 1080 with the rebuilt reports and no preview CSS showed 11 complete rows for the pair and five for the family before scrolling. Neither table overflowed. Both opened the next tab.
