@@ -754,3 +754,5 @@ Done on 22 Dec. The [writer posted all 14 rules](https://longevity-genie.zulipch
 ### Sample editor and report review, 22 Dec
 
 [Anton requested two reviews](https://longevity-genie.zulipchat.com/#narrow/near/653963985). Done when three simulated readers have tried the editor and public reports at desktop and phone widths, the implementation has been checked independently, and both posts are visible in the comparison topic. No changes to the shared samples.
+
+[Reader walkthrough](https://longevity-genie.zulipchat.com/#narrow/near/653966307), [implementation review](https://longevity-genie.zulipchat.com/#narrow/near/653966560), [family navigation](https://longevity-genie.zulipchat.com/#narrow/near/653966970) verified on Zulip. Chromium against the served UI and saved reports, all writes intercepted. Both sample editor draft loss sequences reproduced. Reviewed just-dna-lite 38b9613, before the pending build display changes. The comparison suite passed 36 tests. Synthetic rows showed order-dependent calls and a difference due to phase notation alone. On retest check those cases plus the phone overview. Lead and builder own the changes.
