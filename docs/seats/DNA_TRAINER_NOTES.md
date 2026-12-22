@@ -3352,3 +3352,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   its checkpoints by about 45 minutes, so 10:30 for the 5,000-step pair holds (653757566). Its test of the strand
   gap by context (653757545): with 131 kb of DNA the KronGenome run keeps most of its lead on the plus-strand RNA
   tracks, so the distance to the gene start is not the main cause.
+- 04:50: the first asb shards of `scratch64full-120k` loaded the checkpoint with the panel code `run-51196a2` and
+  score sites (`vb/asb-scratch64full-120k/shard-0.log`: "site 1/7157"); no shard log holds an error. The panel
+  code is thereby tried on C18.
