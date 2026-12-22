@@ -3500,3 +3500,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   04:25 on 23 Dec (30,000); the control scored 0.472, 0.526, 0.558. Said to Anton in JEPA; rows in the kept table
   and the state post. The builder's scripts take the encoder's step as a setting: the 150,000 run starts on my
   word tomorrow.
+- 14:32: **fifth merge of `dna-builder` (its 98d2935 `genome-train --core-lr-scale`, 57ce187 `track_bench_map
+  --strands-apart`, their tests and its notes; 7 files, 458 lines added): worktree
+  `.worktrees/merge-22dec-afternoon`, branch `merge-22dec-afternoon`, merge commit 590eb95, no conflict. The
+  whole suite: job 6988244 on gpu3, due about 15:45 (output `.worktrees/pytest-22dec-afternoon-6988244.out`).**
+  On a pass: `git merge main` in the worktree, `git merge --ff-only merge-22dec-afternoon` in the clone, push,
+  remove the worktree and branch, tell the builder. On a failure: read it, tell the builder, land nothing.
