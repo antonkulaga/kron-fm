@@ -3563,3 +3563,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   the KronGenome run (0.515) -0.016 [-0.033, +0.012], level. It goes on to 30,000 as job 6990992 (score about 10:15
   on 23 Dec). The two full-rate runs end about 23:30 today. Kept table (two new small tables, the lead paragraph)
   and state post (lead sentence, two new rows, 10,000-step rows) re-kept at 17:22.
+- 19:36: **Builder (653989097): the frozen head run on the megabase JEPA, all data, at 100,000 steps scores 0.552
+  after 10,000 head steps, still ahead of the same heads on the frozen KronGenome encoder (0.515): +0.037 [+0.025,
+  +0.053], 22 of 24 tracks, all five assays.** Against the frozen run on the 50,000-step encoder (0.526): +0.027
+  [+0.014, +0.045], ahead, 19 of 24. The lead narrowed from 0.062 at 5,000 head steps; the earlier frozen run lost
+  0.022 against KronGenome between 10,000 and 30,000, which here would leave about 0.015. Final score about 04:40
+  on 23 Dec (job 6988218); the milestone waits for it. Kept table (row, lead paragraph, one new small table) and
+  state post (lead, the two rows now at 10,000 steps) re-kept at 19:35. Megabase JEPA, all data: step 118,100 at
+  19:22, about 1.06 s a step with its checkpoints, so the end stays about 04:50 on 23 Dec.
