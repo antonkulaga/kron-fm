@@ -3355,3 +3355,18 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 04:50: the first asb shards of `scratch64full-120k` loaded the checkpoint with the panel code `run-51196a2` and
   score sites (`vb/asb-scratch64full-120k/shard-0.log`: "site 1/7157"); no shard log holds an error. The panel
   code is thereby tried on C18.
+
+22 Dec 05:38 CET. **The builder scored the tuning runs' starting point; the tuning runs are at step 700 and end about 10:05; the full run's 24 tracks at 120,000 are 0.618, not shown to differ from 115,000.**
+- **The builder (653764012): the person-specific score of the full run at 120,000 is +0.0117 [+0.0090, +0.0144] in
+  all cells and +0.0390 [+0.0271, +0.0509] in peak cells, level with 115,000 (+0.0004 [-0.0013, +0.0020]); label
+  `before-tuning-120000`.** This is the starting value for both tuning runs.
+- **Tuning runs: step 700 at 05:35, 3.6 s a step over steps 300 to 700; training began about 04:52 after 22
+  minutes of loading. Step 1,000 with its kept checkpoint comes about 05:55, the end about 10:05, the builder's
+  score of the last pair about 10:50.** Comments updated (eta 10:05). **Anton was told 09:45 and 10:30: correct it
+  in fine-tuning when the step-1,000 checkpoints fix the rate.** Both runs show the same single high losses
+  (3.1 and 20.0 at step 400, 7.1 at step 700): the same data order; look at the held-out value at 1,000.
+- **Full run at 120,000, 24 tracks (job 6985487): 0.618 against 0.633 at 115,000, -0.015 [-0.027, +0.003], not
+  shown to differ; the fall sits in PRO-cap (-0.026 [-0.048, +0.009], the head `tss890`); ATAC-seq and histone
+  are unchanged.** The comparison with 110,000 (0.610) runs in the background of this session. The other board
+  jobs still run or wait (har started 05:25). **One milestone line when the row is whole, by the writing rules,
+  led by the loss on held-out DNA (1.636 at 120,000; 1.625 to 1.633 over the five evaluations before).**
