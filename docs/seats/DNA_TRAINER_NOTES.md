@@ -3466,3 +3466,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   and a stronger ATAC-seq test (a donor window at every human step, 20,000 steps, about a day on two small
   cards) only on his word. The announcement 653755846 carries the final table; the state post is updated; a
   milestone is posted (`posts/milestone-2026-12-22-donor-tuning.md`); the builder is answered (653832390).
+- 13:21: **the frozen head run finished: 0.558 at 30,000 head steps (the builder, 653862254).** Against the
+  KronGenome encoder under the same heads (0.570): -0.012 [-0.030, +0.018], level; against the older JEPA
+  encoder (0.532): +0.026 [+0.011, +0.040], ahead. By assay against KronGenome: ATAC-seq +0.019 ahead, total
+  RNA-seq -0.065 behind, the rest level. The gap to KronGenome moved by -0.022 [-0.035, +0.001] from 10,000 to
+  30,000: not shown to change. **The slow-encoder run (a tenth of the learning rate, job 6986598) at 5,000
+  steps: 0.458**, +0.154 [+0.113, +0.193] ahead of the full-rate trained run (0.304) and -0.014 [-0.044, +0.021]
+  level with the frozen run (0.472); behind the frozen run on the five RNA-seq tracks (653864639). Its 10,000
+  score about 17:20; the builder lets it go on to 30,000 if it is still clearly ahead of the trained run. The
+  strand recheck at 30,000 (653862438): the plus channel no longer wins; the weak plus-strand RNA-seq tracks are
+  smaller with the megabase encoder and still there. Kept table and state post updated (backups `.bak-1320`).
