@@ -5417,3 +5417,20 @@ Pearson on the reference 0.5224 (0.5047 at 115,000). Filed in the paper reposito
 Next: when the trainer says a pair of tuning checkpoints is written (first about 05:35), `sh pair.sh K` in
 `$SCRATCH/kron-dna-build/donor-score`; the report job's end is the wake; post both runs' scores and the paired
 difference under 653611243 in the same table form.
+
+### State at 2026-12-22 07:42 CET: the tuning pairs at 1,000 and 2,000 steps are being scored; a waiter starts the later pairs
+
+The trainer's notices of a written pair open with `info:`, so they do not wake this seat: the pairs of 06:00 and
+07:09 waited until 07:38 (a job's end woke me). Fixed: `pair-wait.sbatch` (job 6986341, one core) starts
+`pair.sh K` for 3,000, 4,000 and 5,000 as soon as both files are two minutes old; each report waits for the report
+before it (`AFTER=JOBID`). `pair.sh` now keeps a pair off every node where a card job of mine runs: six jobs had
+landed on gpu2 (four cards) and two waited.
+
+- 1,000 steps: jobs 6986342, 6986343 (gpu4), report 6986344. 2,000 steps: 6986338, 6986339 (gpu2), report 6986340.
+- The trainer's times: pairs at about 08:18, 09:27 and 10:36; each score about 45 minutes later, the last about 11:25.
+- Megabase, trained and random-start runs at 10,000 steps: score jobs 6986333, 6986334 started 07:37.
+- The smoke run's two checkpoints in `$SCRATCH/kron-dna-build/donor-draw/smoke1` removed (small files kept).
+
+Next: at each report's end read `validation-8-people/report.json`, post under 653611243 (both runs, the paired
+difference with its verdict), add the row to the paper repository; at the megabase score jobs' end
+`reading-megabase.py 10000`, reply under Anton's 653662904.
