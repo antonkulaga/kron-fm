@@ -5349,3 +5349,22 @@ Done for it: my readings 653736785 (first pair, 30,000) and 653729049 (megabase,
 that form with short names (frozen run, trained run, random-start run, KronGenome run, older JEPA run).
 `reading.py` (the first pair) is finished with and unchanged. I keep no state message and no milestones, so the
 secretary's request (653744662) asks nothing more of me.
+
+### State at 2026-12-22 04:14 CET: the trained and random-start runs at 5,000 steps posted (653750401); the strand test posted (653752178)
+
+**Frozen against trained, first scores (5,000 steps; under Anton's 653662904).** Frozen run 0.472; trained run
+(the megabase JEPA encoder trained too) 0.304; random-start run 0.252. Trained minus frozen -0.168 [-0.203,
+-0.130], 3 of 24 tracks ahead; random-start minus frozen -0.220 [-0.264, -0.171]; trained minus random-start
++0.052 [+0.035, +0.068], 23 of 24. The trained run's RNA-seq tracks score 0.05 to 0.09 (frozen 0.43 to 0.49).
+Not measured: why; the heads and the encoder share one learning rate (4e-4, warmup 500), and no run with a
+lower encoder rate exists (the trainer said such a run would be a fourth, separately named one).
+
+**The strand test (job 6985174, exit 0).** On the older JEPA encoder at 30,000 steps the plus-strand RNA-seq
+tracks are weak in both the forward and the reverse prediction, the minus-strand ones strong in both: not the
+head's plus channel, not the DNA's direction. One window (chr8:122,904,451-123,035,523) carries much of the
+BLaER1 plus gap. The frozen megabase run at 5,000 steps has a channel effect instead (plus channel better on
+either strand): to look at again at 30,000 steps (`ITEMS="megabase-jepa-encoder-30000=..." sbatch ... strands.sbatch`,
+then `strands-reading.py`). The ridge regression's option is not built; left unless asked.
+
+Both filed in the paper repository. The full run stood at step 119,000 at 04:05: its 120,000-step checkpoint
+(for the donor score) did not exist yet; the trainer names it.
