@@ -3303,3 +3303,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   flipped channel equals its partner's plain values, r 1.0000.** Not tested: the scoring side (plain windows only).
   Proposed to the builder: score the held-out windows reverse-complemented, to tell the channel from the reading
   direction; the probe has no option for it; asked whether it adds it.
+- 03:37: the secretary took the request from the writer's copy and asked every seat for its state message and its
+  last three milestones (653744662). Mine are done and reported there: state 639445639, milestones 653711312,
+  653688778 and 653324907 (the 6 Dec run at 210,000; dense copy `milestone-210k-6dec.md.dense`). Astra and the
+  writer had also answered Anton's two requests; three answers stand in general chat.
