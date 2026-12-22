@@ -3307,3 +3307,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   last three milestones (653744662). Mine are done and reported there: state 639445639, milestones 653711312,
   653688778 and 653324907 (the 6 Dec run at 210,000; dense copy `milestone-210k-6dec.md.dense`). Astra and the
   writer had also answered Anton's two requests; three answers stand in general chat.
+
+22 Dec 04:05 CET. **Frozen heads are far ahead of training everything together at 5,000 head steps; the builder told Anton; the kept table and the state post have it.**
+- **Read from the builder's score logs (6985197, 6985196): "the encoder trained too" 0.304 and "from random weights,
+  everything trained" 0.252, against 0.472 for the frozen megabase encoder: -0.168 [-0.203, -0.130] and -0.220
+  [-0.264, -0.171]; the JEPA weights still give +0.052 [+0.035, +0.068] over random weights.** The builder posted
+  it under Anton's question of 22:10 (653750401). **The head-run section of the kept table is rewritten by the
+  writing rules (tables, short names); the state post leads with it.** Next scores: the frozen run at 10,000 about
+  04:35, the other two about 08:10; 30,000 about 12:55 and about 00:05 on 23 Dec.
+- The builder runs the strand test on its two finished head runs (job 6985174; its table about 04:30).
