@@ -750,3 +750,7 @@ Done on 22 Dec. The [writer posted all 14 rules](https://longevity-genie.zulipch
 [Verified the builder’s fix](https://longevity-genie.zulipchat.com/#narrow/near/653890047) at 62dbcd6 in Chromium with writes intercepted. Name and About kept Retry after a failed second save and the new text after two successful saves. The card matched the saved name.
 
 [Answered Anton in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/653889759) after verifying both joint runs in the queue. The completed comparison uses the frozen encoder at 50,000 steps. The later encoder has a linear readout and its frozen head run is in progress. The builder owns scoring.
+
+### Sample editor and report review, 22 Dec
+
+[Anton requested two reviews](https://longevity-genie.zulipchat.com/#narrow/near/653963985). Done when three simulated readers have tried the editor and public reports at desktop and phone widths, the implementation has been checked independently, and both posts are visible in the comparison topic. No changes to the shared samples.
