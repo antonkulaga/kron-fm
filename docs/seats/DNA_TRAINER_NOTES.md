@@ -3589,7 +3589,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   named as possible and unmeasured: the JEPA encoder predicts track states, so fresh heads use it at once.
   **Lesson: a post about head runs says which steps it counts, JEPA steps or head steps, in its first lines.**
   Promised there: ask the builder for the frozen head run on the 150,000-step checkpoint when it exists.
-- 21:40: **Anton, 654030448 (JEPA): "So my question with JEPA is there a way we can beat our best krongenome or
+- 21:35: **Anton, 654030448 (JEPA): "So my question with JEPA is there a way we can beat our best krongenome or
   not?"** Astra took the gap analysis (654030855). Answered with the runs (654031523,
   `posts/can-jepa-beat-krongenome.md`): no JEPA model was trained as a whole model yet; the best KronGenome (about
   0.655 on the board) had heads for 380,000 steps, 1 Mb windows and the encoder trained along; the head runs had
@@ -3612,3 +3612,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   background wait reports it.** Builder asked (654032301, reply by 23:30): read the script, say if the recipe
   should differ for a long run; later run its 131 kb frozen head run on the 150,000-step encoder and score my
   kept checkpoints with its scoring job. **Queue the run after the smoke passes and 23:30 or the builder's word.**
+- 21:56: **Smoke 6994704 passed (exit 0, 20 steps, 0.225 s a step at 131 kb, 3.5 GiB; load as run A: 58,400,757
+  frozen, 23,458,346 train). The long head run is QUEUED as job 6994790** (`afterany:6979125`, gpu13, args as planned
+  above; the keeper also copies `checkpoint-ema.pt`, the builder's point in 654033271, answered 654033811). **Job
+  6990618 (without contact maps) now depends on `afterany:6994790`.** The usage limit was reached here. STILL OWED:
+  announce the queued run in JEPA with its due times (10,000 at about 11:15 on 23 Dec, end about 21:00 on 25 Dec; say
+  that early scores are at a high learning rate and that about 376,000 input and context weights of the JEPA side
+  stay random); update 6990618's comment eta (now after 25 Dec 21:00) and the state post's queue; arm the board
+  waiters for the kept checkpoints; stop or re-time the three waiters of 6990618 (pids 2897743, 2897745, 2897746);
+  one plain line to the builder when `checkpoint-step150000.pt` exists; at the start read the run's first steps.
