@@ -1253,8 +1253,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                   "JEPA). Recorded; a resume must give it again"),
                  train_only: str = typer.Option("", help="train only the named parameters, everything else frozen "
                                                 "and in inference mode; comma separated, in --init-fresh's words: "
-                                                "'decoder', 'heads', or a state prefix such as head (the masked-base "
-                                                "head) or xheads.reporter. Narrower than --freeze-core, which trains "
+                                                "'decoder', 'heads', a state prefix such as head (the masked-base "
+                                                "head), xheads.reporter or context (the context rows), or stem.extra: "
+                                                "the stem's --n-in-extra input channels alone, its 6 base channels "
+                                                "and bias kept bit for bit. Narrower than --freeze-core, which trains "
                                                 "the whole readout; not with it. Recorded; a resume must give the "
                                                 "same list"),
                  init_fresh: str = typer.Option("", help="with --init: parts of the checkpoint that are NOT loaded, "
@@ -4494,11 +4496,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             for n_, p_ in model.named_parameters():
                 if not n_.startswith(("jepa_pred.", "jepa_tracks.")):     # the predictor and its track readout
                     p_.grad = None
+        G.keep_stem_base(model, after_step=False)      # --train-only stem.extra: no gradient to the base columns
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         if xstage is not None:          # each group's rate: the run's schedule (the line above) as a share of --lr,
             x_rates = XH.set_rates(opt, xstage, sorted(x_step),               # times the group's own peak and warmup
                                    genome_lr(step, lr, warmup, steps, lr_total, cooldown_from) / lr)
         opt.step()
+        G.keep_stem_base(model, after_step=True)       # and the base columns back, past the weight decay
         if ema_w:
             with torch.no_grad():
                 for n_, p_ in model.named_parameters():

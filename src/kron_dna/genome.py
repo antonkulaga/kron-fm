@@ -2152,14 +2152,28 @@ def _eval_untrained(module: nn.Module) -> None:
             _eval_untrained(child)
 
 
+#: ``--train-only`` word for the stem's reserved input channels alone (the ``n_in_extra`` columns of ``stem.weight``
+#: after the 6 base channels): the base columns and the bias stay as they are, bit for bit.
+STEM_EXTRA = "stem.extra"
+
+
 def train_only(model: KronGenome, spec: str) -> tuple[int, int]:
     """genome-train --train-only: a gradient only to the parameters the comma-separated ``spec`` names, in
     :func:`fresh_keys`' words (``decoder``, ``heads``, or a prefix on whole name parts: ``head`` is the masked-base
-    head, ``xheads.reporter`` that head). Every part without a trained parameter runs in inference mode from the
-    next ``train()`` on. Returns (frozen, trained) parameter counts; a name that matches nothing raises."""
+    head, ``xheads.reporter`` that head), and ``stem.extra``: the stem's reserved input channels alone (see
+    :func:`keep_stem_base`). Every part without a trained parameter runs in inference mode from the next ``train()``
+    on. Returns (frozen, trained) parameter counts; a name that matches nothing raises."""
+    toks = [x.strip() for x in spec.split(",") if x.strip()]
+    extra = STEM_EXTRA in toks
     names = [n for n, _ in model.named_parameters()]
-    hit, stray = fresh_keys(spec, names)
-    if stray or not hit:
+    hit, stray = fresh_keys(",".join(x for x in toks if x != STEM_EXTRA), names)
+    if extra:
+        stem = getattr(model, "stem", None)
+        if not model.config.n_in_extra or not isinstance(stem, nn.Conv1d):
+            raise ValueError(f"{STEM_EXTRA}: this model has no reserved input channels (n_in_extra = 0)")
+        if "stem.weight" in hit:
+            raise ValueError(f"{STEM_EXTRA} beside a name that trains the whole stem.weight; give one")
+    if stray or not (hit or extra):
         raise ValueError(f"no parameter is named by {stray or spec!r}; the first name parts here are "
                          f"{sorted({n.split('.')[0] for n in names})}")
     frozen = trained = 0
@@ -2167,9 +2181,31 @@ def train_only(model: KronGenome, spec: str) -> tuple[int, int]:
         on = n in hit
         p.requires_grad_(on)
         trained, frozen = trained + p.numel() * on, frozen + p.numel() * (not on)
+    if extra:
+        w = model.stem.weight
+        w.requires_grad_(True)
+        model.stem_base = w.detach()[:, :N_IN].clone()
+        n_extra = w[:, N_IN:].numel()
+        trained, frozen = trained + n_extra, frozen - n_extra
     model.only_trained = True
     model.train(model.training)
     return frozen, trained
+
+
+def keep_stem_base(model: KronGenome, after_step: bool) -> None:
+    """Under ``--train-only stem.extra``, around each optimizer step: before it (``after_step`` False) the gradient
+    of the stem's 6 base input columns is zeroed, so it enters neither the clip norm nor the optimizer's moments;
+    after it the columns are written back as :func:`train_only` found them, which undoes the weight decay that
+    acts on the whole tensor. Without that option this does nothing."""
+    base = getattr(model, "stem_base", None)
+    if base is None:
+        return
+    w = model.stem.weight
+    with torch.no_grad():
+        if after_step:
+            w[:, :N_IN] = base.to(device=w.device, dtype=w.dtype)
+        elif w.grad is not None:
+            w.grad[:, :N_IN] = 0
 
 
 def fresh_keys(spec: str, keys) -> tuple[set, list[str]]:
