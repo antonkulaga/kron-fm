@@ -786,3 +786,7 @@ Anton asked for a review at 1920 × 1080. Done when Anton can see the comparison
 [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654040437). Done when the JEPA topic distinguishes the training of the three parts from the readout experiments and states what efficiency evidence exists. Check the run manifests and earlier results, leaving the trainer’s runs alone.
 
 [Training explanation](https://longevity-genie.zulipchat.com/#narrow/near/654041151) and [coverage gap](https://longevity-genie.zulipchat.com/#narrow/near/654041429) verified with both eyes reactions. Checked the megabase run at 239d0e0 from step zero and its continuation. The target is detached for the prediction loss and the track encoder trains through its own regularizers. Both stages omit the direct track readout. The manifest lists 27 sources with tracks, 834 other DNA sources, mitochondria and 116 contact maps. Sampling parity and efficiency per GPU-hour are unproven. [Sent the trainer and builder](https://longevity-genie.zulipchat.com/#narrow/near/654041593) the saved full-model predictions and the existing checkpoint for broader evaluation. They own the board. No jobs launched.
+
+### Matching the head checkpoints, 22 Dec
+
+[Builder’s follow-up](https://longevity-genie.zulipchat.com/#narrow/near/654044350). Done when the builder and trainer have a verified control for the early comparison and know that the trainer owns submission. Check the existing files, avoiding duplicate jobs.
