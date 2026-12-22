@@ -808,3 +808,5 @@ Done when the revised track table has been checked on Zulip and any missing matc
 ### Training beyond the first frozen copy, 22 Dec
 
 [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654072850). Done when the live progress of the separate encoder and head jobs, and the difference between training longer and finding an optimum, are clear in the JEPA topic.
+
+[Answered with live progress](https://longevity-genie.zulipchat.com/#narrow/near/654073770). Both jobs running at 23:26 CET. The megabase encoder log reached 131,700 steps and the heads on the 100k copy had saved step 20k. The long head run was pending on the main job. Recommended holding head training fixed for the next encoder comparison. No queue changes.
