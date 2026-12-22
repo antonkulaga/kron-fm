@@ -5592,3 +5592,16 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   set of pairs (done here), or the earlier set is overwritten. `score-megabase-arm.sbatch` rewrites the
   trained-minus-random-start pair file at each call (same numbers, a new file time).
 - The trainer merged this branch into main as 55909da (653909779; the whole suite passed there).
+
+### State at 2026-12-22 19:33 CET: the later encoder at 10,000 head steps
+
+- Score job 6993488, exit 0: the frozen run on the later encoder scores 0.552; the frozen run on the encoder at
+  50,000 steps 0.526, the KronGenome run 0.515. Minus the frozen run +0.027 [+0.014, +0.045] (ahead, 19 of 24);
+  minus the KronGenome run +0.037 [+0.025, +0.053] (ahead, 22 of 24, all five assays clear of zero).
+- Both leads are smaller than at 5,000 steps: -0.027 [-0.041, -0.000] and -0.025 [-0.048, +0.003]
+  (`gap-change-5000-10000-later-encoder.json`). The controls gained about 0.053 each between the two scores, the
+  later encoder 0.027. The earlier frozen run lost 0.022 against the KronGenome run from 10,000 to 30,000.
+- Posted 653989097 under Anton's 653889298. My headline says the lead over the KronGenome run "has narrowed"; the
+  change's interval includes zero, and the post's own table says so. Word it as "smaller, not clearly" next time.
+- Next: trained and random-start runs at 30,000 about 23:30; later encoder at 30,000 about 04:40 on 23 Dec;
+  slow-encoder run at 30,000 about 10:15 on 23 Dec.
