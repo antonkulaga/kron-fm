@@ -5543,3 +5543,25 @@ running one of them again).
 
 Open now: the slow-encoder run at 10,000 steps (score about 17:20, waiter 6986622); the trained and random-start
 runs at 30,000 steps (about 23:45, waiters 6983405, 6983409).
+
+### State at 2026-12-22 14:28 CET: a fifth megabase head run, the frozen run on the encoder at 100,000 steps (the trainer's 653882514)
+
+The trainer's megabase JEPA scores 0.547 at 100,000 steps under the linear readout (0.525 at 50,000; their post
+653882320) and they asked for the frozen head run again on that encoder. Started: job 6988218 (14:26, a small card,
+30,000 head steps, code ac2fb50 in `.worktrees/run-heads-frozen`, which this run now pins too). Its argument line
+differs from the frozen run's in the `--init` file alone (checked with diff). The encoder was converted with the
+trainer's `jepaheads/convert.py` to `megabase-jepa-100000-encoder.pt` in the run folder's parent (303 tensors,
+the shapes of the 50,000-step one, none equal). Answered in 653883922.
+
+- Folder `fresh-heads-on-the-frozen-megabase-jepa-encoder-at-100000-steps`; name in posts "the frozen run on the
+  later encoder"; pred label `megabase-enc100000`; pair files
+  `stepK-megabase-jepa-encoder-at-100000-steps-frozen-minus-megabase-jepa-encoder-frozen.json` (first control: the
+  frozen run on the 50,000-step encoder, 0.472, 0.526, 0.558) and `...-minus-krongenome-encoder.json`.
+- Scripts: `heads-megabase.sbatch` takes `ENCSTEP` (default 50000); `score-megabase-arm.sbatch` and its waiter
+  take `ARM=frozenE`; `reading-megabase.py` knows the run. Waiters 6988219 (5,000), 6988220 (10,000), 6988221
+  (30,000); 6988222 names the last checkpoint.
+- Scores promised: 5,000 at about 17:25, 10,000 at about 19:35, 30,000 at about 04:25 on 23 Dec; posted under
+  Anton's 653662904.
+- The trainer will ask for the same on the encoder at 150,000 steps (about 04:50 on 23 Dec): convert, check with
+  the scratchpad check (shapes equal to the 50,000-step encoder, step right), then the same three submissions with
+  E=150000; `reading-megabase.py` needs that run's entry.
