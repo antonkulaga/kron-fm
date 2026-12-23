@@ -5768,3 +5768,31 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   starts and hand it over for review; the script is theirs, so their word can change this.
 - Also seen: about 5 % of the new sources start with a track-state scale near 70 (the rest near 3): few coding
   bases in the sampled windows.
+
+### State at 2026-12-23 04:54 CET: three head runs on the final encoder started; the JEPA's shared track modules built; a lock storm
+
+- **Started 04:53** by `start-final-encoder.sh` (in the head runs' scratch folder; it waited for the trainer's
+  checkpoint at 150,000 JEPA steps, converted and checked it: 303 tensors, none equal to the earlier encoders, step
+  150000): frozen run 6998862 (ac2fb50), context run 6998863 (ac2fb50, `--train-only decoder,heads,context`),
+  context-and-inputs run 6998864 (96da67a, `... ,stem.extra`). Each argument list compared with the frozen run on
+  the encoder at 100,000: only the encoder file, and `--train-only` for `--freeze-core`, differ. One waiter job
+  6998865 (`score-when-all.sbatch`: every ARM x STEP of `score-when-megabase-arm.sbatch` as a background process,
+  plus `link-final.sbatch`). Told the trainer (reply under 654079982). Scores: frozen about 07:50, 10:05, 17:50;
+  the two new runs about 09:20, 13:05 (the trainer's decision point), 04:00 on 24 Dec, to be corrected from the
+  measured rate. Post each under Anton's 654030448 thread in the JEPA topic; for the frozen run add the pair against
+  the encoder at 100,000 (`megabase-enc100000`) by hand with `track_pair_ci.py`.
+- **The JEPA's shared track modules** (the trainer's go 654157067): branch `jepa-shared-track-encoder`, 1b10d59,
+  from main e96dabd, pushed; worktree `.worktrees/jepa-shares`. `"shares": NAME` in a source of `--sources`:
+  `kron_dna.jtrack.module_names` maps source -> module name; the script builds `trk` and `pred` per module name,
+  calibrates a shared module once from a window each of 8 members, gives it four held-out windows, and records
+  `modules` in the checkpoint. 94 tests passed (compute-node job, `tests.sbatch` beside the list); two GPU checks
+  on small cards passed (5.6 GB peak; track 42.7 M and predictor 21.3 M weights). List with the key:
+  `...-of-all-annotated-species-shared-modules.json` (`add-shares.py`): 660 genomes share
+  `annotated-species-frame` (2.7 % of draws), 16 share `annotated-species-genes-and-frame` (3.2 %). Reported
+  654169590; the trainer reviews, merges and starts the pair. Opening 703 sources takes about 15 minutes.
+- **Lock storm on the login node** (kit issue 1588): about 04:00 to 04:20 the load reached 200; my seat's
+  `watch-jobs.sh` held 74 to 116 `watch-job.sh` children with 2 jobs queued. On the trainer's ask (654162540) and
+  with the tooling seat's leave (654163012) I stopped the group (`kill -TERM -- -PGID`) at 04:26; the watchdog
+  started a new watcher within a minute. A burst of submissions seems to feed it: keep few jobs in the queue (one
+  waiter job for many waits), and run tests in a compute-node job when the login node is loaded. A watchdog call can
+  hang then: wrap it in `timeout`.
