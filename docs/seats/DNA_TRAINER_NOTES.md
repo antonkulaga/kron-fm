@@ -4015,3 +4015,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Owed at the next launch of the variant tests: give `panel/submit_one.sh` jobs a `--time` from their measured
   run times (asb about 55 min, HAR about 7 min, vexseq about 10, eQTL about 24, MFASS about 29 on the long run's
   row), so that small jobs backfill past them.**
+- 14:32: **Reset taken at 300,000 tokens of context (the watchdog's nudge; this session took about 40 wakes).
+  Handoff: `handoff-23dec-1435.md` in the scratch folder, given to this seat** (Anton's three asks of today and
+  where each stands, the running jobs with what each needs, the rules of this session). At 14:30: megabase JEPA
+  at step 180,350 (200,000 at about 20:10); long head run at 17,000 head steps; third gene-annotation arm at
+  10,650 of 30,000 and slower than at its start (0.91 s a step on average), so it ends about 19:25: its job
+  comment is corrected, **the state post and the kept table still say 18:25: correct them at the next edit.**
+  The background wait of this session for the two short head runs' whole rows ends with it: read
+  `board/results.tsv` by hand at the next wakes.
