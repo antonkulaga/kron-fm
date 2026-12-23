@@ -3748,3 +3748,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   starts; I review, merge, prime and run the pair (its list against the twin list, 131 kb, 30,000 steps, small
   cards), then its head runs and the whole board. A raised share for these genomes (5.9 % of steps now) is a later
   third arm. Anton has the promise of this experiment (654106573's answer): tell him the start when it starts.
+- 04:20: **The kit's job-watcher lock storm came back at about 04:00 (kit 0.1.405, issue winternewt/agent-seat-blueprints
+  #1588): haumea1 at load 187-215 on 16 cores, 170-325 `watch-job.sh` processes, almost all in two process groups:
+  71602 (`watch-jobs.sh`, BLUEPRINTS_SEAT=kron-fm/dna-trainer, 126) and 73820 (kron-fm/dna-builder, 116-152).**
+  My jobs watcher printed `LEDGER: one record not written` on `job-watch-2026-12-23.jsonl`. Reported to tooling
+  with ❗ (654161205). **At 04:17 I stopped my own seat's watcher group: `kill -TERM -- -71602`, twice, 45 s apart
+  (the children survived the first and respawned once); the group is gone, the watchdog did not restart it by
+  04:18.** Asked the builder to stop its group (654162540); told tooling (654162601). Load 122 at 04:19.
+  **Consequence: this seat gets NO job start or end events until the watcher runs again (a session restart or the
+  watchdog starts it). Two background waits of this session stand in: one reports the long head run's start and
+  first step, one the handover script's log (JEPA continuation, pause of the 64 bp full run).** Board rows still
+  come by the board loop; check `results.tsv` by hand at each wake. If the session ends before the watcher is
+  back: at the next start run `squeue -u uq2347` and read the logs named above.
