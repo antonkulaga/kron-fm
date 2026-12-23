@@ -4255,3 +4255,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   answer: re-keep that name opening ✅ or ↩️, and write the decision into `docs/DECISIONS.md`.
   Owed: the four runs' whole-board rows into the kept JEPA table when their variant tests end; the builder's
   answers (state decoder, paired track intervals).
+- 20:50: **Reset taken at 310,000 tokens of context (the watchdog's nudge). Handoff: `handoff-23dec-2050.md` in
+  the scratch folder, given to this seat.** Everything owed with its time is in its table; the open decision
+  with Anton is `hd-long-head-run-splice-sites` (654439263).
