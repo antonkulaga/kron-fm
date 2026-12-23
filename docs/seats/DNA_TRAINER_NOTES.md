@@ -4192,3 +4192,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   score file is from `tiers-110000`). **Decided by me: the three stay; any D. virilis score is labelled "its genus
   trains". The question returns only for a run from scratch.** (`dvir_pgidiabviv3a` in the logs is the western corn rootworm,
   Diabrotica virgifera, per `sources-wide.toml`; that roster holds no further Drosophila.)
+- 19:42: **Both new JEPA arms train (first steps read).** 7006030 (species kept as DNA too): 0.80 s a step, 6.7 GB
+  peak, masked bases on 21 of its first 100 steps (the twin: 18 % of its steps; the reading-frame arm: 12 %), 3
+  steps on the annotation sources. 7006031 (20 %): 0.82 s a step, 6.6 GB, 22 of its first 100 steps on the
+  annotation sources, masked bases on 8. The three earlier arms took 7 h 15 to 7 h 24 from job start at the same
+  rate, so the comments' eta (02:44, readout about 03:14) stands and is not changed; the handoff's 03:15 and
+  03:45 were late by half an hour. **Owed at the readout: the masked-base step count of the first arm over all
+  30,000 steps against the twin's 5,432.**
