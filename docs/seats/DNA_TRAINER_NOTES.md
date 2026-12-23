@@ -4413,3 +4413,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   species at 23:28 (partial: exons 0.336, coding AP 0.807; the frozen run's nine-species row is 0.307 / 0.719):
   read it only when all nine are in, with `gene_pairs.py jepa150k-context-rows-heads-30k
   jepa150k-frozen-heads-30k`.**
+- 23:30: **Builder (654484045): under fresh heads the megabase JEPA encoder at 200,000 JEPA steps is level with
+  the encoders at 150,000 and 100,000 at 5,000 head steps (0.530 / 0.529 / 0.525; against 150,000 +0.001
+  [-0.017, +0.016]), ahead of 50,000 (0.472) and of the KronGenome encoder (0.463).** My linear readout of the
+  same 50,000 JEPA steps gained +0.010 [+0.005, +0.015]: the two readouts disagree so far. In the kept JEPA table
+  (new section before "The run at a tenth of the rate", backup `.bak-23dec-2335`; the kept post's name is
+  `jepa-experiments`, TO `#kron-fm>JEPA`). Replied once in JEPA (654485361). **Owed with the 400,000 question at
+  the 250,000 readout: the builder's head-run readings of the 200,000 encoder beside it (10,000 head steps at
+  about 01:30, 30,000 at about 10:00 on 24 Dec).** The state post's megabase line does not have this yet.
+  Builder (654484179, for Anton): the whole-annotation arm's head run ended at 10,000 head steps level with the
+  twin on the 24 tracks (0.415 against 0.422, -0.007 [-0.018, +0.007]; the reading-frame arm 0.414). It goes
+  into the kept table with the arm's gene finding at about 01:00.
