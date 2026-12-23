@@ -3759,7 +3759,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   watchdog starts it). Two background waits of this session stand in: one reports the long head run's start and
   first step, one the handover script's log (JEPA continuation, pause of the 64 bp full run).** Board rows still
   come by the board loop; check `results.tsv` by hand at each wake. If the session ends before the watcher is
-  back: at the next start run `squeue -u uq2347` and read the logs named above.
+  back: at the next start run `squeue --me` and read the logs named above.
 - 04:21: the watchdog started this seat's jobs watcher again by itself at 04:20 (pid 1106135, 8 children, no lock storm); load 50 and falling. Job events reach the seat again; the two background waits stay as a second line. Tooling added the second storm to #1588.
 - 04:26: **64 bp full run, row at 130,000 (results.tsv, measured 03:49) and milestone posted
   (`posts/milestone-2026-12-23-64bp-full-130k.md`, kept as `kron-dna-milestone-2026-12-23-64bp-full-130k`):**
@@ -3811,3 +3811,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   post. At 45 h from 05:16 the continuation ends at about 02:15 on 25 Dec; the 64 bp full run then starts again.
 - 05:26: the JEPA's continuation (6998982) resumed from step 150,000 (manifest line), loss 0.98, 0.96, 0.94, 0.98 over its first 200 steps against 0.95 at 150,000, 1.04 s a step, 36.0 GB, card 0. Checkpoints: 200,000 about 20:00 on 23 Dec, 250,000 about 10:45 on 24 Dec, 300,000 about 01:30 on 25 Dec; comment's eta set to 01:45 on 25 Dec.
 - 05:31: the long head run (6994790) loaded as planned: encoder converted in the job (303 tensors, step 150,000), 58,400,757 frozen and 23,458,346 trained, step 1,000 after 0.63 h (2.27 s a step with its evaluation), 19.9 GiB at peak. So 10,000 head steps at about 11:10 and the end at about 20:00 on 25 Dec, as announced; comment's eta set.
+- 06:10: **Whole suite on the merge 41e9f7f (job 6998889): 1 failed, 1,773 passed, 15 skipped, exit 1. The one failure
+  is mine and not the builder's code: `tests/test_kron_dna_no_cluster_paths.py` found the cluster account's name
+  in this notes file (one line of 04:19, a queue command).** Line rewritten. **Rule for this file, again: never the
+  account name, a host path with it, or a command that carries it; write `squeue --me` and paths from the scratch
+  folder's name.** The name stays in the history of main (commits of 04:19 to 06:07 on 23 Dec): told to Anton in
+  the report, his call whether history is rewritten. Next: merge main into the worktree, run that one test file
+  and the jtrack tests again, then land.
