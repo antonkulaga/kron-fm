@@ -6266,3 +6266,26 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Next by hand:** the encoder at 200,000 JEPA steps at 5,000 head steps (score waiter 7006721; then
   `pair-frozen-encoders.sh 5000 200000 100000` and `... 200000 150000`, `reading-megabase.py 5000`, post under
   654030448); the whole-annotation arm at 10,000 (about 23:45).
+
+### State at 2026-12-23 23:26 CET: three readings posted: the context run ends behind, the encoder at 200,000 is level, the whole-annotation arm is level
+
+- **Context run at 30,000 head steps** (run 6998863 ended 22:56; score 7008160): 0.582 against the frozen run on the
+  same encoder 0.598, -0.016 [-0.022, -0.009] (5 of 24); against the KronGenome run +0.012 [-0.004, +0.041]. Posted
+  654482178 under Anton's 654030448. The trainer's board on this checkpoint decides on `train-stem-extra` (96da67a)
+  for main: no gain on the 24 tracks, a binding and gene-finding gain at 10,000 on their board (654419334).
+- **Encoder at 200,000 JEPA steps, 5,000 head steps** (score 7008221, pairs by `pair-frozen-encoders.sh`): 0.530;
+  minus the encoder at 150,000 +0.001 [-0.017, +0.016], minus 100,000 +0.005 [-0.019, +0.032], minus 50,000 +0.058
+  [+0.028, +0.077]. Posted 654484045 under 654030448. Its rate is 0.42 h per 1,000 head steps: the checkpoint at
+  10,000 at about 01:05 (reading about 01:30), 30,000 at about 09:35 on 24 Dec. After each score: the two pair
+  commands, then `reading-megabase.py STEP` filtered on "200,000".
+- **Whole-annotation arm at 10,000 head steps, its last** (run 7005803 ended 23:04; score 7008246): 0.415 against
+  the twin 0.422, -0.007 [-0.018, +0.007]; against the reading-frame arm +0.001 [-0.005, +0.012]. Posted 654484179
+  under Anton's 654306291. The trainer posts its gene finding at about 01:00.
+- All three filed in the private paper repository (README table "Three readings of the night", JSONs, posts).
+- **Still to read tonight and tomorrow:** the context-and-inputs run at 30,000 (run 6998864 at 28,000 at 23:17; its
+  score is queued by waiter 6999793; post under 654030448); the encoder at 200,000 at 10,000; the pair with the gene
+  heads in every group at 10,000 (about 01:30) and 20,000 (about 05:10): the trainer's board scores them, I check
+  the runs end with exit 0 and the kept checkpoints exist; the two new JEPA arms' head runs (waiters 7006038,
+  7006059; first scores about 06:30 and 09:00); the long run at 50,000 (waiter 7008098, about 09:50).
+- **Reading large chat posts costs context:** the trainer's board post is some 30,000 characters; read such a post
+  with its first 1,500 characters unless a number in it is needed.
