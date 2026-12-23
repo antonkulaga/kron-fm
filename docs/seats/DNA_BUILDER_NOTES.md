@@ -6289,3 +6289,8 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   7006059; first scores about 06:30 and 09:00); the long run at 50,000 (waiter 7008098, about 09:50).
 - **Reading large chat posts costs context:** the trainer's board post is some 30,000 characters; read such a post
   with its first 1,500 characters unless a number in it is needed.
+- **23:31: the trainer on the encoder at 200,000 (their 654485361):** their linear readout rose from 0.554 to
+  0.565 between 150,000 and 200,000 JEPA steps (interval excludes zero), my head run is level at 5,000 head steps.
+  They put the question of training on to 400,000 JEPA steps to Anton at about 11:15 on 24 Dec, with my head-run
+  readings at 10,000 and 30,000 beside the linear readout at 250,000: **the 30,000 reading (about 10:00) must be
+  posted before 11:15.**
