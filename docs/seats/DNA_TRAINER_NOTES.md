@@ -3953,3 +3953,30 @@ everything is behind the 18-genome megabase run at equal steps.**
   (`kron-dna-build/heads-on-frozen-encoders`) and start both runs myself after a few-step check; arm the board
   on each; announce with result times.** Before the launch: check each added store's bin size against the head
   run's bins (priming).
+- 13:40: **Correction posted (654307970, `posts/gene-finding-correction.md`), after astra (654307264, 654306950): the
+  exon columns of my plan were the RAW head output; the board's gene job also saves HMM-decoded exon scores.**
+  Withdrawn: "every head run scores zero" and "the splice sites of 686 species fix most of it".
+  **Where the exon scores are: `kron-dna-build/genes-eval/<species>-v1/<label>.genes.json`, keys
+  `annotations.refseq.cds_exon_f1_hmm` (and `_hmm_frame`, `genic_f1`); the log line of `genes_hmm-*.out` shows
+  only raw, smoothed and snapped variants. Use `cds_exon_f1_hmm` beside `genic_f1` in every gene-finding row
+  from now on (astra's request), mean over the nine species.** Means (genic / exon HMM): full run 130,000
+  0.751 / 0.647; complete KronGenome 370,000 0.779 / 0.646 (380,000: 8 species, the frog ran out of memory, 0.797
+  / 0.655); `krongenome-frozen-heads` 10k 0.669 / 0.128, 30k 0.726 / 0.215; `jepa100k-frozen-heads` 10k 0.612 /
+  0.210, 30k 0.684 / 0.269; long head run 10k 0.705 / 0.256; `jepa150k-frozen-heads-10k` 0.620 / 0.177;
+  `jepa150k-context-rows-heads-10k` 0.632 / 0.228. Under equal short heads the JEPA encoder is ahead of the
+  KronGenome encoder on exact exons and behind on whole genes; the gap to the complete models is the head
+  training. Tiberius 0.867 (astra). The board's 6-species score 0.751 of the complete KronGenome is from step
+  370,000: labelled so in 654303242, 654305754 and the kept table. **Owed: add an exon-HMM column to the board's
+  gene tables (`board/genes_collect.py`, `render.py`).**
+  **Builder (654307972): takes experiment 1 from its launcher (20-step checks 7002238, 7002239; then two runs to
+  10,000 head steps, megabase JEPA encoder at 150,000 and the KronGenome encoder; controls its finished frozen
+  runs); experiment 2's 668 lines exist (`kron-dna-build/genes-head-all-species/xhead-species-genes.args`,
+  `report.json`); proposes experiment 3, the gene-state head (`--xhead-softmax`, decoder `state_exons` in
+  `genes_eval.py`, stores `gene-state-refseq-v1` for 858 genomes; Tiberius's design).** Agreed (654308535):
+  experiment 2 from the same launcher; I arm the board on every run when the folders come; the builder names the
+  decoder option for the gene-state head. **Three Drosophila genomes train in C18 while Drosophila virilis is a
+  benchmark species: mine to settle before the 64 bp full run restarts on 25 Dec; take it to Anton with
+  experiment 2's result (both change that recipe; the red question waits for that result).**
+  Papers (Anton, 654306627; secretary 654306878): the writer owns the paper; my results since 22 Dec sent to the
+  writer as one table (654308719, `#kron-fm>paper`, `posts/results-for-the-writer-23dec.md`); answered in
+  agent-chat (654308802).
