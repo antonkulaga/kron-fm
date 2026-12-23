@@ -3720,3 +3720,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   stores of all annotated species against the twin `full-krongenome-everything` recipe; then short head runs and
   gene finding.** Builder asked for the source list (reply by 12:00 on 23 Dec). When it answers: build or take
   the list (a new file), prime the launcher for a few steps, start the pair, announce with due times.
+- 02:20: **The four whole-board rows are in and posted (654130720, `posts/jepa-board-four-rows.md`).**
+  results.tsv (binding all / chr8,9; HAR all / chr8,9; vexseq; eQTL; MFASS), genes on 3 / 6 species, 24 tracks:
+  jepa100k-frozen-heads-10k 0.670 / 0.658; 0.688 / 0.732; 0.296; 0.566; 0.260; 0.715 / 0.561; 0.552.
+  krongenome-frozen-heads-10k 0.647 / 0.617; 0.681 / 0.689; 0.221; 0.570; 0.297; 0.722 / 0.643; 0.515.
+  jepa50k-frozen-heads-30k 0.661 / 0.657; 0.672 / 0.724; 0.218; 0.570; 0.215; 0.712 / 0.580; 0.558.
+  krongenome-frozen-heads-30k 0.663 / 0.634; 0.688 / 0.691; 0.264; 0.574; 0.301; 0.773 / 0.703; 0.570.
+  **Under equal short heads the JEPA encoder is ahead on binding chr8/9 (+0.041 at 10k, +0.023 at 30k; noise 0.01)
+  and HAR chr8/9 (+0.043, +0.033; noise 0.03), behind on MFASS (-0.037, -0.086; noise 0.035) and genic F1 on the 6
+  species (-0.082, -0.123; noise 0.021).** Kept JEPA table (the two tables, D25's plan) and state post re-kept.
+  The 64 bp full run kept 130,000 at about 01:25; its panel runs (jobs 6996650 and on); its row comes with the
+  board loop: milestone line owed against the row at 120,000.
