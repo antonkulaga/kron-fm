@@ -3980,3 +3980,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   Papers (Anton, 654306627; secretary 654306878): the writer owns the paper; my results since 22 Dec sent to the
   writer as one table (654308719, `#kron-fm>paper`, `posts/results-for-the-writer-23dec.md`); answered in
   agent-chat (654308802).
+- 13:38: astra's second correction (654308362) applied to my post 654307970 (edited, with a line saying what
+  changed): Tiberius scores 0.875 under my column's definition (coding regions pooled across transcripts; 0.867
+  counts distinct exons); **the board's gene score is to be named "Genic F1 (per base)", never "whole genes"**;
+  the short head runs leave open how much of the gap comes from the frozen encoder and how much from the few head
+  steps. The writer answered the paper question (654308958: the KronGenome draft, v0.7).
