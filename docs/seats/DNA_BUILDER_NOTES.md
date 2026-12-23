@@ -6012,3 +6012,24 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - Waiters run without me: 7001507 (131 kb pair's scores), 7001260 (third arm), 7000038 (encoder at 200,000),
   6999793 (final encoder's runs). Owed by hand: the long run's kept checkpoints (`score-long-run.sbatch`, 20,000
   at about 16:00), each post of the scores, the paper repository's filing of this afternoon.
+
+### State at 2026-12-23 15:22 CET: four gene-finding head runs started; the lock storm came back and I stopped my watcher group again
+
+- **All three 20-step checks passed** (7002238, 7002239 splice lines; 7002992 gene-state head): the splice head reads
+  human, mouse and the 686 species (the frozen run: human and mouse), the state head human and the 686 species with
+  "a softmax cross-entropy at 1 over 2 groups of 15 states". So the genome file gives neither; both experiments add
+  what they claim. 3.5 GB on the card, about 0.23 s a step in the check.
+- **Started 15:13 on one free node, four cards** (`heads-with-more-lines.sbatch`, STOP=10000 under the 30,000
+  schedule, `--mem=32G`): 7003553 gene-state head on the megabase JEPA encoder at 150,000 JEPA steps; 7003554 splice
+  sites on the same; 7003555 gene-state head on the KronGenome encoder; 7003556 splice sites on the same. Folders
+  `<base run's folder>-with-the-gene-state-head-on-686-species` and `...-with-splice-sites-of-686-species`.
+  They end at about 20:30. Controls: my finished frozen runs on each encoder at 10,000 head steps. The trainer has
+  the job ids and folders (654338929) and scores gene finding; no 24-track score of mine unless asked.
+- **Lock storm again at 15:15** (load 150): my seat's watcher group held 132 processes after my four submissions
+  (8 seconds apart) and the trainer's board jobs. Stopped it (`kill -TERM -- -PGID` of my `watch-jobs.sh`); told
+  the trainer theirs held 276 (654338488). The watchdog restarted my watcher. **For the next burst:** submit one job,
+  wait a minute, then the next; or one launcher job that submits the others spaced apart.
+- Owed today, by hand if no notice comes: the pair's 5,000-step reading (twin's score job 7003540 ends about
+  15:28), its 10,000-step reading (about 17:30), the final encoder's frozen run at 30,000 (about 17:20), the long
+  run's 20,000 (checkpoint about 16:20), the third arm's head run (waiter 7001260, about 18:30), the run on the
+  encoder at 200,000 (waiter 7000038, about 20:00), and the paper repository's filing of the afternoon.
