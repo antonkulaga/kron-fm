@@ -3831,3 +3831,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   builder's frozen run on the final encoder: score at 5,000 head steps late, about 09:15 (654232186).
   **For the long head run: frozen stays right for now; a slow-encoder variant is a candidate for a later long run
   if the frozen long run falls short of 0.655.**
+- 09:27: **Builder (654239751), a first reading: the frozen head run on the FINAL encoder (150,000 JEPA steps) scores
+  0.529 at 5,000 and 0.542 at 10,000 head steps. At 10,000: -0.010 [-0.017, -0.001] against the encoder at 100,000
+  (0.552), behind; +0.016 [+0.003, +0.037] against 50,000 (0.526); +0.027 [+0.016, +0.042] against the KronGenome
+  run (0.515).** The loss is on PRO-cap (-0.031 [-0.043, -0.011], ahead on 1 of 10 tracks). The score at 30,000
+  head steps (18:00 to 20:00 today) decides. Kept table and state post re-kept as a first reading.
+  **My fact beside it (told the builder): the JEPA checkpoints were taken at 75 % (50,000), 25 % (100,000) and 0 %
+  (150,000) of the peak learning rate; in the continuation 200,000 is at 25 %, 250,000 at 7 %, 300,000 at 0 %.
+  So 200,000 is the clean twin of 100,000.** I first wrote 40 % for 200,000 and corrected it in a second message:
+  compute a number before writing it. Waiter armed for the line to the builder at 200,000 (about 20:00).
+  **This bears on the long head run, which sits on the 150,000 encoder: if 30,000 head steps confirm that 150,000
+  is no better than 100,000, say so with each of its scores, and consider the 200,000 encoder for a restart.**
