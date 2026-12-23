@@ -950,6 +950,48 @@ def split_contigs(contigs, held_out, length: int, grid: int) -> tuple[list, list
     return train, val
 
 
+def module_names(specs: list[dict], configs: dict[str, dict]) -> dict[str, str]:
+    """Source name -> the name of the track encoder and predictor it trains, for every source with tracks.
+
+    A source has modules of its own, under its name, unless its spec says ``"shares": NAME``: every source with that
+    NAME then trains ONE track encoder and ONE predictor, kept under NAME (the annotated species of a JEPA run: 660
+    genomes whose only track is the reading frame get a few steps each, and one encoder between them gets them all).
+    ``specs``: the source list; ``configs``: per source with tracks, its :class:`JTrackConfig` as a dict.
+
+    Raises ValueError when the sources of one NAME do not have one channel layout (the modules are built for it),
+    when a NAME is also a source's own name, or when a source without tracks gives the key. A list without the key
+    gives every source its own name: the modules, their order and their checkpoint keys are what they always were."""
+    names = {sp["name"] for sp in specs}
+    out, first = {}, {}
+    for sp in specs:
+        n, key = sp["name"], sp.get("shares")
+        if n not in configs:
+            if key:
+                raise ValueError(f"{n}: \"shares\" names a track encoder, and this source has no track store")
+            continue
+        if not key:
+            out[n] = n
+            continue
+        if key in names:
+            raise ValueError(f"{n}: \"shares\": \"{key}\" is the name of a source; give the shared modules a name of "
+                             "their own")
+        if "." in key:
+            raise ValueError(f"{n}: \"shares\": \"{key}\" holds a dot, which a module's name may not")
+        if key in first and configs[first[key]] != configs[n]:
+            raise ValueError(f"{n} and {first[key]} share \"{key}\" and do not have the same track stores and "
+                             "channels: one track encoder reads one layout")
+        first.setdefault(key, n)
+        out[n] = key
+    return out
+
+
+def spread(items: list, k: int) -> list:
+    """Up to ``k`` of ``items``, evenly spaced over the list and in its order (all of them when there are fewer)."""
+    if len(items) <= k:
+        return list(items)
+    return [items[(i * len(items)) // k] for i in range(k)]
+
+
 def check_sources(with_tracks: int, dna_only: int, mlm_weight: float) -> None:
     """The source list of a run makes sense: at least one genome has tracks (the JEPA's target), and a genome
     without any trains only through the masked-base term, so that term must be on."""
