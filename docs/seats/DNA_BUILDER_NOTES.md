@@ -5820,3 +5820,21 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   the two head runs on idle small-card nodes with `STOP=10000` and one score waiter (`score-when-all.sbatch` with
   `LINK=0`). So the "still to do at 12:00" above shrinks to: read the job's log, read each run's `--freeze-core`
   line and argument diff, add the two runs to `reading-megabase.py`, tell the trainer the job ids.
+
+### State at 2026-12-23 08:57 CET: a broken waiter replaced; the shared-module branch is on main; the slow-encoder run finished
+
+- **Fault of mine:** at 05:00 I rewrote `score-when-megabase-arm.sbatch` in place while the waiter job 6998865 ran
+  it by path (nine `bash` processes in its wait loop). The first to leave the loop died with a syntax error and
+  queued no score for the frozen run on the final encoder at 5,000 head steps (07:07), though its line said "queued
+  (exit 0)". Found at 08:54 while reading the log; waiter replaced by 6999793, which queued the score (6999814,
+  result about 09:15). Told the trainer (654232186). **Rule from now:** `score-when-megabase-arm.sbatch` and
+  `link-final.sbatch` are run by path from `score-when-all.sbatch` jobs: change them only by writing a new file and
+  `mv`, or under a new name, and read the waiters' logs afterwards.
+- The trainer merged `jepa-shared-track-encoder` into main as 311fd04 (654191745); its worktree and local branch are
+  removed. `train-stem-extra` (96da67a) is not on main: hand it over when the context-and-inputs run has scored.
+- The megabase JEPA finished 150,000 steps (0.554 under the trainer's linear readout) and trains on towards 300,000.
+- The slow-encoder run ended at 08:49 (job 6990992, exit 0, step 30000); its score job is 6999792. Afterwards
+  `.worktrees/run-encoder-rate` and branch `encoder-rate` can go (the option is on main since 55909da).
+- Measured speeds on the final encoder: frozen run 0.48 h per 1,000 head steps early on, context run 0.80,
+  context-and-inputs run 0.86. Corrected times sent to the trainer (654189640): 10,000 head steps of the two new
+  runs score at about 13:35 and 14:10.
