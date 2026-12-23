@@ -441,3 +441,22 @@ not test.
 
 Rejected: the sweep without training on the frozen complete KronGenome as the first test. It comes back as a
 question when the glucose result is in.
+
+## D27 — No recirculation sweep on KronGenome (2026-12-24)
+
+[Anton decided it in human decisions](https://longevity-genie.zulipchat.com/#narrow/near/654500011) on 24 Dec:
+“let's not do it”. It answers the DNA trainer's
+[question](https://longevity-genie.zulipchat.com/#narrow/near/654498025), put after the glucose test that D26
+asked for [came back](https://longevity-genie.zulipchat.com/#narrow/near/654497174). The DNA trainer reads his
+answer as given to this question, the newest of its two open ones in that topic.
+
+Decided: the two-pass sweep of the feedback of arXiv 2608.17981 on the frozen complete KronGenome does not run.
+
+Why: on the frozen whole-person glucose forecaster the model's own feedback did not beat its control in any of
+15 layer pairs; the control, a vector from another person's stream at the same norm, helped a little more. The
+paper's gains for pretrained models stay under 1 % of perplexity, and its nearest variant to two passes
+(“looping”) gave no robust gain.
+
+Rejected: running the sweep anyway. It would have shown whether the two-pass variant does anything for a model
+that reads both directions, at the cost of a new hook in the builder's core loop and unmeasured hours of a small
+card.
