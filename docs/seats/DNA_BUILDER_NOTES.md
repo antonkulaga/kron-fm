@@ -5966,3 +5966,31 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - Waiters running without me: 7001507 (scores of the 131 kb pair, about 15:15 and 17:30), 7001260 (third arm,
   about 18:30), 7000038 (encoder at 200,000, about 20:00), 6999793 (final encoder's three runs). The long run's
   next kept checkpoint (20,000) at about 16:00: `STEP=20000 sbatch ... score-long-run.sbatch`.
+
+### State at 2026-12-23 13:44 CET: gene finding: four 20-step checks queued; the order of the experiments agreed with the trainer
+
+- **Corrections by astra and the trainer (654307264, 654307970):** the "zero exact exons" of the head runs was raw
+  output; with the HMM decoder the short heads score 0.13 to 0.27 exact-exon F1, the complete KronGenome and the 64 bp
+  full run about 0.65, Tiberius 0.875. Under equal short heads the JEPA encoder is ahead of the KronGenome encoder on
+  exact exons and behind on per-base genic F1. The context run is ahead of the frozen run on exact exons in every
+  species at 10,000 head steps (0.228 against 0.177): to be read again at 30,000. So the gap to close is the one to
+  Tiberius, and the heads' training, not the splice labels alone.
+- **Agreed with the trainer (654308535, my 654310696):** order: (3) the gene-state head first, (2) the gene head on
+  668 more species, (1) the splice lines; each on the megabase JEPA encoder at 150,000 JEPA steps first, its twin on
+  the KronGenome encoder when a card is free; all by `heads-with-more-lines.sbatch` with STOP=10000. The trainer
+  arms the board on each run when I send the folders; the scorer reads a head named `state` by itself
+  (`genes_eval.py score --state-head state` is the default; result `cds_exon_f1_state`).
+- **Lines:** `gene-state-head/state-head.args` (`--xhead state:<hg38/gene-state-v1>`, 686 `--xhead-species state=`
+  lines for the trainer's splice species, `--xhead-softmax state:1.0`; all stores checked: bits and exclusive groups
+  equal the human store's, one word per base); `genes-head-all-species/xhead-species-genes.args` (668); the
+  trainer's `denovo/splice-species-flags-nofalcon.txt` (686).
+- **Queued 20-step checks** (pending with reason Priority behind the trainer's board jobs; memory request 32 GB, a
+  head run uses 19 GB; exclude only the other group's node and the node with the failing card): 7002305 gene-state
+  head, 7002306 gene head on 668, 7002238 splice lines, 7002239 splice lines on the KronGenome encoder; folders
+  `smoke-*`. **When one ends:** read its log (the option lines accepted, the head built, 20 steps, the evaluation,
+  exit 0; for the state head also the softmax term in the loss line), remove its folder, submit the real run with
+  STOP=10000 and `--mem=32G`, one score waiter per run is NOT needed for the board (the trainer scores gene
+  finding); for my 24-track score add an ARM case by a new file moved over, or skip it and say so.
+- **Anton on experts and distillation (654309439), answered 654310765:** the gene-state head is the expert inside
+  the model; Tiberius as a teacher (its calls exist as stores for 6 genomes; about 160 of the JEPA list's sources
+  have no annotation); an own expert model, not started. My word: read the gene-state head's result first.
