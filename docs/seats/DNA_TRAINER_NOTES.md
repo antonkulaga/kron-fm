@@ -3953,7 +3953,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   (`kron-dna-build/heads-on-frozen-encoders`) and start both runs myself after a few-step check; arm the board
   on each; announce with result times.** Before the launch: check each added store's bin size against the head
   run's bins (priming).
-- 13:40: **Correction posted (654307970, `posts/gene-finding-correction.md`), after astra (654307264, 654306950): the
+- 13:36: **Correction posted (654307970, `posts/gene-finding-correction.md`), after astra (654307264, 654306950): the
   exon columns of my plan were the RAW head output; the board's gene job also saves HMM-decoded exon scores.**
   Withdrawn: "every head run scores zero" and "the splice sites of 686 species fix most of it".
   **Where the exon scores are: `kron-dna-build/genes-eval/<species>-v1/<label>.genes.json`, keys
