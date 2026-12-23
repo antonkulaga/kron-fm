@@ -6294,3 +6294,25 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   They put the question of training on to 400,000 JEPA steps to Anton at about 11:15 on 24 Dec, with my head-run
   readings at 10,000 and 30,000 beside the linear readout at 250,000: **the 30,000 reading (about 10:00) must be
   posted before 11:15.**
+
+### State at 2026-12-24 00:41 CET: the pair is slower than estimated (10,000 at about 02:05, 20,000 at about 06:30); the context run's lead is gone
+
+- **The pair's measured rate:** 0.445 h per 1,000 head steps (both at 6,000 at 00:15; today's earlier runs 0.378). So
+  10,000 at about 02:05 and 20,000 at about 06:30. Comments of 7007328 and 7007342 corrected (eta 06:33, next
+  ~02:10); told the trainer (654501397).
+- **My error in that message, corrected by an edit at 00:40:** I first gave a cause I had not measured ("the
+  evaluation reads the 686 species once more for each gene head"). The log shows about 20 genomes a head in each
+  evaluation (797 held-out lines per report). Measured only: the 20-step check (loading, 20 steps, one evaluation)
+  took 22 minutes, so an evaluation is the larger part of each 1,000 steps of every head run of this recipe.
+  **To measure when a card is free (unattended, not started):** the time of one evaluation against 1,000 training
+  steps in a head run; if the evaluation is two thirds of the wall time, a head run with `--eval-every 5000` would
+  take about a third of the card time. Check first that the evaluation does not touch the training's random stream.
+- **The trainer on the context run at 30,000 head steps (their 654489823):** its lead on gene finding is gone (exact
+  exons 0.297 against the frozen run's 0.307; at 10,000 it was +0.051); binding still waits for a card (they expect
+  01:00 to 02:00). If binding lost its lead too, nothing speaks for training the context rows: then
+  `train-stem-extra` (96da67a) stays off main.
+- **Recirculation (arXiv 2608.17981):** the glucose test found no effect; Anton: "let's not do it" for KronGenome
+  (654500011; the trainer's ledger entry D27). Nothing to build.
+- **Context-and-inputs run** ended at 30,000 head steps (job 6998864, exit 0, 00:36); score job 7008940 queued by
+  waiter 6999793 at 00:39. Then: `reading-megabase.py 30000` filtered on "context", post under 654030448, file.
+- Daily line posted (654501305).
