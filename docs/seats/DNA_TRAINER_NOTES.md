@@ -3818,3 +3818,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   folder's name.** The name stays in the history of main (commits of 04:19 to 06:07 on 23 Dec): told to Anton in
   the report, his call whether history is rewritten. Next: merge main into the worktree, run that one test file
   and the jtrack tests again, then land.
+- 06:17: **Sixth merge of the builder's work is on main: 311fd04 (branch jepa-shared-track-encoder, 1b10d59), pushed
+  06:16, read back from origin.** After the notes fix: the scan and the jtrack tests on the merge with main, 86
+  passed (the whole suite had 1,773 passed on 41e9f7f; main moved by notes only since). Worktree and branch
+  `merge-23dec-shared-track` removed. Builder told. State post: "Landed" line changed, re-keep at the next edit.
