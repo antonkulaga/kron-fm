@@ -4206,3 +4206,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   30-minute wait (exit 3). Resubmitted with `--exclude=gpu4,gpu5` as 7006490 and 7006491. `track24.sbatch` now
   waits 2 hours for a card (`PICK_WAIT=7200`, backup `.bak-23dec-2000`). The other wakes of this hour: starts
   and ends of variant tests, nothing asked.
+- 20:25: **24 tracks of the four gene-finding experiments at 10,000 head steps** (`board/tracks24.tsv`): megabase
+  JEPA encoder with the splice sites 0.538, with the gene-state head 0.508 (frozen control 0.542); KronGenome
+  encoder with the splice sites 0.539, with the gene-state head 0.536 (frozen control 0.515). No interval yet
+  (ask the builder's paired scoring, or its `step10000-*-minus-*.json`). **Checked: the experiments' manifests
+  have the control's code (ac2fb50), `--steps 30000 --lr 4e-4 --warmup 500` and base folder; only the 686 or 688
+  added lines differ.** So the +0.02 on the KronGenome encoder is no recipe mismatch; it is real or seed noise.
+  The splice list is `denovo/splice-species-flags-nofalcon.txt`.
