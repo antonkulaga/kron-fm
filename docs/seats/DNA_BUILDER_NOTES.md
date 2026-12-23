@@ -5908,3 +5908,29 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   splice train on 687 (654275054, `wait:`). Default said: nothing more on either until they answer.
 - The context run at 10,000 head steps is level with the frozen run (0.543 against 0.542, +0.000 [-0.008,
   +0.009]); to post together with the context-and-inputs run's 10,000-step score (not queued yet at 11:31).
+
+### State at 2026-12-23 12:01 CET: the zeroed weights give no gain at 10,000; a third JEPA arm runs; genes-head lines in the making
+
+- **Context run 0.543, context-and-inputs run 0.527, frozen run 0.542** at 10,000 head steps on the final encoder:
+  +0.000 [-0.008, +0.009] (level) and -0.015 [-0.026, -0.005] (behind). Posted 654282861 under Anton's 654030448
+  as the trainer's decision point: nothing speaks for restarting the long run with these weights trained. Both go
+  on to 30,000 (scores tomorrow morning). `train-stem-extra` stays off main unless the last score changes this.
+- **The trainer's answers (654275600):** (1) the third arm runs: `jepatracks/everything-131kb-with-whole-gene-annotation`
+  (their job 7000952, ends about 18:30); they ask for the frozen head run on its encoder as for the pair. Armed:
+  waiter job 7001260 (`start-131kb-whole.sbatch`): ARM=whole, folder
+  `fresh-heads-on-the-frozen-131kb-jepa-encoder-with-the-whole-gene-annotation-of-all-annotated-species`, pred label
+  `jepa131-whole`, pairs against the twin and against the reading-frame arm. (2) KronGenome's `genes` head on 17
+  genomes is a leftover (their `restart/env_allgenomes.sh`); they asked for the 670 `--xhead-species genes=` lines
+  with a check of each store and that no benchmark species or genus enters training through them. Changing the
+  recipe of the paused 64 bp full run is Anton's decision; the trainer puts it to him when the lines exist.
+- **In the making:** `genes-head-all-species/make-lines.py MANIFEST NAMES_TSV SOURCES_TOML OUT_DIR` in my scratch
+  folder (running in the background since 11:46; it samples every store). Guarded: the 11 benchmark and 4 sealed
+  species of `scripts/kron_dna/sources.toml` and their genera (Delphinapterus, Drosophila, Falco, Rhincodon,
+  Somniosus, Sorex, Coturnix, Poecilia, Zootoca, Engystomops, Bombyx, Tyto, Callorhinchus, Python, Penaeus). It
+  writes `xhead-species-genes.args` and `report.json`; a genome of a guarded genus is left out and listed; the
+  report also names guarded genera that are in training already through frame lines. Send the result to the
+  trainer under 654275600.
+- The score scripts were changed by a new file moved over the old one this time; the running waiter's log shows no
+  error after it.
+- Asked of Anton at the terminal (no answer yet): which unstarted data to build first; my recommendation was
+  RNA-seq for the weak gene-finding species, the alternative the single-cell expression.
