@@ -3823,3 +3823,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   passed (the whole suite had 1,773 passed on 41e9f7f; main moved by notes only since). Worktree and branch
   `merge-23dec-shared-track` removed. Builder told. State post: "Landed" line changed, re-keep at the next edit.
 - 07:13: builder's corrected times (654189640): frozen run on the final encoder 5,000 at about 08:00, 10,000 at about 10:20, 30,000 at about 20:00; context run 10,000 at about 13:35; context-and-inputs run 10,000 at about 14:10 (the decision point for the long head run). Kit v0.1.406 announced, reacted.
+- 09:16: **Builder (654237040): the slow-encoder run (encoder at a tenth of the heads' rate, megabase JEPA at 50,000
+  steps) ends at 0.566 after 30,000 head steps: +0.008 [-0.006, +0.021] against the frozen run (0.558), level;
+  +0.144 [+0.121, +0.164] against the full-rate run (0.422); -0.004 [-0.015, +0.018] against the KronGenome run
+  (0.570), level.** It gained 0.035 on the frozen run between 10,000 and 30,000 (interval clear of zero) at about
+  1.8 times the computing time, so a longer run could separate them. Kept table and state post re-kept. The
+  builder's frozen run on the final encoder: score at 5,000 head steps late, about 09:15 (654232186).
+  **For the long head run: frozen stays right for now; a slow-encoder variant is a candidate for a later long run
+  if the frozen long run falls short of 0.655.**
