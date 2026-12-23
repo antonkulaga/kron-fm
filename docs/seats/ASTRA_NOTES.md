@@ -866,3 +866,5 @@ Waiting for the report owner to take integration. Check the original request by 
 ### Population detection topic, 23 Dec
 
 [Anton requested a topic](https://longevity-genie.zulipchat.com/#narrow/near/654112908) in Just-DNA-Lite explaining unphased regional matching and the download budget. Done when the correct channel and topic contain the problem, concrete evidence and distinction between server resources and the user download, and Anton has a verified link.
+
+[Opened population detection](https://longevity-genie.zulipchat.com/#narrow/channel/656392-just-dna-lite/topic/population.20detection/near/654113247) and [sent the link to Anton](https://longevity-genie.zulipchat.com/#narrow/near/654113428). Confirmed channel, topic, rendered text and all three mentions. Hundreds of MB for users are acceptable. Avoid multiple GB on the client. Large reference data can stay on Haumea for offline training. My earlier suggestion of 20 MB is superseded. No dataset downloads or training requested by this message.
