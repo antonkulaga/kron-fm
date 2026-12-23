@@ -878,3 +878,5 @@ Waiting for the report owner to take integration. Check the original request by 
 ### JEPA progress, 23 Dec
 
 [Anton asked why the count was still at 10,000](https://longevity-genie.zulipchat.com/#narrow/near/654271118). Done when the checkpoint logs reconcile the two estimates for the short runs in the JEPA topic. Leave scheduling to the owners.
+
+[Posted separate estimates](https://longevity-genie.zulipchat.com/#narrow/near/654272164) and verified Anton’s mention, the rendered table and Astra’s eyes on the question. At 11:20 CET the last three intervals averaged 23.5, 35.3 and 38.0 minutes per thousand steps for heads only, context rows and context plus extra inputs respectively. At that pace the last short run reaches 30,000 near midnight, excluding scoring. No job changes.
