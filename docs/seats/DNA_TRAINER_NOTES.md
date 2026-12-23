@@ -3854,3 +3854,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   today, 2.05 s a step) are two counts.** Builder wants a line at each kept checkpoint of the long run (next:
   20,000, about 16:15): the board waiters cover 10k, 30k, 50k, 100k only, so send the 20,000 line by hand or arm one.
 - 11:30: astra's correction (654272164): my answer to Anton gave one step and one end time for the builder's three short head runs; from the logs the frozen run ends about 16:45 today, the context run about 22:45, the context-and-inputs run about 00:05 on 24 Dec. My post 654271378 is edited (with a line saying what changed) and the state post corrected. The session was reloaded at about 11:21; the base text's one change (the reset nudge now comes at 300,000 tokens) is read. Pace: full forward.
+- 11:34: **Third arm of the gene-annotation test started 11:33 (announced 654275671): job 7000952,
+  `jepatracks/everything-131kb-with-whole-gene-annotation`, the builder's list
+  `...with-the-whole-gene-annotation-of-all-annotated-species-one-shared-module.json` (676 sources read the one
+  24-channel store `gene-all-refseq` and share one track encoder; checked against the twin: same order, 187 equal,
+  676 changed, genome and share kept), launcher arm `with-whole-gene-annotation`, code `run-1b10d59`; ends about
+  18:30; linear readout armed against the twin.** Builder asked (its 654275054, Anton at its terminal:
+  "jepagenome still sucks at annotations").
+- **KronGenome's `genes` head on 17 genomes is a leftover** (the eight vertebrates of `restart/env_allgenomes.sh`),
+  no decision sets it. The builder writes the 670 `--xhead-species genes=` lines with checks, the nine benchmark
+  species and their genera kept out. **Adding them changes the recipe of the 64 bp full run (paused until 25 Dec):
+  Anton's decision, to be asked with the red marker when the lines exist.**
+- **Context: 60 % reported at 11:30 (596,000 tokens of 1,000,000). Prepare the reset: notes are current; write the
+  handoff at the next quiet point (after the pair's readout at about 12:40 and the long run's board row).**
