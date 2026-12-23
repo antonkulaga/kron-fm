@@ -3909,3 +3909,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   board on both follows by my waiters (gene finding about 19:30). Its 670 `genes` lines come within the hour:
   then the red question to Anton about the 64 bp full run's recipe.
   Quota line at 12:26: the Fable weekly window is 96 % used (resets Mon 10:00): short turns, no subagents.
+- 13:20: **Long head run, whole board at 10,000 head steps (results.tsv, measured 12:06; the row landed 12:44, the
+  session was held by the quota between about 12:40 and 13:10, another account is active now): binding 0.694 /
+  chr8,9 0.700; HAR 0.678 / 0.732; vexseq 0.303; eQTL 0.572; MFASS 0.308; genic 0.792 / 0.662; tracks 0.589.**
+  Against the complete KronGenome (`framep14-380k`: 0.683 / 0.678; 0.692 / 0.712; 0.398; 0.580; 0.380; 0.837 /
+  0.751; 0.655): binding chr8/9 +0.022 (ahead, noise 0.01), HAR chr8/9 +0.020 (level), MFASS -0.072, genic 6
+  species -0.089, tracks -0.066 [-0.091, -0.035] (behind). Posted in JEPA (654303242,
+  `posts/long-head-run-board-10k.md`); kept JEPA table and state post re-kept (state backup `.bak-23dec-1315`).
+  No milestone line: an early row, the milestone waits for a later checkpoint. Genic 6 species 0.662 against 0.561
+  for the short head run on the 100,000-step encoder at the same head step: window length and encoder both
+  differ; the same-encoder row (`jepa150k-frozen-heads-10k`, tracks 0.542 already in) comes about 14:15 and
+  separates them. The long run was at 14,000 head steps at 13:13 (30,000 at about 22:20).
