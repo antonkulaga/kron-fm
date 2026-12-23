@@ -3731,3 +3731,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   species (-0.082, -0.123; noise 0.021).** Kept JEPA table (the two tables, D25's plan) and state post re-kept.
   The 64 bp full run kept 130,000 at about 01:25; its panel runs (jobs 6996650 and on); its row comes with the
   board loop: milestone line owed against the row at 120,000.
+- 03:23: **Builder (654148342): the frozen head run on the megabase JEPA after 100,000 JEPA steps ended at 0.594 after
+  30,000 head steps: +0.024 [+0.007, +0.053] over the same heads on the KronGenome encoder (0.570), ahead, 20 of 24
+  tracks; +0.036 [+0.024, +0.047] over the JEPA at 50,000 steps (0.558), 23 of 24.** Ahead on ATAC-seq, histone
+  ChIP-seq, PRO-cap; level on the five RNA-seq tracks. First JEPA encoder that ends a head run clearly ahead.
+  **Milestone posted (`posts/milestone-2026-12-23-jepa-ahead-under-heads.md`, kept as
+  `kron-dna-milestone-2026-12-23-jepa-ahead-under-heads`).** Kept JEPA table and state post re-kept. The run
+  ended at 03:03, earlier than the 04:15 announced; its whole board (label `jepa100k-frozen-heads-30k`, jobs
+  6997418-27, in auto_panel.done) is due at about 05:00: post its row against `krongenome-frozen-heads-30k`.
