@@ -4190,5 +4190,5 @@ everything is behind the 18-genome megabase run at equal steps.**
   D. virilis a clean held-out species for this run; `sources.toml` states the design of 3 Dec ("held out as a
   species only, three other fruit flies train"); D. virilis is not among the board's nine species (its newest
   score file is from `tiers-110000`). **Decided by me: the three stay; any D. virilis score is labelled "its genus
-  trains". The question returns only for a run from scratch.** (`dvir_pgidiabviv3a` in the logs is another
-  species, a beetle code, not D. virilis.)
+  trains". The question returns only for a run from scratch.** (`dvir_pgidiabviv3a` in the logs is the western corn rootworm,
+  Diabrotica virgifera, per `sources-wide.toml`; that roster holds no further Drosophila.)
