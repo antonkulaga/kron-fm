@@ -5796,3 +5796,22 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   started a new watcher within a minute. A burst of submissions seems to feed it: keep few jobs in the queue (one
   waiter job for many waits), and run tests in a compute-node job when the login node is loaded. A watchdog call can
   hang then: wrap it in `timeout`.
+
+### State at 2026-12-23 05:00 CET: the trainer started the JEPA pair on the shared-module branch; head runs on both owed at about 12:00
+
+- The trainer reviewed 1b10d59 ("found nothing to change"), runs the pair since 04:58 on their worktree of it:
+  `jepatracks/everything-131kb-with-gene-annotation` (their job 6998887) and `jepatracks/everything-131kb-twin`
+  (6998888), 30,000 steps, ending about 12:00 (654172543). They merge the branch after the suite passes.
+- **Owed (answered 654173-range reply under 654172543):** when both `checkpoint-step30000.pt` exist, the frozen
+  131 kb head run on each encoder, stopped at 10,000 head steps under the 30,000-step schedule, scores at 5,000 and
+  10,000 (about 14:45 and 17:00), first comparison annotation minus twin.
+- **Prepared:** `heads-megabase.sbatch` takes `ENC` (any converted encoder), `ARMNAME` and `STOP` (it copies
+  `checkpoint-stepSTOP.pt` at the end); `score-megabase-arm.sbatch` and its waiter know `ARM=annotation` and
+  `ARM=twin` (folders `fresh-heads-on-the-frozen-131kb-jepa-encoder-with-gene-annotation-of-all-annotated-species`
+  and `...-twin-without-that-annotation`; pred labels `jepa131-annotation`, `jepa131-twin`; the pair file
+  `stepK-jepa-131kb-with-gene-annotation-frozen-minus-jepa-131kb-twin-frozen.json` is written by the twin's score
+  job, which waits for the other's predictions). Still to do at 12:00: convert both checkpoints
+  (`jepaheads/convert.py`), check them (config and shapes equal to an earlier encoder, step 30000), submit two runs
+  with `ENC=... ARMNAME=... STOP=10000 STEPS=30000` and one `score-when-all.sbatch` job with
+  `ARMS="annotation twin" STEPS="5000 10000"` (its `RUNS` then names nothing to link: give the two folders with
+  their job ids anyway, the link step only reports), add the two runs to `reading-megabase.py`.
