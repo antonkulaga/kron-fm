@@ -4023,3 +4023,57 @@ everything is behind the 18-genome megabase run at equal steps.**
   comment is corrected, **the state post and the kept table still say 18:25: correct them at the next edit.**
   The background wait of this session for the two short head runs' whole rows ends with it: read
   `board/results.tsv` by hand at the next wakes.
+- 19:15: **New session after the reset; it stood still from 14:35 to 18:54 (interrupted wakes), so everything
+  below was read and posted late.** Handoff `handoff-23dec-1435.md` read.
+  **Lock storm (builder 654338488, 15:19, load 130): not acted on in time. At 18:55 my watcher group (pid 3939045)
+  held 56 sleeping processes, load 27 from another seat's test run; left running, answered (654411254).**
+  **Builder's correction (654325246): the gene head already trains on about 675 species through the genome file;
+  experiment 2 (668 more `genes` lines) falls. Do NOT take that recipe change to Anton. The three Drosophila
+  genomes in C18 against the benchmark species Drosophila virilis stay mine to take to Anton before 25 Dec.**
+  Anton (654339918, JEPA): "Use cluster if we get thread limit at itmz". Answered (654411344, edited once: the two
+  A100 runs on gpu13 and their two waiting jobs already run on account `cluster`; only 6792655 is on itmz).
+  **Rows that landed (all read from the files, `scratchpad genes_means.py` logic: mean of `genic_f1` and
+  `cds_exon_f1_hmm` over the nine species in `kron-dna-build/genes-eval/<species>-v1/<label>.genes.json`):**
+  - `scratch32h50-170k`: board 0.698 / 0.677; 0.837 / 0.681; 0.463; 0.570; 0.393; genes 0.830 / 0.741; tracks
+    0.650; nine species genic 0.771, exon HMM 0.652 (160,000: 0.759 / 0.589; up on all nine); fixed-window loss
+    1.6801 against 1.6842. Milestone kept (654411109, `posts/milestone-2026-12-23-32bp-170k.md`,
+    `kron-dna-milestone-2026-12-23-32bp-170k`). The run stops at its limit 23:17 tonight.
+  - `jepa150k-frozen-heads-30k`: genes 0.784 / 0.649; tracks 0.598; nine species genic 0.694, exon HMM 0.307
+    (KronGenome encoder under the same heads at 30,000: 0.726 / 0.215 / tracks 0.570; JEPA at 100,000: 0.684 /
+    0.269 / 0.594). Posted in gene finding (654410103, `posts/frozen-head-run-30k-gene-finding.md`). Its five
+    variant tests wait for cards: add the row to the kept JEPA table when it is in results.tsv.
+  - `jepa131kb-with-gene-annotation-heads-10k` against `jepa131kb-twin-heads-10k`: nine species genic 0.095
+    against 0.304 (twin ahead on all nine), exon HMM 0.000 both, tracks 0.414 against 0.422 (-0.008 [-0.021,
+    0.000], builder). The head run's own held-out gene-head score on human is equal (0.077, 0.074). Posted in
+    gene finding (654410015, `posts/gene-annotation-pair-gene-finding-10k.md`). Cause unknown; my guess in the
+    post (annotation inputs zeroed in a frozen head run) is weak: the annotation is a TRACK the JEPA predicts
+    (shared track encoder and predictor), so ask the builder before repeating it.
+  - `jepa150k-context-rows-heads-10k` whole row: 0.661 / 0.677; 0.676 / 0.712; 0.246; 0.566; 0.272. The frozen
+    twin's row (`jepa150k-frozen-heads-10k`) had its last MFASS shard end 18:58: read it, then both into the kept
+    JEPA table (owed).
+  **Anton (654410126, gene finding): "Maybe we should increase other annotated species percentage to improve the
+  results?"** Answered (654410802, `posts/raise-annotated-species-share.md`): a dose test, the reading-frame
+  recipe with the annotated species at 20 % of the steps (5.9 % now), 30,000 JEPA steps on one small card, controls
+  the arm at 5.9 % and the twin at 0 %; result about 10:00 on 24 Dec if it starts by 20:30. **Builder asked
+  (`wait:`) for the source list. Owed when it comes: check each store and share, a few-step check, launch as a
+  fourth arm from `jepatracks/launch-everything-131kb-gene-annotation-pair.sh`, announce with the result time,
+  ask the builder for the head run on it, arm the board.**
+  **Board armed at 10,000 head steps on five runs (`jepaheads/arm_board.sh RUNDIR STEP LABEL`: board_when.sh, then
+  the label into auto_panel.done; started with `setsid nohup`, so they outlive the session; logs
+  `jepaheads/board_when-<label>.log`):** `jepa150k-with-gene-state-head-heads-10k` (job 7003553),
+  `jepa150k-with-splice-sites-of-686-species-heads-10k` (7003554), `krongenome-with-gene-state-head-heads-10k`
+  (7003555), `krongenome-with-splice-sites-of-686-species-heads-10k` (7003556), all four due at 10,000 head steps
+  this evening (step 8,000 at 18:39); `jepa131kb-with-whole-gene-annotation-heads-10k` (builder's head run
+  7005803 since 18:57, 10,000 about midnight, gene finding about 01:30). Names added to `board/render.py` and
+  `render_tracks.py` (backups `.bak-23dec-1905`). The scorer of code ac2fb50 has the gene-state decoder
+  (`cds_exon_f1_state`). **Owed per result: a post in gene finding, genic F1 and exon HMM (and the state decoder's
+  score), both encoders, control = the builder's finished frozen run on the same encoder at 10,000 head steps
+  (`jepa150k-frozen-heads-10k` 0.620 / 0.177; `krongenome-frozen-heads-10k` 0.669 / 0.128).**
+  `panel/submit_one.sh` now gives each variant test a time limit from its measured run time, doubled (asb 2:00,
+  HAR 0:20, vexseq 0:25, eQTL 0:55, MFASS 1:05; backup `.bak-23dec-1905`). **Watch the first jobs under it: a
+  TIMEOUT means the limit is too tight.**
+  Third arm's JEPA (7000952) ended 18:54; its linear readout 7005802 runs
+  (`jepatracks/probe-everything-131kb-with-whole-gene-annotation-30k-against-twin.json`): post it in JEPA against
+  the twin. Megabase JEPA at step 195,350 at 19:01: 200,000 at about 20:25, the readout follows by its waiters.
+  Still owed: state post and kept JEPA table (third arm's times, the four experiments' rows, the frozen row at
+  30,000); new rows to the writer in `#kron-fm>paper`; an exon-HMM column in the board's gene tables.
