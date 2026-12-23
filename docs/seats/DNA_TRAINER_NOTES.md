@@ -4289,3 +4289,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   reading, said as such). **Owed when the pair starts: arm the board on both folders at 10,000 and 20,000 head
   steps, control = the pair's run without the gene-state head; post the rescored state-decoder rows when the
   builder has them.**
+- 21:15: **Builder (654445815): read by the board's HMM decoder, the gene-state head's coding and intron calls
+  give 0.195 (megabase JEPA encoder) and 0.111 (KronGenome encoder) exact exons, against the gene head of the
+  same run 0.209 and 0.084; the zero was its own decoder, which has no sequence rules.** Not shown which head is
+  better (behind on 7 of 9 species on the JEPA, ahead on 9 of 9 on KronGenome). Its codon place and its own
+  boundary states add nothing yet. In the kept JEPA table (backup `.bak-23dec-2115`). **The builder starts the
+  pair tonight on its own reading of Anton's opening message in gene finding** (smoke job 7007059
+  `kron-dna-build-smoke-heads-gene-heads-in-every-group` ran on gpu4 at 21:10); I said my reading once
+  (654441508) and do not repeat it. Asked for the two run folders (reply to 654445815). **Owed when they come:
+  `jepaheads/arm_board.sh RUNDIR STEP LABEL` at 10,000 and 20,000 head steps for both, names into
+  `board/render.py` and `render_tracks.py`, control = the pair's run without the gene-state head.**
