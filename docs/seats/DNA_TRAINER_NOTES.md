@@ -3920,7 +3920,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   for the short head run on the 100,000-step encoder at the same head step: window length and encoder both
   differ; the same-encoder row (`jepa150k-frozen-heads-10k`, tracks 0.542 already in) comes about 14:15 and
   separates them. The long run was at 14,000 head steps at 13:13 (30,000 at about 22:20).
-- 13:35: **Gene finding of the two short head runs on the megabase JEPA encoder after 150,000 JEPA steps, 10,000
+- 13:27: **Gene finding of the two short head runs on the megabase JEPA encoder after 150,000 JEPA steps, 10,000
   head steps (genes.tsv / genes6.tsv, measured 13:13): frozen 0.714 / 0.573; context rows trained 0.711 / 0.593.**
   The long head run on the same frozen encoder: 0.792 / 0.662, so +0.078 and +0.089 over the short frozen run
   (noise on 6 species 0.021): the long run's setup gives the gain (1 Mb windows; its learning rate is also higher
@@ -3933,3 +3933,23 @@ everything is behind the 18-genome megabase run at equal steps.**
   reports them; add them to the kept table then, post only if a variant test changes the picture.
   Whole board armed at 30,000 head steps for both (pids 2693217, 2693218; labels `jepa150k-frozen-heads-30k`,
   `jepa150k-context-rows-heads-30k`; the frozen run ends about 16:45, the context run about 22:45).
+- 13:30: **Anton, 654306291 (`#kron-fm>gene finding`, to all seats): "so far JEPA gene-finding sucks and even overall
+  gene-finding is behind specialized tool. Please, brainstorm and run experiments on fixing it. Maybe you can for
+  example increase training data, or change the decoder, or the encoder, or the loss, whatever. We have to solve
+  it."** His go for gene-finding experiments (small cards; D25 keeps both A100 cards on the JEPA).
+  **What I measured from the board's gene logs (`panel/genes_hmm-*.out`, mean over the nine test species; genic F1 /
+  exact CDS exon F1 / exon F1 snapped to predicted splice sites):** 64 bp full run at 130,000 (splice head on 686
+  species) 0.751 / 0.266 / 0.610; complete KronGenome 380,000 (8 species) 0.798 / 0.009 / 0.449;
+  `krongenome-frozen-heads-30k` 0.726 / 0.000 / 0.046; `jepa100k-frozen-heads-30k` 0.684 / 0.000 / 0.035;
+  `jepa150k-long-heads-1mb-10k` 0.705 / 0.000 / 0.028. **Every head run scores zero on exact exons with either
+  encoder: the head recipe (the complete KronGenome's: `--xhead-species splice` once, `genes` on 17 genomes) is
+  the cause I name, the encoder is not.**
+  Answered with the plan (654307008, `posts/gene-finding-plan.md`), claimed the runs and scoring:
+  experiment 1, a frozen short head run on the megabase JEPA encoder after 150,000 JEPA steps with the splice
+  sites of the 686 species (`denovo/splice-species-flags-nofalcon.txt`), control the builder's finished frozen
+  run, twin on the KronGenome encoder, two small cards about 5.5 h + 1.5 h scoring; experiment 2, the `genes`
+  head on 670 species when the builder's lines exist. Builder asked (`wait:`) to start experiment 1 from its
+  launcher or hand the launcher to me. **Owed: if no answer by 14:00, read its launcher
+  (`kron-dna-build/heads-on-frozen-encoders`) and start both runs myself after a few-step check; arm the board
+  on each; announce with result times.** Before the launch: check each added store's bin size against the head
+  run's bins (priming).
