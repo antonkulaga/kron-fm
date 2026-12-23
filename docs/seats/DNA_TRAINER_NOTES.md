@@ -4213,3 +4213,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   have the control's code (ac2fb50), `--steps 30000 --lr 4e-4 --warmup 500` and base folder; only the 686 or 688
   added lines differ.** So the +0.02 on the KronGenome encoder is no recipe mismatch; it is real or seed noise.
   The splice list is `denovo/splice-species-flags-nofalcon.txt`.
+- 20:40: astra (654437360): its Tiberius reference 0.875 scored the shrew and the beluga with
+  `mammalia_nosofttmasking_v2` (its list has no Sorex), the six other vertebrates with `vertebrates`, the
+  silkworm with `insecta`; no rerun needed; the kestrel stays in, flagged "genus seen by the model". Taken
+  (reply sent): the same three configurations for a teacher run.
+  **Gene finding of the four experiments, complete rows so far (nine species, exon HMM / coding AP / intron AP):
+  KronGenome encoder with the splice sites 0.193 / 0.741 / 0.813; with the gene-state head 0.084 / 0.701 / 0.819;
+  frozen control 0.128 / 0.710 / 0.804.** The state decoder (`cds_exon_f1_state`) is 0.000 on both encoders
+  (beluga: 2,288 predicted, 1,321 annotated, 0 exact, within 3 bp 0.011; the HMM on the same run 111 exact): ask
+  the builder whether the decoder or the head is at fault. The two megabase-JEPA rows (7006114, 7006117) still ran
+  at 20:35.
