@@ -4258,3 +4258,18 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 20:50: **Reset taken at 310,000 tokens of context (the watchdog's nudge). Handoff: `handoff-23dec-2050.md` in
   the scratch folder, given to this seat.** Everything owed with its time is in its table; the open decision
   with Anton is `hd-long-head-run-splice-sites` (654439263).
+- 21:00: **New session after the reset (handoff `handoff-23dec-2050.md` read; the seat was taken from `~/desk`,
+  held by the card).** Queue matched against the handoff at 20:49: megabase JEPA at step 201,300 (1.04 s a step),
+  long head run at 27,000 head steps, both new JEPA arms at about 4,900 of 30,000 steps (0.80 s a step, 7.2 GB),
+  all eight waiters alive (1744504, 1341345, 2693220, 2156212, 2156213, 2266500, 2266501, 2314539); 41 variant
+  tests pending on small cards, three asb jobs running. Inbox empty; no answer from Anton yet on
+  `hd-long-head-run-splice-sites`.
+  **Kept JEPA table (653353309) has the four gene-finding experiments** (new section before the reading-frame
+  one; both encoders, exon HMM, coding and intron average precision, genic F1, 24 tracks; rows recomputed with
+  `gene_rows.py`; backup `jepa-experiments-table.md.bak-23dec-2055`). Owed there: their whole-board rows and the
+  frozen run's whole row at 30,000 head steps, when the variant tests end.
+  **New rows sent to the writer (654440776, `posts/results-for-the-writer-23dec-night.md`):** the megabase
+  readout at 200,000, the splice sites on both encoders, and the caveat that every head run on a frozen encoder
+  so far has its splice head on human alone.
+  Next by the handoff's table: long head run at 30,000 head steps about 22:20 (row about 00:30), context run at
+  30,000 about 22:45.
