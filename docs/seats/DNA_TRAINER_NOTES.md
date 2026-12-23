@@ -3875,3 +3875,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   26,950 and its twin at 27,450 of 30,000 (0.80 s a step, end about 12:20); third arm 7000952 still PENDING
   (Priority). The long run's board row at 10,000 head steps is not in `results.tsv` yet (HAR and vexseq run, eQTL
   and MFASS wait). Two background waits of this session report that row and the pair's readout file.
+- 12:03: **Decision point of the long head run passed: it stays frozen.** Builder (654282861), megabase JEPA encoder
+  after 150,000 JEPA steps, 10,000 head steps, 24 human tracks: frozen 0.542; context rows trained 0.543 (+0.000
+  [-0.008, +0.009], level); context rows and extra inputs trained 0.527 (-0.015 [-0.026, -0.005], behind). Both
+  go on to 30,000 head steps (scores on the morning of 24 Dec). Answered in JEPA (654283559,
+  `posts/long-head-run-stays-frozen.md`).
+  **Whole board at 10,000 head steps submitted 12:01 for the builder's frozen run (label
+  `jepa150k-frozen-heads-10k`) and its context run (`jepa150k-context-rows-heads-10k`), jobs 7001271 to 7001290,
+  both labels in auto_panel.done; names added to `board/render.py` and `render_tracks.py` (backups
+  `.bak-23dec-1150`).** Why: gene finding on the nine other species can show whether the zeroed context rows
+  matter outside human (the builder's point), and the frozen row is the missing comparison for the long run's
+  row at 10,000 head steps. Due about 14:15: post both rows beside the long run's row. Both runs use code
+  ac2fb50, the board's own.
+  Third arm 7000952 started 11:40 on gpu1 card 2; a background wait reports its step 300.
