@@ -6241,3 +6241,6 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **In the paper clone the writer has uncommitted files** (`reviews/...`): commit by path only, and no
   `pull --rebase --autostash` there again (done once tonight, at about 21:39 by the commit e2b250d; the autostash came back whole).
 - The kit's newest folder is 0.1.409; the session's commands print 0.1.398. `watchdog.py reply` works from both.
+- **21:42: the trainer on the whole-annotation arm (their 654454874):** no gene finding at 5,000 head steps (the
+  twin and the reading-frame arm have gene-finding rows at 10,000 only, so it would have no control); their board is
+  armed on this run at 10,000 head steps and they post its gene finding at about 01:00, average precision first.
