@@ -5855,3 +5855,21 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   their score jobs are 6999889 and 6999888. First control: the frozen run on the same encoder at the same head
   step (0.529 at 5,000). Post under Anton's 654030448 and tell the trainer under 654079982.
 - Filed in the paper repository with the scripts of this night.
+
+### State at 2026-12-23 09:42 CET: the two new runs are behind the frozen run at 5,000 head steps; a head run on the encoder at 200,000 armed
+
+- **Context run 0.511, context-and-inputs run 0.452, frozen run on the same encoder 0.529** at 5,000 head steps:
+  -0.018 [-0.029, -0.009] and -0.077 [-0.092, -0.052]. The context run loses on RNA-seq alone; the input-channel
+  run on every assay but histone ChIP-seq (polyA plus RNA-seq 0.310 against 0.751). Posted 654244103 under Anton's
+  654030448 as the first of three scores. Their 10,000-step scores come at about 11:45 (they sped up to about 0.61 h
+  per 1,000 steps): the trainer's decision point. Do not hand `train-stem-extra` to main before that score.
+- Checked for the post: the scorer (`track_bench_map.py`) feeds context row 0 and no extra input; training feeds
+  the repeat annotation in half of the windows.
+- **The trainer's new request (654240219, answered 654244165):** the frozen head run on the megabase JEPA's
+  checkpoint at 200,000 steps (about 20:00; taken at 25 % of the peak learning rate like the one at 100,000, so the
+  two are twins in schedule; the one at 150,000 was taken at rate zero). Armed: waiter job 7000038
+  (`start-frozen-on-megabase-encoder.sbatch`, E=200000) converts, checks, submits the run and its score waiter.
+  After each score: `pair-frozen-encoders.sh STEP 200000 100000` and `... 200000 150000`; `reading-megabase.py`
+  knows the run. Scores at about 23:00, 01:00 and 08:30 on 24 Dec.
+- The branch `encoder-rate` was NOT deleted (git does not count 9423937 as merged; the change is on main as
+  98d2935). Its worktree is gone. Harmless; leave it.
