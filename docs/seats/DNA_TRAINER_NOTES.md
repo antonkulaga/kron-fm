@@ -4120,3 +4120,22 @@ everything is behind the 18-genome megabase run at equal steps.**
   My 14 waiting variant tests now carry Nice=200 and time limits, so the two JEPA jobs started within a minute.
   Third arm's linear readout posted in JEPA (654411871, `posts/third-arm-readout.md`): 0.416 against the twin's
   0.426, -0.010 [-0.016, -0.002]; total RNA-seq -0.029 [-0.054, -0.008].
+- 19:30: State post rewritten to the evening's state and re-kept (639445639, backup `state.md.bak-23dec-1920`).
+  New rows sent to the writer (654415316, `posts/results-for-the-writer-23dec-evening.md`).
+  **New tool `eval2080/board/gene_rows.py LABEL...`: a markdown table of genic F1, exon HMM, the state decoder's
+  exons, and the average precision of coding and intron bases, mean over the nine species; use it for every
+  gene-finding post.** Controls by it at 10,000 head steps: megabase JEPA encoder 0.620 / 0.177 / AP 0.646 /
+  0.737; KronGenome encoder 0.669 / 0.128 / 0.710 / 0.804. At 30,000: 0.694 / 0.307 / 0.719 / 0.810 against
+  0.726 / 0.215 / 0.753 / 0.855 (the KronGenome encoder leads by average precision; the JEPA leads on HMM exons).
+  **Tiberius (owed since 13:45), read by a reader agent, reported to Anton (`posts/tiberius-licence-and-species.md`,
+  gene finding):** code MIT (LICENSE in github.com/Gaius-Augustus/Tiberius); no terms stated for the weights
+  (hosted at bioinf.uni-greifswald.de); default model `mammalia_softmasking_v2` lists 29 training mammals; the
+  paper's test species are human, cow and beluga whale, with great apes, ruminants and whales kept out of
+  training; vertebrate and insect models exist since April 2026, their species lists (the YAMLs in `model_cfg/`,
+  the preprint's supplementary tables) are NOT read yet. **Owed before a teacher run: our eight other test species
+  by name and genus (from the board's species files, never from the codes) against the model that would label
+  them.**
+  A background wait (this session) reports the first steps of 7006030 and 7006031. Still owed: the kept JEPA
+  table (rows of the frozen run at 10,000 and 30,000, the context run, the pair's gene finding, the new arms);
+  an exon-HMM and average-precision column in the board's gene tables; the 400,000-step question with the
+  readout at 250,000; the Drosophila question before 25 Dec.
