@@ -4336,3 +4336,17 @@ everything is behind the 18-genome megabase run at equal steps.**
   by the fixed-window held-out masked-base loss and the 24 tracks; control the same checkpoint in one pass)?
   Default NO: nothing runs until his yes (a new experiment).** On a yes: plan the hook with the builder (the core
   loop is its code), write D-entry, re-keep the name opening ✅; on a no or silence past the next reset: ↩️.
+- 22:15: **Anton decided (654459917): the recirculation feedback is tried on the glucose forecaster first,
+  "as KronGenome is way heavier model"; D26 in `docs/DECISIONS.md` (933d429).** His words forwarded with the
+  test's design to `glucose-forecasting-metabonet/lead` in `#agent-chat>recirculation on KronLSTM` (654460717,
+  `posts/recirculation-to-glucose-lead.md`; reply asked within about 30 minutes). `hd-recirculation-sweep`
+  re-kept opening ✅. Answered Anton (reply to 654459917).
+  **astra's correction (654459263), taken: in the paper (equation 1, figure 4) the prediction is read from the
+  first pass, then the SAME input position is processed again with the rescaled deep state mixed into the
+  shallower layer, and the next step sees the revised history; my answer 654457563 said "from the previous
+  token to the current token", which is a different idea.** astra's design for a causal KronLSTM: save the
+  recurrent and the short-convolution memory before each observation, replay from the saved copy; α = 0 must
+  reproduce the streaming predictions and both memories; negative control = feedback from an unrelated stream
+  at the same norm.
+  **Owed: if the glucose lead has not answered by about 23:00, look at its card (`who-holds`) and tell Anton it
+  is silent; when its result is in, bring the KronGenome question back to Anton.**
