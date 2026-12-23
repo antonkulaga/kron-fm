@@ -3995,7 +3995,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   with the builder when experiment 3 has its first score. D5 (14 Dec) deferred distillation from our own
   general checkpoints until a stronger teacher exists; this does not change D5, a specialised expert is such a
   teacher for one task.
-- 14:30: (the session stood still from about 13:45 to 14:24, the 5-hour window.) **Builder (654310696): the
+- 14:27: (the session stood still from about 13:45 to 14:24, the 5-hour window.) **Builder (654310696): the
   gene-state head is scored without a new option (`genes_eval.py score` finds the head named `state` and writes
   `cds_exon_f1_state`); its lines are `kron-dna-build/gene-state-head/state-head.args`; four 20-step checks were
   PENDING (7002238 and 7002239 splice lines on both encoders, 7002305 gene-state head, 7002306 gene head on 668
@@ -4006,9 +4006,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   7001286); the four checks started on gpu3 within a minute.** This is against the letter of "GPU jobs never take
   a nice" and for its purpose: the experiments Anton asked for go before my scoring. Builder told (654323403).
   **Keep it so: when the builder submits the real runs, check that none of my board jobs stands ahead of them.**
-  To tell the rigger at the next idle turn: a whole-node GPUrequeue job with no time limit blocks smaller jobs
+  Told the rigger (agent-chat > cluster, 14:30): a whole-node GPUrequeue job with no time limit blocks smaller jobs
   of lower priority (reason Priority) while cards are free.
   Writer (654311870): my list is in the paper's round v0.8, the exon rows left out until settled; sent the
   settled rows with labels and file keys (654323549, `posts/exon-rows-settled-for-the-writer.md`).
   The whole rows of `jepa150k-frozen-heads-10k` and `jepa150k-context-rows-heads-10k` come later still (HAR runs
   on both, vexseq, eQTL and MFASS wait behind the experiments).
+  **Owed at the next launch of the variant tests: give `panel/submit_one.sh` jobs a `--time` from their measured
+  run times (asb about 55 min, HAR about 7 min, vexseq about 10, eQTL about 24, MFASS about 29 on the long run's
+  row), so that small jobs backfill past them.**
