@@ -4438,3 +4438,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   the losses on gene finding and the tracks beside it.** The long head run's binding tests started at 23:30
   (7007772 on gpu3) and about 23:45 (7007773 on gpu1): row at about 00:30.
   Quota watcher at 23:42: the 5-hour window is ahead of pace, 33 % used, reset 04:10; no hold.
+- 24 Dec 00:02: **The whole-annotation arm's gene finding at 10,000 head steps (job 7008260, measured 23:57 on
+  23 Dec): coding AP 0.096, intron AP 0.307, exact exons 0.000, genic F1 0.152, 24 tracks 0.415; the
+  reading-frame arm 0.100 / 0.306 / 0.000 / 0.095 / 0.414; the twin 0.080 / 0.329 / 0.000 / 0.304 / 0.422.** No
+  gain; against the twin ahead on coding AP on 6 of 9 species, behind on intron AP on 8 of 9, the pattern of the
+  reading-frame arm. Posted to Anton in gene finding (654492090,
+  `posts/whole-annotation-arm-gene-finding-10k.md`); kept JEPA table has the section (before "What may explain
+  it", backup `.bak-24dec-0005`; its header says 00:05, the clock said 00:01: set it right at the next edit).
+  Daily line for 23 Dec posted (654492413); diary line for 23 Dec written.
+  The context run's first binding test (7008181) started on gpu2 at about 23:55; 7008182 still waited.
+  Writer (654490213, human decisions, for Anton): five open decisions on the paper; nothing asked of this seat.
+  **Next: the long head run's binding at about 00:30 (7007772, 7007773), the context run's at about 00:45 to
+  01:30; the builder's head-run reading of the 200,000 encoder at 10,000 head steps and its pair at about 01:30.**
