@@ -4406,3 +4406,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   checkpoints (7007772, 7007773 long head run; 7008181, 7008182 context run) ahead of my other waiting tests:
   Nice=100 on the seven MFASS jobs of the four experiments (7006107 to 7006112, 7006115), Nice=60 on the other
   tests of the two checkpoints (7007774 to 7007779, 7008183 to 7008188).
+- 23:35: New helper `eval2080/board/gene_pairs.py LABEL CONTROL_LABEL` (run as `uv run --script`): the two means
+  over the species both labels have, the difference and the count of species ahead, for exact exons, coding and
+  intron average precision and genic F1; checked on the long head run at 30,000 against its 10,000 (0.492 /
+  0.256, nine of nine; coding 8 of 9, the shrew behind). **The context run's gene job 7008189 had 5 of 9
+  species at 23:28 (partial: exons 0.336, coding AP 0.807; the frozen run's nine-species row is 0.307 / 0.719):
+  read it only when all nine are in, with `gene_pairs.py jepa150k-context-rows-heads-30k
+  jepa150k-frozen-heads-30k`.**
