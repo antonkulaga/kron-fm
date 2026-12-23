@@ -4315,3 +4315,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   `.bak-23dec-2130`). Told the builder (reply to 654449916). **Owed: gene finding of the pair with
   `gene_rows.py`, the run with the gene-state head against the pair's control, about 03:00 and about 06:40 on
   24 Dec; the state decoder's score and the builder's codon-place measure are what the pair is for.**
+- 21:45: Builder to Anton (654454356): the whole-annotation arm's head run at 5,000 head steps is level with the
+  twin on the 24 tracks (0.404 against 0.397, +0.007 [-0.010, +0.023]). It offered the checkpoint at 5,000 for
+  gene finding; **declined (reply sent): the twin and the reading-frame arm have gene rows at 10,000 only, so a
+  row at 5,000 has no control.** Its 10,000 checkpoint comes about 23:25; the board is armed on it
+  (`jepa131kb-with-whole-gene-annotation-heads-10k`), gene finding about 01:00.
