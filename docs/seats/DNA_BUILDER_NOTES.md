@@ -6133,3 +6133,25 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   the checkpoint came at 20:27, the converted encoder passed its check, no tensor equal to the encoder at 150,000).
   Head run 7006720, score waiter 7006721 (ARM=frozen200000); first score at 5,000 head steps at about 23:00. The
   whole-annotation head run was at 3,000 head steps at 20:33, so its 5,000-step score comes at about 22:00.
+
+### State at 2026-12-23 20:52 CET: the gene-state head is untrained at 10,000 head steps and its decoder is sound (answered 654441020)
+
+- **The trainer's gene finding on my four runs (654438868):** the splice sites of 686 species help (KronGenome
+  encoder: exact exons with the HMM 0.193 against 0.128, nine of nine species; coding average precision up on both
+  encoders); the gene-state head mixed, its own decoder 0.000. They asked: decoder or head, and my paired intervals
+  on the 24 tracks. They put the long run's restart with the splice lines to Anton (654439144, human decisions).
+- **Decoder or head** (`gene-state-head/decoder-check.py GENES_EVAL_DIR LABEL GENOME CODE_DIR` and its sbatch, in my
+  scratch folder; CPU, one minute; beluga, both runs): the decoder on the TRUE states returns the states' own exons
+  (0.967 / 0.982 exact-exon F1 against the scorer's annotation). The head finds coding bases (F1 0.79 / 0.66 on the
+  JEPA encoder, 0.70 / 0.68 on the KronGenome encoder), strands right, but the codon place is at chance (0.334) and
+  it never calls a boundary state. So experiment 3 at 10,000 head steps does not judge the idea.
+- **24 tracks, paired** (`pair-gene-finding-runs.sbatch`, CPU, from the trainer's board predictions): splice on
+  KronGenome +0.024 [+0.013, +0.031]; state on KronGenome +0.021 [+0.007, +0.034]; splice on JEPA -0.004 [-0.011,
+  +0.004]; state on JEPA -0.034 [-0.045, -0.022]. The differences sit in the five RNA-seq tracks, opposite in sign on
+  the two encoders: read as run-to-run difference. Filed in the paper repository (e9e6c29).
+- **Said I do next (in 654441020):** (1) the gene-state decoder gets the HMM decoder's sequence rules (ATG, GT or GC
+  after a donor, AG before an acceptor, a stop codon at the stop, no stop inside an exon), rescored on the saved
+  `LABEL.state.npy` of both runs for the nine species (`genes-eval/SPECIES-v1/`), no card; (2) a pair on the megabase
+  JEPA encoder, both with the 686 splice lines and the gene heads named in all four round-robin groups, with and
+  without the gene-state head, to 20,000 head steps (about 8 hours a small card), started after (1) unless the
+  trainer objects. Before (2): a 20-step check that a head named in four groups is accepted.
