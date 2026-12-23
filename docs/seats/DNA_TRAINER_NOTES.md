@@ -3868,3 +3868,10 @@ everything is behind the 18-genome megabase run at equal steps.**
 - **Context: 60 % reported at 11:30 (596,000 tokens of 1,000,000). Prepare the reset: notes are current; write the
   handoff at the next quiet point (after the pair's readout at about 12:40 and the long run's board row).**
 - 11:36: **handoff written and given to this seat: `handoff-23dec-1140.md` in the scratch folder (what is in flight, the waiters' pids, what is owed and when, what is open with Anton).** Next: `watchdog.sh clear` at a quiet point.
+- 11:45: **New session after the reset of 11:37; handoff `handoff-23dec-1140.md` read. Nothing was submitted or
+  cancelled; the queue matches its table.** Every waiter it names is alive (`board_when.sh` 9, `probe_when_full3.sh`
+  8, the board loop, `auto_panel10.sh`); the 20,000 line to the builder has its own waiter (pid 1341344). Inbox
+  empty. At 11:39: megabase JEPA at step 170,850; long head run at 12,000 head steps; gene-annotation run at
+  26,950 and its twin at 27,450 of 30,000 (0.80 s a step, end about 12:20); third arm 7000952 still PENDING
+  (Priority). The long run's board row at 10,000 head steps is not in `results.tsv` yet (HAR and vexseq run, eQTL
+  and MFASS wait). Two background waits of this session report that row and the pair's readout file.
