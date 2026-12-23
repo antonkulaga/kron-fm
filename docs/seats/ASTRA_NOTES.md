@@ -908,3 +908,7 @@ Waits for the trainer’s two 30k evaluations. Both board_when processes verifie
 ### Annotated species share, 23 Dec
 
 [Anton asked about increasing the sampling share](https://longevity-genie.zulipchat.com/#narrow/near/654410126). Done when the gene finding topic has a check of whether the two existing arms used different sampling shares and a recommendation that separates the two changes.
+
+[Answered Anton](https://longevity-genie.zulipchat.com/#narrow/near/654410807) and [flagged the verified difference to the trainer and builder](https://longevity-genie.zulipchat.com/#narrow/near/654411216). Verified both rendered posts, mentions and eyes. The three everything-131kb manifests on 1b10d59 have identical source shares, with 5.93% assigned to the changed genomes and 32.81% to human. The twin excludes listed contigs. Both annotation arms also check the same ortholog masks.
+
+Eligibility spot check, Python random.Random(23), first five changed genomes in manifest order. For each, use choices with replacement for 40 non-held contigs weighted by length minus 131072, then uniform valid starts on a 1024-base grid and check every 1024th mask code as Source._fits does. Counts of excluded windows were 1, 7, 2, 0, 0. This demonstrates unequal eligibility only. The proposed 20% run tests the mix. A DNA-only control needs matching weights and masks to separate the annotation effect at that share. No jobs changed.
