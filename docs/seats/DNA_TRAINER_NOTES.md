@@ -4144,3 +4144,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   others, as my Tiberius post (654416437) says; neither mammal is in the mammal model's 29 training species (its
   nearest listed relative of the shrew is the star-nosed mole, another family). The vertebrate and insect models'
   lists stay unread.
+- 19:30: Builder armed its head runs on both new arms (654416285; waiters 7006038, 7006059; folders
+  `...-with-gene-annotation-species-kept-as-dna-too` and `...-with-gene-annotation-at-20-percent` in
+  `heads-on-frozen-encoders/`). Board armed on both at 10,000 head steps (pids 2266500, 2266501; labels
+  `jepa131kb-kept-as-dna-too-heads-10k`, `jepa131kb-at-20-percent-heads-10k`; names in both renderers).
+  At 19:25 both JEPA arms had loaded their sources; no step line yet: **read their first steps first.**
+  **Reset taken at 307,000 tokens of context (the watchdog's nudge). Handoff: `handoff-23dec-1930.md` in the
+  scratch folder, given to this seat.**
