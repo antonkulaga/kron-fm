@@ -4171,3 +4171,24 @@ everything is behind the 18-genome megabase run at equal steps.**
   binding gain holds, put the choice for the next long head run to Anton (red marker, copy in human
   decisions).** The twin's intron average precision is 0.329 (0.3294), my posts 654410015 and 654414453 say
   0.330: not worth an edit, the kept table has 0.329.
+- 19:45: **Board's gene columns done (owed since 13:35):** `eval2080/board/render.py` (backup
+  `render.py.bak-23dec-1945`) reads the scorer's own files and adds two columns at the end of the benchmark table,
+  "exact coding exons with the HMM, 9 species" and "coding bases, average precision, 9 species" (mean over the nine
+  test species, latest checkpoint of the run that has all nine, medals as the other columns); test render
+  checked against `gene_rows.py` on four labels. The board loop posts it with its next recorded row (no forced
+  post). Older checkpoints without the HMM scorer show "not run".
+  **Tiberius species lists read by me and posted to Anton (654420303, `posts/tiberius-species-lists.md`):** the
+  vertebrate model (`model_cfg/vertebrates.yaml`, 68 training species, 10 Nov 2025) TRAINS on Sorex araneus (our
+  European shrew) and on Falco peregrinus (genus of our lesser kestrel); common lizard and silkworm are test
+  species of the vertebrate and the insect model; beluga a test species of the mammal model; whale shark, quail,
+  tungara frog, guppy: neither species nor genus listed. Proposed for a teacher run: mammal model for mammals,
+  vertebrate model for the rest, the kestrel marked "genus seen by the teacher". Asked astra which model scored
+  each species in its 0.875 reference.
+  **The Drosophila question is NOT put to Anton: it is no fork for this run.** D. pseudoobscura (`dpse_mv25`),
+  D. simulans (`dsim_prin31`) and D. yakuba (`dyak_tai18e2`) have trained in the 64 bp full run since its first
+  job (C15 log 6810757, and the restart's log 6980109), so dropping them at the restart on 25 Dec cannot make
+  D. virilis a clean held-out species for this run; `sources.toml` states the design of 3 Dec ("held out as a
+  species only, three other fruit flies train"); D. virilis is not among the board's nine species (its newest
+  score file is from `tiers-110000`). **Decided by me: the three stay; any D. virilis score is labelled "its genus
+  trains". The question returns only for a run from scratch.** (`dvir_pgidiabviv3a` in the logs is another
+  species, a beetle code, not D. virilis.)
