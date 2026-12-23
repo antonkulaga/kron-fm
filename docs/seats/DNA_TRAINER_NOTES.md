@@ -3888,3 +3888,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   row at 10,000 head steps. Due about 14:15: post both rows beside the long run's row. Both runs use code
   ac2fb50, the board's own.
   Third arm 7000952 started 11:40 on gpu1 card 2; a background wait reports its step 300.
+- 12:35: **Gene-annotation pair ended: twin 6998888 at 12:14, the run with the reading frame 6998887 at 12:22, both
+  COMPLETED with `checkpoint-step30000.pt`.** Linear readout job 7001503 runs since 12:27 (a background wait
+  reports its file). **The builder's frozen head runs on both encoders run since 12:26: 7001505 (with gene
+  annotation, gpu9) and 7001506 (twin, gpu10), code ac2fb50, folders
+  `kron-dna-build/heads-on-frozen-encoders/fresh-heads-on-the-frozen-131kb-jepa-encoder-{with-gene-annotation-of-all-annotated-species,twin-without-that-annotation}`.**
+  Whole board armed on both at 10,000 head steps (pids 2083146, 2083147; labels
+  `jepa131kb-with-gene-annotation-heads-10k`, `jepa131kb-twin-heads-10k`; each wrapper appends its label to
+  auto_panel.done after its jobs are submitted; logs `jepaheads/board_when-<label>.log`). Board names added
+  (`render.py`, `render_tracks.py`, backups `.bak-23dec-1230`). The builder also runs a start waiter for a head
+  run on the third arm (7001260): arm the board on it when its folder exists (about 18:30).
+  Third arm 7000952: trains from step 0 since 11:48, "shared:" line for 676 sources, 0.79 s a step, 6.9 GB;
+  end about 18:25, readout about 18:55; comment's eta set.
