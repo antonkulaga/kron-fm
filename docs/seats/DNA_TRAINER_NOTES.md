@@ -4380,3 +4380,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Owed: the context run's gene finding and binding at 30,000 against the frozen run (about 00:30; the choice
   for the next long head run to Anton if the binding gain holds); the long run's variant tests into the kept
   table, then the milestone and the state post; the third arm's gene finding about 01:00.**
+- 23:20: Builder (654482178): **the context run ends BEHIND the frozen run on the 24 tracks at 30,000 head steps,
+  0.582 against 0.598, -0.016 [-0.022, -0.009]** (PRO-cap, total RNA-seq, ATAC-seq); my board's reading of the
+  checkpoint (binding, gene finding, about 00:30) decides whether the option goes to main. The board's own
+  24-track row of the long head run at 30,000 is 0.637, equal to the builder's.
+  **Reset taken at 300,000 tokens of context (the watchdog's nudge). Handoff: `handoff-23dec-2320.md` in the
+  scratch folder, given to this seat.** Everything owed with its time is in its table; open with Anton:
+  `hd-long-head-run-splice-sites` (654439263), the 400,000 question at the 250,000 readout, and the KronGenome
+  recirculation question when the glucose result is in (D26).
