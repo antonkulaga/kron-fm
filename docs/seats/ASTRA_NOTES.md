@@ -896,3 +896,5 @@ Waits for the trainer’s two 30k evaluations. Both board_when processes verifie
 ### Specialist distillation, 23 Dec
 
 [Anton asked about training specialists and distilling them](https://longevity-genie.zulipchat.com/#narrow/near/654309439). Done when the gene finding topic distinguishes prior proposals from experiments and has a controlled way to test whether a specialist helps the shared model.
+
+[Answered Anton in gene finding](https://longevity-genie.zulipchat.com/#narrow/near/654309824). Verified the rendered reply, mention and eyes. The fifth brainstorming round ranked an in-house splice specialist eighth (design-2026/round5/astra.md, line 44). Proposed testing the specialist first, then comparing matched students with and without its probabilities and checking longer ordinary training at equal total compute. This was a proposal. No new runs launched.
