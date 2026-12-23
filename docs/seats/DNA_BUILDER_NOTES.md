@@ -6116,3 +6116,8 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   24 Dec) says whether it is wanted. Main's `jepa_tracks.py` holds the shared modules (1b10d59); build on that.
 - The shell's working directory moved into `.worktrees/run-heads-frozen` after a `cd` there: that checkout is the
   running head runs' code, never edited; use `git -C` and absolute paths for the clone.
+- **19:34: the long run's 30,000-step score no longer waits on my hand.** Waiter 7006165 (`score-long-run-when.sbatch`,
+  env STEP; one core on `compute`) waits for both kept checkpoints at 30,000 head steps (the run was at 25,000 at
+  19:14, so about 22:10) and queues `score-long-run.sbatch` as job 7005797 was queued, excluding the other group's
+  node alone. The score job's end wakes me: then the post under Anton's 654271118 and the filing. For 50,000, 75,000
+  and 100,000: the same waiter with STEP set.
