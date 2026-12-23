@@ -170,7 +170,8 @@ class Source:
     """One genome with its measured tracks: where windows are drawn and what the track encoder reads there.
     ``spec``: ``name``, ``genome`` (a prepared genome's folder name), ``stores`` (``NAME:PATH`` each), ``share``
     (how often a step draws it), and where training may read: ``split`` (a per-base file, code 1 = training) or
-    ``held_out`` (chromosomes left out).
+    ``held_out`` (chromosomes left out). ``shares`` (optional): the name of a track encoder and predictor that every
+    source with this name trains together (:func:`kron_dna.jtrack.module_names`); without it the source has its own.
 
     A spec with no ``stores`` is a genome without tracks: ``table`` is None, its windows come from every sequence
     with room (:func:`kron_dna.jtrack.split_contigs`; ``held_out`` absent: the prepared genome's own flags), and
@@ -357,7 +358,9 @@ def train(out: Path,
           sources: Path = typer.Option(None, help="a JSON list of genomes with their track stores (name, genome, "
                                                  "stores, share, split or held_out), in place of the two above: "
                                                  "each step draws one of them, each has its own track encoder "
-                                                 "and its own predictor on the shared DNA encoder"),
+                                                 "and its own predictor on the shared DNA encoder; sources that "
+                                                 "give the same \"shares\": NAME (and have one channel layout) "
+                                                 "train one track encoder and one predictor between them"),
           finest: int = typer.Option(64, help="every track store is read at its own resolution, down to this many "
                                               "bases (8: an 8-bp store keeps its 8 sub-bins per 64-base cell; 64: "
                                               "all at the cell, as the first trials). A source's own \"finest\" "
@@ -488,11 +491,22 @@ def train(out: Path,
            if s_.table is not None}
     dna = G.KronGenome(dcfg).to(dev)
     dna.checkpoint_core = checkpoint_core
-    trk = torch.nn.ModuleDict({n: J.TrackEncoder(jts[n]) for n in names}).to(dev)       # one track encoder and
-    pred = torch.nn.ModuleDict({n: J.Predictor(jts[n]) for n in names}).to(dev)        # one predictor per genome
+    try:                                              # which track encoder and predictor a source trains: its own,
+        mod = J.module_names(specs, {n: jts[n].to_dict() for n in names})   # or the one its "shares" names
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from e
+    keys = list(dict.fromkeys(mod[n] for n in names))                  # the modules, in the list's order
+    members = {k_: [n for n in names if mod[n] == k_] for k_ in keys}
+    shared = {k_: v for k_, v in members.items() if v != [k_]}
+    trk = torch.nn.ModuleDict({k_: J.TrackEncoder(jts[members[k_][0]]) for k_ in keys}).to(dev)   # one track encoder
+    pred = torch.nn.ModuleDict({k_: J.Predictor(jts[members[k_][0]]) for k_ in keys}).to(dev)     # and one predictor
+    #                                                                    per genome, or per group that shares one
     emb = J.Embedding(jts[names[0]]).to(dev)
     if fuse and track_kind == "core":
         raise typer.BadParameter("--fuse goes with --track-kind conv or fixed")
+    if shared and (fuse or readout_weight):
+        raise typer.BadParameter("\"shares\" in --sources is not built for --fuse or --readout-weight: their "
+                                 "modules are one per source")
     fuser = torch.nn.ModuleDict({n: J.TrackFuse(srcs[n].table.n, d_model) for n in names} if fuse else {}).to(dev)
     if readout_weight and not fuse:
         raise typer.BadParameter("--readout-weight goes with --fuse: without it no column is hidden")
@@ -537,6 +551,8 @@ def train(out: Path,
         was = {n: J.filled(c_) for n, c_ in s.get("sources", {names[0]: s["jt"]}).items()}   # options added since
         if was != jt_dicts or s["dna_config"] != asdict(dcfg):
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
+        if s.get("modules", {n: n for n in names}) != mod:
+            raise typer.BadParameter(f"{ck} was trained with other \"shares\" in --sources: resume needs the same")
         # a source's saved settings hold channel counts and store names, no path: a list rewritten in place on a
         # rebuilt or masked store of the same channels would resume on the other store and say nothing (21 Dec 2026)
         swapped = {x_.strip() for x_ in stores_exchanged.split(",") if x_.strip()}
@@ -634,11 +650,16 @@ def train(out: Path,
 
     for n_, line in group_lines.items():
         say(f"merged: {n_}: {line}")
+    for k_, v in shared.items():
+        say(f"shared: {k_}: one track encoder and one predictor for {len(v)} sources ({', '.join(v[:4])}"
+            + (", ..." if len(v) > 4 else "") + ")")
 
     def save(path: Path, with_opt: bool) -> None:
         state = dict(dna_config=asdict(dcfg), jt=jt_dicts[names[0]], sources=jt_dicts, dna=dna.state_dict(),
                      track=trk.state_dict(), pred=pred.state_dict(), emb=emb.state_dict(), step=int(step),
                      record=record, stores=stores_now)
+        if shared:                                    # source -> the name of its modules in "track" and "pred"
+            state["modules"] = mod
         if fuse:
             state["fuse"] = fuser.state_dict()
         if readout_weight:
@@ -658,17 +679,21 @@ def train(out: Path,
     def track_states(n: str, x, cov, normalised: bool = False):
         if track_kind in ("core", "kronlstm"):                # KronLSTM blocks: in the run's precision
             with autocast_of(dtype):
-                return trk[n](x.to(dev), cov.to(dev), core=core if track_kind == "core" else None,
-                              normalised=normalised)
-        return trk[n](x.to(dev), cov.to(dev), normalised=normalised)
+                return trk[mod[n]](x.to(dev), cov.to(dev), core=core if track_kind == "core" else None,
+                                   normalised=normalised)
+        return trk[mod[n]](x.to(dev), cov.to(dev), normalised=normalised)
 
     vrng = np.random.default_rng(10_000 + seed)
-    per = max(1, eval_windows // len(names))
+    per = max(1, eval_windows // len(keys))
     val: dict = {}
-    for n in names:                                   # fixed held-out windows per genome (none: it has no held-out part)
-        offs = [srcs[n].draw(vrng, train=False) for _ in range(per)]
-        val[n] = [collate([srcs[n].read(o, False, srcs[n].partner(vrng, o, train=False) if n in pair_names else None)])
-                  for o in offs if o is not None]     # with far maps: each with a held-out partner window
+    for k_ in keys:                                   # fixed held-out windows per genome (none: it has no held-out part);
+        if k_ in shared:                              # of a shared module: one window each of a few of its genomes
+            drawn = [(n, srcs[n].draw(vrng, train=False)) for n in J.spread(members[k_], max(per, 4))]
+        else:
+            drawn = [(k_, srcs[k_].draw(vrng, train=False)) for _ in range(per)]
+        val[k_] = [(n, collate([srcs[n].read(o, False, srcs[n].partner(vrng, o, train=False) if n in pair_names
+                                             else None)]))
+                   for n, o in drawn if o is not None]   # with far maps: each with a held-out partner window
     val_dna = []                                      # up to 16 fixed held-out windows of the genomes without tracks
     for n in dna_names:
         o = srcs[n].draw(vrng, train=False) if len(val_dna) < 16 else None
@@ -677,17 +702,21 @@ def train(out: Path,
             val_dna.append((it_[0], it_[4]))
     if step0 == 0:      # a fresh run: both states start at spread 1, where the regulariser has a gradient
         with torch.no_grad():
-            for i, n in enumerate(names):
-                offs = [o for o in (srcs[n].draw(vrng) for _ in range(8)) if o is not None]
-                items = [collate([srcs[n].read(o, False)]) for o in offs]
+            for i, k_ in enumerate(keys):
+                n = members[k_][0]
+                if k_ in shared:                      # one calibration for the group: a window each of 8 of its genomes
+                    offs = [(m_, srcs[m_].draw(vrng)) for m_ in J.spread(members[k_], 8)]
+                else:
+                    offs = [(n, srcs[n].draw(vrng)) for _ in range(8)]
+                items = [collate([srcs[m_].read(o, False)]) for m_, o in offs if o is not None]
                 x0, cov0 = torch.cat([it[1] for it in items[:2]]), torch.cat([it[2] for it in items[:2]])
                 # the track channels' genome statistics, a window at a time
-                trk[n].inorm.calibrate_from(trk[n].features(it[1].to(dev)) for it in items)
+                trk[k_].inorm.calibrate_from(trk[k_].features(it[1].to(dev)) for it in items)
                 if i == 0:
                     with autocast_of(dtype):
                         f_emb = J.unit_scale_(emb.out, emb(J.dna_states(dna, items[0][0].to(dev))))
-                f_trk = 1.0 if track_kind == "fixed" else J.unit_scale_(trk[n].out, track_states(n, x0[:2], cov0[:2])[1])
-                say(f"start: {n}: track state scaled by {f_trk:.2f} to spread 1"
+                f_trk = 1.0 if track_kind == "fixed" else J.unit_scale_(trk[k_].out, track_states(n, x0[:2], cov0[:2])[1])
+                say(f"start: {k_}: track state scaled by {f_trk:.2f} to spread 1"
                     + (f"; DNA embedding by {f_emb:.2f}" if i == 0 else ""))
                 del items, x0, cov0
     q: queue.Queue = queue.Queue(maxsize=4 * max(workers, 1))
@@ -716,7 +745,7 @@ def train(out: Path,
         threading.Thread(target=feeder, args=(k,), daemon=True).start()
 
     bank_dna: list = []
-    bank_trk: dict = {n: [] for n in names}
+    bank_trk: dict = {k_: [] for k_ in keys}          # per track encoder: its own states
 
     def forward(n, codes, x, cov, con=None, seg=None, pair=None, gen_=None, diagnostics=False, train_step=False,
                 vis=None):
@@ -728,21 +757,21 @@ def train(out: Path,
         xn = None
         if v is not None or readout_weight:
             with torch.no_grad():                  # once a step: ``normalised`` follows the running statistics
-                xn = trk[n].normalised(x.to(dev))
+                xn = trk[mod[n]].normalised(x.to(dev))
         if v is not None:
             with autocast_of(dtype):
                 hd = J.dna_states(dna, codes.to(dev), extra=fuser[n](xn, v))
-                zp, ed = pred[n](hd), emb(hd)
+                zp, ed = pred[mod[n]](hd), emb(hd)
             ht, zt = track_states(n, xn, cov.to(dev) & ~v, normalised=True)
         elif xn is not None:
             with autocast_of(dtype):
                 hd = J.dna_states(dna, codes.to(dev))
-                zp, ed = pred[n](hd), emb(hd)
+                zp, ed = pred[mod[n]](hd), emb(hd)
             ht, zt = track_states(n, xn, cov.to(dev), normalised=True)
         else:
             with autocast_of(dtype):
                 hd = J.dna_states(dna, codes.to(dev))
-                zp, ed = pred[n](hd), emb(hd)
+                zp, ed = pred[mod[n]](hd), emb(hd)
             ht, zt = track_states(n, x, cov)
         use = train_step and bank > 0
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
@@ -750,14 +779,14 @@ def train(out: Path,
                              mse_weight=mse_weight, dna_reg=dna_reg,
                              learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
                              diagnostics=diagnostics, bank_dna=torch.cat(bank_dna) if use and bank_dna else None,
-                             bank_trk=torch.cat(bank_trk[n]) if use and bank_trk[n] else None)
+                             bank_trk=torch.cat(bank_trk[mod[n]]) if use and bank_trk[mod[n]] else None)
         if train_step and bank > 0:                    # this batch's states, for the next steps' regulariser
             with torch.no_grad():
                 for b_ in range(zp.shape[0]):
                     pick = torch.randperm(zp.shape[1], device=dev)[:512]
                     bank_dna.append(ed[b_, pick].detach().float())
-                    bank_trk[n].append(zt[b_, pick].detach().float())
-                del bank_dna[:-bank], bank_trk[n][:-bank]
+                    bank_trk[mod[n]].append(zt[b_, pick].detach().float())
+                del bank_dna[:-bank], bank_trk[mod[n]][:-bank]
         if n in con_heads and con is not None:         # the window's measured pairs, on the same DNA states
             with autocast_of(dtype):
                 c_, cparts = J.contact_term(con_heads[n], hd, con[0], con[1])
@@ -776,7 +805,7 @@ def train(out: Path,
             parts_["total"] = float(out_[0].detach())
         if readout_weight:
             # the columns this step hid and the genome measures: never one the model was given as an input
-            scored = J.scored_columns(cov.to(dev), v, trk[n].sub)
+            scored = J.scored_columns(cov.to(dev), v, trk[mod[n]].sub)
             pick = (torch.randperm(hd.shape[1], device=dev)[:readout_cells]
                     if readout_cells and hd.shape[1] > readout_cells else None)
             with autocast_of(dtype):
@@ -810,13 +839,13 @@ def train(out: Path,
         with torch.no_grad():
             for codes_, seg_ in val_dna:
                 acc.setdefault("mlm", []).append(mlm_step(codes_, g, seg_)[1]["mlm"])
-            for n in names:
-                for item in val[n]:
+            for key in keys:
+                for n, item in val[key]:
                     _, p = forward(n, *item, gen_=g, diagnostics=True)
                     for k_, v in p.items():
                         acc.setdefault(k_, []).append(v)
                         if k_ == "corr":
-                            acc.setdefault(f"corr_{n}", []).append(v)
+                            acc.setdefault(f"corr_{key}", []).append(v)
         dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train(), con_heads.train()
         pair_heads.train()
         return {k_: float(np.nanmean(v)) if k_ in ("contact_r", "pair_r") else float(np.mean(v))
@@ -826,7 +855,7 @@ def train(out: Path,
     mfile = out / "metrics.csv"
     fields = None
     acc: dict = {}
-    seen = {n: 0 for n in names}
+    seen = {k_: 0 for k_ in keys}
     seen_dna = 0
     t0, t_data, t_step = time.time(), 0.0, 0.0
     sig = torch.Generator(device=dev).manual_seed(seed + 1 + step0)
@@ -859,8 +888,8 @@ def train(out: Path,
         scaler.update()
         t_data += tb - ta
         t_step += time.time() - tb
-        if n in seen:
-            seen[n] += 1
+        if n in mod:
+            seen[mod[n]] += 1
         else:
             seen_dna += 1
         for k_, v in parts.items():
@@ -891,7 +920,7 @@ def train(out: Path,
                 ev = evaluate()
                 rows.append(dict(step=step, phase="held-out", **ev))
                 say(f"step {step}: held-out pred {ev['pred']:.4f}, correlation {ev['corr']:.3f}"
-                    + ("" if len(names) == 1 else " (" + ", ".join(f"{k_} {ev[f'corr_{k_}']:.3f}" for k_ in names
+                    + ("" if len(keys) == 1 else " (" + ", ".join(f"{k_} {ev[f'corr_{k_}']:.3f}" for k_ in keys
                                                                     if f"corr_{k_}" in ev) + ")")
                     + f", explained {ev['r2']:.3f}; rank DNA "
                     f"{ev['rank_dna']:.1f} of {d_model}; of {d_z}: embedding {ev['rank_emb']:.1f}, prediction "
@@ -913,7 +942,7 @@ def train(out: Path,
                            "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk",
                            "readout", "readout_columns", "grad_jepa", "grad_readout", "mlm", "mlm_bases", "contact",
                            "contact_pairs", "contact_r", "pair", "pair_pairs", "pair_r"]
-                          + [f"corr_{k_}" for k_ in names])
+                          + [f"corr_{k_}" for k_ in keys])
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
             with open(mfile, "a", newline="") as f:
@@ -1501,8 +1530,9 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
         enc = fuse_m = None
         if "fuse" in s:
             enc = J.TrackEncoder(J.JTrackConfig(**s["sources"][source]))
-            enc.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["track"].items()
-                                 if k_.startswith(source + ".")})
+            key = s.get("modules", {}).get(source, source)             # a source that shares its modules: their name
+            enc.load_state_dict({k_[len(key) + 1:]: v for k_, v in s["track"].items()
+                                 if k_.startswith(key + ".")})
             fuse_m = J.TrackFuse(src.table.n, dna.config.d_model)
             fuse_m.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["fuse"].items()
                                     if k_.startswith(source + ".")})
@@ -1519,8 +1549,9 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                     f"training only ever aligns them when the two step together; this model steps at "
                     f"{2 ** dna.config.n_down} bases and the table is read at {src.table.cell}")
             pred_m = J.Predictor(J.JTrackConfig(**s["sources"][source]))
-            pred_m.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["pred"].items()
-                                    if k_.startswith(source + ".")})
+            key = s.get("modules", {}).get(source, source)
+            pred_m.load_state_dict({k_[len(key) + 1:]: v for k_, v in s["pred"].items()
+                                    if k_.startswith(key + ".")})
             pred_m = pred_m.to(dev).eval()
         models.append((label, dna, enc, fuse_m, int(s["step"]), pred_m))
     norm_enc = next((m[2] for m in models if m[2] is not None), None)

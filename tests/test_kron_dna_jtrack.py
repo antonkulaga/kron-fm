@@ -1174,3 +1174,74 @@ def test_a_resume_sees_a_store_that_changed_under_the_same_name(tmp_path):
     lines = J.store_changes(was, fewer, {"dnase303r", "new", "odd"})                  # a flag excuses no coming or going
     assert "human/dnase303r: the store is gone" in lines and "human/new: the store is new" in lines
     assert "pig: the source is gone" in lines and "human/contacts:map-5kb: the store is gone" in lines
+
+
+def _layout(channels, stores):
+    return J.JTrackConfig(channels=channels, stores=stores, d_z=4, track_width=8, track_layers=1).to_dict()
+
+
+def test_a_list_without_shares_gives_every_source_its_own_modules_under_its_own_name():
+    specs = [dict(name="human", stores=["a:x"]), dict(name="frog"), dict(name="mouse", stores=["a:y"])]
+    mod = J.module_names(specs, {"human": _layout([3], ["a"]), "mouse": _layout([5], ["a"])})
+    assert mod == {"human": "human", "mouse": "mouse"}             # the names, the order and so the checkpoint keys
+    assert list(mod) == ["human", "mouse"]                         # are what they were before the key existed
+
+
+def test_sources_that_share_a_name_train_one_track_encoder_and_predictor():
+    frame, both = _layout([6], ["frame"]), _layout([14, 6], ["genes", "frame"])
+    specs = [dict(name="human", stores=["a:x"]),
+             dict(name="fly", stores=["frame:p"], shares="annotated-frame"),
+             dict(name="frog", stores=["genes:q", "frame:r"], shares="annotated-genes-frame"),
+             dict(name="eel"),
+             dict(name="bee", stores=["frame:s"], shares="annotated-frame")]
+    mod = J.module_names(specs, dict(human=_layout([3], ["a"]), fly=frame, frog=both, bee=frame))
+    assert mod == dict(human="human", fly="annotated-frame", frog="annotated-genes-frame", bee="annotated-frame")
+    keys = list(dict.fromkeys(mod.values()))
+    assert keys == ["human", "annotated-frame", "annotated-genes-frame"]
+
+
+@pytest.mark.parametrize("specs, configs, words", [
+    ([dict(name="fly", shares="ann"), dict(name="bee", shares="ann")],
+     dict(fly=_layout([6], ["frame"]), bee=_layout([14, 6], ["genes", "frame"])), "one track encoder reads one layout"),
+    ([dict(name="fly", shares="bee"), dict(name="bee")], dict(fly=_layout([6], ["frame"]), bee=_layout([6], ["frame"])),
+     "is the name of a source"),
+    ([dict(name="fly", shares="human"), dict(name="human")], dict(fly=_layout([6], ["frame"])),
+     "is the name of a source"),
+    ([dict(name="eel", shares="ann")], {}, "has no track store"),
+    ([dict(name="fly", shares="ann.frame")], dict(fly=_layout([6], ["frame"])), "holds a dot"),
+])
+def test_a_share_that_cannot_work_is_refused(specs, configs, words):
+    with pytest.raises(ValueError, match=words):
+        J.module_names(specs, configs)
+
+
+def test_a_shared_track_encoder_reads_a_source_as_a_module_of_its_own_with_the_same_weights():
+    """The control of a run with shared modules is a run without them: sharing must change who trains a module and
+    nothing in what the module computes. The shared modules are built as the trainer builds them (one per name, from
+    the first member's settings), given the weights of a source's own modules, and read both members' windows."""
+    cfg = J.JTrackConfig(channels=[6], stores=["frame"], d_z=4, d_dna=16, track_width=8, track_layers=1)
+    specs = [dict(name="fly", stores=["frame:p"], shares="annotated-frame"),
+             dict(name="bee", stores=["frame:s"], shares="annotated-frame")]
+    mod = J.module_names(specs, {"fly": cfg.to_dict(), "bee": cfg.to_dict()})
+    members = {k: [n for n in mod if mod[n] == k] for k in dict.fromkeys(mod.values())}
+    torch.manual_seed(0)
+    own_trk, own_pred = J.TrackEncoder(cfg).eval(), J.Predictor(cfg).eval()
+    trk = nn.ModuleDict({k: J.TrackEncoder(J.JTrackConfig(**cfg.to_dict())) for k in members}).eval()
+    pred = nn.ModuleDict({k: J.Predictor(J.JTrackConfig(**cfg.to_dict())) for k in members}).eval()
+    assert list(trk) == ["annotated-frame"] and len(list(trk.parameters())) == len(list(own_trk.parameters()))
+    trk["annotated-frame"].load_state_dict(own_trk.state_dict())
+    pred["annotated-frame"].load_state_dict(own_pred.state_dict())
+    g = torch.Generator().manual_seed(1)
+    for n in ("fly", "bee"):
+        x, cov = torch.rand(2, 12, 6, generator=g), torch.ones(2, 6, dtype=torch.bool)
+        hd = torch.randn(2, 12, 16, generator=g)
+        with torch.no_grad():
+            h0, z0 = own_trk(x, cov)
+            h1, z1 = trk[mod[n]](x, cov)
+            assert torch.equal(h0, h1) and torch.equal(z0, z1)
+            assert torch.equal(own_pred(hd), pred[mod[n]](hd))
+
+
+def test_spread_takes_evenly_spaced_items_in_order():
+    assert J.spread(list(range(10)), 4) == [0, 2, 5, 7]
+    assert J.spread([1, 2, 3], 8) == [1, 2, 3] and J.spread([], 4) == []
