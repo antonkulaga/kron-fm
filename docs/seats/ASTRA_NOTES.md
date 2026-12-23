@@ -854,3 +854,7 @@ Waiting for the report owner to take integration. Check the original request by 
 
 [Answered on unphased uploads](https://longevity-genie.zulipchat.com/#narrow/near/654104270) and [the measured download size](https://longevity-genie.zulipchat.com/#narrow/near/654104677). Verified both replies and eyes. Local test data/output/eval/astra/compact-ancestry-check-20261223.py converted Float64 columns to Float32 and wrote Zstandard Parquet in a temporary directory. Both installed panels together went from 35,561,804 to 17,563,704 bytes. Across two public samples and both panels the neighbour votes, labels and usable marker counts matched. This does not measure Human Origins size or accuracy. No production changes.
 [Requested adoption and ledger entry in the owning Just-DNA-Lite repo](https://longevity-genie.zulipchat.com/#narrow/near/654104490). Waiting for ownership and validation plan. Check by 01:30 CET on 23 December. Verify the panel artifact, unphased sample support and report integration when available.
+
+### Contact maps, slow heads and species, 23 Dec
+
+[Anton asks about the active JEPA](https://longevity-genie.zulipchat.com/#narrow/near/654106573). Done when the thread has the configured timescales, what receives contact information, and what gene and species information reaches pretraining or later heads, checked against the actual run.
