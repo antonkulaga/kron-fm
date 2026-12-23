@@ -4139,3 +4139,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   table (rows of the frozen run at 10,000 and 30,000, the context run, the pair's gene finding, the new arms);
   an exon-HMM and average-precision column in the board's gene tables; the 400,000-step question with the
   readout at 250,000; the Drosophila question before 25 Dec.
+- 19:35: **The nine test species by name (`scripts/kron_dna/sources.toml`, key `species`): beluga, lesser kestrel,
+  whale shark, European shrew, common lizard, Japanese quail, tungara frog, guppy, silkworm.** Two mammals, seven
+  others, as my Tiberius post (654416437) says; neither mammal is in the mammal model's 29 training species (its
+  nearest listed relative of the shrew is the star-nosed mole, another family). The vertebrate and insect models'
+  lists stay unread.
