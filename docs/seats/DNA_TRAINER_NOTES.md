@@ -4450,3 +4450,17 @@ everything is behind the 18-genome megabase run at equal steps.**
   Writer (654490213, human decisions, for Anton): five open decisions on the paper; nothing asked of this seat.
   **Next: the long head run's binding at about 00:30 (7007772, 7007773), the context run's at about 00:45 to
   01:30; the builder's head-run reading of the 200,000 encoder at 10,000 head steps and its pair at about 01:30.**
+- 24 Dec 00:27: **The glucose lead's recirculation result is in (654497174, to Anton): no effect on the frozen
+  whole-person glucose forecaster.** 60 configs on full iLet; without feedback 18.305 MARD; the best own
+  feedback 18.258; the control (a deep vector from another person's stream at the same norm) 18.23 to 18.27;
+  own feedback worse than its control in all 15 pairs. Its lesson for KronGenome: the negative control is the
+  reading that matters.
+  **The KronGenome question is back with Anton, red (654498025, under his decision 654459917,
+  `posts/recirculation-krongenome-question.md`), copy kept in human decisions as `hd-recirculation-krongenome`
+  (654498112): run the two-pass sweep without training on the frozen complete KronGenome anyway? Default NO,
+  nothing runs.** On a yes: plan the hook with the builder (its core loop), measure the sweep's card-hours
+  first, write the D-entry (next is D27), re-keep the name opening ✅. On a no: D-entry, re-keep ✅. Silence:
+  it stays ❓ under the default.
+  The daily-owed notice (one notes commit after the daily line of 00:01) was let go as nothing.
+  Long head run's binding: 7007772 done at 00:22 (shards 1 and 3), 7007773 running since 23:46; the row needs
+  both, about 00:40. Context run: 7008181 running since 23:58, 7008182 still pending.
