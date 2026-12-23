@@ -3759,7 +3759,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   watchdog starts it). Two background waits of this session stand in: one reports the long head run's start and
   first step, one the handover script's log (JEPA continuation, pause of the 64 bp full run).** Board rows still
   come by the board loop; check `results.tsv` by hand at each wake. If the session ends before the watcher is
-  back: at the next start run `squeue -u uq2347` and read the logs named above.
+  back: at the next start run `squeue --me` and read the logs named above.
 - 04:21: the watchdog started this seat's jobs watcher again by itself at 04:20 (pid 1106135, 8 children, no lock storm); load 50 and falling. Job events reach the seat again; the two background waits stay as a second line. Tooling added the second storm to #1588.
 - 04:26: **64 bp full run, row at 130,000 (results.tsv, measured 03:49) and milestone posted
   (`posts/milestone-2026-12-23-64bp-full-130k.md`, kept as `kron-dna-milestone-2026-12-23-64bp-full-130k`):**
@@ -3774,3 +3774,47 @@ everything is behind the 18-genome megabase run at equal steps.**
   genic 3 species +0.002, MFASS -0.041, genic 6 species -0.065 (was -0.123 for the JEPA at 50,000 steps). More
   JEPA training raised every test on which the JEPA was behind. Kept JEPA table re-kept. Builder stopped its
   watcher group at 04:26 (654164627); load normal.
+- 04:59: **04:50: the megabase JEPA ended at 150,000 steps (6979125 COMPLETED); the long head run 6994790 started on
+  gpu13; the five readouts of the 150,000-step checkpoint started (jobs 6998837, 6998838, 6998859-61); the builder
+  got its line (654171592) and started three head runs on the 150,000-step encoder at 04:53 (6998862 frozen,
+  6998863 context rows trained, 6998864 context rows and extra inputs trained, code 96da67a; scores at 10,000 head
+  steps about 10:05 and 13:05; decision point for the long run 13:05).** The handover script waits for the 64 bp
+  full run's row at 132,000 (about 05:45).
+- **Gene-annotation pair STARTED 04:58 (announced 654172498): `launch-everything-131kb-gene-annotation-pair.sh`,
+  code worktree `run-1b10d59` (builder's branch jepa-shared-track-encoder; diff reviewed by me, nothing to change),
+  jobs 6998887 (`everything-131kb-with-gene-annotation`, the builder's shared-modules list) and 6998888
+  (`everything-131kb-twin`, `sources-masked-dnase-21dec/sources-krongenome-everything.json`), gpu1, 30,000 steps,
+  about 0.76 s a step, end about 12:00.** No finished twin fits (the 131 kb run of 21 Dec: code 1b1c7be, DNase store
+  with imputed channels, conv track encoder). Linear readout armed (pid 1592163, result
+  `probe-everything-131kb-with-gene-annotation-30k-against-twin.json`). Builder asked for frozen head runs on both
+  encoders; then `jepaheads/board_when.sh` on both for gene finding (about 19:00).
+- **Merge of the branch: worktree `.worktrees/merge-23dec-shared-track` (41e9f7f), whole suite as job 6998889
+  (output `.worktrees/pytest-23dec-shared-track-6998889.out`, about 75 min).** On a pass: merge main into the
+  worktree, `git merge --ff-only merge-23dec-shared-track` in the clone, push, remove worktree and branch, tell
+  the builder. On a failure: read it, tell the builder, land nothing.
+- 05:14: **Megabase JEPA, all data, at 150,000 steps: 0.554 (1 Mb context); +0.007 [+0.002, +0.014] over its own
+  100,000 (0.547); +0.028 [+0.017, +0.043] over megabase 18 genomes at 30,000 (0.526); +0.035 [+0.019, +0.058] over
+  the older JEPA at 90,000 (0.519); at 131 kb context 0.537, +0.020 [+0.007, +0.032] over the older JEPA (0.517).**
+  Per genome: 22 of 27 ahead, 5 level (mouse, mouse_t2t, liver_bbor, strain_pwk, strain_wsb), 0 behind. Posted
+  with the chart (654176128, `posts/megabase-150k.md`, `posts/megabase-curve-150k.png`; chart script now holds the
+  150,000 point, the 100,000 version is `megabase_curve.py.bak-100k`); milestone
+  `kron-dna-milestone-2026-12-23-megabase-jepa-150k`; kept table and state post re-kept. Builder agreed to the
+  head runs on the gene-annotation pair at about 12:00 (654173058).
+- 05:17: **The handover ran as written (log `jepatracks/pause-64bp-and-continue-jepa.log`): the 64 bp full run saved its
+  checkpoint at step 132,000 at 05:15 (earlier than the 05:33 I had worked out), was requeued and held (6980109,
+  now PENDING on `afterany:6998982`), and the JEPA's continuation to 300,000 steps is job 6998982, running on
+  gpu13 card 0 since 05:16.** The long head run 6994790 runs on card 1 since 04:51. 6990618 (without contact maps)
+  waits on `afterany:6994790`. Readouts armed for 200,000, 250,000 and 300,000 (pids 2314535, 2314539, 2314542;
+  against its own 150,000, with 100,000 beside it; results `probe-megabase-everything-<N>k-against-its-own-150k.json`).
+  A background wait reports the continuation's first steps: check that the loss is continuous with 150,000, the
+  rate is about 1.07 s a step and the end is about 02:00 on 25 Dec; then correct the comment's eta and the state
+  post. At 45 h from 05:16 the continuation ends at about 02:15 on 25 Dec; the 64 bp full run then starts again.
+- 05:26: the JEPA's continuation (6998982) resumed from step 150,000 (manifest line), loss 0.98, 0.96, 0.94, 0.98 over its first 200 steps against 0.95 at 150,000, 1.04 s a step, 36.0 GB, card 0. Checkpoints: 200,000 about 20:00 on 23 Dec, 250,000 about 10:45 on 24 Dec, 300,000 about 01:30 on 25 Dec; comment's eta set to 01:45 on 25 Dec.
+- 05:31: the long head run (6994790) loaded as planned: encoder converted in the job (303 tensors, step 150,000), 58,400,757 frozen and 23,458,346 trained, step 1,000 after 0.63 h (2.27 s a step with its evaluation), 19.9 GiB at peak. So 10,000 head steps at about 11:10 and the end at about 20:00 on 25 Dec, as announced; comment's eta set.
+- 06:10: **Whole suite on the merge 41e9f7f (job 6998889): 1 failed, 1,773 passed, 15 skipped, exit 1. The one failure
+  is mine and not the builder's code: `tests/test_kron_dna_no_cluster_paths.py` found the cluster account's name
+  in this notes file (one line of 04:19, a queue command).** Line rewritten. **Rule for this file, again: never the
+  account name, a host path with it, or a command that carries it; write `squeue --me` and paths from the scratch
+  folder's name.** The name stays in the history of main (commits of 04:19 to 06:07 on 23 Dec): told to Anton in
+  the report, his call whether history is rewritten. Next: merge main into the worktree, run that one test file
+  and the jtrack tests again, then land.
