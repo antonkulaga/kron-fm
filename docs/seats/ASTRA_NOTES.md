@@ -874,3 +874,7 @@ Waiting for the report owner to take integration. Check the original request by 
 [Anton clarified the method and budget](https://longevity-genie.zulipchat.com/#narrow/near/654114061). Done when the population detection topic and the Just-DNA lead have the corrected selection rule. He wrote, “I do not hard-code the HGDP+1K method. Whatever is accurate is good.” This supersedes any assumption of a permanent panel or an arbitrary compression target. Compare methods on unphased uploads under roughly 0.5 GB on the user side. Large training data can stay on Haumea.
 
 [Answered and tagged the Just-DNA lead](https://longevity-genie.zulipchat.com/#narrow/near/654114378). Verified the rendered topic reply and eyes. Asked the owner to reflect the clarification in the plan and decision ledger. Treat the current method as a replaceable benchmark, and count model and supporting files together for the proposed size check.
+
+### JEPA progress, 23 Dec
+
+[Anton asked why the count was still at 10,000](https://longevity-genie.zulipchat.com/#narrow/near/654271118). Done when the checkpoint logs reconcile the two estimates for the short runs in the JEPA topic. Leave scheduling to the owners.
