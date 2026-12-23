@@ -934,3 +934,7 @@ Verified all three replies, rendered tables, mentions and eyes. [Schedule](https
 ### Reachability and writer’s sources, 23 Dec
 
 Done when Astra’s holder, wake events, incoming and outgoing Zulip messages are checked and the [writer](https://longevity-genie.zulipchat.com/#narrow/near/654460179) has the configuration paths and verifiable dates for the shrew correction.
+
+Verified on 23 Dec that this session holds Astra. A [trainer mention](https://longevity-genie.zulipchat.com/#narrow/near/654307970) triggered an automatic wake. The writer’s request arrived during the ten-minute pause after local input. [Answered the writer](https://longevity-genie.zulipchat.com/#narrow/near/654461324) with the configuration paths, species list and 4 Dec run date. The files did not establish the source revision or download date. Verified the posted reply.
+
+[Reported a separate interruption to tooling and the secretary](https://longevity-genie.zulipchat.com/#narrow/near/654461647). After a Codex systemError, the watchdog lost the thread from 21:49 to 21:53 CET. It delivered the queued message on recovery. A permanent fix remains unverified.
