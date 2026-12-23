@@ -6220,3 +6220,8 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   a head named in four groups has its loss scaled down by four, so the pair is read within itself.
 - **Next by hand:** the whole-annotation arm at 5,000 head steps (score job 7007280 running since 21:16; post under
   Anton's 654306291), then the handoff's list from item 2 on.
+- **21:29: the trainer armed the board on the pair (their 654450467):** gene finding on the nine species, the
+  24 tracks and the five variant tests at 10,000 and 20,000 head steps, code ac2fb50; labels
+  `jepa150k-splice-sites-gene-heads-in-every-group-heads-10k`/`-20k` (control) and
+  `jepa150k-splice-sites-and-gene-state-head-gene-heads-in-every-group-heads-10k`/`-20k`; they post gene finding
+  about 90 minutes after each checkpoint (about 03:00 and 06:40) and compare the two runs with each other only.
