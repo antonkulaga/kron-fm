@@ -6048,3 +6048,26 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - Waiting: the third arm reached 30,000 JEPA steps (waiter 7001260 starts its head run); the megabase JEPA is at
   195,000 (waiter 7000038, checkpoint at 200,000 at about 20:10). Kit is at 0.1.409: use the newest folder's
   `watchdog.sh`. Spacing rule for submissions (one a minute) after the lock storms.
+
+### State at 2026-12-23 19:09 CET: why the annotation arm did worse at gene finding: the species lost their masked-base training
+
+- **The trainer's gene finding on the pair (654410015):** genic F1 on nine species 0.095 for the reading-frame arm
+  against 0.304 for the twin (megabase JEPA under the same heads: 0.620); exact exons zero for both.
+- **My finding (posted 654411974 under Anton's 654411073, "Explain what is wrong there?"):** `jepa_tracks.py` runs
+  the masked-base term only on sources without tracks (`if srcs[n].table is None: mlm_step`). Giving the 676
+  species a track took it away from them: 3,702 DNA-only steps in the arm's 30,000 against the twin's 5,432 (the
+  arm's logs: 940 + 846 steps on the two shared modules). The remaining DNA-only steps are on 158 genomes, mostly
+  human assemblies and the naked mole-rat. Not tested yet; the numbers support it. The third arm (whole annotation)
+  has the same fault, so expect the same from its gene finding. Astra's point: the arm draws windows by the split
+  map, the twin by held-out sequences.
+- **Lists made** (`make-share-and-kept-lists.py`, beside the others): `...-shared-modules-at-20-percent.json` (the
+  trainer's ask, 654410802) and `...-kept-as-dna-too.json` (each of the 676 species twice: the twin's DNA-only
+  entry, and `NAME_annotation` with stores, split and shared module at the same share; 1,539 sources, 703 with
+  tracks; annotated entries 5.6 % of the draws, the same species as DNA alone 5.6 %, human 31 %). Recommended the
+  second first. The trainer starts the run; then the head run on it is mine (copy `start-131kb-whole.sbatch` under a
+  new name with the new folder, encoder file, ARM case added by a new file moved over).
+- **A cleaner fix for later, not built:** the masked-base term on every step, also on sources with tracks (an
+  option of `jepa_tracks.py`); the list with doubled species is the fix without code.
+- Anton also asked (654411245) whether more annotated species help; my answer: 686 are in training and they are
+  not mostly mammals and birds; fix this fault first. And (654410648, JEPA topic) why the JEPA's rate was zero at
+  150,000 steps: the trainer's schedule, theirs to answer.
