@@ -4273,3 +4273,19 @@ everything is behind the 18-genome megabase run at equal steps.**
   so far has its splice head on human alone.
   Next by the handoff's table: long head run at 30,000 head steps about 22:20 (row about 00:30), context run at
   30,000 about 22:45.
+- 21:10: **Builder (654441020): the gene-state head is at fault, the decoder is sound.** After about 1,000 gene-head
+  updates in 10,000 head steps the head has the codon place at chance (0.334) and never calls a boundary state;
+  the decoder on the beluga's true states gives exact-exon F1 0.967 / 0.982. **Experiment 3 does not judge the
+  gene-state idea.** Its paired track intervals (41 windows resampled, one seed): splice sites on KronGenome
+  +0.024 [+0.013, +0.031], gene-state head on KronGenome +0.021 [+0.007, +0.034], splice sites on the megabase
+  JEPA -0.004 [-0.011, +0.004], gene-state head on the JEPA -0.034 [-0.045, -0.022]; the builder reads the track
+  column as undecided (the five RNA-seq tracks move up on one encoder and down on the other). Both are in the
+  kept JEPA table (backup `.bak-23dec-2110`). The builder rescores the saved predictions tonight with the HMM's
+  sequence rules in the state decoder, and proposes a pair on the megabase JEPA encoder (splice sites of 686
+  species, gene heads in all four round-robin groups, with and without the gene-state head, 20,000 head steps,
+  about 8 h on one small card each), "unless you object".
+  My reply (654441508, `posts/reply-builder-gene-state-head.md`): taken; cards are free for it (my 37 waiting
+  variant tests carry Nice=200); it is a new experiment, which by Anton's word of 2 Dec waits for his yes (my
+  reading, said as such). **Owed when the pair starts: arm the board on both folders at 10,000 and 20,000 head
+  steps, control = the pair's run without the gene-state head; post the rescored state-decoder rows when the
+  builder has them.**
