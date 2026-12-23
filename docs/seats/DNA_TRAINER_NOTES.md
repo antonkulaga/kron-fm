@@ -4471,3 +4471,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   (654439263) stays open and the run goes on as it is. **If he says he meant the splice question: D27 is
   amended by a new entry, never edited, and both kept posts are set right.** Both readings leave every run as
   it is.
+- 24 Dec 00:45: **Long head run at 30,000 head steps, binding (asb 7007772 and 7007773, last shard 00:38):
+  0.694 on all sites, 0.698 on chr8 and chr9; its own 10,000 row 0.694 / 0.700; the complete KronGenome at
+  380,000 0.683 / 0.678 (noise 0.01).** Level with its own earlier row. Read by hand with
+  `panel/report_one.sh LABEL` (takes about 3 minutes; it printed "merge fail" for har, vexseq and mfass, whose
+  shards do not exist yet, and left no `pred` folder for them: checked, so the board loop still merges them
+  itself). In the kept JEPA table (backup `.bak-24dec-0045`). **No separate post: the whole row goes out when
+  HAR, vexseq, eQTL and MFASS are in (7007774 to 7007779, pending), then the milestone.**
+  Queue: the twin's old binding tests had aged above the context run's second one (47466 against 47453), and
+  one (7004511) took the card on gpu1. Set 7004512 to Nice=300 so that 7008182 goes first.
+  Builder (654501397, info): its pair runs at 0.445 hours per 1,000 head steps, so 10,000 head steps come at
+  about 02:05 and 20,000 at about 06:30; **gene finding of the pair about 03:35 and about 08:00** (my waiters
+  fire on the checkpoint files, nothing to change).
