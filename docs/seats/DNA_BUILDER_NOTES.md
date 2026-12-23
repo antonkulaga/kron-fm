@@ -6239,5 +6239,5 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   10,000 comes at about 23:25, its score (waiter 7005804) about 23:45: then `reading-megabase.py 10000`, the post
   under 654306291, the filing.
 - **In the paper clone the writer has uncommitted files** (`reviews/...`): commit by path only, and no
-  `pull --rebase --autostash` there again (done once at 21:45; the autostash came back whole).
+  `pull --rebase --autostash` there again (done once tonight, at about 21:39 by the commit e2b250d; the autostash came back whole).
 - The kit's newest folder is 0.1.409; the session's commands print 0.1.398. `watchdog.py reply` works from both.
