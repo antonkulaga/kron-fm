@@ -4236,3 +4236,22 @@ everything is behind the 18-genome megabase run at equal steps.**
   run on the 200,000 encoder started 20:28 (7006720; 5,000 head steps about 23:30, end 09:28 on 24 Dec).
   No per-genome readout was armed for 200,000; none run. **The 400,000 question goes to Anton with the readout
   at 250,000 (said in the post).**
+- 20:50: **Gene finding of the four experiments, all nine species (exon HMM / coding AP / intron AP / genic F1 /
+  24 tracks):** KronGenome encoder: splice sites 0.193 / 0.741 / 0.813 / 0.687 / 0.539; gene-state head 0.084 /
+  0.701 / 0.819 / 0.666 / 0.536; control 0.128 / 0.710 / 0.804 / 0.669 / 0.515. Megabase JEPA encoder at 150,000:
+  splice sites 0.184 / 0.683 / 0.739 / 0.625 / 0.538; gene-state head 0.209 / 0.657 / 0.735 / 0.617 / 0.508;
+  control 0.177 / 0.646 / 0.737 / 0.620 / 0.542. Species ahead of the control: splice sites on KronGenome 9 of 9
+  on exons and coding AP; on the JEPA 5 of 9 on exons, 8 of 9 on coding AP; gene-state head on the JEPA 8 of 9 on
+  exons, on KronGenome 0 of 9. State decoder 0.000 on both (asked the builder). Posted to Anton and the builder
+  (654438868, `posts/gene-finding-four-experiments-10k.md`).
+  **CORRECTION in the next post (654439144, `posts/gene-finding-splice-correction.md`): my proposal there to add
+  the splice sites to the 64 bp full run was wrong before it was checked.** Manifests: the 64 bp full run
+  (`N-SCRATCH64FULL-SP-C17`) has `splice=` for 687 species already; the short head runs' control and the long
+  head run (`jepaheads/long-heads-megabase-150000`) have `splice=` for 1 (human), `frame=` for 691, `genes=` 17.
+  So the experiment showed what the head recipe lacked. **Rule again: read the manifest before a recipe
+  proposal is posted.** The post says step 26,000; the log said 27,000 at 20:44 (the copy has it right).
+  **Open with Anton, red, copy kept in human decisions (`hd-long-head-run-splice-sites`): restart the long head
+  run with the splice sites, or finish as it is (my default; the next long head run gets them).** On his
+  answer: re-keep that name opening ✅ or ↩️, and write the decision into `docs/DECISIONS.md`.
+  Owed: the four runs' whole-board rows into the kept JEPA table when their variant tests end; the builder's
+  answers (state decoder, paired track intervals).
