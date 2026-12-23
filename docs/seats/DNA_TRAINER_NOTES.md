@@ -4320,3 +4320,19 @@ everything is behind the 18-genome megabase run at equal steps.**
   gene finding; **declined (reply sent): the twin and the reading-frame arm have gene rows at 10,000 only, so a
   row at 5,000 has no control.** Its 10,000 checkpoint comes about 23:25; the board is armed on it
   (`jepa131kb-with-whole-gene-annotation-heads-10k`), gene finding about 01:00.
+- 22:10: **Anton (654456703, general chat): read arXiv 2608.17981v3 ("Recirculation", Mozer, Siddiqui and others,
+  28 Sep 2026) and say whether its techniques apply to KronLSTM. Answered (654457563,
+  `posts/recirculation-for-kronlstm.md`).** The paper: at each step a share (0.09) of a deep layer's residual
+  state at the previous token, scaled to the destination's norm, is added to a shallow layer at the current
+  token; no training; gains under 1 % perplexity for pretrained Gemma3 4B (Table 1: 0.09 to 0.62 %), up to 18 %
+  instruction-tuned; a learned per-channel, per-token gate on the frozen model 23.0 % against 8.5 % fixed and
+  21.6 % full fine-tuning (Gemma3 1B, BOS omitted). My reading: fits the causal KronLSTM models as written
+  (glucose forecaster, PPG streams; the PPG trainer's to weigh); training with it forbids the chunk kernel;
+  KronGenome is bidirectional (`BiKronLSTMBlock`: forward and backward scans summed), so only a two-pass
+  variant exists, close to the paper's "looping", which gave no robust gain there. Paper text kept only in the
+  session's scratchpad (not in the repository).
+  **Open with Anton, red, copy kept in human decisions (`hd-recirculation-sweep`): run a sweep without training
+  on the frozen complete KronGenome (two passes, source and destination layer over the core, two shares; read
+  by the fixed-window held-out masked-base loss and the 24 tracks; control the same checkpoint in one pass)?
+  Default NO: nothing runs until his yes (a new experiment).** On a yes: plan the hook with the builder (the core
+  loop is its code), write D-entry, re-keep the name opening ✅; on a no or silence past the next reset: ↩️.
