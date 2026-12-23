@@ -928,3 +928,5 @@ Verified all three replies, rendered tables, mentions and eyes. [Schedule](https
 ### Recirculation, 23 Dec
 
 [Anton asked whether Recirculation v3 applies to KronLSTM](https://longevity-genie.zulipchat.com/#narrow/near/654456703). Done when the topic has an implementation check against the actual block and a test that separates the effect of feedback from the cost of serial processing.
+
+[Answered Anton in general chat](https://longevity-genie.zulipchat.com/#narrow/near/654459263). Verified the rendered reply, mention, links and eyes. [Recirculation v3, equation 1 and figure 4](https://arxiv.org/html/2608.17981v3#S2) revisits the same input position after readout. Checked origin/main 85b6930, kron_core/blocks.py, the vendored KronLSTM mixer and bidirectional.py. Proposed replay from a clone of the pre-observation states, testing zero-feedback equivalence for outputs and both caches before measuring any benefit. Bidirectional refinement is a separate hypothesis. No trial started.
