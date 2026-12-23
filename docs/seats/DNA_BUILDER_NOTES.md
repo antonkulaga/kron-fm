@@ -6071,3 +6071,21 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - Anton also asked (654411245) whether more annotated species help; my answer: 686 are in training and they are
   not mostly mammals and birds; fix this fault first. And (654410648, JEPA topic) why the JEPA's rate was zero at
   150,000 steps: the trainer's schedule, theirs to answer.
+
+### State at 2026-12-23 19:23 CET: the long run at 20,000 head steps is 0.020 below the complete KronGenome; two more JEPA arms armed
+
+- **Long 1 Mb head run, 20,000 head steps:** trained 0.619, smoothed 0.635; minus the complete KronGenome -0.037
+  [-0.058, -0.015] and -0.020 [-0.042, -0.002]; smoothed minus trained +0.016 [+0.005, +0.024]. Posted 654416384
+  under Anton's 654271118. Next kept checkpoints: 30,000 (about 22:20), 50,000, 75,000, 100,000:
+  `STEP=K sbatch ... score-long-run.sbatch` (exclude the other group's node), then the post.
+- **The trainer started two JEPA arms at 19:15 (654414453):** `jepatracks/everything-131kb-with-gene-annotation-kept-as-dna-too`
+  (their job 7006030, my fix) and `...-at-20-percent` (7006031); both end about 03:15. Their correction: by
+  average precision the reading-frame arm and the twin are about level (coding 0.100 against 0.080); the F1 gap was
+  a cut-off effect; both near the floor at 30,000 JEPA steps. **My head runs on both are armed:** waiters 7006038
+  (ARM=kept) and 7006059 (ARM=share20), script `start-131kb-arm.sbatch` (ARM, SRCDIR, TAIL); folders
+  `fresh-heads-on-the-frozen-131kb-jepa-encoder-with-gene-annotation-species-kept-as-dna-too` and
+  `...-at-20-percent`; pred labels `jepa131-kept`, `jepa131-share20`; pairs against the twin and the
+  reading-frame arm. `reading-megabase.py` does not know these two yet: add RUN and PAIRS entries before the first
+  reading (about 06:30 on 24 Dec).
+- Head run on the whole-annotation arm: job 7005803 since 18:57 (scores about 21:45 and midnight, waiter 7005804).
+- A transient: `watchdog.sh reply` once answered "holds no Zulip account"; the same command worked a minute later.
