@@ -3761,3 +3761,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   come by the board loop; check `results.tsv` by hand at each wake. If the session ends before the watcher is
   back: at the next start run `squeue -u uq2347` and read the logs named above.
 - 04:21: the watchdog started this seat's jobs watcher again by itself at 04:20 (pid 1106135, 8 children, no lock storm); load 50 and falling. Job events reach the seat again; the two background waits stay as a second line. Tooling added the second storm to #1588.
+- 04:26: **64 bp full run, row at 130,000 (results.tsv, measured 03:49) and milestone posted
+  (`posts/milestone-2026-12-23-64bp-full-130k.md`, kept as `kron-dna-milestone-2026-12-23-64bp-full-130k`):**
+  loss on held-out DNA 1.622 as the mean of 126,000 to 131,000 (1.630 before); 24 tracks 0.634 (0.618); vexseq
+  0.408 (0.306); genic 0.831 / 0.711 (0.824 / 0.696); eQTL 0.575 (0.567); MFASS 0.361 (0.360); HAR 0.672 / chr8,9
+  0.731 (0.695 / 0.762); binding 0.652 / chr8,9 0.631 (0.658 / 0.653: the chr8/9 fall is twice the noise).
+  State post updated. The run pauses after 132,000 (handover script).
