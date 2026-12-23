@@ -4367,3 +4367,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   step differ). Next kept checkpoint 50,000 at about 09:50 on 24 Dec. **Owed by me at about 00:30: the run's
   board row at 30,000 (gene finding with `gene_rows.py`, the variant tests as they end) against its own row at
   10,000 and the complete KronGenome; milestone only if the whole row supports it; kept table and state post.**
+- 23:15: **Long head run at 30,000 head steps, gene finding (job 7007780, measured 23:06): exact exons with the
+  HMM 0.492 (0.256 at 10,000), coding AP 0.745 (0.721), intron AP 0.824 (0.806), genic F1 0.716 (0.705).** Nine
+  of nine species ahead of its own 10,000 row on exact exons, eight of nine on coding AP (the shrew 0.800 from
+  0.807); behind the complete KronGenome at step 370,000 on all nine (0.646 / 0.868 / 0.899 / 0.779; 380,000
+  has 8 of 9 species). Short head run on the same encoder at 30,000: 0.307 / 0.719 / 0.810 / 0.694. Posted to
+  Anton in gene finding (654480137, `posts/long-head-run-genes-30k.md`) with the handicap (splice head on human
+  alone). Kept JEPA table has the section (backup `.bak-23dec-2315`). No `jepa150k-long-heads-1mb-20k` label
+  exists (the board was armed at 10,000 and 30,000 only).
+  The context run ended at 30,000 head steps; its board was submitted about 22:59 (genes 7008189, tracks 7008190,
+  variant tests 7008181 to 7008188). The long run's 24-track job 7007781 got a card after the context run ended.
+  **Owed: the context run's gene finding and binding at 30,000 against the frozen run (about 00:30; the choice
+  for the next long head run to Anton if the binding gain holds); the long run's variant tests into the kept
+  table, then the milestone and the state post; the third arm's gene finding about 01:00.**
