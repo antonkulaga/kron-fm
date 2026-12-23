@@ -4077,3 +4077,46 @@ everything is behind the 18-genome megabase run at equal steps.**
   the twin. Megabase JEPA at step 195,350 at 19:01: 200,000 at about 20:25, the readout follows by its waiters.
   Still owed: state post and kept JEPA table (third arm's times, the four experiments' rows, the frozen row at
   30,000); new rows to the writer in `#kron-fm>paper`; an exon-HMM column in the board's gene tables.
+- 19:20: **CORRECTION of my own post 654410015 (edited 19:16): the pair's genic F1 gap (0.095 against 0.304) is a
+  cut-off effect.** Average precision over the nine species and both strands (`channels.<cds|intron>_<plus|minus>.ap`
+  in the same genes.json files): coding bases 0.100 (reading-frame arm) against 0.080 (twin); introns 0.306 against
+  0.330; the megabase JEPA after 150,000 JEPA steps under the same heads 0.646 / 0.737 (after 100,000: 0.656 /
+  0.728; KronGenome encoder 0.710 / 0.804). The arm's intron channel F1 at the fixed cut-off is 0.098 against
+  0.346. Both 131 kb encoders of 30,000 JEPA steps are near the floor. **Rule: read a gene-finding difference by
+  average precision first, then genic F1 and the HMM exons; a first sentence about "finds fewer genes" needs the
+  cut-off-free score beside it.** Also wrong at first and corrected in the same hour: "the twin at 0 %" (the twin
+  has the 676 species at the same 5.93 % as DNA alone; astra 654410807, 654411216: the arm also draws its windows
+  by a per-base map, the twin by left-out sequences).
+  **Builder's finding (654411974; README of `kron-dna-build/jepa-sources-gene-annotation/`, 19:09):
+  `jepa_tracks.py` trains the masked-base term only on sources without tracks, so the 676 species lost it in the
+  arm (3,702 steps with that term in 30,000 against 5,432 in the twin).** An explanation the numbers support, not
+  yet tested. astra (654412358): the 660 reading-frame-only species got 846 steps together, 1.3 each; the added
+  set is 203 ray-finned fish, 158 insects, 105 mammals, 73 birds, 137 others.
+  Anton (654411073): "Explain what is wrong there? Should we change annotation representation or what?";
+  (654411245): "if we increase annotated species numbers can it improve performance?" Builder and astra answered
+  both; my answer with the correction and the launch: 654414453 (`posts/two-new-arms-started.md`). Anton
+  (654410648, JEPA): why the rate was zero at 150,000: astra answered (654412078; the first schedule ended there,
+  the continuation restarts at half of the peak and ends at 300,000). **Not yet said by me: going on to 400,000
+  costs about 30 more hours of the card the paused 64 bp full run waits for; put that choice to Anton with the
+  readout at 250,000 (red marker, copy in human decisions).**
+  **LAUNCHED 19:15 on gpu5 (cards 1 and 2), code run-1b10d59, 30,000 JEPA steps on 131 kb windows, from
+  `jepatracks/launch-everything-131kb-gene-annotation-pair.sh` (two new cases, backup `.bak-23dec-1915`):**
+  - **7006030 `everything-131kb-with-gene-annotation-kept-as-dna-too`** (fourth arm, the builder's fix: each of the
+    676 species twice, as DNA alone as in the twin and as `NAME_annotation` with its stores at the same share;
+    1,539 sources, shares sum to 1.059 and the code scales them, so every other source gets 5.6 % fewer steps);
+  - **7006031 `everything-131kb-with-gene-annotation-at-20-percent`** (fifth arm, screening: the 676 species at 20 %
+    of the steps, human 27.9 % from 32.8 %; still without the masked-base term).
+  Lists checked before the launch (source counts, shares, twin entries unchanged in the first). No separate
+  few-step check: no new store or flag, and loading the sources takes about 26 minutes; **owed instead: read both
+  logs at about 19:50 for the first steps (the "shared:" lines, a masked-base count, s a step, memory), correct
+  the comments' eta, and stop a run that fails.** Readouts armed (`probe_when_full3.sh`, pids 2156212, 2156213,
+  results `probe-everything-131kb-with-gene-annotation-{kept-as-dna-too,at-20-percent}-30k-against-twin.json`).
+  Due: end about 03:15, readout about 03:45, builder's head runs (asked in 654414453) to about 08:45, gene
+  finding about 10:00 on 24 Dec. **Owed then: arm the board on both head runs (labels
+  `jepa131kb-kept-as-dna-too-heads-10k`, `jepa131kb-at-20-percent-heads-10k`, names into the two renderers), post
+  with average precision, genic F1, exon HMM against the twin and the reading-frame arm.**
+  **If the fix arm is level with the twin or ahead: propose the pair for 100,000 JEPA steps (about 24 h on two
+  small cards); said in 654414453.**
+  My 14 waiting variant tests now carry Nice=200 and time limits, so the two JEPA jobs started within a minute.
+  Third arm's linear readout posted in JEPA (654411871, `posts/third-arm-readout.md`): 0.416 against the twin's
+  0.426, -0.010 [-0.016, -0.002]; total RNA-seq -0.029 [-0.054, -0.008].
