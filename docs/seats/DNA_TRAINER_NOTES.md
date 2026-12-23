@@ -4223,3 +4223,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   (beluga: 2,288 predicted, 1,321 annotated, 0 exact, within 3 bp 0.011; the HMM on the same run 111 exact): ask
   the builder whether the decoder or the head is at fault. The two megabase-JEPA rows (7006114, 7006117) still ran
   at 20:35.
+- 20:45: **Megabase JEPA at 200,000 steps: 0.565 under the linear readout, +0.010 [+0.005, +0.015] against its own
+  150,000 (0.554)** (`probe-megabase-everything-200k-against-its-own-150k.json`, measured 20:37; ATAC-seq +0.009
+  [+0.007, +0.012], histone +0.008 [+0.000, +0.015], PRO-cap +0.013 [+0.006, +0.019], polyA +0.003 [-0.023,
+  +0.024], total RNA +0.013 [+0.001, +0.027]). The gain of the 50,000 steps before was 0.007; the rate restarted
+  at half of the peak at 150,000. Posted in JEPA with the chart (654438190, `posts/megabase-200k.md`,
+  `posts/megabase-curve-200k.png`; `megabase_curve.py` holds the point, backup `.bak-150k`); milestone
+  654438349 (keep `kron-dna-milestone-2026-12-23-megabase-jepa-200k`); kept table row; state post (header 20:45,
+  result row, item 1, the two arms' times corrected to 02:45 / 03:15 / 09:30, the four experiments' row). Job
+  comment of 6998982 updated. The checkpoint at 200,000 was written at 20:25 (1.04 s a step): **250,000 at about
+  10:50 on 24 Dec, readout about 11:15 (waiter pid 2314539); 300,000 about 01:15 on 25 Dec.** The builder's head
+  run on the 200,000 encoder started 20:28 (7006720; 5,000 head steps about 23:30, end 09:28 on 24 Dec).
+  No per-genome readout was armed for 200,000; none run. **The 400,000 question goes to Anton with the readout
+  at 250,000 (said in the post).**
