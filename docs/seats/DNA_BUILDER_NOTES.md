@@ -5838,3 +5838,20 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - Measured speeds on the final encoder: frozen run 0.48 h per 1,000 head steps early on, context run 0.80,
   context-and-inputs run 0.86. Corrected times sent to the trainer (654189640): 10,000 head steps of the two new
   runs score at about 13:35 and 14:10.
+
+### State at 2026-12-23 09:25 CET: the slow-encoder run ends level with frozen; the final encoder is not ahead of the one at 100,000
+
+- **Slow-encoder run, 30,000 head steps:** 0.566; minus the frozen run +0.008 [-0.006, +0.021] (level, 17 of 24),
+  minus the trained run +0.144 [+0.121, +0.164] (ahead, 24 of 24), minus the KronGenome run -0.004 [-0.015, +0.018].
+  It gained 0.035 [+0.004, +0.056] on the frozen run between 10,000 and 30,000. Posted 654237040 under Anton's
+  653662904: this closes his question of 21 Dec. Its worktree and branch `encoder-rate` are removed (on main).
+- **Frozen run on the final encoder (150,000 JEPA steps):** 0.529 at 5,000 head steps, 0.542 at 10,000. Against the
+  encoder at 100,000 JEPA steps: +0.004 [-0.011, +0.022] at 5,000 (level), -0.010 [-0.017, -0.001] at 10,000
+  (behind; PRO-cap -0.031 [-0.043, -0.011], ahead on 1 of 10 tracks). Against the KronGenome run +0.066 and +0.027,
+  both ahead. Posted 654239751 under Anton's 654030448, as a first reading: the 30,000-step score decides (tonight,
+  between about 18:00 and 20:00). The pair against the encoder at 100,000 is made by `pair-final-against-later.sh
+  STEP` (not by the score job); `reading-megabase.py` lists it first.
+- The context run and the context-and-inputs run reached 5,000 head steps at about 09:15, earlier than estimated;
+  their score jobs are 6999889 and 6999888. First control: the frozen run on the same encoder at the same head
+  step (0.529 at 5,000). Post under Anton's 654030448 and tell the trainer under 654079982.
+- Filed in the paper repository with the scripts of this night.
