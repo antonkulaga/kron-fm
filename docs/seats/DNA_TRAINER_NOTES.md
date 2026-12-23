@@ -3920,3 +3920,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   for the short head run on the 100,000-step encoder at the same head step: window length and encoder both
   differ; the same-encoder row (`jepa150k-frozen-heads-10k`, tracks 0.542 already in) comes about 14:15 and
   separates them. The long run was at 14,000 head steps at 13:13 (30,000 at about 22:20).
+- 13:35: **Gene finding of the two short head runs on the megabase JEPA encoder after 150,000 JEPA steps, 10,000
+  head steps (genes.tsv / genes6.tsv, measured 13:13): frozen 0.714 / 0.573; context rows trained 0.711 / 0.593.**
+  The long head run on the same frozen encoder: 0.792 / 0.662, so +0.078 and +0.089 over the short frozen run
+  (noise on 6 species 0.021): the long run's setup gives the gain (1 Mb windows; its learning rate is also higher
+  at this step, 97 % of the peak against 75 %; no run separates the two). Encoder at 100,000 JEPA steps under the
+  same short heads: 0.715 / 0.561, level. Context minus frozen: -0.003 and +0.020, at the edge of the noise.
+  Posted in JEPA (654305754, `posts/gene-finding-window-length-and-context-rows.md`; one cell edited after
+  sending: I had written "131 kb" as the complete KronGenome's training window without checking it; now "its own
+  recipe". **Check a cell before it goes into a table.**)
+  Their five variant tests waited for cards at 13:23, so the whole rows come later than 14:15: a background wait
+  reports them; add them to the kept table then, post only if a variant test changes the picture.
+  Whole board armed at 30,000 head steps for both (pids 2693217, 2693218; labels `jepa150k-frozen-heads-30k`,
+  `jepa150k-context-rows-heads-30k`; the frozen run ends about 16:45, the context run about 22:45).
