@@ -3900,3 +3900,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   run on the third arm (7001260): arm the board on it when its folder exists (about 18:30).
   Third arm 7000952: trains from step 0 since 11:48, "shared:" line for 676 sources, 0.79 s a step, 6.9 GB;
   end about 18:25, readout about 18:55; comment's eta set.
+- 12:40: **Gene-annotation pair, linear readout at 30,000 JEPA steps (readout 7001503, measured 12:31): with the
+  reading frame 0.423, twin 0.426, -0.003 [-0.009, +0.003], level; total RNA-seq 0.253 against 0.278, -0.024
+  [-0.043, -0.005], behind; the other four assays level.** Posted in JEPA (654292489,
+  `posts/gene-annotation-pair-readout.md`); kept JEPA table re-kept with it and with the context-rows decision
+  (backup `.bak-1235`). The state post is not yet updated: do it with the long run's board row.
+  Builder (654291436): head runs on the pair score at 5,000 head steps about 15:15 and at 10,000 about 17:30; the
+  board on both follows by my waiters (gene finding about 19:30). Its 670 `genes` lines come within the hour:
+  then the red question to Anton about the 64 bp full run's recipe.
+  Quota line at 12:26: the Fable weekly window is 96 % used (resets Mon 10:00): short turns, no subagents.
