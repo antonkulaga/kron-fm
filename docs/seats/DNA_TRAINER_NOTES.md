@@ -3767,3 +3767,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   0.408 (0.306); genic 0.831 / 0.711 (0.824 / 0.696); eQTL 0.575 (0.567); MFASS 0.361 (0.360); HAR 0.672 / chr8,9
   0.731 (0.695 / 0.762); binding 0.652 / chr8,9 0.631 (0.658 / 0.653: the chr8/9 fall is twice the noise).
   State post updated. The run pauses after 132,000 (handover script).
+- 04:50: **Board row `jepa100k-frozen-heads-30k` (measured 04:21), posted in JEPA (654170426,
+  `posts/jepa-board-100k-at-30k.md`): binding 0.689 / chr8,9 0.683; HAR 0.683 / 0.727; vexseq 0.244; eQTL 0.569;
+  MFASS 0.260; genic 0.775 / 0.638; tracks 0.594.** Against the control at equal head steps
+  (`krongenome-frozen-heads-30k`): binding chr8/9 +0.049, HAR chr8/9 +0.036, tracks +0.024 [+0.007, +0.053],
+  genic 3 species +0.002, MFASS -0.041, genic 6 species -0.065 (was -0.123 for the JEPA at 50,000 steps). More
+  JEPA training raised every test on which the JEPA was behind. Kept JEPA table re-kept. Builder stopped its
+  watcher group at 04:26 (654164627); load normal.
