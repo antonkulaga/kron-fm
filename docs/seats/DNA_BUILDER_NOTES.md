@@ -6033,3 +6033,18 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   15:28), its 10,000-step reading (about 17:30), the final encoder's frozen run at 30,000 (about 17:20), the long
   run's 20,000 (checkpoint about 16:20), the third arm's head run (waiter 7001260, about 18:30), the run on the
   encoder at 200,000 (waiter 7000038, about 20:00), and the paper repository's filing of the afternoon.
+
+### State at 2026-12-23 18:55 CET: the final encoder ends at 0.598, level with the one at 100,000; the pair is level at 10,000
+
+- **Frozen run on the megabase JEPA encoder at 150,000 JEPA steps, 30,000 head steps: 0.598.** Minus the encoder at
+  100,000: +0.004 [-0.007, +0.013] (level); minus the one at 50,000: +0.040 [+0.029, +0.052]; minus the KronGenome
+  run: +0.029 [+0.012, +0.057]. The PRO-cap deficit at 10,000 head steps is gone. Posted 654407450 (JEPA topic).
+- **131 kb JEPA pair at 10,000 head steps:** reading-frame arm 0.414, twin 0.422, -0.008 [-0.021, +0.000] (level;
+  ATAC-seq and PRO-cap behind by about 0.017). Posted 654407551 (gene finding topic). Both head runs are finished.
+- **Anton at the terminal, 18:54:** "check , maybe you already have way more head steps". Checked: the long 1 Mb run
+  is at 24,000 of 100,000 head steps (0.57 h per 1,000; 30,000 at about 22:20, 100,000 at about 14:10 on 25 Dec);
+  its checkpoint at 20,000 is being scored (job 7005797, about 19:25). My four gene-finding runs are at 8,000 of
+  10,000; the context runs at 23,000 and 21,000 of 30,000.
+- Waiting: the third arm reached 30,000 JEPA steps (waiter 7001260 starts its head run); the megabase JEPA is at
+  195,000 (waiter 7000038, checkpoint at 200,000 at about 20:10). Kit is at 0.1.409: use the newest folder's
+  `watchdog.sh`. Spacing rule for submissions (one a minute) after the lock storms.
