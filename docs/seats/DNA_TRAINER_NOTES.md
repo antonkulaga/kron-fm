@@ -3739,3 +3739,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   `kron-dna-milestone-2026-12-23-jepa-ahead-under-heads`).** Kept JEPA table and state post re-kept. The run
   ended at 03:03, earlier than the 04:15 announced; its whole board (label `jepa100k-frozen-heads-30k`, jobs
   6997418-27, in auto_panel.done) is due at about 05:00: post its row against `krongenome-frozen-heads-30k`.
+- 03:56: **Builder (654156615): the gene-annotation source list exists
+  (`kron-dna-build/jepa-sources-gene-annotation/sources-krongenome-everything-with-gene-annotation-of-all-annotated-species.json`:
+  676 sources get their `frame` store, 16 also `genes`, each its split file), but `jepa_tracks.py` builds one track
+  encoder and one predictor per source: 738 M + 515 M weights, out of memory, about 3 steps each.** Agreed (my
+  reply): the builder writes `"shares": NAME` (sources of one name and layout share one track encoder, one
+  predictor, one start-up scale; two shared modules cover the 676) on a branch with a test, after its 04:50
+  starts; I review, merge, prime and run the pair (its list against the twin list, 131 kb, 30,000 steps, small
+  cards), then its head runs and the whole board. A raised share for these genomes (5.9 % of steps now) is a later
+  third arm. Anton has the promise of this experiment (654106573's answer): tell him the start when it starts.
