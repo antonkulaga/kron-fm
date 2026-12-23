@@ -3792,3 +3792,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   (output `.worktrees/pytest-23dec-shared-track-6998889.out`, about 75 min).** On a pass: merge main into the
   worktree, `git merge --ff-only merge-23dec-shared-track` in the clone, push, remove worktree and branch, tell
   the builder. On a failure: read it, tell the builder, land nothing.
+- 05:14: **Megabase JEPA, all data, at 150,000 steps: 0.554 (1 Mb context); +0.007 [+0.002, +0.014] over its own
+  100,000 (0.547); +0.028 [+0.017, +0.043] over megabase 18 genomes at 30,000 (0.526); +0.035 [+0.019, +0.058] over
+  the older JEPA at 90,000 (0.519); at 131 kb context 0.537, +0.020 [+0.007, +0.032] over the older JEPA (0.517).**
+  Per genome: 22 of 27 ahead, 5 level (mouse, mouse_t2t, liver_bbor, strain_pwk, strain_wsb), 0 behind. Posted
+  with the chart (654176128, `posts/megabase-150k.md`, `posts/megabase-curve-150k.png`; chart script now holds the
+  150,000 point, the 100,000 version is `megabase_curve.py.bak-100k`); milestone
+  `kron-dna-milestone-2026-12-23-megabase-jepa-150k`; kept table and state post re-kept. Builder agreed to the
+  head runs on the gene-annotation pair at about 12:00 (654173058).
