@@ -3800,3 +3800,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   150,000 point, the 100,000 version is `megabase_curve.py.bak-100k`); milestone
   `kron-dna-milestone-2026-12-23-megabase-jepa-150k`; kept table and state post re-kept. Builder agreed to the
   head runs on the gene-annotation pair at about 12:00 (654173058).
+- 05:17: **The handover ran as written (log `jepatracks/pause-64bp-and-continue-jepa.log`): the 64 bp full run saved its
+  checkpoint at step 132,000 at 05:15 (earlier than the 05:33 I had worked out), was requeued and held (6980109,
+  now PENDING on `afterany:6998982`), and the JEPA's continuation to 300,000 steps is job 6998982, running on
+  gpu13 card 0 since 05:16.** The long head run 6994790 runs on card 1 since 04:51. 6990618 (without contact maps)
+  waits on `afterany:6994790`. Readouts armed for 200,000, 250,000 and 300,000 (pids 2314535, 2314539, 2314542;
+  against its own 150,000, with 100,000 beside it; results `probe-megabase-everything-<N>k-against-its-own-150k.json`).
+  A background wait reports the continuation's first steps: check that the loss is continuous with 150,000, the
+  rate is about 1.07 s a step and the end is about 02:00 on 25 Dec; then correct the comment's eta and the state
+  post. At 45 h from 05:16 the continuation ends at about 02:15 on 25 Dec; the 64 bp full run then starts again.
