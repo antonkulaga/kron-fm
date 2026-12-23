@@ -6155,3 +6155,17 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   JEPA encoder, both with the 686 splice lines and the gene heads named in all four round-robin groups, with and
   without the gene-state head, to 20,000 head steps (about 8 hours a small card), started after (1) unless the
   trainer objects. Before (2): a 20-step check that a head named in four groups is accepted.
+- **20:57: both next steps are in the queue.** (1) `gene-state-head/state-through-hmm.py` (and its sbatch, env LAB):
+  the unchanged `hmm_exons` fed with the state head's coding and intron probabilities (no shift), then also its
+  codon place as the frame, then also its own donor and acceptor states as the sites; it recomputes the board's
+  "hmm" and stops if that differs from the board's file. Jobs 7007054 (run on the megabase JEPA encoder) and 7007057
+  (on the KronGenome encoder), nine species each, results in `gene-state-head/through-hmm/LABEL/SPECIES.json`.
+  **When they end:** a table of means over the nine species (board hmm of the run, of its control
+  `jepa150k-frozen-heads-10k` / `krongenome-frozen-heads-10k`, and the three variants), post under 654441020.
+  (2) `heads-with-more-lines-every-group.sbatch` (the old launcher plus EVERY=H1,H2: those heads named in all four
+  groups); its 20-step check 7007059 (folder `smoke-every-group-with-state`, MORE
+  `gene-state-head/splice-686-and-state-head.args`, CYCLE_ADD=state, EVERY=splice,genes,frame,state). **When it
+  passes:** read the step time and the updates, remove the folder, start the pair one minute apart, STOP=20000: OUT
+  `...-at-150000-steps-with-splice-sites-of-686-species-gene-heads-in-every-group` (MORE the trainer's splice file,
+  EVERY=splice,genes,frame) and `...-with-splice-sites-and-the-gene-state-head-gene-heads-in-every-group`; tell the
+  trainer the folders for the board.
