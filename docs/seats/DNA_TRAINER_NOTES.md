@@ -3867,3 +3867,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   Anton's decision, to be asked with the red marker when the lines exist.**
 - **Context: 60 % reported at 11:30 (596,000 tokens of 1,000,000). Prepare the reset: notes are current; write the
   handoff at the next quiet point (after the pair's readout at about 12:40 and the long run's board row).**
+- 11:36: **handoff written and given to this seat: `handoff-23dec-1140.md` in the scratch folder (what is in flight, the waiters' pids, what is owed and when, what is open with Anton).** Next: `watchdog.sh clear` at a quiet point.
