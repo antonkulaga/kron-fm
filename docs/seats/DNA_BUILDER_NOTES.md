@@ -6169,3 +6169,19 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   `...-at-150000-steps-with-splice-sites-of-686-species-gene-heads-in-every-group` (MORE the trainer's splice file,
   EVERY=splice,genes,frame) and `...-with-splice-sites-and-the-gene-state-head-gene-heads-in-every-group`; tell the
   trainer the folders for the board.
+
+### State at 2026-12-23 21:09 CET: the gene-state head through the HMM decoder is level with the gene head (posted 654445815); the pair starts after its check
+
+- **Result (nine species, exact coding exons, 10,000 head steps):** megabase JEPA encoder: state head through the
+  HMM decoder 0.195, the same run's gene head 0.209, the control's 0.177; KronGenome encoder: 0.111, 0.084, 0.128.
+  Its codon place adds nothing (0.191, 0.108); its own boundary states as sites give 0.005 and 0.002. Filed in the
+  paper repository. The trainer took the first answer (654441508) and keeps the splice-site result.
+- **The trainer's point on the pair:** Anton told their seat on 2 Dec to wait for his yes before a new arm, and they
+  read it as holding for my pair. My reading, said in 654445815: Anton's 654306291 asks for experiments on gene
+  finding, each run is about 8 hours on a small card (under this seat's 12 GPU-hour line), two small cards are free
+  (the trainer's word), so the pair starts when check 7007059 passes; a word from Anton stops it.
+- **gpu4 is the node with the failing card** (the check's log: "Unable to determine the device handle for GPU3");
+  exclude gpu1 and gpu4 for runs.
+- **To do when 7007059 ends:** as the entry above says (read step time and updates, remove the smoke folder, start
+  the pair a minute apart with STOP=20000, send the folders to the trainer for the board). If the trainer's or
+  Anton's objection arrives first: do not start, say so.
