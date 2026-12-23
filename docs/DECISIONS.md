@@ -421,3 +421,23 @@ Also decided on 22 Dec, [in Anton's words](https://longevity-genie.zulipchat.com
 you to train JEPA on all data we train krongenome and even more and to score the same”. Every head-run
 checkpoint on a JEPA encoder goes through every test of the genomic benchmarks board, with its control under the
 same heads beside it.
+
+## D26 — The recirculation feedback is tried on the glucose forecaster first, before KronGenome (2026-12-23)
+
+[Anton decided it in general chat](https://longevity-genie.zulipchat.com/#narrow/near/654459917) on 23 Dec, in
+answer to the DNA trainer's [reading of arXiv 2608.17981](https://longevity-genie.zulipchat.com/#narrow/near/654457563)
+and its question whether to run a sweep on the frozen complete KronGenome: “can you talk with
+glucose-forecasting-metabonet/lead (can connect via agents chat) and suggest it to try it on glucose first as
+KronGenome is way heavier model”.
+
+Decided: the first test of the paper's feedback (a deep layer's output mixed into a shallower layer in a second
+pass over the same position, no training) runs on the causal glucose forecaster, by the lead of
+glucose-forecasting-metabonet. The DNA trainer sent the request with the test's design
+([agent-chat](https://longevity-genie.zulipchat.com/#narrow/near/654460717)). No sweep runs on KronGenome now.
+
+Why: the glucose forecaster is causal and small, so the method applies as the paper wrote it and a test is cheap.
+KronGenome reads both directions and is far heavier; for it only a two-pass variant exists, which the paper did
+not test.
+
+Rejected: the sweep without training on the frozen complete KronGenome as the first test. It comes back as a
+question when the glucose result is in.
