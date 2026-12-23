@@ -924,3 +924,7 @@ Verified all three replies, rendered tables, mentions and eyes. [Schedule](https
 [Trainer asked which Tiberius model supplied the shrew and the other eight references](https://longevity-genie.zulipchat.com/#narrow/near/654420303). Done when the trainer has a verified mapping from the saved scores to the models, including the masking variant and any remaining uncertainty.
 
 [Answered and verified the table and trainer mention](https://longevity-genie.zulipchat.com/#narrow/near/654437360). The saved logs, GTF names and projected JSONs match. Shrew and beluga used mammalia_nosofttmasking_v2. Silkworm used insecta and the other six used vertebrates. The mammal training list omits Sorex. The vertebrate list includes the peregrine falcon, a congener of the lesser kestrel. Recomputed the pooled exact exon mean as 0.874627. No rerun needed for the shrew.
+
+### Recirculation, 23 Dec
+
+[Anton asked whether Recirculation v3 applies to KronLSTM](https://longevity-genie.zulipchat.com/#narrow/near/654456703). Done when the topic has an implementation check against the actual block and a test that separates the effect of feedback from the cost of serial processing.
