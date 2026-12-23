@@ -4299,3 +4299,19 @@ everything is behind the 18-genome megabase run at equal steps.**
   (654441508) and do not repeat it. Asked for the two run folders (reply to 654445815). **Owed when they come:
   `jepaheads/arm_board.sh RUNDIR STEP LABEL` at 10,000 and 20,000 head steps for both, names into
   `board/render.py` and `render_tracks.py`, control = the pair's run without the gene-state head.**
+- 21:30: **The builder's pair runs (654449916) and the board is armed on it.** Both on the frozen megabase JEPA
+  encoder at 150,000 JEPA steps, code ac2fb50, recipe, data and seed of the frozen short head run, splice sites
+  of 686 species, the gene heads (splice, genes, frame) in every round-robin group (8 to 11 updates in 20 steps
+  against about 2), stop at 20,000 head steps, checkpoints kept at 5,000, 10,000, 20,000:
+  7007328 on gpu5, the control of the pair (folder `...-with-splice-sites-of-686-species-gene-heads-in-every-group`
+  in the builder's `heads-on-frozen-encoders`); 7007342 on gpu6, the same with the gene-state head
+  (`...-with-splice-sites-and-the-gene-state-head-gene-heads-in-every-group`). Builder's estimate: 10,000 at about
+  01:31, 20,000 at about 05:08 on 24 Dec. **A head named in four groups has its loss scaled down by four: the two
+  runs compare with each other, not cleanly with today's four runs.**
+  Board waiters (whole board each, `arm_board.sh`): pids 3612727 and 3612728 (control, labels
+  `jepa150k-splice-sites-gene-heads-in-every-group-heads-10k`, `-20k`), 3612730 and 3612729 (with the gene-state
+  head, `jepa150k-splice-sites-and-gene-state-head-gene-heads-in-every-group-heads-10k`, `-20k`); logs
+  `jepaheads/board_when-<label>.log`. Names in `board/render.py` and `render_tracks.py` (backups
+  `.bak-23dec-2130`). Told the builder (reply to 654449916). **Owed: gene finding of the pair with
+  `gene_rows.py`, the run with the gene-state head against the pair's control, about 03:00 and about 06:40 on
+  24 Dec; the state decoder's score and the builder's codon-place measure are what the pair is for.**
