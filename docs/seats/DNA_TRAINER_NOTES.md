@@ -3710,3 +3710,13 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 00:22: the board shows the first JEPA row (rank 9.0 on the three held-out tests); render.py got one more line (LIVE_DIRS for the two head-run families, so a running head run shows as training).
 - 00:23: builder (654092915): its two new head runs passed a 20-step check; the option is `--train-only decoder,heads,context,stem.extra` on branch `train-stem-extra` (96da67a = ac2fb50 plus the option); a comma list must go in the environment of the sbatch command, never in `--export=ALL,X=a,b`. It starts all three runs when my waiter's line arrives (pid 1744506, alive).
 - 00:59: control row on the board (`krongenome-frozen-heads-30k`: binding 0.663 / 0.634, HAR 0.688 / 0.691, vexseq 0.264, MFASS 0.301, eQTL 0.574 / 0.579, genic 0.773 / 0.703, tracks 0.570). Posted in JEPA (`posts/jepa-board-second-row.md`): under short heads the JEPA at 10,000 head steps is ahead of this control at 30,000 on binding chr8/9 (+0.024) and HAR chr8/9 (+0.041), behind on MFASS (-0.041) and gene finding (-0.058, -0.142). Jobs watcher storm (kit 0.1.404, ledger lock) reported to tooling in agent-chat>kit; my jobs unaffected.
+- 01:08: **Anton, 654106573 (JEPA): does the JEPA use contact maps and slow KronLSTM heads; how are gene structures
+  and species represented?** Answered from the source list and the checkpoint's config
+  (`posts/jepa-contacts-tiers-genes.md`): 116 human contact maps; the core has layer tiers (layers 3-8 0-based: 2
+  heads at half-lives 3,000-30,000 bases; layers 6-8: 2 more at 30,000-300,000); **the JEPA's tracks hold `genes`
+  and `frame` stores for 12 genomes only (human, mouse, 10 liver species), where the head recipe trains frame on
+  691 genomes and genes on 17; the JEPA encoder gets no context id.** Likely cause of the gene-finding gap, not
+  tested. **Promised: a paired JEPA experiment at 131 kb, 30,000 steps, small cards: tracks with the frame and gene
+  stores of all annotated species against the twin `full-krongenome-everything` recipe; then short head runs and
+  gene finding.** Builder asked for the source list (reply by 12:00 on 23 Dec). When it answers: build or take
+  the list (a new file), prime the launcher for a few steps, start the pair, announce with due times.
