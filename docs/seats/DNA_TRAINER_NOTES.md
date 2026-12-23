@@ -3822,3 +3822,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   06:16, read back from origin.** After the notes fix: the scan and the jtrack tests on the merge with main, 86
   passed (the whole suite had 1,773 passed on 41e9f7f; main moved by notes only since). Worktree and branch
   `merge-23dec-shared-track` removed. Builder told. State post: "Landed" line changed, re-keep at the next edit.
+- 07:13: builder's corrected times (654189640): frozen run on the final encoder 5,000 at about 08:00, 10,000 at about 10:20, 30,000 at about 20:00; context run 10,000 at about 13:35; context-and-inputs run 10,000 at about 14:10 (the decision point for the long head run). Kit v0.1.406 announced, reacted.
