@@ -6244,3 +6244,25 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **21:42: the trainer on the whole-annotation arm (their 654454874):** no gene finding at 5,000 head steps (the
   twin and the reading-frame arm have gene-finding rows at 10,000 only, so it would have no control); their board is
   armed on this run at 10,000 head steps and they post its gene finding at about 01:00, average precision first.
+
+### State at 2026-12-23 22:45 CET: the long 1 Mb head run at 30,000 head steps: 0.012 below the complete KronGenome, interval includes zero (posted 654473212)
+
+- **Reading (score job 7007771, exit 0, 22:40):** smoothed 0.644, trained 0.637; minus the complete KronGenome
+  -0.012 [-0.036, +0.009] and -0.019 [-0.043, +0.005]; minus my frozen 131 kb head run on the same encoder (0.598)
+  +0.046 [+0.014, +0.067] and +0.039 [+0.008, +0.062]; smoothed minus trained +0.007 [+0.001, +0.011]. The gain of the
+  smoothed weights: +0.040 from 10,000 to 20,000, +0.009 from 20,000 to 30,000. Posted under Anton's 654271118;
+  filed in the private paper repository.
+- **New:** `reading-long-run.py STEP [EARLIER...]` in the head-runs scratch folder prints the post's tables (checked
+  on the 20,000-step files against the posted numbers).
+- **Score at 50,000 armed:** waiter 7008098 (`score-long-run-when.sbatch`, STEP=50000); checkpoint at about 09:50 on
+  24 Dec. For 75,000 and 100,000: the same line with STEP set. If Anton restarts the long run with the splice sites
+  (the trainer's 654439144, still open), cancel 7008098 and point a new waiter at the new folder.
+- **Anton's paper question (654456703, arXiv 2608.17981, recirculation):** answered by the trainer and Astra; decided
+  by Anton (D26): tried on the glucose forecaster first, no KronGenome sweep now. If it comes back for KronGenome,
+  the hook in the core (a second pass that receives pass one's deep state) is this seat's to build.
+- **The pair with the gene heads in every group** passed 1,000 head steps at 22:01 (0.63 h); gene heads had 508, 509,
+  427 and 426 labelled updates in 1,000 steps. Estimates unchanged: 10,000 at about 01:30, 20,000 at about 05:10.
+- **A trap:** `date -d 'DAY HH:MM +N minutes'` reads `+N` as a time zone; add seconds to `date +%s` instead.
+- **Next by hand:** the encoder at 200,000 JEPA steps at 5,000 head steps (score waiter 7006721; then
+  `pair-frozen-encoders.sh 5000 200000 100000` and `... 200000 150000`, `reading-megabase.py 5000`, post under
+  654030448); the whole-annotation arm at 10,000 (about 23:45).
