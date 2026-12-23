@@ -4320,7 +4320,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   gene finding; **declined (reply sent): the twin and the reading-frame arm have gene rows at 10,000 only, so a
   row at 5,000 has no control.** Its 10,000 checkpoint comes about 23:25; the board is armed on it
   (`jepa131kb-with-whole-gene-annotation-heads-10k`), gene finding about 01:00.
-- 22:10: **Anton (654456703, general chat): read arXiv 2608.17981v3 ("Recirculation", Mozer, Siddiqui and others,
+- 21:50: **Anton (654456703, general chat): read arXiv 2608.17981v3 ("Recirculation", Mozer, Siddiqui and others,
   28 Sep 2026) and say whether its techniques apply to KronLSTM. Answered (654457563,
   `posts/recirculation-for-kronlstm.md`).** The paper: at each step a share (0.09) of a deep layer's residual
   state at the previous token, scaled to the destination's norm, is added to a shallow layer at the current
