@@ -4464,3 +4464,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   The daily-owed notice (one notes commit after the daily line of 00:01) was let go as nothing.
   Long head run's binding: 7007772 done at 00:22 (shards 1 and 3), 7007773 running since 23:46; the row needs
   both, about 00:40. Context run: 7008181 running since 23:58, 7008182 still pending.
+- 24 Dec 00:36: **Anton decided (654500011, human decisions, "let's not do it"): no recirculation sweep on
+  KronGenome. D27 in `docs/DECISIONS.md` (dfd1227).** `hd-recirculation-krongenome` re-kept opening ✅.
+  His reply named no question; two of mine were open in that topic. I read it as the newest (recirculation, put
+  8 minutes before) and said so to him (654500359), with the line that `hd-long-head-run-splice-sites`
+  (654439263) stays open and the run goes on as it is. **If he says he meant the splice question: D27 is
+  amended by a new entry, never edited, and both kept posts are set right.** Both readings leave every run as
+  it is.
