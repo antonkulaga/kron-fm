@@ -3810,3 +3810,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   rate is about 1.07 s a step and the end is about 02:00 on 25 Dec; then correct the comment's eta and the state
   post. At 45 h from 05:16 the continuation ends at about 02:15 on 25 Dec; the 64 bp full run then starts again.
 - 05:26: the JEPA's continuation (6998982) resumed from step 150,000 (manifest line), loss 0.98, 0.96, 0.94, 0.98 over its first 200 steps against 0.95 at 150,000, 1.04 s a step, 36.0 GB, card 0. Checkpoints: 200,000 about 20:00 on 23 Dec, 250,000 about 10:45 on 24 Dec, 300,000 about 01:30 on 25 Dec; comment's eta set to 01:45 on 25 Dec.
+- 05:31: the long head run (6994790) loaded as planned: encoder converted in the job (303 tensors, step 150,000), 58,400,757 frozen and 23,458,346 trained, step 1,000 after 0.63 h (2.27 s a step with its evaluation), 19.9 GiB at peak. So 10,000 head steps at about 11:10 and the end at about 20:00 on 25 Dec, as announced; comment's eta set.
