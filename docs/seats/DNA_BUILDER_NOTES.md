@@ -5873,3 +5873,17 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   knows the run. Scores at about 23:00, 01:00 and 08:30 on 24 Dec.
 - The branch `encoder-rate` was NOT deleted (git does not count 9423937 as merged; the change is on main as
   98d2935). Its worktree is gone. Harmless; leave it.
+
+### State at 2026-12-23 11:10 CET: the trainer's long 1 Mb head run scored at 5,000 and 10,000 head steps
+
+- Asked in 654260686; `score-long-run.sbatch` (STEP) in the head runs' scratch folder scores the trained and the
+  smoothed weights of `jepaheads/long-heads-megabase-150000/checkpoint[-ema]-stepK.pt` and pairs them with the
+  frozen 131 kb run on the same encoder (`pred41/megabase-enc150000-K.npy`; exists for 5,000 and 10,000, at 30,000
+  tonight; no 20,000, 50,000, 75,000 or 100,000 of that run exist, so those steps pair with the complete KronGenome
+  alone) and with the complete KronGenome (`track24/pred/pred_128bp_framep14-380k__ctx1048576.npy`, a full file).
+- Scores: 5,000: trained 0.523, smoothed 0.543; 10,000: trained 0.589, smoothed 0.595. At 10,000: minus the 131 kb
+  run +0.047 [+0.031, +0.065] (23 of 24); minus the complete KronGenome -0.066 [-0.091, -0.035] (2 of 24; PRO-cap
+  -0.121). Posted 654269098 under the trainer's message, for Anton too.
+- **Owed:** the next kept checkpoints of the long run (20,000 at about 16:40, then 30,000, 50,000, 75,000, 100,000 at
+  about 23:00 on 25 Dec): submit `STEP=K sbatch ... score-long-run.sbatch` when each exists (look at each wake:
+  `ls` of the folder), post under the trainer's thread.
