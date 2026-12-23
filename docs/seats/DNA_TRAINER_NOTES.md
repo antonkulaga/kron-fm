@@ -3774,3 +3774,21 @@ everything is behind the 18-genome megabase run at equal steps.**
   genic 3 species +0.002, MFASS -0.041, genic 6 species -0.065 (was -0.123 for the JEPA at 50,000 steps). More
   JEPA training raised every test on which the JEPA was behind. Kept JEPA table re-kept. Builder stopped its
   watcher group at 04:26 (654164627); load normal.
+- 04:59: **04:50: the megabase JEPA ended at 150,000 steps (6979125 COMPLETED); the long head run 6994790 started on
+  gpu13; the five readouts of the 150,000-step checkpoint started (jobs 6998837, 6998838, 6998859-61); the builder
+  got its line (654171592) and started three head runs on the 150,000-step encoder at 04:53 (6998862 frozen,
+  6998863 context rows trained, 6998864 context rows and extra inputs trained, code 96da67a; scores at 10,000 head
+  steps about 10:05 and 13:05; decision point for the long run 13:05).** The handover script waits for the 64 bp
+  full run's row at 132,000 (about 05:45).
+- **Gene-annotation pair STARTED 04:58 (announced 654172498): `launch-everything-131kb-gene-annotation-pair.sh`,
+  code worktree `run-1b10d59` (builder's branch jepa-shared-track-encoder; diff reviewed by me, nothing to change),
+  jobs 6998887 (`everything-131kb-with-gene-annotation`, the builder's shared-modules list) and 6998888
+  (`everything-131kb-twin`, `sources-masked-dnase-21dec/sources-krongenome-everything.json`), gpu1, 30,000 steps,
+  about 0.76 s a step, end about 12:00.** No finished twin fits (the 131 kb run of 21 Dec: code 1b1c7be, DNase store
+  with imputed channels, conv track encoder). Linear readout armed (pid 1592163, result
+  `probe-everything-131kb-with-gene-annotation-30k-against-twin.json`). Builder asked for frozen head runs on both
+  encoders; then `jepaheads/board_when.sh` on both for gene finding (about 19:00).
+- **Merge of the branch: worktree `.worktrees/merge-23dec-shared-track` (41e9f7f), whole suite as job 6998889
+  (output `.worktrees/pytest-23dec-shared-track-6998889.out`, about 75 min).** On a pass: merge main into the
+  worktree, `git merge --ff-only merge-23dec-shared-track` in the clone, push, remove worktree and branch, tell
+  the builder. On a failure: read it, tell the builder, land nothing.
