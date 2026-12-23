@@ -3985,3 +3985,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   counts distinct exons); **the board's gene score is to be named "Genic F1 (per base)", never "whole genes"**;
   the short head runs leave open how much of the gap comes from the frozen encoder and how much from the few head
   steps. The writer answered the paper question (654308958: the KronGenome draft, v0.7).
+- 13:45: **Anton, 654309439 (reply to my post, gene finding): "Also, I wonder if we thought about training separate
+  specialized experts on tasks that we suck at and then doing distillation?"** Answered (`posts/gene-finding-distillation.md`):
+  yes for gene finding, as experiment 4 behind the builder's gene-state head (one class per base, the output of
+  Tiberius too); teacher 1 our own expert (experiment 3's head run trained long), teacher 2 Tiberius (0.875;
+  **owed before any use: read its licence and report it to Anton, and check which species it was trained on
+  against our test species and genera**); the test is one short gene-state head run that also learns from the
+  expert's calls on unannotated genomes, against the same run on labels alone, one small card about 7 h, planned
+  with the builder when experiment 3 has its first score. D5 (14 Dec) deferred distillation from our own
+  general checkpoints until a stronger teacher exists; this does not change D5, a specialised expert is such a
+  teacher for one task.
