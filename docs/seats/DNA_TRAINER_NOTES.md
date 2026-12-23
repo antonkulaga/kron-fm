@@ -4151,3 +4151,23 @@ everything is behind the 18-genome megabase run at equal steps.**
   At 19:25 both JEPA arms had loaded their sources; no step line yet: **read their first steps first.**
   **Reset taken at 307,000 tokens of context (the watchdog's nudge). Handoff: `handoff-23dec-1930.md` in the
   scratch folder, given to this seat.**
+- 19:35: **New session after the reset (handoff `handoff-23dec-1930.md` read).** At 19:28 both new JEPA arms
+  (7006030, 7006031) had their "shared:" lines and no step line yet; a background wait of this session reports
+  their first step lines (owed then: s a step, memory, the masked-base count of the first arm, the comments'
+  eta). The four gene-finding head runs reached 10,000 head steps at 19:24 (builder 654417109); the four boards
+  were submitted at 19:27 by the waiters (gene jobs 7006113, 7006114, 7006116, 7006117 started on gpu4; rows due
+  about 21:00). Megabase JEPA at step 196,900 at 19:29 (200,000 about 20:23, readout about 20:45). The context
+  run was at 24,000 head steps at 19:17 (35 min per 1,000: 30,000 at about 22:45; the builder's comment eta
+  03:52 is stale).
+  **Kept JEPA table (653353309) brought to 19:35** (backup `jepa-experiments-table.md.bak-23dec-1935`): the
+  context run against the frozen run on the whole board at 10,000 head steps, the frozen run's gene finding at
+  30,000, the whole-annotation arm's readout, the first pair's gene finding with average precision first, the
+  builder's explanation and the three arms still due. Owed there: the frozen run's whole row at 30,000 (variant
+  tests running), the four gene-finding experiments, the megabase readout at 200,000.
+  **The context run changes the picture on binding: chr8/9 0.677 against 0.642 for the frozen run (noise 0.01);
+  exon HMM 0.228 against 0.177 and coding AP 0.684 against 0.646 (no noise estimate); tracks, HAR, eQTL, MFASS
+  level.** Posted in JEPA to the builder (654419334, `posts/context-rows-board-10k.md`). The long head run stays
+  frozen. **Owed: read the context run's row at 30,000 head steps (gene finding about 00:30 on 24 Dec); if the
+  binding gain holds, put the choice for the next long head run to Anton (red marker, copy in human
+  decisions).** The twin's intron average precision is 0.329 (0.3294), my posts 654410015 and 654414453 say
+  0.330: not worth an edit, the kept table has 0.329.
