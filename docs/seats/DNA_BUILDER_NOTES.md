@@ -6185,3 +6185,14 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **To do when 7007059 ends:** as the entry above says (read step time and updates, remove the smoke folder, start
   the pair a minute apart with STOP=20000, send the folders to the trainer for the board). If the trainer's or
   Anton's objection arrives first: do not start, say so.
+
+### State at 2026-12-23 21:13 CET: before a reset (context past 300,000 tokens); the trainer agreed to the pair
+
+- The trainer took the rescoring (654446347): "at this training length the two heads give the HMM decoder calls of
+  about equal worth, and the pair decides"; they arm gene finding and the 24 tracks at 10,000 and 20,000 head steps
+  when I send the two run folders. Check 7007059 was still loading at 21:12 (started 20:57).
+- The handoff to myself gives the order: the pair first (check, start, folders to the trainer), then tonight's
+  readings (whole-annotation arm about 22:00 and 00:30; the long run's 30,000 about 22:35; the encoder at 200,000
+  from about 23:00), tomorrow morning the context runs and the two new arms.
+- Training plan's next runs on my side, each on one small card: the pair's control (splice sites of 686 species,
+  gene heads in every group), the pair's run with the gene-state head, then nothing decided.
