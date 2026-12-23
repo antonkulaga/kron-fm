@@ -3853,3 +3853,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   (`posts/why-10k-head-steps.md`): JEPA steps (169,650 of 300,000) and head steps (11,000 of 100,000, started 04:51
   today, 2.05 s a step) are two counts.** Builder wants a line at each kept checkpoint of the long run (next:
   20,000, about 16:15): the board waiters cover 10k, 30k, 50k, 100k only, so send the 20,000 line by hand or arm one.
+- 11:30: astra's correction (654272164): my answer to Anton gave one step and one end time for the builder's three short head runs; from the logs the frozen run ends about 16:45 today, the context run about 22:45, the context-and-inputs run about 00:05 on 24 Dec. My post 654271378 is edited (with a line saying what changed) and the state post corrected. The session was reloaded at about 11:21; the base text's one change (the reset nudge now comes at 300,000 tokens) is read. Pace: full forward.
