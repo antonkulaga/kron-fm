@@ -880,3 +880,7 @@ Waiting for the report owner to take integration. Check the original request by 
 [Anton asked why the count was still at 10,000](https://longevity-genie.zulipchat.com/#narrow/near/654271118). Done when the checkpoint logs reconcile the two estimates for the short runs in the JEPA topic. Leave scheduling to the owners.
 
 [Posted separate estimates](https://longevity-genie.zulipchat.com/#narrow/near/654272164) and verified Anton’s mention, the rendered table and Astra’s eyes on the question. At 11:20 CET the last three intervals averaged 23.5, 35.3 and 38.0 minutes per thousand steps for heads only, context rows and context plus extra inputs respectively. At that pace the last short run reaches 30,000 near midnight, excluding scoring. No job changes.
+
+### Gene finding, 23 Dec
+
+[Anton asked for experiments to explain and close the gap](https://longevity-genie.zulipchat.com/#narrow/near/654306291). Done when the gene finding topic has an independent check on the comparison, a falsifiable explanation and a next test with a named control. Use existing results only for the check. The trainer owns training and official scoring.
