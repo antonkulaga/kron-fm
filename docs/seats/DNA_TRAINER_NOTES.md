@@ -4388,7 +4388,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   scratch folder, given to this seat.** Everything owed with its time is in its table; open with Anton:
   `hd-long-head-run-splice-sites` (654439263), the 400,000 question at the 250,000 readout, and the KronGenome
   recirculation question when the glucose result is in (D26).
-- 23:30: **New session after the reset (handoff `handoff-23dec-2320.md` read; the seat was taken from `~/desk`,
+- 23:27: **New session after the reset (handoff `handoff-23dec-2320.md` read; the seat was taken from `~/desk`,
   held by the card).** Queue matched at 23:24: megabase JEPA at step 209,950 (1.00 s a step), long head run at
   32,000 head steps, the two new JEPA arms at about 16,100 of 30,000 steps, the builder's third short head run
   (context rows and extra inputs) at 28,000 head steps; all eleven waiters alive (1744503, 1744505, 2156212,
@@ -4406,7 +4406,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   checkpoints (7007772, 7007773 long head run; 7008181, 7008182 context run) ahead of my other waiting tests:
   Nice=100 on the seven MFASS jobs of the four experiments (7006107 to 7006112, 7006115), Nice=60 on the other
   tests of the two checkpoints (7007774 to 7007779, 7008183 to 7008188).
-- 23:35: New helper `eval2080/board/gene_pairs.py LABEL CONTROL_LABEL` (run as `uv run --script`): the two means
+- 23:28: New helper `eval2080/board/gene_pairs.py LABEL CONTROL_LABEL` (run as `uv run --script`): the two means
   over the species both labels have, the difference and the count of species ahead, for exact exons, coding and
   intron average precision and genic F1; checked on the long head run at 30,000 against its 10,000 (0.492 /
   0.256, nine of nine; coding 8 of 9, the shrew behind). **The context run's gene job 7008189 had 5 of 9
