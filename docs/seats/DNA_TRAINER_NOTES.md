@@ -4359,3 +4359,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   two JEPA arms, the context run and the builder's pair control; variant tests 7007772 to 7007779 pending). The
   context run was at 29,000 head steps at 22:19, so it ends at about 22:55 and frees a card; the 24-track job
   waits up to 2 hours. **If 7007781 still has no card at 23:15, cancel and resubmit it with `--exclude=gpu4,gpu5`.**
+- 22:50: **Builder (654473212): the long head run at 30,000 of 100,000 head steps scores 0.644 (smoothed weights)
+  and 0.637 (trained weights) on the 24 tracks; against the complete KronGenome (0.655) -0.012 [-0.036, +0.009]
+  and -0.019 [-0.043, +0.005]: we cannot tell them apart.** At 10,000 and 20,000: 0.595 / 0.589 and 0.635 /
+  0.619; the gain slows (+0.040, then +0.009 on the smoothed weights). Ahead of the builder's 131 kb frozen head
+  run on the same encoder at 30,000 (0.598) by +0.046 [+0.014, +0.067], not a clean pair (schedules and DNA per
+  step differ). Next kept checkpoint 50,000 at about 09:50 on 24 Dec. **Owed by me at about 00:30: the run's
+  board row at 30,000 (gene finding with `gene_rows.py`, the variant tests as they end) against its own row at
+  10,000 and the complete KronGenome; milestone only if the whole row supports it; kept table and state post.**
