@@ -6196,3 +6196,27 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   from about 23:00), tomorrow morning the context runs and the two new arms.
 - Training plan's next runs on my side, each on one small card: the pair's control (splice sites of 686 species,
   gene heads in every group), the pair's run with the gene-state head, then nothing decided.
+
+### State at 2026-12-23 21:24 CET: after the reset; the pair with the gene heads in every round-robin group runs (told the trainer, 654449916)
+
+- Seat taken again; inbox empty, no objection of Anton's to the pair.
+- **Check 7007059 passed** (20 steps, the evaluation, exit 0, ended 21:19): the round-robin was rewritten as meant;
+  updates in 20 steps: splice 11, genes 11, frame 8, state 8 (the 10,000-step runs gave about 2 per 20 steps); step
+  time 0.221 s, unchanged; peak 3.35 GiB. Smoke folder removed.
+- **The pair** (launcher `heads-with-more-lines-every-group.sbatch`, started by the new
+  `start-pair-every-group.sh control|with-state-head ETA NEXT`, env EXCL for the excluded nodes; BASE the frozen run
+  on the encoder at 150,000 JEPA steps, STEPS=30000, STOP=20000; keeper copies at 5,000, 10,000, 20,000):
+  1. control, job **7007328**, gpu5 card 3:
+     `...-at-150000-steps-with-splice-sites-of-686-species-gene-heads-in-every-group`;
+  2. with the gene-state head, job **7007342**, gpu6 card 1:
+     `...-at-150000-steps-with-splice-sites-and-the-gene-state-head-gene-heads-in-every-group`.
+  Expected from the earlier runs' wall rate (25 min loading, then 1.31 s a step with its evaluations): 10,000 at about
+  01:30, 20,000 at about 05:10 on 24 Dec. An estimate; correct the comments' eta at the first 1,000 steps.
+- **Trap:** the scheduler put the second run on gpu5 too, whose four cards were all taken (my context run, the
+  trainer's two JEPA arms, the control still loading): `pick_card` found none. Cancelled 7007340 before it made its
+  folder and resubmitted with EXCL=gpu1,gpu4,gpu5. Small-card nodes are packed by the scheduler: for two runs started
+  together, exclude the node the first one took.
+- **Now with the trainer:** arming gene finding and the 24 tracks at 10,000 and 20,000 on both folders. Said to them:
+  a head named in four groups has its loss scaled down by four, so the pair is read within itself.
+- **Next by hand:** the whole-annotation arm at 5,000 head steps (score job 7007280 running since 21:16; post under
+  Anton's 654306291), then the handoff's list from item 2 on.
