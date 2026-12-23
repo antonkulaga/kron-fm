@@ -5994,3 +5994,21 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Anton on experts and distillation (654309439), answered 654310765:** the gene-state head is the expert inside
   the model; Tiberius as a teacher (its calls exist as stores for 6 genomes; about 160 of the JEPA list's sources
   have no annotation); an own expert model, not started. My word: read the gene-state head's result first.
+
+### State at 2026-12-23 14:33 CET: CORRECTION: the gene head already trains on about 670 species; experiment 2 falls. Session stopped by the usage limit
+
+- **My claim "KronGenome's genes head trains on 17 genomes" was wrong.** I counted `--xhead-species genes=` lines
+  only. The run's `--genome-file` (a table: genome, share, context, held, head, store, split) gives the head
+  `genes` with `gene-structure-refseq` to 675 genomes in the head recipe and to 670 in the C18 full run. The
+  20-step check 7002306 showed it ("--xhead-species genes=...: given twice"). Corrected to the trainer and Anton in
+  654325246: experiment 2 falls, no recipe change goes to Anton, and one row of my 11:30 table is wrong (KronGenome
+  reads about 690 gene-structure stores, not 16). The megabase JEPA's row comes from its own source list and was not
+  recounted. **Lesson:** an inventory of what a recipe reads must read the genome file too, not the flags alone.
+- **Still to check:** whether the genome file also gives `splice` or `frame`; the splice check 7002238/7002239
+  will say (a refusal "given twice" would mean experiment 1 adds nothing either).
+- **Open when the session stopped:** checks 7002238 and 7002239 (splice lines) running; 7002992 (gene-state head,
+  with `CYCLE_ADD=state`: a new head must be in a `--xhead-cycle` group) pending. Read their logs, then start the
+  real runs as the 13:45 entry says. The kit moved to 0.1.406: use that path for `watchdog.sh`.
+- Waiters run without me: 7001507 (131 kb pair's scores), 7001260 (third arm), 7000038 (encoder at 200,000),
+  6999793 (final encoder's runs). Owed by hand: the long run's kept checkpoints (`score-long-run.sbatch`, 20,000
+  at about 16:00), each post of the scores, the paper repository's filing of this afternoon.
