@@ -6089,3 +6089,11 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   reading (about 06:30 on 24 Dec).
 - Head run on the whole-annotation arm: job 7005803 since 18:57 (scores about 21:45 and midnight, waiter 7005804).
 - A transient: `watchdog.sh reply` once answered "holds no Zulip account"; the same command worked a minute later.
+
+### State at 2026-12-23 19:26 CET: before a reset (context at 80 %); the four gene-finding head runs finished
+
+- Jobs 7003553 to 7003556 ended 19:24, exit 0, each with `checkpoint-step5000.pt` and `checkpoint-step10000.pt`
+  (step 10000 read inside two of them); told the trainer (654417109), who scores gene finding on them.
+- The handoff to myself names the order of what comes next (whole-annotation arm about 21:45 and midnight; the long
+  run's 30,000 about 22:20; the encoder at 200,000 from about 23:00; the context runs and the two new arms tomorrow
+  morning). Everything else is in the entries above, from "23 Dec 11:31" on.
