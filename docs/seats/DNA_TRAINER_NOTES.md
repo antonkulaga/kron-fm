@@ -3760,3 +3760,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   first step, one the handover script's log (JEPA continuation, pause of the 64 bp full run).** Board rows still
   come by the board loop; check `results.tsv` by hand at each wake. If the session ends before the watcher is
   back: at the next start run `squeue -u uq2347` and read the logs named above.
+- 04:21: the watchdog started this seat's jobs watcher again by itself at 04:20 (pid 1106135, 8 children, no lock storm); load 50 and falling. Job events reach the seat again; the two background waits stay as a second line. Tooling added the second storm to #1588.
