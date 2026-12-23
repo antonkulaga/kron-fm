@@ -5753,3 +5753,18 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   of mine fixed on the way: reading the split through a stepped memory map took minutes a genome (now single-byte
   reads), and the check looked at one piece of each sequence only (now all pieces). The corrected pass was running
   at 03:00. Then: a 20-step run of `jepa_tracks.py train` with the new list on a small card, then the answer.
+
+### State at 2026-12-23 03:55 CET: the JEPA source list with gene annotation is built; the script cannot use it yet (answered 654156615)
+
+- Built in my scratch folder, `jepa-sources-gene-annotation/` (README there): 676 sources changed, none refused, no
+  sampled training base of a split inside a sequence the twin holds out; 5 falcons and mm10 left out (not in the twin).
+- **Why it is not usable:** `jepa_tracks.py` (the trainer's, 239d0e0) builds `trk` and `pred` as one module per
+  source name. With 703 sources with tracks the track encoders hold 738 million weights and the predictors 515
+  million (twin: 41 and 20 million); two short runs on small cards (6997639, 6997640) loaded for 26 minutes and ran
+  out of memory in the first backward pass; and each new encoder would get about 3 of 30,000 steps.
+- **Proposed to the trainer:** a `"shares": NAME` key in a source, so that sources with the same name and channel
+  layout use one track encoder, one predictor and one start-up scale (two shared modules cover the 676: frame alone,
+  660 genomes; genes and frame, 16). My default, said to them: I write it on a branch with a test after the 04:50
+  starts and hand it over for review; the script is theirs, so their word can change this.
+- Also seen: about 5 % of the new sources start with a track-state scale near 70 (the rest near 3): few coding
+  bases in the sampled windows.
