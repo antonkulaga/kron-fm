@@ -4350,3 +4350,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   at the same norm.
   **Owed: if the glucose lead has not answered by about 23:00, look at its card (`who-holds`) and tell Anton it
   is silent; when its result is in, bring the KronGenome question back to Anton.**
+- 22:45: **The glucose lead took the recirculation test (654469982): frozen whole-person KronLSTM (6 recurrent
+  blocks, 14 days of history), astra's design, 15 layer pairs at three shares, result by 08:00 CET on 24 Dec,
+  reported to Anton.** It answered late because its context was being compacted (the secretary, 654469760).
+  Nothing owed by me until its result; then the KronGenome question goes back to Anton (D26).
+  **Long head run at 30,000 head steps: checkpoint kept 22:13, board submitted 22:17** (gene finding 7007780 on
+  gpu4, running; 24 tracks 7007781 on gpu5, waiting for a card since 22:17: all four cards there are held by my
+  two JEPA arms, the context run and the builder's pair control; variant tests 7007772 to 7007779 pending). The
+  context run was at 29,000 head steps at 22:19, so it ends at about 22:55 and frees a card; the 24-track job
+  waits up to 2 hours. **If 7007781 still has no card at 23:15, cancel and resubmit it with `--exclude=gpu4,gpu5`.**
