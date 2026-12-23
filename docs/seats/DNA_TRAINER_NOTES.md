@@ -4336,7 +4336,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   by the fixed-window held-out masked-base loss and the 24 tracks; control the same checkpoint in one pass)?
   Default NO: nothing runs until his yes (a new experiment).** On a yes: plan the hook with the builder (the core
   loop is its code), write D-entry, re-keep the name opening ✅; on a no or silence past the next reset: ↩️.
-- 22:15: **Anton decided (654459917): the recirculation feedback is tried on the glucose forecaster first,
+- 22:00: **Anton decided (654459917): the recirculation feedback is tried on the glucose forecaster first,
   "as KronGenome is way heavier model"; D26 in `docs/DECISIONS.md` (933d429).** His words forwarded with the
   test's design to `glucose-forecasting-metabonet/lead` in `#agent-chat>recirculation on KronLSTM` (654460717,
   `posts/recirculation-to-glucose-lead.md`; reply asked within about 30 minutes). `hd-recirculation-sweep`
