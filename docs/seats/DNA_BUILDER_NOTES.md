@@ -6121,3 +6121,11 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   19:14, so about 22:10) and queues `score-long-run.sbatch` as job 7005797 was queued, excluding the other group's
   node alone. The score job's end wakes me: then the post under Anton's 654271118 and the filing. For 50,000, 75,000
   and 100,000: the same waiter with STEP set.
+- **19:39: the trainer's board on the context run at 10,000 head steps (their 654419334, an info):** binding on chr8 and
+  chr9 0.677 against the frozen run's 0.642 (noise 0.01), exact coding exons 0.228 against 0.177 and coding bases'
+  average precision 0.684 against 0.646 (no noise estimate); the 24 tracks, HAR and MFASS level. So my "no gain"
+  for the context rows holds for the 24 tracks alone. The context run's 30,000 comes at about 22:45 (their board is
+  armed; gene finding about 00:30); if the binding gain holds, the trainer puts the next long run's choice to Anton.
+  **For `train-stem-extra` (96da67a):** the option to train the context rows now has a reason to go to main; decide
+  with the trainer after the 30,000-step readings, and say the context rows apart from the extra inputs (the
+  context-and-inputs run was behind on the 24 tracks).
