@@ -4199,3 +4199,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   rate, so the comments' eta (02:44, readout about 03:14) stands and is not changed; the handoff's 03:15 and
   03:45 were late by half an hour. **Owed at the readout: the masked-base step count of the first arm over all
   30,000 steps against the twin's 5,432.**
+- 20:00: **Two 24-track jobs failed for want of a card, cause found and fixed.** The four track24 jobs of the
+  gene-finding experiments all landed on gpu5, where my two JEPA arms and the builder's context run hold three
+  of the four cards; 7006119 took the fourth (0.538 for the splice sites on the megabase JEPA encoder; the frozen
+  run 0.542), 7006121 followed it, and 7006118 and 7006120 (both KronGenome-encoder runs) gave up after the
+  30-minute wait (exit 3). Resubmitted with `--exclude=gpu4,gpu5` as 7006490 and 7006491. `track24.sbatch` now
+  waits 2 hours for a card (`PICK_WAIT=7200`, backup `.bak-23dec-2000`). The other wakes of this hour: starts
+  and ends of variant tests, nothing asked.
