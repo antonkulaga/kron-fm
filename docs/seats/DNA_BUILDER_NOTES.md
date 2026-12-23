@@ -6225,3 +6225,19 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   `jepa150k-splice-sites-gene-heads-in-every-group-heads-10k`/`-20k` (control) and
   `jepa150k-splice-sites-and-gene-state-head-gene-heads-in-every-group-heads-10k`/`-20k`; they post gene finding
   about 90 minutes after each checkpoint (about 03:00 and 06:40) and compare the two runs with each other only.
+
+### State at 2026-12-23 21:40 CET: the whole-annotation arm is level with its twin at 5,000 head steps (posted 654454356)
+
+- **Reading (score job 7007280, exit 0, 21:33):** whole-annotation arm 0.404, twin 0.397, reading-frame arm 0.402 on
+  the 24 tracks; whole minus twin +0.007 [-0.010, +0.023] (14 of 24), whole minus reading-frame +0.002 [-0.010,
+  +0.020]; minus the frozen run on the megabase JEPA encoder at 50,000 JEPA steps -0.068 [-0.097, -0.041]. Total
+  RNA-seq (3 tracks) +0.017 against the twin, where the reading-frame arm had -0.017: read as run-to-run difference.
+- Posted under Anton's 654306291 with a mention of the trainer (the checkpoint at 5,000 exists for their gene
+  finding). Filed in the private paper repository (e2b250d, 37a7c43): the four JSONs, the post, the README rows, and
+  the pair's provenance with `start-pair-every-group.sh`.
+- **The whole-annotation head run's rate:** 26 minutes per 1,000 head steps (6,000 at 21:38), so the checkpoint at
+  10,000 comes at about 23:25, its score (waiter 7005804) about 23:45: then `reading-megabase.py 10000`, the post
+  under 654306291, the filing.
+- **In the paper clone the writer has uncommitted files** (`reviews/...`): commit by path only, and no
+  `pull --rebase --autostash` there again (done once at 21:45; the autostash came back whole).
+- The kit's newest folder is 0.1.409; the session's commands print 0.1.398. `watchdog.py reply` works from both.
