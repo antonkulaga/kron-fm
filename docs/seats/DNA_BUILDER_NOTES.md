@@ -5732,3 +5732,24 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   ...-context-rows-and-extra-inputs-trained, CODE `.worktrees/run-stem-extra`); score waiters at 5,000, 10,000,
   30,000 with ARM=frozen150000, context150000, inputs150000; a `link-final.sbatch` job for the three; read each
   log's `--train-only` line after the start.
+
+### State at 2026-12-23 03:22 CET: the later encoder at 30,000 head steps: ahead of the KronGenome encoder to the end
+
+- The run ended at 03:00 (12.5 hours; my estimate had been 04:15). Score: 0.594; the frozen run on the encoder at
+  50,000 JEPA steps 0.558, the KronGenome run 0.570. Minus the frozen run +0.036 [+0.024, +0.047] (ahead, 23 of
+  24); minus the KronGenome run +0.024 [+0.007, +0.053] (ahead, 20 of 24). Ahead on ATAC-seq, histone ChIP-seq and
+  PRO-cap; level on both kinds of RNA-seq (the early lead there is gone). Posted 654148342 under Anton's 654030448,
+  with the lead by assay at all three head steps. The trainer was told the checkpoint exists for the board
+  (reply under 654045634).
+- `.worktrees/run-heads-frozen` is free of running jobs now, but the frozen run and the context run on the final
+  encoder (about 04:50) use it: keep it.
+- **In progress: the trainer's 654107391** (answer owed by 12:00 on 23 Dec): a JEPA source list with the gene
+  annotation of all annotated species. Builder script and output in my scratch folder,
+  `jepa-sources-gene-annotation/` (`make-list.py HEAD_MANIFEST TWIN_LIST OUT`, run with the trainer's JEPA worktree
+  as cwd and in KRON_CODE). Found: 691 genomes with a `frame` store and 17 with `genes` in the head recipe; 676 are
+  DNA-only sources of the twin list (5.9 % of its draws), 12 sources already carry annotation, 6 are not in the list
+  (5 falcons, mm10). A source with stores and no split file is refused (only numbered chromosome names count), so
+  each changed source gets its `split-orthologs-v1/split.u8` in place of `held_out`; all 676 have one. Two errors
+  of mine fixed on the way: reading the split through a stepped memory map took minutes a genome (now single-byte
+  reads), and the check looked at one piece of each sequence only (now all pieces). The corrected pass was running
+  at 03:00. Then: a 20-step run of `jepa_tracks.py train` with the new list on a small card, then the answer.
