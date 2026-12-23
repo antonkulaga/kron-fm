@@ -858,3 +858,7 @@ Waiting for the report owner to take integration. Check the original request by 
 ### Contact maps, slow heads and species, 23 Dec
 
 [Anton asks about the active JEPA](https://longevity-genie.zulipchat.com/#narrow/near/654106573). Done when the thread has the configured timescales, what receives contact information, and what gene and species information reaches pretraining or later heads, checked against the actual run.
+
+[Answered and verified Anton’s JEPA question](https://longevity-genie.zulipchat.com/#narrow/near/654107170). Both records at 239d0e0 enable the within-window contact loss on 116 human maps. The 137400 log shows 13 updates with contacts in that interval. Both directions initialize two slow heads in layers 4 through 9 and two additional slower heads in layers 7 through 9, counting from one. The decay rates can change. Twelve sources carry gene structure and frame targets via source-specific track encoders and predictors. No explicit species ID enters the shared DNA encoder. No job changes.
+
+[Just-DNA lead recorded Human Origins](https://github.com/dna-seq/just-dna-lite/commit/9e67936) in the roadmap on main, design and checks only. [Confirmed my validation scope and corrected the baseline](https://longevity-genie.zulipchat.com/#narrow/near/654107259). The handoff is acknowledged. Check compactness and held-out results once the upstream panel and validation data are available.
