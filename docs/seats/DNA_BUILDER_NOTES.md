@@ -5887,3 +5887,24 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Owed:** the next kept checkpoints of the long run (20,000 at about 16:40, then 30,000, 50,000, 75,000, 100,000 at
   about 23:00 on 25 Dec): submit `STEP=K sbatch ... score-long-run.sbatch` when each exists (look at each wake:
   `ls` of the folder), post under the trainer's thread.
+
+### State at 2026-12-23 11:32 CET: Anton at the terminal: what can I do for KronGenome and the JEPA, and is there more to process
+
+- His words: "so check what useful can you do to improve krongenome and jepagenome performance. Also, do we have more
+  tracks and genetic annotations to process for it. I see jepagenome still sucks at annotations".
+- **Inventory made** (scratchpad `inv.py MANIFEST JEPA_LIST GENOME...`: stores on disk against the ones the
+  KronGenome C18 manifest and the megabase JEPA list name). Annotation stores per genome: `gene-structure-refseq`
+  862 on disk (KronGenome reads 16, the megabase JEPA 10); `gene-frame-refseq-v2` 858 (686, 10);
+  `splice-sites-refseq` 858 (686, 0); `gene-all-refseq`, the three as one 24-channel store, 858 (0, 0);
+  `gene-state-refseq-v1`, 15 exclusive states per strand, 858 (0, 0). All five open in the JEPA's table reader.
+  Human stores that the JEPA list does not read: `atac-rest-v3` (the 357 ATAC experiments; KronGenome's head
+  atacrest), `splice-sites-v1`. The ENCODE queue (5,569 files: ChIP-seq 3,632, RNA-seq 845, polyA plus RNA-seq
+  558, DNase-seq 533) is all in stores. Never started: CELLxGENE pseudobulk (B17), teacher outputs (B9), about 30
+  unpublished 4DN contact sets, a per-CpG methylation store.
+- **Done for it:** a JEPA list in which all 676 annotated species read `gene-all-refseq` under one shared module
+  (`jepa-sources-gene-annotation/...-whole-gene-annotation-...-one-shared-module.json`, by
+  `make-full-annotation-list.py`; every store checked against its split file's length). Handed to the trainer as a
+  third arm of their pair, with the question why KronGenome's `genes` head trains on 17 genomes while frame and
+  splice train on 687 (654275054, `wait:`). Default said: nothing more on either until they answer.
+- The context run at 10,000 head steps is level with the frozen run (0.543 against 0.542, +0.000 [-0.008,
+  +0.009]); to post together with the context-and-inputs run's 10,000-step score (not queued yet at 11:31).
