@@ -4424,3 +4424,17 @@ everything is behind the 18-genome megabase run at equal steps.**
   Builder (654484179, for Anton): the whole-annotation arm's head run ended at 10,000 head steps level with the
   twin on the 24 tracks (0.415 against 0.422, -0.007 [-0.018, +0.007]; the reading-frame arm 0.414). It goes
   into the kept table with the arm's gene finding at about 01:00.
+- 23:50: **The context run at its end, 30,000 head steps, gene finding (job 7008189, measured 23:47, nine of
+  nine species): exact exons with the HMM 0.297 against the frozen run's 0.307 (ahead on 2 species, the beluga
+  and the common lizard, one tied), coding AP 0.709 against 0.719 (2 of 9), intron AP 0.798 against 0.810 (2 of
+  9), genic F1 0.676 against 0.694 (3 of 9). The lead at 10,000 head steps (+0.051 exact exons, 9 of 9) is gone.**
+  My board's 24 tracks: 0.582 against 0.598, equal to the builder's. The partial row at 5 of 9 species (0.336)
+  was misleading: the first five species are the easy ones. Posted to the builder in JEPA (654489823,
+  `posts/context-rows-genes-30k.md`); kept JEPA table has the section (before "The frozen run at 30,000 head
+  steps", backup `.bak-23dec-2350`).
+  **Still owed: binding of the context run at 30,000 (asb 7008181, 7008182, pending at 23:49; 40 to 55 minutes
+  once on a card). Said in the post: if binding lost its lead too, no question goes to Anton and the long head
+  runs stay frozen; if binding still leads (0.677 against 0.642 at 10,000, noise 0.01), he gets the choice with
+  the losses on gene finding and the tracks beside it.** The long head run's binding tests started at 23:30
+  (7007772 on gpu3) and about 23:45 (7007773 on gpu1): row at about 00:30.
+  Quota watcher at 23:42: the 5-hour window is ahead of pace, 33 % used, reset 04:10; no hold.
