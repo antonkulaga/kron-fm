@@ -3842,3 +3842,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   compute a number before writing it. Waiter armed for the line to the builder at 200,000 (about 20:00).
   **This bears on the long head run, which sits on the 150,000 encoder: if 30,000 head steps confirm that 150,000
   is no better than 100,000, say so with each of its scores, and consider the 200,000 encoder for a restart.**
+- 09:41: builder (654244103), 5,000 head steps on the final encoder: frozen 0.529; context rows trained 0.511 (-0.018 [-0.029, -0.009], behind); context rows and extra inputs trained 0.452 (-0.077 [-0.092, -0.052], behind). The losses are on the RNA-seq tracks, which are learned late. So far nothing speaks for restarting the long head run with these weights trained; the decision point, 10,000 head steps, comes at about 11:45 for both.
