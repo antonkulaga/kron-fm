@@ -5802,7 +5802,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - The trainer reviewed 1b10d59 ("found nothing to change"), runs the pair since 04:58 on their worktree of it:
   `jepatracks/everything-131kb-with-gene-annotation` (their job 6998887) and `jepatracks/everything-131kb-twin`
   (6998888), 30,000 steps, ending about 12:00 (654172543). They merge the branch after the suite passes.
-- **Owed (answered 654173-range reply under 654172543):** when both `checkpoint-step30000.pt` exist, the frozen
+- **Owed (answered 654173058):** when both `checkpoint-step30000.pt` exist, the frozen
   131 kb head run on each encoder, stopped at 10,000 head steps under the 30,000-step schedule, scores at 5,000 and
   10,000 (about 14:45 and 17:00), first comparison annotation minus twin.
 - **Prepared:** `heads-megabase.sbatch` takes `ENC` (any converted encoder), `ARMNAME` and `STOP` (it copies
@@ -5815,3 +5815,8 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   with `ENC=... ARMNAME=... STOP=10000 STEPS=30000` and one `score-when-all.sbatch` job with
   `ARMS="annotation twin" STEPS="5000 10000"` (its `RUNS` then names nothing to link: give the two folders with
   their job ids anyway, the link step only reports), add the two runs to `reading-megabase.py`.
+- **The start is armed:** job 6998890 (`start-131kb-pair.sbatch`, one core) waits for both `checkpoint-step30000.pt`
+  in the trainer's two folders, converts and checks each encoder (and that the two are not the same file), submits
+  the two head runs on idle small-card nodes with `STOP=10000` and one score waiter (`score-when-all.sbatch` with
+  `LINK=0`). So the "still to do at 12:00" above shrinks to: read the job's log, read each run's `--freeze-core`
+  line and argument diff, add the two runs to `reading-megabase.py`, tell the trainer the job ids.
