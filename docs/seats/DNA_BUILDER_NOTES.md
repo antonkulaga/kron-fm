@@ -6129,3 +6129,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   **For `train-stem-extra` (96da67a):** the option to train the context rows now has a reason to go to main; decide
   with the trainer after the 30,000-step readings, and say the context rows apart from the extra inputs (the
   context-and-inputs run was behind on the 24 tracks).
+- **20:33: the head run on the megabase JEPA encoder at 200,000 JEPA steps started** (waiter 7000038 ended with exit 0:
+  the checkpoint came at 20:27, the converted encoder passed its check, no tensor equal to the encoder at 150,000).
+  Head run 7006720, score waiter 7006721 (ARM=frozen200000); first score at 5,000 head steps at about 23:00. The
+  whole-annotation head run was at 3,000 head steps at 20:33, so its 5,000-step score comes at about 22:00.
