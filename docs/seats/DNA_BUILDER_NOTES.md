@@ -6097,3 +6097,22 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - The handoff to myself names the order of what comes next (whole-annotation arm about 21:45 and midnight; the long
   run's 30,000 about 22:20; the encoder at 200,000 from about 23:00; the context runs and the two new arms tomorrow
   morning). Everything else is in the entries above, from "23 Dec 11:31" on.
+
+### State at 2026-12-23 19:32 CET: after the reset; the reading script knows the two new arms; nothing owed by hand before 21:45
+
+- Seat taken again after the reset; the eight queued jobs match the entry of 19:23 (two context runs, the
+  whole-annotation head run, five waiters). The trainer has not yet posted gene finding on my four head runs.
+- **Done:** `reading-megabase.py` has RUN and PAIRS entries for the "kept-as-DNA-too arm"
+  (`jepa-131kb-with-gene-annotation-kept-as-dna-too-frozen`) and the "20-percent arm"
+  (`jepa-131kb-with-gene-annotation-at-20-percent-frozen`), each against the twin and the reading-frame arm, as
+  `score-megabase-arm.sbatch` names them (a new file moved over the old one; it prints the 10,000-step table as before).
+- **Read in the four runs' own tables (not a score):** each gene head had about 1,000 labelled updates in 10,000 head
+  steps (state 1,064, genes 1,309, frame 1,067, splice 722), because the gene heads sit in one of the four round-robin
+  groups. A head may be named in several groups (its loss is then scaled down by the same factor), so naming the gene
+  heads in all four groups gives them about four times the updates for the same card time. **To offer with the
+  trainer's scores**, if the gene-state head earns a longer run; not started, since the trainer's long 1 Mb run
+  already measures more head steps for the gene head.
+- The masked-base term on every JEPA step stays unbuilt until the kept-as-DNA-too arm's reading (about 06:30 on
+  24 Dec) says whether it is wanted. Main's `jepa_tracks.py` holds the shared modules (1b10d59); build on that.
+- The shell's working directory moved into `.worktrees/run-heads-frozen` after a `cd` there: that checkout is the
+  running head runs' code, never edited; use `git -C` and absolute paths for the clone.
