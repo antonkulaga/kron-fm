@@ -5934,3 +5934,35 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   error after it.
 - Asked of Anton at the terminal (no answer yet): which unstarted data to build first; my recommendation was
   RNA-seq for the weak gene-finding species, the alternative the single-cell expression.
+
+### State at 2026-12-23 13:33 CET: gene finding is the task now (Anton 654306291); three experiments on my side
+
+- **Anton, topic "gene finding":** "so far JEPA gene-finding sucks and even overall gene-finding is behing specialized
+  tool. Please, brainstorm and make experience on fixing it. Maybe you can for example increase training data, or
+  changed decoder, or changes encoder, or change the loss, whatever. We must have to sovleit". Astra took the score
+  analysis (Tiberius 0.867 exact-exon F1 against KronGenome 0.616 and the long JEPA head run 0.248); the trainer took
+  the runs and scoring (654307008): every head run scores zero on exact exons because the head recipe learns splice
+  sites on human and mouse alone; the 64 bp full run learns them on 686 species.
+- **Experiment 1 (the trainer's ask, mine to run):** the frozen head run with the trainer's 686 splice lines
+  (`denovo/splice-species-flags-nofalcon.txt` in their scratch folder) added, on the megabase JEPA encoder at 150,000
+  JEPA steps and on the KronGenome encoder; controls: my finished frozen runs on each. Launcher
+  `heads-with-more-lines.sbatch` (BASE OUT MORE STEPS [STOP] [SMOKE]). 20-step checks queued: 7002238 (JEPA),
+  7002239 (KronGenome), folders `smoke-splice-686-*`. **Next:** read both logs (the run loads the lines; no error),
+  remove the smoke folders, submit both with STOP=10000 (OUT
+  `fresh-heads-on-the-frozen-megabase-jepa-encoder-at-150000-steps-with-splice-sites-of-686-species` and
+  `fresh-heads-on-the-frozen-krongenome-encoder-with-splice-sites-of-686-species`), tell the trainer the job ids
+  and folders (they arm the board; my 24-track score needs new ARM cases: add them by a new file moved over).
+- **Experiment 2: the genes head on all annotated species.** `genes-head-all-species/xhead-species-genes.args` (668
+  lines) and `report.json`: every store present, one word per base, the human store's 14 bits, coding bases in
+  every sample; no benchmark or sealed species or genus among them; 2 genomes left out for want of a species name
+  (`amex_ukyamexf1`, `cpic_asm1138683v2`). My check "no --genome line" was wrong (species genomes enter by their
+  `--xhead-species` lines) and is dropped. Sent in 654307972. The recipe change is Anton's decision, put by the
+  trainer.
+- **Experiment 3, proposed by me (654307972):** the gene-state head: `--xhead state:<hg38/gene-state-v1>`,
+  `--xhead-species state=G:<G/gene-state-refseq-v1>` for the 686 species, `--xhead-softmax state:WEIGHT`; decoder
+  `state_exons` and option `state_head` in `genes_eval.py`; all in ac2fb50; stores for 858 genomes; never trained.
+  To do after experiment 1 runs: write the lines (as the splice file, the store name exchanged; check each store),
+  a 20-step check, then a head run; ask the trainer how the board reads a state head.
+- Waiters running without me: 7001507 (scores of the 131 kb pair, about 15:15 and 17:30), 7001260 (third arm,
+  about 18:30), 7000038 (encoder at 200,000, about 20:00), 6999793 (final encoder's three runs). The long run's
+  next kept checkpoint (20,000) at about 16:00: `STEP=20000 sbatch ... score-long-run.sbatch`.
