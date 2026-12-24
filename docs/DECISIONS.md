@@ -481,3 +481,25 @@ tests may change the recipe; and no A100 card is free before 26 Dec.
 Rejected for now: starting from scratch at once, which would stop the JEPA's continuation or the long head run;
 and continuing the current run from 300,000 to 500,000 steps, which brings no new idea into it. Either may come
 back on 26 Dec.
+
+## D29 — No twin run and no extra seed on an A100 card unless Anton asks (2026-12-24)
+
+[Anton in the JEPA topic](https://longevity-genie.zulipchat.com/#narrow/near/654518174) on 24 Dec:
+“I am a bit pissed by twin for everything as we have a limited set of A100s, so twins and seeds just kill our
+computational capacities”. He wrote it after the DNA trainer's
+[list of KronGenome ideas](https://longevity-genie.zulipchat.com/#narrow/near/654516744), which named a twin run
+for several untested ideas, and after a proposal of two more seeds of one head run.
+
+Decided: a seat proposes no twin run and no extra seed for an A100 card on its own. A new idea is read first
+against the runs that exist, and the report says what stays unsure when several things changed together. A
+repeat is proposed only when its answer could change which run gets an A100 card, and it starts on Anton's word.
+The DNA trainer withdrew the two extra seeds. One twin was already queued for an A100 card, the megabase JEPA
+without contact maps; whether it stays is [asked](https://longevity-genie.zulipchat.com/#narrow/near/654519626)
+and is no part of this entry.
+
+Why: six A100 cards are shared with the genomics work, and each twin or seed takes a card from a new run.
+
+Rejected: a twin for every change, which is the cleaner evidence and which the cards do not allow.
+
+The DNA trainer's reading, not Anton's words: the entry is about the A100 cards. Short tests on the small cards
+are not named by it, and they still follow the rule to reuse a past run as the control before training a new one.

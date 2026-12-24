@@ -4680,3 +4680,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   02:05: the ask is copied to human decisions, red, kept as `hd-shared-decoder-check`
   (`posts/hd-shared-decoder-check.md`): yes = three probe rows after the builder's option; default no for now.
   **On his answer: re-keep it opening ✅ (or ↩️), and write the D-entry (next is D29) if he decides.**
+- 24 Dec 02:07: **Anton (654518174, JEPA, to all): "I am a bit pissed by twin for everything as we have a limited
+  set of A100s, so twins and seeds just kill our computational capacities". D29 in `docs/DECISIONS.md`; one line
+  in the person's corrections file; a memory of this client.** Answered under his message (654519456,
+  `posts/reply-anton-twins.md`): no twin and no extra seed takes an A100 card unless he asks; **the two extra
+  seeds (654508787) are WITHDRAWN**; I read a new idea against existing runs and say what stays unsure; the
+  "against its twin" items of my KronGenome list are not queued.
+  astra parked the INTACT decoder check (654518596, 654518771: the probe of 19 Dec saved no feature arrays);
+  `hd-shared-decoder-check` re-kept opening ↩️.
+  **Open with Anton, red, in his reply thread and kept as `hd-contact-maps-control-run` (654519626): keep or
+  cancel job 6990618, the megabase JEPA without contact maps (30,000 steps, about 9 hours of an A100 card,
+  starts by itself after the long head run at about 14:50 on 25 Dec; `afterany:6994790`). Default: keep, since
+  D28 names its reading. On "cancel": `scancel 6990618`, D-entry (next is D30), take the contact-map reading out
+  of the 26 Dec recipe's list, state post and kept table lines, re-keep ✅.**
+  **For every later list or plan: no "needs a twin", no seed repeats for A100 cards.**
+  Context nudge at 300,000 tokens (02:03): reset at the next safe point, after this entry and a handoff.
