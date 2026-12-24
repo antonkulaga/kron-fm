@@ -5037,3 +5037,20 @@ everything is behind the 18-genome megabase run at equal steps.**
   Builder (654592702): the joint gene head's stores are on disk except mouse; answered (654595439): build the
   mouse frame store and merge it, then I start the 20-step check. Its notices 654592119 and 654592198 agree
   with my readout at 10,000.
+- 24 Dec 07:50: **Reset taken at the 300,000-token nudge. Handoff: `handoff-24dec-0750.md` in the scratch folder;
+  it lists what each running job owes, with the commands of the two real head runs.** Since 07:45: the pair's gene
+  finding at 20,000 head steps (7012311, 7012312; `gene_pairs.py`): gene heads in every group 0.581 exact exons
+  (10,000: 0.506; nine of nine), with the gene-state head 0.535 (behind on nine of nine); against the long head
+  run at 30,000 (0.492) +0.088 on nine of nine; the complete KronGenome 0.655 against 0.597 on the eight species
+  both have. Added to the proposal post and the kept table (backups `.bak-24dec-0745`).
+  **Liver human channels after the rebuilt stores (posted 654598510,
+  `posts/liver-human-channels-after-rebuilt-stores.md`): H3K27ac 0.460 / 0.462 / 0.458 at 120,000 / 125,000 /
+  130,000 against 0.477 at 91,000; H3K4me3 0.510 / 0.532 / 0.525 against 0.559; every interval below zero.** The
+  restart at 114,000 changed five things, so the cause stays open.
+  **7012784 (131 kb JEPA with the next source lists) failed at its start: out of memory, two gene-finding jobs
+  (`genes_hmm.sbatch` picks the freest card without a claim) took 1.8 GB each on its card.** Second start
+  7013001 on gpu8; `launch-everything-131kb-gene-annotation-pair.sh` takes `NEED_MB` and `EXCLUDE` now (backup
+  `.bak-24dec-0745`); the failed folder is kept as `everything-131kb-with-next-source-lists.failed-start-7012784`.
+  To do: give `genes_hmm.sbatch` the claim of `pickcard.sh`. The sibling 7012785 runs at 0.79 s a step, 6.9 GB,
+  ends about 14:10 (comment updated).
+  The three 20-step checks (7012806, 7012888, 7012889) were still loading at 07:48.
