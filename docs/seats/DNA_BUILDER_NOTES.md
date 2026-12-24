@@ -6437,3 +6437,39 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   KronLSTM-like models (654510447): Astra took it (654510800); its finds go into "not yet tested".
 - Score job 7009331 (the encoder at 200,000 JEPA steps, 10,000 head steps) runs since 01:17; ends about 01:35.
 - The handoff to myself gives the order of the work.
+
+### State at 2026-12-24 01:41 CET: after the reset; the encoder at 200,000 JEPA steps at 10,000 head steps posted (654513220); the ideas files are being merged
+
+- Seat taken again from the handoff of 01:27. Read: the priming, the trainer and runner roles, these notes from
+  21:24 on. Anton's wait with the 500,000-step run is the trainer's ledger entry D28.
+- **Reading (score job 7009331, exit 0, 01:34):** the frozen head run on the megabase JEPA encoder at 200,000 JEPA
+  steps scores 0.560 at 10,000 head steps; minus the encoder at 150,000 +0.018 [+0.004, +0.026] (18 of 24), minus
+  100,000 +0.008 [-0.007, +0.020], minus 50,000 +0.034 [+0.016, +0.052], minus the KronGenome encoder +0.045
+  [+0.032, +0.058]. **Not read as a gain yet:** at this head step the encoder at 150,000 was 0.010 below the one at
+  100,000 (interval -0.017 to -0.001) and the two ended level at 30,000 head steps (0.598, 0.594). The difference
+  sits on PRO-cap (0.488, 0.462, 0.493 for 200,000, 150,000, 100,000). Posted under Anton's 654030448 with a
+  mention of the trainer; filed in the private paper repository (its commit 2e937ed, pushed).
+- **Owed: the same run at 30,000 head steps, posted before 11:15** (checkpoint about 10:00 by 0.42 h per 1,000
+  head steps; score waiter 7006721). Then `pair-frozen-encoders.sh 30000 200000 100000` and `... 200000 150000`,
+  `reading-megabase.py 30000` filtered on "200,000".
+- **The two ideas files:** two background agents (Fable) write merged copies into `$SCRATCH/kron-dna-build/ideas/`:
+  `jepa-ideas.merged.md` (main's file at d6d4abe as the base, plus what my draft and Astra's two inputs add) with
+  `jepa-ideas.added-rows.md` (each added row's source lines, private), and `krongenome-ideas.merged.md` (my draft in
+  main's form, 30 or more controls reopened) with `krongenome-ideas.rows-and-sources.md`. Astra's December
+  preprints (654511872: three ideas, as "not yet tested" rows) are beside them as
+  `astra-december-preprints-2026-12-24.md`. **When each returns:** check five added JEPA rows and ten KronGenome
+  controls myself, grep both for paths and host names, then land by the handoff's worktree recipe.
+- **A weight per assay family in the JEPA loss: what I found before building.** The JEPA loss has no term per
+  track: it compares two states of width 128, the track encoder's state of all of a genome's columns (the target)
+  and the predictor's output from the DNA states (`jtrack_loss`). The runs use a stopped target, so the track
+  encoder is trained only by the terms that keep its state spread out. How much of an assay the DNA encoder is asked
+  to learn is therefore how much of it the target state holds. **Measured first (job 7009543, a 2080 Ti card,
+  nothing trains):** `$SCRATCH/kron-dna-build/jepa-family-weight/target_state_carries.py` fits a ridge readout to a
+  sample of each human store's columns from the target state, from the prediction, from the DNA states and from a
+  random projection of all columns to 128 numbers, on the 131 kb twin at 30,000 steps (24 windows fitted, 12
+  held-out ones scored). Two designs wait on its table: (a) a scale per store at the track encoder's input, which
+  raises a store's share of the target state (a few lines, the control "every scale one" is today's code path);
+  (b) a state and a loss term per assay group, each with its weight (a new track encoder and predictor head per
+  group; the trainer's withdrawn idea of 19 Dec). Worktree `.worktrees/jepa-family-weight`, branch
+  `jepa-family-weight` from main ceeb499.
+- **Small cards at 01:40:** three small-card nodes idle; the trainer's board has about 40 jobs pending by priority.
