@@ -6773,3 +6773,38 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   trainer's nine); the CPU items 1 to 9 of the list post in its order; the 10,000-step readings; before 11:15 the
   encoder at 200,000 at 30,000 head steps; the 23 % into the row on main and my two posts; the third gene-state
   rescoring.
+
+### State at 2026-12-24 07:37 CET: the review is posted (654588433); four CPU tests answered (654595385); both 10,000-step readings posted
+
+- **Review post to Anton** (654588433 under 654530522): 65 fair, 41 retest without an A100, 10 with, 123 not worth
+  it. Checked myself at the source: on the complete model at 370,000 steps the chain decoder with first and last
+  exons (`cds_exon_f1_terminal`) finds 0.670 against 0.646 for the HMM decoder (+0.024 [+0.007, +0.046], 7 of 9
+  species; at 380,000 +0.026, 7 of 8); the frame output in the HMM decoder costs 0.026 (0 of 9); 64 against 32-base
+  bins at 80,000 steps +0.006 [-0.021, +0.029] (the trainer's `avgstores/pair105k.py`, rerun by me); the
+  methylation pair -0.020 [-0.036, -0.003] in the trainer's notes of 19 Dec. **Not checked: whether the chain
+  decoder's settings were fitted on the nine test species.**
+- **Handed to the trainer** (list post 654587430; their 654590377): band test, middle layers, next source lists,
+  regulariser 0.01, last encoder layer trained, strain difference: they run. The joint gene head: stores are on
+  disk for hg38 (`gene-all-v1`) and 686 species (`gene-all-refseq`); option lines in
+  `$SCRATCH/kron-dna-build/joint-gene-head/joint-gene-head-species-flags-nofalcon.txt`; mouse has no frame store
+  and so no joint store; the test changes two things (one head, and structure labels of 687 genomes against 17);
+  told in 654592702. **If they want mouse: build mm10 frame labels and merge (CPU, hours).**
+- **Four CPU tests** (`$SCRATCH/kron-dna-build/{har-ensemble,eqtl-by-gene,mean-and-difference}`, the paper
+  repository `results/untested-ideas-2026-12-24/`, 9067598): (1) mean and difference of two cell types: complete
+  KronGenome minus the long head run on the megabase JEPA at 30,000 head steps: single +0.024 [-0.013, +0.059], mean
+  +0.008 [-0.032, +0.050], difference +0.082 [+0.029, +0.126] (PRO-cap 0.257 against 0.139); (2) HAR rank ensemble
+  0.694 against 0.691, +0.003 [-0.005, +0.010]; (3) HAR readout with capped precision: beats equal weights on one
+  checkpoint (+0.038, 20 of 20 shuffles), not on the other; no better than zero-shot; stopped; (4) eQTL by gene:
+  the gap to AlphaGenome 1 is 0.013 inside genes, 0.015 pooled.
+- **10,000-step readings posted:** assay-weight runs (654592119): the lead at 5,000 did not hold (RNA-seq 0.207 /
+  0.188 / 0.202 from the DNA states; PRO-cap 0.146 / 0.147 / 0.161); both runs finish. Repair arms at 10,000 head
+  steps (654592198): kept-as-DNA-too -0.006 [-0.025, +0.007], 20-percent -0.022 [-0.032, -0.005] against the twin.
+- **Landed on main:** b0945b4 (contact maps at 1 Mb to "decided against"; the 23 % row). Worktree
+  `.worktrees/ideas-files-24dec` kept for the next row edits: the methylation row (ask the trainer which run was
+  the control of -0.020), the T2T ChIP row to tested, today's four results, the review's notes.
+- **My two posts carry the 23 %** (654519569 item 4, 654520112, edited in place).
+- **A fault of mine:** the HAR readout ran on the login node at six cores for ten minutes (frida flagged it,
+  654590150); stopped, rerun as a 4-core job on the test partition (1 minute). Memory written.
+- **Next:** protein alignment in the exon decoder on the predictions at 370,000 (CPU); splice labels from
+  transcripts with experimental support; 09:25 the assay-weight runs end (waiter 7012433; dies at 09:50); 09:50 the
+  long head run at 50,000; 10:00 the encoder at 200,000 at 30,000 head steps, post before 11:15.
