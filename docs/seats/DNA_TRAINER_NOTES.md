@@ -5191,3 +5191,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   `smoke-20-steps.refused-7013289` and `.refused-7013291`.
   Builder's notice 654604177 (gene finding topic): the gene-state head read through the HMM decoder equals the
   run's gene head (0.536 against 0.535 at 20,000); its own decoder finds 0.112. Nothing asked of me.
+- 24 Dec 08:20: Third joint check 7013313 read its arguments (log line 870: `genes` 24 hg38 channels, 24 shared
+  on every genome) and loads; the builder has the correction (under 654599145). On its exit 0 start the run
+  (entry of 08:05, with `--nodelist` chosen by free cards and 768 GB nodes).
