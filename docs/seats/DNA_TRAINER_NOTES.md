@@ -5514,3 +5514,38 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Track heads in every group and last layer are both at 29,000 head steps at 19:49 (10,000 steps in 4.0 h):
   30,000 at about 20:25 for both, not 21:00 and 22:40.** Owed then: the two `pair2.py` rows under 654588433.
   Tests 7019602 at about 25 % at 19:58, end about 21:10 -> push -> one line under 654770583.
+- 24 Dec 20:12 (by `date`): **Started under D30, on the builder's ask (654768679): the one-window JEPA with 5
+  encoder layers in place of 9, 30,000 steps, job 7019868 on gpu8 (`--nodelist`), folder
+  `S/jepatracks/all-conv-stop-depth5`, launcher `S/jepatracks/launch-one-window-5-encoder-layers.sh` (each
+  inherited setting with its reason; code `run-1e6d75f`, the 12-layer twin's; `--n-layers 5 --tiers extend`).**
+  Control reused: `all-conv-stop` at 30,000 (9 encoder layers, convolutional track encoder, MLP predictor, 18
+  genomes), 0.438 under the linear readout; the 12-layer twin (0.434) is the third point. 20-step check
+  7019792: exit 0, loss finite, 4.0 GB peak, 0.68 s a step with the compile; its manifest record equals the
+  12-layer twin's but for `encoder` (two tier rows: layers 3 and 4 at 3 to 30 kb) and the parameter count
+  (35.4 M DNA encoder against 58.0 M). **Caveat to say with the result: the six heads at 30 to 300 kb sat in
+  layers 6 to 8 and go with them, so depth and the longest memory change together.** Readout waiter at 30,000:
+  pid 1281319 (`probe_when2.sh depth5-30k layers-9 ...`, result `S/jepatracks/probe-depth5-30k.json`, key
+  `minus_layers-9`). **Owed: at its first logged steps read the pace and correct the eta in the job comment and
+  in JEPA; the result post in JEPA and a row in the kept table `jepa-experiments`.** The other two JEPA runs of
+  the builder's ask (a species id for the encoder, a fitted track projection) need model code that does not
+  exist as an option: asked of the builder with the announcement.
+  The three waiters of the cancelled megabase run without contact maps are ended (pids 2897743, 2897745,
+  2897746).
+- 24 Dec 20:22 (by `date`): **Track heads in every group (7013226) and last layer (7013164) both ended at 30,000
+  head steps at 20:12, exit 0, and neither had a `checkpoint-step30000.pt`:** the builder's
+  `heads-megabase-rows.sbatch` keeps a step by copying `checkpoint.pt` 180 s after the step is reached, and the
+  job ends at its last step before that copy. Both `checkpoint.pt` hold step 30,000 (read with torch); copied to
+  `checkpoint-step30000.pt` at 20:17, so the board waiters (pids 2352072/2352077, 2389717/2389721) fire at about
+  20:21 and the 24-track rows come at about 20:45. **For the tenth of the rate (7013165, ends about 06:50):
+  `S/jepaheads/keep_final_step.sh 7013165 RUNDIR 30000 LOG` waits for the job's end and makes that copy (log
+  `S/jepaheads/keep-final-step-7013165.log`); check it fired.** Owed: `pair2.py
+  krongenome-frozen-track-heads-in-every-group-heads-30k krongenome-frozen-heads-30k` (control 0.570) and
+  `pair2.py jepa150k-last-encoder-layer-trained-heads-30k jepa150k-frozen-heads-30k` (control 0.598), with
+  `gene_pairs.py` for the second, one reply each under 654588433.
+  **5-layer JEPA (7019868): 0.53 s a step, 4.3 GB; ends about 00:45, readout about 01:15; announced under
+  654768679 as 654778761 (`S/posts/started-5-encoder-layers.md`), with the question to the builder for code of
+  the species id and the fitted projection.**
+  **The writer's preprint check (654777240) gave two items for the recipe; both added to the kept post
+  654772042 as not in the run (backup `.bak-24dec-2020`):** the PRO-cap atlas's predicted tracks as targets
+  (not built, the atlas not yet measured on our five PRO-cap tracks: astra's screen first), and MFASS read on
+  every head run of the fresh encoder (IsoAlign saw a JEPA-style objective lower MFASS).
