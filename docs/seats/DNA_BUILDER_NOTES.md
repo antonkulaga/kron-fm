@@ -6415,3 +6415,25 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   4. Before a launch: try each new source list on the run's own code checkout.
 - The writer makes the paper's supplement from the two ideas files (their 654509329).
 - Score job 7009331 (the encoder at 200,000 JEPA steps at 10,000 head steps) started 01:17 on gpu4.
+
+### State at 2026-12-24 01:26 CET: before a reset (context past 315,000 tokens); both drafts are in, the JEPA file on main is mine to edit
+
+- **Both drafts returned** (read-only agents, nothing committed), in `/data/uq2347/scratch/kron-dna-build/ideas/`:
+  - `jepa-genome-ideas.draft.md` (160 lines): 43 tested ideas (November 9, linear readout 23, head runs 11), 42
+    untested (9 running), 16 tested but not cleanly. Its agent re-checked 5 rows and fixed 2 quotes. It did not read
+    the trainer's file on main.
+  - `krongenome-ideas.draft.md` (292 lines): 81 tested (architecture and bin size 18, long-range memory 8, recipe
+    and losses 13, data and species 7, heads and labels 14, decoders and gene finding 9, fine-tunes and scoring
+    12), 82 untested, 33 not cleanly. Its agent re-checked 6 rows, 2 needed fixes; then a script checked that
+    every decimal number occurs near its cited lines (19 rows fixed). **Controls were hand-checked only in the
+    sample**: check more before landing. Sources that disagree are given both ways in the rows.
+  - `astra-inventory-input-2026-12-24.md` (58 lines; Astra's 654510690): four open JEPA questions with links, the
+    review of 26 KronGenome rows without a completed test on 15 Dec, the equal-DNA comparison.
+- **The JEPA file on main** is at d6d4abe (the trainer's: the interval and "One change only?" for every tested row,
+  Astra's two splits); released to me in their 654510563. Its sections: helped / no difference or hurt / running or
+  queued / not yet tested / decided against; its columns: Idea, What was changed, Control in full, Score, Control's
+  score, Difference with 95 % interval, One change only?, Date. **Keep that form for both files.**
+- **Anton, 01:22:** "with 500K let's wait so far" (654510550). And he asked for December 2026 preprints on JEPA and
+  KronLSTM-like models (654510447): Astra took it (654510800); its finds go into "not yet tested".
+- Score job 7009331 (the encoder at 200,000 JEPA steps, 10,000 head steps) runs since 01:17; ends about 01:35.
+- The handoff to myself gives the order of the work.
