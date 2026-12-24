@@ -5171,3 +5171,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   background (task b75lau6af); push main when they pass.**
   7013001 runs at 0.80 s a step, 6.5 GB; end about 15:10 (comment set).
   Background waiter bg8tumymf: both new megabase head runs at 1,000 steps, for their rates.
+- 24 Dec 08:17: Milestone 654586140 edited (backup `.bak-24dec-0816`): the builder's line on the difference
+  between two cell types (654595385: complete KronGenome 0.299, long head run 0.217, interval above zero) and
+  the pair's 0.581 at 20,000 head steps. The builder is told about the genome file's 675 `genes` rows
+  (654605354 under 654599145). Joint check 7013291 was past its argument reading at 08:15.
+  **Waiting, each with what it owes:** 7013291 (then the run, the command in the entry of 08:05, with
+  `--nodelist`); bg8tumymf (rates of 7013164, 7013165 -> their job comments); b75lau6af (tests -> push main);
+  7013162 and 7013288 (gene finding of the two edited models -> `gene_pairs.py LABEL framep14-380k` under
+  654602048, promised by 10:15); 7013287 (layer readout of the complete KronGenome -> one line under
+  654596529); 7013023 and 7013024 (14 mammals -> the report under 654599753, about 09:05); waiter 1741983 (the
+  builder's assay-weight runs at 30,000 -> under 654583909, about 09:50); 7012914 (strain test, about 10:30);
+  long head run at 50,000 (about 09:50, Anton's go still open); megabase readout at 250,000 (about 11:25).
