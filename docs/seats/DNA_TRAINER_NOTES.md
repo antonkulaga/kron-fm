@@ -5259,3 +5259,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   say that pairs beyond 131 kb from the TSS are left out. If not: gpu13 card 1 has 16 GB free beside the long
   head run (25 GB used), too tight to share with a training run; ask the builder for a memory-saving pass
   before anything else.**
+- 24 Dec 09:07: **Enhancer-gene test at 262 kb context: the 8-gene check 7013575 fitted (6.9 GiB peak, about
+  6 s a gene). Three scorings started 09:06, each all pairs, `ARGS='--context 262144'`, 24 GB:
+  7013668 intact (gpu7), 7013669 every half-life of 2 kb and longer shortened to 250 bases (gpu8), 7013670
+  every half-life of 30 kb and longer shortened to 2 kb (gpu8). Output `S/slowband/egrad/LABEL.parquet`.**
+  2,269 gene-and-cell-type windows, so about 4 hours each (eta in the comments 13:30, to correct from the
+  logs' `gene N/2269` lines). At 262 kb the window reaches 131 kb from the gene start: 2,950 pairs with 547
+  positives, against 4,951 with 611 within the default reach of 250 kb. **Say that with the result.** Read
+  with `scripts/kron_dna/enhancer_gene_power.py` (paired interval over the same pairs), each edited model
+  against intact and against distance alone; post under 654587430. Not yet said to Anton or the builder:
+  say it with the 2 to 30 kb gene-finding row.
+  **Rates at the first 1,000 steps (hours in `metrics.csv`, start-up taken as the control's 0.19 h): last
+  encoder layer trained 0.668 h, so 10,000 at about 13:05 and the end at about 22:40; encoder at a tenth of
+  the rate 1.003 h, so 5,000 at about 12:20 and the end at about 08:40 on 25 Dec; track heads in every group
+  0.613 h, so 10,000 at about 12:35 and the end at about 21:00. Job comments corrected; the state post still
+  carries the older times. Check each against its second row.**
