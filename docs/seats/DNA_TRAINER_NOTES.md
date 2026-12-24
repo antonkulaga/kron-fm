@@ -4931,3 +4931,42 @@ everything is behind the 18-genome megabase run at equal steps.**
   the same dependency, after a dry run of `restart-21dec/init.sbatch` and `mkargs_init.py`; the kept steps are
   multiples of 5,000.** The per-genome held-out scores in `metrics.csv` feed the write-ups, so the genome count
   stays.
+- 24 Dec 07:22: **The builder's sorted list is in (654587430; whole tables in the paper repository,
+  `notes/ideas/review-2026-12-24/`). Six tests are mine under D30, items 13 to 18; started, and said with their
+  times under its post (654590377, `posts/reply-builder-list-tests-started.md`):**
+  1. **Half-life bands in the complete KronGenome** (`N-T64-FRAMEP-C14/checkpoint-step380000.pt`, 64 bp, 18
+     mixers, 6,912 decay channels: 694 at 30 to 100 kb, 526 at 100 to 300 kb, 228 at 300 kb and longer). Folder
+     `S/slowband`: `band24.sbatch` (edit by `diag/slow_band.py --bin 64 --to-kb 2`, or `random_set.py --count N`
+     for the matched random set among the 4,702 channels of 2 kb and longer, then the 24-track benchmark as
+     `track24.sbatch` scores it), rows in `slowband/tracks24-bands.tsv` (never the board's), predictions in
+     `slowband/pred`. Jobs 7012788 (intact, must repeat 0.655) to 7012795, started 07:15. **Owed: the table with
+     paired differences to the intact row; then gene finding and the enhancer-gene score for the bands, since the
+     24 tracks do not respond beyond 262 kb (the builder's row).**
+  2. **Middle layers against the last layer**, megabase JEPA at 200,000 steps, 1 Mb context:
+     `jepatracks/layer_concat_probe.py` + `lcprobe.sbatch` (code run-239d0e0), job 7012837, result
+     `jepatracks/layer-concat-megabase-everything-200k.json`. Rows: final (must repeat 0.565), each layer, final
+     with each layer side by side, the same reduced to 384 principal components, all layers; paired intervals
+     against final.
+  3. **Two 131 kb JEPA runs, 30,000 steps, code 1b10d59, control the twin `everything-131kb-twin` at 30,000
+     (0.426):** new arms of `jepatracks/launch-everything-131kb-gene-annotation-pair.sh` (backup
+     `.bak-24dec-0715`): `with-next-source-lists` (7012784; the list of 21 Dec evening, four changes at once: a
+     head on `atac-rest-v3-bin8`, single-replicate RNA stores, liver v2, mito-v6; its README says no run had
+     loaded it, so its first steps are the check) and `with-regulariser-weight-0.01` (7012785; `--reg-weight
+     0.01` alone: `jtrack_loss` total = pred + reg_weight * reg + 5 * level + 5 * cov + 0.01 * sadl). Both run on
+     gpu1 since 07:12, end about 14:40. Readout waiters at 30,000: pids 1809829, 1809830
+     (`probe-everything-131kb-with-*-30k-against-twin.json`). **Owed at about 07:45: read both logs for their
+     first steps (loss finite, s a step, memory) and correct the eta; stop a run that fails.**
+  4. **Only the last encoder layer trained with the heads:** the builder's `heads-megabase-rows.sbatch` with
+     `TRAIN=decoder,heads,core.8` (the encoder has core layers 0 to 8, 5.66 M of 51 M parameters in the last;
+     `core_norm` stays frozen), `STEPS=30000 ENCSTEP=150000`, folder `S/jepaheads/last-layer`. 20-step check
+     7012806 (`SMOKE=20`) runs. **On its exit 0: the same command without SMOKE, OUT
+     `last-layer/heads-on-the-megabase-jepa-encoder-at-150000-steps-last-encoder-layer-trained`, job name
+     `kron-dna-heads-megabase-jepa-150000-last-encoder-layer-trained`, then `arm_board.sh` at 10,000 and 30,000
+     (label `jepa150k-last-encoder-layer-trained-heads-10k`, `-30k`; names into the two renderers). Control: the
+     frozen run `jepa150k-frozen-heads-30k`, 0.598.**
+  5. Not started: the difference between mouse strains (`strain_direction.py`; `S/strain/strain_dir_30k.sbatch`
+     is the launcher of 9 Dec for the 32-base run: head and channel numbers, the context id 70 and the store's
+     bin must be checked against the complete KronGenome before use); the joint gene head with 24 outputs (the
+     builder checks its store first).
+  Waiting whole-node variant tests carry nice 50 or 600, so the 4-core jobs started within a minute.
+  Readout of the builder's assay-weight runs at 10,000: job 7012681 runs since 07:09.
