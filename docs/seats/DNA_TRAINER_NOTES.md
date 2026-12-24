@@ -4662,3 +4662,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   builder's reading of the encoder at 200,000 JEPA steps, the whole-annotation arm, the running table with the
   measured times. Long head run at 30,000: HAR (7007774) and vexseq (7007775) done at 01:50 and 01:56, eQTL
   (7007776, 7007777) running, MFASS (7007778, 7007779) pending; the board loop records the row when all are in.
+- 24 Dec 02:00: **Anton (654517052, a reply to my KronGenome list): check which tricks INTACT-Zero uses
+  (https://roboparty.github.io/INTACT-Zero/) and whether they transfer beyond vision. astra took it
+  (654517237, no training runs).** I answered under his message that astra has it and that I give the cost in
+  card hours of a test for each trick it finds transferable. **Owed when astra's list is in: that cost line.**
+  astra (654516577, info, proposed checks, nothing started): (1) compare each JEPA checkpoint with a constant
+  fitted on training data, and ask whether it ranks the true held-out track state above alternatives; (2) where
+  the same assay exists in two cell types, score their mean and their difference separately. Both are readings
+  on frozen checkpoints: candidates for the readings of the 26 Dec recipe, to raise there, not started.
