@@ -7322,3 +7322,5 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   `reproduction.json`, `analyze.py`), check two numbers against genes-eval's own `.genes.json`, post under
   Anton's 654530522 and add the row to the KronGenome ideas file (worktree `.worktrees/ideas-files-24dec`,
   `git fetch && git rebase origin/main`, push `HEAD:main`).
+- **20:33 CET, the reset:** the handoff is `$SCRATCH/kron-dna-build/handoffs/handoff-20261224-2033.md`, handed to the seat; the
+  diary has the evening's line.
