@@ -5489,3 +5489,10 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 24 Dec 19:50: **Reset taken at 310,000 tokens. Handoff: `handoff-24dec-1950.md` in the scratch folder.** The
   two 24-track jobs 7019465 and 7019466 were still running at 19:47; their two posts are the next session's
   first step.
+- 24 Dec 19:50, AFTER the handoff of 19:50 was written (read this with it): **Anton asked under the megabase
+  thread (654772369) when 300,000 finishes, so that new ideas can extend the from-scratch list. Answered
+  (under his message): about 02:30 on 25 Dec (step 277,800 at 19:48, 1.08 s a step), readout about 03:00;
+  the list stays open for ideas that are built and have loaded on the run's code by about 01:30, or until
+  about 17:00 on 25 Dec if he picks the later card.** So rows from the writer's preprint search (654771770)
+  and astra's specialist screen may still join the recipe: add them to the kept post
+  `hd-fresh-megabase-jepa-recipe` when they come, each with its evidence.
