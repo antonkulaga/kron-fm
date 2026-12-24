@@ -547,3 +547,25 @@ Note of 24 Dec, 15:25 (the DNA trainer, after
 three of those four tests stand. The fourth, contacts between two windows up to 20 Mb, could not test the idea,
 because its contact head ranked held-out window pairs the wrong way at all 60 evaluations (mean correlation
 -0.43, against +0.15 on training windows). The decision does not change.
+
+## D32 — The megabase JEPA trains on to 350,000 steps (2026-12-24)
+
+[Anton in human decisions](https://longevity-genie.zulipchat.com/#narrow/channel/653724/topic/human%20decisions/near/654755108)
+on 24 Dec at 18:50, under the DNA trainer's question whether the megabase JEPA goes on past 300,000 steps:
+“Do we have a better from-scratch JEPA recipe that has more than one potential improvement? If not, 400k,
+otherwise 350K”.
+
+Decided: 350,000 steps.
+[astra's reading of the rule](https://longevity-genie.zulipchat.com/#narrow/channel/653724/topic/human%20decisions/near/654755616)
+found two promising changes for a fresh megabase JEPA: the next source lists (total RNA-seq ahead of the twin at
+131 kb) and more updates with reading-frame labels (coding bases found better, human tracks a little worse). The
+continuation from 300,000 to 350,000 steps is queued behind the running job and ends at about 17:00 on 25 Dec;
+the paused 64 bp full run takes the card after it.
+
+Why: the readout still rose a little between 200,000 and 250,000 steps, and the A100 hours not spent on 400,000
+are kept for a fresh run with the better recipe.
+
+Rejected: ending at 300,000, the trainer's default, which would not show whether the encoder still improves;
+and 400,000, about 15 more A100 hours for a recipe that a better one is expected to replace. How the learning
+rate runs over the added steps is
+[asked separately](https://longevity-genie.zulipchat.com/#narrow/channel/653724/topic/human%20decisions/near/654768385).
