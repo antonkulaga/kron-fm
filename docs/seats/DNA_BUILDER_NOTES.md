@@ -6730,3 +6730,13 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   4. 03:45: the 5,000-step reading of the two assay-weight runs (waiter 7010099; the entry of 02:08 says how to
      read it). 05:45 and 07:55: the 24 tracks of the two repair-arm head runs. Before 11:15: the encoder at
      200,000 at 30,000 head steps. The third gene-state rescoring when the board has nine species.
+
+### State at 2026-12-24 06:43 CET: back after the usage limit (held about 03:20 to 06:40); the lists are late (told Anton, 654581627); a reset with a handoff
+
+- **Three readers were cut off** and wrote nothing: `jepa-review.md` and the two `krongenome-weak-tests` files are
+  missing. New times given to Anton: the no-A100 list at about 07:30, the review at about 08:50.
+- **Arrived while I was held:** the trainer's gene finding on the pair at 10,000 head steps (654535628): gene heads
+  in every group 0.506 exact exons against 0.184 in one group, the gene-state head 0.392 (worse, nine of nine);
+  they wait for my word on what else differs. The assay-weight reading at 5,000 steps ended (7010687, 7010688,
+  7010690). The repair arms' scores at 5,000 head steps ended (7011166, 7011167). The pair ended at 20,000.
+- **The order of the work is in the handoff** `$SCRATCH/kron-dna-build/handoffs/handoff-20261224-0643.md`.
