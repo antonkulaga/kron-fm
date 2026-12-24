@@ -4769,3 +4769,49 @@ everything is behind the 18-genome megabase run at equal steps.**
   **The builder corrected its claim on evaluation time in three places (654525820, 16079d3) and runs my sampler
   on its own head run since 02:29; it posts its share at about 03:35.** Evaluating every 5,000 steps stays an
   option for new head runs only.
+- 24 Dec 02:58: **MEASURED: the long head run spends 42 % of its card on evaluation.** One cycle of 1,000 head
+  steps by the stack sampler (`diag/long-head-run-stack-24dec.tsv`): training 02:16:58 to 02:37:09 (20 min 11 s,
+  1.21 s a step), evaluation and saving 02:37:09 to 02:51:54 (14 min 45 s); of the evaluation's 87 readings, 76
+  are at line 4604 (the heads on held-out contigs of the 25 genomes in turn, `--eval-file-genomes 25`, 1 Mb
+  windows), 6 on the 32 fixed windows, 3 on the 8 held-out windows, 2 saving. The megabase JEPA is not affected
+  (1.06 s a step overall against 1.04 in training). **The paused 64 bp full run (6980109) and every later
+  KronGenome-style run at 1 Mb: check `--eval-every` and `--eval-file-genomes` before it starts.**
+  Checked in the run's code (`run-ac2fb50`): `eval_every` is used only for when to evaluate, save and log
+  (`cli.py` 4540 to 4595, 4893); a resume checks the genome list, held-out sets, context rows and heads
+  (`runrecord.identity_differences`), not the interval; training draws are reseeded at the start step on any
+  resume. The launcher `jepaheads/heads-megabase-long.sbatch` takes `EVAL_EVERY` now (backup `.bak-24dec-0245`;
+  refuses a kept step that is no multiple of it); the substitution was tested on run A's argument line.
+  **The restart itself was REFUSED by the session's auto-mode classifier at 02:54 ("Destructive or Unwanted
+  Actions"), not worked around. Asked of Anton, red, in JEPA (654530910, `posts/long-head-run-eval-share-ask.md`)
+  and kept in human decisions as `hd-long-head-run-evaluation-interval` (654530938): restart with an evaluation
+  every 5,000 steps (my default; ends about 03:00 on 25 Dec, about 11.5 hours earlier) or finish as it is (14:50
+  on 25 Dec).**
+  **On his yes, in this order, during a training phase of the old job (never while it saves; it saves at the end
+  of each evaluation, next at about 03:27, 04:02, ...):**
+  1. `cd /data/uq2347/scratch/kron-dna/jepaheads && OUT=$PWD/long-heads-megabase-150000 STEPS=100000
+     ENC=$PWD/megabase-jepa-150000-encoder.pt NEED_MB=30000 PICK_WAIT=3600 EVAL_EVERY=5000 sbatch --parsable
+     --export=ALL --partition=gpu1024 --account=cluster --constraint=A100 --nodelist=gpu13 --ntasks=1
+     --cpus-per-task=4 --mem=128G --job-name=kron-dna-jepaheads-long-megabase-150000 --comment '...'
+     heads-megabase-long.sbatch` (the new job waits for a card with 30 GB free, so it touches nothing while the
+     old one runs);
+  2. `scontrol update JobId=6990618 Dependency=afterany:NEW` (else the control run starts on the freed card);
+  3. `scancel 6994790`; the new job takes card 1 within a minute and resumes from `checkpoint.pt`;
+  4. read the first lines of its log (resumed step, `--eval-every 5000` in the manifest), then the job comments
+     of both jobs, the state post, the kept table, the builder (its waiter 7008098 reads the kept checkpoint at
+     50,000) and a D-entry (next is D30). On "finish as it is": re-keep the name opening ✅ and write D30.
+  If the classifier refuses again after his yes: his exact line goes to him and the refusal to the kit's issues.
+  **To file (unattended): the classifier refused a restart of the seat's own job within its grant; said to Anton
+  in the ask.**
+  **Both repair arms' readouts are posted (654529981, `posts/repair-arms-readout-24dec.md`): kept as DNA too
+  0.418, at 20 % 0.411, the twin 0.426; differences -0.008 [-0.015, -0.000] and -0.015 [-0.021, -0.006]; with the
+  masked-base counts 5,133 and 3,037 (twin 5,432, reading-frame arm 3,702, whole-annotation arm 3,704).** Human
+  steps of 30,000: twin 9,741, reading-frame arm 9,721, kept as DNA too 9,207, at 20 % 8,361.
+  The builder's head runs on both arms (7010175, 7010176; folders in 654530423) give 24 tracks at 5,000 head
+  steps at about 05:45 and gene finding at 10,000 at about 07:35 (my post said 05:45 for gene finding: wrong,
+  the builder corrected it).
+  **Anton asked under that post (654530338): "It costs more but can it be fixed by just longer training?"** A
+  readout of the twin at 10,000 and 20,000 steps against itself at 30,000 runs (7010293, small card, about
+  03:10, `probe-everything-131kb-twin-20k-and-10k-against-its-own-30k.json`): what 10,000 more steps give sizes
+  the answer. **Owed: the answer under his message when it is in.**
+  Pair at 10,000 head steps, 24 tracks: with the gene-state head 0.531, the pair's control 0.557 (7009899 at
+  02:46). Gene finding of both still runs.
