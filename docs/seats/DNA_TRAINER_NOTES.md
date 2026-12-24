@@ -5310,3 +5310,24 @@ everything is behind the 18-genome megabase run at equal steps.**
   stay on the unfiltered stores (my default, said to the builder); no such run before Anton's word.
   **Still owed:** megabase readout at 250,000 with its chart and the row before the normalisation (7014911,
   7014973 done); the strain test's report (7012914 done); the 131 kb readouts; the state post.
+- 24 Dec 14:27 (by `date`; the entry above is stamped 14:40 and was written at about 14:17): Posted since:
+  **megabase JEPA at 250,000 (654694776 in JEPA, chart `posts/megabase-curve-250k.png` from
+  `posts/megabase_curve.py`): output 0.569 from 0.565 at 200,000 and 0.554 at 150,000 (+0.015 [+0.010,
+  +0.021]); before the normalisation 0.597 from 0.598.** With it the choice promised to Anton, copied to
+  human decisions as `hd-megabase-jepa-past-300k` (654694808): **end at 300,000 as scheduled (default; about
+  02:25 on 25 Dec, then the paused 64 bp full run takes the card) or go to 400,000 (about 30 more A100
+  hours). Nothing to do for the default; on his "400,000" the run's continuation must be armed before 02:00
+  and the paused run's resume held.**
+  **The ask on the long head run edited in place (`hd-long-head-run-restart`, 654584741): it passed 50,000
+  as it is (step 57,000 at 14:20, about 1,560 steps an hour), reads level with the complete KronGenome at
+  50,000 (the builder's 654690562); a restart would now be at 60,000 (about 16:15) or the next 5,000 after
+  his answer; ends: option 1 about 09:00, option 2 about 07:40, as it is about 18:00 on 25 Dec.**
+  Strain test (7012914) posted to the builder as 654695061 under 654587430: null, all eight strains at
+  chance, predicted differences 0.004 to 0.012 against measured 0.13 to 0.21.
+  State post at 14:25 (backup `state.md.bak-24dec-1425`); milestones
+  `kron-dna-milestone-2026-12-24-track-heads-every-group` and `-long-half-lives` posted.
+  **Open now:** tests (pid 1851928) -> push main -> say so under 654690169; 7016710 -> the tenth-of-the-rate
+  comparison at 5,000 under 654588433; 131 kb readouts (7012785 and 7013001 still run at 14:25; waiters
+  1809829, 1809830); joint gene head at 20,000 (about 17:50; base-level measures only until the builder's
+  scorer answer); tenth of the rate at 10,000 (about 16:25); track heads and last layer at 30,000 (about
+  21:00 and 22:40).
