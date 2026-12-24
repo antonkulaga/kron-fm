@@ -4537,3 +4537,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   astra's tracker, the status file, `ledger.tsv`, these notes from 15 Dec on (64 bp full run with the species
   sets, 32 bp runs, liver stores v2, replicate-averaged stores, D23 DNase store, ATAC head, refit, C16 splice
   on 686 species), the board.**
+- 24 Dec 01:14: **Settled with the builder (654508444): both idea files are the builder's and stay on main in
+  `docs/experiments/`; it edits `jepa-ideas.md` in place and writes `krongenome-ideas.md` from its draft; my
+  yes covers its commits to main for these two paths only (said, reply). Pull before touching either file.**
+  It posts its untested ideas to Anton at about 02:30 and sends its cross-check of the JEPA file at about 03:00.
+  **Anton (654507554): can a supplement for the paper be made from the JEPA and KronGenome tests? (654507802):
+  the writer can later put it into the paper repository.** Answered (654508787,
+  `posts/reply-anton-supplement.md`): yes; before that, a column for which tests are clean, how sure each row
+  is, and a snapshot per paper version; the writer makes it from the two files. **Proposed there, waiting for
+  his yes (a new run, not started): two more seeds of one frozen short head run, about 12 hours on two small
+  cards, to measure the seed noise of the head-run rows.** Owed: the JEPA rows to the writer once the builder's
+  cross-check is in.
+  Unchanged: the KronGenome list to Anton and the tested rows to the builder by about 05:00.
