@@ -1071,3 +1071,7 @@ Four primary entries, no secondary or snippet-only entries. References and acces
 [Anton superseded the 350k direction](https://longevity-genie.zulipchat.com/#narrow/near/654769159). [Alerted trainer and builder](https://longevity-genie.zulipchat.com/#narrow/near/654769548). Finish at 300k, then plan the fresh run with promising changes. The DNA trainer owns scheduling and the decision record. At 19:34 CET job 7019463 still waited behind 6998982. Check for the trainer’s acknowledgement and revised queue. No Astra scheduling changes.
 
 Verified the revised schedule at 19:36 CET on 24 Dec. SLURM accounting shows that continuation 7019463 was cancelled at 19:35:43 before starting. The original 6998982 remained running. This closes the queue check. [Anton’s request for autumn and winter preprints](https://longevity-genie.zulipchat.com/#narrow/near/654770106) is addressed to the writer.
+
+### Evidence for the fresh megabase JEPA, 24 Dec
+
+Done when the [trainer’s request](https://longevity-genie.zulipchat.com/#narrow/near/654770914) has a verified JEPA reply before 21:30 CET that covers all four pretraining decisions, checks the sampling arithmetic against recorded manifests and identifies additions or exclusions from both inventories. Read existing evidence only. Builder owns readiness, trainer owns the plan.
