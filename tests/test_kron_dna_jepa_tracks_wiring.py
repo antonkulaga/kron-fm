@@ -127,6 +127,36 @@ def _load_trainer():
     return JT
 
 
+def test_the_recipe_builds_a_context_table_only_when_asked_and_a_readout_gets_the_runs_own_ids(capsys):
+    """``train --contexts``: the default recipe is what every run had (a saved configuration still equals it on
+    resume); with rows the encoder has a table that starts at zero, so a fresh run begins as the run without one.
+    A readout reads from the checkpoint's record which ids each genome was trained with."""
+    from dataclasses import asdict
+
+    import torch
+
+    JT = _load_trainer()
+    assert asdict(JT.dna_recipe()) == asdict(JT.dna_recipe(n_contexts=0)) and JT.dna_recipe().n_contexts == 0
+    cfg = JT.dna_recipe(64, 2, n_heads=2, head_dim=16, n_contexts=256)
+    assert cfg.n_contexts == 256
+    table = JT.G.KronGenome(cfg).context
+    assert tuple(table.weight.shape) == (256, 64) and float(table.weight.abs().max()) == 0.0
+
+    record = dict(contexts=256, context_ids=dict(mouse=[70], mouse_annotation=[70], rat=[71], rat_b=[72]),
+                  sources=[dict(name="human", genome="hg38"), dict(name="mouse", genome="mm39"),
+                           dict(name="mouse_annotation", genome="mm39"), dict(name="rat", genome="rn7"),
+                           dict(name="rat_b", genome="rn7")])
+    got = JT.genome_contexts(dict(record=record))
+    assert got == dict(hg38=[0], mm39=[70]) and "rn7" in capsys.readouterr().out     # two id sets: left out, said
+    assert JT.genome_contexts(dict(record=dict(record, contexts=0))) == {}
+    assert JT.genome_contexts({}) == {}
+
+    class M:
+        genome_contexts = got
+    assert JT.context_of(M(), "mm39", torch.device("cpu")).tolist() == [[70]]
+    assert JT.context_of(M(), "galGal6", torch.device("cpu")) is None and JT.context_of(object(), "hg38", "cpu") is None
+
+
 def test_a_source_without_stores_draws_from_every_sequence_and_reads_dna_alone(monkeypatch):
     """A genome without tracks (Anton, 20 Dec: the JEPA's data at least KronGenome's, many species): no table, its
     windows from any sequence with room, the prepared genome's own held-out flags, and a read gives bases only."""

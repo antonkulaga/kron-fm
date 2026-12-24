@@ -1093,6 +1093,73 @@ def test_the_masked_base_term_passes_the_segments_to_the_model():
     assert m.got is None
 
 
+def test_a_sources_context_ids_are_read_and_refused_where_the_model_would_never_see_them():
+    """``train --contexts``: a source names one id or several; without a table only row 0 is allowed, since an
+    id the encoder never gets would stand in the run's record as if it had."""
+    specs = [dict(name="human"), dict(name="mouse", context=70), dict(name="t2t", context=[0, 192])]
+    assert J.source_contexts(specs, 256) == dict(human=[0], mouse=[70], t2t=[0, 192])
+    assert J.source_contexts([dict(name="human"), dict(name="other", context=0)], 0) == dict(human=[0], other=[0])
+    with pytest.raises(ValueError, match="needs a context table"):
+        J.source_contexts(specs, 0)
+    with pytest.raises(ValueError, match="outside the context table"):
+        J.source_contexts([dict(name="mouse", context=300)], 256)
+    with pytest.raises(ValueError, match="outside the context table"):
+        J.source_contexts([dict(name="mouse", context=-1)], 256)
+    for bad in ("70", 7.0, True, []):
+        with pytest.raises(ValueError, match="an id or a list of ids"):
+            J.source_contexts([dict(name="mouse", context=bad)], 256)
+
+
+def test_dna_states_adds_the_rows_of_the_ids_it_is_given_and_row_0_when_given_none():
+    class Model(nn.Module):
+        checkpoint_core = False
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.context = nn.Embedding(8, 6)
+            with torch.no_grad():
+                self.context.weight.copy_(torch.arange(8.0).unsqueeze(1).expand(8, 6))
+
+        def encode(self, seq, extra):
+            return torch.zeros(seq.shape[0], 6, seq.shape[1] // 4), []
+
+        def context_rows(self, context, b, device):
+            if context is None:
+                return self.context(torch.zeros(b, dtype=torch.long))
+            return self.context(context).sum(1) if context.dim() == 2 else self.context(context)
+
+        def run_core(self, h, cu, checkpoint=False, rows=1, ctx=None):
+            return h
+
+    m, seq = Model(), torch.zeros(2, 32, dtype=torch.long)
+    assert float(J.dna_states(m, seq).abs().max()) == 0.0                                  # none given: row 0
+    out = J.dna_states(m, seq, context=torch.tensor([[3], [5]]))
+    assert out.shape == (2, 8, 6) and bool((out[0] == 3).all()) and bool((out[1] == 5).all())
+    assert bool((J.dna_states(m, seq, context=torch.tensor([[3, 4], [5, 0]]))[0] == 7).all())   # rows are summed
+
+    class Plain(Model):
+        def __init__(self) -> None:
+            super().__init__()
+            self.context = None
+
+    assert float(J.dna_states(Plain(), seq).abs().max()) == 0.0
+    with pytest.raises(ValueError, match="without a context table"):
+        J.dna_states(Plain(), seq, context=torch.tensor([[3], [5]]))
+
+
+def test_the_masked_base_term_passes_the_context_ids_to_the_model():
+    class Ctx(_BaseReader):
+        def forward(self, seq, segments=None, context=None):
+            self.got = context
+            return super().forward(seq)
+    m = Ctx()
+    ids = torch.tensor([[70]])
+    J.masked_base_term(m, torch.randint(0, 4, (1, 256)), 0.2, context=ids)
+    assert m.got is ids
+    J.masked_base_term(m, torch.randint(0, 4, (1, 256)), 0.2)
+    assert m.got is None
+
+
 # ------------------------------------------------------------------------------- contacts between two windows
 
 def test_a_partner_window_is_on_the_same_chromosome_apart_from_the_first_and_within_reach():

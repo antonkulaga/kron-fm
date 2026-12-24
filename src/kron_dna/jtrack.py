@@ -631,17 +631,22 @@ def core_states(model, h: torch.Tensor, ctx: torch.Tensor | None = None) -> torc
     return model.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx, checkpoint=ck).reshape(b, bins, -1)
 
 
-def dna_states(model, seq: torch.Tensor, extra: torch.Tensor | None = None) -> torch.Tensor:
+def dna_states(model, seq: torch.Tensor, extra: torch.Tensor | None = None,
+               context: torch.Tensor | None = None) -> torch.Tensor:
     """A ``KronGenome``'s core states ``[B, L / 2**n_down, d_model]`` of ``seq`` ``[B, L]``: the convolution tower
     down to the cells and the KronLSTM core, each row its own segment, as ``KronGenome.forward`` before its decoder.
-    Nothing past the core runs."""
+    Nothing past the core runs. ``context``: the windows' context ids, ``[B]`` or ``[B, K]`` (a species, a clade,
+    an assembly: ``kron_dna.genome.CONTEXT_RANGES``), for a model with a context table; none given is the nuclear
+    row, 0, as in ``KronGenome.forward``. A model without a table takes none."""
     b = seq.shape[0]
     x, _ = model.encode(seq, None)
     h = x.transpose(1, 2)
     ctx = None
     if getattr(model, "context", None) is not None:
-        ctx = model.context_rows(None, b, seq.device)
+        ctx = model.context_rows(context, b, seq.device)
         h = h + ctx.unsqueeze(1).to(h.dtype)
+    elif context is not None:
+        raise ValueError("context ids given to a model without a context table")
     if extra is not None:                       # the merged design: the visible tracks, added to the DNA cells
         h = h + extra.to(h.dtype)
     return core_states(model, h, ctx)
@@ -992,6 +997,28 @@ def spread(items: list, k: int) -> list:
     return [items[(i * len(items)) // k] for i in range(k)]
 
 
+def source_contexts(specs: list[dict], n_contexts: int) -> dict[str, list[int]]:
+    """The context ids of each source of a run, by its name: a spec's ``"context"`` is one id or a list of ids
+    whose rows are summed (a species or clade, an assembly: ``kron_dna.genome.CONTEXT_RANGES``); absent, the
+    nuclear row, 0, which is what every window of a run without a context table gets. ``n_contexts``: the rows of
+    the DNA encoder's context table (``train --contexts``); 0 is no table, and then a source that names an id
+    other than 0 is refused, since the model would never see it. An id outside the table is refused too."""
+    out = {}
+    for sp in specs:
+        raw = sp.get("context", 0)
+        ids = list(raw) if isinstance(raw, (list, tuple)) else [raw]
+        if not ids or any(isinstance(i, bool) or not isinstance(i, int) for i in ids):
+            raise ValueError(f"{sp['name']}: \"context\" is an id or a list of ids, got {raw!r}")
+        if n_contexts <= 0 and any(i != 0 for i in ids):
+            raise ValueError(f"{sp['name']}: \"context\" {raw!r} needs a context table: give --contexts N "
+                             "(256 holds every range but the cell types)")
+        if any(not 0 <= i < max(n_contexts, 1) for i in ids):
+            raise ValueError(f"{sp['name']}: \"context\" {raw!r} is outside the context table's rows 0 to "
+                             f"{max(n_contexts, 1) - 1}")
+        out[sp["name"]] = ids
+    return out
+
+
 def check_sources(with_tracks: int, dna_only: int, mlm_weight: float) -> None:
     """The source list of a run makes sense: at least one genome has tracks (the JEPA's target), and a genome
     without any trains only through the masked-base term, so that term must be on."""
@@ -1039,17 +1066,21 @@ def pack_records(rows: list, bases, window: int, unit: int, rng: np.random.Gener
 
 
 def masked_base_term(model, seq: torch.Tensor, prob: float = 0.15, generator: torch.Generator | None = None,
-                     segments: torch.Tensor | None = None) -> tuple[torch.Tensor, int]:
+                     segments: torch.Tensor | None = None,
+                     context: torch.Tensor | None = None) -> tuple[torch.Tensor, int]:
     """The DNA model's own masked-base loss on ``seq`` ``[B, L]`` (codes 0..4), as ``genome-train`` trains every
     genome: ``prob`` of the known bases become MASK, the whole model runs (tower, core, decoder, base readout) and
     the cross-entropy counts the masked bases alone. Returns the loss and how many bases it counted; a window of N
     only gives a zero tied to the model. This is what lets a genome without measured tracks, and the mitochondria,
     train the JEPA's DNA encoder (Anton, 20 Dec: the JEPA's data at least KronGenome's, "including many
     species"). ``segments`` ``[B, L / cell]``: the pieces of a window packed from short records
-    (:func:`pack_records`), each read on its own."""
+    (:func:`pack_records`), each read on its own. ``context``: the windows' context ids, as :func:`dna_states`."""
     from kron_dna import genome as G
     inputs, targets = G.mask_bases(seq, prob, generator=generator)
-    logits = model(inputs)[0] if segments is None else model(inputs, segments=segments.to(seq.device))[0]
+    kw = {} if segments is None else dict(segments=segments.to(seq.device))
+    if context is not None:
+        kw["context"] = context
+    logits = model(inputs, **kw)[0]
     return G.masked_base_loss(logits, targets), int((targets != -100).sum())
 
 
