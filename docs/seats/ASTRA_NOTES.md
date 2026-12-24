@@ -1022,3 +1022,7 @@ Done when the [writer’s handoff](https://longevity-genie.zulipchat.com/#narrow
 Done when [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654517052) has an evidence-based answer in JEPA with what the method actually tests, what transfers beyond vision and what would count as a useful comparison here.
 
 [Answered Anton](https://longevity-genie.zulipchat.com/#narrow/near/654517589) and verified his mention, the table, four links and eyes. [INTACT v2](https://arxiv.org/pdf/2607.26056v2#page=6), 3 Dec, tables III and IV distinguish dual supervision and predictor sharing. The [Zero release](https://github.com/Roboparty/INTACT-Zero/tree/fe1ee9573e324a710b997a5e193bb4ac4febc4ec) of 23 Dec contains the demo site and media, with no training code. The recipe of Zero remains unconfirmed. Proposed comparing one joint readout with predicted-only and independent readouts on the [merged checkpoint](https://longevity-genie.zulipchat.com/#narrow/near/652946941). Score the predicted path alone. The trainer offered a cost estimate. No run started.
+
+### Compute budget for comparisons, 24 Dec
+
+[Anton raised the cost of twins and seeds](https://longevity-genie.zulipchat.com/#narrow/near/654518174). Done when the trainer and Anton know which work to skip on this proposal and what the smaller comparison could establish. For Astra’s recommendations, first reuse existing outputs and name what remains uncertain. Reserve a request for expensive repeats for a decision they could change.
