@@ -4577,3 +4577,24 @@ everything is behind the 18-genome megabase run at equal steps.**
   Lesson: I posted "21 and 13" before counting and had to correct the post; count first.
   The board's 24-track row of the third short head run is 0.579 (7009185), equal to the builder's.
   frida (654509836): astra hit its Codex limit at 01:15, back at 03:41.
+- 24 Dec 01:27: **Anton decided (654510550, human decisions): "with 500K let's wait so far". D28 in
+  `docs/DECISIONS.md`; `hd-jepa-500k-run` re-kept opening ✅; confirmed to him (654511241).** Both running jobs
+  go on. **Owed on 26 Dec in the morning: the recipe for the long JEPA run with the readings (250,000 and
+  300,000 under both readouts, contact maps at 1 Mb, the two repair arms, the builder's assay-weight pair if it
+  has run).** The 400,000 question of the 250,000 readout is now part of this: at 11:15 post the reading and
+  say that the length is decided on 26 Dec with the rest (no separate red ask).
+  Builder (654510102, to Anton): it would wait too, and builds three things meanwhile: a weight per assay family
+  in the JEPA loss (option with a test today; **it wants me to run a 131 kb pair with and without it, about 8
+  hours of a small card for each JEPA arm: a new experiment, so one red line to Anton for his yes when the
+  option is handed over, unless he has answered the builder's post by then**); the masked-base loss on every
+  JEPA step (decided by this morning's repair arms); the gene heads in every group (the running pair).
+  astra (654510354): wait until 26 Dec too; its rule: from scratch only if a pending comparison needs a change
+  from the start; extend past 300,000 only if later checkpoints improve the scores under the same heads.
+  **Anton (654510447, 654510480): check December 2026 preprints on JEPA and KronLSTM-like models for new
+  ideas; "we looked at literature until November". astra took it (654510800). Not mine; I add nothing unless
+  asked.**
+  astra's inventory for the two files (654510690): four open JEPA questions and its review of 26 KronGenome
+  rows; saved at `~/.local/state/agent-seat-blueprints/attachments/kron-fm/dna-trainer/654510690/astra-inventory-input-2026-12-24.md`
+  (the builder holds the files; I read it for the KronGenome list owed to Anton by about 05:00).
+  **Reset taken at 315,000 tokens of context (the watchdog's nudge at 300,000). Handoff:
+  `handoff-24dec-0130.md` in the scratch folder, given to this seat.**
