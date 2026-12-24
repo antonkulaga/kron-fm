@@ -460,3 +460,24 @@ paper's gains for pretrained models stay under 1 % of perplexity, and its neares
 Rejected: running the sweep anyway. It would have shown whether the two-pass variant does anything for a model
 that reads both directions, at the cost of a new hook in the builder's core loop and unmeasured hours of a small
 card.
+
+## D28 — The JEPA run to 500,000 steps waits (2026-12-24)
+
+[Anton decided it in human decisions](https://longevity-genie.zulipchat.com/#narrow/near/654510550) on 24 Dec:
+“with 500K let's wait so far”. He had asked which ideas that proved positive are missing from the current best
+JEPA, and whether a run from scratch to 500,000 steps could start with them
+([his question](https://longevity-genie.zulipchat.com/#narrow/near/654509242)). The DNA trainer's
+[answer](https://longevity-genie.zulipchat.com/#narrow/near/654509610) gave three options.
+
+Decided: no JEPA run to 500,000 steps starts now. The 1 Mb JEPA on all data goes on to 300,000 steps and the
+long head run to 100,000 head steps, as D25 set them. The DNA trainer brings the recipe for the long run on 26
+Dec in the morning, with the readings that are due by then: the JEPA at 250,000 and 300,000 steps under both
+readouts, the contact maps at 1 Mb, and the two repair runs for the gene annotation of 676 species.
+
+Why: every idea that proved positive on the JEPA side is already in the running JEPA; under fresh heads the
+encoders at 100,000, 150,000 and 200,000 steps cannot be told apart, so more steps may not help; three open
+tests may change the recipe; and no A100 card is free before 26 Dec.
+
+Rejected for now: starting from scratch at once, which would stop the JEPA's continuation or the long head run;
+and continuing the current run from 300,000 to 500,000 steps, which brings no new idea into it. Either may come
+back on 26 Dec.
