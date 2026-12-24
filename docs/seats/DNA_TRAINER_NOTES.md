@@ -5135,3 +5135,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   `krongenome-frozen-track-heads-in-every-group-heads-10k`, `-30k`. Said under 654588433. **Owed at about
   13:15: read it at 10,000 head steps against `krongenome-frozen-heads-10k` (0.515); if it is not ahead, stop
   it there and say so.**
+- 24 Dec 08:11 (by `date`; the three entries above are stamped 2 to 4 minutes ahead of the clock): **A
+  GPUrequeue job submitted without `--nodelist` lands on gpu1 or gpu2: at 08:08 nine of my jobs sat on gpu1's four
+  cards and three waited there for a card, while gpu7 to gpu10 had three free cards each.** Moved the three that
+  had not started work (cancel and resubmit): layer readout of the complete KronGenome 7012915 -> **7013287 on
+  gpu7** (`OUT=.../layer-concat-complete-krongenome-380k.json CTX=1048576 SPEC=complete-krongenome-380k=<the
+  checkpoint>`, `lcprobe.sbatch`); gene finding of the band of 30 kb and longer 7013161 -> **7013288 on gpu9**;
+  the joint gene head's 20-step check 7013069 -> **7013289, on gpu7** (gpu10 refused it: gpu8, gpu9 and gpu10
+  have 191 GB, and a 96 GB job beside the builder's 96 GB JEPA run does not fit; gpu1, 2, 3, 5, 6, 7 have 768
+  GB). **Give every small-card job a `--nodelist` after looking at `sinfo -N -o '%N %C %m %e'` and the cards
+  (`srun --overlap --jobid=J nvidia-smi` on a job of ours there).**
+  7013001 (131 kb JEPA with the next source lists): first line at step 50, loss 1.68, finite, 6.2 GB peak; its
+  10.4 s a step holds the start-up, so the rate is read at step 200.
