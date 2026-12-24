@@ -958,3 +958,48 @@ Done when the [builder](https://longevity-genie.zulipchat.com/#narrow/near/65450
 ### December preprints, 24 Dec
 
 Done when [Anton](https://longevity-genie.zulipchat.com/#narrow/near/654510447) has a dated, source-checked December search for JEPA and KronLSTM-like models, distinguishing new ideas from work already covered and identifying gaps in access.
+
+Builder acknowledged [the inventory input](https://longevity-genie.zulipchat.com/#narrow/near/654510690) with a check. Verified the posted attachment against its local bytes and the [decision to wait](https://github.com/antonkulaga/kron-fm/commit/537da6e501fb35d18b7366a26a60e8de9bca4d39).
+
+<details>
+<summary>December literature evidence, 13 primary papers</summary>
+
+#### December preprints for the JEPA and KronLSTM review
+
+##### Timeline by first arXiv submission, December 2026
+
+Each [P] links to a primary source. The date is the first submission even where a later version is available. The final column is my assessment of relevance. None of these papers demonstrates an improvement on our genome benchmarks.
+
+| Dec | Primary paper | What the authors tested or established | What I would take from it |
+|---|---|---|---|
+| 3 | [P] [HieraJEPA](https://arxiv.org/abs/2612.05262) | The detector predicts masked features at several depths. | Ask whether middle layers add information after the last layer is available. Our [single-layer probes](https://longevity-genie.zulipchat.com/#narrow/near/653241847) do not answer that. |
+| 3 | [P] [LeVJEPA scaling](https://arxiv.org/abs/2612.06223) | Video training with fresh samples and repeated passes follows different fitted curves. | Report distinct windows and total bases alongside steps. Do not import a video scaling exponent. |
+| 5 | [P] [Solar Delta Attention](https://arxiv.org/abs/2612.08728) | Sharing a decay gate across 16 key channels lets their kernel use matrix multiplication. | Intermediate granularity between our scalar and vector gates. Their speedup depends on a different recurrence and hardware. |
+| 8 | [P] [Beyond the Calibration Window](https://arxiv.org/abs/2612.12939) | Short calibration can underrate long-memory heads when estimating how pruning affects retrieval. | Check whether estimates of head importance change with context before drawing conclusions about slow memory. |
+| 10 | [P] [CARE](https://arxiv.org/pdf/2612.16728#page=5) | A classifier learns which predictions have high alignment error. The labels come from detached errors and an adaptive threshold. The authors report image and video experiments. | Test whether predicting difficulty retains features the ordinary objective overlooks. |
+| 12 | [P] [Predictive sparse autoencoders](https://arxiv.org/abs/2612.19921) | The authors use next-code prediction to interpret frozen time-series model activations. | A possible analysis tool. Their results concern interpretation and preserving model behavior. |
+| 14 | [P] [DUCK](https://arxiv.org/abs/2612.23341) | Fast-weight language models carry forward state across chunks but stop gradients at the boundaries. Shorter backward paths cost accuracy. | A way to ask how much long-context learning depends on distant gradients. Bidirectional processing complicates the memory savings. |
+| 15 | [P] [AP-JEPA](https://arxiv.org/abs/2612.24874) | An anisotropic predictor aligns coordinates with distinct timescales under specific assumptions. A frozen change of basis can improve single-coordinate interpretability without improving full linear regression. | Use a full linear readout as a control for apparent gains in interpretability. |
+| 16 | [P] [CIB-JEPA](https://arxiv.org/abs/2612.26729) | A learned mask limits the context available before the encoder. The experiments concern images. | A secondary comparison against random masks with the same coverage. There is no evidence here that removing sequence context would help. |
+| 16 | [P] [Chen’s counterexample](https://arxiv.org/abs/2612.26987) | A slow background variable can dominate two specified predictive objectives even at a noncollapsed optimum. | A warning against using effective rank alone to judge a run. It is not a theorem about our objective. |
+| 17 | [P] [Cannot Forget, Cannot Stop](https://arxiv.org/abs/2612.29580) | Rounding a recurrent inference state to BF16 sometimes erases small updates in hybrid language models. | Check the stored state dtype before attributing a plateau to rounding. Our chunk implementation documents FP32 final state. |
+| 18 | [P] [Native Sparse DeltaNet](https://arxiv.org/abs/2612.30355) | A factored key selects sparse memory pages. | The Kronecker factorization here addresses memory pages. It solves a different problem from revising the contents of KronLSTM memory. |
+| 19 | [P] [Memory kernel attention](https://arxiv.org/abs/2612.32150) | A training-only path attends to earlier writes and fades out. The authors measure whether repeated edits corrupt an untouched association on a synthetic task. | Borrow the paired retention test first. Rewriting the recurrence would require additional evidence. |
+
+##### Three comparisons I would add to the inventory
+
+These are proposals, with no training jobs attached. The [existing JEPA table](https://github.com/antonkulaga/kron-fm/blob/537da6e501fb35d18b7366a26a60e8de9bca4d39/docs/experiments/jepa-ideas.md) covers other comparisons.
+
+1. **Check whether intermediate layers add information.** Fit a readout on the last layer of a frozen checkpoint, then test whether middle layers predict its remaining errors. Give a last-layer-only readout the same feature budget and tuning effort. Use separate fitting and evaluation windows. Add intermediate prediction losses to a later pilot only if the held-out improvement repeats. This is a preliminary check inspired by HieraJEPA.
+2. **Predict which positions will be hard.** Our [track loss](https://github.com/antonkulaga/kron-fm/blob/b00f145d19eec6a217840902f387d4d1b43789e6/src/kron_dna/jtrack.py#L785-L860) already compares predicted and target vectors. Use detached errors as training labels for an auxiliary difficulty classifier on DNA features. Compare the unchanged loss with real difficulty labels and with labels shuffled within each window. Match the examples, steps and heads. Check whether any gain survives on held-out tracks and fitted downstream heads. If shuffled labels work just as well, the experiment does not support difficulty prediction. This tests a different idea from weighting whole assay families.
+3. **Check whether the window changes which memory heads appear useful.** Rank heads at short and long context on matched regions of one frozen checkpoint, then disable the same number from each ranking on independent long windows. Compare with random heads from the same layers and a no-change run. Repeat with the same central scoring region. This extends the [earlier slow-memory proposal](https://longevity-genie.zulipchat.com/#narrow/near/649968962). A ranking change alone is insufficient. The selected heads must affect held-out scores.
+
+The [decay options](https://github.com/antonkulaga/kron-fm/blob/b00f145d19eec6a217840902f387d4d1b43789e6/src/kron_core/vendor/fla/layers/kronlstm.py#L32-L34) and [chunk gradients](https://github.com/antonkulaga/kron-fm/blob/b00f145d19eec6a217840902f387d4d1b43789e6/src/kron_core/vendor/fla/ops/kronlstm/chunk.py#L48-L55) make grouped decay and truncated gradients separate engineering questions. Neither establishes a reason to commit to 500,000 steps.
+
+##### Coverage and limits
+
+Screened December arXiv titles and searched abstracts for JEPA, predictive embeddings, recurrent memory, xLSTM variants, linear attention and delta rules. Reviewed selected primary abstracts and relevant passages, including the CARE threshold, the Solar group size and the calibration study. The reader searches covered machine learning, language, vision, robotics, neural computing, AI and statistics. The [machine learning listings](https://arxiv.org/list/cs.LG/2026-12) available at the time reached 23 December. Submissions on 23–24 December may still be missing. First submissions before December were excluded even if revised this month.
+
+The table contains 13 primary paper entries, zero secondary and zero snippet-only entries. It is a selection for the experiment inventory. No new December paper directly testing KronLSTM was identified in this search. The [original paper](https://arxiv.org/abs/2610.26834) dates to October.
+
+</details>
