@@ -6527,3 +6527,23 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **The trainer closed the context rows** (654515879): no gain at 30,000 head steps on any test; `train-stem-extra`
   (96da67a) stays off main. Anton, 02:00: no twin and no extra seed on an A100 card unless he asks (the trainer's
   654519456).
+
+### State at 2026-12-24 02:25 CET: both ideas files are on main (3736b2a) and posted; the two assay-weight runs loaded their lists as meant
+
+- **KronGenome ideas file landed:** main 3736b2a, with astra's two checks of 654516577 added to the JEPA file. Rows
+  per section: KronGenome 19 helped, 158 no difference or hurt, 1 running, 116 not yet tested, 9 decided against;
+  JEPA 18, 60, 6, 49, 2. The trainer's 106 comparisons were matched by the reader (56 agreed, 35 new rows, 16
+  where the trainer's row replaced mine; in three the record overruled the trainer's entry: the haplotype
+  windows, the control with the latent loss on, the step time of the memory-saving convolutions). I opened ten
+  KronGenome rows at their sources, all matched. Posted under Anton's 654505844 (my 654524082, edited once: eight
+  of the 19 "helped" rows have no interval, five of them the trainer's checked rows). The private sources of the
+  rows are in the paper repository, `notes/ideas/`. The landing worktree and its branch are removed.
+- **Open on the files:** the trainer reads the three overruled rows; the writer rebuilds the supplement from
+  3736b2a. A change to either file later: a worktree from `origin/main`, commit by path, push to main (the
+  trainer's yes 654508872 covers these two files only).
+- **The two assay-weight runs (7009856, 7009857) loaded as meant** (02:25): the first logs "scaled: human: ...
+  rna462b x 4, rna42r x 4, procap x 4"; the second has human at share 0.228 and the two new sources at 0.05 each
+  (3,584 and 1,008 columns). No training line yet at 02:25. The trainer took the linear readout at 30,000 steps
+  for the runs that pass (654520636, about 09:30).
+- **Waiter 7009858** (the 5,000-step reading) was still pending at 02:25: if it has not started by 03:30, queue the
+  three readings by hand (the `sub` lines of `measure-arms-when.sbatch`).
