@@ -7149,3 +7149,23 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   there. The pushed history of `dna-builder` still holds them: rewriting it is the person's call (told in the
   session's report at 15:20; default: leave the history). **Before every push the scan is of the new commits:**
   `git diff origin/dna-builder..dna-builder | grep '^+' | grep -E '<account>|<host>|<partition>|/home/'`.
+
+### State at 2026-12-24 15:28 CET: three late findings checked and posted; everything else waits for the trainer's push and the six giant genomes
+
+- **DNA-only genomes at 131 kb against their one-change twin: run and posted** (654710650 under Anton's
+  654530522; job 7017201, the trainer's `probe.sbatch` with my output folder
+  `$SCRATCH/kron-dna-build/jepa-dna-only-genomes-against-twin/`): 0.435 against 0.424, +0.011 [-0.002, +0.024]
+  over the 41 windows; histone ChIP-seq alone is clear of zero. The manifests differ only in the added genomes and
+  the shares (82 % of the steps stay with the genomes with tracks).
+- **The two finished models and the decoders: posted** (654711496, gene finding, info to the trainer): through the
+  chain decoder the 64-base full run at 130,000 reads 0.729 exact exons against 0.670 for the complete KronGenome
+  at 370,000 (nine of nine species); through the HMM decoder 0.647 against 0.646. Read from
+  `$SCRATCH/kron-dna-build/genes-eval/<species>-v1/<label>.genes.json` (`cds_exon_f1_terminal`,
+  `cds_exon_f1_hmm`, `cds_exon_f1_hmm_light`; labels `scratch64full-130k`, `framep14-370k`).
+- **The trainer's answers:** D31 keeps its decision with a dated note (their 9c49a44, 654710010); the next source
+  lists at 30,000 steps: total RNA-seq +0.035, all 24 tracks +0.009 [-0.001, +0.019] (654708562).
+- **Ideas files: eight commits on `ideas-files-24dec` now, head de8ffdb, NOT pushed**; the order stays: after
+  the trainer's push, `git rebase origin/main`, push to main.
+- **Still open from the late readers:** heads 256 wide in a head run of full length (about 5 h on a small card,
+  control exists; the review of the morning had closed the row). Not started: weigh it against the cards at the
+  next idle turn.
