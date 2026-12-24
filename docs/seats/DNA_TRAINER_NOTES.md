@@ -5331,3 +5331,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   1809829, 1809830); joint gene head at 20,000 (about 17:50; base-level measures only until the builder's
   scorer answer); tenth of the rate at 10,000 (about 16:25); track heads and last layer at 30,000 (about
   21:00 and 22:40).
+- 24 Dec 14:36: **Reset taken at 306,000 tokens. Handoff: `handoff-24dec-1436.md` in the scratch folder.**
+  Since 14:27: **the test suite no longer runs on the login node** (frida's notice 654695514: 4.7 cores,
+  load 30): the run of 14:15 stopped, **job 7016772 on a compute node** (`S/logs/tests.sbatch`: 4 cores, no
+  card, `~/.pixi/bin` for git; log `S/logs/kron-dna-tests-main-with-unknown-mask-7016772.out`, about 16:15).
+  Run the suite this way from now on. **My line "the gene scorer does not read the joint head" was wrong**
+  (the builder's 654697266: `genes_eval.py score` takes channels 14 to 17 as splice sites and 18 to 23 as
+  the frame when no head is named `splice` or `frame`; job 7015907 wrote the `.splice.npy` and `.frame.npy`
+  files). Corrected under 654588433 and in the state post: the joint head's 0.264 exact exons against 0.506
+  at 10,000 head steps is a real reading; the builder measures the splice channels' ranking and level (his
+  job 7016771, posts in gene finding). **I read an old worktree (`scorer-hmm`) to make that claim: read the
+  code the job ran (`CODE_OVERRIDE`, run-ac2fb50) before blaming a scorer.**
