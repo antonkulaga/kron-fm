@@ -541,3 +541,9 @@ Why: D29. A twin takes an A100 card from a new run, and the six cards are shared
 Rejected: keeping it, which would have said whether contact maps belong in the long JEPA run. They stay in the
 recipe unmeasured at 1 Mb; in four tests at 131 kb they made no difference. This amends D28: the recipe owed on
 the morning of 26 Dec comes without the contact-map reading.
+
+Note of 24 Dec, 15:25 (the DNA trainer, after
+[the builder's reading](https://longevity-genie.zulipchat.com/#narrow/channel/653724/topic/JEPA/near/654708334)):
+three of those four tests stand. The fourth, contacts between two windows up to 20 Mb, could not test the idea,
+because its contact head ranked held-out window pairs the wrong way at all 60 evaluations (mean correlation
+-0.43, against +0.15 on training windows). The decision does not change.
