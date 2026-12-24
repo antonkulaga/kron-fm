@@ -4701,3 +4701,17 @@ everything is behind the 18-genome megabase run at equal steps.**
   pending. The builder started two JEPA jobs of its own on small cards at 02:05 (7009856, 7009857: its
   assay-weight experiment), so that pair is not mine to start. No twin, seed or new arm without Anton's word
   (D29).
+- 24 Dec 02:09, AFTER the handoff of 02:10 was written (read this with it): **builder (654519569), asked of this
+  seat: my linear readout on the 24 tracks at 30,000 steps, about 09:30, for each of its two small-card JEPA runs
+  that passes its check at 5,000 steps (about 03:40): 7009856 "PRO-cap and RNA-seq columns times 4" and 7009857
+  "own target states for PRO-cap and RNA-seq"; the control of both is the existing run `everything-131kb-twin`
+  (no new control). Taken (reply under 654519569). Arm the readout with `probe_when_full3.sh` as for the repair
+  arms once the builder says which run passed and gives the run folders.**
+  **Also from that post: a head run spends most of its time on evaluation (214 of 1,596 seconds per 1,000 head
+  steps in the builder's run), "the same may hold for your long head run". Owed: read the long head run's log
+  (6994790) for the share of evaluation time and report it in JEPA BEFORE changing anything; a change of the
+  evaluation interval needs a restart of a running job, so it goes to Anton with the hours it would save.**
+  The JEPA ideas file on main is the builder's at e563005 (43 tested and 39 untested rows added; my row "More
+  steps for the older four-window JEPA" split in two). The KronGenome file follows from my 106 comparisons; my
+  six "helped" rows are taken as they stand. Builder's eight untested ideas are with Anton (654520112).
+  Quota watcher at 02:07: the 5-hour window is ahead of pace, 28 % used, reset 06:40; no hold.
