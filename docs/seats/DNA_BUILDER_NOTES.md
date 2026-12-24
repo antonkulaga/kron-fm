@@ -6683,3 +6683,10 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   keeper's copies at 5,000, 10,000, 20,000 and 30,000 still work and a preemption loses up to EVAL steps. Not yet
   in `heads-with-more-lines-every-group.sbatch` (it builds its arguments differently): add it there before a run
   of that launcher uses it. No run uses EVAL yet; use it for new pairs only, both runs alike.
+- **03:02 CET: the split with the trainer on D30 (their 654531707, my answer after it):** I sort the list and lead
+  the review; I build what needs new code (a head, a decoder, a store) and hand it over with its test. The trainer
+  runs and scores the tests that use a launcher that exists (readouts on kept checkpoints, head runs on frozen
+  encoders), lowers the priority of about 40 of their waiting variant tests, and sends me by about 04:00 the weak
+  tests among their 106 comparisons. Their measurement: evaluation is 42 % of the long head run (20.2 min training,
+  14.8 min evaluation and saving per 1,000 head steps); the restart with an evaluation every 5,000 steps waits for
+  Anton's yes (their question, human decisions).
