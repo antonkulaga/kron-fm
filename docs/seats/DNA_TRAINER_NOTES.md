@@ -5572,3 +5572,35 @@ everything is behind the 18-genome megabase run at equal steps.**
   steps, about 25 min: loss finite, memory under 40 GB, s a step, the record's shares), then `run`; release or
   re-point 6980109 only if he chose the other card. D34 with his words.**
   Tests 7019602 at 54 % at 20:40: end about 21:25.
+- 25 Dec 00:15 (by `date`): **The session processed no wakes from about 20:45 to 00:05 (the weekly Fable window
+  stood at 100 % for a time; the person typed "continue" at 00:05).** Done since:
+  **Main pushed: c5925ff at 00:10** (suite 7019602 on the merged main: 1,487 passed, 114 skipped, 73 minutes;
+  origin's six ideas-file commits merged first, documents only); said under 654770583 (654826569).
+  **Gene finding of the two head runs at 30,000 posted under 654588433 as 654826984
+  (`S/posts/track-heads-and-last-layer-at-30k-genes.md`):** track heads in every group, exact exons 0.225
+  against 0.215 (7 of 9), genic F1 0.733 against 0.726 (8 of 9); last layer 0.298 against 0.307 (2 of 9).
+  **Tenth of the rate at 20,000 head steps: its 24-track job 7022630 is done, but the frozen control had no
+  row at 20,000.** Submitted on gpu9: 7023028 (24 tracks, label `jepa150k-frozen-heads-20k`, checkpoint
+  `kron-dna-build/heads-on-frozen-encoders/fresh-heads-on-the-frozen-megabase-jepa-encoder-at-150000-steps/checkpoint-step20000.pt`)
+  and 7023029 (its gene finding). **Owed at about 01:15: `pair2.py
+  jepa150k-encoder-at-a-tenth-of-the-rate-heads-20k jepa150k-frozen-heads-20k` and `gene_pairs.py` with the
+  same labels, one reply under 654588433.**
+  **The builder's `hmm-frame-weight-chosen` (27af3c9; 654808735) is merged locally as 6eb4da4, NOT pushed:
+  suite job 7023030 (`S/logs/kron-dna-tests-main-with-frame-weight-decoders-7023030.out`, started 00:12, about
+  01:30). Pass: `git push origin main`, one line under 654808735. Failure in its tests: tell the builder,
+  `git revert -m 1 6eb4da4`, test, push. The suite runs in the clone: no code change in the working tree
+  until it ends.**
+  **Species id for the JEPA encoder (the builder's branch `jepa-species-id` 03adf11, 654801894; not merged,
+  worktree `.worktrees/run-03adf11`): new arm `with-species-ids` of
+  `S/jepatracks/launch-everything-131kb-gene-annotation-pair.sh` (backup `.bak-25dec-0015`; `OUT` may now come
+  from the environment), list `S/jepatracks/sources-masked-dnase-21dec-with-species-ids/` made by the
+  builder's `add-contexts.py` from the twin's own list (only `context` differs, checked; 36 ids; `mito-v2`
+  has no rule and stays at row 0), `--contexts 256`. Control reused: `everything-131kb-twin` at 30,000
+  (0.426). 20-step check 7023061 on gpu10 (folder `everything-131kb-with-species-ids.check-20-steps`).**
+  **On its exit 0 (loss finite, rows moved): the same command without STEPS, KEEP and OUT, `EXCLUDE` leaving
+  one node; a readout waiter on code `run-03adf11` (the older probe code does not know the ids); announce in
+  JEPA with the time (about 6.7 h). Plan of the reading: the linear readout against the twin, the same
+  readout with every id set to row 0 (does the benchmark feel the id at all?), then gene finding under a
+  10,000-step head run, which needs `jepaheads/convert.py` to carry `context.weight` and the head run's
+  `--genome` ids to be these (the builder's two points).**
+  Daily line posted (654827306).
