@@ -7229,3 +7229,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Not mine, read:** astra takes the specialist models (ProCapNet first) and the writer the preprints of autumn
   2026; the UI seat takes the species icons.
 - **At an idle turn:** the diary line of 24 Dec, the daily line at the first turn of 25 Dec, the retro.
+- **19:45 CET, before a reset** (context past 370,000 tokens): the score at 5,000 head steps is job **7019673** now (7019550
+  sat on a full node waiting for a card and was cancelled; gpu2 is excluded for it and for 7019551). The handoff
+  is `$SCRATCH/kron-dna-build/handoffs/handoff-20261224-1944.md`, handed to the seat; its item 1 names 7019550:
+  read 7019673 in its place. The diary has the afternoon's line.
