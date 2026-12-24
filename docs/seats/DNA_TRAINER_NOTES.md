@@ -5194,3 +5194,9 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 24 Dec 08:20: Third joint check 7013313 read its arguments (log line 870: `genes` 24 hg38 channels, 24 shared
   on every genome) and loads; the builder has the correction (under 654599145). On its exit 0 start the run
   (entry of 08:05, with `--nodelist` chosen by free cards and 768 GB nodes).
+- 24 Dec 08:22: **Layer readout of the complete KronGenome at 380,000 (7013287, 1 Mb fitted in memory), posted in
+  JEPA as 654606641 (`posts/middle-layers-complete-krongenome-380k.md`): the last layer before the
+  normalisation reads 0.475 against the output's 0.469 (+0.007 [+0.002, +0.011]); all layers side by side
+  0.487 (+0.018 [+0.010, +0.027]), 0.475 at 384 components.** In the megabase JEPA the same gain is +0.033.
+  Builder (654606388) agrees with my reading of the genome file: the joint run changes the head, and the five
+  falcons are the only loss.
