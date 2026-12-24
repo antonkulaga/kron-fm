@@ -229,6 +229,41 @@ def test_a_label_store_trains_a_binary_head_and_reports_average_precision(genome
     assert "xheads.splice.weight" in f["model"] and "xheads.splice.weight" not in p["model"]
 
 
+def test_a_label_store_with_unknown_values_trains_and_scores_without_them(genomes, tmp_path, monkeypatch):
+    """A label store whose record names unknown.u8 (``prep_splice_labels.py --evidence supported``): the run says
+    that the unknown values are left out, trains with reverse-complement rows and scores the held-out rows."""
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    total = int(np.fromfile(genomes["hgt"] / "bases.u8", dtype=np.uint8).size)
+    d = tmp_path / "labels"
+    d.mkdir()
+    rng = np.random.default_rng(4)
+    lab, unk = np.zeros(total, dtype=np.uint8), np.zeros(total, dtype=np.uint8)
+    bits = {"donor_plus": 0, "acceptor_plus": 1, "donor_minus": 2, "acceptor_minus": 3}
+    for b in bits.values():
+        lab[rng.random(total) < 0.02] |= 1 << b
+        unk[rng.random(total) < 0.05] |= 1 << b
+    unk &= ~lab
+    lab.tofile(d / "splice.u8")
+    unk.tofile(d / "unknown.u8")
+    (d / "splice.json").write_text(json.dumps(dict(
+        genome="hgt", total_bases=total, bits=bits, definition="one base per site, per strand", splice_sha256="x",
+        unknown=dict(file="unknown.u8", sha256="u"),
+        check={k: dict(sites=int(((lab >> b) & 1).sum())) for k, b in bits.items()})))
+    args = [a if a != "splice:2" else f"splice:{d}" for a in child] + ["--rc"]
+    out = tmp_path / "child"
+    res, _ = run(cli, monkeypatch, root, out, args)
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    said = MGT.flat(res.output + ((out / "train.log").read_text() if (out / "train.log").exists() else ""))
+    assert "unknown values left out of the loss and the held-out score on splice (1 of 1 stores mark them)" in said
+    s = pl.read_csv(out / "xheads.csv").filter(pl.col("head") == "splice").sort("step")
+    assert np.isfinite(s["heldout_mean"].cast(pl.Float64).to_numpy()).all() and (s["heldout_n"] > 0).all()
+    moved = np.diff(np.concatenate([[0], s["updates"].to_numpy()])) > 0
+    loss = s["train_loss"].cast(pl.Float64).to_numpy()
+    assert moved.any() and np.isfinite(loss[moved]).all()
+    f = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert f["xstage"]["state"]["stores"]["splice"]["unknown_sha256"] == "u"
+
+
 def test_a_state_store_trains_with_a_softmax_over_its_exclusive_groups(genomes, tmp_path, monkeypatch):
     root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
     total = int(np.fromfile(genomes["hgt"] / "bases.u8", dtype=np.uint8).size)
