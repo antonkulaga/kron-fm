@@ -4748,3 +4748,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   Wakes of 02:14: the builder's pair at 10,000 head steps is being scored (genes 7009897, 7009898; tracks
   7009899, 7009900), the long head run's first eQTL test ended (7007776), the twin's binding test started
   (7004512).
+- 24 Dec 02:26: **Both idea files are on main at 3736b2a (builder 654524082, to Anton): KronGenome 19 helped, 158
+  no difference or hurt, 116 untested; JEPA 18 / 60 / 49.** My 106 comparisons are matched (56 agreed, 35 new, 16
+  replaced the builder's). It asked me to read three rows where the record overruled my entry; read against the
+  status file (lines 1339 to 1366, 1535 to 1538, 2473 to 2515) and confirmed, no change asked (654524526): the
+  windows with a person's substitutions (each interval is a run's change from the model at 210,000 steps, never
+  a comparison of the two runs), the changed masking recipe (its 8,000-step control has the latent loss on), the
+  memory-saving convolutions (2.84 s a step against 2.81). The long head run's two eQTL tests at 30,000 ended
+  (7007776, 7007777); its MFASS tests (7007778, 7007779) still wait for cards.
