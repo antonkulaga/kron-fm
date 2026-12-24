@@ -7090,3 +7090,8 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Arrived after the handoff was written:** the trainer's 654698821 (JEPA topic, info): the encoder trained at a
   tenth of the head rate is behind its frozen control by 0.080 on the 24 tracks at 5,000 head steps. Nothing asked;
   one more row for the ideas files (the handoff's item 3).
+- **Card tests of `xhead-eval-fixed`: green** (7016714, read 14:45): 314 passed, 2 skipped (both
+  `test_kron_dna_split.py:313`, two cards needed), 0 failed, with `KRON_DNA_BASE_CLI` set; the comparison test is
+  not among the skips, so it ran. Next for the branch: rebase onto the trainer's pushed main, the four new tests
+  again on CPU, push, ask the trainer. Also arrived, nothing asked: the trainer's 654699329 (the regulariser at a
+  hundredth changes almost nothing at 30,000 steps): one more row for the ideas files.
