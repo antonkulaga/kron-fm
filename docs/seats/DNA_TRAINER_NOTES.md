@@ -4549,3 +4549,22 @@ everything is behind the 18-genome megabase run at equal steps.**
   cards, to measure the seed noise of the head-run rows.** Owed: the JEPA rows to the writer once the builder's
   cross-check is in.
   Unchanged: the KronGenome list to Anton and the tested rows to the builder by about 05:00.
+- 24 Dec 01:18: **Anton (654509242, JEPA): "I just want to see which ideas are not in current best JEPA but
+  proved to be positive and if we can make a from scratch 0 to 500K steps JEPAGenome run with them. Or should we
+  wait for some ideas that are currently being tested and some ideas untested?"**
+  Answered (654509610, `posts/reply-anton-500k-from-scratch.md`): every positive JEPA-side idea is already in
+  the 1 Mb JEPA on all data (1 Mb window, KronLSTM track encoder, all data, steps past 100,000); the one
+  positive idea missing is on the head side (splice sites of 686 species, not in the long head run). A run from
+  scratch would add one clean schedule and the new source lists (untested). Against starting now: under fresh
+  heads the encoders at 100,000, 150,000 and 200,000 steps cannot be told apart; three open tests decide the
+  recipe (contact maps at 1 Mb, the annotation of 676 species, all data against 18 genomes at 1 Mb, the last
+  without a run: 9 hours of an A100 card); no A100 card is free before 26 Dec; 500,000 steps are about six
+  days of one card (1.02 s a step).
+  **Open with Anton, red, copy kept as `hd-jepa-500k-run`: wait until 26 Dec and start with the recipe the
+  readings support (my default); start from scratch now; or continue the current run from 300,000 to 500,000
+  (2.4 days). Under the default nothing changes. Owed on 26 Dec in the morning: the recipe with the readings
+  (250,000 and 300,000 under both readouts, contact maps at 1 Mb, the two annotation arms).** This takes in the
+  400,000 question of the 250,000 readout: put both together at 11:15.
+  astra (654508886): give readers both comparisons of the 1 Mb window (equal steps +0.088; equal DNA, 3,750
+  steps, +0.010 [-0.004, +0.028]: we cannot tell), and split the long head run's row in two, keeping "we cannot
+  tell it from the complete KronGenome" out of "helped". Right: said to the builder below for the file.
