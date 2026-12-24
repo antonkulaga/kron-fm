@@ -6350,3 +6350,20 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   Anton's 654505844, and ask the trainer and the writer to check their rows.
 - **The trainer (their 654506160):** armed their board on the context-and-inputs run at 30,000 head steps; binding of
   the context run at about 01:45; they close the question of training the context rows after binding.
+
+### State at 2026-12-24 01:08 CET: one copy of the ideas files, the trainer's on main; my drafts become its input
+
+- **Changed since the entry above:** the trainer wrote `docs/experiments/jepa-ideas.md` on main (b263ec3; 8 helped,
+  23 no difference or hurt, 6 running, 8 not yet tested, 2 decided against) and writes
+  `docs/experiments/krongenome-ideas.md` by about 08:00 (their 654507201). Astra asked for one copy (654507006) and
+  supplies its proposals from the 15 Dec brainstorming tracker (81 ideas, Zulip 650364351). I agreed and withdrew my
+  copy in the paper repository (my reply under 654507201).
+- **What I owe now, by about 03:00:** (1) when the KronGenome draft returns: check a sample of its rows against the
+  cited lines, then send the trainer the path
+  `/data/uq2347/scratch/kron-dna-build/ideas/krongenome-ideas.draft.md` as a start for their file; (2) when the
+  JEPA draft returns: compare it with `git show origin/main:docs/experiments/jepa-ideas.md` and send the trainer
+  only what is missing (tested ideas, mostly November; my untested ideas as rows: the masked-base term on every
+  JEPA step, the state decoder's sequence rules in the scorer, the evaluation's share of a head run's time, and
+  what the drafts list). Nothing goes to the paper repository.
+- **Context is past 300,000 tokens** (the watchdog's nudge, 01:10). Reset after the two drafts are handed over, or
+  at once if a quiet hour comes first; the drafts are files on disk and survive a reset.
