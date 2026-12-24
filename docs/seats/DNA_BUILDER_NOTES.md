@@ -6707,3 +6707,26 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   **Not in any run's list:** which run takes it is the trainer's with Anton (it changes what the eCLIP head
   trains on); tell the trainer with the list post. To do: the stores' line in the store table of the paper
   repository.
+
+### State at 2026-12-24 03:17 CET: STOPPED AT THE USAGE LIMIT; evaluation is 23 % of a short head run (posted under the trainer's 654523737)
+
+- **Measured (one cycle, 02:49:46 to 03:16:08, sampler every 10 s):** 362 s of 1,582 s are evaluation, reports and
+  saving, 22.9 %; record `$SCRATCH/kron-dna-build/diag/evaluation-share-short-head-run-24dec.json`. `EVAL=5000`
+  would save about 18 % of a head run. The sampler job on 7006720 ends by itself at about 03:25.
+- **Owed, in this order, by the next session:**
+  1. Put the 23 % into the row "Evaluating less often inside a head run" of `docs/experiments/jepa-ideas.md` on
+     main (worktree from `origin/main`, by path, the trainer's yes 654508872), and into my two edited posts
+     (654519569 item 4, 654520112: they still say "result about 03:35").
+  2. **Anton's D30, promised in 654530993: the no-A100 list by about 04:30, the review by about 05:30.** Files in
+     `$SCRATCH/kron-dna-build/ideas/review-24dec/`: `krongenome-untested.md` is in (its ranked list of 15 is
+     sound on the scripts I checked: `slow_band.py`, `strain_direction.py`, `liver_units.py`, `mask_channels.py`
+     exist on main); `jepa-review.md`, `krongenome-weak-tests-part1.md` and `-part2.md` were still being written
+     by three background readers when I stopped: **check whether each file exists and ends with "What I could not
+     check"; a missing one is started again from `BRIEF.md` and the prompts' form (one row per idea: what was
+     weak, verdict, fair setting, cost).** Then open five "worth a retest" rows at their sources, post the list
+     under Anton's 654530522, hand the trainer the tests that use an existing launcher, post the review, file the
+     tables in the paper repository, and add the trainer's nine rows (`trainer-nine-weak-tests-654532061.md`).
+  3. Tell the trainer of `hg38/eclip-stranded-v2-bin128|32` (the entry above) with the list post.
+  4. 03:45: the 5,000-step reading of the two assay-weight runs (waiter 7010099; the entry of 02:08 says how to
+     read it). 05:45 and 07:55: the 24 tracks of the two repair-arm head runs. Before 11:15: the encoder at
+     200,000 at 30,000 head steps. The third gene-state rescoring when the board has nine species.
