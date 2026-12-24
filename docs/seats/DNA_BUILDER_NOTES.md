@@ -7460,3 +7460,13 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   **7021893** goes on to 30,000 as a noise measure (comment changed), score **7021894**; Anton may say cancel.
 - **Lesson:** before a run that changes one setting, compare its parameter count or the changed shapes with the
   control's in the first log lines.
+- **00:35 CET: the real test's guard passed:** 7023409 trains 40,573,098 parameters against the control's 23,458,346.
+- **Anton at the terminal asked for a review by an Opus agent** of the last 24 hours' experiments, then widened
+  it: every idea that was implemented and showed no good result is to be checked for a fault of this kind (a
+  setting that never reached the model, a wrong readout, wrong data), and the faulty ones are to be run again.
+  I started three Opus agents (settings reached the model; readouts and scoring; data, stores and splits; their
+  reports were to go to `$SCRATCH/kron-dna-build/review-25dec/`). **All three were stopped at their first step by
+  Opus's safeguards** (a bio flag), and the client's note says not to take the stopped work over in this session
+  and that automatic model switching is off. Nothing was reviewed. Put to Anton at the terminal: his word to run
+  the same briefs on Fable. The null-result rows to cover: KronGenome ideas file lines 164 to 540 (about 170
+  table lines in seven sections), JEPA ideas file lines 70 to 178 (about 75).
