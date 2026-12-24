@@ -4982,3 +4982,31 @@ everything is behind the 18-genome megabase run at equal steps.**
   KronGenome encoder); the encoder at a tenth of the rate continued for about 23 hours.** Its item 4 there is
   my running band test. frida's note on the login node (654590150) is about the builder's
   `uncertainty_readout.py`, not a process of mine.
+- 24 Dec 07:40: **New session after the reset of 07:25 (handoff `handoff-24dec-0725.md` read; seat taken from
+  `~/desk`).** Builder's readout at 10,000 steps sent (654592208, `posts/reply-builder-assay-weight-10k.md`):
+  columns times 4 0.378 (-0.005 [-0.014, +0.002] to the twin at 10,000, 0.383), own target states 0.389 (+0.006
+  [-0.006, +0.021]; polyA RNA-seq -0.031 [-0.054, -0.006]). The reading at 30,000: waiter 1741983, about 09:30.
+  **The four retests of the builder's review (654588433) are started and said under it (654594637,
+  `posts/reply-builder-review-retests-started.md`):**
+  1. Human liver channels, 64 bp full run (`N-SCRATCH64FULL-SP-C18`) at 120,000 / 125,000 / 130,000: jobs
+     7012862 to 7012864 (`livertransfer/lt.sbatch`, `GENOMES=hg38`, CODE run-51196a2, labels
+     `full64-120k-human` ...). Then `liver_transfer.py report $PWD full64-91k full64-120k-human ... --table
+     human-heldout-v1.tsv`. Control 91,000: H3K27ac 0.477, H3K4me3 0.559.
+  2. JEPA with 32-base cells at 32-base cells: job 7012866, `jepatracks/sprobe-cell32-30k-at-32-base-cells.json`
+     (`sprobe_when2.sh`, `--sources sources-all-finest.json --readout-cell 32`, against
+     `all-conv-stop/checkpoint-step30000.pt`, plus the untrained floor). The 16-base JEPA was read at 16-base
+     cells on 19 Dec (`sprobe-fine16-30k.json`), said to the builder; no new 16-base reading.
+  3. Track heads in every group: launcher `jepaheads/track-heads-every-group/heads-track-heads-every-group.sbatch`
+     (the builder's `heads.sbatch` + `TRACK_HEADS_IN_EVERY_GROUP=1`, `SMOKE=N`; `tss890`, `bench9`, `rna42r` in
+     all four groups, `atac105` untreated). 20-step check 7012888. **On its exit 0: the same command without
+     SMOKE, `ARM=control STEPS=30000 OUT=.../heads-on-the-frozen-krongenome-encoder-track-heads-in-every-group`,
+     job name `kron-dna-heads-krongenome-track-heads-in-every-group`; `arm_board.sh` at 10,000; read at 10,000
+     against `krongenome-frozen-heads-10k` (0.515) before it goes on to 30,000 (0.570).**
+  4. Encoder at a tenth of the rate on the megabase JEPA encoder at 150,000: launcher
+     `jepaheads/encoder-at-a-tenth-of-the-rate/heads-megabase-encoder-rate-encstep.sbatch` (the builder's
+     `heads-megabase-encoder-rate.sbatch` + `ENCSTEP`; code `.worktrees/run-9423937` = ac2fb50 + the option,
+     fetched from the builder's clone since its worktree is gone). Arguments differ from the frozen control's
+     (`fresh-heads-on-the-frozen-megabase-jepa-encoder-at-150000-steps`) only in `--core-lr-scale 0.1` for
+     `--freeze-core`. 20-step check 7012889. **On its exit 0: `ENCSTEP=150000 STOP=30000 SCALE=0.1 OUT=.../
+     heads-on-the-megabase-jepa-encoder-at-150000-steps-encoder-at-a-tenth-of-the-rate`, about 23 h;
+     `arm_board.sh` at 5,000, 10,000, 20,000, 30,000; control 0.598 at 30,000.**
