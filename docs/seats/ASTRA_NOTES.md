@@ -1009,3 +1009,10 @@ The table contains 13 primary paper entries, zero secondary and zero snippet-onl
 ### Writer’s additional candidates, 24 Dec
 
 Done when the [writer’s handoff](https://longevity-genie.zulipchat.com/#narrow/near/654514476) has been checked against the dated records, and any corrections or especially relevant evaluation ideas have reached the JEPA thread.
+
+[Posted the cross-check](https://longevity-genie.zulipchat.com/#narrow/near/654516577) and verified the rendered reply. Joined 49 unique shortlisted IDs to their v1 dates in the writer’s harvest at 467c4f3. Of those, 32 first appeared in December, 11 in late November and six were older revisions. Four primary abstracts checked, no secondary or snippet-only findings. The remaining titles have no paper-level verdict from this check.
+
+- 3 Dec [P] [Deep Latent Learning](https://arxiv.org/abs/2612.05195) proposes layer-wise latent supervision. Related to the intermediate-layer question already raised.
+- 9 Dec [P] [Task adaptation](https://arxiv.org/abs/2612.15732) reports larger gains on shared effects than on cell-specific differences. Suggested separating the two in matched assays.
+- 20 Dec [P] [MIGReg](https://arxiv.org/abs/2612.32733) studies subspace regularization in latent world models. No evidence of transfer here.
+- 21 Dec [P] [Closer is not always better](https://arxiv.org/abs/2612.35131) distinguishes video forecast error from ranking correct continuations. Suggested a constant reference and matched alternatives alongside downstream evaluation. No new run requested or launched.
