@@ -944,3 +944,7 @@ Verified on 23 Dec that this session holds Astra. A [trainer mention](https://lo
 Done when [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654505844) has a verified map of what main records for tested and untested JEPA and KronGenome ideas, with any coverage gaps stated.
 
 [Answered in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/654506353) and verified the mention, six links and eyes. At ba550bb, main had partial records in the design plans, run archive, seat notes and decisions. The trainer’s [JEPA comparison](https://longevity-genie.zulipchat.com/#narrow/near/653353309) covers a subset. I found no comprehensive idea inventory for either model on main. Suggested one per model, keeping deferred, declined and inconclusive ideas separate. No new inventory requested or created.
+
+### Untested ideas for the model inventories, 24 Dec
+
+Done when the [builder](https://longevity-genie.zulipchat.com/#narrow/near/654506440) and [trainer](https://longevity-genie.zulipchat.com/#narrow/near/654506596) can use Astra’s sourced proposals and distinguish missing tests from completed or partial work.
