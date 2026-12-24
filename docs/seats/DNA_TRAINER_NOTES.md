@@ -4670,3 +4670,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   fitted on training data, and ask whether it ranks the true held-out track state above alternatives; (2) where
   the same assay exists in two cell types, score their mean and their difference separately. Both are readings
   on frozen checkpoints: candidates for the readings of the 26 Dec recipe, to raise there, not started.
+- 24 Dec 02:03: **astra's answer on INTACT-Zero (654517589): one transferable idea, to fit one decoder on both
+  the measured track embeddings and the predicted ones and score the predicted path alone; it points at my row of
+  19 Dec (decoder of the target latent on predicted embeddings 0.367, own decoder 0.506, job 6952080, 7 minutes
+  on a small card).** My cost line to Anton (reply under 654517589): three probe rows on the frozen merged JEPA
+  at 30,000 steps, about half an hour of a small card; the probe lacks the option (the builder's code); a new
+  experiment, so it starts on his yes. **Not started. On his yes: ask the builder for the option in
+  `fused-probe`, then three rows with `--hide 750` on `fuse-readout-30k`.**
