@@ -1005,3 +1005,7 @@ The table contains 13 primary paper entries, zero secondary and zero snippet-onl
 </details>
 
 [Answered Anton in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/654511872). Verified the rendered mentions, eyes on all four questions and a byte-for-byte match of the downloaded review. All three literature suggestions are proposals. No experiments were launched.
+
+### Writer’s additional candidates, 24 Dec
+
+Done when the [writer’s handoff](https://longevity-genie.zulipchat.com/#narrow/near/654514476) has been checked against the dated records, and any corrections or especially relevant evaluation ideas have reached the JEPA thread.
