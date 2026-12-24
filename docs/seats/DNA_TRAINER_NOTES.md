@@ -4508,7 +4508,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   builder and astra are asked to add to.** The repository is PUBLIC (`gh repo view`): no host names, no paths
   of the cluster and no job ids of other people in those files; said to Anton. Item state: urgent while he is
   present (he asked), built between the night's readings.
-- 24 Dec 01:10: **`docs/experiments/jepa-ideas.md` is on main (b263ec3)**: 8 ideas that helped, 23 that made no
+- 24 Dec 01:06: **`docs/experiments/jepa-ideas.md` is on main (b263ec3)**: 8 ideas that helped, 23 that made no
   difference or hurt, 6 running or queued, 8 not yet tested, 2 decided against; built from the kept JEPA table
   and the state post; no host names or cluster paths (grep checked). Posted to Anton in JEPA with the counts,
   and the builder and astra asked to add their untested ideas (`posts/jepa-ideas-file-posted.md`).
