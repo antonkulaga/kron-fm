@@ -526,3 +526,18 @@ without looking at how it was tested.
 
 The DNA builder's reading, not Anton's words: a retest that needs an A100 card is listed with its cost and waits
 for his word, as D29 says; a retest on a small card starts without asking.
+
+## D31 — The megabase JEPA without contact maps is cancelled (2026-12-24)
+
+[Anton in human decisions](https://longevity-genie.zulipchat.com/#narrow/channel/653724/topic/human%20decisions/near/654533046)
+on 24 Dec at 03:05, under the DNA trainer's question whether the one twin queued for an A100 card stays:
+“I would cancel the twin run”.
+
+Decided: job 6990618 is cancelled. It was the megabase JEPA on all data without the 116 human contact maps,
+30,000 steps, about 9 hours of an A100 card, queued to start after the long head run. It had not started.
+
+Why: D29. A twin takes an A100 card from a new run, and the six cards are shared with the genomics work.
+
+Rejected: keeping it, which would have said whether contact maps belong in the long JEPA run. They stay in the
+recipe unmeasured at 1 Mb; in four tests at 131 kb they made no difference. This amends D28: the recipe owed on
+the morning of 26 Dec comes without the contact-map reading.
