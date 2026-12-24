@@ -5276,3 +5276,37 @@ everything is behind the 18-genome megabase run at equal steps.**
   carries the older times. Check each against its second row.**
 - 24 Dec 09:10: the enhancer-gene scorings run at 2.6 s a gene over 1,386 genes (intact: 51 genes in 131 s),
   so each ends at about 10:10, not 13:30; comments corrected to 10:15.
+- 24 Dec 14:40: **The session stood still from about 09:15 to 14:05 (usage limit; the builder's too).** Done
+  since 14:05:
+  **Tests: the run of 08:13 ended with one failure after 82 minutes, `test_no_tracked_file_names_this_account`
+  on four lines of these notes (paths with the account); replaced by `$KRON_DNA_BENCH`, `$KRON_FM_DATA`
+  (commit "folder variables"). It ran with `-x`, so the tests after it never ran. Write `S/...` or the
+  variables in these notes, never the absolute path.** origin/main merged (5 commits of ideas), then the
+  builder's `splice-unknown-mask` (7d21d69, his ask 654690169: label stores with `unknown.u8` leave those
+  values out of the loss, the F1 term and the held-out score) merged as c54fd3c after reading the diff.
+  **The full suite runs on the merged main without `-x` since 14:15: pid 1851928, log
+  `S/logs/tests-kron-dna-24dec-1435-with-unknown-mask.log`, about 80 minutes. On a pass: `git push origin
+  main`, then say so under 654690169 (my reply 654693518 promises it at about 15:40). On a failure in the
+  branch's tests: tell the builder, revert the merge commit, push the rest after a pass.**
+  **Half-life bands, posted to Anton as 654693398 (`posts/half-life-bands-enhancer-gene-and-2-to-30-kb.md`):**
+  2 to 30 kb shortened to 250 bases (7013478): exact exons 0.641 from 0.655 (behind 7 of 8), genic F1 0.747
+  from 0.797 (8 of 8). Enhancer-gene test at 262 kb (7013668 to 7013670; `slowband/egrad_pairs.py`, intervals
+  over genes): AUPRC on 2,859 pairs, intact 0.302, 30 kb and longer shortened 0.370 (+0.068 [+0.044,
+  +0.092]), 2 kb and longer shortened 0.427 (+0.125 [+0.088, +0.159]), distance alone 0.480; inside ten
+  distance bins the edited models stay ahead (+0.050, +0.071); score against closeness, Spearman 0.32, 0.53,
+  0.70. **So no test yet shows a use for the channels of 30 kb and longer.**
+  **Head runs at 10,000 head steps, posted as 654693914 under 654588433 (`posts/three-head-runs-at-10k.md`;
+  paired tool `eval2080/track24/pair2.py LABEL CONTROL`): track heads in every group on the frozen complete
+  KronGenome 0.576 against 0.515 (+0.060 [+0.042, +0.078]; the control's 30,000 is 0.570), so it goes on to
+  30,000 (about 21:00); joint gene head 0.569 against 0.557 (+0.012 [+0.002, +0.021]); last encoder layer
+  trained 0.535 against 0.542 (not told apart).**
+  **The joint gene head's exact exons (0.264 against 0.506) are a scorer artefact: `genes_eval.py score`
+  reads heads named `splice` and `frame`, the joint run has them as channels of `genes`. Asked the builder
+  under 654690169. Until then only base-level measures for that run, at 20,000 head steps too.**
+  Encoder at a tenth of the rate at 5,000: 0.449; its control at 5,000 had no row: 7016710
+  (`jepa150k-frozen-heads-5k`, gpu7, about 15:00) -> `pair2.py jepa150k-encoder-at-a-tenth-of-the-rate-heads-5k
+  jepa150k-frozen-heads-5k`, one line under 654588433.
+  The builder's five species with almost no supported splice sites: in a run on the supported stores they
+  stay on the unfiltered stores (my default, said to the builder); no such run before Anton's word.
+  **Still owed:** megabase readout at 250,000 with its chart and the row before the normalisation (7014911,
+  7014973 done); the strain test's report (7012914 done); the 131 kb readouts; the state post.
