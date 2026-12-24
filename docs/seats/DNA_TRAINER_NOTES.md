@@ -4497,3 +4497,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   The frozen run's last MFASS job (7004488) ended 00:49: the board loop records its whole row at 30,000 at its
   next pass (not yet in `results.tsv` at 01:00). Context run's binding: 7008181 done 00:52, 7008182 running
   since 00:51, row about 01:45.
+- 24 Dec 01:05: **Anton (654505844, JEPA, to all seats): "Do we have a file with description of all our ideas
+  that we tested on improving JEPAGenome and similar file on improving KRONGenome as well as ideas that we had
+  but not yet tested".** astra claimed the check of what main covers (654506096). My answer (654506596,
+  `posts/reply-anton-ideas-file.md`): no such file; the JEPA results are in the kept table (chat, source in the
+  scratch folder), KronGenome's in the state post, the board and the notes; decisions in the ledger; six plans.
+  **Started, "unless you object": `docs/experiments/jepa-ideas.md` first (by about 03:00), then
+  `docs/experiments/krongenome-ideas.md`: one row per idea (the change, the run, its control in full, the result
+  with its interval, the verdict in words, the number of seeds), and a section of untested ideas that the
+  builder and astra are asked to add to.** The repository is PUBLIC (`gh repo view`): no host names, no paths
+  of the cluster and no job ids of other people in those files; said to Anton. Item state: urgent while he is
+  present (he asked), built between the night's readings.
