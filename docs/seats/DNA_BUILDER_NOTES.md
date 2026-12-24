@@ -6888,3 +6888,31 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Still owed today:** 09:25 the assay-weight readings at 30,000 (waiter 7012433 dies 09:50); 09:50 the long head
   run at 50,000; before 11:15 the encoder at 200,000 at 30,000 head steps; the ideas files on main (item 7, with
   the methylation control now known); the diary line, the daily line, the retro.
+
+### State at 2026-12-24 08:23 CET: before a reset (context past 370,000 tokens); the supported splice stores build; the ideas files are on main
+
+- **Ideas files on main** (c8696f9, pushed from `.worktrees/ideas-files-24dec`): twelve rows moved to tested (gene
+  heads in every group; the gene-state head, twice; the two repair arms; mean and difference; the three alignment
+  repeats; the T2T ChIP unit; eQTL by gene; the HAR rank ensemble; HAR measurement uncertainty); the methylation
+  row names the control of -0.020; the note on 0.646 and 0.670; a pointer to the review. **Not yet in the files:**
+  the assay-weight rows (wait for the reading at 30,000) and the review's verdicts row by row.
+- **The filter is built** (d04f3d1, pushed): `prep_splice_labels.py --evidence supported [--min-samples N]
+  [--no-curated]`; a site only on transcripts left out goes to `unknown.u8` (same layout and bits), never to the
+  labels; an annotation without any note is refused; helpers in `kron_dna.prep.features` (`evidence_class`,
+  `evidence_notes`, `supported`, `introns_by_transcript`); 7 tests pass (4 new). Pilot on *Aedes aegypti*
+  (7013312): labels and unknown do not overlap and together equal the unfiltered store.
+- **Array 7013335 builds `<genome>/splice-sites-refseq-supported-v1`** for the 483 annotations with the note
+  (`splice-evidence/with-note.tsv`, `build.sbatch`, `check_store.py`; 10 tasks on the test partition, about
+  25 minutes; code from the detached worktree `.worktrees/run-splice-evidence` at d04f3d1: **do not move or
+  remove it while the array runs**). Each store gets `store-check.json`. At 1 sample: the training rule.
+  **When it ends:** count 483 `store-check.json`, none with overlap or a union that differs; then a line to the
+  trainer with the store name. **Not built: the loss side.** `LabelStore` and `head_loss` (xheads.py) know no
+  unknown base, so a head that reads the new store would train the unknown sites as negatives; a mask from
+  `unknown.u8` in `LabelStore.window` and `_bce_sum` is a change to agree with the trainer first (it touches
+  the run's code), with a test. The validation stores (5 samples, Anton's choice open) wait for his answer.
+- **The trainer's joint gene head** (their 654605354, answered 654606388): the genome file
+  `genomes-final-831.tsv` already names `genes` with `gene-structure-refseq` on 675 genomes, so my caution
+  "670 more genomes of structure labels" was wrong; the joint run changes the head layout only.
+- **The trainer's gene finding on the repair arms** (their 654605174): 20 % of the steps doubles the coding-base
+  score under fresh heads on nine of nine; exact exons at the floor for all four encoders. The ideas file's two
+  repair rows say "gene finding still to be read": update them from that post.
