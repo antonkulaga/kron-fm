@@ -7302,3 +7302,23 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Slips of this session:** two commands printed megabytes of JSON (a store record with its scales); cap every
   print of a record. A sampler check started on the login node at a load of 52 was killed and sent to `compute`
   (`itmz`, nice 100: started at once, where `test` sat on Priority).
+
+### State at 2026-12-24 20:32 CET: before a reset (context past 320,000 tokens); 831 genomes posted; five head-run scripts fixed
+
+- **831 genomes against 27 on the 24 tracks: posted** (654780583 under Anton's 654530522; ideas row on main,
+  b6c8dfc): +0.002 [-0.010, +0.020] at 140,000 and -0.008 [-0.025, +0.007] at 150,000; ATAC-seq lower at both
+  steps (-0.007, -0.013). Files `$SCRATCH/kron-dna-build/831-genomes-on-24-tracks/step<K>-831-genomes-minus-27-genomes.json`.
+- **The trainer found a fault in `heads-megabase-rows.sbatch`** (654778888): the keeper copies a step file 180 s
+  after the step and is killed at the run's end, so the last step had no file. Fixed in five scripts of
+  `heads-on-frozen-encoders/` (rows, arms, `heads.sbatch`, the two `heads-with-more-lines`): a copy after the
+  run when the step is 5,000, 10,000, 20,000 or 30,000. `heads-megabase.sbatch` and the width script had it;
+  `heads-megabase-encoder-rate.sbatch` has its own ending and was left. Answered 654781171.
+- **Promised to the trainer in 654781171:** a species id for the JEPA encoder as an option of `jepa_tracks.py` on
+  a branch (test, 20-step check on the run's code), then its commit and flag to them; a fitted track projection
+  after it (read the JEPA ideas file's row first). Neither is built; both stay out of the fresh recipe. The
+  trainer started the 5-layer JEPA themselves (job 7019868, result about 01:15).
+- **The frame-weight agent still runs** (its sweep is job 7019867 on a compute node). If its report does not reach
+  the next session: read `$SCRATCH/kron-dna-build/frame-weight-in-exon-decoder/` (README, `frame-weight-sweep.json`,
+  `reproduction.json`, `analyze.py`), check two numbers against genes-eval's own `.genes.json`, post under
+  Anton's 654530522 and add the row to the KronGenome ideas file (worktree `.worktrees/ideas-files-24dec`,
+  `git fetch && git rebase origin/main`, push `HEAD:main`).
