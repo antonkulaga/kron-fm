@@ -97,6 +97,20 @@ def test_an_annotation_without_any_note_is_refused(tmp_path, monkeypatch):
         run(tmp_path, monkeypatch, name="none", transcripts=[t[:3] + (None,) for t in TRANSCRIPTS if t[0].startswith("XM")])
 
 
+def test_a_refusal_for_too_few_samples_says_so(tmp_path, monkeypatch):
+    """Notes are there and none reaches the bar: the refusal names the bar and the most samples any model has, and
+    does not say the file cannot tell (24 Dec: 95 species at 5 samples printed the sentence of the case above)."""
+    models = [t for t in TRANSCRIPTS if t[0].startswith("XM")]
+    with pytest.raises(typer.Exit) as e:
+        run(tmp_path, monkeypatch, name="bar", transcripts=models, min_samples=20)
+    text = str(e.value.exit_code)
+    assert "at least 20 RNA-seq samples" in text and "3 models" in text and "is 9" in text
+    assert "cannot tell" not in text
+    with pytest.raises(typer.Exit) as e:
+        run(tmp_path, monkeypatch, name="none2", transcripts=[t[:3] + (None,) for t in models])
+    assert "cannot tell" in str(e.value.exit_code)
+
+
 def test_all_is_unchanged(tmp_path, monkeypatch):
     out, meta = run(tmp_path, monkeypatch, name="all", evidence="all")
     assert sites(out / "splice.u8") == dict(donor_plus=[200, 400, 2100], acceptor_plus=[299, 319, 449, 499, 2199],

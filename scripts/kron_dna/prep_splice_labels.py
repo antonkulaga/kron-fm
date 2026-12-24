@@ -88,7 +88,14 @@ def main(out: Path, name: str = "hg38", gtf: Path = typer.Option(None),
         for t, (c, n) in cls.items():
             by_class[c]["kept" if supported(c, n, min_samples, curated) else "left_out"] += 1
         if not keep:
-            raise typer.Exit(f"no spliced transcript of {gtf.name} is curated or has a note of RNA-seq support for all "
+            noted = by_class["model_all_introns"]["left_out"]
+            which = "is curated or" if curated else "(curated ones not counted)"
+            if noted:       # the notes are there; none reaches the bar
+                best = max(n for c, n in cls.values() if c == "model_all_introns")
+                raise typer.Exit(f"no spliced transcript of {gtf.name} {which} has all its introns in at least "
+                                 f"{min_samples} RNA-seq samples: {noted} models have such a note, the most samples "
+                                 f"any of them names is {best} (a lower --min-samples, or --evidence all, keeps some)")
+            raise typer.Exit(f"no spliced transcript of {gtf.name} {which} has a note of RNA-seq support for all "
                              "its introns: the file cannot tell which are supported (--evidence all keeps them all)")
         is_kept = pl.col("tid").is_in(keep)
         introns = by.filter(is_kept).select("chrom", "strand", i0="s", i1="e").unique()
