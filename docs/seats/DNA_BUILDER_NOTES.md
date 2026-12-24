@@ -7111,3 +7111,36 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   the readout of the position is 0.05 (intact 0.87), with 16 random directions out 0.86. Two head runs to go, then
   the paired differences.
 - **Trainer's main with the mask: not pushed at 14:45** (`origin/main` is 33bc5f4).
+
+### State at 2026-12-24 15:16 CET: position in the heads and the zero-input check are posted; the ideas rows wait for the trainer's push
+
+- **Position in the heads: done and posted** (654704658, JEPA topic, info to the trainer and astra; job 7016737).
+  With 16 position directions out of the encoder's output, the 24 tracks move by 0.002 at most in three head runs;
+  the readout of the position falls from above 0.8 to below 0.1 on the two JEPA encoders, and only to 0.627 on the
+  KronGenome encoder (test incomplete there). Control: as many random directions out (KronGenome encoder -0.131).
+  Files: `$SCRATCH/kron-dna-build/position-in-heads/pred/position-null-<label>.json` and
+  `position-in-heads/<label>-<condition>-minus-intact.json`.
+- **Zero-input check: done and posted** (654707992 under Anton's 654530522; job 7016845): 12 bf16 cases, no
+  exactly-zero token, all finite, fresh and trained weights; the 12 fp32 cases are recorded as the kernel error
+  (shared memory, small card). No guard is needed.
+- **Ideas files: four commits on `ideas-files-24dec`, NOT pushed** (40aa112, 8ff801a, bf0854d on top of main
+  33bc5f4): the trainer's results of today, the position rows, the guard row, the two-window contact row.
+  **Push to main after the trainer's push of main with the mask** (rebase onto `origin/main` first): pushing
+  before it would make their push fail in the middle of their tests.
+- **Late reports of three readers of the night** (cut off at the usage limit at 03:10, resumed at 15:08; their
+  files are in `$SCRATCH/kron-dna-build/ideas/review-24dec/`, among them `krongenome-untested.md` and
+  `krongenome-weak-tests-part2.second-reading.md`). Used: the held-out pair score of the JEPA run with contacts
+  between two windows is negative at all 60 evaluations; the code's sign is right (`jtrack.pair_term`), 44 values
+  a window pair, fixed held-out windows; told the trainer (654708334) and written into the row. **Not acted on, to
+  weigh at an idle turn:** (a) the 131 kb JEPA with DNA-only genomes has a one-change twin and no paired
+  difference was computed (0.435 against 0.424; one linear readout with `--against`, under an hour on a small
+  card, the trainer's tool); (b) heads 256 wide never ran in a head run of full length (about 5 h on a small card,
+  control exists); (c) through the chain decoder the 64-base full run at 130,000 reads 0.729 exact exons against
+  0.670 for the complete KronGenome at 370,000, nine of nine species, and the ideas file quotes 0.647 (HMM
+  decoder) for the former: check before it is quoted; (d) on young head runs the decoder order reverses (HMM
+  0.581, coding track at 0.15 0.427, chain 0.165).
+- **5-sample stores:** the array ended with 384 stores checked and 93 refusals, each the old sentence (the array
+  ran d04f3d1); no other failure. **7016590** (six giant genomes) runs since 14:57, the first genome took 17
+  minutes. Then: the table (`summarise_stores.py`), the line under 654690169, the edit of 654603393.
+- **`xhead-eval-fixed`** (d62996b, card tests green): still waits for the trainer's push of main (not there at
+  15:14).
