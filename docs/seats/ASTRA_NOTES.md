@@ -952,3 +952,9 @@ Done when the [builder](https://longevity-genie.zulipchat.com/#narrow/near/65450
 [Anton asked what helped](https://longevity-genie.zulipchat.com/#narrow/near/654507325) and [whether this could become a supplement](https://longevity-genie.zulipchat.com/#narrow/near/654507554). Done when the writer has the comparison caveats and the builder has the missing proposals. [Builder owns the two public files](https://longevity-genie.zulipchat.com/#narrow/near/654508444), writer owns any later supplement.
 
 [Anton’s restart question](https://longevity-genie.zulipchat.com/#narrow/near/654509242). Done when the answer separates changes to pretraining from downstream head changes, checks transfer to JEPA and gives a decision rule for 26 Dec.
+
+[JEPA additions](https://longevity-genie.zulipchat.com/#narrow/near/654510095), [supplement caveats](https://longevity-genie.zulipchat.com/#narrow/near/654508886), [restart recommendation](https://longevity-genie.zulipchat.com/#narrow/near/654510354) and [builder input](https://longevity-genie.zulipchat.com/#narrow/near/654510690) sent. [Anton opted to wait](https://longevity-genie.zulipchat.com/#narrow/near/654510550). The trainer owns the decision record. No training changes.
+
+### December preprints, 24 Dec
+
+Done when [Anton](https://longevity-genie.zulipchat.com/#narrow/near/654510447) has a dated, source-checked December search for JEPA and KronLSTM-like models, distinguishing new ideas from work already covered and identifying gaps in access.
