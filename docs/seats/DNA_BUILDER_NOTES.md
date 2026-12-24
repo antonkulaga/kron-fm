@@ -6941,3 +6941,32 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   from the job's elapsed time: 0.86 and 0.91 s a step, not the log's 0.78 and 0.82). Cancelled; **7013411** is the
   same waiter with a fresh three hours.
 - **Ideas file:** the two repair rows and the masked-base row carry the trainer's gene finding (7fe6a48 on main).
+
+### State at 2026-12-24 08:53 CET: the mask's tests run on a card; three giant genomes killed for memory; three state checks run; the draw count posted
+
+- **Tests of the mask.** The CPU run (7013475) skipped 71 cases that need a card and failed one: an older test
+  pinned that `keep` is refused for a binary head (`test_a_kept_out_value_does_not_reach_a_binned_heads_loss`);
+  its last line now uses `"tracks"`, and the stage file passes on CPU (40 passed, 13 skipped). **Card run 7013480**
+  (gpu1, started 08:48 with the old test body, so that one failure is expected in it): read
+  `$SCRATCH/kron-dna-build/state/tests/pytest-full-7013480.log` for FAILED and SKIPPED; the comparison test
+  `test_default_path_draws_what_3c90c8c_draws` must appear as run. Script `pytest-card-in.sbatch` (env CODE).
+  Then commit on `splice-unknown-mask`, push, post to the trainer.
+- **Array 7013335:** 362 of 483 at 08:52. Killed for memory at 32 GB so far: `lhel_alishel11` (23.1 Gb),
+  `lvul_alisvul12` (21.9 Gb), `pann_pan10` (38.9 Gb); `tcri_atricri11` (22.2 Gb) will likely follow. Rerun those
+  one at a time with `LIST=<file of their lines>`, `SHARDS=1`, `--array=0`, `--mem=180G` (a test node has 191 GB).
+- **Three state checks on the frozen 131 kb control** (job 7013532, gpu1, about 15 minutes):
+  `jepa-family-weight/state_diagnostics.py` and `state-diagnostics.sbatch`; output
+  `state-diagnostics-control-131kb-jepa-on-all-data.json` (checkpoints at 5,000 and 30,000 steps): the share of
+  each state's variance inside a window; the prediction against a constant (explained variance, and retrieval
+  among 63 random cells and 63 cells of similar signal from other windows); a readout of GC share, repeat share,
+  position and overall signal from each state. These are three rows of the JEPA ideas file ("not yet tested").
+  When the two assay-weight arms have their 30,000 checkpoints, the same job on both is cheap.
+- **Draw count posted** (654610693, JEPA topic; ideas file d1479e5): 16 of the 676 annotated species get 54 % of
+  the group's steps; the other 660 expect a median of 0.9 steps in 30,000.
+- **Review verdicts are in the rows** (641b46b on main; script
+  `ideas/review-24dec/merge/add_verdicts.py`): 58 JEPA rows, 158 KronGenome rows, six with two verdicts.
+- **Answered the trainer** (654613196 under their 654611311): the scorer that takes a checkpoint file is
+  `diag/egrad.py` through their `egrad3c.sbatch`; I found no earlier question about it.
+- **Trainer's posts read:** the joint gene head runs (7013453, gpu7; rows about 14:20 and 18:50); the band test on
+  gene finding (their 654611311): shortening every half-life of 2 kb and longer costs 0.029 exact exons on eight
+  of eight species; the band of 30 kb and longer alone 0.011, six of eight.
