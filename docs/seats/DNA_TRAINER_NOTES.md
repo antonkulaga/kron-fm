@@ -4846,3 +4846,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Quota at 03:01: the Fable weekly window is 98 % used (resets Fri 12:00 by the watcher's line; read it again,
   never trust the time). I run on Fable: short turns from here, `wait-quota` at idle.**
   The stack sampler ended at 03:01 (exit 0); the two log samplers were killed by me (exit 144, expected).
+- 24 Dec 06:50: **The session stood at the usage limit from about 03:20 to 06:40; reset taken now, past 300,000
+  tokens. Handoff: `handoff-24dec-0650.md` in the scratch folder; it lists what is unread.** At 06:44: long head
+  run at step 44,000, megabase JEPA at 234,350, both alive; the pair at 20,000 head steps is being scored (7012311
+  to 7012314). Read during the pause, not yet in the kept table: the pair's variant rows at 10,000 (binding on
+  chr8 and chr9 0.661 control, 0.679 with the gene-state head; MFASS 0.328, 0.277); the twin's binding at 10,000
+  head steps 0.563 / 0.549 against the whole-annotation arm's 0.564 / 0.555 (within the noise, no post). **The
+  long head run's row at 30,000 is missing from `results.tsv` though all its tests ended: look why.** The
+  builder measured 23 % evaluation on its short head run (654536006) and is told to move the contact-map row.
+  Neither red ask on the long head run is answered.
