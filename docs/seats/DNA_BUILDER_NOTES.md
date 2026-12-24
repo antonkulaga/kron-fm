@@ -7369,3 +7369,36 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   79 of 360 decodes, 7019854 the score, 7021789 the 20 steps); the species-id tests passed on a card (job
   7021790, 117 passed, none skipped); astra is asked for the fitting script of the track projection (654796520).
   The handoff is `$SCRATCH/kron-dna-build/handoffs/handoff-20261224-2149.md`, handed to the seat.
+
+### State at 2026-12-24 21:59 CET: after the reset; heads 256 wide are ahead at 10,000 and go on to 30,000; the decoder branch is started
+
+- **Heads 256 wide at 10,000 head steps: posted** (654798834 under Anton's 654530522): 0.557 against 0.542 for the
+  control with heads 128 wide (job 6998862), +0.015 [+0.003, +0.025], 12 of 24 tracks ahead; polyA RNA +0.076
+  (2 tracks), ATAC -0.004 with a clear interval. File
+  `$SCRATCH/kron-dna-build/heads-on-frozen-encoders/step10000-heads-256-wide-minus-heads-128-wide.json`.
+- **The run goes on to 30,000 head steps: job 7021893** (gpu1, small card; `heads-megabase-width.sbatch` with
+  `STEPS=30000 STOP=30000 WIDTH=256 ENCSTEP=150000 ARMNAME=megabase-encoder-at-150000-steps-heads-256-wide`,
+  the run's folder as `OUT`), about 8 h 20 min by the first 10,000 steps' rate. **Score job 7021894**
+  (`score-width-v2.sbatch`, `STEP=30000`, afterok); the control's predictions at 30,000 exist (none at 20,000);
+  the control reads 0.598 there by the ideas file. Result
+  `step30000-heads-256-wide-minus-heads-128-wide.json`; then a post under 654530522 and the note of the row
+  "Heads 256 wide, where the control has 128" in the KronGenome ideas file (its note already carries 5,000 and
+  10,000, in the worktree `.worktrees/ideas-files-24dec`, not committed at this entry).
+- **The decoder at the chosen frame weight: branch `hmm-frame-weight-chosen`** (worktree of the same name, from
+  origin/main b6c8dfc, not committed): `HMM_FRAME_SOFT = 0.05`, `snapped["hmm_frame_soft"]`, a line in
+  `tests/test_kron_dna_genes_eval.py`. The light family's entry waits for its sweep (job 7021705). Tests: a CPU
+  job with `$SCRATCH/kron-dna-build/state/tests/pytest-in.sbatch` (`CODE` names the worktree).
+- **22:10 CET: the light decoder's sweep is posted** (654800880 under Anton's 654530522; job 7021705, exit 0,
+  reproduction 54 of 54, two species read by hand). On the 64-base full run at 130,000 steps: the light decoder
+  chose 0.02 on shrew and quail (the grid's smallest weight above zero), 0.720 against 0.717 without the frame
+  output on the seven, +0.003 [+0.000, +0.005], 6 of 7; at weight 1 -0.013 [-0.015, -0.010], 7 of 7 behind. The
+  plain decoder on the same model chose 0 (no frame output; at 0.05 the seven read +0.005 [+0.002, +0.009], not a
+  choice); at weight 1 -0.009 [-0.014, -0.004]. **The post corrects the first one:** the chosen weight moves
+  between 0 and 0.05 from model to model. Files `$SCRATCH/kron-dna-build/frame-weight-in-light-exon-decoder/`.
+- **Ideas rows on main (030950b):** the frame-output row (still "made no difference", the retest added) and the
+  note of "Heads 256 wide, where the control has 128" (the head run of full length at 5,000 and 10,000).
+- **The decoder branch now has both:** `hmm_frame_soft` (0.05) and `hmm_light_frame_soft` (0.02), a wiring test
+  in `tests/test_kron_dna_genes_eval.py` (the weights each decode is called with). Tests: job **7021976**
+  (`$SCRATCH/kron-dna-build/state/tests/`, three test files). Not committed until it passes; then commit, push
+  the branch, put it to the trainer in `#kron-fm>JEPA` (their merge; it adds about 100 s of CPU per species and
+  label to genes-eval).
