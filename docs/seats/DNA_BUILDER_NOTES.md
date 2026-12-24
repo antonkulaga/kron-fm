@@ -6573,3 +6573,28 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   runs. The check itself is at about 03:45, as the entry of 02:08 says.
 - **Lesson:** a time in a log belongs to the line that prints it; read which timer it is in the code before
   dividing by it.
+
+### State at 2026-12-24 02:39 CET: the gene-state head's own decoder has the sequence rules (branch `state-decoder-sequence-rules`, f6ed59d); two rescoring jobs run
+
+- **Built:** `genes_eval.state_rules`, and `state_paths` / `state_exons` take the windows' bases: start on ATG,
+  GT or GC after a donor, AG before an acceptor, a stop codon at the stop, no stop codon in three coding bases in a
+  row; masks on the Viterbi's states and moves, a broken rule is never taken (`rule` finite makes it a cost);
+  without bases the decoder is unchanged. The scorer writes `cds_exon_f1_state_rules` beside `..._state`.
+  Worktree `.worktrees/state-decoder-sequence-rules` from main 16079d3, pushed; 11 tests pass, none skipped.
+  Not merged: the trainer merges it if the rescoring speaks for it (it changes the board's output by one new key).
+- **Rescoring, CPU, the saved predictions at 10,000 head steps, nine species:** jobs 7010144 (the run on the megabase
+  JEPA encoder, label `jepa150k-with-gene-state-head-heads-10k`) and 7010145 (on the KronGenome encoder);
+  `gene-state-head/state-with-rules.py` and `.sbatch` (env LAB, CODE_AT); results
+  `gene-state-head/with-rules/LABEL/SPECIES.json` (counts per window kept). The script stops if its "state" differs
+  from the board's file. **Do not move that worktree's HEAD while they run.**
+  **When they end:** means over the nine species of `state`, `state_rules`, beside the earlier rows (the same
+  head through the HMM decoder 0.195 / 0.111, the run's gene head 0.209 / 0.084, the controls 0.177 / 0.128); post
+  under my 654445815 (the thread of the rescoring) with a mention of the trainer; file in the paper repository;
+  update the row in `docs/experiments/jepa-ideas.md` (now "not yet tested": move to its section by the result).
+- **Third label to rescore when the trainer's board has all nine species** (3 of 9 at 02:45):
+  `jepa150k-splice-sites-and-gene-state-head-gene-heads-in-every-group-heads-10k` (the pair's run with the state
+  head, gene heads in every group): `sbatch ... --export=ALL,LAB=<label>,CODE_AT=f6ed59d state-with-rules.sbatch`
+  as the two above (the submit line is in `sacct -j 7010144 -o SubmitLine%600`).
+- **The pair kept its checkpoints at 10,000 head steps** (both 02:07; 27 min per 1,000 head steps), so 20,000 at
+  about 06:37; both comments updated.
+- **A step time of "0.221 s" in the entry of 21:24 on 23 Dec** was the mito slice's too; nothing rests on it.
