@@ -31,7 +31,9 @@ For each window the model reads 1,048,576 bases centred on it; its ``genes`` hea
   ``chain_exons_framed``); **terminal**: framed, plus first and last coding exons ending at a start or stop
   codon where the head's UTR channel says so. The last is the decoder to quote. **hmm**: the fixed frame-aware
   hidden Markov decoder (``hmm_exons``); **hmm_light**: the same with the coding and intron tracks at weight
-  ``HMM_LIGHT`` against the splice sites, the best on exact coding exons since 12 Dec 2026.
+  ``HMM_LIGHT`` against the splice sites, the best on exact coding exons since 12 Dec 2026. With a frame head,
+  **hmm_frame** and **hmm_light_frame** also read its output at weight 1, and **hmm_frame_soft** and **hmm_light_frame_soft**
+  read it at ``HMM_FRAME_SOFT`` and ``HMM_LIGHT_FRAME_SOFT``, the small weights a sweep chose (24 Dec 2026).
 
 - every site-based decoder is also scored **against each isoform's exons** (``..._isoforms``): the distinct coding
   exons of every transcript of the annotation's GTF, wholly inside a window, exact ends. That is gffcompare's
@@ -373,6 +375,15 @@ HMM_SHIFT = dict(cds=1.5, intron=0.27, site=0.0)
 HMM_LIGHT = 0.15     # the CDS and intron tracks' weight in the "hmm_light" decoders: set on beluga and chicken (12 Dec 2026,
                      # frame + protein 320k: a flat top from 0.05 to 0.25), then read once on eight other species:
                      # isoform-exon F1 +.05 to +.12 on every one over weight 1 (mean .611 -> .695)
+HMM_FRAME_SOFT = 0.05        # the frame output's weight in the "hmm_frame_soft" decoder, and
+HMM_LIGHT_FRAME_SOFT = 0.02  # in "hmm_light_frame_soft". Each was chosen on shrew and quail from a grid of 0 to 16
+                     # and read on seven other species against the same decoder without the frame output (24 Dec
+                     # 2026). Plain decoder: 0.05 on frame + protein at 370k (+.006, +.002 to +.008) and on the
+                     # 64-base full run at 20k (+.007, +.000 to +.013); on that run at 130k the two species chose
+                     # no frame output at all (0.05 reads +.005 there). Light decoder, that run at 130k: 0.02, the
+                     # grid's smallest weight above zero (+.003, +.000 to +.005). Weight 1 ("hmm_frame",
+                     # "hmm_light_frame") reads -.009 to -.026 in three of the four, -.004 in the fourth. Shrew is
+                     # this decoder's development species (HMM_SHIFT), beluga the light weight's (HMM_LIGHT)
 HMM_CLASS_WEIGHT_SHIFT = dict(cds=2.52, intron=0.27, site=4.61)
 
 
@@ -991,6 +1002,15 @@ def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], s
                         pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")], splice, st, seqs,
                         frame=frame[..., 3 * k:3 * k + 3], cds_w=HMM_LIGHT, intron_w=HMM_LIGHT)
                         for k, st in enumerate(("plus", "minus"))}
+                    # the frame output at the small weights a sweep chose, beside weight 1 above
+                    snapped["hmm_frame_soft"] = {st: hmm_exons(
+                        pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")], splice, st, seqs,
+                        frame=frame[..., 3 * k:3 * k + 3], frame_w=HMM_FRAME_SOFT)
+                        for k, st in enumerate(("plus", "minus"))}
+                    snapped["hmm_light_frame_soft"] = {st: hmm_exons(
+                        pred[..., ids.index(f"cds_{st}")], pred[..., ids.index(f"intron_{st}")], splice, st, seqs,
+                        frame=frame[..., 3 * k:3 * k + 3], frame_w=HMM_LIGHT_FRAME_SOFT, cds_w=HMM_LIGHT,
+                        intron_w=HMM_LIGHT) for k, st in enumerate(("plus", "minus"))}
             outer = {"plus": ("utr5_plus", "utr3_plus"), "minus": ("utr3_minus", "utr5_minus")}     # below, above an exon
             if all(c in ids for cs_ in outer.values() for c in cs_):
                 snapped["terminal"] = {st: chain_exons_framed(
