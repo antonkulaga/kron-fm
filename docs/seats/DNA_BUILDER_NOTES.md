@@ -6654,3 +6654,27 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Mine on these runs:** the 24 tracks against the twin's head run at 5,000 (about 05:45) and 10,000 (about
   07:55) head steps: `reading-megabase.py STEP` rows for the two arms, post under the trainer's 654529981.
 - The writer's supplement now covers KronGenome (their 654529944, an info; nothing asked).
+
+### State at 2026-12-24 02:59 CET: Anton: test at once the untested ideas that need no A100 card, and review the weak tests (654530522); four readers run
+
+- **His words (a reply to my post in the JEPA topic):** "from ideas that we still have not tested you should test
+  asap those that do not need A100 allocation. Also, for the previos things that did not move performance much can
+  you review if any of them weere not done properly and will have chances in other setting?" Written as **D30** on
+  branch `decision-untested-ideas-without-a100` (44e8f62, `docs/DECISIONS.md` alone); the trainer is asked to land
+  it (my message after 654530993). His other question ("can it be fixed by just longer training?", 654530338, to
+  all) is the trainer's; I add head-run numbers only if they help.
+- **What I said I do (654530993):** by about 04:30 the list of every untested idea of both files that needs no A100
+  card, with its card and hours, and I start them in that order on free small cards, against runs that exist, no
+  twin, no extra seed; by about 05:30 the review of the about 220 "no difference or hurt" rows (what was weak in
+  each test, the setting that would be fair, its cost).
+- **Running: four read-only readers (Fable)**, each writes one file in `$SCRATCH/kron-dna-build/ideas/review-24dec/`
+  (the brief is `BRIEF.md` there; the files' copies are of main 852011b):
+  `jepa-review.md` (both parts for the JEPA file), `krongenome-untested.md`, `krongenome-weak-tests-part1.md`
+  (lines 162 to 340), `krongenome-weak-tests-part2.md` (lines 341 to 519).
+  **When each returns:** open five of its "worth a retest" rows at their sources myself; then (1) post the no-A100
+  list under Anton's 654530522 and start its first items (free small cards read by `nvidia-smi`; every
+  `GPUrequeue` line excludes gpu11 to gpu13; `--comment` with eta); (2) post the review, at most ten ideas with
+  their fair setting and cost, the whole tables as a file in the paper repository; (3) add what the review finds to
+  the two ideas files on main (a note in the row's "One change only?" or a new "not yet tested" row for a retest).
+- **The trainer measured the evaluation's share of the long head run: 42 %** (their notes on main, d6dd595). Mine
+  on the short head run comes from the sampler at about 03:25.
