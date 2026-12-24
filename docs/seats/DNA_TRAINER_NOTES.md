@@ -5010,3 +5010,30 @@ everything is behind the 18-genome megabase run at equal steps.**
      `--freeze-core`. 20-step check 7012889. **On its exit 0: `ENCSTEP=150000 STOP=30000 SCALE=0.1 OUT=.../
      heads-on-the-megabase-jepa-encoder-at-150000-steps-encoder-at-a-tenth-of-the-rate`, about 23 h;
      `arm_board.sh` at 5,000, 10,000, 20,000, 30,000; control 0.598 at 30,000.**
+- 24 Dec 07:45: **Middle layers, megabase JEPA at 200,000 (job 7012837, posted 654596529,
+  `posts/middle-layers-megabase-jepa-200k.md`): the last core layer BEFORE `core_norm` reads 0.598 against the
+  output's 0.565 (+0.033 [+0.020, +0.044]); output and layer 9 side by side 0.620; all layers at 384 components
+  0.598, so the middle layers add little.** PRO-cap carries it (0.478 -> 0.553 -> 0.610). The same reading on the
+  complete KronGenome runs (7012915, `layer-concat-complete-krongenome-380k.json`, about 08:20; if it runs out
+  of memory at 1 Mb, CTX=131072). **Promised: the row "before the normalisation" with each megabase readout;
+  waiter `lcprobe_when.sh` pid 2096231 for 250,000 (`layer-concat-megabase-everything-250k.json`).**
+  **Half-life bands, first six rows (`slowband/paired.py`, add `--assay` for families): intact 0.655 repeats;
+  no band moves the 24 tracks (30 to 100 kb +0.003 [+0.000, +0.006]; 100 to 300 kb +0.000; 300 kb and longer
+  -0.002 [-0.005, +0.002]; all of 30 kb and longer +0.003 [-0.001, +0.007]). The edits are live (predictions
+  correlate 0.9987 to 0.9998 with the intact ones).** Added: 10 to 30 kb to 2 kb (7012892) and the check that
+  the benchmark can respond at all, every channel of 2 kb and longer shortened to 250 bases (7012893). Owed:
+  the table once 7012794, 7012795, 7012892, 7012893 end; then gene finding for the bands.
+  **Strain direction test: 7012839 ran out of memory on an 11 GB card (one forward pass at 1 Mb) and still
+  ended exit 0.** Second start 7012914 with `strain/strain_direction_capped.py` (`--chunk 131072`, as
+  `liver_transfer.py` reads a megabase window) and `strain_dir_64full_130k_capped.sbatch`, which stops on a
+  failed step. To land in the repository's script with a test once it has run.
+  **The paused 64 bp full run (6980109) gets its evaluation every 5,000 steps without a cancel:**
+  `restart-21dec/mkargs_init.py` (backup `.bak-24dec-0740`) reads a file `eval-every` in the run folder at the
+  job's start; `N-SCRATCH64FULL-SP-C18/eval-every` holds 5000. A dry run differs from the manifest's arguments
+  in that value only. genome-train has no `--checkpoint-every` (only the codon `train` has), so a crash loses
+  up to 7.9 h; chosen over 2,000 because the saving is about 17 h over ten days. **At its start (about 02:25 on
+  25 Dec): check the manifest's new `args:` line for `--eval-every 5000`, the resume at 132,000, and the
+  evaluation with its kept checkpoint at 135,000.** Job comment updated.
+  Builder (654592702): the joint gene head's stores are on disk except mouse; answered (654595439): build the
+  mouse frame store and merge it, then I start the 20-step check. Its notices 654592119 and 654592198 agree
+  with my readout at 10,000.
