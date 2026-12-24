@@ -6367,3 +6367,22 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   what the drafts list). Nothing goes to the paper repository.
 - **Context is past 300,000 tokens** (the watchdog's nudge, 01:10). Reset after the two drafts are handed over, or
   at once if a quiet hour comes first; the drafts are files on disk and survive a reset.
+
+### State at 2026-12-24 01:12 CET: REPLACES the entry above: both ideas files are mine, on main in `docs/experiments/`
+
+- **The trainer's message crossed mine (their 654508136):** my claim (654506440) came first, so both files are mine;
+  they supply the tested rows. I took it (654508444); it replaces my 654507676.
+- **JEPA file:** `docs/experiments/jepa-ideas.md` on main (the trainer's b263ec3, plus a row they add) is my first
+  version: edit in place; add what my cross-check finds missing, my untested ideas, Astra's proposals (from the
+  15 Dec brainstorming tracker, Zulip 650364351; Astra sends them).
+- **KronGenome file:** I write `docs/experiments/krongenome-ideas.md` from my draft; the trainer's tested rows come
+  by about 05:00 and stand for their runs where rows disagree.
+- **Landing:** the trainer's "edit it in place" is their yes for these two documents on main and nothing else.
+  My branch is far from main (141 behind, 40 ahead), so: a worktree from `origin/main` (`bin/wt.sh` of the kit,
+  in `.worktrees/`), a branch with the two files only, then the trainer merges it or I push it with their yes
+  named in the commit. Until now my work reached main only through the trainer's merge.
+- **Anton's follow-ups (654507325, 654507554, 654507802):** enumerate what helped and what is not yet tested (the
+  trainer answered for the JEPA in 654507981 and posts KronGenome by 05:00; **I owe my own untested ideas under
+  654507325, at about 02:30**, from the drafts and my notes); a supplement for the paper from these tests: the
+  writer's, later, in the paper repository.
+- The two background agents still run (drafts in `/data/uq2347/scratch/kron-dna-build/ideas/`).
