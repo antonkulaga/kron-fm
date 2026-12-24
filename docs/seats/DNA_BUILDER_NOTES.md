@@ -7470,3 +7470,8 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   and that automatic model switching is off. Nothing was reviewed. Put to Anton at the terminal: his word to run
   the same briefs on Fable. The null-result rows to cover: KronGenome ideas file lines 164 to 540 (about 170
   table lines in seven sections), JEPA ideas file lines 70 to 178 (about 75).
+- **00:43 CET: the trainer started a run with the species id** (654832013): the 131 kb JEPA on all data with
+  `--contexts 256`, 30,000 steps, job 7023483 (theirs) on my commit 03adf11; control `everything-131kb-twin`
+  (0.426 on the 24 tracks, linear readout); first reading about 08:15. **After their push of main (about
+  01:35):** the JEPA ideas row "A species id for the JEPA encoder" moves to "Running or queued" unless they moved
+  it, in the same commit as the corrected note of "Heads 256 wide" (already edited in the ideas worktree).
