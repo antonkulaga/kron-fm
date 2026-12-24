@@ -6825,3 +6825,66 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   `$SCRATCH/kron-dna-build/alignment-decoder-at-370k/`.
 - **Splice labels with experimental support:** D7 to D9 read; the GTFs carry the evidence note; nothing built yet.
 - **The order of the work is in the handoff** `/data/uq2347/scratch/kron-dna-build/handoffs/handoff-20261224-0743.md`.
+
+### State at 2026-12-24 07:56 CET: after the reset; the mouse joint store is handed over; the liver slices read again; the evidence count and the third rescoring run
+
+- **Mouse joint store handed to the trainer** (654599145 under their 654595439): job 7012936 ended with exit 0;
+  `mm10/gene-all-v1` has the 24 channels of `hg38/gene-all-v1` in the same order, `labels.u32` is 4 x
+  2,646,835,016 bytes, it opens with the trainer's checkout (d3c3470) as a label store; frame labels from GENCODE
+  vM25 basic, 46,187 coding transcripts, 0.23 % stop codons among the codons. Its record has no `train_sites` and
+  no `train_bases`: the class weights of the mouse rows count the whole genome (said in the post).
+- **The trainer's liver retest** (654598510: the human liver channels still read below the run at 91,000 steps with
+  the rebuilt stores). Answered 654599753 with `pred_slices.py` on their saved predictions
+  (`liver-transfer/slices/pred-slices-human-24dec.tsv`): the H3K27ac output in empty cells is back at the
+  control's level (0.29 at 91,000; 0.66 at 100,000; 0.37, 0.28, 0.39 at 120,000 to 130,000); H3K4me3 now loses in
+  the upper quarter of cells (Pearson 0.681 against 0.648 to 0.668; output there 0.51 against 0.33 to 0.41, target
+  0.78). No intervals on the slices; the cause is not named (five things changed at the restart). Asked them to
+  read the 14 mammals at 130,000 steps; they started it (their notes 20ff42e).
+- **Splice labels with experimental support, the count (item 8):** `scripts/kron_dna/count_splice_evidence.py`
+  with 3 tests (4ca5d27); array 7013025 (16 tasks, test partition, account cluster) over the 858 annotations of
+  `frame/stores.txt`; rows in `$SCRATCH/kron-dna-build/splice-evidence/rows/GENOME.json`, list
+  `annotations.tsv`, script `count.sbatch`. Next: one table of the rules (curated; all introns in 1, 5, 10
+  samples; curated or all introns), per species and summed; then the filter in `prep_splice_labels.py`.
+- **The third gene-state rescoring runs:** jobs 7013061 (label `...-gene-heads-in-every-group-heads-10k`) and
+  7013062 (`-20k`), from `.worktrees/state-decoder-sequence-rules` at f6ed59d; post under 654529734.
+- **The methylation row's control, read from the trainer's post 652080838:** -0.020 [-0.036, -0.003] is the JEPA
+  with methylation and a learned target minus the JEPA without methylation and with a fixed target (0.422 against
+  0.442 on the 24 tracks at 30,000 steps): two changes. With the learned target in both it is 0.422 against 0.438,
+  no interval given. No question to the trainer is needed.
+- **The alignment-decoder agent** (a1c38526a2b1462ea) still runs; its CPU jobs have left the queue;
+  `alignment-decoder-at-370k.json` exists, no README yet.
+
+### State at 2026-12-24 08:11 CET: the evidence count is posted with two choices for Anton; the alignment retest and the third rescoring are posted
+
+- **Splice labels with experimental support: counted and posted** (654603308 under Anton's 654530522; copy in
+  `#kron-fm > human decisions`, 654603393, open). Array 7013025 ended clean (858 of 858). NCBI's note "N samples
+  with support for all annotated introns" exists in 483 annotations and is missing in 375: its pipeline versions
+  10.0 to 10.3 (2022 to early 2025) did not write it (360 of 372 without; 12 of 482 from other versions); NCBI's
+  genome API shows no newer annotation for any of them; the GFF3 of one lacks it too. Where the note exists: 190
+  million sites, curated 0.7 %, all introns in 1 sample 80.5 %, in 5 samples 51.6 %, in 10 samples 39.4 %. Without
+  the note: 139 million sites. Test species without the note: silkworm, túngara frog, common shrew; the whale shark
+  keeps 70 % / 23 % / 0 % at 1 / 5 / 10 samples. **Asked:** (1) training on the 375: keep unfiltered (default),
+  leave out, or measure support from public RNA-seq; (2) samples for validation: 5 (default), 1 or 10.
+  Files: `$SCRATCH/kron-dna-build/splice-evidence/` (`splice-evidence-by-annotation.tsv`,
+  `splice-evidence-summary.json`, `by-release.json`, `ncbi/annotation-now.json`); the paper repository 486c132.
+  **Next on it, under the defaults:** the filter in `prep_splice_labels.py` (an option, a test), new store names.
+  Open design point, mine: the binary head's loss has no per-base "unknown"; a site only on unsupported transcripts
+  would train as a negative (19 % of the sites where the note exists). Either a mask file in the store and a mask
+  in `head_loss` (xheads.py, agree with the trainer), or those bases taken out through the per-genome split.
+- **Alignment retest at 370,000 steps: posted** (654603874 under Anton's 654530522), the agent's work checked
+  against its JSON (means, the model-removed control, grid edges). Alignment alone 0.787 on seven read species;
+  hint in our decoder 0.763 (-0.024 [-0.034, -0.017], 0 of 7; the hint alone through the decoder 0.718, our splice
+  sites add the difference); adding our extra exons: the development species chose to add none (edge of the grid,
+  no result); per-gene choice 0.794 (+0.007 [+0.003, +0.012], 7 of 7; against dropping the low-identity genes
+  alone +0.004 [-0.001, +0.010]). Files `$SCRATCH/kron-dna-build/alignment-decoder-at-370k/`; paper repository 486c132.
+- **Third gene-state rescoring: posted** to the trainer (654604177 under their 654446347). Pair's run with the
+  gene-state head, 10,000 / 20,000 head steps: own decoder 0.001 / 0.005, with the rules 0.065 / 0.112, the state
+  head through the HMM decoder 0.399 / 0.536, the run's gene head 0.392 / 0.535 (state minus gene head +0.006
+  [-0.007, +0.021] and +0.001 [-0.009, +0.011]). `gene-state-head/summary-third.json`. Item closed; the worktree
+  `state-decoder-sequence-rules` is no longer needed by a job.
+- **Trainer's posts read, nothing asked:** the joint gene head's 20-step check started 07:59 (7013069), mouse
+  taken on mm10; the 14 mammals at 130,000 are read, table about 09:05; the 32-base JEPA reads no better at 32-base
+  cells; the half-life band test finds the 24 tracks blind beyond 2 kb; two head runs started 08:04.
+- **Still owed today:** 09:25 the assay-weight readings at 30,000 (waiter 7012433 dies 09:50); 09:50 the long head
+  run at 50,000; before 11:15 the encoder at 200,000 at 30,000 head steps; the ideas files on main (item 7, with
+  the methylation control now known); the diary line, the daily line, the retro.
