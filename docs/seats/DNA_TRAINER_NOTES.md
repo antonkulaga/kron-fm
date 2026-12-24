@@ -5102,3 +5102,28 @@ everything is behind the 18-genome megabase run at equal steps.**
   `framep14-380k-half-lives-2-kb-and-longer-shortened-to-250-bases`), jobs 7013161, 7013162, about 1 h each.
   Owed at about 09:15 (promised to Anton by 10:15): `gene_pairs.py LABEL framep14-380k` for both, under
   654602048.**
+- 24 Dec 08:12: **Two head runs started at 08:04 on gpu2 after clean 20-step checks (7012806, 7012889: exit 0,
+  train 0.698 and 0.699 at step 20, no non-finite metric, both fitted an 11 GB card):**
+  **7013164, only the last encoder layer trained** (`TRAIN=decoder,heads,core.8 STEPS=30000 ENCSTEP=150000`,
+  29.1 M parameters train, 52.7 M frozen; folder
+  `S/jepaheads/last-layer/heads-on-the-megabase-jepa-encoder-at-150000-steps-last-encoder-layer-trained`; boards
+  at 10,000 and 30,000, labels `jepa150k-last-encoder-layer-trained-heads-10k`, `-30k`; said in JEPA 654603341,
+  since 654590377 is my own post and `reply` refuses it).
+  **7013165, encoder at a tenth of the rate** (`ENCSTEP=150000 STOP=30000 SCALE=0.1`, folder
+  `S/jepaheads/encoder-at-a-tenth-of-the-rate/heads-on-...-encoder-at-a-tenth-of-the-rate`; boards at 5,000,
+  10,000, 20,000, 30,000, labels `jepa150k-encoder-at-a-tenth-of-the-rate-heads-5k` ...; said under 654588433 as
+  654603173). Control of both: `jepa150k-frozen-heads-30k`, 0.598.
+  Board waiters: pids 2352077 to 2352082 (`arm_board.sh` under `setsid nohup`, logs `jepaheads/waiters/`).
+  **Step lines come every 1,000 steps (the evaluation), so the first rate is read from `metrics.csv` `hours` at
+  step 1,000. Owed then: correct both etas in the job comments (the posted ends, about 23:00 today and about
+  07:00 on 25 Dec, are estimates).**
+  Names of the four D30 head runs are in `board/render.py` (with `LIVE_DIRS`) and `render_tracks.py` (backups
+  `.bak-24dec-0805`): also `jepa150k-joint-gene-head-heads` and
+  `krongenome-frozen-track-heads-in-every-group-heads`.
+  State post brought to 08:10 (backup `state.md.bak-24dec-0810`).
+  **Still open from the handoff:** the track-heads check 7012888 (card held 07:46) and the joint check 7013069;
+  the layer readout of the complete KronGenome 7012915 (it waited for a card on gpu1 from 07:41); first step lines
+  of 7013001 (loading at 08:00); gene finding of both repair arms (about 08:30); the 14 mammals (about 09:05); the
+  builder's reading at 30,000 (about 09:50); the strain test (about 10:30); the long run at 50,000 (about 09:50).
+  The builder's post 654603308 and ask 654603393 (splice labels with experimental support) are to Anton; nothing
+  asked of me.
