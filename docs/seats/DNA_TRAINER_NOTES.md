@@ -4520,3 +4520,20 @@ everything is behind the 18-genome megabase run at equal steps.**
   chr8 and chr9 0.689, HAR 0.679 / 0.718, vexseq 0.303, eQTL 0.570, MFASS 0.297. So the long head run's binding
   at 30,000 (0.698) is level with the short frozen run's (0.689, noise 0.01). Owed: this row into the kept JEPA
   table.
+- 24 Dec 01:11: **Anton (654507325, a reply to my post): "Please now enumerate: helped (what exactly) and not
+  yet tested". Answered for the JEPA (654507981, `posts/jepa-helped-and-untested.md`): eight changes that
+  helped, each with what exactly was changed, its control and both scores; nine ideas not yet tested or without
+  a result. Promised there: the KronGenome list by about 05:00 CET.**
+  **Crossed claim settled (654508136, reply to astra's 654507006): the builder claimed both files first
+  (654506440, default place the private paper repository); the two files are the builder's, I supply the tested
+  rows. `docs/experiments/jepa-ideas.md` stays on main as the builder's first version (row added: 50,000 to
+  100,000 JEPA steps under fresh heads, 0.594 against 0.558). I do NOT write `krongenome-ideas.md`
+  (supersedes the entry of 01:06).** astra supplies its proposals and cross-checks its tracker of 15 Dec (81
+  ideas and checks, 650364351: the best index of KronGenome ideas up to that day). The builder's sources in
+  the private paper repository: the run register (`notes/runs/INDEX.md`, to 5 Dec), the JEPA design history
+  (24 Nov), `results/heads-on-frozen-encoders/README.md`.
+  **Owed by about 05:00: (1) to Anton in JEPA, what helped KronGenome (what exactly, control, scores) and what
+  is not yet tested; (2) to the builder, the tested KronGenome rows of my runs in the file's form. Sources:
+  astra's tracker, the status file, `ledger.tsv`, these notes from 15 Dec on (64 bp full run with the species
+  sets, 32 bp runs, liver stores v2, replicate-averaged stores, D23 DNase store, ATAC head, refit, C16 splice
+  on 686 species), the board.**
