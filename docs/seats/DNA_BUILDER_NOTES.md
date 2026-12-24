@@ -6330,3 +6330,23 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Next by hand:** the encoder at 200,000 at 10,000 head steps (checkpoint about 01:05, score about 01:30): the two
   `pair-frozen-encoders.sh 10000 200000 ...` commands, the rows of `reading-megabase.py 10000` with "200,000",
   post under 654030448, tell the trainer (they want it beside their linear readout by 11:15).
+
+### State at 2026-12-24 01:04 CET: Anton asked for a file of tested and untested ideas for each model (654505844); two drafts are being compiled
+
+- **His words:** "Do we have a file with description of all our ideas that we tested on improving JEPAGenome and
+  simiilar file on improving KRONGenome as well as ideas that we had but not yet tested". Astra took the question
+  for main first (654506096); I answered with what lies outside main (654506440): no single file; the paper
+  repository has the run register (`notes/runs/INDEX.md`, 5 Dec), the JEPA design history
+  (`notes/evidence/jepa-design-history.md`, 24 Nov), my head-runs README and the results index.
+- **Said I do:** write the two files, default place the private paper repository (unpublished numbers; Anton's word
+  moves them to main), a first version about two hours after the start, then the trainer and the writer check
+  their rows. I started at once and fold Astra's list in when it comes.
+- **Running:** two background agents on Fable, reading only, each writes one draft:
+  `/data/uq2347/scratch/kron-dna-build/ideas/jepa-genome-ideas.draft.md` and `.../krongenome-ideas.draft.md`
+  (tables: tested ideas with the control named in full, outcome in words, verdict, source line; ideas not yet
+  tested; tested but not cleanly). **When each returns:** reopen a sample of its rows against the cited lines
+  myself, correct, then commit to the paper repository as `notes/ideas/jepa-genome-ideas.md` and
+  `notes/ideas/krongenome-ideas.md` (by path; the writer has uncommitted files there), post the two links under
+  Anton's 654505844, and ask the trainer and the writer to check their rows.
+- **The trainer (their 654506160):** armed their board on the context-and-inputs run at 30,000 head steps; binding of
+  the context run at about 01:45; they close the question of training the context rows after binding.
