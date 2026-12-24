@@ -5147,3 +5147,27 @@ everything is behind the 18-genome megabase run at equal steps.**
   (`srun --overlap --jobid=J nvidia-smi` on a job of ours there).**
   7013001 (131 kb JEPA with the next source lists): first line at step 50, loss 1.68, finite, 6.2 GB peak; its
   10.4 s a step holds the start-up, so the rate is read at step 200.
+- 24 Dec 08:15: **The joint gene head's first check (7013289) was refused at its start: "--xhead-species
+  genes=amex_ukyamexf1: given twice".** Cause: the head recipe's `--genome-file`
+  (`kron-dna-build/species-all/genomes-final-831.tsv`) itself names the head `genes` with
+  `gene-structure-refseq` on 675 genomes, so in the control the structure head already learns on hg38 + 17
+  flag genomes + 675 file genomes (the builder's 654592702 said 17). **`mkargs.py` (backup `.bak-24dec-0815`)
+  now writes a copy of that file, `joint-gene-head/genomes-final-831-joint-gene-head.tsv`: `gene-all-refseq`
+  on the 670 of those genomes that are in the joint list, no head on the five falcons (no joint store), every
+  other cell unchanged; and it leaves out the 670 lines of MORE the copy covers (16 flag genomes and mouse stay
+  on the command line).** Second check 7013291 on gpu7 (the refused folder is
+  `smoke-20-steps.refused-7013289`). So the caution "670 more genomes of structure labels" falls away: the
+  joint run changes the head, not the genomes, and the falcons lose their structure and frame labels. To tell
+  the builder once the check passes its argument reading.
+  **Gene finding of both repair arms at 10,000 head steps (7012636, 7012637), posted under 654592198 as
+  654605174 (`posts/repair-arms-gene-finding-10k.md`): exact exons at the floor in all four encoders (0.000,
+  0.001); the arm at 20 % of steps doubles coding-base AP (0.172 against the twin's 0.080, nine of nine; intron
+  AP 0.356 against 0.329); the arm kept as DNA too is level with the reading-frame arm (0.096 against 0.100),
+  so the masked-base loss on every JEPA step is not shown to be worth building.**
+  **`genes_hmm.sbatch` claims its card through `pickcard.sh` now** (backup `.bak-24dec-0812`; NEED_MB 3000,
+  PICK_WAIT 7200; a CARD given from outside is kept).
+  **`--chunk` is in `scripts/kron_dna/strain_direction.py` (26d114a, local): `head_on_window` through
+  `evalkit.forward_capped`, with a test that holds it equal to the whole pass. The DNA tests run in the
+  background (task b75lau6af); push main when they pass.**
+  7013001 runs at 0.80 s a step, 6.5 GB; end about 15:10 (comment set).
+  Background waiter bg8tumymf: both new megabase head runs at 1,000 steps, for their rates.
