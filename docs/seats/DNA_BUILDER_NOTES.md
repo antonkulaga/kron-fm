@@ -6394,3 +6394,24 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   trainer's kept table, Zulip 653353309: check them there before writing); (2) the long head run becomes two rows:
   ahead of the short recipe on the same frozen encoder (helped), and against the complete KronGenome inconclusive
   (not under "helped").
+
+### State at 2026-12-24 01:20 CET: Anton asks what could enter a JEPA run from scratch to 500,000 steps (654509242); my part posted (654510102)
+
+- **His words:** "I just want to see which ideas are not in current best JEPA but proved to be positive and if we can
+  make a from scratch 0 to 500K steps JEPAGenome run with them. Or should we wait for some ideas that are currently
+  being tested and some ideas untested?" The trainer answered (654509610: nothing positive on the JEPA side is
+  missing; the splice sites of 686 species are missing in the long head run) and put the start to Anton (their
+  654509682, human decisions; default: wait until 26 Dec, then the recipe the readings support).
+- **What I said I do (654510102), each an item of mine now:**
+  1. **A weight per assay family in the JEPA loss** (more on PRO-cap and RNA-seq; the trainer's proposal of 20 Dec,
+     "the design the builder's", never started): **build the option with a test today**, on a branch from main
+     (`jepa_tracks.py` holds the shared modules, 1b10d59); then the trainer runs a 131 kb pair with and without
+     it (30,000 JEPA steps, about 8 h a small card each), I run the head runs (about 5 h each). Result 25 Dec
+     evening if a card is free today, else 26 Dec. `urgent` for the 26 Dec recipe. Before building: read how the
+     JEPA loss sums over tracks now, and choose the control's weights as "all one" explicitly.
+  2. **The masked-base loss on every JEPA step**: this morning's head runs on the two repair arms decide (first
+     scores 06:30 and 09:00); if the repair helps, build the option the same day.
+  3. **Gene heads in every round-robin group**: the pair, read by the trainer's board about 03:35 and 08:00.
+  4. Before a launch: try each new source list on the run's own code checkout.
+- The writer makes the paper's supplement from the two ideas files (their 654509329).
+- Score job 7009331 (the encoder at 200,000 JEPA steps at 10,000 head steps) started 01:17 on gpu4.
