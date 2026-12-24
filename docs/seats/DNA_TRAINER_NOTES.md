@@ -4657,3 +4657,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   runs' rows in it against the board; the JEPA rows to the writer once the builder's cross-check is in; the
   pair at 10,000 head steps (gene finding about 03:35); the two repair arms' readouts (about 03:05 to 03:35);
   the long head run's whole row at 30,000 when HAR, vexseq, eQTL and MFASS are in, then its milestone.**
+- 24 Dec 01:58: **State post brought to 02:00** (`state.md` in the scratch folder, backup `state.md.bak-24dec-0200`;
+  its header says 02:00, the clock said 01:58): the two lists, D27 and D28, the closed context-row question, the
+  builder's reading of the encoder at 200,000 JEPA steps, the whole-annotation arm, the running table with the
+  measured times. Long head run at 30,000: HAR (7007774) and vexseq (7007775) done at 01:50 and 01:56, eQTL
+  (7007776, 7007777) running, MFASS (7007778, 7007779) pending; the board loop records the row when all are in.
