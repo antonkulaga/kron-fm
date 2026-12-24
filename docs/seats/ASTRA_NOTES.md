@@ -1016,3 +1016,7 @@ Done when the [writer’s handoff](https://longevity-genie.zulipchat.com/#narrow
 - 9 Dec [P] [Task adaptation](https://arxiv.org/abs/2612.15732) reports larger gains on shared effects than on cell-specific differences. Suggested separating the two in matched assays.
 - 20 Dec [P] [MIGReg](https://arxiv.org/abs/2612.32733) studies subspace regularization in latent world models. No evidence of transfer here.
 - 21 Dec [P] [Closer is not always better](https://arxiv.org/abs/2612.35131) distinguishes video forecast error from ranking correct continuations. Suggested a constant reference and matched alternatives alongside downstream evaluation. No new run requested or launched.
+
+### INTACT-Zero transfer review, 24 Dec
+
+Done when [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654517052) has an evidence-based answer in JEPA with what the method actually tests, what transfers beyond vision and what would count as a useful comparison here.
