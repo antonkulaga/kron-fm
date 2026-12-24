@@ -1235,6 +1235,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                 "the same masks) at every evaluation, so a curve shows the model's "
                                                 "change alone: masked-base loss only, to eval_fixed.csv. The 8 "
                                                 "windows drawn anew at each step stay in metrics.csv. 0: off"),
+                 xhead_eval_fixed: int = typer.Option(0, help="with --xhead: also score the heads on this many "
+                                                      "held-out windows of the primary genome, the same ones at every "
+                                                      "evaluation and read unmasked, so a head's curve shows the "
+                                                      "model's change alone: to xheads_fixed.csv, one row per head "
+                                                      "and evaluation. The windows drawn anew at each evaluation stay "
+                                                      "in xheads.csv, whose number moves by about 0.05 with the draw "
+                                                      "alone. Costs this many evaluation passes more. 0: off"),
                  jepa_weight: float = typer.Option(0.0, help="JEPA-DNA latent loss: predict an EMA target encoder's "
                                                    "core states of the unmasked window (cosine), at this weight"),
                  jepa_ema: float = typer.Option(0.996, help="with --jepa-weight: EMA decay of the target encoder"),
@@ -1718,6 +1725,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                  "--jepa-track-weight must be >= 0")
     if eval_fixed < 0:
         raise typer.BadParameter("--eval-fixed must be >= 0")
+    if xhead_eval_fixed < 0 or (xhead_eval_fixed and not xhead):
+        raise typer.BadParameter("--xhead-eval-fixed must be >= 0 and needs --xhead")
     if jepa_var_floor < 0 or not 0.0 < jepa_var_floor_frac <= 1.0 or (jepa_var_floor > 0 and jepa_weight <= 0):
         raise typer.BadParameter("--jepa-var-floor must be >= 0 and needs --jepa-weight > 0; --jepa-var-floor-frac "
                                  "must lie in (0, 1]")
@@ -4894,6 +4903,48 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         fh.write(f"{step},{eval_fixed},{bits_fx:.4f},{time.time() - t_fx:.1f}\n")
                     say(f"step {step}: held-out {bits_fx:.3f} bits/base on the {eval_fixed} fixed windows "
                         f"({time.time() - t_fx:.0f} s)")
+            if xhead_eval_fixed and xstage is not None and not whole_contigs:
+                # --xhead-eval-fixed: the heads on the same held-out windows at every evaluation, read unmasked, to
+                # xheads_fixed.csv. The windows come from a stream of their own, and the scorers of the windows
+                # drawn anew are put aside and back, so xheads.csv and every draw of the run stay as without it.
+                t_xf = time.time()
+                xf_rng = np.random.default_rng([seed, 9002])
+                live_x, live_f = dict(x_pearson), dict(x_pearson_fine)
+                for n_ in live_x:
+                    x_pearson[n_] = (xstores[n_].scorer(x_bin.get(n_, 1)) if n_ in xstores
+                                     else XH.Pearson(xhead_sizes[n_]))
+                for n_ in live_f:
+                    x_pearson_fine[n_] = XH.Pearson(xhead_sizes[n_], 1)
+                try:
+                    with torch.no_grad():
+                        for _ in range(xhead_eval_fixed):
+                            loss_on(*sample(val_idx, window=eval_window, batch=1, gen=xf_rng), track_only=True,
+                                    clean=True, score_ntv3=False)
+                    fixed_x = {n_: x_pearson[n_] for n_ in xstage.plan.heads}
+                    fixed_f = dict(x_pearson_fine)
+                finally:
+                    x_pearson.update(live_x)
+                    x_pearson_fine.update(live_f)
+                xf_csv = out / "xheads_fixed.csv"
+                if main and not xf_csv.exists():
+                    xf_csv.write_text("step,head,windows,cell_bp,heldout_metric,heldout_mean,heldout_n,"
+                                      "heldout_per_channel\n")
+                for n_, sc_ in fixed_x.items():
+                    binary_ = n_ in xstores and xstores[n_].kind == "binary"
+                    for cell_, s_ in ((1 if binary_ else 128, sc_),) + (((x_fine_bin[n_], fixed_f[n_]),)
+                                                                         if n_ in fixed_f else ()):
+                        r_xf = s_.value()
+                        ok_xf = r_xf[~np.isnan(r_xf)]
+                        mean_xf = float(ok_xf.mean()) if len(ok_xf) else float("nan")
+                        met_xf = "average_precision" if binary_ else "Pearson"
+                        say(f"--xhead {n_} on the {xhead_eval_fixed} fixed windows: {met_xf.replace('_', ' ')}"
+                            + ("" if binary_ else f" (log1p, {cell_} bp)")
+                            + f" mean {mean_xf:.4f} over {len(ok_xf)} of {len(r_xf)} channels, n {XH.scored_n(s_):,}")
+                        if main:
+                            with xf_csv.open("a") as fh:
+                                fh.write(f"{step},{n_},{xhead_eval_fixed},{cell_},{met_xf},{mean_xf:.5f},"
+                                         f"{XH.scored_n(s_)}," + " ".join(f"{v_:.5f}" for v_ in r_xf) + "\n")
+                say(f"step {step}: the heads on the {xhead_eval_fixed} fixed windows took {time.time() - t_xf:.0f} s")
             model.train()
             h = hours + (time.time() - t0) / 3600
             bits = float(np.mean([m.item() for m, _ in pairs])) / math.log(2)
