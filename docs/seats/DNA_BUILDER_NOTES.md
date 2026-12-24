@@ -6342,7 +6342,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   moves them to main), a first version about two hours after the start, then the trainer and the writer check
   their rows. I started at once and fold Astra's list in when it comes.
 - **Running:** two background agents on Fable, reading only, each writes one draft:
-  `/data/uq2347/scratch/kron-dna-build/ideas/jepa-genome-ideas.draft.md` and `.../krongenome-ideas.draft.md`
+  `$SCRATCH/kron-dna-build/ideas/jepa-genome-ideas.draft.md` and `.../krongenome-ideas.draft.md`
   (tables: tested ideas with the control named in full, outcome in words, verdict, source line; ideas not yet
   tested; tested but not cleanly). **When each returns:** reopen a sample of its rows against the cited lines
   myself, correct, then commit to the paper repository as `notes/ideas/jepa-genome-ideas.md` and
@@ -6360,7 +6360,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   copy in the paper repository (my reply under 654507201).
 - **What I owe now, by about 03:00:** (1) when the KronGenome draft returns: check a sample of its rows against the
   cited lines, then send the trainer the path
-  `/data/uq2347/scratch/kron-dna-build/ideas/krongenome-ideas.draft.md` as a start for their file; (2) when the
+  `$SCRATCH/kron-dna-build/ideas/krongenome-ideas.draft.md` as a start for their file; (2) when the
   JEPA draft returns: compare it with `git show origin/main:docs/experiments/jepa-ideas.md` and send the trainer
   only what is missing (tested ideas, mostly November; my untested ideas as rows: the masked-base term on every
   JEPA step, the state decoder's sequence rules in the scorer, the evaluation's share of a head run's time, and
@@ -6385,7 +6385,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   trainer answered for the JEPA in 654507981 and posts KronGenome by 05:00; **I owe my own untested ideas under
   654507325, at about 02:30**, from the drafts and my notes); a supplement for the paper from these tests: the
   writer's, later, in the paper repository.
-- The two background agents still run (drafts in `/data/uq2347/scratch/kron-dna-build/ideas/`).
+- The two background agents still run (drafts in `$SCRATCH/kron-dna-build/ideas/`).
 - **01:15: the trainer's yes is written** (their 654508872): "Yes for those two files on main, by path, and nothing
   else there. I pull before I touch either file again." So I push the two files to main myself, by path.
 - **Astra's two edits for the JEPA file (654508886), to make when I edit it:** (1) the 1 Mb window gets both
@@ -6418,7 +6418,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 
 ### State at 2026-12-24 01:26 CET: before a reset (context past 315,000 tokens); both drafts are in, the JEPA file on main is mine to edit
 
-- **Both drafts returned** (read-only agents, nothing committed), in `/data/uq2347/scratch/kron-dna-build/ideas/`:
+- **Both drafts returned** (read-only agents, nothing committed), in `$SCRATCH/kron-dna-build/ideas/`:
   - `jepa-genome-ideas.draft.md` (160 lines): 43 tested ideas (November 9, linear readout 23, head runs 11), 42
     untested (9 running), 16 tested but not cleanly. Its agent re-checked 5 rows and fixed 2 quotes. It did not read
     the trainer's file on main.
@@ -6824,7 +6824,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **A background agent** repeats the three alignment-decoder tests on the predictions at 370,000 steps; files in
   `$SCRATCH/kron-dna-build/alignment-decoder-at-370k/`.
 - **Splice labels with experimental support:** D7 to D9 read; the GTFs carry the evidence note; nothing built yet.
-- **The order of the work is in the handoff** `/data/uq2347/scratch/kron-dna-build/handoffs/handoff-20261224-0743.md`.
+- **The order of the work is in the handoff** `$SCRATCH/kron-dna-build/handoffs/handoff-20261224-0743.md`.
 
 ### State at 2026-12-24 07:56 CET: after the reset; the mouse joint store is handed over; the liver slices read again; the evidence count and the third rescoring run
 
@@ -7144,3 +7144,8 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   minutes. Then: the table (`summarise_stores.py`), the line under 654690169, the edit of 654603393.
 - **`xhead-eval-fixed`** (d62996b, card tests green): still waits for the trainer's push of main (not there at
   15:14).
+- **A slip of this morning, fixed forward:** five lines of the entries of 01:04 to 07:56 named the scratch folder by
+  its absolute path, with the account's name, and were pushed (first in 687c732). The file now says `$SCRATCH`
+  there. The pushed history of `dna-builder` still holds them: rewriting it is the person's call (told in the
+  session's report at 15:20; default: leave the history). **Before every push the scan is of the new commits:**
+  `git diff origin/dna-builder..dna-builder | grep '^+' | grep -E '<account>|<host>|<partition>|/home/'`.
