@@ -5365,3 +5365,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   Job comments of 7013165, 7013453, 6998982, 7013164, 7013226 brought to their next reading.
   Tests job 7016772 at 22 % at 14:38. Three waiters of the cancelled megabase run without contact maps still
   wait (pids 2897743, 2897745, 2897746): harmless, to end at the next idle turn.
+- 24 Dec 15:20 (by `date`): **131 kb JEPA with the next source lists at 30,000 (7013001 ended 15:02, exit 0,
+  loss finite in all 660 logged rows; readout 7017083), posted in JEPA as 654708562
+  (`posts/jepa-131kb-next-source-lists-30k.md`): 0.435 against the twin's 0.426, +0.009 [-0.001, +0.019],
+  ahead on 17 of 24 tracks; total RNA-seq +0.035 [+0.010, +0.057], polyA plus RNA-seq +0.018 [-0.005,
+  +0.047], ATAC-seq +0.005 and histone marks +0.006 (the regulariser run showed the same small chromatin lead
+  over this twin, so that lead may be the twin's seed).** Four changes at once; no repeat proposed (D29); a
+  later JEPA run can take these lists. Both readings added to the kept table `jepa-experiments` (653353309
+  edited, backup `.bak-24dec-1520`). **`watchdog.sh keep` must be run from the clone: from the scratch folder
+  it finds no kit.**
+  The builder's two notes in JEPA (654704658: the heads do not use the position in the window carried by the
+  encoder states; 654707992: windows of N alone or MASK alone are safe) ask nothing of this seat.
+  Still open: tests 7016772 -> push main -> one line under 654690169; tenth of the rate at 10,000 (about
+  16:25); joint gene head at 20,000 (about 18:50) with the builder's splice-channel reading; the state post.
