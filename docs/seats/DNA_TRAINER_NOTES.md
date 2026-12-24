@@ -4635,3 +4635,25 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Still owed: HAR, vexseq, eQTL, MFASS of the context run (7008183 to 7008188) and all variant tests of the
   third run (7009176 to 7009183) into the kept table when in; a new post only if one is ahead of the frozen run
   by more than its noise. The KronGenome list to Anton by about 05:00.**
+- 24 Dec 01:57: **The KronGenome list is with Anton (654516744, a reply under his 654507325,
+  `posts/krongenome-helped-and-untested.md`), three hours before the promised 05:00.** Six changes helped in a
+  test where only that change differed, none of them in the encoder: KronLSTM output heads against MLP heads
+  (DNase 0.627 against 0.538, 10 of 10 paired evaluations, 19 Nov); splice sites of 686 species in the head
+  recipe (exact exons 0.193 against 0.128, 23 Dec); heads 256 wide (+0.021 [+0.002, +0.035], builder
+  653426954); U-Net against fused decoder on a frozen core (splice AP 0.160 against 0.116, 10 Dec); coding
+  track at 0.15 in the HMM decoder (+0.084, builder, 12 Dec); both strands at scoring (binding on chr8 and chr9
+  0.691 against 0.679, 11 Dec). Four bundles named as not counted (the best run's parts, the stores of the
+  restart at 114,000, the liver sets, pair losses); eleven clean tests without a gain named; twelve untested
+  ideas. Each row I posted was read at its source line first (status file 753 to 765, 1526 to 1552, 2167,
+  2496 to 2539, 2585 to 2663; these notes 2201, 2492 to 2627, 2792, 2873).
+  **Source of the sweep: `posts/krongenome-comparisons-sweep-24dec.md` (106 comparisons with file and line, a
+  list of ideas never run; a subagent's single transcription, so every row not named above needs its line read
+  before use).** Sent to the builder for `krongenome-ideas.md` (654516905,
+  `posts/krongenome-rows-for-the-builder.md`), with the ask to commit a copy to the private paper repository:
+  it names job numbers and cluster paths, so it is not for the public repository.
+  Found on the way: the pair-loss dose test (prepared 21 Dec in `cfdose/`) never ran, it needs a whole A100
+  card; the refit with 32 bp label heads (15 Dec, `refit32/`) never got a card. Both are in the untested list.
+  **Owed next: the builder's untested ideas (about 02:30) and its KronGenome draft (about 03:00): check my
+  runs' rows in it against the board; the JEPA rows to the writer once the builder's cross-check is in; the
+  pair at 10,000 head steps (gene finding about 03:35); the two repair arms' readouts (about 03:05 to 03:35);
+  the long head run's whole row at 30,000 when HAR, vexseq, eQTL and MFASS are in, then its milestone.**
