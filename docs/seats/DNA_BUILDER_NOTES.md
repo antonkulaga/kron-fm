@@ -6598,3 +6598,28 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **The pair kept its checkpoints at 10,000 head steps** (both 02:07; 27 min per 1,000 head steps), so 20,000 at
   about 06:37; both comments updated.
 - **A step time of "0.221 s" in the entry of 21:24 on 23 Dec** was the mito slice's too; nothing rests on it.
+
+### State at 2026-12-24 02:48 CET: the two head runs on the repair arms run on small cards (7010175, 7010176); my launch scripts now exclude the A100 nodes
+
+- **What went wrong:** the start-waiters (7006038, 7006059) submitted the head runs to `GPUrequeue` with
+  `--exclude=gpu1,gpu4` plus every node where I already had a job (`MINE`). With nine jobs of mine that list
+  named gpu1 to gpu10 and gpu12, so only gpu13 was left: run 7010146 started there at 02:40 and found no card
+  (both A100 cards held by the trainer's runs; `pick_card: no unclaimed card`). It took no card; it held 4 cores
+  and 96 GB of gpu13 for about 3 minutes. Cancelled it and 7010153 (pending, same list) at about 02:44.
+- **Resubmitted by hand at 02:47,** A100 nodes excluded, on nodes with free cards read by `nvidia-smi`:
+  - **7010175**, gpu6 card 0: the arm with the annotated species kept as DNA too
+    (`...-with-gene-annotation-species-kept-as-dna-too`);
+  - **7010176**, gpu7 card 1: the arm with the annotation at 20 % of the steps (`...-at-20-percent`).
+  Both to 10,000 head steps, `--eval-every` 1,000 as their twin. Score waiters 7010177 (kept) and 7010178
+  (share20) replace 7010147 and 7010154. From the pair's rate (27 min per 1,000 head steps, 25 min loading): 5,000
+  at about 05:25, 10,000 at about 07:40; correct the comments at the first 1,000 steps.
+- **Fixed in every launch script of mine** (eleven files in `$SCRATCH/kron-dna-build/`, each by a new file and
+  `mv`): every `--partition=GPUrequeue` line now carries `--exclude=gpu11,gpu12,gpu13`. A search finds none left
+  without it.
+- **Waiters still running on the old text** (started before the fix; they exclude gpu1 only, as about 1,000 earlier
+  jobs did without landing on an A100 node): 7006721 (the encoder at 200,000, score at 30,000), 7008098 (the long
+  run at 50,000), 7010099 (the 5,000-step reading of the assay-weight runs). **When the jobs watcher reports a score
+  job of theirs STARTED, read its node;** on gpu11 to gpu13: cancel, and resubmit its `sbatch` line with the
+  exclusion.
+- **Lesson:** an exclusion list that grows with my own jobs can leave only the nodes I must not use; the hard
+  exclusion goes first in the line.
