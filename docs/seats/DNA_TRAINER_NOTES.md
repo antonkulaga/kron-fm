@@ -4508,3 +4508,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   builder and astra are asked to add to.** The repository is PUBLIC (`gh repo view`): no host names, no paths
   of the cluster and no job ids of other people in those files; said to Anton. Item state: urgent while he is
   present (he asked), built between the night's readings.
+- 24 Dec 01:10: **`docs/experiments/jepa-ideas.md` is on main (b263ec3)**: 8 ideas that helped, 23 that made no
+  difference or hurt, 6 running or queued, 8 not yet tested, 2 decided against; built from the kept JEPA table
+  and the state post; no host names or cluster paths (grep checked). Posted to Anton in JEPA with the counts,
+  and the builder and astra asked to add their untested ideas (`posts/jepa-ideas-file-posted.md`).
+  **Owed: `docs/experiments/krongenome-ideas.md` by about 08:00 (said to Anton): the same form, from these notes
+  from 10 Nov on, the status file, the run ledger (`ledger.tsv`, 16 rows), the board and the decisions ledger;
+  keep `jepa-ideas.md` current as tonight's results land (the context run's binding, the two JEPA arms, the
+  pair).**
+  **The frozen run's whole board row at 30,000 head steps is recorded** (`results.tsv`): binding 0.695, on
+  chr8 and chr9 0.689, HAR 0.679 / 0.718, vexseq 0.303, eQTL 0.570, MFASS 0.297. So the long head run's binding
+  at 30,000 (0.698) is level with the short frozen run's (0.689, noise 0.01). Owed: this row into the kept JEPA
+  table.
