@@ -4788,7 +4788,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   on 25 Dec).**
   **On his yes, in this order, during a training phase of the old job (never while it saves; it saves at the end
   of each evaluation, next at about 03:27, 04:02, ...):**
-  1. `cd /data/uq2347/scratch/kron-dna/jepaheads && OUT=$PWD/long-heads-megabase-150000 STEPS=100000
+  1. `cd $KRON_DNA_BENCH/jepaheads && OUT=$PWD/long-heads-megabase-150000 STEPS=100000
      ENC=$PWD/megabase-jepa-150000-encoder.pt NEED_MB=30000 PICK_WAIT=3600 EVAL_EVERY=5000 sbatch --parsable
      --export=ALL --partition=gpu1024 --account=cluster --constraint=A100 --nodelist=gpu13 --ntasks=1
      --cpus-per-task=4 --mem=128G --job-name=kron-dna-jepaheads-long-megabase-150000 --comment '...'
@@ -4882,7 +4882,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   fresh optimizer). `hd-long-head-run-evaluation-interval` and `hd-long-head-run-splice-sites` are re-kept as
   ↩️ withdrawn, pointing to it. **The run goes on as it is until his yes (the classifier refused the restart).
   On his yes for option 1, during a training phase, never while it saves:**
-  `cd /data/uq2347/scratch/kron-dna/jepaheads && OUT=$PWD/long-heads-megabase-150000 STEPS=100000
+  `cd $KRON_DNA_BENCH/jepaheads && OUT=$PWD/long-heads-megabase-150000 STEPS=100000
   ENC=$PWD/megabase-jepa-150000-encoder.pt NEED_MB=30000 PICK_WAIT=3600 EVAL_EVERY=5000
   GENE_HEADS_IN_EVERY_GROUP=1 sbatch --parsable --export=ALL --partition=gpu1024 --account=cluster
   --constraint=A100 --nodelist=gpu13 --ntasks=1 --cpus-per-task=4 --mem=128G
@@ -5055,7 +5055,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   ends about 14:10 (comment updated).
   The three 20-step checks (7012806, 7012888, 7012889) were still loading at 07:48.
 - 24 Dec 07:52, AFTER the handoff of 07:50 was written (read this with it): **the builder's mouse joint store is
-  on disk (654599145): `--xhead-species genes=mm10:/data/uq2347/sources/kron-fm/data/interim/tracks/mm10/gene-all-v1`
+  on disk (654599145): `--xhead-species genes=mm10:$KRON_FM_DATA/interim/tracks/mm10/gene-all-v1`
   (mm10, 24 channels in the order of `hg38/gene-all-v1`, checked by the builder against my checkout).** So the
   joint gene head is no longer waiting: **first thing after the reset, write its launcher (from the builder's
   `heads-on-frozen-encoders/heads-with-more-lines-every-group.sbatch`, the option lines in
@@ -5071,7 +5071,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   (654599753); started as 7013023 and 7013024 (`livertransfer/lt.sbatch`, label `full64-130k`, 7 genomes each;
   the human predictions copied in from `pred/full64-130k-human`), said under its message (reply sent 07:53).
   Owed at about 09:05: `liver_transfer.py report $PWD full64-91k full64-105k full64-130k --table
-  /data/uq2347/scratch/kron-dna-build/liver-transfer/liver14-heldout-v1.tsv --table human-heldout-v1.tsv`
+  $KRON_DNA_BENCH-build/liver-transfer/liver14-heldout-v1.tsv --table human-heldout-v1.tsv`
   (PYTHONPATH run-51196a2/src), the table under 654599753.** Its slices of my human predictions: the raised
   floor of H3K27ac is gone with the rebuilt stores; H3K4me3 now loses in its peaks, cause unknown.
 - 24 Dec 08:05: **New session after the reset of 07:50 (handoff `handoff-24dec-0750.md` and the entries of 07:52
