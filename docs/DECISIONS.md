@@ -569,3 +569,23 @@ Rejected: ending at 300,000, the trainer's default, which would not show whether
 and 400,000, about 15 more A100 hours for a recipe that a better one is expected to replace. How the learning
 rate runs over the added steps is
 [asked separately](https://longevity-genie.zulipchat.com/#narrow/channel/653724/topic/human%20decisions/near/654768385).
+
+## D33 — The megabase JEPA finishes at 300,000 steps; a from-scratch experiment with all promising ideas follows (2026-12-24)
+
+[Anton in human decisions](https://longevity-genie.zulipchat.com/#narrow/channel/653724/topic/human%20decisions/near/654769159)
+on 24 Dec at 19:32, under the DNA trainer's question how the learning rate should run over the steps added by
+D32: “ok, let it finish at 300K and then we have to schedule a from-scratch experiment with ALL ideas that look
+promising for us on top of what we had in previous”.
+
+Decided: the megabase JEPA ends at 300,000 steps, at about 02:25 on 25 Dec. The continuation to 350,000 steps
+queued under D32 is cancelled. A fresh megabase JEPA is then scheduled with every idea that looks promising, on
+top of the previous recipe. This amends D32.
+
+Why: the added steps would have trained at 5 % of the peak learning rate or less unless the running job was
+restarted on a new schedule, and the A100 hours serve a better recipe more than a longer tail of this one.
+
+Rejected: 350,000 steps on the schedule as queued, with little learning in the added hours; and a restart of the
+running job on a 350,000-step schedule, which raises the rate at once from 1.5 % to 10 % of the peak.
+
+Follows: the recipe goes to Anton as one table for his yes before the run is armed, with the A100 card it would
+take. It is read against the megabase JEPA's own curve at the same steps, with no new control run (D29).
