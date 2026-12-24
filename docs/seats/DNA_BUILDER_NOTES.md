@@ -6970,3 +6970,43 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Trainer's posts read:** the joint gene head runs (7013453, gpu7; rows about 14:20 and 18:50); the band test on
   gene finding (their 654611311): shortening every half-life of 2 kb and longer costs 0.029 exact exons on eight
   of eight species; the band of 30 kb and longer alone 0.011, six of eight.
+
+### State at 2026-12-24 14:10 CET: the session stood still from 09:13 to 14:02; all late readings posted; the mask is pushed and waits for the trainer's yes
+
+- **What happened to the morning:** the turn was interrupted at 09:13 and resumed at 14:02 on the person's "resume".
+  Every job had ended meanwhile; nothing was lost, four readings were four to five hours late and say so.
+- **Supported splice stores: done.** 483 of 483 built and checked (`<genome>/splice-sites-refseq-supported-v1`):
+  151.8 million sites kept (81 %), 35.4 million unknown; 24 species keep under half; five keep almost nothing
+  (`paet_bphaaeh10materna` 0.3 %, `mave_mmusave11` 0.5 %, `teur_mtaleur1hap11` 1.5 %, `hamp_mhypamp21` 8 %,
+  `mcin_ilmelcinx11` 15 %). The six genomes of 8 to 39 Gb needed 180 GB and a check read in pieces (job 7013703,
+  `build-named.sbatch` with `STORE`, `CHECK=check_store_chunked.py`, `LIST`). Table:
+  `$SCRATCH/kron-dna-build/splice-evidence/splice-sites-refseq-supported-v1.stores.tsv` (`summarise_stores.py`).
+- **The mask: pushed, not merged.** Branch `splice-unknown-mask` at 7d21d69 (from main c8696f9); the F1 term takes
+  the mask too, `--xhead-softmax` is refused on a store with unknown values. Card run 7013627: 309 passed, 2 skipped
+  (two cards), 0 failed, with `KRON_DNA_BASE_CLI` set. **Posted to the trainer with `wait:`** (654690169,
+  `#kron-fm>gene finding`): the stores, the five species, the branch, and what is not done: the joint gene store
+  `gene-all-refseq` has no unknown file (`merge_label_stores.py` does not carry it: **build that next if they
+  want the joint head on supported labels**); the scorers outside the run still read unknown as negative.
+  On their yes: they merge, or I merge on their word. Worktree `.worktrees/splice-unknown-mask` stays until then.
+- **Encoder at 200,000 JEPA steps at 30,000 head steps: posted** (654690388 under Anton's 654030448): 0.601, level
+  with 150,000 (+0.003 [-0.013, +0.020]) and 100,000 (+0.007 [-0.012, +0.026]); ahead of the KronGenome encoder's
+  head run by 0.031 [+0.021, +0.054].
+- **Long head run at 50,000 head steps: posted** (654690562 under Anton's 654271118): smoothed 0.651, trained
+  0.648, the complete KronGenome 0.655; -0.004 [-0.028, +0.019]. No waiter is armed for a later step: the trainer's
+  run 6994790 goes on; arm `STEP=<next> sbatch ... score-long-run-when.sbatch` if a later reading is wanted.
+- **Assay-weight runs at 30,000: posted** (654690814, JEPA topic): DNA states read PRO-cap 0.166 / 0.164 / 0.170 and
+  RNA-seq 0.287 / 0.281 / 0.294 (control / columns times 4 / own target states); not told apart; no head run.
+  Both runs ended (7009856, 7009857). The worktrees `jepa-family-weight` and `run-cad5dcc` are read by no job now.
+- **Three state checks: posted** (654690895): variance inside a window 0.998 for the target state; the prediction
+  explains 0.241 of it and picks its own target among 63 similar cells 87 % of the time; no position in the target
+  state; the DNA states read the position in the window at 0.829 (not followed up).
+- **Ideas file:** five rows moved to tested (33bc5f4 on main).
+- **Open, in this order:** (1) the trainer's answer on the mask; (2) Anton's two choices (human decisions
+  654603393, open): under the defaults the 375 stay unfiltered, and the validation stores at 5 samples are an
+  array with `STORE=splice-sites-refseq-supported-5-samples-v1 MIN=5` on `build-named.sbatch` (give the six giant
+  genomes their own task at 180 GB with the chunked check; the rest fit 32 GB with `CHECK=check_store_chunked.py`
+  to be safe): **not started**; (3) the rest of the list: a fixed list of windows for the heads' held-out reading;
+  a guard against all-zero inputs; whether heads use the position that the DNA states carry; (4) the trainer's
+  posts in `#kron-fm>genomic benchmarks` since 09:30 are unread (ids 654622017 to 654688501; none addressed to me).
+- **A kit fault to file at an idle turn:** `watchdog.sh unread` ended with a traceback at 08:47
+  (`TimeoutError: desk-antonkulaga: timed out waiting for delivery.lock`).
