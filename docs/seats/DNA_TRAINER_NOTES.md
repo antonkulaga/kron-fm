@@ -5460,3 +5460,29 @@ everything is behind the 18-genome megabase run at equal steps.**
   the recipe table.
   **Owed next: 7019465 and 7019466 (about 19:55) -> the two posts; 21:00 track heads at 30,000; 22:40 last
   layer at 30,000; 23:00 the recipe table; the state post.**
+- 24 Dec 19:48 (by `date`): **The recipe for the from-scratch megabase JEPA is with Anton, red, kept post
+  `hd-fresh-megabase-jepa-recipe` (654772042, `posts/hd-fresh-megabase-jepa-recipe.md`), built from the
+  builder's data rows (654771054) and astra's evidence rows (654771456, shares corrected in 654771393).**
+  In, on top of the megabase recipe: the next source lists; reading-frame labels of 676 species at 20 % of
+  the steps, the species kept as plain DNA too (hg38 32.81 % -> 27.90 %, T2T 5.74 -> 4.88, other genomes
+  with tracks 43.45 -> 36.95, DNA-only without mitochondria 15.00 -> 7.72, mitochondria 3.00 -> 2.55; check
+  `pdab_pdgenome11` at 1 Mb); one cosine over 300,000 planned steps; eCLIP stores without control channels;
+  per-CpG methylation (`cpg296`; the human manifest now has the binned `methyl127`) if it fits at 1 Mb.
+  Scored beside the ordinary readout: before the final normalisation, and cell-line differences. **Two
+  choices asked: reading-frame labels in (default) or out; card 0 of the megabase at 02:25 on 25 Dec (my
+  recommendation; the 64 bp full run then waits about 87 h more) or the long head run's card at about 18:00.
+  Nothing starts without his yes; without it the 64 bp full run resumes at 02:25 by itself.**
+  **On his yes: the builder gives the combined 1 Mb source list once it has loaded on the run's code (asked
+  in JEPA, 654772127); build the launcher from `jepatracks/launch-megabase-everything.sh` (new OUT folder,
+  STEPS=300000, KEEP with 10000, 20000, 30000, 50000, 100000, 150000, 200000, 250000, 300000, the new
+  `--sources`, each inherited setting re-checked with its reason in the launcher); first 30 steps in a check
+  folder on the A100 card (36 GB at 1 Mb, no small card fits; I corrected my "small card" promise in the
+  post); if card 0 is chosen, hold 6980109 before 02:25 (`scontrol hold` or a dependency on the new job);
+  readout waiters against the megabase's own steps; D34 in the ledger with his words.**
+  **The builder's `xhead-eval-fixed` (ce2281b) is merged locally as 90f03b4, NOT pushed: suite job 7019602
+  (`S/logs/kron-dna-tests-main-with-heads-on-fixed-windows-7019602.out`, started 19:43, about 21:15). On a
+  pass: `git push origin main`, one line under 654770583. On a failure in its tests: tell the builder,
+  `git revert -m 1 90f03b4`, test, push. Notes commits made meanwhile wait for that push.**
+  The builder's stricter splice stores (654771480, 654771534: every intron in at least 5 samples, 390
+  species keep sites, 93 keep none) are facts for its own open question to Anton; no run on them before his
+  word.
