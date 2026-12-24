@@ -5342,3 +5342,26 @@ everything is behind the 18-genome megabase run at equal steps.**
   at 10,000 head steps is a real reading; the builder measures the splice channels' ranking and level (his
   job 7016771, posts in gene finding). **I read an old worktree (`scorer-hmm`) to make that claim: read the
   code the job ran (`CODE_OVERRIDE`, run-ac2fb50) before blaming a scorer.**
+- 24 Dec 14:42 (by `date`): **New session after the reset of 14:36 (handoff `handoff-24dec-1436.md` read; seat
+  taken from `~/desk`).** Done since:
+  **Encoder at a tenth of the rate at 5,000 head steps, posted as 654698821 under 654588433
+  (`posts/tenth-of-the-rate-at-5k.md`): 0.449 against the frozen control's 0.529 (`jepa150k-frozen-heads-5k`,
+  7016710), -0.080 [-0.111, -0.041], behind on 19 of 24 tracks.** The run is at 8,000 head steps after 6.14 h
+  (0.74 h per 1,000), so 10,000 at about 15:45 and its row by about 16:25. **Owed then: `pair2.py
+  jepa150k-encoder-at-a-tenth-of-the-rate-heads-10k jepa150k-frozen-heads-10k` (control 0.542) and
+  `gene_pairs.py`, under 654588433.**
+  **131 kb JEPA with the regulariser at 0.01 in place of 1, readout at 30,000 (7016750, ended 14:39), posted in
+  JEPA as 654699329 (`posts/jepa-131kb-regulariser-weight-30k.md`): 0.4264 against the twin's 0.4261, +0.000
+  [-0.005, +0.007]; ATAC-seq +0.006 [+0.002, +0.010] and histone marks +0.007 [+0.001, +0.013] ahead, the two
+  RNA assays behind by 0.013 with intervals across zero.** No repeat proposed (D29).
+  **The run with the next source lists (7013001) is at step 28,350 at 14:40, ends about 15:05; its readout
+  waiter is pid 1809829** (the handoff's 1809830 is gone: that one was the regulariser's and has fired). Result
+  `jepatracks/probe-everything-131kb-with-next-source-lists-30k-against-twin.json`. **Owed: the same post in
+  JEPA, then one row each in the kept table `jepa-experiments` (`posts/jepa-experiments-table.md`).**
+  **The builder's answer on the joint gene head (654698701, gene finding): the joint head's splice channels
+  rank true sites at about a sixth of the control's average precision on three test species (baiji 0.037
+  against 0.195) and put half of the true sites above 0 where the control puts 87 %; the cause is not
+  measured (his guess: the splice channels are a sixth of one head's loss).** Say it with the row at 20,000.
+  Job comments of 7013165, 7013453, 6998982, 7013164, 7013226 brought to their next reading.
+  Tests job 7016772 at 22 % at 14:38. Three waiters of the cancelled megabase run without contact maps still
+  wait (pids 2897743, 2897745, 2897746): harmless, to end at the next idle turn.
