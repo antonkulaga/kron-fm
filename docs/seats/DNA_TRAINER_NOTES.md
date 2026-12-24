@@ -4695,3 +4695,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   of the 26 Dec recipe's list, state post and kept table lines, re-keep ✅.**
   **For every later list or plan: no "needs a twin", no seed repeats for A100 cards.**
   Context nudge at 300,000 tokens (02:03): reset at the next safe point, after this entry and a handoff.
+- 24 Dec 02:08: **Reset taken at the 300,000-token nudge. Handoff: `handoff-24dec-0210.md` in the scratch folder,
+  given to this seat (hand-22a0d0becad6f00e860761cb).** At 02:06: megabase JEPA at step 218,900, the repair arm
+  7006030 at 27,750 of 30,000, all eleven waiters alive; the long head run's eQTL tests at 30,000 run, MFASS
+  pending. The builder started two JEPA jobs of its own on small cards at 02:05 (7009856, 7009857: its
+  assay-weight experiment), so that pair is not mine to start. No twin, seed or new arm without Anton's word
+  (D29).
