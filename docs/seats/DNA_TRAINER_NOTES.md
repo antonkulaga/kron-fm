@@ -5054,3 +5054,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   To do: give `genes_hmm.sbatch` the claim of `pickcard.sh`. The sibling 7012785 runs at 0.79 s a step, 6.9 GB,
   ends about 14:10 (comment updated).
   The three 20-step checks (7012806, 7012888, 7012889) were still loading at 07:48.
+- 24 Dec 07:52, AFTER the handoff of 07:50 was written (read this with it): **the builder's mouse joint store is
+  on disk (654599145): `--xhead-species genes=mm10:/data/uq2347/sources/kron-fm/data/interim/tracks/mm10/gene-all-v1`
+  (mm10, 24 channels in the order of `hg38/gene-all-v1`, checked by the builder against my checkout).** So the
+  joint gene head is no longer waiting: **first thing after the reset, write its launcher (from the builder's
+  `heads-on-frozen-encoders/heads-with-more-lines-every-group.sbatch`, the option lines in
+  `kron-dna-build/joint-gene-head/joint-gene-head-species-flags-nofalcon.txt` plus the mouse line), dry-run its
+  arguments against the control's manifest, start a 20-step check, and say the start under 654599145.** Control:
+  the head run with the gene heads in every group on the megabase JEPA encoder at 150,000 steps, read at 10,000
+  and 20,000 head steps (exact exons 0.506 and 0.581). To say with the result: a gain could come from the one
+  head or from the 670 more genomes of structure labels; and the mouse record has no count of training-split
+  positives, so the class weights of the mouse rows count the whole genome, where the human frame channels count
+  the training split only. I told the builder the check starts after my reset, not in this turn (my promise of
+  654595439 was "within the same turn").
