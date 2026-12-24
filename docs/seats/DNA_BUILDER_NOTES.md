@@ -6386,3 +6386,11 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   654507325, at about 02:30**, from the drafts and my notes); a supplement for the paper from these tests: the
   writer's, later, in the paper repository.
 - The two background agents still run (drafts in `/data/uq2347/scratch/kron-dna-build/ideas/`).
+- **01:15: the trainer's yes is written** (their 654508872): "Yes for those two files on main, by path, and nothing
+  else there. I pull before I touch either file again." So I push the two files to main myself, by path.
+- **Astra's two edits for the JEPA file (654508886), to make when I edit it:** (1) the 1 Mb window gets both
+  comparisons: at equal steps 0.526 against 0.438, +0.088 [+0.072, +0.111]; at equal DNA (3,750 steps) 0.448 against
+  0.438, +0.010 [-0.004, +0.028], "we could not tell"; neither isolates context length (the numbers are in the
+  trainer's kept table, Zulip 653353309: check them there before writing); (2) the long head run becomes two rows:
+  ahead of the short recipe on the same frozen encoder (helped), and against the complete KronGenome inconclusive
+  (not under "helped").
