@@ -7233,3 +7233,46 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   sat on a full node waiting for a card and was cancelled; gpu2 is excluded for it and for 7019551). The handoff
   is `$SCRATCH/kron-dna-build/handoffs/handoff-20261224-1944.md`, handed to the seat; its item 1 names 7019550:
   read 7019673 in its place. The diary has the afternoon's line.
+
+### State at 2026-12-24 20:04 CET: after the reset; the combined source list of the fresh megabase run is built and its checks run; the cell-size pair's gene finding is posted
+
+- **The trainer's recipe is with Anton** (654772042, human decisions; two choices are his: the reading-frame labels
+  in at 20 %, and which A100 card). The megabase JEPA ends at about 02:30 on 25 Dec. Anton (654772369) may add ideas
+  to the list until then.
+- **The combined source list (my promise): built**, folder `$SCRATCH/kron-dna-build/jepa-sources-fresh-megabase/`:
+  `make-fresh-list.py NEXT_1MB_LIST KEPT_AS_DNA_131KB_LIST OUT.json [--annotation 0.20] [--cpg STORE]`; two lists,
+  `sources-fresh-megabase-next-lists-frame-at-20-percent-kept-as-dna-eclip-without-controls.json` and the same
+  with `-per-cpg-methylation` (human reads `cpg296` from `kron-dna-build/cpg-wreath-hg38` too); a
+  `.report.json` beside each. 1,537 sources: the trainer's next 1 Mb list (862), plus 675 `NAME_annotation`
+  entries (the 676th, `pdab_pdgenome11`, has no room for a 1 Mb window and is not in the 1 Mb list). Shares are
+  astra's table (654771393): human hg38 27.90 %, human T2T 4.88 %, other genomes with tracks 36.95 %, annotation
+  20 %, DNA alone 7.72 % over all 834 genomes, mitochondria 2.55 %. eCLIP is `eclip-stranded-v2-bin32` under the
+  old name `eclip1026` (same 1,026 channels, 522 controls masked).
+- **The JEPA code did not change between 1b10d59 (the 131 kb arms) and main** (`git diff --stat`: only `cli.py`
+  and `xheads.py`), so a check on the trainer's worktree `run-1b10d59` is a check of main.
+- **Checks running:** (1) `check_sampler.py CODE LIST OUT` at 1 Mb on CPU, job **7019793** on a compute node (the
+  per-CpG twin 7019794 waits on the core cap): per source, does the feeder get a window. **What it is for:** the
+  feeder tries 200 windows of a source with a split file and then skips the step without a word
+  (`jepa_tracks.py` `feeder`), so annotated species whose 1 Mb windows rarely lie wholly inside the training
+  part of their ortholog split would silently lose the 20 %. Output `check-sampler-1mb.json`
+  (`fit_fraction_of_split_sources`, `groups.*.share_after_skips`). (2) 40 training steps at 131 kb on small
+  cards through the trainer's `jts.sbatch`, jobs **7019701** (no per-CpG) and **7019702** (per-CpG): both loaded
+  the list and formed the two shared modules; per-CpG adds 296 channels and 18,944 columns to the human track
+  encoder (39,438 to 58,382). Folders `check-40-steps-at-131kb*`. A first try of (1) on the login node was
+  killed by me (load 52 there) and the two jobs on the `test` partition were cancelled (pending on Priority).
+  **Then:** post the result to the trainer under 654770914 (JEPA topic).
+- **Promised to Anton tonight:** (b) **done and posted** (654775507, genomic benchmarks; ideas row on main,
+  cfff30b): gene finding of the cell-size pair at the matched steps, read from scores genes-eval already held
+  (`$SCRATCH/kron-dna-build/cell-size-pair-gene-finding/read_pair.py`): the 64-base run finds more exact exons to
+  40,000 steps, the 32-base run +0.037 at 80,000 in nine of nine species; genic F1 changes sign. (a) **runs**:
+  job **7019744**, `$SCRATCH/kron-dna-build/831-genomes-on-24-tracks/score.sbatch` (N-T64-C14 on 831 genomes
+  against N-T64-C13B on 27, plain checkpoints at 140,000 and 150,000; the map's five heads have the same channel
+  ids in both, checked); results `step<K>-831-genomes-minus-27-genomes.json`. (c) and (d) **are with two
+  agents** (folders `liftoff-plus-model-calls-retest/` and `frame-weight-in-exon-decoder/`; their reports come
+  back to this session; check the numbers against their JSON before posting).
+- **Heads 256 wide:** 7019673 (score at 5,000) runs; 7018559 ends at about 22:00, then 7019551.
+- **`xhead-eval-fixed`:** the trainer said yes (654771561), merged it locally and pushes after the suite at about
+  21:20. Then: remove my worktree and the branch, move the row in the KronGenome ideas file.
+- **Other species:** the curation lead takes the base check into their own command; I keep the chains current and
+  count failed lifts once they have enough rows (answered 654774072). Their trap: name a destination build by its
+  accession (`canFam6` is not ROS_Cfam_1.0).
