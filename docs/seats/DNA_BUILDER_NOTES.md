@@ -6740,3 +6740,36 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   they wait for my word on what else differs. The assay-weight reading at 5,000 steps ended (7010687, 7010688,
   7010690). The repair arms' scores at 5,000 head steps ended (7011166, 7011167). The pair ended at 20,000.
 - **The order of the work is in the handoff** `$SCRATCH/kron-dna-build/handoffs/handoff-20261224-0643.md`.
+
+### State at 2026-12-24 07:06 CET: after the reset; the no-A100 list is posted to Anton (654587430); all three review files are in
+
+- **Answered the trainer** (654583368 under their 654535628): the two short head runs differ in the group list alone
+  (splice, genes and frame in all four groups); same seed, code ac2fb50, one cosine over 30,000 steps; labelled
+  updates at 10,000 head steps 1,309 against 5,286 for the gene head; `x_scale` (cli.py line 2026) gives a head in
+  one group of four a loss times four. The trainer's proposal to Anton for the long head run rests on it (654584682).
+- **Assay-weight runs at 5,000 steps: posted** (654583909, JEPA topic; `reply` refuses my own post ids, so `send`).
+  DNA states read PRO-cap 0.138 / 0.157 / 0.147 (control / columns times 4 / own target states), RNA-seq 462
+  0.181 / 0.190 / 0.192; the target state gained about 0.1 on RNA-seq and nothing on PRO-cap; no noise estimate, both
+  go on. The PRO-cap source's own target state reads PRO-cap 0.146 (random projection 0.742). Waiters for the
+  readings at 10,000 (7012432, done; jobs 7012495, 7012546, 7012587 on gpu4) and at 30,000 (7012433, test partition,
+  3 h limit from 06:50: **if the runs are not at 30,000 by 09:45 it dies; then run the `sub` lines by hand**).
+- **Repair arms at 5,000 head steps: posted** (654584092 under the trainer's 654529981): 20-percent arm +0.016
+  [-0.001, +0.035], kept-as-DNA-too -0.003 [-0.020, +0.009] against the twin's head run. Both head runs ended at
+  10,000 head steps (7010175, 7010176, exit 0); scores 7012618, 7012619 on gpu2: then `reading-megabase.py 10000`.
+- **Row to move in `docs/experiments/jepa-ideas.md` on main:** "Contact maps at 1 Mb" to "decided against" with D31
+  (the trainer's 654582530; I said this morning).
+- **The T2T ChIP unit is measured** (`$SCRATCH/kron-dna-build/t2t-chip-unit/`, the paper repository d4bcca8):
+  `chm13v2/chip-t2t-v1-bin128` has 44 outputs of its own under the head `chip492b` ("0 shared" in the head runs'
+  log), so no human output learns two units; median cell 0.5 to 1.0 against 0.3 to 0.4 in the hg38 stores; its 7 %
+  cells without a value are stored as 0 and `unobserved_contigs` is empty, so they train as 0 (hg38's empty cells
+  read 0 too). No rebuild. To do: the row in the KronGenome ideas file moves to tested.
+- **Review files** in `$SCRATCH/kron-dna-build/ideas/review-24dec/` and the paper repository
+  `notes/ideas/review-2026-12-24/` (d4bcca8; part 1 not yet copied): `jepa-review.md` (verdicts 20 fair, 9 retest
+  without an A100, 5 with, 27 not worth it), `krongenome-weak-tests-part1.md` (20 / 7 / 4 / 60),
+  `-part2.md` (25 / 25 / 1 / 36; its 20 "Data and species" rows come from the notes under the table and overlap
+  part 1). Part 1's reader ran the trainer's `avgstores/pair105k.py` on the login node (64-base against 32-base
+  bins at 80,000 steps: +0.006, -0.021 to +0.029); check it before quoting.
+- **Owed next:** the review post to Anton by about 08:50 (open five "retest" rows at their sources first; add the
+  trainer's nine); the CPU items 1 to 9 of the list post in its order; the 10,000-step readings; before 11:15 the
+  encoder at 200,000 at 30,000 head steps; the 23 % into the row on main and my two posts; the third gene-state
+  rescoring.
