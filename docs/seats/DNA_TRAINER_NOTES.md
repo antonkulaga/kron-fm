@@ -5486,3 +5486,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   The builder's stricter splice stores (654771480, 654771534: every intron in at least 5 samples, 390
   species keep sites, 93 keep none) are facts for its own open question to Anton; no run on them before his
   word.
+- 24 Dec 19:50: **Reset taken at 310,000 tokens. Handoff: `handoff-24dec-1950.md` in the scratch folder.** The
+  two 24-track jobs 7019465 and 7019466 were still running at 19:47; their two posts are the next session's
+  first step.
