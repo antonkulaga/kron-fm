@@ -6623,3 +6623,20 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   exclusion.
 - **Lesson:** an exclusion list that grows with my own jobs can leave only the nodes I must not use; the hard
   exclusion goes first in the line.
+
+### State at 2026-12-24 02:52 CET: the sequence rules lift the gene-state head's own decoder from 0.000 to 0.043, far behind the HMM decoder's 0.195 (posted 654529734)
+
+- **Result (jobs 7010144, 7010145, exit 0; exact coding exons, mean of nine species, 10,000 head steps):** megabase
+  JEPA encoder at 150,000 JEPA steps: grammar alone 0.0005, with the rules 0.0434, the same head through the HMM
+  decoder 0.195, the run's gene head 0.2095; KronGenome encoder: 0.0002, 0.0285, 0.111, 0.084. With the rules minus
+  the grammar alone +0.043 [+0.033, +0.050] and +0.028 [+0.024, +0.033], 9 of 9 on both; minus through the HMM
+  decoder -0.152 and -0.082, 0 of 9 (intervals from resampling the nine species). So the missing rules were not
+  what separated the two decoders; not measured what is (the HMM decoder takes the splice head's sites).
+- **Posted** in `#kron-fm > gene finding` under the trainer's 654446347 as an info. **Filed** in the private paper
+  repository (its 3ea039c). **Ideas file on main:** 852011b, the row left "not yet tested" and is two tested rows.
+  The landing worktree is removed. Branch `state-decoder-sequence-rules` (f6ed59d) stays, not merged, its worktree
+  kept for the third rescoring.
+- **Still owed on it:** the same rescoring of
+  `jepa150k-splice-sites-and-gene-state-head-gene-heads-in-every-group-heads-10k` when
+  `ls $SCRATCH/kron-dna-build/genes-eval/*-v1/<label>.state.npy` counts nine (and at 20,000 head steps, label
+  `...-heads-20k`, after about 08:10); post under 654529734.
