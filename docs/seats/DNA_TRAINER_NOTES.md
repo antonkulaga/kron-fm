@@ -4815,3 +4815,34 @@ everything is behind the 18-genome megabase run at equal steps.**
   the answer. **Owed: the answer under his message when it is in.**
   Pair at 10,000 head steps, 24 tracks: with the gene-state head 0.531, the pair's control 0.557 (7009899 at
   02:46). Gene finding of both still runs.
+- 24 Dec 03:17: **Anton decided (654533046, human decisions, 03:05): "I would cancel the twin run". Job 6990618
+  cancelled at 03:12 (it had not started); D31 in the ledger (e28d081); answered (654535182); the kept ask
+  `hd-contact-maps-control-run` re-kept opening ✅; state post and kept JEPA table brought to 03:15 (backups
+  `.bak-24dec-0315`).** Nothing is queued behind the long head run now. The recipe owed on 26 Dec comes without
+  the contact-map reading. **Still to tell the builder: the row "Contact maps at 1 Mb" of the JEPA ideas file
+  (line 166, "running") moves to "decided against" with D31.**
+  **Anton (654530522, 02:54): test at once the untested ideas that need no A100 card, and review the weak tests
+  of ideas that made no difference. D30 is the builder's entry, landed by me (186d31f; d69390a corrects two typos
+  in the quote; my first "done" named two commits before anything had landed, corrected in 654532456: check
+  `git log` before a done line).** Split agreed with the builder (654532156): it sorts the list (about 04:30,
+  folder `ideas/review-24dec` of its scratch) and leads the review (about 05:30); I run and score the tests that
+  use a launcher that exists. My nine weak tests are with it (654532061, `posts/weak-tests-of-my-runs-24dec.md`).
+  **26 of my pending variant tests of closed questions are at Nice=600** (context rows, context rows and extra
+  inputs, whole-annotation arm, the twin at 10,000 head steps), so new tests start first.
+  **Anton's question on longer training answered twice (654531218, then with numbers 654535372): the control at
+  10,000 / 20,000 / 30,000 steps reads 0.383 / 0.414 / 0.426 (7010293; minus itself at 30,000: -0.043 [-0.055,
+  -0.027] and -0.012 [-0.021, -0.005]), so each arm stands where the control stood 7,000 to 12,000 steps
+  earlier.**
+  **Builder's pair at 10,000 head steps, gene finding (7009897, 7009898; `gene_pairs.py`, nine of nine species):
+  the pair's control, gene heads in every group, exact exons 0.506; with the gene-state head 0.392 (behind on 9
+  of 9; coding AP 0.704 against 0.712; intron AP 0.801 against 0.790, ahead on 8 of 9). Against the earlier run
+  with the gene heads in one group (0.184) the control is ahead by 0.323 on 9 of 9; the long head run at 30,000
+  head steps has 0.492. 24 tracks 0.557 and 0.531. Posted to Anton and the builder (654535628,
+  `posts/gene-heads-in-every-group-10k.md`).** **Owed: once the builder says what else differs between its
+  control and the earlier splice run, ONE proposal to Anton for the long head run that joins the two open asks
+  (`hd-long-head-run-splice-sites`, `hd-long-head-run-evaluation-interval`) with the gene heads in every group;
+  lead with the changed fact. The pair at 20,000 head steps comes at about 08:00.**
+  Whole-annotation arm's binding against the twin: the twin's row is being read (7004512 ended 03:06).
+  **Quota at 03:01: the Fable weekly window is 98 % used (resets Fri 12:00 by the watcher's line; read it again,
+  never trust the time). I run on Fable: short turns from here, `wait-quota` at idle.**
+  The stack sampler ended at 03:01 (exit 0); the two log samplers were killed by me (exit 144, expected).
