@@ -172,6 +172,8 @@ class Source:
     (how often a step draws it), and where training may read: ``split`` (a per-base file, code 1 = training) or
     ``held_out`` (chromosomes left out). ``shares`` (optional): the name of a track encoder and predictor that every
     source with this name trains together (:func:`kron_dna.jtrack.module_names`); without it the source has its own.
+    ``store_scale`` (optional): store name -> a factor on that store's columns at the track encoder's input
+    (:func:`kron_dna.jtrack.store_scales`): the store's weight in the state the DNA side learns to predict.
 
     A spec with no ``stores`` is a genome without tracks: ``table`` is None, its windows come from every sequence
     with room (:func:`kron_dna.jtrack.split_contigs`; ``held_out`` absent: the prepared genome's own flags), and
@@ -483,7 +485,15 @@ def train(out: Path,
     except ValueError as e:
         raise typer.BadParameter(str(e)) from e
     dcfg = dna_recipe(d_model, n_layers, cell, n_heads, head_dim, tiers, window)
-    jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
+    for sp in specs:
+        if sp.get("store_scale") and srcs[sp["name"]].table is None:
+            raise typer.BadParameter(f"{sp['name']}: \"store_scale\" goes with track stores, and this source has none")
+    try:                                              # a source's "store_scale": its stores' factors, in table order
+        scales = {sp["name"]: J.store_scales(srcs[sp["name"]].table.names, sp.get("store_scale"))
+                  for sp in specs if srcs[sp["name"]].table is not None}
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from e
+    jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names, scale=scales[n],
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
                              sub=1, track_kind=track_kind, track_width=track_width,
                              track_layers=track_layers, track_heads=track_heads, pred_kind=pred_kind, pred_width=pred_width,
@@ -648,6 +658,11 @@ def train(out: Path,
            + (f" on {readout_cells} cells a window" if readout_cells else "") if readout_weight else "")
         + f"; windows of {window} bases x {batch}")
 
+    for n_ in names:
+        if scales[n_]:
+            say(f"scaled: {n_}: at the track encoder's input "
+                + ", ".join(f"{s_} x {g_:g}" for s_, g_ in zip(srcs[n_].table.names, scales[n_]) if g_ != 1.0)
+                + "; every other store x 1")
     for n_, line in group_lines.items():
         say(f"merged: {n_}: {line}")
     for k_, v in shared.items():

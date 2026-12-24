@@ -543,6 +543,83 @@ def test_track_encoder_ignores_what_an_uncovered_channel_holds():
     assert not torch.allclose(enc(x)[1], enc(y)[1], atol=1e-6)
 
 
+def test_store_scales_follow_the_table_s_order_and_all_ones_is_no_scale():
+    names = ["dnase", "rna", "procap"]
+    assert J.store_scales(names, {"procap": 3, "rna": 2.0}) == [1.0, 2.0, 3.0]
+    assert J.store_scales(names, None) == [] and J.store_scales(names, {}) == []
+    assert J.store_scales(names, {"rna": 1.0, "procap": 1}) == []            # the control: the run without the key
+    with pytest.raises(ValueError, match="cage: not among the source's stores"):
+        J.store_scales(names, {"cage": 2.0})
+    for bad in (0, -1.0, float("nan"), float("inf"), "2", True):
+        with pytest.raises(ValueError, match="rna: a positive number"):
+            J.store_scales(names, {"rna": bad})
+
+
+@pytest.mark.parametrize("kind", ["conv", "fixed"])
+def test_a_scaled_store_reaches_the_first_layer_multiplied_and_nothing_else_changes(kind):
+    plain_c = dict(channels=[3, 2], d_z=8, track_width=16, track_layers=1, track_kind=kind)
+    torch.manual_seed(0)
+    plain = J.TrackEncoder(J.JTrackConfig(**plain_c)).eval()
+    torch.manual_seed(0)
+    scaled = J.TrackEncoder(J.JTrackConfig(**plain_c, scale=[1.0, 3.0])).eval()
+    torch.manual_seed(0)
+    ones = J.TrackEncoder(J.JTrackConfig(**plain_c, scale=[1.0, 1.0])).eval()
+    assert plain.gain is None and ones.gain is None                          # no factor: no multiplication at all
+    assert scaled.gain.tolist() == [1.0, 1.0, 1.0, 3.0, 3.0]
+    assert "gain" not in scaled.state_dict()                                 # from the configuration, not a state
+    assert {k: v.shape for k, v in plain.state_dict().items()} == {k: v.shape for k, v in scaled.state_dict().items()}
+    x = torch.rand(2, 16, 5)
+    for enc in (plain, scaled, ones):
+        enc.inorm.calibrate(enc.features(x))
+    cov = torch.tensor([[True, True, True, True, False], [True] * 5])
+    assert torch.equal(ones(x, cov)[1], plain(x, cov)[1])
+    xn = plain.normalised(x)
+    assert torch.equal(scaled.normalised(x), xn)                             # what a readout answers is not scaled
+    by_hand = xn * torch.tensor([1.0, 1.0, 1.0, 3.0, 3.0])
+    assert torch.allclose(scaled(x, cov)[1], plain(by_hand, cov, normalised=True)[1], atol=1e-6)
+    assert not torch.allclose(scaled(x, cov)[1], plain(x, cov)[1], atol=1e-4)
+    y = x.clone()
+    y[0, :, 4] = 7.0                                                         # an uncovered column of the scaled store
+    assert torch.allclose(scaled(x, cov)[1][0], scaled(y, cov)[1][0], atol=1e-6)
+
+
+def test_a_table_finer_than_the_encoder_scales_every_sub_cell_of_the_store():
+    enc = J.TrackEncoder(J.JTrackConfig(channels=[2, 1], sub=2, d_z=4, track_kind="fixed", scale=[1.0, 2.0]))
+    assert enc.gain.tolist() == [1.0, 1.0, 2.0, 1.0, 1.0, 2.0]               # as ``signed`` is laid out: per sub-cell
+
+
+def test_a_scaled_store_takes_a_larger_share_of_a_state_that_has_no_room_for_all():
+    """What the option is for: 4 columns of one store beside 60 of another, in a state of 8 numbers. A linear
+    readout of the small store's columns from the state recovers more of them once the store is scaled up."""
+    g = torch.Generator().manual_seed(1)
+    x = torch.randn(1, 4096, 64, generator=g)                                # already centred, spread 1
+
+    def recovered(scale):
+        enc = J.TrackEncoder(J.JTrackConfig(channels=[4, 60], d_z=8, track_kind="fixed", scale=scale, seed=0))
+        z = enc(x, normalised=True)[1][0]
+        zc, y = z - z.mean(0), x[0, :, :4]
+        fit = zc @ torch.linalg.lstsq(zc, y).solution
+        return float(1 - (y - fit).pow(2).sum() / y.pow(2).sum())            # the share of the store's variance
+
+    plain, up = recovered([]), recovered([4.0, 1.0])
+    assert plain < 0.25                                                      # 8 numbers for 64 columns: about an eighth
+    assert up > plain + 0.3
+
+
+def test_a_scale_that_does_not_fit_the_stores_is_refused():
+    with pytest.raises(ValueError, match="scale has 1 factors for 2 stores"):
+        J.TrackEncoder(J.JTrackConfig(channels=[3, 2], scale=[2.0]))
+    with pytest.raises(ValueError, match="a positive number"):
+        J.TrackEncoder(J.JTrackConfig(channels=[3, 2], scale=[2.0, 0.0]))
+
+
+def test_a_checkpoint_from_before_the_scale_is_the_run_without_it():
+    saved = J.JTrackConfig(channels=[3, 2]).to_dict()
+    del saved["scale"]
+    assert J.filled(saved) == J.JTrackConfig(channels=[3, 2]).to_dict()
+    assert J.filled(saved) != J.JTrackConfig(channels=[3, 2], scale=[1.0, 2.0]).to_dict()
+
+
 def test_running_norm_uses_the_genome_s_statistics_not_the_window_s():
     n = J.RunningNorm(3)
     g = torch.Generator().manual_seed(0)

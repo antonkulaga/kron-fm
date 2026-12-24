@@ -47,6 +47,8 @@ class JTrackConfig:
     signed: list = field(default_factory=list)     # per store: its columns are signed and already standardised
                                                    # (per-CpG methylation), so they skip log1p and the running
                                                    # statistics; empty: none
+    scale: list = field(default_factory=list)      # per store: a factor on its columns at the track encoder's input,
+                                                   # after centring and scaling (:func:`store_scales`); empty: all 1
     d_dna: int = 384            # width of the DNA encoder's states
     d_z: int = 128              # width of the shared space (track states and their predictions)
     cell: int = 64              # bases per cell: the DNA encoder's step
@@ -85,6 +87,26 @@ def filled(saved: dict) -> dict:
     option's default, so it is the same run, where comparing the dicts as saved refused it (found 20 Dec 2026,
     the day ``pred_kind`` and ``track_heads`` were added)."""
     return JTrackConfig(**saved).to_dict()
+
+
+def store_scales(names: list, given: dict | None) -> list:
+    """A source's ``"store_scale"`` (store name -> factor) as the list :class:`JTrackConfig` takes, in the table's
+    order: 1 for a store the source does not name. Returns ``[]`` when no store is given a factor other than 1, so
+    a list that says 1 for every store is the same run as one that says nothing (the control of a run with
+    factors). Raises ValueError for a name that is not a store of the source, and for a factor that is not a
+    positive number."""
+    given = dict(given or {})
+    unknown = sorted(set(given) - set(names))
+    if unknown:
+        raise ValueError(f"\"store_scale\" names {', '.join(unknown)}: not among the source's stores "
+                         f"({', '.join(names)})")
+    out = []
+    for n in names:
+        v = given.get(n, 1.0)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0:
+            raise ValueError(f"\"store_scale\": {n}: a positive number, got {v!r}")
+        out.append(float(v))
+    return out if any(v != 1.0 for v in out) else []
 
 
 # ---------------------------------------------------------------------------------------------------------- data
@@ -373,7 +395,15 @@ class TrackEncoder(nn.Module):
     of its own for the convolutions, each row its own segment: a cell's state may then hold anything measured in
     its window, where conv's three convolutions reach 14 cells to each side and the rest of the window enters only
     through the two statistics of each group norm. Call it in the run's precision (the caller's
-    autocast), as the DNA core is; ``h`` comes back in full precision."""
+    autocast), as the DNA core is; ``h`` comes back in full precision.
+
+    ``scale`` (per store, :func:`store_scales`): the store's centred and scaled columns are multiplied by its
+    factor before the first layer. The JEPA's loss has no term per track: it compares the state ``z`` with its
+    prediction from DNA, so an assay counts in that loss by the share of ``z`` it takes, and with a stopped target
+    nothing but the terms that keep ``z`` spread out trains this encoder. Every column arrives at spread 1, so a
+    store's pull on ``z`` goes with its number of columns; a factor of 2 gives each of its columns the spread of
+    four. :meth:`normalised` is not scaled: what a readout head answers and what a fused model is shown stay as
+    they are. No factor, or 1 for every store: nothing is multiplied."""
 
     def __init__(self, c: JTrackConfig) -> None:
         super().__init__()
@@ -385,6 +415,14 @@ class TrackEncoder(nn.Module):
         mask = torch.cat([torch.full((int(k),), bool(f)) for k, f in zip(c.channels, flags)]
                          or [torch.zeros(0, dtype=torch.bool)]).repeat(self.sub)
         self.register_buffer("signed", mask, persistent=False)     # from the configuration, not a learned state
+        gains = [float(g_) for g_ in (c.scale or [])]
+        if gains and len(gains) != len(c.channels):
+            raise ValueError(f"scale has {len(gains)} factors for {len(c.channels)} stores")
+        if any(not math.isfinite(g_) or g_ <= 0 for g_ in gains):
+            raise ValueError(f"a store's scale is a positive number, got {gains}")
+        scaled = any(g_ != 1.0 for g_ in gains)                    # no store scaled: the input is read as it was
+        self.register_buffer("gain", torch.cat([torch.full((int(k),), g_) for k, g_ in zip(c.channels, gains)]
+                                               ).repeat(self.sub) if scaled else None, persistent=False)
         if self.kind == "fixed":
             g = torch.Generator().manual_seed(int(c.seed))
             self.register_buffer("proj", torch.randn(n, c.d_z, generator=g) / math.sqrt(max(n, 1)))
@@ -433,6 +471,8 @@ class TrackEncoder(nn.Module):
             x = self.normalised(x)
         if covered is not None:                                   # an uncovered channel reads as its genome mean
             x = x * covered.repeat(1, self.sub).unsqueeze(1).to(x.dtype)
+        if self.gain is not None:                                 # a store's weight in the state: its columns' spread
+            x = x * self.gain.to(x.dtype)
         if self.kind == "fixed":
             z = (x @ self.proj).transpose(1, 2)                   # [B, d_z, cells]
             z = self.norm(z).transpose(1, 2)
