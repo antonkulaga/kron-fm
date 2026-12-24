@@ -4613,3 +4613,25 @@ everything is behind the 18-genome megabase run at equal steps.**
   decisions ledger whole and returns every KronGenome comparison with its line numbers; I check each row I use
   against the lines before it goes out. Two background waits read the binding row and the gene pair when their
   jobs end.
+- 24 Dec 01:53: **The context run's binding at 30,000 head steps (asb 7008181 and 7008182, last shard 01:43, read
+  01:45 with `report_one.sh`): 0.691 on all sites, 0.687 on chr8 and chr9; the frozen run 0.695 / 0.689 (noise
+  0.01). The lead of 10,000 head steps (0.677 against 0.642) is gone. The question of training the context rows
+  is CLOSED; no ask to Anton; head runs on a JEPA encoder keep the encoder frozen.**
+  **The third short head run (context rows and extra inputs) on gene finding at 30,000 head steps (7009184,
+  ended 01:49, nine of nine species): exact exons 0.294 against the frozen run's 0.307 (ahead on 2 of 9, the
+  shrew and the common lizard), coding AP 0.708 against 0.719 (1 of 9), intron AP 0.796 against 0.810 (1 of 9),
+  genic F1 0.679 against 0.694 (3 of 9); against the context run within 0.004 on every measure.**
+  Posted to the builder in JEPA (654515879, `posts/context-rows-closed-30k.md`), with the sentence for the note
+  in the JEPA ideas file (the builder edits it). Row sent to the writer (654516073,
+  `posts/results-for-the-writer-24dec-0155.md`). Kept JEPA table re-kept at 01:52 (backup `.bak-24dec-0150`):
+  the context run's binding, the third run's section, the frozen run's variant row at 30,000, and the builder's
+  reading of the encoder at 200,000 JEPA steps at 10,000 head steps (654513220: 0.560, ahead of 150,000 by
+  +0.018 [+0.004, +0.026], level with 100,000; the builder does not read it as a gain yet; 30,000 head steps at
+  about 10:00).
+  Queue at 01:34: the third run's variant tests set to Nice=80 and the whole-annotation arm's to Nice=90, so
+  the long head run's and the context run's remaining tests (Nice=60) go first. The long head run's HAR
+  (7007774, gpu3) and vexseq (7007775, gpu2) started at about 01:45 and 01:50. `report_one.sh` prints "merge
+  fail" for tests without shards and leaves no `pred` folder (checked again).
+  **Still owed: HAR, vexseq, eQTL, MFASS of the context run (7008183 to 7008188) and all variant tests of the
+  third run (7009176 to 7009183) into the kept table when in; a new post only if one is ahead of the frozen run
+  by more than its noise. The KronGenome list to Anton by about 05:00.**
