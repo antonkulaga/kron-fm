@@ -5233,3 +5233,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   framep14-380k`, one more row under 654587430.**
   Still open: the DNA tests (pid 2444339, 30 minutes in at 08:42) -> push main; rates of 7013164, 7013165,
   7013226 (no `metrics.csv` row yet at 08:40); the state post.
+- 24 Dec 08:47: State post brought to 08:50 (backup `state.md.bak-24dec-0850`): the joint run, the three edited
+  copies, the track-heads run, the layer readout, the repair arms' gene finding. Session waiters: b38mrw607
+  (the DNA tests' end, pid 2444339 -> push main on a pass), bnoem445q (first `metrics.csv` row of 7013164,
+  7013165, 7013226 -> their job comments). The job watcher brings the ends of 7013023, 7013024 (14 mammals,
+  about 09:05) and 7013478 (the 2 to 30 kb copy, about 09:15).
