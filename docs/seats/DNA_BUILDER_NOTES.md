@@ -7436,3 +7436,27 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   the trainer said yes** (654827084), merged it locally (6eb4da4) and pushes at about 01:35 after the suite; the
   board's HMM column stays. **Then:** remove `.worktrees/hmm-frame-weight-chosen` and the branch, local and
   remote. I told them I add no commit to main before their push (the ideas worktree waits until then).
+
+### State at 2026-12-25 00:31 CET: my "heads 256 wide" head run tested nothing; corrected; the real test runs
+
+- **The fault (found when Anton asked at the terminal whether wide heads have a potential for a from-scratch
+  run):** `heads-megabase-width.sbatch` changed `--xhead-hidden`, which only MLP heads read
+  (`genome.py`: `xhead_kind == "kron"` builds `KronHead(..., c.xhead_width, ...)`). Both checkpoints at 10,000
+  hold 81,859,103 parameters and the same head shapes; both logs say 23,458,346 trained; both runs have
+  `--seed 0`. So jobs 7018559 and 7021893 are a REPEAT of the control (job 6998862).
+- **Corrected:** 654830428 under Anton's 654530522 (red circle); 654798834 edited with the correction on top;
+  654776697 (the 5,000 post) is named in the correction, not edited (its text is not in my ledger). The ideas
+  note of "Heads 256 wide, where the control has 128" is rewritten in `.worktrees/ideas-files-24dec`, NOT
+  committed: I told the trainer I push nothing to main before their push at about 01:35. **Then:** commit, rebase,
+  push `HEAD:main`.
+- **What the pair shows:** rerun noise of the head run on the 24 tracks: -0.010 [-0.020, +0.004] at 5,000 and
+  +0.015 [+0.003, +0.025] at 10,000; the window interval does not cover it.
+- **The 21 Dec short test is real** (`--xhead-width 256`, read in `headfit-apart/wider-heads-one-layer/manifest.txt`):
+  +0.021 [+0.002, +0.035], one seed, 563 updates a head.
+- **Running:** **7023409**, the real test (`heads-megabase-xwidth.sbatch`, `XWIDTH=256 STOP=10000`, folder
+  `fresh-kronlstm-heads-256-wide-on-the-frozen-megabase-jepa-encoder-at-150000-steps`; a guard cancels it if
+  the trained parameters equal 23,458,346: read "GUARD ok" in its log); scores **7023410** (5,000) and
+  **7023411** (10,000), `score-xwidth.sbatch`, results `step<K>-kronlstm-heads-256-wide-minus-heads-128-wide.json`.
+  **7021893** goes on to 30,000 as a noise measure (comment changed), score **7021894**; Anton may say cancel.
+- **Lesson:** before a run that changes one setting, compare its parameter count or the changed shapes with the
+  control's in the first log lines.
