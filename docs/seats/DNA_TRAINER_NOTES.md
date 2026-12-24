@@ -4677,3 +4677,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   at 30,000 steps, about half an hour of a small card; the probe lacks the option (the builder's code); a new
   experiment, so it starts on his yes. **Not started. On his yes: ask the builder for the option in
   `fused-probe`, then three rows with `--hide 750` on `fuse-readout-30k`.**
+  02:05: the ask is copied to human decisions, red, kept as `hd-shared-decoder-check`
+  (`posts/hd-shared-decoder-check.md`): yes = three probe rows after the builder's option; default no for now.
+  **On his answer: re-keep it opening ✅ (or ↩️), and write the D-entry (next is D29) if he decides.**
