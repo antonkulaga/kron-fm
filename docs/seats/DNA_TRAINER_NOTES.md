@@ -5614,3 +5614,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   Suite 7023030 started 00:27 after waiting on the core cap: about 01:40. The builder put efce2e9 (one row of
   an ideas file) on origin's main: merge it before the push.
   **Reset taken at 315,000 tokens. Handoff: `handoff-25dec-0040.md` in the scratch folder.**
+- 25 Dec 00:58 (by `date`): **New session after the reset of 00:40 (handoff `handoff-25dec-0040.md` read; seat
+  taken from `~/desk`).** Done since:
+  **5-layer JEPA posted in JEPA under 654768679 as 654835268 (`S/posts/five-encoder-layers-at-30k.md`): 0.427
+  against the 9-layer control's 0.438 at 30,000 steps, -0.012 [-0.017, -0.004], ahead on 8 of 24 tracks;
+  PRO-cap, polyA and total RNA down, ATAC-seq and histone not told apart; 0.53 s a step against 0.75.** Job
+  7019868 ended 00:50 with its `checkpoint-step30000.pt`; readout 7023546 took 4.5 minutes. Row added to the
+  kept table `jepa-experiments` (backup `.bak-25dec-0057`). Closed; no further run started on it (a 5-layer
+  encoder that keeps the long heads is the builder's to ask for).
+  Megabase JEPA at step 294,250 at 00:44, 1.01 s a step: ends about 02:25.
+  Species-id run 7023483: record written 00:46, no step logged at 00:57 (the check needed 24 minutes for its
+  20 steps, the compile in them). **Owed: its pace from the first logged steps.**
