@@ -5200,3 +5200,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   0.487 (+0.018 [+0.010, +0.027]), 0.475 at 384 components.** In the megabase JEPA the same gain is +0.033.
   Builder (654606388) agrees with my reading of the genome file: the joint run changes the head, and the five
   falcons are the only loss.
+- 24 Dec 08:36: **Reset taken at the 300,000-token nudge (303,791 tokens after 45 minutes; a dozen of the wakes
+  were variant-test shards). Handoff: `handoff-24dec-0840.md` in the scratch folder; it lists the four things
+  to do first and what each later job owes.** Since 08:20: **gene finding of the check-row model (7013162):
+  0.625 exact exons against the intact model's 0.655 on eight species, behind on eight of eight (genic F1 0.717
+  from 0.797), so gene finding feels the memory beyond 2 kb;** the band of 30 kb and longer (7013288) still
+  runs. Joint check 7013313 still ran at 08:35 (16 minutes in). The DNA tests (pid 2444339) still ran; main is
+  not pushed. No step line yet in 7013164, 7013165, 7013226.
+  **Running jobs and their watchers:** the seat's job watcher covers every `kron-dna-*` job. Shell waiters
+  alive at 08:35: 1741983 (assay-weight readout at 30,000), 1744503 and 1744505 (long run's boards at 50,000 and
+  100,000), 1809829 and 1809830 (131 kb readouts), 2096231 and 2314539 (megabase readout at 250,000), 2352077 to
+  2352082 and 2389720, 2389721 (boards of the three new head runs).
+  Cluster facts for the rigger: none new (that GPUrequeue packs jobs onto gpu1 and gpu2 follows from the
+  unscheduled cards its inventory already states; gpu8 to gpu10 have 191 GB, the others 768 GB, by `sinfo`).
