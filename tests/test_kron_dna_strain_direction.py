@@ -73,3 +73,23 @@ def test_a_finer_head_is_pooled_to_the_store_cells_in_linear_signal():
     import pytest
     with pytest.raises(ValueError, match="do not divide"):
         SD.to_cells(sig, 3)
+
+
+def test_the_chunked_read_of_a_window_equals_the_whole_pass(monkeypatch):
+    """--chunk (for a megabase window on an 11 GB card) must give the head outputs of one forward pass."""
+    import torch
+
+    import kron_core.blocks
+    from kron_core.testing import CausalMixer
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", CausalMixer)
+    from test_kron_dna_split import small
+    m = small("v2", xheads=[["dnase", 3], ["genes", 14]], xhead_kind="kron", xhead_bin=4, xhead_width=64).eval()
+    L, span = 2048, (512, 1024)
+    seq = torch.randint(0, 5, (L,), generator=torch.Generator().manual_seed(0))
+    ctx = torch.zeros(1, dtype=torch.long)
+    with torch.no_grad():
+        whole = SD.head_on_window(m, seq, ctx, span, "dnase", 2)
+        assert m.x_span != span                                        # the whole pass puts the model's span back
+        chunked = SD.head_on_window(m, seq, ctx, span, "dnase", 2, chunk=256)
+    assert whole.shape == chunked.shape and whole.ndim == 1
+    assert torch.allclose(chunked, whole, rtol=1e-5, atol=1e-4), float((chunked - whole).abs().max())

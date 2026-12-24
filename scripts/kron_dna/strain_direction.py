@@ -152,6 +152,27 @@ def to_cells(sig: np.ndarray, cells: int) -> np.ndarray:
     return np.log1p(np.expm1(sig.astype(np.float64)).clip(min=0).reshape(cells, -1).mean(1)).astype(np.float32)
 
 
+def head_on_window(model, seq, ctx, span: tuple[int, int], head: str, channel: int, chunk: int = 0):
+    """The head's raw outputs for one channel on bases ``span`` of the window ``seq`` (``[L]`` base codes), as
+    ``[positions]``. ``chunk`` 0: one forward pass with ``model.x_span = span``. Otherwise the encoder runs ``chunk``
+    bases at a time (``evalkit.forward_capped``, equal to the whole pass up to round-off), which fits a megabase
+    window on an 11 GB card: one whole pass at 1 Mb ran out of memory there (job 7012839, 24 Dec)."""
+    import torch
+
+    from kron_dna import evalkit as EK
+    if chunk:
+        last = EK.forward_capped(model, seq, ctx, span, chunk)
+    else:
+        keep, model.x_span = model.x_span, span
+        try:
+            model(seq[None], torch.zeros(1, seq.shape[-1] // 2 ** model.config.n_down, dtype=torch.long,
+                                         device=seq.device), ctx)
+        finally:
+            model.x_span = keep
+        last = model.last_x
+    return last[head][0].float()[:, channel]
+
+
 @app.command()
 def predict(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT"),
             head: str = typer.Option(...), channel: int = typer.Option(..., help="the head's output channel of the track"),
@@ -159,7 +180,9 @@ def predict(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
             genome: list[str] = typer.Option(..., help="the reference first, then each strain"),
             context: int = 1048576, device: str = "cuda", dtype: str = "bf16",
             context_id: int = typer.Option(0, help="the species id the run gave these genomes (the third field of "
-                                           "its --genome spec; 0: the primary's)")) -> None:
+                                           "its --genome spec; 0: the primary's)"),
+            chunk: int = typer.Option(0, help="run the encoder this many bases at a time (head_on_window), for a "
+                                              "megabase context on an 11 GB card; 0: one forward pass")) -> None:
     """The head's log1p signal per cell on every window, from each genome's own bases."""
     import torch
     import torch.nn.functional as F
@@ -179,7 +202,6 @@ def predict(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
         model = model.to(dev).eval()
         model.x_active = {head}
         model.x_span = (flank, flank + WIN)
-        unit = 2 ** model.config.n_down
         dst.mkdir(parents=True, exist_ok=True)
         t0 = time.time()
         for g in genome:
@@ -192,11 +214,9 @@ def predict(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=
             for k, r in enumerate(win.iter_rows(named=True)):
                 off = int(r["bases_offset"])
                 seq = torch.from_numpy(codes_at(bases, contigs, r["chrom"], off, off - flank, off + WIN + flank)).to(dev)
-                seg = torch.zeros(1, context // unit, dtype=torch.long, device=dev)
                 ctx = torch.full((1,), context_id, dtype=torch.long, device=dev) if model.config.n_contexts > 0 else None
                 with torch.no_grad(), EK.autocast(dev, dtype):
-                    model(seq[None], seg, ctx)
-                p = model.last_x[head][0].float()[:, channel]
+                    p = head_on_window(model, seq, ctx, (flank, flank + WIN), head, channel, chunk)
                 if p.shape[0] % (WIN // BIN):
                     raise typer.BadParameter(f"head {head} gives {p.shape[0]} values per window, not a multiple of "
                                              f"{WIN // BIN} cells")
