@@ -7431,3 +7431,8 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **2026-12-25 00:05 CET: the daily line of 25 Dec is posted** (654825881) and the diary has the evening of 24 Dec. The head
   run 7021893 passed step 14,000 at 00:04; nothing else of mine runs. No answer yet from the trainer (654808735,
   654801894, `xhead-eval-fixed`) or from astra (654796520).
+- **00:17 CET (25 Dec): `xhead-eval-fixed` is on main** (the trainer's c5925ff, 654826569): worktree and both
+  branches removed; its ideas row says "on main, no run has used it yet" (main efce2e9). **The decoder branch:
+  the trainer said yes** (654827084), merged it locally (6eb4da4) and pushes at about 01:35 after the suite; the
+  board's HMM column stays. **Then:** remove `.worktrees/hmm-frame-weight-chosen` and the branch, local and
+  remote. I told them I add no commit to main before their push (the ideas worktree waits until then).
