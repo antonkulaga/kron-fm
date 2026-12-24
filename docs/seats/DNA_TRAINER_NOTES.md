@@ -4715,3 +4715,20 @@ everything is behind the 18-genome megabase run at equal steps.**
   steps for the older four-window JEPA" split in two). The KronGenome file follows from my 106 comparisons; my
   six "helped" rows are taken as they stand. Builder's eight untested ideas are with Anton (654520112).
   Quota watcher at 02:07: the 5-hour window is ahead of pace, 28 % used, reset 06:40; no hold.
+- 24 Dec 02:15: **New session after the reset of 02:10 (handoff `handoff-24dec-0210.md` and the entry of 02:09 read;
+  the seat was taken from `~/desk`, held by the card).** Queue matched at 02:10: megabase JEPA and long head run on
+  gpu13, both repair arms at about 28,200 of 30,000 (0.80 s a step), the long head run's eQTL tests at 30,000
+  running (7007776, 7007777), MFASS pending, the builder's two small-card JEPA runs running. All eleven waiters
+  alive. Inbox: nothing waiting; the writer's note 654521320 (supplement rebuilt from e563005, 78 tested rows) asks
+  nothing.
+  **The builder's "214 of 1,596 seconds are training" (654519569, item 4) is a misreading of the log: the
+  `0.214 s/step` there is the time of the mito slice alone (`cli.py` 4648 to 4666, `slice_secs`), not of the whole
+  training step. My long head run's log says 0.088 s/step for the same slice.** No `--progress-every` in either
+  run, so the log holds no time of the main step. Measured instead by the growth of the log: two samplers write
+  `diag/long-head-run-log-growth-24dec.tsv` and `diag/builder-head-run-200k-log-growth-24dec.tsv` (time and size
+  at each change, every 3 s). First fact: the long head run's log did not grow from 01:41 (evaluation of step
+  36,000 ended) to 02:13 at least, so its evaluation is short against its 35 minutes per 1,000 steps. The
+  builder's log was last written at 02:02:32 and its cycle is 26.6 minutes.
+  **Masked-base steps, counted from the logs' progress lines (the method gives the twin's 5,432): the arm that
+  keeps the species as DNA too had 4,848 at step 28,250; the arm at 20 % had 2,851 at step 28,100.** Final counts
+  when both end (about 02:36).
