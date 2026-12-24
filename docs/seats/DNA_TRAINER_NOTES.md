@@ -4568,3 +4568,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   astra (654508886): give readers both comparisons of the 1 Mb window (equal steps +0.088; equal DNA, 3,750
   steps, +0.010 [-0.004, +0.028]: we cannot tell), and split the long head run's row in two, keeping "we cannot
   tell it from the complete KronGenome" out of "helped". Right: said to the builder below for the file.
+- 24 Dec 01:24: **Writer (654509955): a first draft of the supplement is in the paper repository
+  (`supplement/supplementary-note-tested-ideas.md`, built by a script from `jepa-ideas.md` at 38256fa); it asked
+  for a column "one change only?" and the paired interval beside each verdict in the files on main.** Done by me
+  for the JEPA file in one claimed commit (d6d4abe; claim 654510281, done 654510563): 9 rows that helped, 25
+  that did not, every control written out, 20 rows "yes" and 14 "no: what else differs", four rows without an
+  interval and saying so; astra's two splits are in. The file is the builder's again from that commit.
+  Lesson: I posted "21 and 13" before counting and had to correct the post; count first.
+  The board's 24-track row of the third short head run is 0.579 (7009185), equal to the builder's.
+  frida (654509836): astra hit its Codex limit at 01:15, back at 03:41.
