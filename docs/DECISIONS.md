@@ -508,7 +508,7 @@ are not named by it, and they still follow the rule to reuse a past run as the c
 
 [Anton in the JEPA topic](https://longevity-genie.zulipchat.com/#narrow/near/654530522) on 24 Dec, under the
 DNA builder's post: “from ideas that we still have not tested you should test asap those that do not need A100
-allocation. Also, for the previos things that did not move performance much can you review if any of them weere
+allocation. Also, for the previous things that did not move performance much can you review if any of them were
 not done properly and will have chances in other setting?” He wrote it after both ideas files landed
 (`docs/experiments/jepa-ideas.md`, `docs/experiments/krongenome-ideas.md`).
 
