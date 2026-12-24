@@ -503,3 +503,26 @@ Rejected: a twin for every change, which is the cleaner evidence and which the c
 
 The DNA trainer's reading, not Anton's words: the entry is about the A100 cards. Short tests on the small cards
 are not named by it, and they still follow the rule to reuse a past run as the control before training a new one.
+
+## D30 — Untested ideas that need no A100 card are tested at once; weak tests of ideas that made no difference are reviewed (2026-12-24)
+
+[Anton in the JEPA topic](https://longevity-genie.zulipchat.com/#narrow/near/654530522) on 24 Dec, under the
+DNA builder's post: “from ideas that we still have not tested you should test asap those that do not need A100
+allocation. Also, for the previos things that did not move performance much can you review if any of them weere
+not done properly and will have chances in other setting?” He wrote it after both ideas files landed
+(`docs/experiments/jepa-ideas.md`, `docs/experiments/krongenome-ideas.md`).
+
+Decided: the DNA builder sorts the untested ideas of both files by what they need, and starts those that need a
+small card or no card, the cheapest and most decisive first, against runs that exist. It also reviews the rows
+under "made no difference, or hurt" for tests that were not fair (several changes at once, too few steps, a part
+with too few updates, no interval, an older model design) and names the setting in which each such idea would get
+a fair test, with its cost.
+
+Why: the small cards are usually free while the six A100 cards are not (D29), and a weak test can bury an idea
+that works.
+
+Rejected: waiting with every untested idea until an A100 card is free, and reading a "no difference" row as final
+without looking at how it was tested.
+
+The DNA builder's reading, not Anton's words: a retest that needs an A100 card is listed with its cost and waits
+for his word, as D29 says; a retest on a small card starts without asking.
