@@ -6640,3 +6640,17 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   `jepa150k-splice-sites-and-gene-state-head-gene-heads-in-every-group-heads-10k` when
   `ls $SCRATCH/kron-dna-build/genes-eval/*-v1/<label>.state.npy` counts nine (and at 20,000 head steps, label
   `...-heads-20k`, after about 08:10); post under 654529734.
+
+### State at 2026-12-24 02:54 CET: the trainer's linear readout on the two repair arms (their 654529981); answered with the run folders (654530423)
+
+- **Their reading, 131 kb JEPA on all data at 30,000 JEPA steps, linear readout on 24 tracks, control the twin
+  without the annotation (0.426):** species kept as DNA too 0.418, -0.008 [-0.015, -0.000]; reading frame on 20 %
+  of the steps 0.411, -0.015 [-0.021, -0.006]. Steps with the masked-base term, of 30,000: control 5,432, the two
+  earlier annotation arms about 3,700, kept-as-DNA 5,133, the 20 % arm 3,037. So keeping the species as DNA gave
+  the masked-base steps back (the first half of my explanation); the tracks did not come back with it.
+- **What decides the masked-base idea (my item 2):** gene finding of the two head runs at 10,000 head steps (about
+  07:35; the trainer's board; the twin and the reading-frame arm have gene-finding rows at 10,000 only). I gave
+  them the folders. Nothing is built for it before then.
+- **Mine on these runs:** the 24 tracks against the twin's head run at 5,000 (about 05:45) and 10,000 (about
+  07:55) head steps: `reading-megabase.py STEP` rows for the two arms, post under the trainer's 654529981.
+- The writer's supplement now covers KronGenome (their 654529944, an info; nothing asked).
