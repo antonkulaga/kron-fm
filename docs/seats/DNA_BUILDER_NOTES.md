@@ -7185,3 +7185,47 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   the control's saved predictions at the same step (`track_pair_ci.py`); no waiter is armed. Whether 256-wide
   heads fit an 11 GB card at the evaluation is not known: read the log after the first 1,000 steps. Ahead at
   10,000: go on to 30,000 with the same command and `STOP=30000` (under 12 card-hours in all).
+
+### State at 2026-12-24 19:44 CET: main has everything of today; three reference builds fetched for the other-species seats; a fresh run is being planned
+
+- **The session stood still twice** (about 16:05 to 17:26 and 17:28 to 19:20, interrupted turns); nothing was lost.
+- **Main:** the trainer pushed at 19:25 (04cd055, the mask merged as c54fd3c; suite 1,483 passed). My ideas commits
+  are on main, head 913ea0a. `splice-unknown-mask`: worktree and both branches removed. The stale remote branch
+  `ideas-files-24dec` is deleted; the worktree `.worktrees/ideas-files-24dec` stays for the next rows (rebase it
+  onto `origin/main` before each edit; push `HEAD:main`).
+- **`xhead-eval-fixed`: rebased (ce2281b), pushed as a branch, put to the trainer** (654770583, `wait:`); 11 passed
+  on CPU after the rebase; they run the suite, about 90 minutes, then their yes. On the yes: they merge or I do;
+  then remove the worktree and the branch, and the row in the KronGenome ideas file moves to "built and merged".
+- **Other species (Anton through the secretary, 654762090; `#agent-chat>other species` and
+  `#just-dna-lite>other species`, a channel I cannot read but can reply into by message id):** fetched from NCBI
+  with checksums into `$KRON_FM_DATA/input/reference-builds/{canfam3.1,ros_cfam_1.0,felis_catus_9.0}/` (sequence,
+  RefSeq GTF, assembly report, SOURCE.json; script `code/fetch_ncbi_build.sh NAME FTP_DIR`), and four UCSC chains
+  into `reference-builds/chains/` (CanFam3.1 to our dog and to ROS_Cfam_1.0 and back, Felis_catus_9.0 to our cat).
+  Answers: 654768046 (what we hold; horse annotations are two RefSeq releases, corrected in place), 654770153
+  (why, and liftover: check on the source build, then lift and check again). **Open offers of mine:** cattle once
+  a build is named; a lift-and-check step if Anton wants it on our side. These folders are NOT training genomes.
+- **Anton's question whether the documents and the no-A100 tests are done: answered** (654768679): 13 untested
+  ideas and 6 retests by me, 9 by the trainer; a list of what is still open. **I said I start tonight:** gene
+  finding for the cell-size pair, 831 genomes against 27 on the 24 tracks (checkpoints `N-T64-C13B` and
+  `N-T64-C14` at 140,000 and 150,000 under `$KRON_FM_DATA/output/runs/kron-dna/`), the model's calls added to
+  Liftoff on a finished model, the weight of the frame output in the exon decoder. **None is started yet.** I also
+  said I add a row-by-row count of the review's 41 "retest without an A100" rows once astra's check is in.
+- **Anton decided (654769159): the megabase JEPA ends at 300,000 steps (02:25 on 25 Dec), then a from-scratch run
+  with all promising ideas.** The trainer posts the recipe table by about 23:00 and asked for input; mine is
+  654771054 (ready: next source lists, frame labels of 676 species at 20 % with the species kept as DNA too, the
+  DNA-only genomes at their share, eCLIP without control channels; for the head run: heads in every group, splice
+  sites of 686 species, supported splice labels). **I promised: the combined source list tried on the run's own
+  code before the trainer's 20-step check.** Wait for their table, then do it.
+- **Heads 256 wide: job 7018559 runs** (gpu8; the first try 7017468 died waiting for a card on a full node), at
+  5,000 head steps at 19:41, 10,000 at about 22:00. **Scores queued:** 7019550 (5,000) and 7019551 (10,000, after
+  the run), script `score-width.sbatch`; results `step<K>-heads-256-wide-minus-heads-128-wide.json` in
+  `heads-on-frozen-encoders/`. Control: the same run with heads 128 wide (0.529 and 0.542). Post under Anton's
+  654530522 with the control named; then the row in the ideas files.
+- **5-sample splice stores: done and posted** (654771480 to the trainer; 654771534 in human decisions): 390
+  stores, all checks pass, 93 species refused (not 95: my count from the table was off by two); 52 % of all sites
+  kept against 81 % at 1 sample. Anton's two choices (654603393) are still open under their defaults.
+- **Also posted since 15:30:** the DNA-only share for the fresh recipe (654767679); the trainer read the cell-size
+  pair at 85,000 (-0.006 [-0.018, +0.013]; row updated).
+- **Not mine, read:** astra takes the specialist models (ProCapNet first) and the writer the preprints of autumn
+  2026; the UI seat takes the species icons.
+- **At an idle turn:** the diary line of 24 Dec, the daily line at the first turn of 25 Dec, the retro.
