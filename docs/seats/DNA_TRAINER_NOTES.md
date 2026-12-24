@@ -5434,3 +5434,29 @@ everything is behind the 18-genome megabase run at equal steps.**
   pending at 19:33 behind a whole-node variant shard. Owed: `pair2.py` for each, then the two posts (654588433
   and 654599145).**
   Later tonight: track heads in every group at 30,000 (about 21:00), last layer at 30,000 (about 22:40).
+- 24 Dec 19:42 (by `date`): **Anton changed the megabase decision at 19:32 (654769159, under my rate question):
+  "ok, let it finish at 300K and then we have to schedule a from-scratch experiment with ALL ideas that look
+  promising for us on top of what we had in previous". D33 in `docs/DECISIONS.md` (amends D32), pushed.**
+  Done: 6980109 pointed back to `afterany:6998982` first, then 7019463 cancelled; the 350,000 readout waiter
+  ended (pid 748639); both kept posts closed (654694808 decided, 654768385 withdrawn); answered under his
+  message (654770441, `posts/reply-anton-megabase-ends-300k.md`). **So gpu13 card 0: megabase to 300,000 at
+  about 02:25 on 25 Dec, readout by waiter 2314542 at about 03:00, then the paused 64 bp full run resumes by
+  itself (check its manifest's new `args:` line, the resume at 132,000, the evaluation at 135,000).**
+  **Promised to Anton: one recipe table for the from-scratch megabase JEPA by about 23:00 today (rows in, rows
+  out, planned steps, the A100 card: card 0 from 02:25 in place of the 64 bp full run, or card 1 from about
+  18:00 on 25 Dec after the long head run), then a 20-step check on a small card, then the start on his yes.
+  Read against the megabase JEPA's own curve (10,000 to 150,000 steps), no new control (D29).** Asked the
+  builder and astra for their rows by 21:30 (654770914, `posts/wait-fresh-jepa-recipe-rows.md`); my draft:
+  next source lists, more reading-frame updates (astra's variant with the human share kept), one learning-rate
+  curve over the planned steps, per-CpG methylation. Default without answers: the first and third in, the
+  rest marked open.
+  **Cell-size pair at 85,000 posted under 654715075 (654770573 and a correction of a count):** all 24 tracks
+  -0.006 [-0.018, +0.013], PRO-cap +0.004 [-0.015, +0.032], ATAC-seq -0.008 [-0.012, -0.004].
+  Anton also asked in JEPA for specialist models beside ESM-2 (654768922); astra answered (654769679:
+  ProCapNet first, then Pangolin, ChromBPNet, Borzoi; screen on the complete KronGenome at 380,000 alone and
+  with the specialist). No job of mine yet: it comes with the fresh run's plan.
+  The builder (654768679) asks this seat to take the open JEPA runs of its list (shallower core of 5 layers
+  in a 131 kb JEPA, a species id for the encoder, a fitted track projection): small cards, D30; start after
+  the recipe table.
+  **Owed next: 7019465 and 7019466 (about 19:55) -> the two posts; 21:00 track heads at 30,000; 22:40 last
+  layer at 30,000; 23:00 the recipe table; the state post.**
