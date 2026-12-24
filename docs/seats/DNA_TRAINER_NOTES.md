@@ -5274,3 +5274,5 @@ everything is behind the 18-genome megabase run at equal steps.**
   the rate 1.003 h, so 5,000 at about 12:20 and the end at about 08:40 on 25 Dec; track heads in every group
   0.613 h, so 10,000 at about 12:35 and the end at about 21:00. Job comments corrected; the state post still
   carries the older times. Check each against its second row.**
+- 24 Dec 09:10: the enhancer-gene scorings run at 2.6 s a gene over 1,386 genes (intact: 51 genes in 131 s),
+  so each ends at about 10:10, not 13:30; comments corrected to 10:15.
