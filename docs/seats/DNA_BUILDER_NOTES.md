@@ -7410,3 +7410,21 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   (`jepaheads/convert.py` carries `context.weight`; the head run's `--genome` ids are these). The JEPA ideas
   row says "built, no run" (main f5efd7d). The worktree `.worktrees/jepa-species-id` stays until the trainer
   merges or declines it.
+- **22:51 CET: the decoder branch is with the trainer.** Tests job 7021976: 11 passed, none skipped (35 min on a
+  test node; the genes-eval test is the slow one). Branch `hmm-frame-weight-chosen`, 27af3c9 on main f5efd7d
+  (rebased after the tests; the rebase brought only two ideas commits), pushed. Put to the trainer as
+  654808735 in `#kron-fm>JEPA` (`wait:`; merge or no; I advise against moving the board's HMM column for
+  +0.003). **On their yes or merge:** remove the worktree and the branch, local and remote. On a no: the same,
+  and say so in the frame-output row's note.
+- **GRCh38 for the curation lead (654804028, answered 654809084):** the sequence is
+  `$KRON_FM_DATA/input/genome/hg38/hg38.fa.gz` (UCSC names, 455 sequences, plain gzip, soft-masked; chr1
+  measured at 248,956,422). The assembly report was not here: fetched
+  `$KRON_FM_DATA/input/reference-builds/grch38.p14/GCF_000001405.40_GRCh38.p14_assembly_report.txt` with a
+  `SOURCE.json` (79 kB; sequence not copied).
+- **astra has not answered 654796520** (the fitting script and three files of the track projection): its card is
+  lit, last activity about 22:09, after the ask; its pane is in neither tmux nor the herdr session `seats` that
+  I could list (the herdr socket needs `XDG_CONFIG_HOME=$HOME/.config HERDR_SESSION=seats`; this session's own
+  config home points elsewhere). Not asked again: nothing changed, and the row is not in the fresh recipe.
+  Its answer wakes me (`wait:`).
+- **Running:** 7021893 (heads 256 wide to 30,000, gpu1, ends about 06:30 on 25 Dec), then 7021894 (its score).
+- **Next three runs and their cards:** none of mine is planned beyond these two; both are on small cards.
