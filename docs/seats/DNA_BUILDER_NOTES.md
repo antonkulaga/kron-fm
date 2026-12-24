@@ -7060,3 +7060,30 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   JEPA file: the megabase JEPA at 250,000 steps, the joint gene head).
 - **Not mine:** frida's notice of a `pytest tests -k kron_dna` on the login node (654695514) is the trainer's run
   (pid 1851928 in their clone); my test runs there were two files at 2 threads for 30 s.
+
+### State at 2026-12-24 14:38 CET: before a reset (context past 365,000 tokens); the joint head's splice channels measured and posted; four jobs run
+
+- **The joint gene head: answered** (654698701 under the trainer's 654693518, their correction 654697608). Its four
+  splice channels read 0.037 / 0.031 / 0.034 average precision on baiji, common shrew and common lizard, against
+  0.195 / 0.179 / 0.186 for the control with separate heads (`jepa150k-splice-sites-gene-heads-in-every-group`),
+  both at 10,000 head steps; half of the true sites lie above 0, against 87 %. Positive weight 100 in both. The
+  cause is not measured; my guess, said as a guess: four of 24 channels are a sixth of the head's loss. Job 7016771
+  was cancelled (it waited behind my own array); the three species were read on the login node, one thread, a
+  minute each. **Next:** the trainer reads the joint run at 20,000 head steps at about 17:50; run
+  `site_logits.py` on those saved logits (label `jepa150k-joint-gene-head-heads-20k`) if they ask or post.
+- **The 5-sample splice stores: 95 of the 483 species keep no site at 5 samples** (counted from
+  `splice-evidence-by-annotation.tsv`; 12 more keep under a tenth), so the builder refuses them and the array's
+  tasks end with `failed=N` and a non-zero exit: **expected, not a fault**. Each prints "no spliced transcript ...
+  is curated or has a note", which is the wrong sentence for this case: fix the message in
+  `prep_splice_labels.py` (say "in at least N samples"), small, on a branch. 239 stores were checked at 14:38.
+  **When 7016589 and 7016590 end:** 388 `store-check.json` are expected (483 less 95); run `summarise_stores.py`
+  for the 5-sample name; post under 654690169 and **add to the human-decisions post 654603393, edited in place,
+  that 5 samples drops 95 species from validation entirely** (it sharpens his second choice).
+- **Kit fault filed:** winternewt/agent-seat-blueprints issue 1788 (`unread` traceback on `delivery.lock`).
+- **Jobs running at the reset:** 7016714 (card tests of `xhead-eval-fixed`), 7016715 (zero-input check), 7016737
+  (position in the heads), 7016589 (5-sample array), 7016590 (six giant genomes, pending). All three card jobs
+  spent their first minutes compiling kernels; none had printed a result at 14:38.
+- **How to read a message that is not in my inbox:** `watchdog.sh read ID` prints any message this machine's
+  ledger holds; a list of today's posts by channel: the scratchpad script `msgs.py` of this session is gone after
+  a reset, the ledger file is `~/.local/state/agent-seat-blueprints/ledger/messages-<date>.jsonl` (fields `id`,
+  `channel`, `topic`, `from`, `text`).
