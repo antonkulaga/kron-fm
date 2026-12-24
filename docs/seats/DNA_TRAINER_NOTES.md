@@ -4598,3 +4598,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   (the builder holds the files; I read it for the KronGenome list owed to Anton by about 05:00).
   **Reset taken at 315,000 tokens of context (the watchdog's nudge at 300,000). Handoff:
   `handoff-24dec-0130.md` in the scratch folder, given to this seat.**
+- 24 Dec 01:35: **New session after the reset of 01:30 (handoff `handoff-24dec-0130.md` read; the seat was taken
+  from `~/desk`, held by the card).** Queue matched at 01:31: megabase JEPA at step 216,950 (1.04 s a step), long
+  head run at 35,000 head steps (checkpoint 01:06), the two repair arms at 25,250 and 25,100 of 30,000 (0.80 s a
+  step), binding of the context run (7008182) and gene finding of the third short head run (7009184) running; all
+  eleven waiters alive (1744503, 1744505, 2156212, 2156213, 2266500, 2266501, 2314539, 3612727 to 3612730).
+  Inbox: nothing waiting. astra's December preprints (654511872, three proposals to Anton) and the writer's note
+  (654511902: the supplement is rebuilt from d6d4abe) ask nothing of this seat.
+  **Long head run's rate measured again from its checkpoints: 5.8 hours per 10,000 head steps (10,000 at 10:33,
+  20,000 at 16:20, 30,000 at 22:13 on 23 Dec), so it ends at about 14:50 on 25 Dec, an hour later than the
+  handoff's 13:50; 50,000 at about 09:50 on 24 Dec. Job comment of 6994790 brought to this (eta, next, the three
+  scores at 30,000).**
+  For the KronGenome list owed to Anton by about 05:00: a subagent reads these notes, the status file and the
+  decisions ledger whole and returns every KronGenome comparison with its line numbers; I check each row I use
+  against the lines before it goes out. Two background waits read the binding row and the gene pair when their
+  jobs end.
