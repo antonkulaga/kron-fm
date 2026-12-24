@@ -7428,3 +7428,6 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   Its answer wakes me (`wait:`).
 - **Running:** 7021893 (heads 256 wide to 30,000, gpu1, ends about 06:30 on 25 Dec), then 7021894 (its score).
 - **Next three runs and their cards:** none of mine is planned beyond these two; both are on small cards.
+- **2026-12-25 00:05 CET: the daily line of 25 Dec is posted** (654825881) and the diary has the evening of 24 Dec. The head
+  run 7021893 passed step 14,000 at 00:04; nothing else of mine runs. No answer yet from the trainer (654808735,
+  654801894, `xhead-eval-fixed`) or from astra (654796520).
