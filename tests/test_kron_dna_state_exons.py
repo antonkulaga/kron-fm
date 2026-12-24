@@ -87,3 +87,99 @@ def test_finish_scores_a_state_heads_exons(tmp_path):
                 walk(v)
     walk(res)
     assert found == [1.0]
+
+
+# --- the sequence rules (state_rules): the labels' chains written into a sequence that carries their signals ----
+
+def sequence(n=1300):
+    """Base codes (A C G T = 0..3) of a toy chromosome that is C everywhere (no ATG, GT, AG or stop codon on either
+    strand) except for the signals of CHAINS: ATG at each start, GT after each donor, AG before each acceptor, TAA at
+    each stop, written on the chain's own strand."""
+    seq = np.ones(n, dtype=np.uint8)
+    code = dict(A=0, C=1, G=2, T=3)
+
+    def put(strand, first, letters):                  # letters in the transcript's direction, from base `first`
+        for k, ch in enumerate(letters):
+            if strand == "+":
+                seq[first + k] = code[ch]
+            else:
+                seq[first - k] = 3 - code[ch]
+
+    put("+", 100, "ATG"); put("+", 151, "GT"); put("+", 298, "AG"); put("+", 345, "TAA")
+    put("+", 500, "A"); put("+", 501, "GT"); put("+", 558, "AG"); put("+", 560, "TG"); put("+", 562, "GT")
+    put("+", 638, "AG"); put("+", 697, "TAA")
+    put("-", 949, "ATG"); put("-", 899, "GT"); put("-", 801, "AG"); put("-", 702, "TAA")
+    put("-", 1159, "ATG"); put("-", 1102, "TAA")
+    return seq
+
+
+def head_of(chains, n=1300, big=8.0):
+    plus, minus = GS.paint(chains, n)
+    one = lambda a: (np.eye(15, dtype=np.float32)[a] * 2 - 1) * big
+    return {"plus": one(plus)[None], "minus": one(minus)[None]}
+
+
+def test_the_rules_allow_the_labels_own_path():
+    _, _, lg = logits()
+    seq = sequence()
+    for st in ("plus", "minus"):
+        assert GE.state_exons(lg[st], st, [seq]) == EXONS[st]
+        assert GE.state_exons(lg[st], st, [seq], rule=20.0) == EXONS[st]
+
+
+def test_a_donor_called_three_bases_early_moves_to_the_gt():
+    """The head ends the first exon at 148, in frame, where no GT follows: the grammar alone returns the head's
+    exon, the rules return the annotated one. The same on the minus strand, where the sequence is read turned."""
+    seq = sequence()
+    early = [dict(CHAINS[0], parts=[(100, 148, 0), (300, 348, 0)]), CHAINS[1],
+             dict(CHAINS[2], parts=[(903, 950, 0), (700, 800, 2)]), CHAINS[3]]
+    lg = head_of(early)
+    assert (0, 100, 148) in GE.state_exons(lg["plus"], "plus")
+    assert GE.state_exons(lg["plus"], "plus", [seq]) == EXONS["plus"]
+    assert (0, 903, 950) in GE.state_exons(lg["minus"], "minus")
+    assert GE.state_exons(lg["minus"], "minus", [seq]) == EXONS["minus"]
+
+
+def test_a_start_called_three_bases_early_moves_to_the_atg():
+    seq = sequence()
+    early = [dict(CHAINS[0], parts=[(97, 151, 0), (300, 348, 0)])] + CHAINS[1:]
+    lg = head_of(early)
+    assert (0, 97, 151) in GE.state_exons(lg["plus"], "plus")
+    assert GE.state_exons(lg["plus"], "plus", [seq]) == EXONS["plus"]
+
+
+def test_a_stop_codon_inside_an_exon_is_not_read_through():
+    """An in-frame TGA written into the last exon of the first chain: the labels' path would read through it, so
+    with the rules the decoder does not return that exon as the head calls it."""
+    _, _, lg = logits()
+    seq = sequence()
+    seq[318:321] = (3, 2, 0)                          # TGA at codon place 0..2 of the exon that begins at 300
+    assert (0, 300, 348) in GE.state_exons(lg["plus"], "plus")
+    assert (0, 300, 348) not in GE.state_exons(lg["plus"], "plus", [seq])
+    assert (0, 100, 151) in GE.state_exons(lg["plus"], "plus", [seq])   # the exon before it stands
+
+
+def test_a_finite_cost_lets_a_confident_head_break_a_rule():
+    """With a cost of 1 a call the head is sure of stands against the sequence; with an infinite cost it does not."""
+    seq = sequence()
+    early = [dict(CHAINS[0], parts=[(100, 148, 0), (300, 348, 0)])] + CHAINS[1:]
+    lg = head_of(early)
+    assert (0, 100, 148) in GE.state_exons(lg["plus"], "plus", [seq], rule=1.0)
+    assert (0, 100, 148) not in GE.state_exons(lg["plus"], "plus", [seq])
+
+
+def test_finish_scores_the_state_head_under_the_rules_too(tmp_path):
+    import json
+    L = GE.WIN
+    seq = sequence(L)
+    plus, minus = GS.paint(CHAINS, L)
+    early = [dict(CHAINS[0], parts=[(100, 148, 0), (300, 348, 0)])] + CHAINS[1:]
+    hp, hm = GS.paint(early, L)
+    state = np.concatenate([(np.eye(15, dtype=np.float32)[a] * 2 - 1) * 8.0 for a in (hp, hm)], -1)[None].astype(np.float16)
+    ids = ["cds_plus", "cds_minus", "intron_plus", "intron_minus"]
+    y = np.stack([plus >= 4, minus >= 4, (plus >= 1) & (plus <= 3), (minus >= 1) & (minus <= 3)], -1)[None]
+    pred = np.where(y, 5.0, -5.0).astype(np.float16)
+    GE.finish(tmp_path, dict(label="m", genome="toy"), pred, {"ann": y}, ids, seqs=[seq], state=state)
+    an = json.loads((tmp_path / "m.genes.json").read_text())["annotations"]["ann"]
+    assert an["cds_exon_f1_state_rules"] == 1.0
+    assert an["cds_exon_f1_state"] < 1.0

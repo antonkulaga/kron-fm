@@ -530,18 +530,73 @@ def state_moves() -> np.ndarray:
     return out
 
 
-def state_paths(logit: np.ndarray) -> np.ndarray:
+def state_rules(seq: np.ndarray) -> tuple[list, list]:
+    """What the sequence allows of a path through the gene states: ``seq`` ``[W, L]`` base codes (A C G T = 0..3)
+    read 5' to 3' on the strand -> ``(on a state, on a move)``, lists of ``(state, allowed [W, L])`` and of
+    ``(state, the state before it, allowed [W, L])``, ``allowed[w, x]`` for the state at base x. They are the HMM
+    decoder's rules (:func:`hmm_exons`) in the labels' own terms (``prep_gene_state_labels.py``):
+
+    * ``start`` is an A, and ATG where the next base is coding too (a start codon cut by an intron is held to the
+      bases before the cut: A, or AT before a donor at place 1, and the intron after a one-base start begins GT or GC);
+    * a donor (the last coding base before an intron) has GT or GC after it, an acceptor (the first after it) AG
+      before it; a coding row of one base that is labelled donor or stop has AG before it as well;
+    * ``stop`` ends a stop codon (cut by an intron after its first base: its last two bases are AA, AG or GA; after
+      its second: A or G), and three coding bases in a row that end at place 2 without being ``stop`` are no stop
+      codon. A codon cut by an intron is not checked for being a stop, as in the HMM decoder.
+
+    Where a window's edge hides the bases a rule reads, the rule allows."""
+    at = {n: k for k, n in enumerate(STATE_NAMES)}
+    W, L = seq.shape
+    s0, s1, s2 = seq[:, :-2], seq[:, 1:-1], seq[:, 2:]
+    tri = lambda a, b, d: (s0 == a) & (s1 == b) & (s2 == d)
+    yes = lambda: np.ones((W, L), dtype=bool)
+    atg_before = yes()                                # [x]: ATG starts at x - 1
+    atg_before[:, 1:L - 1] = tri(0, 3, 2)
+    gt = yes()                                        # [x]: the two bases after x are GT or GC
+    gt[:, :L - 2] = (s1 == 2) & ((s2 == 3) | (s2 == 1))
+    gt_here = yes()                                   # [x]: x and the base after it are GT or GC
+    gt_here[:, :L - 1] = (seq[:, :-1] == 2) & ((seq[:, 1:] == 3) | (seq[:, 1:] == 1))
+    ag = yes()                                        # [x]: the two bases before x are AG
+    ag[:, 2:] = (s0 == 0) & (s1 == 2)
+    stop3 = tri(3, 0, 0) | tri(3, 0, 2) | tri(3, 2, 0)
+    ends_stop, no_stop = yes(), yes()                 # [x]: the three bases ending at x are (are not) a stop codon
+    ends_stop[:, 2:], no_stop[:, 2:] = stop3, ~stop3
+    stop2 = yes()                                     # [x]: the base before x and x are AA, AG or GA
+    stop2[:, 1:] = ((seq[:, :-1] == 0) & ((seq[:, 1:] == 0) | (seq[:, 1:] == 2))) | ((seq[:, :-1] == 2) & (seq[:, 1:] == 0))
+    on_state = [(at["start"], seq == 0), (at["stop"], (seq == 0) | (seq == 2))]
+    on_state += [(at[f"donor{k}"], gt) for k in range(3)] + [(at[f"acceptor{k}"], ag) for k in range(3)]
+    on_move = [(at["exon1"], at["start"], atg_before), (at["donor1"], at["start"], seq == 3),
+               (at["intron1"], at["start"], gt_here), (at["stop"], at["exon1"], ends_stop),
+               (at["stop"], at["acceptor1"], stop2), (at["stop"], at["intron2"], ag),
+               (at["exon2"], at["exon1"], no_stop), (at["donor2"], at["exon1"], no_stop)]
+    on_move += [(at[f"donor{k}"], at[f"intron{k}"], ag) for k in range(3)]
+    return on_state, on_move
+
+
+def state_paths(logit: np.ndarray, seq: np.ndarray | None = None, rule: float = np.inf) -> np.ndarray:
     """``[W, L, 15]`` logits of one strand's states, read 5' to 3' -> ``[W, L]`` the best legal path (Viterbi over
-    the log-softmax, :func:`state_moves`; a window may begin and end in any state, since it cuts genes)."""
+    the log-softmax, :func:`state_moves`; a window may begin and end in any state, since it cuts genes). With
+    ``seq`` ``[W, L]``, the strand's base codes in the same direction, a state or a move that the sequence does not
+    allow (:func:`state_rules`) costs ``rule`` (infinite: it is never taken; nothing is fitted). Without ``seq``
+    the grammar alone decides, as before."""
     W, L, S = logit.shape
     x = torch.log_softmax(torch.as_tensor(np.ascontiguousarray(logit), dtype=torch.float32), dim=-1).numpy()
     moves = state_moves()
     legal = np.where(moves >= 0, 0.0, -np.inf).astype(np.float32)        # [S, 4]
     idx = np.maximum(moves, 0)
+    on_move = []
+    if seq is not None:
+        cost = np.float32(rule)
+        on_state, by_pair = state_rules(np.asarray(seq))
+        for s, ok in on_state:
+            x[..., s] = np.where(ok, x[..., s], x[..., s] - cost)
+        on_move = [(s, list(moves[s]).index(q), ok) for s, q, ok in by_pair]
     back = np.zeros((L, W, S), dtype=np.uint8)
     score = x[:, 0].copy()
     for t in range(1, L):
         cand = score[:, idx] + legal                                     # [W, S, 4]
+        for s, c, ok in on_move:
+            cand[:, s, c] = np.where(ok[:, t], cand[:, s, c], cand[:, s, c] - cost)
         k = cand.argmax(-1)
         back[t] = k
         score = np.take_along_axis(cand, k[..., None], -1)[..., 0] + x[:, t]
@@ -555,11 +610,18 @@ def state_paths(logit: np.ndarray) -> np.ndarray:
     return path
 
 
-def state_exons(logit: np.ndarray, strand: str) -> set:
+def state_exons(logit: np.ndarray, strand: str, seqs: list | None = None, rule: float = np.inf) -> set:
     """Coding exons {(window, start, end)} from a state head's ``[W, L, 15]`` logits of ``strand`` (window
-    coordinates; the minus strand is read from its own 5' end): the runs of coding states on the best legal path."""
+    coordinates; the minus strand is read from its own 5' end): the runs of coding states on the best legal path.
+    With ``seqs``, the windows' base codes in forward coordinates, the path also keeps the sequence rules
+    (:func:`state_rules`; ``rule`` as in :func:`state_paths`)."""
     lg = logit if strand == "plus" else logit[:, ::-1]
-    path = state_paths(lg)
+    seq = None
+    if seqs is not None:
+        seq = np.stack([np.asarray(q) for q in seqs]).astype(np.int16)
+        if strand == "minus":
+            seq = np.where(seq < 4, 3 - seq, seq)[:, ::-1]
+    path = state_paths(lg, seq, rule)
     L = path.shape[1]
     out = set()
     for w, a, b in runs(path >= 4):
@@ -958,7 +1020,8 @@ def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], s
            state: np.ndarray | None = None) -> None:
     """Every metric from the logits ``pred`` [windows, WIN, channels] against each annotation's labels; with the
     splice head's logits ``splice`` [windows, WIN, 4] also the snapped exons; with a state head's logits ``state``
-    [windows, WIN, 30] (plus states, then minus) also its own decoder's exons, "state"."""
+    [windows, WIN, 30] (plus states, then minus) also its own decoder's exons, "state", and with ``seqs`` the same
+    decoder held to the sequence rules, "state_rules"."""
     label = info["label"]
     for k in ("rows", "shard"):
         info.pop(k, None)
@@ -1001,6 +1064,9 @@ def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], s
         n_st = len(STATE_NAMES)
         snapped = dict(snapped or {}, state={st: state_exons(state[..., k * n_st:(k + 1) * n_st].astype(np.float32), st)
                                              for k, st in enumerate(("plus", "minus"))})
+        if seqs is not None:                          # the same grammar held to the sequence rules: "state_rules"
+            snapped["state_rules"] = {st: state_exons(state[..., k * n_st:(k + 1) * n_st].astype(np.float32), st, seqs)
+                                      for k, st in enumerate(("plus", "minus"))}
     res = dict(info, annotations={})
     for t, y in lab.items():
         per = {}
