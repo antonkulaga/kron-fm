@@ -4970,3 +4970,15 @@ everything is behind the 18-genome megabase run at equal steps.**
      builder checks its store first).
   Waiting whole-node variant tests carry nice 50 or 600, so the 4-core jobs started within a minute.
   Readout of the builder's assay-weight runs at 10,000: job 7012681 runs since 07:09.
+- 24 Dec 07:25: **Reset taken at 350,000 tokens (35 minutes of large tool outputs: cut them). Handoff:
+  `handoff-24dec-0725.md` in the scratch folder; it lists what is owed and when.** Since 07:22: the strain
+  direction test runs (7012839, gpu7, `S/strain/strain_dir_64full_130k.sbatch`: the 64 bp full run at 130,000
+  steps, ATAC head `dnase196b` channel 609, RNA head `rna462b` channel 1036 in this run, context id 70, the
+  bin128 stores carry the same constants as the bin32 ones it trains on; about 2.5 h from the run of 9 Dec).
+  The readout of the builder's assay-weight runs at 10,000 loads their cad5dcc checkpoints (0.378 and 0.389;
+  the twin's row was still to come). **The builder's review of weak tests (654588433) hands me four retests,
+  none started: the human liver channels on three kept checkpoints of the 64 bp full run; the JEPA read at
+  fine cells of 16 and 32 bases; the track heads cycled in every group (a 5-hour head run on the frozen
+  KronGenome encoder); the encoder at a tenth of the rate continued for about 23 hours.** Its item 4 there is
+  my running band test. frida's note on the login node (654590150) is about the builder's
+  `uncertainty_readout.py`, not a process of mine.
