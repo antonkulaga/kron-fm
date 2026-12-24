@@ -4855,3 +4855,59 @@ everything is behind the 18-genome megabase run at equal steps.**
   long head run's row at 30,000 is missing from `results.tsv` though all its tests ended: look why.** The
   builder measured 23 % evaluation on its short head run (654536006) and is told to move the contact-map row.
   Neither red ask on the long head run is answered.
+- 24 Dec 07:10: **New session after the reset of 06:50 (handoff `handoff-24dec-0650.md` read; seat taken from
+  `~/desk`).** Quota read at 06:50: Fable weekly 56 %, 5-hour 10 % (the 98 % of 03:01 no longer holds).
+  **Why the long head run's row at 30,000 was missing: `board_when.sh` never puts its label into
+  `panel/auto_panel.done`, and the board loop reads only labels listed there (`arm_board.sh` does it; the long
+  run's waiters and the two repair-arm waiters were started with `board_when.sh` directly).** Added by hand
+  (backup `auto_panel.done.bak-24dec-0700`): `jepa150k-long-heads-1mb-30k`, `-50k`, `-100k`,
+  `jepa131kb-kept-as-dna-too-heads-10k`, `jepa131kb-at-20-percent-heads-10k`. A label listed early is safe: the
+  loop waits for 24 shard logs and an empty queue. **Start every new board waiter with `arm_board.sh`.**
+  Row recorded at 07:00: binding 0.694 / 0.698 on chr8 and chr9, HAR 0.687 / 0.684, vexseq 0.299, eQTL 0.577,
+  MFASS 0.330 (complete KronGenome `framep14-380k`: 0.678 on chr8 and chr9, 0.712, 0.398, 0.580, 0.380).
+  **Milestone 654586140** (keep `kron-dna-milestone-2026-12-24-long-head-run-30k`): on the 24 tracks not told
+  apart from the complete KronGenome, ahead on binding, behind on gene finding and MFASS.
+  **Builder's answer (654583368): one option differs in its pair, `--xhead-cycle`: splice, genes and frame in
+  all four groups (four times the updates, a quarter of the loss weight; `cli.py` x_scale).** Checked in
+  `run-ac2fb50`: a resume does not check the cycle (`runrecord.identity_differences`; `cli.py` 4398 reads it per
+  step), so the long head run can resume in place. **The launcher `jepaheads/heads-megabase-long.sbatch` takes
+  `GENE_HEADS_IN_EVERY_GROUP=1` (backup `.bak-24dec-0700`); a dry run with it and `EVAL_EVERY=5000` differs from
+  the running job's argument line in those two arguments only.**
+  **ONE proposal is with Anton, red (654584682 in JEPA, keep `kron-dna-long-head-run-one-proposal`,
+  `posts/long-head-run-one-proposal.md`; in human decisions `hd-long-head-run-restart`, 654584741): restart at
+  step 50,000 (about 09:50) with the gene heads in every group and an evaluation every 5,000 steps (my
+  recommendation; ends about 06:45 on 25 Dec, assuming steps 10 % slower as in the builder's pair, 9:12 h for
+  20,000 steps against 4:10 h for 10,000); or the interval only (about 05:05); or finish as it is (about 15:00 on
+  25 Dec).** The splice sites of 686 species stay out (0.177 to 0.184 on this encoder, and a new folder with a
+  fresh optimizer). `hd-long-head-run-evaluation-interval` and `hd-long-head-run-splice-sites` are re-kept as
+  ↩️ withdrawn, pointing to it. **The run goes on as it is until his yes (the classifier refused the restart).
+  On his yes for option 1, during a training phase, never while it saves:**
+  `cd /data/uq2347/scratch/kron-dna/jepaheads && OUT=$PWD/long-heads-megabase-150000 STEPS=100000
+  ENC=$PWD/megabase-jepa-150000-encoder.pt NEED_MB=30000 PICK_WAIT=3600 EVAL_EVERY=5000
+  GENE_HEADS_IN_EVERY_GROUP=1 sbatch --parsable --export=ALL --partition=gpu1024 --account=cluster
+  --constraint=A100 --nodelist=gpu13 --ntasks=1 --cpus-per-task=4 --mem=128G
+  --job-name=kron-dna-jepaheads-long-megabase-150000 --comment '...' heads-megabase-long.sbatch`, then
+  `scancel 6994790`, then the first lines of the new log (resumed step, both arguments in the manifest), the job
+  comment, state post, kept table, the builder (its waiter 7008098 reads the kept checkpoint at 50,000) and a
+  D-entry (next is D32). Option 2: the same without `GENE_HEADS_IN_EVERY_GROUP`. Wait for
+  `checkpoint-step50000.pt` to be copied (the keeper copies 3 minutes after the step) before the cancel.
+  **Pair at 20,000 head steps, 24 tracks (06:55): gene heads in every group 0.593, with the gene-state head
+  0.575** (10,000: 0.557, 0.531); gene finding (7012311, 7012312) at about 08:10: add it to the proposal post
+  and the kept table, with `gene_pairs.py`.
+  Kept JEPA table brought to 07:05 (backup `.bak-24dec-0700`): the long run's variant tests at 30,000, the
+  section on gene heads in every group with the pair's variant rows at 10,000 (MFASS 0.328 against 0.270, noise
+  0.035), both repair arms' readouts, the twin's curve, the whole-annotation arm's binding. State post brought to
+  07:10 (backup `state.md.bak-24dec-0710`). Megabase JEPA at 235,300 at 07:03: readout at 250,000 at about
+  11:25, end about 02:25 on 25 Dec (job comment updated).
+  Read whole: astra's two posts (654574935: longer training keeps the imbalance of updates; 654575239: a blend
+  with JEPA hurts the differences between cell lines in PRO-cap, the full KronGenome alone stays) and the
+  builder's late lists (654581627: untested ideas at about 07:32, the weak-test review at about 08:52). Nothing
+  asked of me in them.
+  **Waiters alive at 06:50: 1744503 and 1744505 (long run at 50,000 and 100,000), 2266500 and 2266501 (repair
+  arms' head runs at 10,000), 2314539 (megabase readout at 250,000).** 3612727 to 3612730 ended after submitting
+  the pair's boards.
+  **Open: gene finding of the pair at 20,000 (08:10) and of both repair arms (about 09:00, against the twin and
+  the reading-frame arm); the builder's two lists and the tests it hands over; its request for my linear
+  readout of its two small-card JEPA runs at 30,000 (7009856, 7009857, about 09:30, `probe_when_full3.sh` once
+  it names the folders); long run at 50,000; megabase readout at 250,000 with the chart; to file with the kit,
+  unattended: the classifier refused a restart of the seat's own job within its grant.**
