@@ -20,58 +20,26 @@ one transcript the rule keeps has it. Positions are the annotation's own: nothin
 """
 from __future__ import annotations
 
-import gzip
 import json
-import re
 from pathlib import Path
 
 import polars as pl
 import typer
 
-CLASSES = ["curated", "model_all_introns", "model_rnaseq", "model_other", "other"]
-ALL_INTRONS = re.compile(r"including (\d+) samples? with support for all annotated introns")
-TID = re.compile(r'transcript_id "([^"]+)"')
-EVIDENCE = re.compile(r'model_evidence "([^"]*)"')
+from kron_dna.prep.features import EVIDENCE_CLASSES as CLASSES, evidence_class as classify, evidence_notes as read_notes
+
 SAMPLE_FLOORS = (1, 5, 10)                         # a model counts at floor N with all introns seen in N samples
 
 
-def classify(tid: str, note: str | None) -> tuple[str, int]:
-    """(class, samples with support for all introns; 0 where the note gives none)."""
-    if tid.startswith(("NM_", "NR_")):
-        return "curated", 0
-    if tid.startswith(("XM_", "XR_")):
-        m = ALL_INTRONS.search(note or "")
-        if m:
-            return "model_all_introns", int(m.group(1))
-        return ("model_rnaseq" if note and "RNAseq alignments" in note else "model_other"), 0
-    return "other", 0
-
-
-def read_notes(gtf: Path) -> dict[str, str]:
-    """transcript id -> its ``model_evidence`` note, from any row that carries one."""
-    notes: dict[str, str] = {}
-    opener = gzip.open if str(gtf).endswith(".gz") else open
-    with opener(gtf, "rt") as f:
-        for line in f:
-            if "model_evidence" not in line or line.startswith("#"):
-                continue
-            t, e = TID.search(line), EVIDENCE.search(line)
-            if t and e and t.group(1) not in notes:
-                notes[t.group(1)] = e.group(1)
-    return notes
-
-
 def count(gtf: Path) -> dict:
-    from kron_dna.prep.features import read_features
+    from kron_dna.prep.features import introns_by_transcript, read_features
 
     ex = read_features(gtf).filter(pl.col("type") == "exon")
     notes = read_notes(gtf)
     tids = ex["tid"].unique().to_list()
     cls = pl.DataFrame([(t, *classify(t, notes.get(t))) for t in tids], schema=["tid", "cls", "samples"], orient="row")
     # the shared intron rule, with the transcript kept on each intron
-    intr = (ex.sort("tid", "start0").with_columns(nxt=pl.col("start0").shift(-1).over("tid"))
-            .filter(pl.col("nxt").is_not_null() & (pl.col("nxt") - pl.col("end") >= 4))
-            .select("chrom", "strand", "tid", s="end", e="nxt").join(cls, on="tid"))
+    intr = introns_by_transcript(ex, 4).join(cls, on="tid")
     plus = pl.col("strand") == "+"
     sites = pl.concat([
         intr.select("chrom", "strand", "cls", "samples", "tid", kind=pl.lit("donor"),
