@@ -7169,3 +7169,9 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Still open from the late readers:** heads 256 wide in a head run of full length (about 5 h on a small card,
   control exists; the review of the morning had closed the row). Not started: weigh it against the cards at the
   next idle turn.
+- **15:43 CET: the matched pair of cell sizes at four matched steps: posted** (654715075, genomic benchmarks, info to
+  the trainer; found by a late reader, two rows repeated by me with the trainer's `avgstores/pair105k.py`): the
+  32-base full run is ahead of the 64-base one at 50,000, 60,000 and 70,000 steps, mostly on PRO-cap, and level at
+  80,000. Both runs keep an unscored checkpoint at 85,000. **A slip:** I first wrote that the 32-base run stopped
+  at 80,000 (its last scored step; it stopped at about 86,500) and corrected the post by `watchdog.sh edit
+  dna-builder ID TEXT`. The row is in the ideas worktree (f245d7c, not pushed).
