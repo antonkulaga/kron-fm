@@ -2033,13 +2033,24 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
               and any(getattr(s_, "multi", None) is not None for s_ in x_parts(st_).values())}
     if x_keep_heads:
         say(f"--xhead: unique-against-multi keep mask on {sorted(x_keep_heads)}")
+    # and heads whose label stores mark values unknown (unknown.u8, ``prep_splice_labels.py --evidence``: a splice
+    # site only on transcripts without experimental support): such a value is neither trained nor scored
+    x_unknown_heads = {n_ for n_, st_ in xstores.items() if st_.kind == "binary"
+                       and any(getattr(s_, "unknown", None) is not None for s_ in x_parts(st_).values())}
+    if x_unknown_heads:
+        say("--xhead: unknown values left out of the loss and the held-out score on "
+            + ", ".join(f"{n_} ({sum(getattr(s_, 'unknown', None) is not None for s_ in x_parts(xstores[n_]).values())}"
+                        f" of {len(x_parts(xstores[n_]))} stores mark them)" for n_ in sorted(x_unknown_heads)))
+    x_keep_heads |= x_unknown_heads
 
     def x_keep_row(st_, g_name, read_, at, take, wrow, flip_row):
         """``[cells, T]`` bool keep mask of one row of head store ``st_``: False only where a unique-reads channel of
-        the row's genome disagrees with its multi version; True for every channel of other genomes and unread rows."""
-        out = np.ones((wrow // st_.bin, len(st_.ids)), dtype=bool)
+        the row's genome disagrees with its multi version, or (a label store, per base) where the row's genome marks
+        the value unknown; True for every channel of other genomes and unread rows."""
+        out = np.ones((wrow // getattr(st_, "bin", 1), len(st_.ids)), dtype=bool)
         part_ = x_parts(st_).get(g_name)
-        if read_ and part_ is not None and getattr(part_, "multi", None) is not None:
+        if read_ and part_ is not None and (getattr(part_, "multi", None) is not None
+                                            or getattr(part_, "unknown", None) is not None):
             k_ = part_.keep(at, take, wrow, flip_row)
             cols_ = st_.cols[g_name] if isinstance(st_, XH.SpeciesStores) else np.arange(k_.shape[1])
             out[:, cols_] = k_
@@ -2089,6 +2100,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         if not gr_ or float(f_[1]) <= 0:
             raise typer.BadParameter(f"--xhead-softmax {spec_}: NAME:WEIGHT of a head given by --xhead whose store "
                                      "names exclusive groups, with a positive weight")
+        if any(getattr(s_, "unknown", None) is not None for s_ in x_parts(xstores[f_[0]]).values()):
+            raise typer.BadParameter(f"--xhead-softmax {f_[0]}: a store of the head marks unknown values, and the "
+                                     "softmax term has no mask for them")
         x_soft[f_[0]] = (float(f_[1]), gr_)
         say(f"--xhead-softmax: {f_[0]} gets a softmax cross-entropy at {float(f_[1]):g} over {len(gr_)} groups of {len(gr_[0])} states")
     x_bin: dict[str, int] = {}                        # head -> bases per output (1: per base)
@@ -2911,7 +2925,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     torch.from_numpy(rows(nt_c)), [nt_x[i] for i in ix],
                     {n_: head_rows(v_, lambda i, n_=n_: xstores[n_].empty(row_len[i])) for n_, v_ in xh_t.items()},
                     {n_: torch.from_numpy(rows(v_)) for n_, v_ in xh_m.items()},
-                    {n_: head_rows(v_, lambda i, n_=n_: np.ones((row_len[i] // xstores[n_].bin,
+                    {n_: head_rows(v_, lambda i, n_=n_: np.ones((row_len[i] // getattr(xstores[n_], "bin", 1),
                                                                    len(xstores[n_].ids)), dtype=bool))
                      for n_, v_ in xh_k.items()})] if nt_t else []
             rep_ = [torch.from_numpy(rows(rep_rows))] if rep_rows else []
@@ -4088,10 +4102,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                        keep=None if keep_x is None else keep_x[:, lo_x // cell_x:hi_x // cell_x].to(dev)))
                 if n_ in x_f1:                  # --xhead-f1: the F1 term over the head's named channels
                     w_f1, ch_f1 = x_f1[n_]
+                    keep_f1 = keep_x if n_ in x_unknown_heads else None     # a label store's unknown values
                     loss_x = loss_x + w_f1 * (
-                        XH.split_head_f1(pieces, n_, want_x, x_ok, ch_f1, dev, cm_x) if split_now else
+                        XH.split_head_f1(pieces, n_, want_x, x_ok, ch_f1, dev, cm_x, keep=keep_f1) if split_now else
                         XH.head_f1(model.last_x[n_], want_x[:, lo_x:hi_x].to(dev), x_ok[:, lo_x:hi_x].to(dev),
-                                   ch_f1.to(dev), cm_x.to(dev)))
+                                   ch_f1.to(dev), cm_x.to(dev),
+                                   keep=None if keep_f1 is None else keep_f1[:, lo_x:hi_x].to(dev)))
                 if n_ in x_soft:                # --xhead-softmax: one state per base within each exclusive group
                     w_sm, gr_sm = x_soft[n_]
                     loss_x = loss_x + w_sm * (
@@ -4114,8 +4130,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 pm_x = XH.positions_at(x_ok.to(dev), p_x.shape[1])          # held-out positions only, no padding
                 acc_x = (x_pearson[n_] if x_where["genome"] is None else       # a further genome scores apart
                          x_pearson_g.setdefault((n_, x_where["genome"]), xstores[n_].scorer(x_bin.get(n_, 1))))
+                keep_e = (ntv3_batch[0][6].get(n_) if len(ntv3_batch[0]) > 6 and n_ in x_unknown_heads else None)
                 acc_x.add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x],
-                          **({"vmask": want_x.to(dev)[rows_x][..., 1]} if xstores[n_].kind in XH.MASKED else {}))
+                          **({"vmask": want_x.to(dev)[rows_x][..., 1]} if xstores[n_].kind in XH.MASKED else
+                             {"vmask": keep_e.to(dev)[rows_x]} if keep_e is not None else {}))   # unknown values
                 if n_ in x_pearson_fine and x_where["genome"] is None:       # the same rows at the store's own cells
                     x_pearson_fine[n_].add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x])
         reg_t = None                    # the anti-collapse term of this micro-batch (JEPA_TRACE)

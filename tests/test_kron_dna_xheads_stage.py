@@ -298,6 +298,91 @@ def test_label_store_reads_bits_and_exchanges_strands(tmp_path):
     assert w_.shape == (4,) and float(w_.min()) >= 1 and float(w_.max()) <= 100
     write_store(tmp_path / "t")
     assert X.open_store(tmp_path / "t").kind == "tracks"
+
+
+def write_unknown(path, lab, rate=0.05, seed=2):
+    """Marks ``rate`` of the values that are not positives as unknown, in the labels' layout, and names the file in
+    the store's record."""
+    rng = np.random.default_rng(seed)
+    unk = np.zeros(len(lab), dtype=np.uint8)
+    for b in range(4):
+        unk[rng.random(len(lab)) < rate] |= 1 << b
+    unk &= ~lab
+    unk.tofile(path / "unknown.u8")
+    rec = json.loads((path / "splice.json").read_text())
+    (path / "splice.json").write_text(json.dumps(rec | dict(unknown=dict(file="unknown.u8", sha256="u"))))
+    return unk
+
+
+def test_label_store_reads_its_unknown_values_as_a_keep_mask(tmp_path):
+    lab = write_labels(tmp_path / "s")
+    plain = X.open_store(tmp_path / "s")
+    assert plain.unknown is None and plain.keep(10, 100, 128).all() and "unknown_sha256" not in plain.identity
+    np.ones(len(lab), dtype=np.uint8).tofile(tmp_path / "s" / "unknown.u8")     # a file the record does not name
+    assert X.open_store(tmp_path / "s").unknown is None
+    unk = write_unknown(tmp_path / "s", lab)
+    st = X.open_store(tmp_path / "s")
+    k = st.keep(10, 100, 128)
+    assert k.shape == (128, 4) and k.dtype == bool and k[100:].all() and not k[:100].all()
+    for b in range(4):
+        assert np.array_equal(k[:100, b], ((unk[10:110] >> b) & 1) == 0)
+    assert np.array_equal(st.keep(10, 100, 128, flip=True)[:100], k[:100][::-1][:, [2, 3, 0, 1]])
+    assert not (st.window(10, 100, 128)[~k]).any()                              # an unknown value is no positive
+    assert st.identity["unknown_sha256"] == "u" and st.differences(json.loads(json.dumps(st.identity))) == []
+    assert any("unknown_sha256" in d for d in st.differences(plain.identity))   # a resume says the mask is new
+    unk[:-1].tofile(tmp_path / "s" / "unknown.u8")
+    with pytest.raises(ValueError, match="unknown.u8 has"):
+        X.open_store(tmp_path / "s")
+
+
+def test_unknown_values_count_in_neither_the_loss_nor_the_score(tmp_path):
+    from types import SimpleNamespace
+    lab = write_labels(tmp_path / "s")
+    write_unknown(tmp_path / "s", lab)
+    st = X.open_store(tmp_path / "s")
+    b, length = 3, 256
+    want = torch.from_numpy(np.stack([st.window(r * length, length, length) for r in range(b)]))
+    keep = torch.from_numpy(np.stack([st.keep(r * length, length, length) for r in range(b)]))
+    assert 0 < int((~keep).sum()) < keep.numel()
+    ok = torch.ones(b, length)
+    ok[:, :16] = 0
+    consts = st.consts("cpu")
+    pred = torch.randn(b, length, 4, generator=torch.Generator().manual_seed(0), requires_grad=True)
+    loss = X.head_loss(pred, want, ok, consts, "binary", keep=keep)
+    per = torch.nn.functional.binary_cross_entropy_with_logits(pred, want.float(), pos_weight=consts[0], reduction="none")
+    m = ok.unsqueeze(-1) * keep
+    assert torch.allclose(loss, (per * m).sum() / m.sum())                      # the mean over the known values
+    assert not torch.allclose(loss, X.head_loss(pred, want, ok, consts, "binary"))
+    loss.backward()
+    assert not pred.grad[~keep].any() and pred.grad[keep & (ok.unsqueeze(-1) > 0)].any()
+    moved = pred.detach().clone()
+    moved[~keep] += 50.0                                                        # an unknown value's output is free
+    assert torch.allclose(X.head_loss(moved, want, ok, consts, "binary", keep=keep), loss)
+    cmask = torch.tensor([[1, 1, 1, 1], [1, 1, 0, 0], [0, 0, 1, 1]], dtype=torch.bool)
+    with_c = X.head_loss(pred.detach(), want, ok, consts, "binary", cmask=cmask, keep=keep)
+    mc = m * cmask.unsqueeze(1)
+    assert torch.allclose(with_c, (per.detach() * mc).sum() / mc.sum())
+    # the split forward's pieces give the same loss
+    pieces = [SimpleNamespace(x={"splice": pred.detach()[[0, 1], :128]}, rows=torch.tensor([0, 1]), x_at=(0, 128), device="cpu"),
+              SimpleNamespace(x={"splice": pred.detach()[[0, 1], 128:]}, rows=torch.tensor([0, 1]), x_at=(128, 256), device="cpu"),
+              SimpleNamespace(x={"splice": pred.detach()[[2]]}, rows=torch.tensor([2]), x_at=(0, 256), device="cpu")]
+    split = X.split_head_loss(pieces, "splice", want, ok, lambda d: consts, "cpu", "binary", 1, cmask, keep=keep)
+    assert torch.allclose(split, with_c)
+    with pytest.raises(ValueError, match="keep is"):
+        X.head_loss(pred.detach(), want, ok, consts, "tracks", keep=keep)
+    # the F1 term: an unknown value is neither a true nor a predicted positive, whole and from the pieces
+    ch = torch.tensor([0, 2])
+    f1 = X.head_f1(pred.detach(), want, ok, ch, cmask, keep=keep)
+    assert torch.allclose(X.head_f1(moved, want, ok, ch, cmask, keep=keep), f1)
+    assert not torch.allclose(X.head_f1(moved, want, ok, ch, cmask), X.head_f1(pred.detach(), want, ok, ch, cmask))
+    assert torch.allclose(X.split_head_f1(pieces, "splice", want, ok, ch, "cpu", cmask, keep=keep), f1)
+    # the held-out score: a value masked out is as if its position were not there
+    one, alone = X.AveragePrecision(1, keep=1.0), X.AveragePrecision(1, keep=1.0)
+    one.add(pred.detach()[..., :1], want[..., :1], vmask=keep[..., :1])
+    alone.add(pred.detach()[..., :1], want[..., :1], pmask=keep[..., 0])
+    whole = X.AveragePrecision(1, keep=1.0)
+    whole.add(pred.detach()[..., :1], want[..., :1])
+    assert one.value()[0] == alone.value()[0] and one.neg_total[0] < whole.neg_total[0]
     with pytest.raises(ValueError):
         X.open_store(tmp_path)
 
@@ -693,8 +778,8 @@ def test_a_kept_out_value_does_not_reach_a_binned_heads_loss():
               for a, z in ((0, 4 * bin_), (4 * bin_, 8 * bin_))]
     got = X.split_head_loss(pieces, "h", want, ok, lambda d: (), cpu, "tracks_binned", bin_, keep=keep)
     assert torch.allclose(got, masked, rtol=1e-5)
-    with pytest.raises(ValueError):
-        X.head_loss(pred, want[..., 0], ok[:, :cells], (), "binary", keep=keep)
+    with pytest.raises(ValueError):           # a per-base track store has no keep (a label store has: its unknown values)
+        X.head_loss(pred, want[..., 0], ok[:, :cells], (), "tracks", keep=keep)
 
 
 def binned(p, ids, assays, bios, nz, genome="toy"):

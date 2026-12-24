@@ -187,6 +187,9 @@ class LabelStore:
     train_bases: int = 0              # bases of the training split the positives were counted on (0: the whole store)
     exclusive: list = field(default_factory=list)   # groups of channels of which exactly one is set per base (a
                                       # state store, ``prep_gene_state_labels.py``): each a list of channel indices
+    unknown: np.ndarray | None = None   # [total_bases], the labels' layout and bits: a set bit is a value that is
+                                      # neither a positive nor a negative (``prep_splice_labels.py --evidence``: a site
+                                      # only on transcripts without experimental support); None: every value is known
     kind = "binary"                   # classification: weighted BCE, average precision on the held-out chromosomes
 
     @classmethod
@@ -228,9 +231,16 @@ class LabelStore:
             if any(i not in at for i in group) or len(set(group)) != len(group):
                 raise ValueError(f"{path}: exclusive group names a channel the store lacks, or one twice")
             exclusive.append([at[i] for i in group])
+        unknown = None
+        if j.get("unknown"):                          # the record names the file; a file the record does not name
+            side = path / str(j["unknown"]["file"])   # is never read
+            if side.stat().st_size != total * dtype.itemsize:
+                raise ValueError(f"{side} has {side.stat().st_size:,} bytes, the labels have {total:,} bases of {dtype}")
+            unknown = np.memmap(side, dtype=dtype, mode="r")
+            identity["unknown_sha256"] = j["unknown"].get("sha256")
         return cls(path=path, ids=ids, labels=np.memmap(data, dtype=dtype, mode="r"), swap=swap,
                    positives=positives, genome=str(j.get("genome")), identity=identity, train_bases=train_bases,
-                   exclusive=exclusive)
+                   exclusive=exclusive, unknown=unknown)
 
     @property
     def dense(self) -> np.ndarray:                    # for the size check a store's user makes against the genome
@@ -245,12 +255,24 @@ class LabelStore:
             out[:take] = out[:take][::-1][:, self.swap]
         return out
 
+    def keep(self, at: int, take: int, width: int, flip: bool = False) -> np.ndarray:
+        """``[width, T]`` bool for a head loss's ``keep`` and a scorer's ``vmask``: False where the store marks a
+        value unknown (``unknown``), so it trains and scores neither as a positive nor as a negative. All True for a
+        store without the file, and past ``take`` (padding, never supervised)."""
+        out = np.ones((width, len(self.ids)), dtype=bool)
+        if self.unknown is not None:
+            bits = read_rows(self.unknown, at, at + take)
+            out[:take] = ((bits[:, None] >> np.arange(len(self.ids), dtype=bits.dtype)[None, :]) & 1) == 0
+            if flip:
+                out[:take] = out[:take][::-1][:, self.swap]
+        return out
+
     def empty(self, width: int) -> np.ndarray:
         return np.zeros((width, len(self.ids)), dtype=np.uint8)
 
     def differences(self, saved: dict) -> list[str]:
         return [f"{k}: checkpoint {saved.get(k)!r}, now {self.identity.get(k)!r}"
-                for k in ("ids", "encoding", "genome", "total_bases", "definition", "labels_sha256")
+                for k in ("ids", "encoding", "genome", "total_bases", "definition", "labels_sha256", "unknown_sha256")
                 if saved.get(k) != self.identity.get(k)]
 
     def consts(self, device) -> tuple:
@@ -913,17 +935,23 @@ def supervised(split: torch.Tensor, center: float = 1.0, skip: torch.Tensor | No
 
 
 def _bce_sum(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: tuple,
-             cmask: torch.Tensor | None = None) -> torch.Tensor:
+             cmask: torch.Tensor | None = None, keep: torch.Tensor | None = None) -> torch.Tensor:
     per = F.binary_cross_entropy_with_logits(pred.float(), want.float(), pos_weight=consts[0], reduction="none")
-    return (per * _values(ok.unsqueeze(-1), cmask)).sum()
+    return (per * _values(ok.unsqueeze(-1), cmask, keep)).sum()
 
 
-def f1_sums(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, channels: torch.Tensor) -> torch.Tensor:
+def f1_sums(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, channels: torch.Tensor,
+            keep: torch.Tensor | None = None) -> torch.Tensor:
     """Per row and per channel of ``channels`` of a binary head, over the supervised positions: the soft true
     positives (probability times label), the predicted positives (summed probability) and the labelled positives,
     as ``[3, B, C]``. ``pred`` [B, L, T] logits, ``want`` [B, L, T] labels, ``ok`` [B, L]. Sums over pieces of a
-    window add, so a split forward gets the same loss (:func:`split_head_f1`)."""
+    window add, so a split forward gets the same loss (:func:`split_head_f1`). ``keep`` [B, L, T] bool: the known
+    values (``LabelStore.keep``); a probability at an unknown value counts neither as a true nor as a predicted
+    positive. (The mean probability of a window without positives still divides by the row's supervised positions:
+    its unknown values, a few per window, are not taken out of that count.)"""
     m = ok.unsqueeze(-1).float()
+    if keep is not None:
+        m = m * keep[..., channels].to(m.dtype)
     p = torch.sigmoid(pred[..., channels].float()) * m
     y = want[..., channels].float() * m
     return torch.stack([(p * y).sum(1), p.sum(1), y.sum(1)])
@@ -948,19 +976,22 @@ def f1_from_sums(sums: torch.Tensor, n_ok: torch.Tensor, cmask: torch.Tensor | N
 
 
 def head_f1(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, channels: torch.Tensor,
-            cmask: torch.Tensor | None = None) -> torch.Tensor:
-    """:func:`f1_from_sums` of a binary head on whole windows; ``cmask`` [B, T] as :func:`head_loss` takes it."""
-    return f1_from_sums(f1_sums(pred, want, ok, channels), ok.sum(1), None if cmask is None else cmask[:, channels])
+            cmask: torch.Tensor | None = None, keep: torch.Tensor | None = None) -> torch.Tensor:
+    """:func:`f1_from_sums` of a binary head on whole windows; ``cmask`` [B, T] and ``keep`` [B, L, T] as
+    :func:`head_loss` takes them."""
+    return f1_from_sums(f1_sums(pred, want, ok, channels, keep), ok.sum(1),
+                        None if cmask is None else cmask[:, channels])
 
 
 def split_head_f1(pieces: list, name: str, want: torch.Tensor, ok: torch.Tensor, channels: torch.Tensor, device,
-                  cmask: torch.Tensor | None = None) -> torch.Tensor:
+                  cmask: torch.Tensor | None = None, keep: torch.Tensor | None = None) -> torch.Tensor:
     """:func:`head_f1` of head ``name`` from the pieces of ``forward_split``: each piece gives its rows' sums on its
     own card, and only those cross to ``device`` (as :func:`split_head_loss`)."""
     sums = torch.zeros(3, want.shape[0], len(channels), device=device)
     for p in pieces:
         part = f1_sums(p.x[name], want[p.rows, p.x_at[0]:p.x_at[1]].to(p.device),
-                       ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), channels.to(p.device)).to(device)
+                       ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), channels.to(p.device),
+                       None if keep is None else keep[p.rows, p.x_at[0]:p.x_at[1]].to(p.device)).to(device)
         sums[:, p.rows] = sums[:, p.rows] + part          # p.rows: the piece's rows (a slice or indices); a row cut
                                                           # along its length comes in several pieces, which add
     return f1_from_sums(sums, ok.sum(1).to(device), None if cmask is None else cmask[:, channels.to(cmask.device)].to(device))
@@ -1019,8 +1050,11 @@ def _values(m: torch.Tensor, cmask: torch.Tensor | None, keep: torch.Tensor | No
     return m if keep is None else m * keep.to(m.dtype)
 
 
-def _n_values(ok: torch.Tensor, t: int, cmask: torch.Tensor | None) -> torch.Tensor:
-    """The number of supervised (position, channel) values: ``ok`` [B, L] summed over the channels each row has."""
+def _n_values(ok: torch.Tensor, t: int, cmask: torch.Tensor | None, keep: torch.Tensor | None = None) -> torch.Tensor:
+    """The number of supervised (position, channel) values: ``ok`` [B, L] summed over the channels each row has,
+    less the values a per-value mask ``keep`` [B, L, T] leaves out (None: none)."""
+    if keep is not None:
+        return _values(ok.unsqueeze(-1), cmask, keep).sum().clamp_min(1)
     return (ok.sum() * t if cmask is None else (ok.sum(1) * cmask.to(ok.dtype).sum(1)).sum()).clamp_min(1)
 
 
@@ -1090,14 +1124,15 @@ def head_loss(pred: torch.Tensor, want: torch.Tensor, ok: torch.Tensor, consts: 
     [B, L] from :func:`supervised`, ``consts`` the store's on ``pred``'s device. ``kind`` "tracks": the NTv3 head's
     Poisson-multinomial on scaled signal; "binary": weighted BCE, the mean over supervised values. ``cmask`` [B, T]:
     the channels each row supervises (a further species' rows, ``SpeciesStores``); None: all. ``keep`` [B, cells, T]
-    bool, for a pre-binned store only: the values that count (``BinnedTrackStore.keep``: a unique-reads channel
-    is left out where it disagrees with its multi version); None: all."""
-    if keep is not None and kind != "tracks_binned":
-        raise ValueError("keep is a per-cell mask of a pre-binned track store")
+    bool, for a pre-binned store: the values that count (``BinnedTrackStore.keep``: a unique-reads channel
+    is left out where it disagrees with its multi version); for a binary store ``[B, L, T]``, the values that are
+    known (``LabelStore.keep``: a base the store marks unknown is neither a positive nor a negative); None: all."""
+    if keep is not None and kind not in ("tracks_binned", "binary"):
+        raise ValueError("keep is a per-cell mask of a pre-binned track store, or a per-base mask of a label store")
     if kind == "binary":
         if bin != 1:
             raise ValueError("a binary head predicts per base")
-        return _bce_sum(pred, want, ok, consts, cmask) / _n_values(ok, pred.shape[-1], cmask)
+        return _bce_sum(pred, want, ok, consts, cmask, keep) / _n_values(ok, pred.shape[-1], cmask, keep)
     if kind in MASKED:
         tot, n = (value_sums if kind == "value_binned" else fraction_sums)(pred, want, ok, bin, cmask)
         return tot / n.clamp_min(1)
@@ -1121,8 +1156,8 @@ def split_head_loss(pieces: list, name: str, want: torch.Tensor, ok: torch.Tenso
     piece's card, only per-(row, track) sums cross to ``device``. ``consts_on(device)`` gives that card's constants.
     Each piece's outputs cover its ``x_at`` bases (the model's ``x_span`` within the piece); ``ok`` must be zero
     outside the span, which :func:`span_of` guarantees."""
-    if keep is not None and kind != "tracks_binned":
-        raise ValueError("keep is a per-cell mask of a pre-binned track store")
+    if keep is not None and kind not in ("tracks_binned", "binary"):
+        raise ValueError("keep is a per-cell mask of a pre-binned track store, or a per-base mask of a label store")
     cm = (lambda p: None) if cmask is None else (lambda p: cmask[p.rows].to(p.device))
     kp = (lambda p: None) if keep is None else (lambda p: keep[p.rows, p.x_at[0] // bin:p.x_at[1] // bin].to(p.device))
     if kind in MASKED:
@@ -1132,9 +1167,9 @@ def split_head_loss(pieces: list, name: str, want: torch.Tensor, ok: torch.Tenso
         return sum(t.to(device) for t, _ in sums) / sum(n.to(device) for _, n in sums).clamp_min(1)
     if kind == "binary":
         tot = sum(_bce_sum(p.x[name], want[p.rows, p.x_at[0]:p.x_at[1]].to(p.device),
-                           ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), consts_on(p.device), cm(p)).to(device)
-                  for p in pieces)
-        return tot / _n_values(ok, want.shape[-1], cmask).to(device)
+                           ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), consts_on(p.device), cm(p), kp(p)).to(device)
+                  for p in pieces)                    # kp: per base here (a binary head's bin is 1)
+        return tot / _n_values(ok, want.shape[-1], cmask, None if keep is None else keep.to(ok.device)).to(device)
     cell = bin if kind == "tracks_binned" else 1      # a pre-binned store's targets are per cell, not per base
     parts = [(p.rows, head_loss_parts(p.x[name], want[p.rows, p.x_at[0] // cell:p.x_at[1] // cell].to(p.device),
                                       ok[p.rows, p.x_at[0]:p.x_at[1]].to(p.device), consts_on(p.device), bin, kind,
@@ -1206,15 +1241,18 @@ class AveragePrecision:
         self.floor = [float("-inf")] * n              # above it every negative of every batch was kept
 
     def add(self, pred: torch.Tensor, want: torch.Tensor, cmask: torch.Tensor | None = None,
-            pmask: torch.Tensor | None = None) -> None:
+            pmask: torch.Tensor | None = None, vmask: torch.Tensor | None = None) -> None:
         """``[B, L, T]`` logits and 0/1 labels; ``cmask`` [B, T]: the channels each row counts for (None: all);
-        ``pmask`` [B, L]: the positions that count (None: all)."""
+        ``pmask`` [B, L]: the positions that count (None: all); ``vmask`` [B, L, T]: the values that count (None:
+        all; ``LabelStore.keep``: a value the store marks unknown is neither a positive nor a negative)."""
         b, length, t = pred.shape
         x, y = pred.detach().float().reshape(-1, t).cpu(), want.reshape(-1, t).cpu() > 0
         w = (torch.ones(b, t, dtype=torch.bool) if cmask is None else cmask.bool().cpu()).unsqueeze(1)
         w = w.expand(b, length, t)
         if pmask is not None:
             w = w & pmask.bool().cpu().unsqueeze(-1)
+        if vmask is not None:
+            w = w & vmask.bool().cpu()
         w = w.reshape(-1, t)
         for k in range(t):
             p, q = x[y[:, k] & w[:, k], k], x[~y[:, k] & w[:, k], k]
