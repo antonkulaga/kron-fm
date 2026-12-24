@@ -6690,3 +6690,20 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   tests among their 106 comparisons. Their measurement: evaluation is 42 % of the long head run (20.2 min training,
   14.8 min evaluation and saving per 1,000 head steps); the restart with an evaluation every 5,000 steps waits for
   Anton's yes (their question, human decisions).
+
+### State at 2026-12-24 03:15 CET: the first sorted list is in (KronGenome, untested); the eCLIP stores without their control channels are built
+
+- **`review-24dec/krongenome-untested.md`** (307 lines): every untested KronGenome row with what it needs, a ranked
+  list of 15 that need no A100 card, a list that needs a human decision, a list that needs an A100. The other
+  three readers still run. The trainer's nine weak tests are saved beside it
+  (`trainer-nine-weak-tests-654532061.md`). D30 is on main (186d31f, d69390a; landed by the trainer); my branch
+  for it is deleted. Anton cancelled the megabase JEPA without contact maps (D31, the trainer's).
+- **The list's first item, done:** `hg38/eclip-stranded-v2-bin128` and `-bin32` (in `$KRON_FM_DATA/interim/tracks/`):
+  copies of the v1 stores by hard links (`mask_channels.py`, main 16079d3) in which the 522 control channels (261
+  size-matched input experiments, both strands; role "control" in `samples.json`) supervise nothing; the list is
+  `$SCRATCH/kron-dna-build/eclip-controls/eclip-control-channels.txt`. Checked with the store reader on one
+  131 kb window of each: 504 experiment channels covered, 0 control channels, the cells equal to v1's; v1 is
+  untouched. Channel order, scales and means are v1's, so a head trained on v1 goes on with `--xhead-rebuilt`.
+  **Not in any run's list:** which run takes it is the trainer's with Anton (it changes what the eCLIP head
+  trains on); tell the trainer with the list post. To do: the stores' line in the store table of the paper
+  repository.
