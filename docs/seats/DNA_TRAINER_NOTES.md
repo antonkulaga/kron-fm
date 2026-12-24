@@ -5238,3 +5238,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   (the DNA tests' end, pid 2444339 -> push main on a pass), bnoem445q (first `metrics.csv` row of 7013164,
   7013165, 7013226 -> their job comments). The job watcher brings the ends of 7013023, 7013024 (14 mammals,
   about 09:05) and 7013478 (the 2 to 30 kb copy, about 09:15).
+- 24 Dec 08:55: **The builder answered the enhancer-gene question (654613196): `diag/egrad.py CKPT PAIRS OUT`
+  takes a checkpoint file; read with `scripts/kron_dna/enhancer_gene_power.py` on all pairs of
+  `cf-pairs-v1/crispri.parquet` (13,401 rows, 749 significant; the builder counts 12,839 with 604 positives
+  within reach), each edited model against the intact one and against distance alone.** No enhancer-gene
+  score of the intact model at 380,000 exists (`diag/egrad2`, `egrad3` are November's), so the intact model
+  is run too. Launcher `S/slowband/egrad_band.sbatch` (env LABEL=intact or the edit's name, LO HI TO, GENES=N
+  for a check; code worktree `scorer-hmm`; output `slowband/egrad/LABEL.parquet`, checks in `egrad-check/`).
+  **Check on 8 genes 7013553 (gpu7): does the default 524 kb context with gradients fit an 11 GB card, and at
+  what rate. On exit 0: submit intact, the check edit (LO=2 HI=1000000 TO=0.25) and the band of 30 kb and
+  longer (LO=30 HI=1000000 TO=2), each with `--nodelist`; if it runs out of memory, try `ARGS='--context
+  262144'` for all, said with the result.** Fable weekly window 98 % at 08:46: short turns.
