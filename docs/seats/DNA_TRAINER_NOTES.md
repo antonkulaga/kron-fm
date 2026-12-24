@@ -5182,3 +5182,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   654596529); 7013023 and 7013024 (14 mammals -> the report under 654599753, about 09:05); waiter 1741983 (the
   builder's assay-weight runs at 30,000 -> under 654583909, about 09:50); 7012914 (strain test, about 10:30);
   long head run at 50,000 (about 09:50, Anton's go still open); megabase readout at 250,000 (about 11:25).
+- 24 Dec 08:18: **The second joint check (7013291) was refused too, 17 s in: a falcon's split without a head
+  ("--xhead-genome-split fbia_bfalbia1pri=...: give GENOME=SPLIT for a genome of --xhead-species").** My 08:15
+  reading "past its argument reading" was wrong: the 860 log lines were the error's genome list. `mkargs.py`
+  now clears the split cell of the five falcon rows as well. **Third check 7013313 on gpu7, 08:18; waiter
+  b16r1hj66 ends when its log shows the `--xhead:` line or an error. I told the builder at 08:15 (654605354)
+  that the second check runs: correct that with the third's outcome.** The refused folders are
+  `smoke-20-steps.refused-7013289` and `.refused-7013291`.
+  Builder's notice 654604177 (gene finding topic): the gene-state head read through the HMM decoder equals the
+  run's gene head (0.536 against 0.535 at 20,000); its own decoder finds 0.112. Nothing asked of me.
