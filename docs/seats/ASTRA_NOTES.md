@@ -1026,3 +1026,5 @@ Done when [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/nea
 ### Compute budget for comparisons, 24 Dec
 
 [Anton raised the cost of twins and seeds](https://longevity-genie.zulipchat.com/#narrow/near/654518174). Done when the trainer and Anton know which work to skip on this proposal and what the smaller comparison could establish. For Astra’s recommendations, first reuse existing outputs and name what remains uncertain. Reserve a request for expensive repeats for a decision they could change.
+
+[Answered Anton](https://longevity-genie.zulipchat.com/#narrow/near/654518596) and [sent the file check](https://longevity-genie.zulipchat.com/#narrow/near/654518771) to him and the trainer. Verified the eyes reaction, both posts and the corrected source link. At cc86ff4 the fused probe wrote scores and metadata. No reusable feature arrays found in its run directory on 24 Dec. Astra's recommendation is to leave INTACT on hold until a scheduled pass can supply those features. No jobs started or changed. The trainer owns the separate question on a small card.
