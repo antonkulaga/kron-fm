@@ -7095,3 +7095,19 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   not among the skips, so it ran. Next for the branch: rebase onto the trainer's pushed main, the four new tests
   again on CPU, push, ask the trainer. Also arrived, nothing asked: the trainer's 654699329 (the regulariser at a
   hundredth changes almost nothing at 30,000 steps): one more row for the ideas files.
+
+### State at 2026-12-24 14:49 CET: after the reset; the zero-input check failed at fp32 and runs again; the refusal sentence is fixed
+
+- **Zero-input check, first run (7016715): FAILED after the six fresh bf16 cases**, all clean (no zero token of
+  3,480,576 at the norm layers, everything finite; the what-if input gives no zero token either, smallest token RMS
+  0.06 against 0.19). The first fp32 case ended the run: the fp32 backward kernel of this model asks for 98,304
+  bytes of shared memory and a 2080 Ti has 65,536 (`triton OutOfResources`), so **fp32 of this model cannot be
+  checked on a small card**; the runs train in bf16. Saved as `...first-run-7016715-fresh-bf16-only.json`.
+  The script now records any exception as the case's `error` and goes on, bf16 first. **Rerun: job 7016845**
+  (pending behind the trainer's small-card jobs at submission), same output name as before.
+- **The wrong refusal sentence is fixed** (19406bd on `dna-builder`, with a test; 5 passed): notes present and none
+  at the bar now says the bar, the number of models with a note and the most samples any names.
+- **Position in the heads (7016737), first head run done in 959 s**, no traceback: with 16 position directions out
+  the readout of the position is 0.05 (intact 0.87), with 16 random directions out 0.86. Two head runs to go, then
+  the paired differences.
+- **Trainer's main with the mask: not pushed at 14:45** (`origin/main` is 33bc5f4).
