@@ -6473,3 +6473,57 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   group; the trainer's withdrawn idea of 19 Dec). Worktree `.worktrees/jepa-family-weight`, branch
   `jepa-family-weight` from main ceeb499.
 - **Small cards at 01:40:** three small-card nodes idle; the trainer's board has about 40 jobs pending by priority.
+
+### State at 2026-12-24 02:08 CET: the JEPA ideas file is on main (e563005); the target state holds little of PRO-cap and RNA-seq; two runs test a weight
+
+- **JEPA ideas file landed:** main e563005 (pushed from the worktree `.worktrees/ideas-files`, branch
+  `ideas-files`, by path, on the trainer's yes 654508872). 43 more tested rows, 39 more untested; I opened five
+  added rows at their sources, all matched. One base row corrected ("more steps for the older four-window JEPA"
+  mixed two runs; the trainer's own correction of 20 Dec 13:56). One November row moved out of "helped". Told the
+  trainer and the writer (654519569, under the trainer's 654516905).
+- **KronGenome file: not landed yet.** The reader's merged copy is `$SCRATCH/kron-dna-build/ideas/
+  krongenome-ideas.merged.md` (142 tested rows, 97 untested, every tested row reopened at its source; its report
+  lists 14 fixes and 11 places where sources disagree). The trainer's 106 comparisons arrived at 01:56
+  (`$SCRATCH/kron-dna/posts/krongenome-comparisons-sweep-24dec.md`, a copy in the private paper repository as the
+  trainer asked): the same reader now matches them row by row (the trainer's stands for its runs; its six "helped"
+  rows as they stand). **When it returns:** check ten controls myself, grep for paths and ids, copy to
+  `docs/experiments/krongenome-ideas.md` in the worktree, commit by path, `git pull --rebase origin main`,
+  `git push origin ideas-files:main`, tell the trainer, the writer and Anton (under 654505844), then remove the
+  worktree. Also add astra's two checks of 654516577 to the JEPA file as "not yet tested" rows (a constant
+  prediction as a baseline for ranking checkpoints; the mean and the difference of two cell types scored apart).
+- **Owed list posted to Anton** (654520112, under 654507325): my eight untested ideas, with the file's link.
+- **What the JEPA's target state holds (job 7009543, exit 0):** on the 131 kb JEPA on all data at 30,000 steps, a
+  linear readout of an assay's columns from the target state scores DNase 0.536, ATAC 0.552, methylation 0.623,
+  histone 0.327, RNA-seq 0.223, PRO-cap 0.203, CAGE 0.129; from a random projection of all columns to 128 numbers
+  0.755, 0.671, 0.348, 0.518, 0.642, 0.659, 0.528; from the DNA states 0.651, 0.585, 0.584, 0.467, 0.287, 0.166,
+  0.130. So the state the DNA side learns to predict holds little of PRO-cap, RNA-seq and CAGE, and the DNA states
+  follow it. Why the learned track encoder drops them: not measured. Record: the private paper repository,
+  `results/jepa-what-the-target-state-holds/` (its commit 5cc286c).
+- **The option:** `"store_scale": {STORE: FACTOR}` in a source of `--sources` multiplies that store's centred and
+  scaled columns at the track encoder's input (`JTrackConfig.scale`, `store_scales`, `TrackEncoder.gain`); no key
+  or all ones is main's code path. Branch `jepa-family-weight`, cad5dcc, pushed; 105 tests of the three JEPA test
+  files pass, none skipped. Not merged: the trainer merges it if a run speaks for it.
+- **Two runs, mine, on small cards since 02:05 (30,000 steps, about 7 h; control: the existing 131 kb JEPA on all
+  data, no new control):** 7009856 `jepa-131kb-all-data-procap-and-rnaseq-columns-times-4` (factor 4 on procap,
+  rna462b, rna42r of human) and 7009857 `jepa-131kb-all-data-own-target-states-for-procap-and-rnaseq` (two more
+  sources on hg38, 5 % of the draws each, from human's share; the list alone). Run worktree
+  `.worktrees/run-cad5dcc` (detached; do not move it while they run). Folder
+  `$SCRATCH/kron-dna-build/jepa-family-weight/`.
+- **First check at step 5,000 (about 03:45):** waiter 7009858 queues three readings (control at 5,000 and both arms
+  on the human source; the second arm's two own sources). **Then:** compare the column "dna" for procap, rna462b,
+  rna42r between the control and each arm; an arm whose DNA states do not read them better is stopped; post the
+  table under 654519569. For the arms that go on: the trainer's linear readout at 30,000 (asked in 654519569,
+  about 09:30), then my head runs on each with `--eval-every 5000`.
+- **A head run's time:** training steps take 214 s of each 1,596 s per 1,000 head steps (log of the run on the
+  encoder at 200,000 JEPA steps: 0.214 s a step; checkpoints at 5,000 and 10,000 are 7,981 s apart). A reader of
+  `cli.py` at ac2fb50 found the evaluation uses generators of its own (numpy and torch generators made at each
+  evaluation; the other draws sit behind `model.training`), so a run with `--eval-every 5000` is the same training
+  run unless it is resumed (a resume reseeds by its start step). Read, not run. It loses: 25 of 675 file genomes
+  are scored per evaluation; up to 5,000 steps at a preemption. **New head runs: add an opt-in `EVAL` to the head
+  launcher by a new file and `mv` (running jobs read the old one), both runs of a pair alike.** This morning's two
+  head runs on the repair arms keep 1,000, as their twin had.
+- **Not a kit defect:** this clone pins kit v0.1.398 (`.claude/settings.json`), so commands printing that folder
+  are the pin at work. Nothing filed.
+- **The trainer closed the context rows** (654515879): no gain at 30,000 head steps on any test; `train-stem-extra`
+  (96da67a) stays off main. Anton, 02:00: no twin and no extra seed on an A100 card unless he asks (the trainer's
+  654519456).
