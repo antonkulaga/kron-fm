@@ -5249,3 +5249,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   what rate. On exit 0: submit intact, the check edit (LO=2 HI=1000000 TO=0.25) and the band of 30 kb and
   longer (LO=30 HI=1000000 TO=2), each with `--nodelist`; if it runs out of memory, try `ARGS='--context
   262144'` for all, said with the result.** Fable weekly window 98 % at 08:46: short turns.
+- 24 Dec 09:00: **14 mammals at 130,000 steps posted to the builder: 654615091 under 654599753
+  (`posts/liver-14-mammals-130k.md`, whole table `livertransfer/report-full64-130k.txt`).** Against 91,000
+  steps: H3K27ac 0.556 from 0.519 (+0.037 [+0.034, +0.040], 14 genomes), H3K4me3 0.597 from 0.539 (+0.057, 13
+  genomes); the lead over the wrong mark grew for H3K4me3 only (0.068 to 0.109; H3K27ac 0.066 to 0.069);
+  human falls on both marks (-0.019, -0.035), cause unknown.
+  **Enhancer-gene check 7013553 ran out of memory at the default 524 kb context on an 11 GB card (17 s in).
+  Second check 7013575 on gpu7 with `ARGS='--context 262144'`. If it fits: the three scorings at 262 kb, and
+  say that pairs beyond 131 kb from the TSS are left out. If not: gpu13 card 1 has 16 GB free beside the long
+  head run (25 GB used), too tight to share with a training run; ask the builder for a memory-saving pass
+  before anything else.**
