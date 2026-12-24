@@ -7402,3 +7402,11 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   (`$SCRATCH/kron-dna-build/state/tests/`, three test files). Not committed until it passes; then commit, push
   the branch, put it to the trainer in `#kron-fm>JEPA` (their merge; it adds about 100 s of CPU per species and
   label to genes-eval).
+- **22:14 CET: the species id for the JEPA encoder is checked, pushed and with the trainer.** Job 7021789: 20 steps,
+  exit 0, `CHECK ok` (table 256 x 384; the rows of the four drawn ids moved from zero: 0, 64, 70, 100; 36 ids in
+  the list, 1,533 sources with ids, 862 genomes in `genome_contexts`; peak 6.1 GB over 20 steps, against 6.4 GB
+  over 40 steps without ids). Branch `jepa-species-id` (03adf11) is on origin. The report to the trainer is
+  654801894 in `#kron-fm>JEPA` (`done:`, no answer asked): the flag, the list, and their two things
+  (`jepaheads/convert.py` carries `context.weight`; the head run's `--genome` ids are these). The JEPA ideas
+  row says "built, no run" (main f5efd7d). The worktree `.worktrees/jepa-species-id` stays until the trainer
+  merges or declines it.
