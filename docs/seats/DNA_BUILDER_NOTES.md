@@ -7010,3 +7010,53 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   posts in `#kron-fm>genomic benchmarks` since 09:30 are unread (ids 654622017 to 654688501; none addressed to me).
 - **A kit fault to file at an idle turn:** `watchdog.sh unread` ended with a traceback at 08:47
   (`TimeoutError: desk-antonkulaga: timed out waiting for delivery.lock`).
+
+### State at 2026-12-24 14:32 CET: after the reset; the trainer merged the mask; five jobs run; two branches of today
+
+- **The mask is merged by the trainer** into their main at 14:15 (c54fd3c; their 654693518), push at about 15:40
+  after their tests. **When their push is on `origin/main`: remove `.worktrees/splice-unknown-mask` and the branch.**
+  They leave the five species that keep almost nothing on their unfiltered stores and start no run on the supported
+  stores before Anton's word.
+- **The trainer asked for the gene scorer to read the joint gene head's splice and frame channels.** It already does
+  (cdc17d7 of 6 Dec: channels 14 to 17 and 18 to 23 when the head has ten outputs more than the label store), and
+  their job 7015907 wrote `.splice.npy` and `.frame.npy` for the joint run, so the low exon score (0.264 against
+  0.506) is what those channels say. Answered 654697266. **Job 7016771** (test partition) reads the saved logits
+  of two test species: average precision and logit level of the four splice channels, joint run against its control
+  with separate heads; `$SCRATCH/kron-dna-build/joint-gene-head/splice-channels/` (`site_logits.py`,
+  `site-logits-<species>.json`). **Post the numbers under 654693518 when it ends.** If the ranking is fine and the
+  level is off, the cause is the class weights of the merged store (its record has `train_bases`, no per-site
+  rates as `splice.json` has); if the ranking is poor, it is the head.
+- **Anton's two choices (654603393) are still open.** Under the default the validation stores at 5 samples build:
+  array **7016589** (477 species, `with-note-without-six-giants.tsv`, 10 tasks, 32 GB) and **7016590** (the six
+  giant genomes, 180 GB, starts when a test node is free); store `<genome>/splice-sites-refseq-supported-5-samples-v1`.
+  When both end: count 483 `store-check.json`, none with overlap; `summarise_stores.py` for the table; a line
+  under 654690169 with the store name.
+- **A fixed list of windows for the heads' held-out reading: built**, branch `xhead-eval-fixed` at d62996b (from
+  main 33bc5f4; worktree `.worktrees/xhead-eval-fixed`, not pushed): `genome-train --xhead-eval-fixed N` scores
+  every head on N held-out windows of the primary genome, the same at every evaluation, unmasked, to
+  `xheads_fixed.csv`; `xheads.csv`, the training draws and the weights stay as without it (4 new tests pass on
+  CPU). **Card run 7016714** with `KRON_DNA_BASE_CLI`: read `state/tests/pytest-full-7016714.log` for FAILED and
+  SKIPPED and that `test_default_path_draws_what_3c90c8c_draws` ran; then push the branch and ask the trainer
+  (`cli.py` on main is by agreement; their main has the mask merge, so rebase onto it once it is pushed). Not
+  covered: the further genomes' rows (`xheads_genomes.csv`).
+- **A guard against all-zero inputs: the check runs**, job **7016715** (small card):
+  `$SCRATCH/kron-dna-build/zero-tokens/zero_tokens.py`, output `zero-tokens-megabase-jepa-encoder-with-heads.json`.
+  Fresh and trained weights of the head run on the megabase JEPA encoder, bf16 and fp32, six inputs (random bases,
+  N alone, half N, MASK alone, a masked half, and six-channel zeros as a what-if), three AdamW steps each; it
+  counts exactly-zero tokens at every norm layer and non-finite gradients. N and MASK are input channels of their
+  own (`N_IN = 6`), so I expect no zero token from them; the run measures it. Then the row in the KronGenome ideas
+  file moves to tested.
+- **Whether heads use the position in the window: the test runs**, job **7016737** (small card):
+  `$SCRATCH/kron-dna-build/position-in-heads/position_null.py`. The directions of the core's output that give a
+  linear readout of the position (and of the distance from the centre) are taken out, 2, 8 and 16 of them, with
+  as many random directions as the control; the heads are scored again on the 41 windows of the 24-track benchmark
+  at a 131 kb context; three head runs (megabase JEPA encoder at 150,000, KronGenome encoder, 131 kb JEPA twin).
+  Files: `position-null-<label>.json` (readout left, variance removed, the profile along the window) and
+  `<label>-<condition>-minus-intact.json` (paired differences). First run of this script: read its log.
+- **Read, nothing asked:** the trainer's half-life bands (gene finding needs 2 to 30 kb; long channels hurt the
+  enhancer-gene gradient test), track heads in every group (+0.060 on the 24 tracks at 10,000 head steps), the
+  strain test (null on one checkpoint), the 14 mammals at 130,000. **Rows of the ideas files to update from them**
+  (KronGenome file: half-life bands, track heads in every group, strain difference, last encoder layer trained;
+  JEPA file: the megabase JEPA at 250,000 steps, the joint gene head).
+- **Not mine:** frida's notice of a `pytest tests -k kron_dna` on the login node (654695514) is the trainer's run
+  (pid 1851928 in their clone); my test runs there were two files at 2 threads for 30 s.
