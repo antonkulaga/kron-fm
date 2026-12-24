@@ -5213,3 +5213,23 @@ everything is behind the 18-genome megabase run at equal steps.**
   2352082 and 2389720, 2389721 (boards of the three new head runs).
   Cluster facts for the rigger: none new (that GPUrequeue packs jobs onto gpu1 and gpu2 follows from the
   unscheduled cards its inventory already states; gpu8 to gpu10 have 191 GB, the others 768 GB, by `sinfo`).
+- 24 Dec 08:45: **New session after the reset of 08:36 (handoff `handoff-24dec-0840.md` read; seat taken from
+  `~/desk`).** Done since:
+  **Joint gene head run started 08:40: job 7013453, gpu7 card 1** (third check 7013313: exit 0, train 0.7121 at
+  step 20, no non-finite cell, `genes` in all four groups, peak 3.3 GiB). Folder
+  `S/jepaheads/joint-gene-head/heads-on-the-megabase-jepa-encoder-at-150000-steps-joint-gene-head`; board
+  waiters 2714599 (10,000) and 2714600 (20,000), labels `jepa150k-joint-gene-head-heads-10k`, `-20k`. Times
+  from the control's pace (9.2 h for 20,000 head steps, 4.7 h for 10,000): 10,000 at about 13:20, 20,000 at
+  about 17:50, each gene-finding row about an hour later. Said under 654599145 as 654610815
+  (`posts/joint-gene-head-run-started.md`). **Owed: its two rows against the control's 0.506 and 0.581, with
+  the falcon and mouse caution.**
+  **Gene finding of both edited models posted to Anton and the builder: 654611311 under 654587430
+  (`posts/half-life-bands-gene-finding.md`).** Band of 30 kb and longer shortened to 2 kb (7013288, ended
+  08:40): exact exons 0.644 against the intact 0.655, behind in 6 of 8 species; genic F1 0.777 against 0.797,
+  behind in 7 of 8; coding AP 0.881 against 0.880. So the check's loss (0.625, 8 of 8) is mostly not the
+  channels of 30 kb and longer. **The missing row runs: 7013478 on gpu7 card 2, every half-life of 2 to 30 kb
+  shortened to 250 bases (3,254 channels), label
+  `framep14-380k-half-lives-2-to-30-kb-shortened-to-250-bases`, ends about 09:15. Owed: `gene_pairs.py LABEL
+  framep14-380k`, one more row under 654587430.**
+  Still open: the DNA tests (pid 2444339, 30 minutes in at 08:42) -> push main; rates of 7013164, 7013165,
+  7013226 (no `metrics.csv` row yet at 08:40); the state post.
