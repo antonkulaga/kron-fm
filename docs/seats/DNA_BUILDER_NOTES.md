@@ -6678,3 +6678,8 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   the two ideas files on main (a note in the row's "One change only?" or a new "not yet tested" row for a retest).
 - **The trainer measured the evaluation's share of the long head run: 42 %** (their notes on main, d6dd595). Mine
   on the short head run comes from the sampler at about 03:25.
+- **03:00 CET: the opt-in `EVAL` is in `heads-megabase.sbatch`** (a new file and `mv`): `EVAL=5000` exchanges
+  `--eval-every 1000` and stops if the exchange failed. A checkpoint is written only at an evaluation, so the
+  keeper's copies at 5,000, 10,000, 20,000 and 30,000 still work and a preemption loses up to EVAL steps. Not yet
+  in `heads-with-more-lines-every-group.sbatch` (it builds its arguments differently): add it there before a run
+  of that launcher uses it. No run uses EVAL yet; use it for new pairs only, both runs alike.
