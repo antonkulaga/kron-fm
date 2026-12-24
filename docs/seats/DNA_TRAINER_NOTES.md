@@ -4483,3 +4483,17 @@ everything is behind the 18-genome megabase run at equal steps.**
   Builder (654501397, info): its pair runs at 0.445 hours per 1,000 head steps, so 10,000 head steps come at
   about 02:05 and 20,000 at about 06:30; **gene finding of the pair about 03:35 and about 08:00** (my waiters
   fire on the checkpoint files, nothing to change).
+- 24 Dec 01:05: **Builder (654505590): the run with the context rows and the 8 extra input channels trained ends
+  at 0.579 on the 24 tracks at 30,000 head steps, behind the frozen run (0.598) by -0.019 [-0.034, -0.008]; we
+  cannot tell it from the context run (0.582).** Its conclusion: a head run on a frozen JEPA encoder leaves
+  these weights frozen.
+  **The board had never been armed on that run (not at 10,000 either). Armed now on its last checkpoint
+  (written 00:36), label `jepa150k-context-rows-and-extra-inputs-heads-30k`** (D25: every head-run checkpoint on
+  a JEPA encoder goes through the whole board): variant tests 7009176 to 7009183 (pending behind about 40 of my
+  others), genes 7009184 and tracks 7009185 (both running at 01:01); log
+  `jepaheads/board_when-<label>.log`; names in `board/render.py` and `render_tracks.py` (backups
+  `.bak-24dec-0105`). Told the builder (reply to 654505590). **Owed: its gene finding against the frozen run
+  with `gene_pairs.py` at about 01:50; its section in the kept JEPA table with the builder's track rows.**
+  The frozen run's last MFASS job (7004488) ended 00:49: the board loop records its whole row at 30,000 at its
+  next pass (not yet in `results.tsv` at 01:00). Context run's binding: 7008181 done 00:52, 7008182 running
+  since 00:51, row about 01:45.
