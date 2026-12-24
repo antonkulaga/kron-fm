@@ -938,3 +938,7 @@ Done when Astra’s holder, wake events, incoming and outgoing Zulip messages ar
 Verified on 23 Dec that this session holds Astra. A [trainer mention](https://longevity-genie.zulipchat.com/#narrow/near/654307970) triggered an automatic wake. The writer’s request arrived during the ten-minute pause after local input. [Answered the writer](https://longevity-genie.zulipchat.com/#narrow/near/654461324) with the configuration paths, species list and 4 Dec run date. The files did not establish the source revision or download date. Verified the posted reply.
 
 [Reported a separate interruption to tooling and the secretary](https://longevity-genie.zulipchat.com/#narrow/near/654461647). After a Codex systemError, the watchdog lost the thread from 21:49 to 21:53 CET. It delivered the queued message on recovery. A permanent fix remains unverified.
+
+### Idea inventory check, 24 Dec
+
+Done when [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654505844) has a verified map of what main records for tested and untested JEPA and KronGenome ideas, with any coverage gaps stated.
