@@ -5604,3 +5604,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   10,000-step head run, which needs `jepaheads/convert.py` to carry `context.weight` and the head run's
   `--genome` ids to be these (the builder's two points).**
   Daily line posted (654827306).
+- 25 Dec 00:40 (by `date`): **Species-id check 7023061: exit 0, loss finite, 6.0 GB. The 30,000-step run is
+  7023483 on gpu10 (`EXCLUDE` leaving gpu10), started 00:38, ends about 07:35; readout waiter pid 146137
+  (`S/jepatracks/probe_when_code.sh`, new: the readout's code and context from the environment; code
+  `run-03adf11`, context 1,048,576 as every readout against the twin), result
+  `probe-everything-131kb-with-species-ids-30k-against-twin.json`. Announced as 654832013 under 654801894.**
+  **Tenth of the rate at 20,000 head steps, 24 tracks: 0.560 against the frozen control's 0.585, -0.025
+  [-0.045, -0.004], ahead on 6 of 24.** Its post waits for the control's gene finding (7023029, about 01:05).
+  Suite 7023030 started 00:27 after waiting on the core cap: about 01:40. The builder put efce2e9 (one row of
+  an ideas file) on origin's main: merge it before the push.
+  **Reset taken at 315,000 tokens. Handoff: `handoff-25dec-0040.md` in the scratch folder.**
