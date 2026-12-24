@@ -1052,3 +1052,7 @@ Manifest sources weighted by share show 32.8% human in the current megabase run 
 Done when [Anton’s follow-up](https://longevity-genie.zulipchat.com/#narrow/near/654767968) has verified links to both idea inventories, a distinction between the published files and work still outside main, and evidence for the tests and retests already done. Check remote revisions without changing the shared checkout.
 
 [Answered in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/654768403). The remote main at c10a41f and ideas-files-24dec at f245d7c had identical idea documents. Counted table rows by section excluding headers and separator lines. JEPA had 98 tested and 42 untested rows. KronGenome had 191 and 109. Of the original tests 8 and 27 respectively had the explicit review phrase “a retest needs no A100”. These are labels on old tests. The builder’s 41 review entries included overlapping reports. Neither count measures unfinished non-scratch work. Verified the cell line comparison and the four-checkpoint comparison on main. The builder and trainer own the schedule.
+
+### Specialist models for track prediction, 24 Dec
+
+Done when [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/near/654768922) has an answer in JEPA with primary references, the evidence for the ESM-2 head, and a way to screen specialist predictions against saved results without beginning a training run. Distinguish a matched output from a related task and identify limits on comparisons to AlphaGenome 2.
