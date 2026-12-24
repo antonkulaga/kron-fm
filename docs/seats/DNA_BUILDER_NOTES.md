@@ -7365,3 +7365,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   lead's phrase, and the lead answered it (654774854).
 - **The subagent of the last session reported the same frame-weight numbers** and two limits I had not posted: the
   light family was not swept, and shrew is already a development species of this decoder (`HMM_SHIFT`'s comment).
+- **2026-12-24 21:49 CET, before a reset** (context past 300,000 tokens): the three jobs still run (7021705 the light sweep at
+  79 of 360 decodes, 7019854 the score, 7021789 the 20 steps); the species-id tests passed on a card (job
+  7021790, 117 passed, none skipped); astra is asked for the fitting script of the track projection (654796520).
+  The handoff is `$SCRATCH/kron-dna-build/handoffs/handoff-20261224-2149.md`, handed to the seat.
