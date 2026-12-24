@@ -6591,7 +6591,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   head through the HMM decoder 0.195 / 0.111, the run's gene head 0.209 / 0.084, the controls 0.177 / 0.128); post
   under my 654445815 (the thread of the rescoring) with a mention of the trainer; file in the paper repository;
   update the row in `docs/experiments/jepa-ideas.md` (now "not yet tested": move to its section by the result).
-- **Third label to rescore when the trainer's board has all nine species** (3 of 9 at 02:45):
+- **Third label to rescore when the trainer's board has all nine species** (3 of 9 at about 02:39):
   `jepa150k-splice-sites-and-gene-state-head-gene-heads-in-every-group-heads-10k` (the pair's run with the state
   head, gene heads in every group): `sbatch ... --export=ALL,LAB=<label>,CODE_AT=f6ed59d state-with-rules.sbatch`
   as the two above (the submit line is in `sacct -j 7010144 -o SubmitLine%600`).
