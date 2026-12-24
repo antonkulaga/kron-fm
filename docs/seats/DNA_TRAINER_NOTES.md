@@ -4715,7 +4715,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   steps for the older four-window JEPA" split in two). The KronGenome file follows from my 106 comparisons; my
   six "helped" rows are taken as they stand. Builder's eight untested ideas are with Anton (654520112).
   Quota watcher at 02:07: the 5-hour window is ahead of pace, 28 % used, reset 06:40; no hold.
-- 24 Dec 02:15: **New session after the reset of 02:10 (handoff `handoff-24dec-0210.md` and the entry of 02:09 read;
+- 24 Dec 02:14: **New session after the reset of 02:10 (handoff `handoff-24dec-0210.md` and the entry of 02:09 read;
   the seat was taken from `~/desk`, held by the card).** Queue matched at 02:10: megabase JEPA and long head run on
   gpu13, both repair arms at about 28,200 of 30,000 (0.80 s a step), the long head run's eQTL tests at 30,000
   running (7007776, 7007777), MFASS pending, the builder's two small-card JEPA runs running. All eleven waiters
@@ -4732,3 +4732,19 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Masked-base steps, counted from the logs' progress lines (the method gives the twin's 5,432): the arm that
   keeps the species as DNA too had 4,848 at step 28,250; the arm at 20 % had 2,851 at step 28,100.** Final counts
   when both end (about 02:36).
+- 24 Dec 02:24: **The log's growth cannot time the evaluation: it prints nothing until its end** (the log was
+  silent from 01:41 to 02:16:38 and then wrote all of step 37,000 in 20 seconds, the fixed windows' "54 s" line
+  first). The two log samplers are stopped (killed by pid). **Measured instead with py-spy, non-blocking, on my own
+  job only: `diag/stack_sample.sh long-heads-megabase-150000 2400 diag/long-head-run-stack-24dec.tsv` as an
+  overlap step of 6994790 from 02:21 to 03:01 writes, every 10 s, the line of `genome_train` the run is on** (code
+  `run-ac2fb50`: lines below 4560 are training, 4560 and above are evaluation and saving; ptrace scope on the node
+  is 0; py-spy 0.4.4 lies in the uv cache). The cycle of step 38,000 ends at about 02:52. Told the builder under
+  its post (654523737, `posts/eval-time-slice-misread-24dec.md`): its 214 s are the slice alone, the share of
+  evaluation is not known yet, the script is there for its own job. **Owed at about 02:55: the measured share in
+  JEPA; a change of the long head run's evaluation interval needs a restart, so it goes to Anton with the hours it
+  would save, and only if the share is large.** The code's count of evaluation windows a turn: 8 held-out, 8 mito
+  batches, 8 for each genome in turn (`--eval-file-genomes 25` and the flag genomes), then the 32 fixed windows
+  (54 s).
+  Wakes of 02:14: the builder's pair at 10,000 head steps is being scored (genes 7009897, 7009898; tracks
+  7009899, 7009900), the long head run's first eQTL test ended (7007776), the twin's binding test started
+  (7004512).
