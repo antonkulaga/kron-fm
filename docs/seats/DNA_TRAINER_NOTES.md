@@ -4756,3 +4756,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   a comparison of the two runs), the changed masking recipe (its 8,000-step control has the latent loss on), the
   memory-saving convolutions (2.84 s a step against 2.81). The long head run's two eQTL tests at 30,000 ended
   (7007776, 7007777); its MFASS tests (7007778, 7007779) still wait for cards.
+- 24 Dec 02:40: **Both repair arms ended at 30,000 steps (7006030 at 02:37, exit 0, 7.11 h; 7006031 with it).
+  Masked-base steps over all 30,000, counted from the progress lines: the arm that keeps the species as DNA too
+  5,133; the arm at 20 % 3,037; the twin 5,432; the reading-frame arm 3,702 (the builder's count).** The readout
+  waiters (2156212, 2156213) submit their probe jobs after the kept checkpoint; readouts about 03:05. Owed then:
+  one post in JEPA with both readouts against the twin and these counts, kept table, state post.
+  **Whole-annotation arm, binding at 10,000 head steps (7008253, read 02:29): 0.564 on all sites, 0.555 on chr8
+  and chr9.** Its control is the twin, whose binding test (7004512) started at 02:14; the reading-frame arm had
+  0.549 / 0.541. No post until the twin's row is in, and then only if the difference is above the noise of 0.01.
+  **Builder's pair at 10,000 head steps: 24 tracks of the run with the gene-state head 0.531 (7009900, 02:28);
+  the control's row (7009899) and both gene-finding jobs (7009897, 7009898) still run.**
+  **The builder corrected its claim on evaluation time in three places (654525820, 16079d3) and runs my sampler
+  on its own head run since 02:29; it posts its share at about 03:35.** Evaluating every 5,000 steps stays an
+  option for new head runs only.
