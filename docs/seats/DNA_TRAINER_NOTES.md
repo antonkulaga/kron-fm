@@ -5549,3 +5549,26 @@ everything is behind the 18-genome megabase run at equal steps.**
   654772042 as not in the run (backup `.bak-24dec-2020`):** the PRO-cap atlas's predicted tracks as targets
   (not built, the atlas not yet measured on our five PRO-cap tracks: astra's screen first), and MFASS read on
   every head run of the fresh encoder (IsoAlign saw a JEPA-style objective lower MFASS).
+- 24 Dec 20:42 (by `date`): **Both 30,000-step rows are posted under 654588433 as 654782601
+  (`S/posts/track-heads-and-last-layer-at-30k.md`): track heads in every group 0.630 against
+  `krongenome-frozen-heads-30k` 0.570, +0.061 [+0.037, +0.078], ahead on 20 of 24; last encoder layer trained
+  0.589 against `jepa150k-frozen-heads-30k` 0.598, -0.009 [-0.024, +0.002], 11 of 24, closed without a gain.**
+  Milestone `kron-dna-milestone-2026-12-24-track-heads-every-group` (654695407) rewritten to the final reading
+  (backup `.bak-24dec-2042`); state post brought to 20:40 (backup `state.md.bak-24dec-2040`).
+  **Owed at about 22:00: gene finding of both (jobs 7020265, 7020364; `gene_pairs.py LABEL CONTROL` with the
+  same labels as the 24-track rows) and their variant shards, added under 654782601.**
+  **The builder's combined 1 Mb list is in (654779149), folder
+  `/data/uq2347/scratch/kron-dna-build/jepa-sources-fresh-megabase/`: 1,537 sources, 675 species with reading
+  frame (`pdab_pdgenome11` has no 1 Mb sequence), shares as astra's table; 40 steps at 131 kb ran on code
+  1b10d59, every source gives a 1 Mb window; per-CpG estimated at 41 GB at 1 Mb, so out.** Recipe post edited
+  with it (backup `.bak-24dec-2032`), answered 654781158.
+  **The launcher is written and dry-run only: `S/jepatracks/launch-fresh-megabase-jepa.sh check|run [sbatch
+  options]`** (code `run-1b10d59`, OUT `fresh-megabase-jepa-all-promising-changes`, `--steps 300000`, keeps at
+  5,000 to 300,000, account cluster on gpu1024, gpu13; each setting with its reason in its head). I compared
+  the list's human source with the megabase's: the differences are the next list's own (`atacrest` added, the
+  single-replicate `rnaseq-stranded-v3`, `rnaseq-rest-v2`, `benchmark-rest-v1` in place of the averaged
+  stores, `eclip-stranded-v2`), mouse is mm39, mito-v6. **On Anton's yes with card 0: `check` first cannot
+  run before 02:25 (no free A100 card), so: `scontrol hold 6980109`, then at the megabase's end `check` (30
+  steps, about 25 min: loss finite, memory under 40 GB, s a step, the record's shares), then `run`; release or
+  re-point 6980109 only if he chose the other card. D34 with his words.**
+  Tests 7019602 at 54 % at 20:40: end about 21:25.
