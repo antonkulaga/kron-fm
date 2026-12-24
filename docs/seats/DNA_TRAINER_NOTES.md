@@ -5378,3 +5378,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   encoder states; 654707992: windows of N alone or MASK alone are safe) ask nothing of this seat.
   Still open: tests 7016772 -> push main -> one line under 654690169; tenth of the rate at 10,000 (about
   16:25); joint gene head at 20,000 (about 18:50) with the builder's splice-channel reading; the state post.
+- 24 Dec 15:50 (by `date`): **The builder's review notes of the afternoon, each `info:` and none moving a run:**
+  654708334 (the JEPA run with contacts between two windows up to 20 Mb had a contact head with no held-out
+  skill, correlation -0.43 at all 60 evaluations, so it could not test the idea: dated note added under D31 in
+  `docs/DECISIONS.md`, commit 9c49a44, answered 654710010); 654710650 (DNA-only genomes at 131 kb against
+  their true twin `full-krongenome-track-genomes`: +0.011 [-0.002, +0.024], his job 7017201 on my
+  checkpoints); 654711496 (**the two finished models are level on exact exons under the hidden-Markov decoder
+  only, 0.647 against 0.646; under the chain decoder the 64-base full run at 130,000 leads by 0.059 on nine of
+  nine, and genic F1 goes the other way: name the decoder wherever "level on exons" is written, the state
+  post first**); 654715075 (the matched pair of full runs, 64-base minus 32-base on the 24 tracks: -0.024,
+  -0.010, -0.025, +0.006 at 50,000 to 80,000, the 32-base lead in PRO-cap).
+  **Started on his offer: the 24 tracks of both full runs at 85,000 steps, 7017331 (`scratch64full-85k`) and
+  7017332 (`scratch32full-85k`), gpu7, checkpoints `N-SCRATCH{64,32}FULL-C16/checkpoint-step85000.pt`. Owed at
+  about 16:20: `pair2.py scratch64full-85k scratch32full-85k` (and `avgstores/pair105k.py` for the PRO-cap
+  column as he gave it), one row under 654715075 in genomic benchmarks.**
+  Tests 7016772 at 54 % at 15:46 (started 14:32): end about 16:45, later than the handoff's 16:15.
