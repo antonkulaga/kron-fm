@@ -6916,3 +6916,28 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **The trainer's gene finding on the repair arms** (their 654605174): 20 % of the steps doubles the coding-base
   score under fresh heads on nine of nine; exact exons at the floor for all four encoders. The ideas file's two
   repair rows say "gene finding still to be read": update them from that post.
+
+### State at 2026-12-24 08:37 CET: after the reset; the unknown-value mask of a label store is built on a branch; the waiter is replaced
+
+- **The mask is built** on branch `splice-unknown-mask` (worktree `.worktrees/splice-unknown-mask`, cut from main
+  at c8696f9; **not yet committed**, tests wait in the queue): `LabelStore.open` reads `unknown.u8` only where the
+  record names it (`unknown.file`), `LabelStore.keep` gives the per-base mask, `head_loss` and
+  `split_head_loss` take `keep` for a binary head (the mean is over the known values), `AveragePrecision.add`
+  takes `vmask`; in `cli.py` the heads with such a store join `x_keep_heads` (one log line names them) and the
+  held-out score leaves the unknown values out. `unknown_sha256` is in the store's identity, so a resume onto a
+  store that gained the file says so. Three new unit tests pass on the login node; on two real stores
+  (*amen_kaascment11*, *apat_baptpat1pricur*) kept or unknown equals the unfiltered store in 400 windows each, both
+  strands, and no positive lies under the mask.
+- **Tests: job 7013380** (test partition, 8 cores; the xheads files, the multigenome comparison with
+  `KRON_DNA_BASE_CLI`, split): pends until the array frees memory. Script
+  `$SCRATCH/kron-dna-build/state/tests/pytest-in.sbatch` (env CODE: any worktree; the trainer's environment).
+  **Read its skip count**, then commit, push the branch and ask the trainer for their yes (`cli.py` on main is by
+  agreement). Not done by the mask: the scorers outside the run (`genes_eval.py`, `xhead_bench.py`,
+  `splice_zeroshot.py`) still read an unknown site as a negative; that is the validation side, Anton's open choice.
+- **Array 7013335:** 198 of 483 stores at 08:37, about 14 a minute, so it ends about 08:57. **One species was
+  killed for memory at 32 GB:** `lhel_alishel11` (23 Gb of bases). After the array: list every FAILED line, rerun
+  those with `LIST=<file>` and `--mem=170G`, one task.
+- **Waiter replaced:** 7012433 would have ended at 09:51 and the later arm reaches 30,000 at about 09:41 (measured
+  from the job's elapsed time: 0.86 and 0.91 s a step, not the log's 0.78 and 0.82). Cancelled; **7013411** is the
+  same waiter with a fresh three hours.
+- **Ideas file:** the two repair rows and the masked-base row carry the trainer's gene finding (7fe6a48 on main).
