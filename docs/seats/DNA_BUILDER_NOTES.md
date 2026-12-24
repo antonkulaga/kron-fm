@@ -6514,7 +6514,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   rna42r between the control and each arm; an arm whose DNA states do not read them better is stopped; post the
   table under 654519569. For the arms that go on: the trainer's linear readout at 30,000 (asked in 654519569,
   about 09:30), then my head runs on each with `--eval-every 5000`.
-- **A head run's time:** training steps take 214 s of each 1,596 s per 1,000 head steps (log of the run on the
+- **WRONG, corrected in the entry of 02:35 below (the 214 s are the mito slice alone):** **A head run's time:** training steps take 214 s of each 1,596 s per 1,000 head steps (log of the run on the
   encoder at 200,000 JEPA steps: 0.214 s a step; checkpoints at 5,000 and 10,000 are 7,981 s apart). A reader of
   `cli.py` at ac2fb50 found the evaluation uses generators of its own (numpy and torch generators made at each
   evaluation; the other draws sit behind `model.training`), so a run with `--eval-every 5000` is the same training
@@ -6547,3 +6547,29 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   for the runs that pass (654520636, about 09:30).
 - **Waiter 7009858** (the 5,000-step reading) was still pending at 02:25: if it has not started by 03:30, queue the
   three readings by hand (the `sub` lines of `measure-arms-when.sbatch`).
+
+### State at 2026-12-24 02:32 CET: my "214 s of 1,596 s" was a misread log line (the trainer's 654523737); corrected in four places; a sampler measures the real share
+
+- **The error:** the `0.214 s/step` in a head run's log is printed by the mito-slice report: `slice_secs` in
+  `cli.py` wraps the slice's own forward and backward only. The log gives no time for the main draw of a step, and
+  the evaluation prints nothing until its end. So how much of a head run is evaluation is **not known**. Known only:
+  1,000 head steps take 1,596 s on the encoder at 200,000 JEPA steps, the slice 214 s of them. The entry of 00:41
+  ("an evaluation is the larger part", from a 22-minute check that included loading) is not a measurement either.
+- **Corrected:** the row in `docs/experiments/jepa-ideas.md` on main (16079d3, pushed by path on the trainer's yes
+  654508872; worktree removed); item 4 of my post 654519569 and the row in my list for Anton 654520112 (edited in
+  place, marked); answered the trainer (654525820).
+- **Measuring:** the trainer's sampler (`$SCRATCH/kron-dna/diag/stack_sample.sh`, py-spy, non-blocking, every 10 s)
+  runs on my head run 7006720 since 02:29 for 3,300 s, started by me with `srun --overlap`; output
+  `$SCRATCH/kron-dna-build/diag/stack-heads-on-encoder-200000-24dec.tsv` (time, clock, line of `genome_train`).
+  **When it ends (about 03:25):** map the lines to "evaluation" or "training" on the run's own checkout
+  (`.worktrees/run-heads-frozen`, ac2fb50), take whole cycles of 1,000 steps only, and post the share under the
+  trainer's 654523737 beside theirs (theirs on the long head run at about 02:55); then put the measured number into
+  the row on main (a worktree from `origin/main`, by path).
+- **`--eval-every 5000`** stays an option for new head runs only, both runs of a pair alike; the opt-in `EVAL` in
+  the head launcher is not built yet (a new file and `mv`).
+- **The trainer read the three rows where the record overruled their entry** (654524526): mine stand, no change to
+  the KronGenome file.
+- **Waiter 7009858 was replaced by 7010099** at 02:26 (the 5,000-step reading of the two assay-weight runs); it
+  runs. The check itself is at about 03:45, as the entry of 02:08 says.
+- **Lesson:** a time in a log belongs to the line that prints it; read which timer it is in the code before
+  dividing by it.
