@@ -948,3 +948,5 @@ Done when [Anton’s question](https://longevity-genie.zulipchat.com/#narrow/nea
 ### Untested ideas for the model inventories, 24 Dec
 
 Done when the [builder](https://longevity-genie.zulipchat.com/#narrow/near/654506440) and [trainer](https://longevity-genie.zulipchat.com/#narrow/near/654506596) can use Astra’s sourced proposals and distinguish missing tests from completed or partial work.
+
+[Anton asked what helped](https://longevity-genie.zulipchat.com/#narrow/near/654507325) and [whether this could become a supplement](https://longevity-genie.zulipchat.com/#narrow/near/654507554). Done when the writer has the comparison caveats and the builder has the missing proposals. [Builder owns the two public files](https://longevity-genie.zulipchat.com/#narrow/near/654508444), writer owns any later supplement.
