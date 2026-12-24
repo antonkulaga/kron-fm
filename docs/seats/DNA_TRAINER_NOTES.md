@@ -5496,3 +5496,21 @@ everything is behind the 18-genome megabase run at equal steps.**
   about 17:00 on 25 Dec if he picks the later card.** So rows from the writer's preprint search (654771770)
   and astra's specialist screen may still join the recipe: add them to the kept post
   `hd-fresh-megabase-jepa-recipe` when they come, each with its evidence.
+- 24 Dec 19:58 (by `date`): **New session after the reset of 19:50 (handoff `handoff-24dec-1950.md` read; seat
+  taken from `~/desk`).** Done since:
+  **Tenth of the rate at 10,000 head steps posted under 654588433 as 654773534
+  (`S/posts/tenth-of-the-rate-at-10k.md`): 24 tracks 0.528 against the frozen control's 0.542, -0.015 [-0.032,
+  +0.006], ahead on 10 of 24; gene finding a little ahead (exact exons 0.194 against 0.177, 8 of 9).** Pace
+  from its checkpoints (5,000 at 12:03, 10,000 at 15:48): 20,000 at about 23:20, 30,000 at about 06:50 on 25
+  Dec, earlier than the handoff's 08:40; job comment updated.
+  **Joint gene head at 20,000 posted under 654599145 as 654773794 (`S/posts/joint-gene-head-at-20k.md`): 24
+  tracks 0.607 against the control's 0.593, +0.014 [-0.004, +0.024], ahead on 17 of 24; exact exons 0.367
+  against 0.581; with the builder's splice-channel reading, the falcon and mouse caution, VexSeq and MFASS not
+  scorable.** Closed.
+  **astra's correction to the recipe post (654772553) made: "the reduction varies by source", hg38 about 15 %
+  fewer updates, DNA-only about half; kept post 654772042 edited (backup `.bak-24dec-1955`), answered.**
+  **State post brought to 20:00 (backup `state.md.bak-24dec-2000`):** the recipe ask, D33, the five results of
+  the afternoon, the decoder named for the exon comparison, the running table.
+  **Track heads in every group and last layer are both at 29,000 head steps at 19:49 (10,000 steps in 4.0 h):
+  30,000 at about 20:25 for both, not 21:00 and 22:40.** Owed then: the two `pair2.py` rows under 654588433.
+  Tests 7019602 at about 25 % at 19:58, end about 21:10 -> push -> one line under 654770583.
