@@ -5127,3 +5127,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   builder's reading at 30,000 (about 09:50); the strain test (about 10:30); the long run at 50,000 (about 09:50).
   The builder's post 654603308 and ask 654603393 (splice labels with experimental support) are to Anton; nothing
   asked of me.
+- 24 Dec 08:10: **7013226, track heads in every group on the frozen complete KronGenome encoder, started 08:08**
+  after the clean check 7012888 (exit 0, train 0.354 at step 20, the manifest's round-robin holds `tss890`,
+  `bench9`, `rna42r` in all four groups). Folder
+  `S/jepaheads/track-heads-every-group/heads-on-the-frozen-krongenome-encoder-track-heads-in-every-group`;
+  board waiters 2389720 (10,000) and 2389721 (30,000), labels
+  `krongenome-frozen-track-heads-in-every-group-heads-10k`, `-30k`. Said under 654588433. **Owed at about
+  13:15: read it at 10,000 head steps against `krongenome-frozen-heads-10k` (0.515); if it is not ahead, stop
+  it there and say so.**
