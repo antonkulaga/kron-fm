@@ -6808,3 +6808,20 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Next:** protein alignment in the exon decoder on the predictions at 370,000 (CPU); splice labels from
   transcripts with experimental support; 09:25 the assay-weight runs end (waiter 7012433; dies at 09:50); 09:50 the
   long head run at 50,000; 10:00 the encoder at 200,000 at 30,000 head steps, post before 11:15.
+
+### State at 2026-12-24 07:43 CET: before a reset (context past 370,000 tokens); the mouse joint store builds; an agent repeats the alignment decoder tests
+
+- **Mouse joint store** (the trainer's 654595439): job 7012936 builds `mm10/gene-frame-v1` (GENCODE vM25 basic,
+  `--basic-only`) and `mm10/gene-all-v1`; script `$SCRATCH/kron-dna-build/joint-gene-head/mouse-joint-store.sbatch`;
+  it runs from this clone's checkout. Told the trainer it is mm10, not mm39 (654597227).
+- **The writer asked whether the chain decoder was tuned on the nine species** (654593756): answered 654597127:
+  written on 24 Nov (660c27b, e515a45) while scoring six benchmark species that are all among the nine; 0.646
+  stays the quoted score.
+- **The trainer started the handed-over tests** (654590377, 654594637): band test, middle layers, next source
+  lists, regulariser 0.01, last layer trained, strain difference; and the review's retests: human liver channels,
+  32-base cells read at 32, track heads in every group, the encoder at a tenth of the rate. The 16-base JEPA was
+  read at 16-base cells on 19 Dec already (their 652120512): my row is answered.
+- **A background agent** repeats the three alignment-decoder tests on the predictions at 370,000 steps; files in
+  `$SCRATCH/kron-dna-build/alignment-decoder-at-370k/`.
+- **Splice labels with experimental support:** D7 to D9 read; the GTFs carry the evidence note; nothing built yet.
+- **The order of the work is in the handoff** `/data/uq2347/scratch/kron-dna-build/handoffs/handoff-20261224-0743.md`.
