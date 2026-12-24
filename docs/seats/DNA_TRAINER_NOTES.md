@@ -5074,3 +5074,31 @@ everything is behind the 18-genome megabase run at equal steps.**
   /data/uq2347/scratch/kron-dna-build/liver-transfer/liver14-heldout-v1.tsv --table human-heldout-v1.tsv`
   (PYTHONPATH run-51196a2/src), the table under 654599753.** Its slices of my human predictions: the raised
   floor of H3K27ac is gone with the rebuilt stores; H3K4me3 now loses in its peaks, cause unknown.
+- 24 Dec 08:05: **New session after the reset of 07:50 (handoff `handoff-24dec-0750.md` and the entries of 07:52
+  and 07:53 read; seat taken from `~/desk`).** Done since:
+  **JEPA with 32-base cells read at 32-base cells (7012866), posted 654600842 under 654588433
+  (`posts/reply-builder-jepa-32-base-cells-read-at-32.md`): not told from the one-window JEPA with 64-base cells
+  (human +0.005 [-0.005, +0.013], mouse +0.010, cattle -0.001, rat -0.026 [-0.049, +0.040]); inside 64-base
+  blocks it reads 0.080 to 0.297 against an untrained 0.001 to 0.089.**
+  **Joint gene head: launcher `S/jepaheads/joint-gene-head/heads-joint-gene-head.sbatch` + `mkargs.py` (the
+  control's last `args:` line edited: heads `splice` and `frame` and all their species lines out, `genes` on
+  `hg38/gene-all-v1`, the builder's 686 lines and the mouse line in, `genes` kept in all four groups; code
+  run-ac2fb50; env OUT [STOP=20000] [SMOKE=N]).** `mkargs.py CONTROL/manifest.txt MORE --check` prints the
+  differences: nothing else changes; the control's frame head also read five falcon genomes the joint list
+  lacks. 20-step check 7013069 started 07:59, said under 654599145 (654601459). **On its exit 0 (a step line
+  with a finite loss, peak under 11 GB, the manifest's cycle with `genes` in four groups): `cd
+  S/jepaheads/joint-gene-head && OUT=$PWD/heads-on-the-megabase-jepa-encoder-at-150000-steps-joint-gene-head
+  sbatch` with the options of the check, `--job-name=kron-dna-heads-megabase-jepa-150000-joint-gene-head`, no
+  SMOKE; `arm_board.sh` at 10,000 and 20,000; say the times under 654599145.** Control rows: exact exons 0.506
+  at 10,000 and 0.581 at 20,000 head steps.
+  **Half-life bands, all ten rows in, posted to Anton and the builder (654602048 under 654587430,
+  `posts/half-life-bands-24-tracks.md`): no band differs from intact or from its random set; the check (4,702
+  channels of 2 kb and longer shortened to 250 bases) moves the 24 tracks by -0.014 [-0.027, +0.007], and only
+  polyA RNA-seq feels it (0.684 to 0.594, 2 tracks). So the 24 tracks cannot judge the long bands.** Asked the
+  builder there which launcher scores the enhancer-gene test on a checkpoint file (open).
+  **Gene finding for two edited models: `S/slowband/genes_band.sbatch` (makes the edit again in
+  `slowband/ckpt-genes/LABEL/`, claims its card, runs `genes_hmm.sbatch`; labels
+  `framep14-380k-half-lives-30-kb-and-longer-shortened-to-2-kb` and
+  `framep14-380k-half-lives-2-kb-and-longer-shortened-to-250-bases`), jobs 7013161, 7013162, about 1 h each.
+  Owed at about 09:15 (promised to Anton by 10:15): `gene_pairs.py LABEL framep14-380k` for both, under
+  654602048.**
