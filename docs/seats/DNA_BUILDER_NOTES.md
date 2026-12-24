@@ -7276,3 +7276,29 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Other species:** the curation lead takes the base check into their own command; I keep the chains current and
   count failed lifts once they have enough rows (answered 654774072). Their trap: name a destination build by its
   accession (`canFam6` is not ROS_Cfam_1.0).
+
+### State at 2026-12-24 20:22 CET: the combined list passed its checks and is with the trainer; Liftoff retest and two readings posted
+
+- **The combined 1 Mb list: checked and handed to the trainer** (654779149 under their 654772127; README in the
+  folder). Sampler at 1 Mb: 1,537 sources, no error, lowest fit 0.245 (`mouse_t2t`), median 0.815, no share lost.
+  40 steps at 131 kb on both lists: exit 0, peak 6.4 GB and 7.0 GB with per-CpG. **Per-CpG at 1 Mb probably does
+  not fit** (about +5 GB on the megabase's 36.0 GB peak; an estimate). The trainer builds the launcher and runs 30
+  steps on the A100 after Anton's yes. Nothing more is owed by me unless the 30 steps fail.
+- **Heads 256 wide at 5,000 head steps: posted** (654776697 under Anton's 654530522): 0.519 against 0.529 for the
+  control with heads 128 wide, -0.010 [-0.020, +0.004]. The score job had failed in the pairing ("96 rows, 41
+  windows named"): `track_pair_ci.py` wants a file cut to the rows the `@rows` file names.
+  **`$SCRATCH/kron-dna-build/track24/pair41.sh A_NAME A_PRED96 B_NAME B_PRED96 OUT.json`** cuts and pairs; use it
+  for every pairing from `track_bench_map.py` predictions. The score at 10,000 is job **7019854** now
+  (`score-width-v2.sbatch`, after 7018559).
+- **831 genomes against 27** (job 7019744; its in-job pairing fails for the same reason, pair by hand with
+  `pair41.sh`): at 140,000 steps 0.629 against 0.627, +0.002 [-0.010, +0.020]. At 150,000: when the two
+  predictions exist in `831-genomes-on-24-tracks/pred/`; then post both under 654530522 and add the row
+  (control: N-T64-C13B, the 64-base run with graded memory continued on 27 genomes; the run on 831 genomes was
+  started from its checkpoint at 130,000).
+- **Liftoff with the model's calls added, retest: posted** (654778629 under 654530522; ideas row on main, cd2797a):
+  no gain with the complete KronGenome at 370,000 (beluga -0.002, kestrel -0.035, both intervals include zero);
+  the model alone 0.894 on beluga. The agent's numbers were checked against genes-eval's own files.
+- **Still out:** the agent on the frame weight in the exon decoder (folder `frame-weight-in-exon-decoder/`).
+- **Slips of this session:** two commands printed megabytes of JSON (a store record with its scales); cap every
+  print of a record. A sampler check started on the login node at a load of 52 was killed and sent to `compute`
+  (`itmz`, nice 100: started at once, where `test` sat on Priority).
