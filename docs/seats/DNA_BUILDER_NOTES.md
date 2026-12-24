@@ -6316,3 +6316,17 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Context-and-inputs run** ended at 30,000 head steps (job 6998864, exit 0, 00:36); score job 7008940 queued by
   waiter 6999793 at 00:39. Then: `reading-megabase.py 30000` filtered on "context", post under 654030448, file.
 - Daily line posted (654501305).
+
+### State at 2026-12-24 01:00 CET: the context-and-inputs run ends behind the frozen run too (posted 654505590)
+
+- **Reading (score 7008940, exit 0, 00:57):** 0.579; minus the frozen run on the same encoder -0.019 [-0.034,
+  -0.008]; minus the context run -0.003 [-0.019, +0.008]. Posted under Anton's 654030448; filed in the paper
+  repository. Both runs that train the weights the JEPA left at zero end below the frozen run on the 24 tracks.
+- **`train-stem-extra` (96da67a):** no reason from the 24 tracks to take it to main; waits only on the trainer's
+  binding reading of the context run at 30,000 head steps (their 654489823, expected 01:00 to 02:00).
+- **Running now:** the pair with the gene heads in every group (7007328, 7007342), the head run on the encoder at
+  200,000 JEPA steps (7006720; score waiter 7006721), waiters 7006038 and 7006059 (the two new JEPA arms' head
+  runs), 7008098 (the long run at 50,000).
+- **Next by hand:** the encoder at 200,000 at 10,000 head steps (checkpoint about 01:05, score about 01:30): the two
+  `pair-frozen-encoders.sh 10000 200000 ...` commands, the rows of `reading-megabase.py 10000` with "200,000",
+  post under 654030448, tell the trainer (they want it beside their linear readout by 11:15).
