@@ -5393,3 +5393,44 @@ everything is behind the 18-genome megabase run at equal steps.**
   about 16:20: `pair2.py scratch64full-85k scratch32full-85k` (and `avgstores/pair105k.py` for the PRO-cap
   column as he gave it), one row under 654715075 in genomic benchmarks.**
   Tests 7016772 at 54 % at 15:46 (started 14:32): end about 16:45, later than the handoff's 16:15.
+- 24 Dec 19:35 (by `date`): **The session did not process wakes from about 15:55 to 19:20; everything below was
+  done after 19:20.**
+  **Main is pushed: 04cd055 at 19:25, after the suite passed on the merged main (7016772: 1,483 passed, 114
+  skipped, 86 minutes); said under 654690169 (654767801). The builder then put its seven ideas commits on
+  origin's main (head c10a41f); this clone is fast-forwarded.** Its `xhead-eval-fixed` branch (changes
+  `cli.py`) comes to me rebased on c10a41f: suite as a job (`S/logs/tests.sbatch`), then my yes.
+  **Anton decided the megabase JEPA (654755108, human decisions, 18:50): "Do we have a better from scratch
+  JEPA recipe that has more than one potential improvements, if not 400k, otherwise 350K". astra's reading
+  (654755616): two promising changes exist (the next source lists; more updates with reading-frame labels), so
+  350,000.** Done: **continuation to 350,000 queued as 7019463 behind 6998982 (`STEPS=350000`, `KEEP` with
+  300000 and 350000, same launcher and code run-239d0e0, ends about 17:00 on 25 Dec); the paused 64 bp full
+  run 6980109 now waits on `afterany:7019463`; readout waiter for 350,000 armed (pid 748591,
+  `probe-megabase-everything-350k-against-its-own-150k.json`); the 300,000 waiter 2314542 stays.** The kept
+  post `hd-megabase-jepa-past-300k` (654694808) is closed with his answer. **To write: the decision in
+  `docs/DECISIONS.md` (next free number).**
+  **Open with Anton, red: `hd-megabase-jepa-rate-to-350k` (654768385, `posts/hd-megabase-jepa-rate-to-350k.md`).
+  The rate is one cosine over `--steps` (`jepa_tracks.py` line 817: lr * 0.5 * (1 + cos(pi * (step - 500) /
+  (steps - 500)))): 1.5 % of the peak at step 276,600 now; added at 300,000 the new curve restarts at 5 %.
+  Option 1 (my recommendation): switch to the 350,000 curve now, the rate rises to 10 %. Option 2 (default):
+  as queued. On his "1": right after `checkpoint.pt` is written (19:25:05 was one; find the interval),
+  `scancel 6998982`; 7019463 then starts by its dependency and resumes `checkpoint.pt` with the 350,000 curve;
+  check its manifest's `args:` line, the resumed step, the rate and that card 0 is its card.**
+  **Anton asked in JEPA (654767968) whether the idea tests were done; answered with the ten tests of mine and
+  their state (654769460, `posts/reply-anton-ideas-tests-state.md`); astra links the documents.**
+  **Read since 19:20:** the matched pair at 85,000 steps (7017331, 7017332): 64-base 0.606 against 32-base
+  0.612, -0.006 [-0.018, +0.013], ahead on 10 of 24 (`pair2.py`); the PRO-cap column by
+  `avgstores/pair105k.py` is still computing. **Owed: the row under 654715075.**
+  **Joint gene head finished 20,000 head steps (7013453, 17:11). Gene finding at 20,000 (7018511,
+  `gene_pairs.py`): exact exons 0.367 against the control's 0.581, behind on 9 of 9 (at 10,000: 0.264 against
+  0.506); coding AP 0.736 against 0.745; genic F1 0.706 against 0.717.** Its splicing-variant shards (VexSeq,
+  MFASS; 7015902, 7015905, 7015906, 7018506, 7018509, 7018510) fail at once with "no head 'splice'": the
+  scorer wants a head of that name and the joint run keeps splice sites as channels of `genes`. Not relaunched;
+  the run has no such rows. **Owed: one post under 654599145 with the 24 tracks (below), the builder's
+  splice-channel reading (654698701), the falcon and mouse caution, and that the run stopped.**
+  **Tenth of the rate at 10,000 head steps, gene finding (7017416): exact exons 0.194 against the frozen
+  control's 0.177 (8 of 9), coding AP 0.670 against 0.646 (8 of 9).** **Both 24-track jobs of 15:53 and 17:11
+  (7017417, 7018512) failed after waiting 2 h for a card on gpu2 (three head runs and a gene job held all
+  four). Second starts on gpu7: 7019465 (tenth of the rate, 10,000) and 7019466 (joint gene head, 20,000),
+  pending at 19:33 behind a whole-node variant shard. Owed: `pair2.py` for each, then the two posts (654588433
+  and 654599145).**
+  Later tonight: track heads in every group at 30,000 (about 21:00), last layer at 30,000 (about 22:40).
