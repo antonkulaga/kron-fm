@@ -4911,3 +4911,23 @@ everything is behind the 18-genome megabase run at equal steps.**
   readout of its two small-card JEPA runs at 30,000 (7009856, 7009857, about 09:30, `probe_when_full3.sh` once
   it names the folders); long run at 50,000; megabase readout at 250,000 with the chart; to file with the kit,
   unattended: the classifier refused a restart of the seat's own job within its grant.**
+- 24 Dec 07:12: **Kit #1753 filed** (the classifier refused a restart of the seat's own job within its grant;
+  no `.leak_words` here, the text was checked by reading only).
+  **Builder (654583909, 654584092, notices): its two assay-weight JEPA runs (7009856 "columns times 4", 7009857
+  "own target states"; code cad5dcc; folders `kron-dna-build/jepa-family-weight/jepa-131kb-all-data-*`) reach
+  30,000 steps at about 09:25, and it asks my linear readout of both there.** Armed with
+  `probe_when_full3.sh`, control the twin at the same step, context 1 Mb: at 10,000 steps now (pid 1741984,
+  result `jepatracks/probe-assay-weight-arms-10k-against-twin-10k.json`; it also checks that the readout's code
+  run-239d0e0 loads a cad5dcc checkpoint, which clears the readout at 30,000) and at 30,000 (pid 1741983,
+  `probe-assay-weight-arms-30k-against-twin-30k.json`). Owed: both readings to the builder under 654583909.
+  Its head-run view of the repair arms at 5,000 head steps: none told from the twin on the 24 tracks.
+  **MEASURED: the paused 64 bp full run (6980109, code 51196a2, `--eval-every 1000 --eval-file-genomes 25`)
+  spends about 22 % of its card on evaluation.** From its own progress lines (`--progress-every 100`): the 100
+  steps after an evaluation take 21 to 22 s a step and the other 800 take 5.2 to 6.2, so one evaluation is
+  about 27 minutes in a cycle of about 2.0 hours (metrics.csv `hours`). The rotating part scores 25 of the 828
+  file genomes a turn beside every flag genome (`multigenome.eval_turn`). **Owed before it starts by itself at
+  about 02:25 on 25 Dec (dependency afterany:6998982): decide the interval (2,000 gives about 12 %, a crash
+  loses up to 3.2 h; 5,000 gives about 5 %, a crash loses up to 7.9 h) and resubmit the pending job with it and
+  the same dependency, after a dry run of `restart-21dec/init.sbatch` and `mkargs_init.py`; the kept steps are
+  multiples of 5,000.** The per-genome held-out scores in `metrics.csv` feed the write-ups, so the genome count
+  stays.
