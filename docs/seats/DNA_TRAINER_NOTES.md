@@ -5067,3 +5067,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   positives, so the class weights of the mouse rows count the whole genome, where the human frame channels count
   the training split only. I told the builder the check starts after my reset, not in this turn (my promise of
   654595439 was "within the same turn").
+- 24 Dec 07:53, also AFTER the handoff of 07:50: **the builder asked for the 14 mammals at 130,000 steps
+  (654599753); started as 7013023 and 7013024 (`livertransfer/lt.sbatch`, label `full64-130k`, 7 genomes each;
+  the human predictions copied in from `pred/full64-130k-human`), said under its message (reply sent 07:53).
+  Owed at about 09:05: `liver_transfer.py report $PWD full64-91k full64-105k full64-130k --table
+  /data/uq2347/scratch/kron-dna-build/liver-transfer/liver14-heldout-v1.tsv --table human-heldout-v1.tsv`
+  (PYTHONPATH run-51196a2/src), the table under 654599753.** Its slices of my human predictions: the raised
+  floor of H3K27ac is gone with the rebuilt stores; H3K4me3 now loses in its peaks, cause unknown.
