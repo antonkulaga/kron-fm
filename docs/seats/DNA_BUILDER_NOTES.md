@@ -7175,3 +7175,13 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   80,000. Both runs keep an unscored checkpoint at 85,000. **A slip:** I first wrote that the 32-base run stopped
   at 80,000 (its last scored step; it stopped at about 86,500) and corrected the post by `watchdog.sh edit
   dna-builder ID TEXT`. The row is in the ideas worktree (f245d7c, not pushed).
+- **15:54 CET: heads 256 wide in a head run: submitted, job 7017468** (small card, about 4 h to 10,000 head steps by the
+  control's rate of 11 h 52 min for 30,000). Folder
+  `$SCRATCH/kron-dna-build/heads-on-frozen-encoders/fresh-heads-256-wide-on-the-frozen-megabase-jepa-encoder-at-150000-steps`;
+  script `heads-megabase-width.sbatch` (a copy of `heads-megabase.sbatch` with `WIDTH`), `STOP=10000`.
+  **Control: the same run with heads 128 wide**, `fresh-heads-on-the-frozen-megabase-jepa-encoder-at-150000-steps`
+  (job 6998862), 0.529 at 5,000 and 0.542 at 10,000 head steps on the 24 tracks. **When checkpoint-step5000.pt and
+  -step10000.pt exist:** score each with `track_bench_map.py` (as `score-megabase.sbatch` does) and pair it with
+  the control's saved predictions at the same step (`track_pair_ci.py`); no waiter is armed. Whether 256-wide
+  heads fit an 11 GB card at the evaluation is not known: read the log after the first 1,000 steps. Ahead at
+  10,000: go on to 30,000 with the same command and `STOP=30000` (under 12 card-hours in all).
