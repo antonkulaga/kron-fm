@@ -7324,3 +7324,44 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   `git fetch && git rebase origin/main`, push `HEAD:main`).
 - **20:33 CET, the reset:** the handoff is `$SCRATCH/kron-dna-build/handoffs/handoff-20261224-2033.md`, handed to the seat; the
   diary has the evening's line.
+
+### State at 2026-12-24 21:45 CET: after the reset; the frame weight is posted; the light decoder's sweep and a species id for the JEPA encoder run
+
+- **The weight of the frame output in the exon decoder: posted** (654783098 under Anton's 654530522). Plain
+  decoder (`hmm`, the board's "exact coding exons with the HMM"): chosen on shrew and quail 0.05 for both models,
+  inside the grid; on the seven other species 0.660 against 0.654 without the frame output (+0.006, +0.002 to
+  +0.008, 6 of 7) for the frame + protein model at 370,000, and 0.403 against 0.396 (+0.007, +0.000 to +0.013, 5 of
+  7) for the 64-base full run at 20,000; at our weight 1 it is -0.026 against no frame output, behind on 7 of 7.
+  Reproduction 54 of 54; two stored numbers read by hand. Files `$SCRATCH/kron-dna-build/frame-weight-in-exon-decoder/`.
+- **Not covered by that sweep, running now:** the light decoder family (`hmm_light`, tracks at 0.15), which is
+  the best decoder for the 64-base full run from 100,000 steps (0.716 against 0.653 for `hmm`, nine species) and
+  far worse on the JEPA head runs. Job **7021705**, folder `$SCRATCH/kron-dna-build/frame-weight-in-light-exon-decoder/`
+  (the same scripts; `MODELS` maps "light" and "plain" to the 64-base full run at 130,000 steps, whose stored
+  `hmm_light`, `hmm_light_frame`, `hmm`, `hmm_frame` are the reproduction gate). **Then:** a short addition
+  under 654783098's thread (reply to 654530522), the row "The reading-frame head's output given to the new
+  decoder" in the KronGenome ideas file (section "Decoders and gene finding", made no difference; it moves to
+  "helped" only if the light family agrees), and **what I said I do:** a decoder of its own name in
+  `genes_eval.py` at the chosen weight, on a branch, put to the trainer (not built yet).
+- **Heads 256 wide at 10,000 head steps:** the run 7018559 ended at 21:38 (exit 0); the score job **7019854** runs
+  on gpu4. Then as the handoff says (post under 654530522, rows, 30,000 only if ahead with a clear interval).
+- **A species id for the JEPA encoder: built on branch `jepa-species-id`** (worktree `.worktrees/jepa-species-id`,
+  03adf11, from origin/main b6c8dfc): `jepa_tracks.py train --contexts N`, a source's `"context"` (an id or a
+  list), rows added in JEPA steps, masked-base steps, the pair window and the evaluation; the table without weight
+  decay; refused without a table and on a resume under other ids; the five readouts read each genome's ids from
+  the checkpoint's record (`genome_contexts`, `context_of`). Tests in `tests/test_kron_dna_jtrack.py` (three)
+  and `tests/test_kron_dna_jepa_tracks_wiring.py` (one). **Running:** tests on a card, job **7021790**
+  (`$SCRATCH/kron-dna-build/jepa-species-id/tests/`), and 20 steps at 131 kb on the fresh list with ids, job
+  **7021789** (`check.sbatch`, then `check_table.py`: which rows moved, the record, `genome_contexts`).
+  The list with ids: `$SCRATCH/kron-dna-build/jepa-species-id/sources-fresh-megabase-with-species-ids.json`
+  (`add-contexts.py LIST HEAD_RUN_MANIFEST GENOME_FILE OUT`): the head run's own ids (64 to 86 for 24 species,
+  mouse 70 for mm39, the mouse T2T and the 7 strains), its genome file's clade ids (100 to 111) for 825 genomes,
+  cattle and rat their clade's 100, hg38, chm13v2 and the mitochondria row 0; 36 ids in all, none without a rule.
+  **Then:** push the branch; the commit and the flag to the trainer under 654781171's thread, with two things that
+  are theirs: `jepaheads/convert.py` must carry `context.weight` into the head run's init, and the head run's
+  `--genome` ids must be these. It stays out of the fresh recipe unless Anton adds it.
+- **After it:** a fitted track projection (read its row in the JEPA ideas file first).
+- **`xhead-eval-fixed`:** not on main at 21:40 (origin/main is still b6c8dfc). Look again; then as the handoff says.
+- **Closed without an answer of mine:** Anton's 654774472 in `#just-dna-lite>other species` quoted the curation
+  lead's phrase, and the lead answered it (654774854).
+- **The subagent of the last session reported the same frame-weight numbers** and two limits I had not posted: the
+  light family was not swept, and shrew is already a development species of this decoder (`HMM_SHIFT`'s comment).
