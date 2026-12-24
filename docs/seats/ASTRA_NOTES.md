@@ -1003,3 +1003,5 @@ Screened December arXiv titles and searched abstracts for JEPA, predictive embed
 The table contains 13 primary paper entries, zero secondary and zero snippet-only entries. It is a selection for the experiment inventory. No new December paper directly testing KronLSTM was identified in this search. The [original paper](https://arxiv.org/abs/2610.26834) dates to October.
 
 </details>
+
+[Answered Anton in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/654511872). Verified the rendered mentions, eyes on all four questions and a byte-for-byte match of the downloaded review. All three literature suggestions are proposals. No experiments were launched.
