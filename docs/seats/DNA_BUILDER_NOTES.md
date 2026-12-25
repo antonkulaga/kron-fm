@@ -7475,3 +7475,16 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
   (0.426 on the 24 tracks, linear readout); first reading about 08:15. **After their push of main (about
   01:35):** the JEPA ideas row "A species id for the JEPA encoder" moves to "Running or queued" unless they moved
   it, in the same commit as the corrected note of "Heads 256 wide" (already edited in the ideas worktree).
+- **01:04 CET: `--tiers top` for the trainer** (their 654835268: the 5-layer JEPA reads -0.012 against 9 layers, and
+  they offered to run a 5-layer encoder that keeps the long heads): branch `jepa-tiers-top`, ba39db3 on main
+  efce2e9, pushed; tests job 7023583, 115 passed, none skipped. Answered 654836667 with the table of rows and
+  the caution that the window interval does not cover rerun noise (their -0.015 and -0.025 of the encoder at a
+  tenth of the rate; the linear readout's rerun noise is not measured). Their 5-layer run's record was read:
+  `tiers: extend`, as they said. Whether to run it is theirs. Worktree `.worktrees/jepa-tiers-top` stays
+  until they merge or decline.
+- **The review's briefs are saved:** `$SCRATCH/kron-dna-build/review-25dec/BRIEFS.md` (three by class of
+  mistake for the last 24 hours, four by section for the null-result rows of both ideas files). **Still waits
+  for Anton's word to run on Fable.**
+- **Open at the trainer's push of main (they said about 01:35):** commit and push the ideas worktree (the
+  corrected note of "Heads 256 wide"; move the species-id row to "Running or queued": the trainer's job
+  7023483); remove `.worktrees/hmm-frame-weight-chosen` and its branch, local and remote.
