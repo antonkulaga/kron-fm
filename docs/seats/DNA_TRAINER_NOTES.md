@@ -5893,3 +5893,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Repeat-channel scorer:** branch `scorer-feeds-repeat-channel` (8c0cd46, main's code),
   `track_bench_map.py --repeat-channel auto`; give each such score its own label (the file names do not
   change); it does not apply to `run-cpg`, so run it from the branch. Owed after the arms are out.
+- 25 Dec 06:09 (by `date`): **`genome-train --save-every N` is built (654904222): branches
+  `save-every-on-51196a2` (the 64 bp full run's code) and `save-every-on-2810412` (the 32 bp run's code),
+  44 tests passed on each.** A run may add it at a resume. Trap: the launchers' keeper copies `checkpoint.pt`
+  180 s after an evaluation line, so the first save after an evaluation must come well over three minutes
+  later: `--save-every 1000` with an evaluation every 5,000 is safe. **Plan: restart each run with
+  `--save-every 1000` right after its next evaluation save, not before (neither has saved since its restart):
+  64 bp full run after 135,000 (about 07:50), 32 bp run after 175,000 (about 08:35). Make a run worktree of
+  each branch; in the 32 bp launcher pass it by `EXTRA="--save-every 1000"` and `CODE=`; for the 64 bp run
+  find how `restart-21dec/init.sbatch` takes extra arguments. Cancel and resubmit in one command (the card).**
+  Checks: averaged target 7025706 reached step 20 with `target-ema: on` and a finite loss, then was killed for
+  memory at 7 GB (the check's small request; the run gets 28 GB or 64 GB): taken as passed. 7025705 (memory
+  rates free) has the card now; 7025703 and 7025704 wait for it.
