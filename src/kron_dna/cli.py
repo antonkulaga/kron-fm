@@ -1907,6 +1907,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     ntv3_held_code: dict = {-1: 4}      # species -> the split code its held-out bases carry
     ntv3_batch: list = []
     # --xhead: further heads, each on its own measured-track store over the primary genome (kron_dna.xheads)
+    from kron_dna import repeat_channel as RC
     from kron_dna import xheads as XH
     xstores: dict = {}                                # head -> its store (a head registered without data has none)
     xhead_sizes: dict[str, int] = {}                  # head -> outputs, in registration order
@@ -2454,13 +2455,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     rep_rng = np.random.default_rng([seed, rank, 2027])
     if repeat_channel:
         def open_repeat(d, n_bases: int, label: str):
-            f_ = d / "repeat.u8"
-            if not f_.is_file():
-                say(f"repeat channel: {label} has no {f_.name}: its windows feed zeros")
+            try:
+                mm_ = RC.open_flags(d, n_bases)
+            except ValueError as e_:
+                raise typer.BadParameter(str(e_)) from None
+            if mm_ is None:
+                say(f"repeat channel: {label} has no {RC.FILE}: its windows feed zeros")
                 return None
-            mm_ = np.memmap(f_, dtype=np.uint8, mode="r")
-            if len(mm_) != n_bases:
-                raise typer.BadParameter(f"{f_} holds {len(mm_):,} values but bases.u8 {n_bases:,}")
             probe_ = np.asarray(mm_[:: max(1, len(mm_) // 2_000_000)])
             say(f"repeat channel: {label} repeat.u8, ~{100 * float((probe_ > 0).mean()):.1f}% soft-masked")
             return mm_
@@ -2725,20 +2726,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     dn_other[:take] = G.reverse_complement(dn_other[:take])
             dip_rows.append(dn_other)
             if rep:                                  # a repeat is a repeat on either strand: reversed, not swapped
-                r_ = np.zeros(wrow, dtype=np.uint8)
-                if rep_rng.random() >= repeat_channel_drop and rsrc is not None:
-                    r_[:take] = (XH.read_rows(rsrc, rsel.start, rsel.stop) if isinstance(rsel, slice) else rsrc[rsel])
-                    if flip_row:
-                        r_[:take] = r_[:take][::-1].copy()
-                rep_rows.append(r_)
+                kept_ = rep_rng.random() >= repeat_channel_drop      # drawn for every row, with a file or without
+                rep_rows.append(RC.row_flags(rsrc if kept_ else None, rsel, wrow, take, flip_row))
                 if repeat_loss_weight < 1.0:         # the flags whether or not the input channel was dropped
-                    w_ = np.zeros(wrow, dtype=np.uint8)
-                    if rsrc is not None:
-                        w_[:take] = (XH.read_rows(rsrc, rsel.start, rsel.stop) if isinstance(rsel, slice)
-                                     else rsrc[rsel])
-                        if flip_row:
-                            w_[:take] = w_[:take][::-1].copy()
-                    rw_rows.append(w_)
+                    rw_rows.append(RC.row_flags(rsrc, rsel, wrow, take, flip_row))
             if focus_mask_tilt > 0:                  # the primary genome's cells; flat elsewhere
                 f_ = np.ones(wrow, dtype=np.float16)
                 if not (from_mito or xs is not None or fg is not None) and take > 0:
@@ -3875,8 +3866,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         elif dip_other is not None:     # [B, 6, L]: 0.5 + 0.5 where the donor's two haplotypes differ
             inputs = G.diploid_channels(inputs, dip_other, targets)
         if model.training and repeat_channel and rep_batch:
-            extra_in = torch.zeros(seq.shape[0], n_in_extra, seq.shape[-1], device=dev)
-            extra_in[:, G.EXTRA_INPUT_CHANNELS["repeat"]] = rep_batch[0].to(dev).float()
+            extra_in = RC.extra_input(rep_batch[0], n_in_extra, dev)
             if hole_pk is not None and hole_batch:                     # nothing of a hole shows, its repeat flag too
                 extra_in = extra_in.masked_fill((hole_batch[0].to(dev) > 0).unsqueeze(1), 0.0)
             fwd_kw["extra"] = extra_in

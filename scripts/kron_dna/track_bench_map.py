@@ -2,6 +2,7 @@
 
     uv run python scripts/kron_dna/track_bench_map.py WINDOWS.csv MAP.json OUT_DIR LABEL=CHECKPOINT [...]
         [--context 1048576] [--chunk 131072] [--one-strand] [--strands-apart] [--requirements REQUIREMENTS.json]
+        [--repeat-channel off|auto|on]
 
 Use ``--requirements`` to enforce per-track source files, expected heads, recorded updates and pair
 eligibility before inference. Maps can embed these checks as ``requirements``. An explicit conflicting
@@ -25,6 +26,16 @@ targets: ``<the same>__forward.npy`` (the window as it is) and ``<the same>__rev
 output, reversed, each channel taken from its strand partner). In the reverse file a track of the plus strand is
 what the head's minus-strand channel predicted, and the other way round: scoring the two files apart tells a weak
 channel from a weak strand of the DNA.
+
+``--repeat-channel`` (default ``off``: base codes only, as every score before this option was taken): ``on`` feeds
+the model the repeat channel ``genome-train --repeat-channel`` trains with, the genome's ``repeat.u8`` (1 = soft-masked
+base; it lies beside the ``bases.u8`` the windows are read from, at the same offsets) for the window and its flanks,
+0 outside every contig, read and laid into the model's input by the functions training uses
+(:mod:`kron_dna.repeat_channel`); for the reverse complement the flags are reversed, as training reverses them.
+``auto`` is ``on`` for a checkpoint whose run record lists the channel among its inputs and ``off`` for any other.
+``on`` refuses a checkpoint with no such input channel and a genome with no ``repeat.u8``. The predictions' JSON
+then says ``repeat_channel: true`` (the key is absent when the channel was not fed); the file names do not change,
+so give such a run a label of its own.
 """
 from __future__ import annotations
 
@@ -94,6 +105,27 @@ def beside_its_own_windows(windows: Path, map_file: Path, win) -> None:
                          f"windows this benchmark's targets were read at")
 
 
+def feeds_repeat(mode: str, n_in_extra: int, record: dict | None, label: str) -> bool:
+    """Whether ``--repeat-channel MODE`` feeds this checkpoint the channel. ``record``: its run record, whose
+    ``input_channels`` names ``repeat`` when ``genome-train --repeat-channel`` trained it. ``on`` for a model without
+    the reserved input channel is refused; ``on`` for one that has it but whose record does not name it is allowed
+    (the record may predate the registry) and said aloud."""
+    from kron_dna import genome as G
+
+    if mode not in ("off", "auto", "on"):
+        raise SystemExit(f"--repeat-channel takes off, auto or on, not {mode!r}")
+    trained = "repeat" in ((record or {}).get("input_channels") or {})
+    if mode == "off" or (mode == "auto" and not trained):
+        return False
+    if n_in_extra <= G.EXTRA_INPUT_CHANNELS["repeat"]:
+        raise SystemExit(f"{label}: --repeat-channel {mode}, but the checkpoint has no repeat input channel "
+                         f"(n_in_extra = {n_in_extra}): score it with --repeat-channel off")
+    if not trained:
+        print(f"{label}: --repeat-channel on, but the run record does not list the repeat channel among the inputs "
+              f"it was trained with", flush=True)
+    return True
+
+
 def main(argv: list[str]) -> None:
     import polars as pl
     import torch
@@ -102,9 +134,10 @@ def main(argv: list[str]) -> None:
     from kron_core.paths import interim_dir
     from kron_dna import evalkit as EK
     from kron_dna import genome as G
+    from kron_dna import repeat_channel as RC
     from kron_dna import xheads as X
 
-    opts = dict(context=1048576, chunk=131072, both=True, device="cuda", dtype="bf16")
+    opts = dict(context=1048576, chunk=131072, both=True, device="cuda", dtype="bf16", repeat="off")
     pos = []
     while argv:
         a = argv.pop(0)
@@ -118,6 +151,8 @@ def main(argv: list[str]) -> None:
             opts["apart"] = True
         elif a == "--requirements":
             opts["requirements"] = Path(argv.pop(0))
+        elif a == "--repeat-channel":
+            opts["repeat"] = argv.pop(0)
         elif a == "--device":
             opts["device"] = argv.pop(0)
         else:
@@ -125,6 +160,8 @@ def main(argv: list[str]) -> None:
     windows, map_file, out, checkpoints = Path(pos[0]), Path(pos[1]), Path(pos[2]), pos[3:]
     if opts.get("apart") and not opts["both"]:
         raise SystemExit("--strands-apart needs both strands: drop --one-strand")
+    if opts["repeat"] not in ("off", "auto", "on"):
+        raise SystemExit(f"--repeat-channel takes off, auto or on, not {opts['repeat']!r}")
     spec = importlib.util.spec_from_file_location("track_bench", Path(__file__).with_name("track_bench.py"))
     TB = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(TB)
@@ -144,12 +181,21 @@ def main(argv: list[str]) -> None:
     contigs = pl.read_parquet(src / "contigs.parquet")
     dev, flank = torch.device(opts["device"]), (context - WIN) // 2
     out.mkdir(parents=True, exist_ok=True)
+    rep = None                                                     # the genome's repeat.u8, opened when first fed
     for item in checkpoints:
         label, where = item.split("=", 1)
         name = f"pred_128bp_{label}__ctx{context}"
         if (out / f"{name}.npy").exists():
             raise SystemExit(f"{out / name}.npy exists; choose another label")
         model, state = G.load_checkpoint(where)
+        fed = feeds_repeat(opts["repeat"], model.config.n_in_extra, state.get("run_record"), label)
+        if fed and rep is None:
+            rep = RC.open_flags(src, len(bases))
+            if rep is None:
+                raise SystemExit(f"--repeat-channel {opts['repeat']}: {src} has no {RC.FILE} "
+                                 f"(scripts/kron_dna/prep_repeat.py builds it)")
+        print(f"{label}: repeat channel {'fed from ' + RC.FILE if fed else 'not fed (zeros)'} "
+              f"(--repeat-channel {opts['repeat']})", flush=True)
         stores_rec = ((state.get("run_record") or {}).get("xheads") or {}).get("stores") or {}
         have = [h[0] for h in model.config.xheads]
         stores = {}
@@ -174,15 +220,18 @@ def main(argv: list[str]) -> None:
         apart = {k: pred.copy() for k in ("forward", "reverse")} if opts.get("apart") else {}
         t0 = time.time()
 
-        def run(codes: np.ndarray) -> dict:                        # head -> [cells, T] signal in the store's units
-            seq = torch.from_numpy(codes).to(dev)
+        def run(codes: np.ndarray, flags: np.ndarray | None = None) -> dict:   # head -> [cells, T] signal in the
+            seq = torch.from_numpy(codes).to(dev)                              # store's units; flags: repeat.u8
+            extra = (None if flags is None
+                     else RC.extra_input(torch.from_numpy(flags)[None], model.config.n_in_extra, dev))
             seg = torch.zeros(1, context // unit, dtype=torch.long, device=dev)
             ctx = torch.zeros(1, dtype=torch.long, device=dev) if model.config.n_contexts > 0 else None
             with torch.no_grad(), EK.autocast(dev, opts["dtype"]):
                 if opts["chunk"]:
-                    EK.forward_capped(model, seq, ctx, (flank, flank + WIN), opts["chunk"])
+                    EK.forward_capped(model, seq, ctx, (flank, flank + WIN), opts["chunk"],
+                                      **({} if extra is None else {"extra": extra[0]}))
                 else:
-                    model(seq[None], seg, ctx)
+                    model(seq[None], seg, ctx, **({} if extra is None else {"extra": extra}))
             res = {}
             for h in heads:
                 p = model.last_x[h][0].float()[:, :len(stores[h].ids)]
@@ -191,8 +240,10 @@ def main(argv: list[str]) -> None:
 
         for k, r in enumerate(win.iter_rows(named=True)):
             codes = TB.X_codes(contigs, bases, r["chrom"], r["start"] - flank, r["end"] + flank)
-            fwd = run(codes)
-            rev = run(G.reverse_complement(codes)) if opts["both"] else None
+            flags = RC.window_flags(contigs, rep, r["chrom"], r["start"] - flank, r["end"] + flank) if fed else None
+            fwd = run(codes, flags)                                # the other strand: bases complemented and
+            rev = run(G.reverse_complement(codes),                 # reversed, the flags reversed only
+                      None if flags is None else flags[::-1].copy()) if opts["both"] else None
             for h, (tracks, chans) in heads.items():
                 back = None if rev is None else rev[h].flip(0)[:, swap[h]]     # the reverse pass on the window's own axes
                 s = fwd[h] if back is None else (fwd[h] + back) / 2
@@ -209,6 +260,7 @@ def main(argv: list[str]) -> None:
             label=label, checkpoint=Path(where).name, run=Path(where).parent.name, step=int(state.get("step", -1)),
             context=context, chunk=opts["chunk"], both_strands=opts["both"], strands_apart=sorted(apart),
             windows=win.height, map=m["map"],
+            **({"repeat_channel": True, "repeat_channel_option": opts["repeat"]} if fed else {}),
             **({"requirements": opts["requirements"], "verified": evidence} if evidence else {}),
             units="signal per 128-base bin, the stores' own units", seconds=round(time.time() - t0, 1),
             commit=((state.get("run_record") or {}).get("source") or {}).get("commit")), indent=1))
