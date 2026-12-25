@@ -1724,3 +1724,18 @@ when an earlier day matters; nothing in it is pending.
 - **Folder:** `$SCRATCH/kron-dna-build/pilot-tracks-vs-frozen-model/` (`compare.py`, per-window rows in the result
   json). **The SEQC RNA-seq pilot has no counterpart in our stores** (reference RNA samples, not ENCODE
   experiments), so only its source check is possible: say so to the lead with the ATAC table.
+
+### State at 2026-12-25 22:58 CET: the hold-out lists are built and handed to the trainer (655114985)
+
+- **Agent's report:** branch `jepa-hold-out-lists-on-run-code` (928935f on 1e6d75f, pushed), script
+  `scripts/kron_dna/jepa_hold_out_lists.py`; files in `$SCRATCH/kron-dna-build/jepa-hold-out-lists/`; four 20-step
+  checks passed (7030565, 7030566, 7030567, 7033852).
+- **Ready:** without mouse, without cattle (shares rescaled; readout later by the DNA encoder alone with the
+  control's list); ten human biosamples held out whole (597 of 8,461 channels, none in the benchmark, 11 new
+  store copies `<store>-ten-biosamples-unobserved-bin<N>` under `$KRON_FM_DATA/interim/tracks/hg38/`, read-back
+  passed; related tissue stays in training, most for sigmoid colon and lung).
+- **Not a clean test:** assays hidden at random. The code hides whole stores or whole cell types, never one assay
+  of one cell, and the run's own held-out line is DNA alone. **New code is needed; I build it only on the
+  trainer's or Anton's word.**
+- **Still out:** the cross-species lifespan agent, the protein store agent; the pilot comparison jobs 7034286 and
+  7034287; the direct run's score 7032201.
