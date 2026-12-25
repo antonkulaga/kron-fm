@@ -149,7 +149,7 @@ class KronGenomeGraph(nn.Module):
         core = m.run_core(h.reshape(1, -1, h.shape[-1]), cu, rows=b, ctx=rows).reshape(b, bins, -1)
         x = m.add_local(m.decode(core.transpose(1, 2), skips), skips)
         m.last_ntv3 = m.ntv3(x).transpose(1, 2) if m.ntv3 is not None else None
-        m.last_x, m.last_x_at = m.run_xheads(x)
+        m.last_x, m.last_x_at = m.run_xheads(x, layers=m.mix_layers(core.transpose(1, 2)), stem=skips[0])
         return m.head(x).transpose(1, 2)
 
     def outputs_of(self, m: G.KronGenome, bases: torch.Tensor) -> tuple[torch.Tensor, ...]:

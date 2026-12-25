@@ -92,7 +92,9 @@ def decode_span(model, seq: torch.Tensor, core: torch.Tensor, span: tuple[int, i
     if keep_hint:                                               # a hint is in window bases: cut it to the piece
         model.x_hint = {n: h[..., lo:hi] for n, h in keep_hint.items()}
     try:
-        last, at = model.run_xheads(x, x_core=x_core)
+        lay = model.mix_layers(core.transpose(1, 2))            # xhead_mix: the layers of the pass that gave core
+        last, at = model.run_xheads(x, x_core=x_core, stem=skips[0],
+                                    layers=None if lay is None else [t[..., lo // unit:hi // unit] for t in lay])
     finally:
         model.x_span, model.x_hint = keep, keep_hint
     model.last_x, model.last_x_at = last, (at[0] + lo, at[1] + lo)

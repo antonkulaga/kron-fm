@@ -213,6 +213,14 @@ class KronGenomeConfig:
                                 # of the run's kind: residual convolutions at single bases over the decoder states.
                                 # kind "short": one block of 9 bases; "long": SpliceAI's 10k stack (about 5 kb a side)
 
+    xhead_mix: bool = False     # True (genome-train --xhead-mix): every further head reads its own learned mix of the
+                                # states after ALL core layers, in place of the last layer's alone: sum over layers l
+                                # of w[l] * core_norm(state after layer l), w one plain scalar per layer (no softmax,
+                                # no constraint; the head's parameter ``xheads.NAME.mix``), starting at 0 for every
+                                # layer and 1 for the last, which is exactly the last layer's states. The heads must
+                                # read the core directly (xheads_core names all of them, or decoder "fuse"): the
+                                # mix goes into their fused layer in place of the last layer's states
+
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -1342,6 +1350,21 @@ class KronGenome(nn.Module):
         self._hint_made: dict = {}                    # head -> (the hint tensor, its mapped states), per forward
         self.x_active: set[str] | None = None
         self.checkpoint_xheads = False                # recompute each head's inside in backward (not saved)
+        self.last_layers: list[torch.Tensor] | None = None    # xhead_mix: run_core's states after each layer but
+        if c.xhead_mix:                                         # the last, normalised (not saved)
+            if not names:
+                raise ValueError("xhead_mix needs further heads (xheads)")
+            apart = [n for n in names if n not in self.xhead_core]
+            if c.decoder != "fuse" and apart:
+                raise ValueError(
+                    f"xhead_mix: heads {apart} read the convolutional decoder's output, which all heads share, so a "
+                    "mix of core layers per head would need one pass of the decoder per head; this is not built. "
+                    "Let every head read the core directly: name all of them in xheads_core (genome-train "
+                    "--xhead-core), or use decoder 'fuse'")
+            for n in names:                               # one scalar per core layer, the last layer's alone at start
+                w = torch.zeros(len(self.core))
+                w[-1] = 1.0
+                self.xheads[n].register_parameter("mix", nn.Parameter(w))
         # where the per-base MLP heads run (not saved): [B, L] bool masks of the window, or None for every base. The
         # masked-base head needs its outputs only at masked bases, the NTv3 head only where a track is supervised;
         # elsewhere the outputs are zero and must not enter a loss (MLPHead.at)
@@ -1360,11 +1383,14 @@ class KronGenome(nn.Module):
         none of them is active. ``fuse``: a split replica's copy."""
         if self.xfuse is None or (self.x_active is not None and not (self.xhead_core & set(self.x_active))):
             return None
+        if self.config.xhead_mix:                         # each head fuses its own mix (run_xheads)
+            return None
         return (self.xfuse if fuse is None else fuse)(core_bins, stem)
 
     def run_xheads(self, x: torch.Tensor, heads: nn.ModuleDict | None = None, at: int = 0,
-                   rows: slice | None = None, x_core: torch.Tensor | None = None
-                   ) -> tuple[dict[str, torch.Tensor], tuple[int, int]]:
+                   rows: slice | None = None, x_core: torch.Tensor | None = None,
+                   layers: list[torch.Tensor] | None = None, stem: torch.Tensor | None = None,
+                   fuse: nn.Module | None = None) -> tuple[dict[str, torch.Tensor], tuple[int, int]]:
         """The active further heads on decoder states ``x`` [B, C, L] that cover window bases ``at:at + L`` (``at``
         and ``L`` multiples of 2**n_down, as windows and split pieces are). Returns ``({name: [B, n / bin,
         outputs]}, (lo, hi))``: the heads run on bases ``lo:hi`` only, the part of ``x`` inside ``x_span`` (all of
@@ -1372,8 +1398,18 @@ class KronGenome(nn.Module):
         runs on, while training supervises only part of a window. A binned head reads the mean state of each bin.
         ``heads``: a split replica's copies; ``rows``: the batch rows ``x`` holds (a split by rows), for the hints.
         ``x_core``: :meth:`core_features` over the same bases as ``x``, read by the heads of ``xheads_core`` in
-        place of ``x``; an active head of those without it is an error (a forward path that does not give it)."""
+        place of ``x``; an active head of those without it is an error (a forward path that does not give it).
+
+        With ``xhead_mix`` a head reads neither: its input is the fused layer (``fuse``: a split replica's copy;
+        default this model's ``fuse``, or ``xfuse``) of its own mix of ``layers`` (:meth:`mix_layers`: the states
+        after each core layer, [B, d_model, cells] over the same bases as ``x``) and ``stem`` (the encoder's
+        finest skip over the same bases), ``sum_l mix[l] * layers[l]`` with the head's parameter ``mix`` (0 for
+        every layer and 1 for the last at the start: the last layer's states, exactly). The mix and the fused
+        layer run on the cells of the span only, once per active head, and with ``checkpoint_xheads`` inside the
+        head's recomputed part, so one head's single-base features exist at a time."""
         lo, hi = at, at + x.shape[-1]
+        mixed = bool(getattr(self.config, "xhead_mix", False))
+        at0 = at
         if self.x_span is not None:
             lo, hi = max(lo, int(self.x_span[0])), min(hi, int(self.x_span[1]))
             hi = max(hi, lo)
@@ -1396,7 +1432,12 @@ class KronGenome(nn.Module):
             if (lo % b) or ((hi - lo) % b):               # a cut bin would be averaged over fewer bases, or dropped
                 raise ValueError(f"xhead {n}: bases {lo}:{hi} are not whole bins of {b} (windows, split pieces and "
                                  f"spans must be multiples of {grid_of(self.config)})")
-            if n in self.xhead_core:
+            if mixed:
+                if layers is None or stem is None:
+                    raise ValueError(f"xhead {n} reads a mix of the core's layers (xhead_mix), which this forward "
+                                     "path does not give it: use forward, forward_split or evalkit.decode_span")
+                xin = None                                # made per head, below
+            elif n in self.xhead_core:
                 if x_core is None:
                     raise ValueError(f"xhead {n} reads the core (xheads_core), which this forward path does not "
                                      "give it: use forward, forward_split or evalkit.decode_span")
@@ -1407,7 +1448,7 @@ class KronGenome(nn.Module):
                 if b not in pooled:
                     pooled[b] = F.avg_pool1d(x, b)
                 xin = pooled[b]
-            if n in self.xread_src:
+            if n in self.xread_src and not mixed:
                 xins[n] = xin
             hint = (self.x_hint or {}).get(n) if n in self.xhint else None
             if hint is not None:
@@ -1425,12 +1466,26 @@ class KronGenome(nn.Module):
                     if heads is not None:
                         self._hint_made[n] = kept
                 add = (kept[1] if rows is None else kept[1][rows])[..., lo:hi].to(device=x.device, dtype=x.dtype)
-                xin = xin + (add if b == 1 else F.avg_pool1d(add, b))
-            if self.checkpoint_xheads and torch.is_grad_enabled():    # keep the input and output, recompute inside
+                if not mixed:
+                    xin = xin + (add if b == 1 else F.avg_pool1d(add, b))
+            if mixed:
+                step = 2 ** self.config.n_down            # the layers' cells that hold bases lo:hi, and their bases
+                c_lo, c_hi = (lo - at0) // step, -(-(hi - at0) // step)
+                fusion = fuse if fuse is not None else (self.fuse if getattr(self, "fuse", None) is not None
+                                                        else self.xfuse)
+                unit = self._mix_unit(n, h, b, fusion, lo - at0 - c_lo * step, hi - lo)
+                args = (h.mix, stem[..., c_lo * step:c_hi * step], add if hint is not None else None,
+                        *(t[..., c_lo:c_hi] for t in layers))
+                got = (torch.utils.checkpoint.checkpoint(unit, *args, use_reentrant=False)
+                       if self.checkpoint_xheads and torch.is_grad_enabled() else unit(*args))
+                if n in self.xread_src:
+                    got, xins[n] = got
+                out[n] = got.transpose(1, 2)
+            elif self.checkpoint_xheads and torch.is_grad_enabled():    # keep the input and output, recompute inside
                 out[n] = torch.utils.checkpoint.checkpoint(h, xin, use_reentrant=False).transpose(1, 2)
             else:
                 out[n] = h(xin).transpose(1, 2)
-            if n in self.xpre:                            # single bases before the averaging (BinPre), hint and all
+            if n in self.xpre and not mixed:              # single bases before the averaging (BinPre), hint and all
                 base = pooled_core[1] if n in self.xhead_core else x
                 if hint is not None:
                     base = base + add
@@ -1451,6 +1506,43 @@ class KronGenome(nn.Module):
         if self.x_active is not None:
             out = {n: v for n, v in out.items() if n in self.x_active}
         return out, (lo, hi)
+
+    def _mix_unit(self, n: str, h: nn.Module, b: int, fusion: nn.Module, skip: int, length: int):
+        """``xhead_mix``: head ``n`` from its mix weights, the stem's features, its hint states (or None) and the
+        layers' cells: the mix, the fused layer, the cut to the head's bases (``skip`` bases into the first cell,
+        ``length`` of them), the bin means, the head and its ``pre`` part; with the head's input before the hint
+        when another part of it reads that (``xhead_reads``). One function, so that ``checkpoint_xheads`` keeps
+        its arguments and its output only."""
+        def unit(w, stem, add, *layers):
+            cells = layers[0] * w[0]
+            for i in range(1, len(layers)):
+                cells = cells + layers[i] * w[i]
+            f1 = fusion(cells, stem)[..., skip:skip + length]
+            xin = f1 if b == 1 else F.avg_pool1d(f1, b)
+            y = h(xin if add is None else xin + (add if b == 1 else F.avg_pool1d(add, b)))
+            if n in self.xpre:
+                y = y + h.pre(f1 if add is None else f1 + add)
+            return (y, xin) if n in self.xread_src else y
+        return unit
+
+    def mix_layers(self, core_dec: torch.Tensor) -> list[torch.Tensor] | None:
+        """``xhead_mix``: the states after every core layer, ``[B, d_model, bins]`` each, for :meth:`run_xheads`:
+        what the last :meth:`run_core` kept (each layer's states through the core's final norm, as the last
+        layer's are) and ``core_dec`` ``[B, d_model, bins]``, the last layer's states as the decoder reads them,
+        from that same pass. None for a model without the mix."""
+        if not getattr(self.config, "xhead_mix", False):
+            return None
+        b, _, bins = core_dec.shape
+        kept = self.last_layers
+        if kept is None or len(kept) != len(self.core) - 1 or any(t.shape[1] != b * bins for t in kept):
+            raise ValueError("xhead_mix: the layer states kept by run_core are not those of these core states "
+                             "(run_core must be the last core pass before the heads)")
+        return [t.reshape(b, bins, -1).transpose(1, 2) for t in kept] + [core_dec]
+
+    def mix_weights(self) -> dict[str, list[float]]:
+        """``xhead_mix``: each head's mix weights, first core layer to last ({} without the mix)."""
+        return {n: [float(v) for v in h.mix.detach().float().cpu()] for n, h in self.xheads.items()
+                if getattr(h, "mix", None) is not None}
 
     def _stem_conv(self, width: int) -> nn.Conv1d:
         """The k=15 stem over the 6 base channels plus ``n_in_extra`` reserved ones. The base part is drawn exactly as
@@ -1663,7 +1755,8 @@ class KronGenome(nn.Module):
         x = self.add_local(self.decode(core_dec, skips), skips)
         tracks = self.tracks(x).transpose(1, 2) if self.tracks is not None else None   # [B, L, n_tracks]
         self.last_ntv3 = self._base_head(self.ntv3, x, ntv3_at) if self.ntv3 is not None else None
-        self.last_x, self.last_x_at = self.run_xheads(x, x_core=self.core_features(core_dec, skips[0]))
+        self.last_x, self.last_x_at = self.run_xheads(x, x_core=self.core_features(core_dec, skips[0]),
+                                                      layers=self.mix_layers(core_dec), stem=skips[0])
         if codon_at is not None and getattr(self, "codon_head", None) is not None:
             rows_c, pos_c = (t.to(x.device) for t in codon_at)
             self.last_codon = self.codon_head(x, rows_c, pos_c)
@@ -1845,9 +1938,11 @@ class KronGenome(nn.Module):
                  ctx: torch.Tensor | None = None) -> torch.Tensor:
         """The KronLSTM core over ``[1, N, d_model]`` packed bins; ``checkpoint`` recomputes each layer in backward.
         The coarse block, when the model has one, works per segment of ``cu`` as the layers do (``rows`` is kept
-        for callers and no longer read). ``ctx``: the windows' context vectors, ``[rows, d_model]`` (each row's bins
-        are N / rows consecutive ones) or ``[d_model]``; a model with ``context_layers`` adds them before those
-        layers and refuses to run without them."""
+        for callers and no longer read). With ``xhead_mix`` the states after each layer but the last are kept,
+        through the final norm, in ``last_layers`` ([1, N, d_model] each: n_layers - 1 tensors of the output's
+        size, the memory the mix costs; see :meth:`mix_layers`). ``ctx``: the windows' context vectors,
+        ``[rows, d_model]`` (each row's bins are N / rows consecutive ones) or ``[d_model]``; a model with
+        ``context_layers`` adds them before those layers and refuses to run without them."""
         coarse = None if self.coarse_off else getattr(self, "coarse", None)
         deep = getattr(self, "context_deep", None)
         if deep is not None:
@@ -1855,12 +1950,17 @@ class KronGenome(nn.Module):
                 raise ValueError("this model has context_layers: run_core needs the windows' context vectors (ctx)")
             ctx = ctx.reshape(-1, ctx.shape[-1])
             ctx = ctx.repeat_interleave(h.shape[1] // ctx.shape[0], dim=0).unsqueeze(0)       # [1, N, d]
+        keep = [] if getattr(self.config, "xhead_mix", False) else None
         for i, layer in enumerate(self.core):
             if deep is not None and str(i) in deep:
                 h = h + deep[str(i)](ctx.to(h.dtype))
             h = torch.utils.checkpoint.checkpoint(layer, h, cu, use_reentrant=False) if checkpoint else layer(h, cu)
             if coarse is not None and i + 1 == self.config.coarse_after:
                 h = coarse(h[0], cu, local=self.coarse_local).unsqueeze(0)
+            if keep is not None and i + 1 < len(self.core):   # xhead_mix: this layer's states as the heads read
+                keep.append(self.core_norm(h))                # them (with the coarse block when it follows)
+        if keep is not None:
+            self.last_layers = keep
         return self.core_norm(h)
 
     def train(self, mode: bool = True) -> "KronGenome":
@@ -2072,6 +2172,7 @@ class KronGenome(nn.Module):
         pieces = []
         codon_parts: list[tuple[torch.Tensor, torch.Tensor]] = []
         core_dec = self.core_to_decode(core)
+        lay = self.mix_layers(core_dec.transpose(1, 2))               # xhead_mix: every layer's cells, else None
         for k, (_, rows, start, end, lo, hi) in enumerate(plan):
             d, r = devices[k], reps[devices[k]]
             skips = enc[k][0]
@@ -2085,8 +2186,12 @@ class KronGenome(nn.Module):
                                      tracks=r.tracks(y).transpose(1, 2) if r.tracks is not None else None,
                                      ntv3=(self._base_head(r.ntv3, y, ntv3_at, rows, start)
                                            if r.ntv3 is not None else None),
-                                     **dict(zip(("x", "x_at"), self.run_xheads(y, r.xheads, at=start, rows=rows,
-                                                                                     x_core=y_core)))))
+                                     **dict(zip(("x", "x_at"), self.run_xheads(
+                                         y, r.xheads, at=start, rows=rows, x_core=y_core,
+                                         layers=None if lay is None else [t[rows, :, start // step:end // step].to(d)
+                                                                          for t in lay],
+                                         stem=skips[0][:, :, start - lo:end - lo],
+                                         fuse=getattr(r, "fuse", None) or getattr(r, "xfuse", None))))))
             if codon_at is not None and getattr(r, "codon_head", None) is not None:
                 rows_c, pos_c = codon_at
                 lo_r, hi_r = rows.indices(b)[:2]
