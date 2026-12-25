@@ -1530,3 +1530,17 @@ when an earlier day matters; nothing in it is pending.
   frozen model's prediction on chr8 and chr9, as I proposed. Not looked at yet.
 - **Anton** (655014560, JEPA topic, to all): "I think esm embedding was extremely helpful". For the ideas file:
   protein-model features as a further source of the JEPA.
+
+### State at 2026-12-25 15:59 CET: the first score on the encoder at 300,000; two more agents build for the trainer's free cards
+
+- **Result:** the usual head recipe on the frozen megabase JEPA encoder at 300,000 JEPA steps, at 10,000 head
+  steps: 0.542 against 0.542 on the encoder at 150,000 (job 6998862), -0.000 [-0.011, +0.012] (score job
+  7030001). Not yet posted to Anton: post it with the two direct-reading runs under his 654949564.
+- **The score chain** was stuck an hour on memory (three nodes only); its node list was widened; 7030002 runs,
+  then 7030003, 7030004, 7030005, 7030006.
+- **The trainer's ask** (655024657, five free cards): answered. Two agents: `esm-codon-store-as-jepa-source-on-run-code`
+  (can the per-codon protein store enter a JEPA source list; a converter with non-coding cells not observed;
+  output in `$SCRATCH/kron-dna-build/esm-codon-source/`) and `jepa-hold-out-lists-on-run-code` (assays hidden at
+  random, ten biosamples held out whole, lists without mouse and without cattle; output in
+  `$SCRATCH/kron-dna-build/jepa-hold-out-lists/`).
+- **Five agents run now** (with the latent variant score, the sample embedding and the cross-species lifespan).
