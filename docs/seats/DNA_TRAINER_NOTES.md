@@ -5635,3 +5635,31 @@ everything is behind the 18-genome megabase run at equal steps.**
   State post brought to 01:05 (backup `state.md.bak-25dec-0102`): the 5-layer result, the tenth at 20,000, the
   gene rows of the two head runs, the species-id run. Still to add there: main pushed, the megabase at 300,000.
   Species-id run: step 50 at 10.5 s a step with the compile in it; the steady pace is still owed.
+- 25 Dec 01:12 (by `date`): **The builder's caution (654836667, with its correction 654830428): two head runs
+  of the same settings and seed differ by +0.015 on the 24 tracks at 10,000 head steps (and -0.010 at 5,000),
+  with a window interval clear of zero. So the interval over the windows does not cover the noise between
+  runs; for the JEPA linear readout that noise is not measured.** Acted on:
+  **Both posts of tonight rewritten in place** (`edit dna-trainer ID --file`; backups `.bak-25dec-0110`,
+  `.bak-25dec-0112`): the 5-layer post 654835268 now says "0.012 lower, we cannot yet tell whether that is a
+  real loss"; the tenth-of-the-rate post 654836316 says "0.025 lower, too little to call it behind". The kept
+  table `jepa-experiments` got a paragraph on how far to trust its verdicts and the 5-layer row reworded; the
+  state post the same two bullets. **From now on: a head-run difference on the 24 tracks is called ahead or
+  behind only when well beyond 0.015; the builder's repeat (7021893) gives the noise at 30,000 head steps at
+  about 06:50, and the tenth of the rate's last row is read against it.**
+  **Two small-card runs prepared (D30; small cards gpu3 to gpu9 stood idle at 01:06), 20-step checks running:**
+  1. 5-layer JEPA that keeps the six heads at 30 to 300 kb: the builder's `--tiers top` (branch
+     `jepa-tiers-top`, ba39db3 = main efce2e9 + one commit, not merged; worktree `.worktrees/run-ba39db3`),
+     launcher `S/jepatracks/launch-one-window-5-encoder-layers-long-heads.sh check|run`, folder
+     `all-conv-stop-depth5-long-heads`, check 7023654 on gpu7. Controls reused: `all-conv-stop-depth5` (0.427)
+     and `all-conv-stop` (0.438). Before `run`: the check's record equals the 5-layer run's but for `code` and
+     the tier rows.
+  2. A second run of the 9-layer control with seed 1, to measure the noise between two JEPA runs under the
+     linear readout: launcher `S/jepatracks/launch-one-window-9-layer-control-second-seed.sh check|run`, code
+     `run-1e6d75f`, folder `all-conv-stop-second-seed`, check 7023658 on gpu6. Before `run`: the record equals
+     `all-conv-stop`'s but for `code`, `seed` and the fields 671939e did not write. Said to Anton in the
+     5-layer post with the offer to cancel (a repeat on a small card; D29 names A100 cards).
+  **Owed: on each exit 0 the `run`, a readout waiter (`probe_when2.sh NAME layers-9 ...` at 30,000; for the
+  second seed also at 10,000), the announcement under 654836667 with the times, rows in the state post.**
+  A waiter for the megabase's row before the normalisation at 300,000 was missing: armed
+  (`lcprobe_when.sh megabase-everything-300k ...`, log `lcprobe_when-megabase-everything-300k.log`).
+  Species-id run: 0.81 s a step at step 300, 6.6 GB: ends about 07:40, as announced.
