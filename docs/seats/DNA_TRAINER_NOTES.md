@@ -5725,3 +5725,30 @@ everything is behind the 18-genome megabase run at equal steps.**
   that need only an option: weight decay, warm-up, the bank size, `--pred-loss`, one-window arms of the
   megabase recipe's parts); the state post; the readings due from 04:00 (four seeds at 10,000), 06:25 (long
   heads), 06:50 to 08:35 (tenth of the rate, species ids, seeds, learning rate).
+- 25 Dec 03:23 (by `date`): **The from-scratch megabase JEPA runs: job 7024693 on gpu12 card 1
+  (`NODE=gpu12 FORCE_CARD=1 ./launch-fresh-megabase-jepa.sh run`), started 03:20, folder
+  `S/jepatracks/fresh-megabase-jepa-all-promising-changes`, 300,000 steps.** Its 30-step check 7024585: exit 0,
+  loss finite, 32.5 GB peak, 6.3 s a step with the compile in it. **Owed: its steady pace from the log, then
+  the eta in the job comment (the megabase ran at about 1.0 s a step; the launcher wrote 90 hours) and the
+  time of the reading at 10,000 steps said in JEPA.** Waiters `probe_when_full3.sh` at 10,000, 20,000, 30,000,
+  50,000 and 100,000 steps against the megabase JEPA at the same step (pids 1986618, 1986617, 1986620,
+  1986624, 1986625; `probe-fresh-megabase-10k-against-megabase-10k.json` and so on). **They read with code
+  `run-239d0e0`; the run's code is `run-1b10d59`, so look at the first readout job: if it cannot load the
+  checkpoint, rerun it with `CODE=.../run-1b10d59`.** Both asks closed with ✅ (654842976, 654772042); D34 and
+  D35 are in the ledger and pushed (main 39f4ff4 and later).
+  **Twenty option-only arms of the one-window JEPA run or wait on small cards (D34), all 30,000 steps, code
+  `run-1e6d75f`, seed 0, launcher `launch-one-window-control-variants.sh ARM` (arm `custom` takes `XARGS`,
+  `XNAME`, `XWHAT`):** eight of 03:10 (7024617 to 7024623, and 7024692 for no weight decay, whose first job
+  7024616 died on a file-system read of the venv and was started again), waiter `eight-option-arms-30k`
+  (1870068), about 09:40; eleven of 03:22 (7024694 to 7024704: learning rate at a quarter and at four times,
+  SADL term off and at ten times, regulariser at three times, clipping at 5, warm-up of 100, level and
+  covariance terms at five times, no squared-error term, a fifth seed), waiter `eleven-option-arms-30k`,
+  about 10:00. They started without 20-step checks: **look at each one's first logged step and its record
+  against the second seed's.** Read all of them against the spread of the five seeds.
+  Anton, 03:00 in kron-dna (654867551): "astra is dead, so you can just solve whatever it did yourself"; the
+  builder took astra's open work (654868350).
+  **Still idle at 03:22: gpu12 card 0 and about 10 small cards.** Anton's "make all GPU-s busy" covers them
+  (D34). **Next: the 32 bp full run of 8 Dec continued from its checkpoint at 170,000 on gpu12 card 0** (said
+  to Anton in 654868085 as waiting for his word; D34 gives it; re-check every inherited setting, a short
+  check first, and move it if the colleague's job on that node starts to use the card); the builder's four
+  options as they arrive.
