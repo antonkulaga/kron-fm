@@ -6072,3 +6072,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   run's own code `run-0147b20` for memory rates left free with the control read in the same job (gpu3, file
   `probe-memory-rates-left-free-30k.json`; its `probe` reads the benchmark path through `bench()`, else the same).
   **A run on a code newer than the readout's gets its own readout job on its own code.**
+- 25 Dec 16:08 (by `date`): **Memory rates left free at 30,000 (7030555, code `run-0147b20`): 0.4355 against the control's
+  0.4383 in the same job, -0.003 [-0.010, +0.004]: we cannot tell them apart.** To post with 7030554's three.
+  **The builder (655028587): the ESM C store cannot enter a JEPA source list today; it needs an 8-base store with
+  no value off codons and a per-cell mask in the JEPA (signed features would also be clipped at zero). Hold no card
+  for it; store, source list and 20-step check come when its tests pass.** The store: ESM C 6B, 64 active features
+  of 16,384 per codon, 18,541 human transcripts, mouse too. The builder's own checks for the hold-out sets are
+  queued (7030565 to 7030567).
