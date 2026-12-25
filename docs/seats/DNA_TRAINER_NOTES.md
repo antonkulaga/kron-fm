@@ -6099,4 +6099,5 @@ everything is behind the 18-genome megabase run at equal steps.**
   Schedule-Free at 6e-4, read against 7024693 at 30,000 and 50,000 (needs Anton's word under D29, and the builder's
   option on the megabase code, which neither `run-1b10d59` nor `run-d449fc4` has; 20-step check first); until then
   the card takes the gentle supervised step.** Megabase from scratch was at step 42,800 at 16:25.
-  **Owed: copy of this ask to `#kron-fm > human decisions`.**
+  Corrected in JEPA and copied to `#kron-fm > human decisions`: without Anton's yes option 1 does not start; the
+  card takes the gentle supervised step at 18:00.
