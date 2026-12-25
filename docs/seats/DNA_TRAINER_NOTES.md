@@ -6220,3 +6220,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   linear predictor with Schedule-Free at 6e-4 and `--cov-weight 100` (needs a code with both options: the linear
   predictor is on `run-d449fc4`, Schedule-Free on `run-428dde9`; ask the builder which checkout has both).
   Waiters for the direct-read run at 50,000, 75,000, 100,000 armed. Owed: this table into the kept table.
+- 25 Dec 22:10 (by `date`): **32 bp run at 180,000: 0.629 on 24 tracks (22: 0.638) against 0.650 at 170,000; 64 bp
+  full run at 140,000: 0.629 (22: 0.636) against 0.634 at 130,000. Posted in genomic benchmarks. OWED on the
+  morning of 26 Dec: is the 32 bp fall real? Check (1) the restart at 175,000 on `run-ed74b9f` (optimizer state,
+  learning rate, sources in the manifest against the run before), (2) whether `track24.sbatch`'s code `run-cpg`
+  reads that checkpoint as its own code does (score the same file with `TRACK24_CODE=.../run-ed74b9f`), (3) the
+  run's own in-log fixed-window loss across 170,000 to 180,000.** Kit moved to v0.8.6 (reload took).
