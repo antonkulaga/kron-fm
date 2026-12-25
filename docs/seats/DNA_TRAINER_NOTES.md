@@ -6122,3 +6122,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   higher; track encoder KronLSTM unless the combined runs (19:45 to 20:30) say otherwise. The writer (655032284):
   megabase on all data sits 0.02 under the 18-genome megabase at 30,000, cause unknown; data kept.
   gpu13 card 1 at 18:00 still takes the gentle supervised step. Quota free again (62 % at 16:25).
+- 25 Dec 17:21 (by `date`): **The builder (655035020): heads reading the frozen megabase JEPA encoder directly, without the
+  convolutional decoder, score 0.629 on the 24 tracks at 10,000 head steps against 0.542 for the usual recipe
+  (+0.087 [+0.062, +0.109]); it continues to 30,000 (7030840). Asked of me (655043197): its gene finding.
+  Submitted 7031068 (`eval2080/panel/genes_hmm.sbatch`, code `run-ac2fb50`, label
+  `heads-reading-the-encoder-directly-on-megabase-jepa-300k-at-10k-head-steps`, gpu1), result about 19:00; post
+  under 655043197 against the usual recipe on the encoder at 150,000 at 10,000 head steps.** This bears on gpu13
+  card 1: if gene finding holds, the long head run should read the encoder directly.
