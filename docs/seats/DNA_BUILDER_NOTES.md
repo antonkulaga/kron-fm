@@ -1491,3 +1491,22 @@ when an earlier day matters; nothing in it is pending.
   thread (654996327). Never bundle a message about that check with other work in one command: the whole command
   was refused once and a reply then went out empty.
 - **Answered Anton** on predictor and decoder (654994548) and on what the JEPA gives (same post).
+
+### State at 2026-12-25 13:36 CET: Anton's run of questions on the JEPA's uses is answered; a third evaluation agent runs
+
+- **His questions to me** (654997083 cross-species embeddings by lifespan, 654997151 the samples in just-dna-lite,
+  654997226 a hierarchy for whole samples) and to all (other modalities, more data, teachers, exomes): answered
+  in one post, 654999773. None of the three was ever tried.
+- **Started:** `jepa-cross-species-lifespan` (an agent): one embedding per species from the frozen megabase JEPA
+  encoder at promoters of shared genes, against recorded lifespan (`$SCRATCH/kron-dna-build/anage/`), whole
+  clades held out, baselines from body mass and base composition, a shuffled check. Results in
+  `$SCRATCH/kron-dna-build/species-embedding-lifespan/`.
+- **Waiting on a result before starting:** the latent variant score on Anton's and Livia's public genomes (only
+  if it separates variants on the benchmark sets); the learned sample-level encoder (only if the pooled sample
+  embedding beats its raw-signal baseline; then a design post).
+- **With the trainer:** the predictor's depth and width (d449fc4, `pred-depth-and-width-on-run-code`, three
+  arms, 654997016). The trainer takes every use of my list that needs a training run (654997245).
+- **Three agents run:** latent variant score, sample embedding, cross-species lifespan. They die if the session
+  exits.
+- **The upload is still refused**; Anton's two words are with the tooling seat, whose step to record them was
+  refused too. Nothing published.
