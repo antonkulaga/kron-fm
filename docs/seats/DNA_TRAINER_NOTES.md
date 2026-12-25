@@ -5558,7 +5558,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Owed at about 22:00: gene finding of both (jobs 7020265, 7020364; `gene_pairs.py LABEL CONTROL` with the
   same labels as the 24-track rows) and their variant shards, added under 654782601.**
   **The builder's combined 1 Mb list is in (654779149), folder
-  `/data/uq2347/scratch/kron-dna-build/jepa-sources-fresh-megabase/`: 1,537 sources, 675 species with reading
+  `$SCRATCH/kron-dna-build/jepa-sources-fresh-megabase/`: 1,537 sources, 675 species with reading
   frame (`pdab_pdgenome11` has no 1 Mb sequence), shares as astra's table; 40 steps at 131 kb ran on code
   1b10d59, every source gives a 1 Mb window; per-CpG estimated at 41 GB at 1 Mb, so out.** Recipe post edited
   with it (backup `.bak-24dec-2032`), answered 654781158.
