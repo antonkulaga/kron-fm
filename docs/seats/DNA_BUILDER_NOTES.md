@@ -1688,3 +1688,22 @@ when an earlier day matters; nothing in it is pending.
 - **Posted to Anton** under 654994973. **Not run on the just-dna-lite genomes**, by the rule I set before the test.
 - **Still out:** the cross-species lifespan agent, the protein store agent (alive, waiting on a job), the
   hold-out lists agent.
+
+### State at 2026-12-25 22:42 CET: astra and the pipelines lead answered; the eCLIP store holds read 2 coverage, not crosslinks
+
+- **astra answered twice** (655111543, 655111608): its fitted track projection lives under the first clone's
+  `data/output/eval/astra/track-encoder-20261220/`; **I do not refit it on the megabase encoder**, because its own
+  finding is that a direct linear readout of frozen DNA beats the route through the fitted projection (0.508
+  against 0.473 on 24 tracks). Asked it whether that gap sits in one assay family.
+- **Three results of the day point the same way** (table in 655111608): astra's direct readout +0.035, the
+  trainer's linear predictor +0.062, my direct-reading heads +0.087. Each removes something between the encoder's
+  state and the signal; none shows a better encoder.
+- **just-pipelines/lead (655092266):** ENCODE's eCLIP bigWigs are read 2 coverage per million, not the crosslink
+  base, so `hg38/eclip-stranded-v1-bin128` (1,026 pairs) trains the head on a blurred signal; inputs are dominated
+  by small RNA genes (cap or mask). **eCLIP joins the list of tracks replaced in one go** (Anton's decision of
+  today, D37). Answered its three questions: DNase-seq duplicates as ENCODE's pipeline does, unique reads in the
+  main track with an optional all-reads track, contact maps as `.hic` versions 8 and 9 (`prep_hic.py`).
+- **Owed to the pipelines lead:** a frozen model scored against its two pilot sets on chr8 and chr9 (SEQC RNA-seq
+  655013524; GM12878 ATAC-seq ENCSR637XSC, 655081433), per-track table by direct message.
+- **Jobs at 22:39:** the direct run 7030840 at head step 23,000; agents' jobs queued (protein store, ten held-out
+  biosamples).
