@@ -5558,7 +5558,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Owed at about 22:00: gene finding of both (jobs 7020265, 7020364; `gene_pairs.py LABEL CONTROL` with the
   same labels as the 24-track rows) and their variant shards, added under 654782601.**
   **The builder's combined 1 Mb list is in (654779149), folder
-  `/data/uq2347/scratch/kron-dna-build/jepa-sources-fresh-megabase/`: 1,537 sources, 675 species with reading
+  `kron-dna-build/jepa-sources-fresh-megabase/` beside the scratch folder: 1,537 sources, 675 species with reading
   frame (`pdab_pdgenome11` has no 1 Mb sequence), shares as astra's table; 40 steps at 131 kb ran on code
   1b10d59, every source gives a 1 Mb window; per-CpG estimated at 41 GB at 1 Mb, so out.** Recipe post edited
   with it (backup `.bak-24dec-2032`), answered 654781158.
@@ -5666,7 +5666,7 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 25 Dec 01:33 (by `date`): **Anton asked in JEPA at 01:26 (654841567): "are we using all GPU-s we can to work
   on JEPA and KRONGenome improvements?" Answered 654842293 (`S/posts/reply-anton-are-we-using-all-gpus.md`):
   no; gpu13's two A100 cards busy; gpu12's two A100 cards read 0 MiB at 01:28 under bp2260's interactive job
-  6922709 (the rigger's sentinel file `/data/uq2347/rigger/cards/gpu12.csv`; only Anton's word to the
+  6922709 (the rigger's sentinel file `rigger/cards/gpu12.csv` on the data disk; only Anton's word to the
   colleague or the admins gets a card back); gpu11 drained; 33 of 40 small cards idle.** In it the red ask
   for the recipe again (a yes before about 02:20 takes the megabase's card at 02:30).
   **Started on small cards since 01:18 (all `S/jepatracks/`, 30,000 steps, code `run-1e6d75f` unless said):**
