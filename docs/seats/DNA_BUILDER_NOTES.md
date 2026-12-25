@@ -1267,3 +1267,24 @@ when an earlier day matters; nothing in it is pending.
   idle card. The trainer fills cards; my part is the four options, then more.
 - **Still open:** the ideas worktree's corrected note and the frame-weight branch cleanup (main is pushed now,
   087a7a8 holds 27af3c9); the review waits for Anton's word; scores about 06:00 and 06:30.
+
+### State at 2026-12-25 03:26 CET: THE SEAT MOVES INTO THE MAIN CLONE; this worktree is its home now; the old clone waits for deletion
+
+- **The person at the terminal:** one clone only. The second clone (the data one) is deleted on their word. This
+  seat's home is now the main clone's worktree `.worktrees/dna-builder` (branch `dna-builder`); commit notes HERE.
+  The old clone `kron-fm-dna-builder` is to be deleted on the person's word once nothing reads it.
+- **Jobs moved:** the two head runs and three scores were cancelled at 03:25 and resubmitted from the main clone's
+  checkouts `.worktrees/run-heads-frozen` (ac2fb50) and `.worktrees/run-cpg` (05bb8de): runs **7024729** (the
+  repeat of the control, to 30,000) and **7024730** (KronLSTM heads 256 wide, to 10,000); scores **7024731**
+  (30,000), **7024732** (5,000), **7024733** (10,000). The four job scripts in `heads-on-frozen-encoders/` name
+  the main clone now (copies `*.before-move-to-kron-fm`). **Not yet read: that each run resumed from its
+  checkpoint (step 22,000 and 6,000) and, for 7024730, "GUARD ok" in its log.**
+- **Agents:** the four builders stalled; their worktrees are recreated in the main clone (`jepa-target-ema`,
+  `jepa-optimizer-schedule-free`, `xhead-layer-mix`, `memory-rates-free-start`) and each was told to start
+  over there. Not confirmed that any picked it up. If the session restarts, spawn them fresh from the briefs in
+  the earlier entry, with these paths.
+- **Still in the old clone, to move or drop before it is deleted:** about 40 other job scripts in my scratch that
+  name it; the other run checkouts (none read by a running job); `.git/seats/handoffs` (delivered ones only);
+  untracked `slurm/logs`. The private ref `refs/local/dna-builder-raw` and `slurm/env.local.sh` are copied.
+- **astra:** Anton says it is dead and its work is mine (654867551); its card was still lit. The fitted track
+  projection row is mine to build.
