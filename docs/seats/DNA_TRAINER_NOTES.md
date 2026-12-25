@@ -5663,3 +5663,28 @@ everything is behind the 18-genome megabase run at equal steps.**
   A waiter for the megabase's row before the normalisation at 300,000 was missing: armed
   (`lcprobe_when.sh megabase-everything-300k ...`, log `lcprobe_when-megabase-everything-300k.log`).
   Species-id run: 0.81 s a step at step 300, 6.6 GB: ends about 07:40, as announced.
+- 25 Dec 01:33 (by `date`): **Anton asked in JEPA at 01:26 (654841567): "are we using all GPU-s we can to work
+  on JEPA and KRONGenome improvements?" Answered 654842293 (`S/posts/reply-anton-are-we-using-all-gpus.md`):
+  no; gpu13's two A100 cards busy; gpu12's two A100 cards read 0 MiB at 01:28 under bp2260's interactive job
+  6922709 (the rigger's sentinel file `/data/uq2347/rigger/cards/gpu12.csv`; only Anton's word to the
+  colleague or the admins gets a card back); gpu11 drained; 33 of 40 small cards idle.** In it the red ask
+  for the recipe again (a yes before about 02:20 takes the megabase's card at 02:30).
+  **Started on small cards since 01:18 (all `S/jepatracks/`, 30,000 steps, code `run-1e6d75f` unless said):**
+  - second seed of the one-window control, seed 1: 7023720 on gpu6, `all-conv-stop-second-seed`, started 01:20,
+    ends about 07:35 (0.75 s a step); its check's record equalled the control's but for code and seed;
+  - 5-layer JEPA that keeps the long heads: 7023753 on gpu7, `all-conv-stop-depth5-long-heads`, started 01:28,
+    ends about 06:05. **Its code is `.worktrees/run-1e6d75f-tiers-top` (local commit ae6a6c9 = 1e6d75f + the
+    builder's ba39db3 picked onto it; a run worktree, never for main):** the first check on ba39db3 itself
+    ran on today's main, far from the first 5-layer run's code; on the picked code the record differs from the
+    first 5-layer run's in the tier rows alone. The folder of that first check is kept without its checkpoints
+    (`...check-20-steps-on-ba39db3`);
+  - third and fourth seed (seeds 2, 3): 7023775 on gpu3, 7023776 on gpu4, `all-conv-stop-third-seed`,
+    `all-conv-stop-fourth-seed`, launcher `launch-one-window-control-variants.sh ARM [check]` (NODE=gpuN);
+  - learning rate half (1e-4) and double (4e-4): checks 7023777 on gpu5, 7023778 on gpu8. **On exit 0:
+    `NODE=gpu5 ./launch-one-window-control-variants.sh lr-half`, `NODE=gpu8 ... lr-double`, then waiters.**
+  **Readout waiters armed (`probe_when2.sh`, pids): second seed alone at 10,000 and 30,000 (613708, 613709);
+  the four seeds together at 10,000 and 30,000 (742030, 742029; `probe-four-seeds-10k.json`, about 04:00;
+  `probe-four-seeds-30k.json`, about 08:15); long heads at 30,000 against the 9-layer control (704995) and
+  against the first 5-layer run (704996), about 06:25.** Read the four seeds as the spread of one setting
+  (range and sd of the four scores), then re-read the table's rows of about 0.01 against it.
+  Said to the builder under 654836667 (654842481), with the ask for its next built ideas for idle cards.
