@@ -44,6 +44,7 @@ import typer
 from kron_core.paths import interim_dir
 from kron_dna import genome as G
 from kron_dna import jtrack as J
+from kron_dna import schedulefree as SF
 
 app = typer.Typer(add_completion=False, pretty_exceptions_enable=False)
 BENCH_ENV = "KRON_DNA_BENCH"
@@ -303,6 +304,11 @@ def train(out: Path,
           track_heads: int = typer.Option(8, help="--track-kind kronlstm: heads per block (width / heads in 16..256)"),
           steps: int = 20000, window: int = 131072, batch: int = 1,
           lr: float = 2e-4, warmup: int = 500, weight_decay: float = 0.01, clip: float = 1.0,
+          optimizer: str = typer.Option("adamw", help="adamw (AdamW with this loop's warm-up and cosine decay of "
+                                                      "--lr, as every run so far) | schedulefree (Schedule-Free "
+                                                      "AdamW, Defazio et al. 2024: --lr stays constant after the "
+                                                      "method's own linear warm-up over --warmup steps, no decay; "
+                                                      "evaluations and checkpoints hold its averaged weights)"),
           d_z: int = 128, track_width: int = 256, track_layers: int = 3,
           pred_kind: str = typer.Option("mlp", help="the predictor: mlp (per cell: a DNA state gives its cell's "
                                                     "track state) | kronlstm (it reads along the window: "
@@ -376,7 +382,9 @@ def train(out: Path,
     dna_params = used_parameters(dna, probe_seq, dtype)
     params = (dna_params + list(trk.parameters()) + list(pred.parameters()) + list(emb.parameters())
               + list(fuser.parameters()) + list(reads.parameters()))
-    opt = torch.optim.AdamW(params, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95))
+    if optimizer not in SF.KINDS:
+        raise typer.BadParameter("--optimizer is adamw or schedulefree")
+    opt = SF.build(optimizer, params, lr, weight_decay, warmup)
     scaler = torch.amp.GradScaler("cuda", enabled=dtype == "fp16")
     out.mkdir(parents=True, exist_ok=True)
     step0 = 0
@@ -387,6 +395,8 @@ def train(out: Path,
         was = {n: J.filled(c_) for n, c_ in s.get("sources", {names[0]: s["jt"]}).items()}   # options added since
         if was != jt_dicts or s["dna_config"] != asdict(dcfg):
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
+        if SF.saved_kind(s) != optimizer:               # a checkpoint from before the option: adamw
+            raise typer.BadParameter(f"{ck} was trained with --optimizer {SF.saved_kind(s)}: resume needs the same")
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
         emb.load_state_dict(s["emb"])
         if fuse:
@@ -398,12 +408,14 @@ def train(out: Path,
                     "a run of its own")
             reads.load_state_dict(s["readout"])
         opt.load_state_dict(s["optimizer"])
+        SF.to_train(opt)                              # schedulefree: saved with the averaged weights in place
         step0 = int(s["step"])
     code = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
                           capture_output=True, text=True).stdout.strip()
     n_par = lambda ps: sum(p.numel() for p in ps)                       # noqa: E731
     record = dict(code=code, sources=[dict(sp, channels=srcs[sp["name"]].table.n) for sp in specs],
                   finest=finest, cell=cell, window=window, batch=batch, steps=steps, lr=lr,
+                  optimizer=optimizer,
                   warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
                   dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
@@ -601,9 +613,7 @@ def train(out: Path,
         ta = time.time()
         n, item = q.get()
         tb = time.time()
-        for g_ in opt.param_groups:
-            g_["lr"] = lr * (step / warmup if step <= warmup
-                             else 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(steps - warmup, 1))))
+        SF.set_rate(opt, optimizer, lr, step, warmup, steps)     # adamw: warm-up and cosine; schedulefree: none
         vis = J.hide_mask(groupings[n], hide_rng, dna_only) if fuse else None
         if vis is not None:
             shown[0] += bool(vis.any())
@@ -640,7 +650,8 @@ def train(out: Path,
             acc, t_data, t_step = {}, 0.0, 0.0
             rows = [row]
             if step % eval_every == 0 or step == steps:
-                ev = evaluate()
+                with SF.averaged(opt):                # schedulefree: the averaged weights are evaluated
+                    ev = evaluate()
                 rows.append(dict(step=step, phase="held-out", **ev))
                 say(f"step {step}: held-out pred {ev['pred']:.4f}, correlation {ev['corr']:.3f}"
                     + ("" if len(names) == 1 else " (" + ", ".join(f"{k_} {ev[f'corr_{k_}']:.3f}" for k_ in names
@@ -666,9 +677,10 @@ def train(out: Path,
                 for r in rows:
                     w.writerow(r)
         if step % save_every == 0 or step == steps or step in keep_at:
-            save(ck, True)
-            if step in keep_at:
-                save(out / f"checkpoint-step{step}.pt", False)
+            with SF.averaged(opt):                    # schedulefree: the averaged weights are saved
+                save(ck, True)
+                if step in keep_at:
+                    save(out / f"checkpoint-step{step}.pt", False)
     stop.set()
     say(f"done: {steps} steps, {(time.time() - t0) / 3600:.2f} h this session")
 
