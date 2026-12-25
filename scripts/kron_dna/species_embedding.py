@@ -224,7 +224,9 @@ def panel(out: Path, orthologs: Path = typer.Option(...), species: Path = typer.
 @app.command()
 def embed(out: Path, panel: Path = typer.Option(...), checkpoint: str = typer.Option(...), fresh: bool = False,
           batch: int = 8, half: int = 31, dtype: str = "fp16", seed: int = 0,
-          shard: str = typer.Option("0/1", help="I/N: this job's share of the species")) -> None:
+          shard: str = typer.Option("0/1", help="I/N: this job's share of the species"),
+          backwards: bool = typer.Option(False, help="last species first: a second job on the same share meets "
+                                                     "the first in the middle")) -> None:
     import torch
     species, genes, per, window = read_panel(panel)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -240,7 +242,8 @@ def embed(out: Path, panel: Path = typer.Option(...), checkpoint: str = typer.Op
         context="no id given: the nuclear row (0) for every species" if ctx is not None else "the model has none"),
         indent=1))
     t0, done, windows = time.time(), 0, 0
-    for sp in shard_of(species, shard):
+    todo = shard_of(species, shard)
+    for sp in todo[::-1] if backwards else todo:
         path = out / f"{sp['genome']}.npz"
         if path.exists():
             continue
