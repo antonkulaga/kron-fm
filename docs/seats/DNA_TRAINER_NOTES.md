@@ -6106,3 +6106,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   table of five gains, three of them not in the run (Schedule-Free, a fifth of the level term, five times the
   covariance term; its record has level 5.0 and cov 5.0). **My advice: decide a restart with all three after tonight's
   combined readings (19:45 to 20:30) and the 50,000 reading; owed: put that decision to Anton with those numbers.**
+- 25 Dec 16:23 (by `date`): Both KronLSTM predictor checks clean (step 20, records hold 4 blocks, and width 256 with 8
+  heads). **Launched to 30,000 on gpu3, code `run-d449fc4`: four blocks and width 256 (job ids in
+  `launch-one-window-control-variants.log`, last two lines); waiter `kronlstm-predictor-sizes-30k`; end about 23:15,
+  later if they run at the KronLSTM pace.** Quota: the bosun says the active account has room again.
