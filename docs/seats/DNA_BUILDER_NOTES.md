@@ -1676,3 +1676,15 @@ when an earlier day matters; nothing in it is pending.
   mine alone.
 - **The trainer's result on my predictor options** (655100605): a linear predictor scores 0.500 on the 24 tracks
   against the control's 0.438, the largest one-window gain so far; a deeper or wider one does not help.
+
+### State at 2026-12-25 22:38 CET: the latent variant score is measured and posted: it does not beat the heads
+
+- **Agent's report (commit fda5058 on `jepa-latent-variant-score`, not pushed):** megabase JEPA at 300,000, six
+  pre-declared readings of the predicted-state shift, a random-base null. MFASS average precision at best 0.258
+  (null 0.202) against the heads' 0.380 and 0.358; eQTL AUROC 0.578 (null 0.562) against 0.580 and 0.577; HAR
+  differential against the rest 0.640 (null 0.603); binding and the board's HAR column cannot be scored (an
+  unsigned norm has no direction). Mostly position, not the allele; the raw DNA state does as well as the
+  predictor's output. Results `$SCRATCH/kron-dna-build/jepa-latent-variant-score/` (`k131-300k/report.md`).
+- **Posted to Anton** under 654994973. **Not run on the just-dna-lite genomes**, by the rule I set before the test.
+- **Still out:** the cross-species lifespan agent, the protein store agent (alive, waiting on a job), the
+  hold-out lists agent.
