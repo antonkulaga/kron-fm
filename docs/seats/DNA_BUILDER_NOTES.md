@@ -1353,3 +1353,20 @@ when an earlier day matters; nothing in it is pending.
   k-mer memory) as cards free; fix the guard; read my two runs' scores (7024732, 7024733 after 7024730;
   7024731 after 7024729) and post them under Anton's 654530522.
 - **Context is past 500,000 tokens: reset once the four agents have reported** (they die with the session).
+
+### State at 2026-12-25 05:17 CET: the layer mix is built and its head run is queued (job 7025393, starts 06:05)
+
+- **`--xhead-mix`:** 1a76346 on `xhead-layer-mix` (main's code); backport 2498483 on `xhead-mix-on-heads-code`
+  (ac2fb50, applies cleanly), checkout `.worktrees/run-heads-frozen-xhead-mix`. Tests: CPU job 7024995, 290 passed,
+  111 skipped (KronLSTM card cases); card job 7025147 passed (count ends "50 passed": read it). **The agent's
+  report is not in: the expected increase in trained parameters and the parametrisation are unread.**
+- **Head run 7025393** (`heads-megabase-xmix.sbatch`, to 10,000 head steps, a NEW folder
+  `fresh-heads-reading-a-learned-mix-of-all-encoder-layers-...`, so its guard reads its own log): control job
+  6998862, 0.542 at 10,000, rerun noise 0.015. No 20-step check ran (no free card): read its first lines, the
+  "GUARD ok" count and the mix weights at its first evaluation. **Score jobs are not made yet:** copy
+  `score-xwidth.sbatch` with the label and the checkout changed (the scorer must rebuild the mix: use the new
+  checkout), then 5,000 and 10,000 after the run.
+- **Agents:** the EMA port (3 files uncommitted, job 7024942: 65 passed), the scorer option (5 files uncommitted,
+  job 7025119: 102 passed) and save-every (2 files) stood still from about 04:38 to 05:16 while the account's
+  weekly Fable window was full; another account is active since 05:01. Each has a message asking it to commit and
+  report. If one never answers: read its diff and its test log, commit it myself.
