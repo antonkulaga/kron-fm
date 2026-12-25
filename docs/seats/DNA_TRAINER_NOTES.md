@@ -6233,3 +6233,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   0.482, 1.2e-3 0.478, 2e-3 0.471 (22 tracks 0.492, 0.492, 0.481), all ahead, not told apart; the megabase run
   keeps 6e-4. A hundred times the regulariser 0.443, +0.005 [-0.013, +0.033], not told apart.**
   **Context at about 305,000 tokens: reset. Handoff: `S/handoff-25dec-2305.md`.**
+  23:10: after the handoff, two more items, both written into it under "Added at 23:10": the builder's hold-out
+  lists are ready (655114985) and are to be launched on small cards first thing; the direct-read run's 24-track job
+  at 5,000 failed on a missing script, fixed in `track24.sbatch`, resubmitted as 7034370. Pace of 7032372: 5,000
+  head steps in 2.115 h, end about 27 Dec 15:00 (comment corrected).
