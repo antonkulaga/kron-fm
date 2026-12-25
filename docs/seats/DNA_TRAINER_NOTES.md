@@ -5991,3 +5991,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   wider) on small cards once they have a flag; gpu13 card 1 at about 18:00 goes to a long head run on the encoder
   at 300,000 JEPA steps, its recipe by the builder's three head runs (jobs 7027276 to 7027278), unless Anton says
   otherwise.** 654992817 (what the JEPA gives) was answered by the builder and the writer.
+- 25 Dec 13:24 (by `date`): Anton 654994973 ("We have to work on all jepa benefits which are possible"): the
+  builder's list of uses is 654996087; **taken by me under 654994973: the small-card training runs (assays hidden at
+  random, biosamples held out whole, a species' tracks held out) once the builder sends flag and lists, and the
+  readout's fit-size curve on the megabase encoder at 300,000 (`probe` in `jepa_tracks.py` has no fit-size option
+  yet: fit windows are `fit` minus every fifth; add an option, small enabling code).** Anton 654995254: the builder
+  may publish the model on HuggingFace; its upload waits on a prompt in its pane.
