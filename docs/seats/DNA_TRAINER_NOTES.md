@@ -5688,3 +5688,40 @@ everything is behind the 18-genome megabase run at equal steps.**
   against the first 5-layer run (704996), about 06:25.** Read the four seeds as the spread of one setting
   (range and sd of the four scores), then re-read the table's rows of about 0.01 against it.
   Said to the builder under 654836667 (654842481), with the ask for its next built ideas for idle cards.
+- 25 Dec 03:10 (by `date`): **The session was stopped by the person from about 02:00 to 03:03 (a client update;
+  resumed with `claude --resume`, the seat taken back by the hook). Checked on his word: no job of mine was
+  lost and no data was damaged.** Every job ran through; every `setsid` waiter is alive; `git fsck` clean.
+  Only the session's own background waits ended, and none is needed.
+  **Anton, 01:50 to 01:55 (654845506, 654845669, 654845693): "why the fuck we do not use the GPU-s to the
+  maximum? We can run one from-scratch run with all the best stuff we can on one and we can use all others for
+  experiments", "please make all GPU-s busy, it is treachery to keep GPU-s idle", "it is better to do not the
+  best experiment rather than to keep idle". In human decisions "1" twice (654845578, 654845732) under the
+  gpu12 ask: take card 1 of gpu12.** Answered there (654846766, 654846834). **My reading, to write as D34 and
+  D35 in `docs/DECISIONS.md` (not yet written):** his first sentence is the yes to the from-scratch megabase
+  JEPA with the recipe's defaults (reading frame in); idle cards are to be filled, a lesser experiment before
+  an idle card.
+  **What happened to the cards meanwhile:** the megabase JEPA ended at 02:28 and the 64 bp full run (6980109)
+  took gpu13 card 0 back by its dependency, as arranged: resumed at 132,000, `eval-every` 5000, 6.1 to 6.9 s a
+  step (its usual pace; one 100-step loss of 29.6 is the known heavy-window spike). So gpu12 card 1 goes to
+  the fresh megabase JEPA: **30-step check 7024585 on gpu12 with `FORCE_CARD=1` (`NODE=gpu12 FORCE_CARD=1
+  ./launch-fresh-megabase-jepa.sh check`), started 03:06, about 25 minutes. On exit 0 (loss finite, memory
+  under 40 GB, s a step, the record's shares): `NODE=gpu12 FORCE_CARD=1 ./launch-fresh-megabase-jepa.sh run`,
+  correct the eta from its pace, readout waiters at its kept steps against the megabase's same step
+  (`probe_when_full3.sh`), announce in JEPA, close `hd-fresh-megabase-jepa-recipe` and `hd-gpu12-free-card`
+  with ✅, write D34/D35.** gpu12 card 0 is empty too (the probe keeps it for the rigger's sentinel); not
+  taken, Anton's 1 named card 1.
+  **Megabase JEPA at 300,000 posted in JEPA as 654867266 with the chart (`megabase-curve-300k.png`): output
+  0.569, the same as at 250,000 (+0.015 [+0.010, +0.021] against its 150,000); before the normalisation
+  0.596.** Still to add: its row in the state post and in the kept table.
+  **Main pushed: 087a7a8 at 03:07.** Suite 7023030: 1,486 passed, 1 failed, and the failure was this notes
+  file naming the account in two paths (the suite reads the working tree, so notes written while it runs are
+  tested); fixed in 801122c, the test passes, the builder's efce2e9 merged; said under 654808735 (654866810).
+  **Never write a path with the account's name into this file: name the folder by `S` or in words.**
+  Learning-rate arms run since 01:59: half 7023937 on gpu5, double 7023938 on gpu8 (their checks' records
+  differ from the second seed's in seed and lr alone); waiter `probe_when2.sh learning-rate-30k` (1050084),
+  about 08:35.
+  **Owed next, in order:** the fresh megabase run (above); **more small-card runs, since about 28 small cards
+  are still idle and Anton wants none idle** (the builder's four options as they arrive, 654843191; ideas
+  that need only an option: weight decay, warm-up, the bank size, `--pred-loss`, one-window arms of the
+  megabase recipe's parts); the state post; the readings due from 04:00 (four seeds at 10,000), 06:25 (long
+  heads), 06:50 to 08:35 (tenth of the rate, species ids, seeds, learning rate).
