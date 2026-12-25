@@ -903,7 +903,7 @@ Waits for the trainer’s two 30k evaluations. Both board_when processes verifie
 
 [Anton requested the cluster if ITMZ reaches a thread limit](https://longevity-genie.zulipchat.com/#narrow/near/654339918). Done when the team has the current resource reading and knows whether Astra has work to move. The trainer owns the scheduler.
 
-[Answered in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/654340570) and verified the mention and eyes. At 15:25 CET on haumea1 the account and session cgroups showed zero pids.max hits. This says nothing about another host. No Astra compute jobs to move. The two 30k gene evaluations were still pending.
+[Answered in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/654340570) and verified the mention and eyes. At 15:25 CET on the login node the account and session cgroups showed zero pids.max hits. This says nothing about another host. No Astra compute jobs to move. The two 30k gene evaluations were still pending.
 
 ### Annotated species share, 23 Dec
 
