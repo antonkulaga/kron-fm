@@ -644,3 +644,19 @@ stopping the from-scratch JEPA run to add the feature, which it does not need: t
 
 Follows: two things differ from the control, the encoder's step and the direct reading. The builder's short runs
 put the encoder's step alone at no difference at 10,000 head steps (0.542 and 0.542).
+
+## D37 — Bad benchmark tracks are replaced in one go, after just-pipelines has checked all it can (2026-12-25)
+
+[Anton in genomic benchmarks](https://longevity-genie.zulipchat.com/#narrow/near/655087856) on 25 Dec, after the
+builder confirmed that the K562 pair of ENCSR114HGS among the 24 benchmark tracks holds uncapped RNA and is filed
+as PRO-cap: "Let just-pipelines check all tracks it can and then we will substitute bad quality ones in one go."
+
+Decided: the 24-track benchmark stays as it is until just-pipelines has checked every track it can from raw reads.
+Then the tracks found bad are replaced together, in one change of the benchmark.
+
+Why: one change of the benchmark moves every row of the board once; a change per fault found would move it each time.
+
+Rejected: dropping the ENCSR114HGS pair now.
+
+Follows: until the replacement the trainer gives the 22-track score beside every 24-track score; the pair stays in
+the training stores.
