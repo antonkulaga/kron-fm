@@ -6030,3 +6030,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   margin, so the job waits on gpu9 with `afterany:7029569` (the last fit-size job of lane b, about 14:55) and 48 GB.
   It ends about 21:30; the waiter `predictor-sizes-30k` holds all three readings until then (about 21:50).
   **Before a launch on a small-card node: count its running jobs against its cards.**
+- 25 Dec 14:54 (by `date`): **Fit-size curve with five draws a size posted (655014374, under Anton's 654994973; source
+  `S/posts/reply-fit-size-five-draws.md`):** megabase JEPA on all data at 300,000, 41 held-out windows; 5 windows
+  mean 0.465 (0.437 to 0.528), 10 0.529 (0.509 to 0.550), 20 0.542 (0.523 to 0.563), 40 0.560 (0.555 to 0.566),
+  all 55 0.569 (one fit). Still rising at 40; where it flattens is unknown. The branch `readout-fit-size` (36f09dd)
+  is still off main. The linear-predictor run 7029829 started on gpu9 card 2 at 14:53.
