@@ -6007,3 +6007,20 @@ everything is behind the 18-genome megabase run at equal steps.**
   `regulariser-weights-30k`, `winners-combined-30k`, `predictor-sizes-30k`, `builder-options-30k`, megabase
   from scratch at 50,000 and 100,000. `live-runs-of-25-dec.md` read; the three `null-rows-*` reports are being
   read by a subagent. Inbox empty.
+- 25 Dec 13:56 (by `date`): **The four `null-rows-*` reports read** (the subagent's summary was stopped by a safety
+  classifier; I read the "Faults and doubts" sections myself, the row-by-row parts not). No row where the named
+  change failed to reach the model. What they leave with me:
+  - **No training needed, already owed:** finer cells (rows 85, 107) were read at 128 bases, so the readout was
+    blind: re-read the four checkpoints with `species-probe --readout-cell`. Row 97 (context rows and extra
+    inputs) trained only the repeat mask and was scored with it off: the repeat-channel re-score.
+  - **Verdicts to soften, with the writer:** "behind" at under 0.015 between two single head runs or single-seed
+    readouts (rows 78, 81, 82, 84, 96, 97, 122, 132) reads "we cannot tell"; row 96 (context rows) is the one that
+    could change a decision. November rows "behind" from one checkpoint: one measurement settles it, the kept
+    snapshots of a control scored (jepa-november report, doubt 2).
+  - **Hardly-trained additions, a tie says nothing:** the tower on the trained splice head (0.532 against 0.531,
+    the tower's output maps stayed near zero); the ChIP reader of predicted accessibility (second layer from zero
+    at a tenth of the rate). Rerun only if splice or binding is worked on again; a rerun reports how far the
+    added part moved.
+  - **Open decision, known:** the pair loss was lost at 26,000 on both full runs (rows 273, 274); the combined run
+    sets `--cf-weight` on purpose.
+  Not yet read: the "Every row" tables and the smaller doubts of the November and the recipe reports.
