@@ -1381,3 +1381,18 @@ when an earlier day matters; nothing in it is pending.
 - **Next three runs and their cards:** the layer-mix head run (a small card, queued); then the three head-only
   retests of the review, each one small card: the splice tower, the ChIP reader, the k-mer memory.
 - The handoff is `$SCRATCH/kron-dna-build/handoffs/handoff-20261225-0605.md`, handed to the seat.
+
+### State at 2026-12-25 09:03 CET: the width test is read and posted; the layer mix runs as a pair with its own control
+
+- **Posted to Anton** (JEPA topic, after 654881099): KronLSTM heads 256 wide against 128 wide: 0.513 against 0.529
+  at 5,000 (-0.016 [-0.038, +0.011]) and 0.536 against 0.542 at 10,000 (-0.006 [-0.015, +0.005]): could not
+  tell. The repeat of the control at 30,000: 0.594 against 0.598 (-0.004 [-0.013, +0.005]). **To do:** the ideas
+  row "Heads 256 wide, where the control has 128" moves to tested with these numbers.
+- **The layer-mix run 7025393 failed at start:** `--xhead-mix` needs every head named in `--xhead-core` (heads
+  reading the encoder directly); the head recipe reads through the convolutional decoder. Resubmitted as a pair
+  with `heads-megabase-xcore.sbatch` (env `XCORE` = the 18 head names, `MIX=1` for the mix; the parameter
+  guard runs for the mix only): **7026862** the control, every head on the last encoder layer directly;
+  **7026863** the mix. Both pending for a small card. No score jobs yet: copy `score-xwidth.sbatch` with labels
+  and the checkout `.worktrees/run-heads-frozen-xhead-mix`. The pair also says what the decoder is worth
+  (7026862 against 6998862's 0.542).
+- **The reset I asked for was not typed** (the pane was never idle): ask again with `watchdog.sh clear`.
