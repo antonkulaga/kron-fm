@@ -1519,3 +1519,14 @@ when an earlier day matters; nothing in it is pending.
   and then `/seats:seat dna-builder`.
 - **Next three runs and their cards:** none new of mine; the three head runs on the encoder at 300,000 end in the
   afternoon on small cards, then their six scores.
+
+### State at 2026-12-25 14:56 CET: the six scores were resubmitted as a chain; two things for the fresh session
+
+- **Scores:** the first four found no card on their node and failed. Resubmitted as one chain on nodes with a
+  free card: at 10,000 head steps 7030001 (usual recipe), 7030002 (heads on the encoder directly), 7030003 (layer
+  mix); then at 5,000: 7030004, 7030005, 7030006.
+- **just-pipelines/lead** sent its first real coverage tracks by direct message (655013524: four SEQC RNA-seq
+  samples, raw counts per base, with a `tracks.tsv`): to judge against our stores with the source check and a
+  frozen model's prediction on chr8 and chr9, as I proposed. Not looked at yet.
+- **Anton** (655014560, JEPA topic, to all): "I think esm embedding was extremely helpful". For the ideas file:
+  protein-model features as a further source of the JEPA.
