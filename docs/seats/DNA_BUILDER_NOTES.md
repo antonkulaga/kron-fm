@@ -1739,3 +1739,19 @@ when an earlier day matters; nothing in it is pending.
   trainer's or Anton's word.**
 - **Still out:** the cross-species lifespan agent, the protein store agent; the pilot comparison jobs 7034286 and
   7034287; the direct run's score 7032201.
+
+### State at 2026-12-25 23:27 CET: the redone GM12878 ATAC-seq track is judged; the test cannot call it cleaner
+
+- **Result (jobs 7034286, 7034287; all 96 benchmark windows, which are all on chr8 and chr9 and all held out):**
+  Spearman of the frozen model's prediction with ENCODE's fold change 0.702; with the redone track 0.577 (both
+  replicates summed, raw cuts; difference -0.125 [-0.142, -0.110]), 0.52 for one replicate. ENCODE against the
+  summed replicates 0.819; the redone track's two replicates against each other 0.637.
+- **Reading:** mostly smoothing and sparseness (14 % of a replicate's 128-base cells are empty, 2 % in ENCODE's
+  file), and the model was trained on ENCODE's file; no verdict on quality. **Asked the pipelines lead for the
+  cuts spread over about 150 bases**; the rerun is `compare.sbatch` with that file added (the bigWig of ENCODE is
+  kept in `$SCRATCH/kron-dna-build/pilot-tracks-vs-frozen-model/encode/`, 4.2 GB).
+- **My slip, caught before posting:** the script's "held out" filter was chr8 or chr9, which is all 96 windows,
+  not the benchmark's 41; reported as 96. The per-window rows are in the result json.
+- **Still owed to the lead:** the list of the 91 RNA-seq pairs with strands from two runs.
+- **The trainer (655120278):** the long direct-read head run scores 0.618 after 5,000 head steps, where its
+  control had 0.589 after 10,000.
