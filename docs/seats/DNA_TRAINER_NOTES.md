@@ -5986,3 +5986,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   the running jobs keep their old keeper. **Repeat-channel re-score:** the builder's backport patch for the scoring
   checkout at 05bb8de (`scorer-feeds-repeat-channel-backport-to-05bb8de.patch` in its scratch, `state/tests`),
   flag `--repeat-channel auto`, new label per score: owed, not started.
+- 25 Dec 13:15 (by `date`): all five combined runs step (the KronLSTM ones took 15 minutes to their first line).
+  Anton 654992699 (predictor and decoder) answered: **owed, the builder's three predictor options (linear, deeper,
+  wider) on small cards once they have a flag; gpu13 card 1 at about 18:00 goes to a long head run on the encoder
+  at 300,000 JEPA steps, its recipe by the builder's three head runs (jobs 7027276 to 7027278), unless Anton says
+  otherwise.** 654992817 (what the JEPA gives) was answered by the builder and the writer.
