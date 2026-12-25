@@ -6035,3 +6035,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   mean 0.465 (0.437 to 0.528), 10 0.529 (0.509 to 0.550), 20 0.542 (0.523 to 0.563), 40 0.560 (0.555 to 0.566),
   all 55 0.569 (one fit). Still rising at 40; where it flattens is unknown. The branch `readout-fit-size` (36f09dd)
   is still off main. The linear-predictor run 7029829 started on gpu9 card 2 at 14:53.
+- 25 Dec 14:56 (by `date`): **Anton 655014560 in JEPA: "I think ESM embedding was extremely helpful".** Read as: targets from
+  other models' embeddings belong among the JEPA uses. Answered under it with a `wait:`: my default is a one-window
+  JEPA that also predicts per-codon ESM-2 embeddings on a small card, against `control` (0.438) and a protein
+  readout; asked the builder whether the JEPA source lists carry the ESM-2 channels and whether an embedding store
+  exists. **Owed: launch once the builder answers, after a 20-step check; item `unattended`.** Not checked: whether
+  any JEPA run uses ESM-2 today (D24 keeps the eight missense scores in the protein task).
