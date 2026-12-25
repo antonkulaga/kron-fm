@@ -7488,3 +7488,7 @@ the shapes of the 50,000-step one, none equal). Answered in 653883922.
 - **Open at the trainer's push of main (they said about 01:35):** commit and push the ideas worktree (the
   corrected note of "Heads 256 wide"; move the species-id row to "Running or queued": the trainer's job
   7023483); remove `.worktrees/hmm-frame-weight-chosen` and its branch, local and remote.
+- **2026-12-25 01:04 CET, before a reset** (context past 350,000 tokens): four jobs of mine in the queue (7021893
+  and 7023409 run on small cards; scores 7021894, 7023410, 7023411 wait behind them); the review waits for
+  Anton's word; the ideas worktree holds one uncommitted edit on purpose. The handoff is
+  `$SCRATCH/kron-dna-build/handoffs/handoff-20261225-0104.md`, handed to the seat.
