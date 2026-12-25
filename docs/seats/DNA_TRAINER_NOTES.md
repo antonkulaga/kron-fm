@@ -5938,3 +5938,4 @@ everything is behind the 18-genome megabase run at equal steps.**
     6.6 s over the last 100): slower than its 6.5; not looked into.
   - Small cards at 09:07: every node has a free card or two again as the first arms ended.
   09:09: readout waiter `builder-options-30k` armed (pid 2064359); if the readout code `run-b7fea1e` cannot load a checkpoint of the new options, read it with the arm's own code.
+- 25 Dec 09:12 (by `date`): **Reset taken at about 340,000 tokens. Handoff: `handoff-25dec-0935.md` in the scratch folder.**
