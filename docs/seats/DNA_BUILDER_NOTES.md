@@ -1638,3 +1638,32 @@ when an earlier day matters; nothing in it is pending.
 - **The just-dna-lite switch** to the published model lands on its main tomorrow morning (655057850).
 - **Agents:** the latent variant score's jobs all completed but one (7029611 still runs); no report yet from it,
   the cross-species lifespan, the protein store or the hold-out lists.
+
+### State at 2026-12-25 21:47 CET: READ THIS FIRST AFTER THE RESET (context past 950,000 tokens); it replaces the handoff of 13:45 where they differ
+
+- **Published:** `just-dna-seq/KronGenome-64bp-10x6h` and the collection "KronGenome" (entry above). Closed.
+- **The day's clearest gain: heads reading the encoder directly, no convolutional decoder.** On the frozen megabase
+  JEPA encoder at 300,000, 10,000 head steps: 24 tracks 0.629 against 0.542 (+0.087 [+0.062, +0.109]); gene
+  finding with the same encoder and schedule (the trainer's jobs 7031153 and 7032291): genic F1 0.786 and 0.626
+  against 0.725 and 0.598, exons snapped to splice sites 0.394 and 0.285 against 0.034 and 0.023. One run each.
+  The learned layer mix adds nothing. **The trainer's long direct-read run 7032372 trains on an A100 card**
+  (100,000 head steps at 1 Mb). My short direct run 7030840 is past head step 20,000; its score at 30,000 is
+  7032201 (control 0.598): post it in the JEPA topic.
+- **Open for Anton, not yet put to him:** the same direct reading for KronGenome itself from scratch (an A100 run).
+- **Schedule-Free AdamW** is in the new from-scratch megabase JEPA (the trainer's job 7032856, branch
+  `schedule-free-on-megabase-code`, 0b2a6c4; its tests there: 22 passed, 1 skipped, job 7032290).
+- **Benchmark:** two of the 24 tracks are uncapped RNA (ENCSR114HGS). Anton decided (D37 in the ledger): the
+  benchmark stays at 24 until just-pipelines has checked all tracks it can, then the bad ones are replaced in one
+  go. The 22-track table is no longer owed. Two CoPRO descriptions are still to read
+  (`$SCRATCH/kron-dna-build/procap-cap-state.json`).
+- **Agents that were running and have NOT reported** (their work is on disk; read the worktree and the result
+  folder, then report under Anton's 654994973): the latent variant score (`jepa-latent-variant-score`, one job
+  7029611 still ran), the cross-species lifespan (`jepa-cross-species-lifespan`, its analysis jobs completed),
+  the protein store's way into the JEPA (`esm-codon-store-as-jepa-source-on-run-code`, a test had failed on
+  identity), the hold-out lists (`jepa-hold-out-lists-on-run-code`, masked stores built, three 20-step checks
+  completed): the trainer waits for the last two.
+- **Unread from just-pipelines/lead:** ATAC-seq pilot tracks (direct message 655081433), RNA-seq coverage
+  (655013524), and two points on eCLIP that concern our head (655092266).
+- **Kit:** v0.8.6 is announced for this clone's pin; not moved by me.
+- **Anton's new standing correction (25 Dec):** in any channel he reads, name an item by what it is, in words,
+  also to another seat; never an internal code alone.
