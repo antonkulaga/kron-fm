@@ -6101,3 +6101,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   the card takes the gentle supervised step.** Megabase from scratch was at step 42,800 at 16:25.
   Corrected in JEPA and copied to `#kron-fm > human decisions`: without Anton's yes option 1 does not start; the
   card takes the gentle supervised step at 18:00.
+- 25 Dec 16:17 (by `date`): Anton 655030403 in human decisions (how is the from-scratch run doing, what other gains do we
+  have) answered under it: level with the earlier megabase at 30,000 (0.508 against 0.504), 50,000 at about 18:30;
+  table of five gains, three of them not in the run (Schedule-Free, a fifth of the level term, five times the
+  covariance term; its record has level 5.0 and cov 5.0). **My advice: decide a restart with all three after tonight's
+  combined readings (19:45 to 20:30) and the 50,000 reading; owed: put that decision to Anton with those numbers.**
