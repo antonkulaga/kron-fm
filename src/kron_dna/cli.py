@@ -942,6 +942,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                  batch_size: int = 1, steps: int = 20_000, lr: float = 3e-4, warmup: int = 500,
                  mask_prob: float = 0.15, val_chroms: str = "chr8,chr9", eval_every: int = 500,
                  d_model: int = 384, n_layers: int = 8, stem_channels: int = 96, max_hours: float = 0.0,
+                 save_every: int = typer.Option(0, help="> 0: also write the resumable checkpoint.pt every this many "
+                                                "steps between evaluations (no evaluation, no metrics row), so a "
+                                                "run that evaluates rarely loses less when it is stopped; it need "
+                                                "not divide --eval-every, and a resume may add, change or drop it"),
                  weight_ema: float = typer.Option(0.0, help="> 0: keep an exponential moving average of the weights with "
                                                 "this decay per step (0.999 averages about the last 1,000 steps) and write "
                                                 "it beside each checkpoint as checkpoint-ema.pt, a model file the scorers "
@@ -1538,6 +1542,8 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     are always read on windows of the curriculum's last length, from windows and masks drawn by ``seed`` and the
     step alone, so two runs with one seed are scored on the same bases at the same step (paired evals)."""
     run_options = dict(locals())                      # every option as given (the run record; nothing else reads it)
+    if save_every < 0:
+        raise typer.BadParameter("--save-every is a number of steps (0: off)")
     import numpy as np
     import polars as pl
 
@@ -4293,6 +4299,35 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                          else p_.detach().float().clone())
         say(f"--weight-ema {weight_ema:g}: averaging {len(ema_w)} parameters "
             f"({'continued from ' + str(ema_path_) if ema_saved_ else 'started from the current weights'})")
+    def save_resumable(h_: float) -> None:
+        """checkpoint.pt (and --weight-ema's file beside it) as of this step: all that a resume reads. Called at
+        every evaluation and, with --save-every, between them."""
+        _save_atomic({"model": model.state_dict(), "optimizer": opt.state_dict(), "config": config.to_dict(),
+                      "step": step, "hours": h_,
+                      **({"ntv3": {"ids": list(ntv3["ids"]), "loss": ntv3_loss, "target": ntv3_target,
+                                   "center": ntv3_center, "extra": [e_x["name"] for e_x in ntv3["extra"]],
+                                   "mlm_weight": mlm_weight}} if ntv3 else {}),
+                      "run_record": record,
+                      **({"contact_names": list(cstores.names)} if cstores is not None else {}),
+                      **({"xstage": {"plan": xstage.plan.to_dict(), "state": xstage.state}}
+                         if xstage is not None else {}),
+                      **({"jepa_target": target.state_dict()} if target is not None and jepa_ema > 0 else {}),
+                      **({"jepa_guard": dict(guard, std_mins=list(guard["std_mins"]))} if jepa_guard != "off" else {}),
+                      **({"jepa_norm": {k_: v_.cpu() for k_, v_ in jnorm.items()}} if jnorm else {}),
+                      **({"jepa_track_stats": {k_: v_.cpu() for k_, v_ in tstats["mod"].state_dict().items()}}
+                         if tstats["mod"] is not None else {}),
+                      **({"genomes": [dict(name=g_.name, share=g_.share, context=g_.context,
+                                           held_out=g_.val["chrom"].unique(maintain_order=True).to_list())
+                                      for g_ in genomes]} if genomes else {})}, ckpt)
+        if ema_w and main:              # --weight-ema: the averaged weights as a model file of their own
+            sd_ = model.state_dict()
+            for n_, w_ in ema_w.items():
+                if n_ in sd_:
+                    sd_[n_] = w_.to(sd_[n_].dtype).to(sd_[n_].device)
+            _save_atomic({"model": sd_, "config": config.to_dict(), "step": step, "hours": h_,
+                          "weight_ema": weight_ema, "run_record": record,
+                          **({"contact_names": list(cstores.names)} if cstores is not None else {})},
+                         out / "checkpoint-ema.pt")
     while step < end_step:
         if share_plan is not None:      # this step's shares: sample() and the mito draws read these three
             sh_ = MG.scheduled_shares([g_.share for g_ in genomes], n_flag_genomes, MG.share_at(share_plan, step))
@@ -4774,34 +4809,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             jepa_track_cover.clear()
             jepa_std.clear()
             chunk_rates.clear()
-            _save_atomic({"model": model.state_dict(), "optimizer": opt.state_dict(), "config": config.to_dict(),
-                          "step": step, "hours": h,
-                          **({"ntv3": {"ids": list(ntv3["ids"]), "loss": ntv3_loss, "target": ntv3_target,
-                                       "center": ntv3_center, "extra": [e_x["name"] for e_x in ntv3["extra"]],
-                                       "mlm_weight": mlm_weight}} if ntv3 else {}),
-                          "run_record": record,
-                          **({"contact_names": list(cstores.names)} if cstores is not None else {}),
-                          **({"xstage": {"plan": xstage.plan.to_dict(), "state": xstage.state}}
-                             if xstage is not None else {}),
-                          **({"jepa_target": target.state_dict()} if target is not None and jepa_ema > 0 else {}),
-                          **({"jepa_guard": dict(guard, std_mins=list(guard["std_mins"]))} if jepa_guard != "off" else {}),
-                          **({"jepa_norm": {k_: v_.cpu() for k_, v_ in jnorm.items()}} if jnorm else {}),
-                          **({"jepa_track_stats": {k_: v_.cpu() for k_, v_ in tstats["mod"].state_dict().items()}}
-                             if tstats["mod"] is not None else {}),
-                          **({"genomes": [dict(name=g_.name, share=g_.share, context=g_.context,
-                                               held_out=g_.val["chrom"].unique(maintain_order=True).to_list())
-                                          for g_ in genomes]} if genomes else {})}, ckpt)
-            if ema_w and main:              # --weight-ema: the averaged weights as a model file of their own
-                sd_ = model.state_dict()
-                for n_, w_ in ema_w.items():
-                    if n_ in sd_:
-                        sd_[n_] = w_.to(sd_[n_].dtype).to(sd_[n_].device)
-                _save_atomic({"model": sd_, "config": config.to_dict(), "step": step, "hours": h,
-                              "weight_ema": weight_ema, "run_record": record,
-                              **({"contact_names": list(cstores.names)} if cstores is not None else {})},
-                             out / "checkpoint-ema.pt")
+            save_resumable(h)
             if world > 1:
                 dist.barrier()
+        elif save_every > 0 and step % save_every == 0 and main:   # --save-every: the same files, nothing else (no
+            save_resumable(hours + (time.time() - t0) / 3600)   # evaluation, no row, no draw from any stream)
+            say(f"step {step}: checkpoint saved between evaluations (--save-every {save_every})")
         if jepa_guard == "on" and (step % eval_every == 0 or step == steps or step == end_step or out_of_time):
             if world > 1:                               # rank 0 decided; every card takes its factor and verdict
                 flag_ = torch.tensor([guard["mult"], float(guard["stopped"])], device=dev, dtype=torch.float64)
