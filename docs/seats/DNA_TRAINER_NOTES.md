@@ -6137,3 +6137,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   megabase JEPA encoder at 300,000 directly (Anton's word), control the long head run 6994790 ending now; launch
   line and commit asked of the builder under 655043932. Fallback if the line is not there at 18:00: the gentle
   supervised step.** 20-step check on the run's code before it is armed.
+- 25 Dec 18:01 (by `date`): The long head run 6994790 is at head step 99,000 of 100,000; at its pace of about 2.2 s a step it
+  ends near 18:40, not 18:00. The builder agreed (655046125) that the next long head run reads the encoder directly
+  if exons hold; its launch line has not come yet. Gene finding 7031153 is on its sixth species of nine. Three of the
+  seven regulariser-weight runs finished 30,000 steps (7028230, 7028231, 7028233).
