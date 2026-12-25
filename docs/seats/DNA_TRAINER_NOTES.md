@@ -6088,3 +6088,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   steps, end about 22:50; waiter `schedule-free-higher-rates-30k` reads them with the 6e-4 run and the control.**
   **Owed: these four rows into the kept table `jepa-experiments` and the state post. To raise with Anton when the
   higher rates are read: Schedule-Free on the megabase run is an A100 question, his to decide.**
+- 25 Dec 16:11 (by `date`): Check 7030513 clean (step 20, held-out loss finite, record `reg_weight 100.0`): **a hundred times
+  the regulariser launched to 30,000 as 7030625 (gpu2, code `run-d449fc4`), ends about 22:50; waiter
+  `a-hundred-times-the-regulariser-30k`** (readout code `run-b7fea1e`; if it cannot load a d449fc4 checkpoint, read
+  with `run-d449fc4` as 7030555 was read with its own code). The two KronLSTM predictor checks (7030514, 7030515)
+  still load.
