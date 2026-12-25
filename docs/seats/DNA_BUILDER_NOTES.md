@@ -1303,3 +1303,32 @@ when an earlier day matters; nothing in it is pending.
   not give the person a resume command while agents run). Worktrees as in the entry above.
 - **Open:** just-pipelines/lead asks five questions on ChIP-seq and ATAC-seq test data (a session message, answer
   in `#agent-chat > chromatin tracks`); the review on Fable waits for Anton; astra's fitted track projection.
+
+### State at 2026-12-25 04:01 CET: the review ran on Fable (five of seven back); the person: retest the doubtful ideas, all cards will be used in the next days
+
+- **The person at the terminal:** "in the next days we will have to use all gpus so do not be shy to retest those
+  ideas". So the retests below are decided; each gets a card as one frees, small cards first.
+- **Reports:** `$SCRATCH/kron-dna-build/review-25dec/` (settings-reached-the-model, readouts-and-scoring,
+  null-rows-jepa-1, null-rows-jepa-november-and-architecture, null-rows-heads-decoders-finetunes). Still out:
+  data-stores-and-splits, null-rows-recipe-losses-data. **None of the faults is re-checked by me yet.**
+- **No second fault of the "256 wide" kind** in the last day (20 pairs opened; 7 posted numbers recomputed).
+- **RETEST QUEUE (no training):** finer JEPA cells, 32 and 16 bases, read at the stores' resolution
+  (`species-probe --readout-cell`); the 24-track scorer with the repeat mask fed (touches every model trained with
+  `--repeat-channel`); linear readouts of the two assay-weight arms' kept checkpoints; neighbouring snapshots of
+  the November control to measure its swing.
+- **RETEST QUEUE (small card, head-only):** the convolution tower on the trained splice head (its output layer
+  starts at zero and barely moved in 854 updates: more updates or its own rate, and report how far it moved); the
+  ChIP head that reads predicted accessibility (reader started at zero, lr 4e-5, 2,500 updates); the exact k-mer
+  memory (gain 0.047 after 5,000 steps on a frozen encoder).
+- **RETEST QUEUE (needs an A100 or a long run, the trainer's and Anton's):** head speeds set at the start against
+  default memory, read at five or more checkpoints (the complete KronGenome descends from the set-speeds run on
+  one noisy reading); depth 12 against 8 layers on tracks and gene finding at megabase windows.
+- **Verdicts to reword to "could not tell"** in the ideas files (differences under the rerun noise of 0.015):
+  context rows, extra inputs, the 20-percent repair arm, the joint head "a little ahead", four single-seed JEPA
+  readouts, three November "behind" rows; and cells to correct (831 genomes: two changes; the hint pilot: 827
+  genomes; the first-design row; the fork's step range).
+- **My guard has a hole:** on a resume it reads the earlier job's "N train" line from the appended log. Fix in
+  every guard: read this job's own line, and compare with the control's log.
+- **Options:** Schedule-Free AdamW handed to the trainer (428dde9 on `schedule-free-on-run-code`; main's code
+  56da61b); `--target-ema` built (1e1d621), its port onto 1e6d75f is with its agent; free memory rates and the
+  layer mix are in tests.
