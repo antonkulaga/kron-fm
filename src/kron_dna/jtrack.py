@@ -25,6 +25,7 @@ already learn. A learned track encoder has to beat it, or it adds nothing.
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
 from dataclasses import asdict, dataclass, field
@@ -568,6 +569,33 @@ class Embedding(nn.Module):
         return self.out(h)
 
 
+def averaged_copy(module: nn.Module) -> nn.Module:
+    """A copy of a track encoder that gives the averaged target (``--target-ema``): the same weights and running
+    statistics, no gradient, and in evaluation mode for good (its own running statistics never follow a batch;
+    :func:`average_into_` copies the live encoder's)."""
+    twin = copy.deepcopy(module)
+    for p in twin.parameters():
+        p.requires_grad_(False)
+    return twin.eval()
+
+
+@torch.no_grad()
+def average_into_(averaged: nn.Module, live: nn.Module, decay: float) -> None:
+    """One step of the exponential moving average: every parameter of ``averaged`` becomes
+    ``decay * averaged + (1 - decay) * live``; buffers (the input's running statistics) are copied from ``live``,
+    so both encoders read the table the same way. ``decay`` 0 makes ``averaged`` a copy of ``live``."""
+    for a, b in zip(averaged.parameters(), live.parameters(), strict=True):
+        a.mul_(decay).add_(b.detach(), alpha=1.0 - decay)
+    for a, b in zip(averaged.buffers(), live.buffers(), strict=True):
+        a.copy_(b)
+
+
+def saved_target_ema(state: dict) -> float:
+    """The ``--target-ema`` decay a checkpoint was trained with: its record's ``target_ema``, 0.0 (off) for a
+    checkpoint from before the option, whose record does not name it."""
+    return float((state.get("record") or {}).get("target_ema", 0.0) or 0.0)
+
+
 def core_states(model, h: torch.Tensor, ctx: torch.Tensor | None = None) -> torch.Tensor:
     """A ``KronGenome``'s KronLSTM core over cells ``h`` ``[B, cells, d_model]``, each row its own segment."""
     b, bins = h.shape[0], h.shape[1]
@@ -732,7 +760,8 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
                 cov_weight: float = 5.0, dna_reg: float = 1.0, pred_loss: str = "mse", mse_weight: float = 0.1,
                 learned_target: bool = True, stop_target: bool = False, samples: int = 4096,
                 generator: torch.Generator | None = None, diagnostics: bool = False,
-                bank_dna: torch.Tensor | None = None, bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
+                bank_dna: torch.Tensor | None = None, bank_trk: torch.Tensor | None = None,
+                z_target: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
     """The training loss of one step and its parts. Inputs are ``[B, cells, .]``: the DNA encoder's states, their
     embedding (:class:`Embedding`), their prediction of the track state (:class:`Predictor`), the track encoder's
     output and its state.
@@ -762,11 +791,22 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
     ``bank_trk`` (``[M, d_z]``, detached states of earlier windows) join the batch's cells in the regularisers
     only: the cells of one window are not the population (a silent region and an active one differ as wholes), so
     a regulariser over one window alone would normalise every window to itself; with the bank it tests the states
-    of many windows at once while the gradient still flows through this batch's."""
+    of many windows at once while the gradient still flows through this batch's.
+
+    ``z_target`` (``[B, cells, d_z]``; ``--target-ema``): the state an averaged copy of the track encoder gives the
+    same tracks. The prediction is then scored against it, without a gradient, in place of ``z_trk``; every other
+    term reads the live ``z_trk`` as before, so the live encoder is trained by what trained it. The diagnostics'
+    ``corr`` and ``r2`` are then against this target, and three more say how far it is from the live state:
+    ``ema_dist`` (mean squared distance, lower is closer), ``ema_corr`` (per-dimension correlation, 1 is the same)
+    and ``std_min_ema`` (the averaged target's smallest spread: no regulariser holds it up directly). None: off,
+    and nothing here changes."""
     with torch.autocast(device_type=z_pred.device.type, enabled=False):
         flat = lambda a: a.reshape(-1, a.shape[-1]).float()             # noqa: E731
         hd, ed, zp, ht, zt = flat(h_dna), flat(e_dna), flat(z_pred), flat(h_trk), flat(z_trk)
         target = zt.detach() if (stop_target or not learned_target) else zt
+        tg = None
+        if z_target is not None:
+            tg = target = flat(z_target).detach()
         mse = (zp - target).pow(2).mean()
         if pred_loss == "corr":
             pred = (1.0 - dim_pearson(zp, target).mean()) + mse_weight * mse
@@ -777,6 +817,7 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
         idx = _subset(zp.shape[0], samples, zp.device, generator)
         if idx is not None:
             hd, ed, zp, ht, zt = hd[idx], ed[idx], zp[idx], ht[idx], zt[idx]
+            tg = None if tg is None else tg[idx]
         join = lambda z, bank: z if bank is None or not len(bank) else torch.cat([z, bank.detach().float()])  # noqa: E731
         ad = join(ed, bank_dna)
         d_dna = sigreg(standardised(ad), generator=generator)
@@ -806,10 +847,15 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
         parts["total"] = float(total.detach())
         if diagnostics:
             with torch.no_grad():
+                zl = zt                                 # the live track state; zt: what the prediction is scored on
+                if tg is not None:
+                    zt = tg
+                    parts.update(ema_dist=float((zl - tg).pow(2).mean()), ema_corr=float(dim_pearson(zl, tg).mean()),
+                                 std_min_ema=float(tg.std(0).min()))
                 parts.update(rank_dna=effective_rank(hd), rank_emb=effective_rank(ed), rank_pred=effective_rank(zp),
-                             rank_trk=effective_rank(zt), share_dna=sample_share(hd), share_trk=sample_share(ht),
-                             std_min_emb=float(ed.std(0).min()), std_min_trk=float(zt.std(0).min()),
-                             std_mean_trk=float(zt.std(0).mean()),
+                             rank_trk=effective_rank(zl), share_dna=sample_share(hd), share_trk=sample_share(ht),
+                             std_min_emb=float(ed.std(0).min()), std_min_trk=float(zl.std(0).min()),
+                             std_mean_trk=float(zl.std(0).mean()),
                              corr=float(dim_pearson(zp, zt).mean()),         # prediction against target, per dimension
                              # the share of the target's variance the prediction explains
                              r2=float(1 - (zp - zt).pow(2).mean() / zt.var(0).mean().clamp_min(1e-12)))

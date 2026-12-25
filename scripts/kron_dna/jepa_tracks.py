@@ -316,6 +316,12 @@ def train(out: Path,
           pred_loss: str = typer.Option("corr", help="corr (1 - per-dimension correlation, plus --mse-weight times "
                                                  "the squared distance) | mse"),
           mse_weight: float = 0.1, stop_target: bool = False,
+          target_ema: float = typer.Option(0.0, help="with --stop-target: the prediction's target is the state of an "
+                                                     "averaged copy of the track encoder (no gradient; after each "
+                                                     "step that trains a track encoder, its copy = DECAY * copy + "
+                                                     "(1 - DECAY) * the live encoder; e.g. 0.996). The live encoder "
+                                                     "is trained as without it, by its own regulariser terms. "
+                                                     "--track-kind conv or kronlstm, without --fuse. 0: off"),
           dna_reg: float = typer.Option(1.0, help="factor on the DNA embedding's level, correlation and shape terms "
                                                   "(0: the DNA side is held by the prediction alone)"),
           d_model: int = 384, n_layers: int = 9,
@@ -360,6 +366,23 @@ def train(out: Path,
     trk = torch.nn.ModuleDict({n: J.TrackEncoder(jts[n]) for n in names}).to(dev)       # one track encoder and
     pred = torch.nn.ModuleDict({n: J.Predictor(jts[n]) for n in names}).to(dev)        # one predictor per genome
     emb = J.Embedding(jts[names[0]]).to(dev)
+    if not 0.0 <= target_ema < 1.0:
+        raise typer.BadParameter("--target-ema is a decay in [0, 1): 0 is off, 0.996 a usual value")
+    if target_ema > 0:
+        if track_kind == "fixed":
+            raise typer.BadParameter("--target-ema with --track-kind fixed: that target has no trained weight to "
+                                     "average")
+        if track_kind == "core":
+            raise typer.BadParameter("--target-ema is not built for --track-kind core: its track encoder is the DNA "
+                                     "encoder's own core, and an averaged target would need an averaged core")
+        if fuse or readout_weight:
+            raise typer.BadParameter("--target-ema is not built for --fuse or --readout-weight")
+        if not stop_target:
+            raise typer.BadParameter("--target-ema goes with --stop-target: an averaged target has no gradient, so "
+                                     "the prediction term could not train the track encoder as it does without "
+                                     "--stop-target")
+    # --target-ema: an averaged copy of each track encoder gives the prediction's target; it is no optimiser's
+    trk_ema = torch.nn.ModuleDict({n: J.averaged_copy(trk[n]) for n in names} if target_ema > 0 else {})
     if fuse and track_kind == "core":
         raise typer.BadParameter("--fuse goes with --track-kind conv or fixed")
     fuser = torch.nn.ModuleDict({n: J.TrackFuse(srcs[n].table.n, d_model) for n in names} if fuse else {}).to(dev)
@@ -387,8 +410,13 @@ def train(out: Path,
         was = {n: J.filled(c_) for n, c_ in s.get("sources", {names[0]: s["jt"]}).items()}   # options added since
         if was != jt_dicts or s["dna_config"] != asdict(dcfg):
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
+        if J.saved_target_ema(s) != target_ema:       # a checkpoint from before the option: trained with 0
+            raise typer.BadParameter(f"{ck} was trained with other settings (--target-ema "
+                                     f"{J.saved_target_ema(s):g}): resume needs the same ones")
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
         emb.load_state_dict(s["emb"])
+        if target_ema > 0:
+            trk_ema.load_state_dict(s["track_ema"])
         if fuse:
             fuser.load_state_dict(s["fuse"])
         if readout_weight:
@@ -406,7 +434,7 @@ def train(out: Path,
                   finest=finest, cell=cell, window=window, batch=batch, steps=steps, lr=lr,
                   warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
-                  dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
+                  dna_reg=dna_reg, stop_target=stop_target, target_ema=target_ema, dtype=dtype, seed=seed, bank=bank,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
                   readout_weight=readout_weight, readout_cells=readout_cells,
                   encoder=dict(d_model=d_model, n_layers=n_layers, n_heads=n_heads, head_dim=head_dim, tiers=tiers,
@@ -439,6 +467,10 @@ def train(out: Path,
            + (f" on {readout_cells} cells a window" if readout_cells else "") if readout_weight else "")
         + f"; windows of {window} bases x {batch}")
 
+    if target_ema > 0:
+        say(f"target-ema: on, decay {target_ema:g}: the prediction's target is an averaged copy of each track "
+            f"encoder ({len(names)}), updated after each step that trains it; the live encoders are trained by their "
+            "own regulariser terms alone (--stop-target)")
     for n_, line in group_lines.items():
         say(f"merged: {n_}: {line}")
 
@@ -446,6 +478,8 @@ def train(out: Path,
         state = dict(dna_config=asdict(dcfg), jt=jt_dicts[names[0]], sources=jt_dicts, dna=dna.state_dict(),
                      track=trk.state_dict(), pred=pred.state_dict(), emb=emb.state_dict(), step=int(step),
                      record=record)
+        if target_ema > 0:                            # the averaged track encoders, by the names in "track"
+            state["track_ema"] = trk_ema.state_dict()
         if fuse:
             state["fuse"] = fuser.state_dict()
         if readout_weight:
@@ -458,12 +492,14 @@ def train(out: Path,
 
     core = lambda cells: J.core_states(dna, cells)                      # noqa: E731
 
-    def track_states(n: str, x, cov, normalised: bool = False):
+    def track_states(n: str, x, cov, normalised: bool = False, enc=None):
+        """``enc``: the encoders to read with, in place of the live ones (the averaged copies)."""
+        m_ = (trk if enc is None else enc)[n]
         if track_kind in ("core", "kronlstm"):                # KronLSTM blocks: in the run's precision
             with autocast_of(dtype):
-                return trk[n](x.to(dev), cov.to(dev), core=core if track_kind == "core" else None,
-                              normalised=normalised)
-        return trk[n](x.to(dev), cov.to(dev), normalised=normalised)
+                return m_(x.to(dev), cov.to(dev), core=core if track_kind == "core" else None,
+                          normalised=normalised)
+        return m_(x.to(dev), cov.to(dev), normalised=normalised)
 
     vrng = np.random.default_rng(10_000 + seed)
     per = max(1, eval_windows // len(names))
@@ -486,6 +522,8 @@ def train(out: Path,
                 say(f"start: {n}: track state scaled by {f_trk:.2f} to spread 1"
                     + (f"; DNA embedding by {f_emb:.2f}" if i == 0 else ""))
                 del items, x0, cov0
+        for k_ in trk_ema:                            # the averaged copies start as the calibrated live encoders
+            J.average_into_(trk_ema[k_], trk[k_], 0.0)
     q: queue.Queue = queue.Queue(maxsize=4 * max(workers, 1))
     stop = threading.Event()
     shares = np.array([srcs[n].share for n in names], dtype=np.float64)
@@ -519,7 +557,7 @@ def train(out: Path,
         and that loss is added here."""
         v = torch.from_numpy(vis).to(dev) if vis is not None and bool(vis.any()) else None
         xn = None
-        if v is not None or readout_weight:
+        if v is not None or readout_weight or target_ema > 0:
             with torch.no_grad():                  # once a step: ``normalised`` follows the running statistics
                 xn = trk[n].normalised(x.to(dev))
         if v is not None:
@@ -537,13 +575,18 @@ def train(out: Path,
                 hd = J.dna_states(dna, codes.to(dev))
                 zp, ed = pred[n](hd), emb(hd)
             ht, zt = track_states(n, x, cov)
+        zg = None
+        if target_ema > 0:                             # the averaged copy's state of the same normalised table
+            with torch.no_grad():
+                zg = track_states(n, xn, cov.to(dev), normalised=True, enc=trk_ema)[1]
         use = train_step and bank > 0
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
                              level_weight=level_weight, cov_weight=cov_weight, pred_loss=pred_loss,
                              mse_weight=mse_weight, dna_reg=dna_reg,
                              learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
                              diagnostics=diagnostics, bank_dna=torch.cat(bank_dna) if use and bank_dna else None,
-                             bank_trk=torch.cat(bank_trk[n]) if use and bank_trk[n] else None)
+                             bank_trk=torch.cat(bank_trk[n]) if use and bank_trk[n] else None,
+                             z_target=zg)
         if train_step and bank > 0:                    # this batch's states, for the next steps' regulariser
             with torch.no_grad():
                 for b_ in range(zp.shape[0]):
@@ -618,6 +661,8 @@ def train(out: Path,
         torch.nn.utils.clip_grad_norm_(params, clip)
         scaler.step(opt)
         scaler.update()
+        if target_ema > 0:                            # the encoder this step trained: its averaged copy follows
+            J.average_into_(trk_ema[n], trk[n], target_ema)
         t_data += tb - ta
         t_step += time.time() - tb
         seen[n] += 1
@@ -651,14 +696,18 @@ def train(out: Path,
                     f"{ev['std_min_emb']:.3f}, track {ev['std_min_trk']:.3f}; sample share DNA "
                     f"{ev['share_dna']:.3f}, track {ev['share_trk']:.3f}"
                     + (f"; readout {ev['readout']:.4f} (DNA alone, every measured column)" if readout_weight
-                       else ""))
+                       else "")
+                    + (f"; averaged target against the live track state: squared distance {ev['ema_dist']:.5f} "
+                       f"(0 = the same), correlation {ev['ema_corr']:.4f} (1 = the same), its smallest std "
+                       f"{ev['std_min_ema']:.3f}" if target_ema > 0 else ""))
             if fields is None:
                 fields = (["step", "phase", "total", "pred", "mse", "corr", "reg_dna", "reg_trk", "level_dna",
                            "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna", "supply_dna",
                            "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
                            "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk",
                            "readout", "readout_columns", "grad_jepa", "grad_readout"]
-                          + [f"corr_{k_}" for k_ in names])
+                          + [f"corr_{k_}" for k_ in names]
+                          + (["ema_dist", "ema_corr", "std_min_ema"] if target_ema > 0 else []))
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
             with open(mfile, "a", newline="") as f:
