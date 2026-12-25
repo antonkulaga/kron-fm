@@ -1473,3 +1473,21 @@ when an earlier day matters; nothing in it is pending.
   behind on gene finding; keep both lines. The trainer answered the same.
 - **Head runs on the encoder at 300,000:** all three past head step 5,000 at 12:09; six score jobs behind them
   (7028194 to 7028199).
+
+### State at 2026-12-25 13:21 CET: Anton: work on every benefit the JEPA can give (654994973); the use-case list is posted; three agents run
+
+- **Anton's words** (JEPA topic): "We have to work on all jepa benefits which are possible, think of all use cases we
+  can develop either know or with additional data/training/whatever". Answered with the list in three tiers
+  (654996087; it went out empty first and was edited with the text). **To do: the list as rows in
+  `docs/experiments/jepa-ideas.md`.**
+- **Started, each an agent in its own worktree:** `jepa-latent-variant-score` (a variant's effect as the shift
+  of the predicted state, on the board's variant sets, megabase JEPA at 300,000; results in
+  `$SCRATCH/kron-dna-build/jepa-latent-variant-score/`); `jepa-sample-embedding` (does the track encoder embed
+  one sample: retrieval of the same biosample across assays against a raw-signal baseline; results in
+  `$SCRATCH/kron-dna-build/jepa-sample-embedding/`); `pred-depth-and-width-on-run-code` (`--pred-layers`,
+  `--pred-hidden` on 1e6d75f, for the trainer's small cards: a linear, a deeper and a wider predictor).
+- **Anton wrote "It can publish"** (654995254, his own account, the just-dna-lite thread). The upload was tried
+  once more after it and refused again by the auto-mode check; it waits for the prompt at this pane. Said in that
+  thread (654996327). Never bundle a message about that check with other work in one command: the whole command
+  was refused once and a reply then went out empty.
+- **Answered Anton** on predictor and decoder (654994548) and on what the JEPA gives (same post).
