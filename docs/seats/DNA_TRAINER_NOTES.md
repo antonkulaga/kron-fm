@@ -6237,3 +6237,22 @@ everything is behind the 18-genome megabase run at equal steps.**
   lists are ready (655114985) and are to be launched on small cards first thing; the direct-read run's 24-track job
   at 5,000 failed on a missing script, fixed in `track24.sbatch`, resubmitted as 7034370. Pace of 7032372: 5,000
   head steps in 2.115 h, end about 27 Dec 15:00 (comment corrected).
+- 25 Dec 23:15 (by `date`; a new session after the reset, handoff `S/handoff-25dec-2305.md` read): **the three
+  hold-out runs are training since 23:07:** mouse left out 7034431 and cattle left out 7034432 (gpu8), ten human
+  biosamples held out 7034433 (gpu9; it sat on Resources on gpu8, moved with `scontrol update ReqNodeList`), code
+  `run-1e6d75f`, end about 05:35 on 26 Dec. The launcher takes `SOURCES` now (backup `.bak-25dec-2310`). Waiters:
+  `probe_when2.sh hold-out-runs-30k` (24 tracks, all three against the control) and `J/species_when3.sh
+  hold-out-species-runs-30k` (per-genome readout with the control's list, code from `CODE`, default
+  `run-1e6d75f`). Still to ask the builder: how to read the 597 held-out channels of the biosample run.
+  Answered the builder under 655114985 (655117347).
+  **32 bp fall, check (1) done:** `run_record.step173000.json` against `run_record.step175000.json` differ only in
+  `save_every`, the job id and the code commit (2810412 to ed74b9f: `cli.py` alone, the save moved into a function);
+  the log says "resumed at step 175000". Check (2) runs: job 7034439 scores `checkpoint-step180000.pt` with
+  `TRACK24_CODE=run-ed74b9f` into `S/eval2080/track24/checks/tracks24-32bp-180k-own-code.tsv` (`track24.sbatch`
+  takes `TRACK24_TSV` now, backup `.bak-25dec-2315`). If it gives 0.629 too, the reading is right and the fall is
+  the model's.
+  State post rewritten from "Running now" down and posted (`S/state.md`, backup `.bak-25dec-2315`); comments of
+  7026963 and 7026964 carry the next evaluations (185,000 about 07:30, 145,000 about 05:30 on 26 Dec).
+  Megabase JEPA 7032856: 5,800 steps at 23:10, 1.24 s a step, so 10,000 is at about 00:40 and the end nearer 30
+  Dec 04:00 than the comment's 29 Dec 13:00: correct the comment at the 10,000 readout.
+  Seen: board jobs (`vb_node4.sbatch`) ask 200 GB, more than gpu8 to gpu10 hold, so they never start there.
