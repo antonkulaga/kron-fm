@@ -1585,3 +1585,12 @@ when an earlier day matters; nothing in it is pending.
   no prompt is open, his own words in this session or the one command in a terminal.
 - **Agents still out:** the latent variant score, the cross-species lifespan, the protein store's way in, the
   hold-out lists (its three 20-step checks completed).
+
+### State at 2026-12-25 16:48 CET: THE MODEL IS PUBLISHED on the person's typed approval
+
+- `just-dna-seq/KronGenome-64bp-10x6h`, public, commit 67f59d4b8029c7c7e1cba5cb4bd9d73aa8acdb1c; collection
+  "KronGenome" (`just-dna-seq/krongenome-6b2e90306769c17fe3c3ae93`), public, two models. The uploaded
+  `model.onnx` has the sha256 of the checked file. Told the just-dna-lite lead under 654986332.
+- **Why it had failed seven times:** besides the check's refusals, the script `hf_publish.py` had never been
+  written: the first refused command held the step that wrote it. Check a file exists before reporting a command
+  as ready.
