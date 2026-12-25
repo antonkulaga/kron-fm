@@ -5870,3 +5870,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   - Weight-decay arms are confirmed from their optimiser state; clipping arms are not confirmable.
   - A waiter waits for every arm of its group: if an arm dies, re-arm the group without it.
 - 25 Dec 04:40 (by `date`): Four seeds at 10,000 steps (7025030): 0.387, 0.379, 0.388, 0.392; range 0.013, sd 0.006. Posted in JEPA (`S/posts/four-seeds-10k.md`). Owed with the 30,000 reading: re-read the table's rows of about 0.01 against the noise, and a row in the kept table.
+- 25 Dec 05:03 (by `date`): The builder builds `--save-every N` for `genome-train` (654886633), with backports for the 64 bp full run's code and for 2810412, accepted on a run that is already going: **when it hands over the commit, restart the 32 bp run and the 64 bp full run with it, each right after a save.** Preloading the species stores: ask with the 05:30 reading. The session stood still from about 04:37 to 05:00 (usage limit).
