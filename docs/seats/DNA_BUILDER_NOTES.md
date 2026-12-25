@@ -1594,3 +1594,13 @@ when an earlier day matters; nothing in it is pending.
 - **Why it had failed seven times:** besides the check's refusals, the script `hf_publish.py` had never been
   written: the first refused command held the step that wrote it. Check a file exists before reporting a command
   as ready.
+
+### State at 2026-12-25 17:17 CET: scores at 5,000 head steps; the gene finding of the direct run is asked of the trainer
+
+- **At 5,000 head steps:** direct reading 0.576 against the control 0.529, +0.047 [+0.031, +0.076] (7030005); the
+  usual recipe on the encoder at 300,000 0.488, -0.041 [-0.055, -0.020] (7030004), though level at 10,000: the
+  5,000 reading is not to be trusted. The layer mix at 5,000 runs (7030006).
+- **Gene finding of the direct run:** asked of the trainer with `wait:` (my post after 655035020, with the
+  correction that it had not been started). If they decline: build a genes-eval launcher for
+  `checkpoint-step10000.pt` of the direct run with the checkout `.worktrees/run-heads-frozen-xhead-mix`.
+- The just-dna-lite lead is switching its default to the published model (655037719).
