@@ -166,7 +166,9 @@ class Source:
     """One genome with its measured tracks: where windows are drawn and what the track encoder reads there.
     ``spec``: ``name``, ``genome`` (a prepared genome's folder name), ``stores`` (``NAME:PATH`` each), ``share``
     (how often a step draws it), and where training may read: ``split`` (a per-base file, code 1 = training) or
-    ``held_out`` (chromosomes left out)."""
+    ``held_out`` (chromosomes left out). A source whose every store is a value store (known on few cells: the
+    protein features on coding cells) draws only windows with at least ``min_known`` cells that hold a value
+    (default 1): its loss is over those cells alone."""
 
     def __init__(self, spec: dict, finest: int, window: int, cell: int = 64) -> None:
         self.name, self.share = spec["name"], float(spec.get("share", 1.0))
@@ -174,6 +176,7 @@ class Source:
         f = int(spec.get("finest", finest))                  # a source may set its own (cattle and rat: 1)
         self.table = J.TrackTable.open(list(spec["stores"]), cell=cell, finest=None if f >= cell else f)
         self.split = np.memmap(spec["split"], dtype=np.uint8, mode="r") if spec.get("split") else None
+        self.min_known = int(spec.get("min_known", 1)) if self.table.all_sparse else 0
         held = tuple(spec.get("held_out", ()))
         self.window, self.grid = window, int(np.lcm(self.table.grid, cell))
         if window % self.grid:
@@ -198,7 +201,8 @@ class Source:
         """The offset of a window wholly inside the training part (or wholly outside it); None after 200 misses."""
         for _ in range(200):
             off = J.draw_window(self.train if train else self.val, self.window, self.grid, rng)
-            if self._fits(off, train):
+            if self._fits(off, train) and (not self.min_known
+                                           or self.table.known_cells(off, self.window) >= self.min_known):
                 return off
         return None
 
@@ -477,15 +481,24 @@ def train(out: Path,
                 offs = [o for o in (srcs[n].draw(vrng) for _ in range(8)) if o is not None]
                 items = [collate([srcs[n].read(o, False)]) for o in offs]
                 x0, cov0 = torch.cat([it[1] for it in items[:2]]), torch.cat([it[2] for it in items[:2]])
+                cells0 = None
+                if srcs[n].table.has_unknown:           # unknown cells read 0, the known cells' mean
+                    items = [(it[0], J.split_known(it[1])[0], it[2]) for it in items]
+                    x0, kn0 = J.split_known(x0)
+                    cells0 = kn0.any(-1) if srcs[n].table.all_sparse else None
                 # the track channels' genome statistics, a window at a time
                 trk[n].inorm.calibrate_from(trk[n].features(it[1].to(dev)) for it in items)
                 if i == 0:
                     with autocast_of(dtype):
                         f_emb = J.unit_scale_(emb.out, emb(J.dna_states(dna, items[0][0].to(dev))))
-                f_trk = 1.0 if track_kind == "fixed" else J.unit_scale_(trk[n].out, track_states(n, x0[:2], cov0[:2])[1])
+                if track_kind == "fixed":
+                    f_trk = 1.0
+                else:
+                    z0 = track_states(n, x0[:2], cov0[:2])[1]
+                    f_trk = J.unit_scale_(trk[n].out, z0 if cells0 is None else z0[cells0[:2].to(dev)])
                 say(f"start: {n}: track state scaled by {f_trk:.2f} to spread 1"
                     + (f"; DNA embedding by {f_emb:.2f}" if i == 0 else ""))
-                del items, x0, cov0
+                del items, x0, cov0, cells0
     q: queue.Queue = queue.Queue(maxsize=4 * max(workers, 1))
     stop = threading.Event()
     shares = np.array([srcs[n].share for n in names], dtype=np.float64)
@@ -518,6 +531,11 @@ def train(out: Path,
         With a readout head, the DNA states also answer the hidden columns' own values (:class:`J.Readout`),
         and that loss is added here."""
         v = torch.from_numpy(vis).to(dev) if vis is not None and bool(vis.any()) else None
+        kn = cells_ = None
+        if srcs[n].table.has_unknown:            # a value store: NaN where nothing is known, per cell and column
+            x, kn = J.split_known(x)
+            kn = kn.to(dev)
+            cells_ = kn.any(-1) if srcs[n].table.all_sparse else None
         xn = None
         if v is not None or readout_weight:
             with torch.no_grad():                  # once a step: ``normalised`` follows the running statistics
@@ -543,11 +561,15 @@ def train(out: Path,
                              mse_weight=mse_weight, dna_reg=dna_reg,
                              learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
                              diagnostics=diagnostics, bank_dna=torch.cat(bank_dna) if use and bank_dna else None,
-                             bank_trk=torch.cat(bank_trk[n]) if use and bank_trk[n] else None)
+                             bank_trk=torch.cat(bank_trk[n]) if use and bank_trk[n] else None, cells=cells_)
         if train_step and bank > 0:                    # this batch's states, for the next steps' regulariser
             with torch.no_grad():
                 for b_ in range(zp.shape[0]):
-                    pick = torch.randperm(zp.shape[1], device=dev)[:512]
+                    if cells_ is None:
+                        pick = torch.randperm(zp.shape[1], device=dev)[:512]
+                    else:                              # only the cells that carry the loss are the population
+                        at_ = cells_[b_].nonzero().squeeze(1)
+                        pick = at_[torch.randperm(len(at_), device=dev)[:512]]
                     bank_dna.append(ed[b_, pick].detach().float())
                     bank_trk[n].append(zt[b_, pick].detach().float())
                 del bank_dna[:-bank], bank_trk[n][:-bank]
@@ -558,7 +580,8 @@ def train(out: Path,
                     if readout_cells and hd.shape[1] > readout_cells else None)
             with autocast_of(dtype):
                 answer = reads[n](hd if pick is None else hd[:, pick])
-            r_ = J.readout_loss(answer, xn if pick is None else xn[:, pick], scored)
+            r_ = J.readout_loss(answer, xn if pick is None else xn[:, pick], scored,
+                                known=None if kn is None else kn if pick is None else kn[:, pick])
             total_, parts_ = out_
             parts_["readout"] = float(r_.detach())
             parts_["readout_columns"] = float(scored.sum()) / max(scored.shape[0], 1)

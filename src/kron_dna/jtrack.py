@@ -129,6 +129,39 @@ def cpg_sites_of(st, at: int, length: int, flip: bool = False) -> tuple[np.ndarr
     return base, z
 
 
+def value_consts(st, sample: int = 200_000) -> tuple[np.ndarray, np.ndarray]:
+    """``(mean [T], std [T])`` float32 of a value store's channels over their known cells, by which the table
+    standardises them: the store's own record where it carries them (``channel_mean`` and ``channel_sd`` in
+    ``values.json``, as ``codon_store_to_tracks.py`` writes them, from every known training cell), else from a
+    sample of the store's rows. A channel with no known cell in the sample keeps mean 0 and spread 1. Strand
+    partners share one mean and one spread, so a flipped window reads in the same units."""
+    path = getattr(st, "path", None)
+    rec = json.loads((Path(path) / "values.json").read_text()) if path and (Path(path) / "values.json").exists() else {}
+    c = len(st.ids)
+    if len(rec.get("channel_mean") or []) == c and len(rec.get("channel_sd") or []) == c:
+        mean, std = np.asarray(rec["channel_mean"], dtype=np.float64), np.asarray(rec["channel_sd"], dtype=np.float64)
+    else:
+        n, chunk = st.fraction.shape[0], 2000
+        starts = np.linspace(0, max(n - chunk, 0), max(sample // chunk, 1)).astype(np.int64)
+        got = np.concatenate([np.asarray(st.fraction[a:a + chunk], dtype=np.float64) for a in np.unique(starts)])
+        known = np.isfinite(got)
+        k = known.sum(0)
+        tot = np.where(known, got, 0.0).sum(0)
+        mean = np.where(k > 0, tot / np.maximum(k, 1), 0.0)
+        var = np.where(known, (got - mean) ** 2, 0.0).sum(0) / np.maximum(k, 1)
+        std = np.where(k > 1, np.sqrt(var), 1.0)
+    swap = np.asarray(st.swap)
+    mean, std = (mean + mean[swap]) / 2, (std + std[swap]) / 2
+    return mean.astype(np.float32), np.maximum(std, 1e-3).astype(np.float32)
+
+
+def split_known(x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """A table that holds unknown cells (NaN, :meth:`TrackTable.read` of a value store) as ``(x with 0 there, known
+    bool of x's shape)``. 0 is the channel's mean over its known cells, since value columns come standardised."""
+    known = torch.isfinite(x)
+    return torch.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0), known
+
+
 class TrackTable:
     """The measured tracks of a window as one table: every channel of the given track stores, on cells of ``cell``
     bases. Two kinds of store are read: pre-binned ones (kind ``tracks_binned``,
@@ -137,11 +170,18 @@ class TrackTable:
     cattle and rat; averaged over the cell). Values are the stores' training targets (signal over the track's
     non-zero mean, soft-clipped: :func:`kron_dna.xheads.targets_of`).
 
+    A third kind is known on few cells only: a value store (kind ``value_binned``,
+    :class:`kron_dna.xheads.ValueStore`, NaN on disk where nothing is known; the per-codon protein features that
+    ``codon_store_to_tracks.py`` writes are one). Its columns are signed and come standardised by the channel's
+    mean and spread over its known cells (:func:`value_consts`), and a cell with no value reads **NaN**, per cell
+    and column: the caller takes the mask from it (:func:`split_known`) and gives no loss there. ``has_unknown``
+    says the table holds such a store, ``all_sparse`` that it holds nothing else.
+
     ``cell`` is the table's own cell, which may be finer than the DNA encoder's: a sharp assay is read at 32 bases
     (Anton, 18 Dec: ATAC at 32 bp or lower) while the encoder steps at 64; the model then takes ``sub`` table cells
     per encoder cell (:func:`fold_cells`)."""
 
-    KINDS = ("tracks_binned", "tracks", "cpg_sites")
+    KINDS = ("tracks_binned", "tracks", "cpg_sites", "value_binned")
     PER_BASE = ("tracks", "cpg_sites")
 
     def __init__(self, stores: dict, cell: int = 64, finest: int | None = None) -> None:
@@ -170,7 +210,11 @@ class TrackTable:
         # sites keep single bases whatever ``finest`` says (a site is one base; its neighbours are other sites)
         self.read_bins = [self.cell if self.finest is None else 1 if st.kind == "cpg_sites"
                           else min(max(b, self.finest), self.cell) for st, b in zip(self.stores, self.bins)]
-        self.signed = [st.kind == "cpg_sites" for st in self.stores]
+        self.signed = [st.kind in ("cpg_sites", "value_binned") for st in self.stores]
+        self.sparse = [st.kind == "value_binned" for st in self.stores]
+        self.has_unknown, self.all_sparse = any(self.sparse), bool(self.sparse) and all(self.sparse)
+        self.consts = {i: value_consts(st) for i, st in enumerate(self.stores) if st.kind == "value_binned"}
+        self._known: dict = {}
         for name, b, rb in zip(self.names, self.bins, self.read_bins):
             if self.cell % rb or (max(b, rb) % min(b, rb)):
                 raise ValueError(f"{name}: read at {rb} bases, which does not nest with its bin {b} "
@@ -201,14 +245,30 @@ class TrackTable:
         after sub-bin, each all channels). ``flip``: the other strand (rows reversed, each channel its strand
         partner's, in this channel's units), as the stores' own ``window(flip=True)``. A channel whose source does
         not cover the window reads zero and is not ``covered`` (pre-binned stores record that; a per-base store's
-        channels count as covered)."""
+        channels count as covered). A value store's cell with no value reads NaN (see the class)."""
         if at % self.grid or length % self.grid:
             raise ValueError(f"a window at {at} of {length} bases is off the table's {self.grid}-base grid")
         cells = length // self.cell
         out = np.zeros((cells, self.n), dtype=np.float32)
         cov = np.ones(self.n, dtype=bool)
         k = 0
-        for st, c, b, rb, sub in zip(self.stores, self.channels, self.bins, self.read_bins, self.subs):
+        for i, (st, c, b, rb, sub) in enumerate(zip(self.stores, self.channels, self.bins, self.read_bins, self.subs)):
+            if st.kind == "value_binned":
+                rows = np.asarray(XH.read_rows(st.fraction, at // b, at // b + length // b), dtype=np.float32)
+                if flip:                                           # the other strand: reversed, each from its partner
+                    rows = rows[::-1][:, st.swap]
+                mean, std = self.consts[i]
+                rows = (rows - mean) / std                         # NaN stays NaN
+                if b < rb:                                         # finer than it is read at: the known cells' mean
+                    known = np.isfinite(rows).reshape(length // rb, rb // b, c)
+                    tot = np.where(known, rows.reshape(length // rb, rb // b, c), 0.0).sum(1)
+                    k_ = known.sum(1)
+                    rows = np.where(k_ > 0, tot / np.maximum(k_, 1), np.nan).astype(np.float32)
+                elif b > rb:
+                    rows = np.repeat(rows, b // rb, axis=0)
+                out[:, k:k + sub * c] = rows.reshape(cells, sub * c)
+                k += sub * c
+                continue
             if st.kind == "cpg_sites":
                 base, z = cpg_sites_of(st, at, length, flip)
                 if rb == 1:                                        # every site at its own base of the cell
@@ -242,6 +302,25 @@ class TrackTable:
             cov[k:k + sub * c] = np.tile(ok, sub)
             k += sub * c
         return out, cov
+
+    def known_cells(self, at: int, length: int) -> int:
+        """How many of the window's cells hold a value of any value store (its strand does not change the
+        count). Read from a store's ``known.u8`` (one byte per store cell, 1 = some channel has a value) where
+        the store has one, else from its values."""
+        cells = length // self.cell
+        any_ = np.zeros(cells, dtype=bool)
+        for i, (st, b) in enumerate(zip(self.stores, self.bins)):
+            if st.kind != "value_binned":
+                continue
+            if i not in self._known:
+                f = Path(getattr(st, "path", "") or "") / "known.u8"
+                self._known[i] = np.memmap(f, dtype=np.uint8, mode="r") if getattr(st, "path", None) and f.exists() else None
+            if self._known[i] is not None:
+                kn = np.asarray(self._known[i][at // b:at // b + length // b]) > 0
+            else:
+                kn = np.isfinite(np.asarray(XH.read_rows(st.fraction, at // b, at // b + length // b))).any(1)
+            any_ |= kn.reshape(cells, self.cell // b).any(1) if b <= self.cell else np.repeat(kn, b // self.cell)
+        return int(any_.sum())
 
 
 def fold_cells(x: torch.Tensor, sub: int) -> torch.Tensor:
@@ -544,13 +623,20 @@ def scored_columns(covered: torch.Tensor, visible: torch.Tensor | None, sub: int
     return cols if visible is None else cols & ~visible
 
 
-def readout_loss(p: torch.Tensor, xn: torch.Tensor, scored: torch.Tensor) -> torch.Tensor:
+def readout_loss(p: torch.Tensor, xn: torch.Tensor, scored: torch.Tensor,
+                 known: torch.Tensor | None = None) -> torch.Tensor:
     """Mean squared error of a :class:`Readout`'s answer ``p`` ``[B, cells, columns]`` against the normalised
     table ``xn`` of the same shape, over the columns ``scored`` ``[B, columns]`` alone — in training, the ones the
     step hid *and* the genome measures. Averaged over the scored scalars, so it does not change with how many
-    columns a step hides. Zero (and with no gradient) when a step scores nothing."""
+    columns a step hides. Zero (and with no gradient) when a step scores nothing. ``known`` ``[B, cells, columns]``
+    bool (a table with a value store, :func:`split_known`): only the cells where the column has a value are
+    scored, and the average is over those."""
     m = scored.unsqueeze(1).to(torch.float32)
-    n = float(m.sum()) * p.shape[1]
+    if known is not None:
+        m = m * known.to(torch.float32)
+        n = float(m.sum())
+    else:
+        n = float(m.sum()) * p.shape[1]
     if n == 0:
         return p.sum().float() * 0.0
     return (((p.float() - xn.float()) ** 2) * m).sum() / n
@@ -732,7 +818,8 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
                 cov_weight: float = 5.0, dna_reg: float = 1.0, pred_loss: str = "mse", mse_weight: float = 0.1,
                 learned_target: bool = True, stop_target: bool = False, samples: int = 4096,
                 generator: torch.Generator | None = None, diagnostics: bool = False,
-                bank_dna: torch.Tensor | None = None, bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
+                bank_dna: torch.Tensor | None = None, bank_trk: torch.Tensor | None = None,
+                cells: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
     """The training loss of one step and its parts. Inputs are ``[B, cells, .]``: the DNA encoder's states, their
     embedding (:class:`Embedding`), their prediction of the track state (:class:`Predictor`), the track encoder's
     output and its state.
@@ -762,10 +849,20 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
     ``bank_trk`` (``[M, d_z]``, detached states of earlier windows) join the batch's cells in the regularisers
     only: the cells of one window are not the population (a silent region and an active one differ as wholes), so
     a regulariser over one window alone would normalise every window to itself; with the bank it tests the states
-    of many windows at once while the gradient still flows through this batch's."""
+    of many windows at once while the gradient still flows through this batch's.
+
+    ``cells`` ``[B, cells]`` bool (a source whose every store is known on few cells, as the protein features on
+    coding cells): every term is computed over these cells alone, the prediction and both sides' statistics. The
+    other cells' track state is the encoder's answer to "nothing known here", which is no target and no sample
+    of the population. At least one cell must be marked."""
     with torch.autocast(device_type=z_pred.device.type, enabled=False):
         flat = lambda a: a.reshape(-1, a.shape[-1]).float()             # noqa: E731
         hd, ed, zp, ht, zt = flat(h_dna), flat(e_dna), flat(z_pred), flat(h_trk), flat(z_trk)
+        if cells is not None:
+            pick = cells.reshape(-1).to(zp.device)
+            if not bool(pick.any()):
+                raise ValueError("no cell of the batch carries the loss")
+            hd, ed, zp, ht, zt = hd[pick], ed[pick], zp[pick], ht[pick], zt[pick]
         target = zt.detach() if (stop_target or not learned_target) else zt
         mse = (zp - target).pow(2).mean()
         if pred_loss == "corr":
