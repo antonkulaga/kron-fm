@@ -142,6 +142,10 @@ class KronGenomeConfig:
     slow_freeze: bool = False   # the heads a tier set keep their decays: their rate, decay bias and (zero) input map
                                 # get no gradient, so training cannot shorten them (measured 5 Dec: over 170k steps
                                 # slow heads set at 166 kb fell to a median of 90 kb)
+    tiers_free: bool = False    # a tier's half-lives are where its heads' decay bias starts and nothing more: the
+                                # input-dependent part of their decay keeps the layer's own draw in place of zeros
+                                # (set_slow_heads, free), so a head's rate moves with the input from the first step.
+                                # No parameter is added or removed: the same tensors train either way
     coarse_ratio: int = 0       # > 0: a block over the core's states pooled by this many bins (64 at 32-bp bins =
                                 # 2,048 bp, 512 positions per Mb), added back through a map that starts at zero
     coarse_after: int = 5       # it runs after this many core layers
@@ -763,9 +767,13 @@ def apply_slow_heads(model: "KronGenome") -> int:
     takes lose what they had learned). With ``config.slow_tiers`` each tier is set in turn, on heads no earlier
     tier of that mixer took, in place of ``slow_heads`` and ``slow_range``. With ``config.layer_tiers`` every row
     names its own layer, in place of all of these (a mix that changes with depth). ``config.slow_freeze`` then
-    takes the gradient from the decays of every head a tier set (:func:`freeze_heads`). Returns how many mixers
-    were set."""
+    takes the gradient from the decays of every head a tier set (:func:`freeze_heads`). ``config.tiers_free``
+    leaves the input-dependent part of those heads' decay as drawn (``set_slow_heads``'s ``free``). Returns how many
+    mixers were set."""
     c = model.config
+    free = {"free": True} if getattr(c, "tiers_free", False) else {}
+    if free and c.slow_freeze:
+        raise ValueError("tiers_free leaves a tier's heads to training and slow_freeze holds them: choose one")
     if c.layer_tiers and c.slow_layers:
         raise ValueError("layer_tiers names its layers itself: leave slow_layers empty")
     per_layer: dict[int, list] = {}
@@ -787,7 +795,7 @@ def apply_slow_heads(model: "KronGenome") -> int:
                 taken: list[int] = []
                 for heads, lo, hi in tiers:
                     taken += set_slow_heads(mixer, heads, lo / 2 ** c.n_down, hi / 2 ** c.n_down, c.slow_pick,
-                                            c.slow_spread, tuple(taken))
+                                            c.slow_spread, tuple(taken), **free)
                 if c.slow_freeze:
                     freeze_heads(mixer, taken)
                 n += 1
