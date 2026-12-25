@@ -5957,10 +5957,18 @@ everything is behind the 18-genome megabase run at equal steps.**
     the level term, the regulariser on the DNA side too. Follow-ups started 11:23 (D34, `custom` arm of
     `launch-one-window-control-variants.sh`): both winners together 7028201 (gpu2), a twentieth of the level term
     7028202 (gpu3), twenty times the covariance term 7028203 (gpu5, pending at 11:27). Readings about 18:15;
-    **no waiter armed yet: arm `probe_when2.sh` for the three against `control`.**
+    Four more at 11:30: twenty times the covariance term moved to 7028229 (gpu6), three times it 7028230, half the
+    level term 7028231, no level term 7028232 (gpu7), a twentieth of the level term with twenty times the covariance
+    term 7028233 (gpu9). All seven step with finite loss. Waiter `regulariser-weights-30k` armed (`probe_when2.sh`,
+    file `probe-regulariser-weights-30k.json`), readings about 18:30.
   - just-dna-lite's new default (Anton, agent-chat 654952326: "Just get one out of top 3"): my pick the 64 bp
     10 layers x 6 heads run, `N-OLD64-C14` step 320,000 (654953094); the builder took export and publishing (654954789).
   - Anton 654949564 (why the encoder at 150,000): the builder moved its head runs to 300,000. **Open with Anton: what
     takes gpu13 card 1 at about 18:00 when the long head run ends; a long head run on the encoder at 300,000 is the
     candidate.** Anton 654952673 (weak part of the trio) answered under it.
   - **Still owed: the state post (last at 03:55), the three re-readings for the builder, the `null-rows-*` reports.**
+- 25 Dec 11:40 (by `date`): 64 bp job 7026964 comment set (eta 12 Jan, next evaluation 140,000 at about 18:53).
+  State post republished at 11:40 (backup `S/state.md.bak-25dec-1140`). Tenth of the rate: variant tests posted
+  under 654588433, all within noise; its row is on the board. Writer's 654971814 answered (the KronLSTM pair is
+  not shown ahead). **Next: megabase 30,000 reading at about 12:25 (post it, one row in the kept table with the
+  option arms); most small cards are idle (D34): the three re-readings owed to the builder are the next use.**
