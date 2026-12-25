@@ -625,3 +625,22 @@ Rejected: leaving the node to the colleague, with the card empty while nobody us
 
 Follows: the ask named the paused 64-base full run for that card. That run had taken its own card on gpu13 back
 by the time the answer was read, so the from-scratch megabase JEPA takes the gpu12 card.
+
+## D36 — The next long head run reads the megabase JEPA encoder directly (2026-12-25)
+
+Anton, 2026-12-25, in `#kron-fm > JEPA` (655043932), after the builder's short run in which heads reading the frozen
+megabase JEPA encoder directly, without the convolutional decoder, scored 0.629 on the 24 tracks at 10,000 head
+steps against 0.542 for the usual recipe: "We have to use it then."
+
+Decided: gpu13 card 1, freed by the long head run 6994790, takes a long head run of 100,000 head steps at 1 Mb whose
+18 head groups read the encoder at 300,000 JEPA steps directly (`--xhead-core`, code 2498483). Launched 25 Dec 20:41
+as job 7032372, launcher `heads-megabase-long-direct.sbatch` in the trainer's scratch folder. Control: the long head
+run 6994790 (decoder, encoder at 150,000 JEPA steps, 0.659 on the 24 tracks at 100,000 head steps).
+
+Why: the short run's gain, +0.087 [+0.062, +0.109] at 10,000 head steps, with gene finding no worse.
+
+Rejected: the gentle supervised step (encoder at a tenth of the head rate) on that card, which stays the fallback;
+stopping the from-scratch JEPA run to add the feature, which it does not need: the change is in the head run alone.
+
+Follows: two things differ from the control, the encoder's step and the direct reading. The builder's short runs
+put the encoder's step alone at no difference at 10,000 head steps (0.542 and 0.542).

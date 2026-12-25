@@ -6175,3 +6175,24 @@ everything is behind the 18-genome megabase run at equal steps.**
   on the megabase code. The long head run 6994790 ended at 18:28 without its step-100000 copy (the keeper was
   stopped first): copied by hand at 20:25 after reading step 100000 from the file; the two `board_when.sh` waiters
   (pids 1341348, 1744505, label `jepa150k-long-heads-1mb-100k`) take it from there.
+- 25 Dec 21:00 (by `date`): **Direct-read long head run LAUNCHED 20:41: job 7032372, gpu13 card 1, folder
+  `S/jepaheads/direct-read/long-heads-reading-the-megabase-jepa-encoder-at-300000-directly`, check 7032202 clean
+  (23,638,826 train, peak 18.0 GiB), D36 written.** Board waiters `board_when_direct.sh` (copy with the builder's
+  checkout as code; `track24.sbatch` takes `TRACK24_CODE` now, backup `.bak-25dec`) at 5,000, 10,000, 20,000,
+  30,000, labels `jepa300k-long-heads-reading-the-encoder-directly-1mb-<N>k`; **owed: waiters for 50,000, 75,000,
+  100,000, the eta in the job comment from `metrics.csv` at step 5,000 (comment says 27 Dec 18:00, a guess from
+  2.2 s a step less the evaluations), and a look that the first track24 job loads the checkpoint.**
+  **Long head run 6994790 at 100,000: 0.659 on 24 tracks, 0.669 on 22, ahead of AlphaGenome on 8 and 6; posted
+  655086582 to Anton.** `S/eval2080/track24/row22.py LABEL...` prints both means from saved predictions. Its gene
+  finding 7032255 and variant tests run; owed: post them, and the row into the kept table.
+  Gene finding of the builder's fair control submitted: 7032291 (label
+  `heads-through-the-decoder-on-megabase-jepa-300k-at-10k-head-steps`), about 21:50; post under 655080658.
+  Kept table `jepa-experiments` republished 21:00 with the Schedule-Free, regulariser and combined tables and the
+  megabase row at 50,000 (backup `.bak-25dec-2100`). State post still owed.
+  **Megabase restart:** the builder's branch `schedule-free-on-megabase-code` (0b2a6c4), worktree `run-0b2a6c4`;
+  launcher `S/jepatracks/launch-fresh-megabase-jepa-schedule-free.sh` (LR from env, default 6e-4; `--cov-weight
+  100`; new folder; node gpu12). Code check at 131 kb on a small card: 7032373 (gpu10). **Then: read the
+  Schedule-Free rates (7030617 at 1.2e-3, 7030618 at 2e-3, about 22:50) to choose LR, then `scancel 7024693 &&
+  ./launch-fresh-megabase-jepa-schedule-free.sh run` in one command, D37, readout waiters at 30,000 and 50,000,
+  tell Anton in human decisions and close 655030205 with ✅.** Memory at 1 Mb is unchecked (the old run peaks at
+  36.9 GB of 40): if the new run fails on memory, `RESUME=1` on the old launcher brings 7024693's run back.
