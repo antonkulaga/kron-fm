@@ -5752,7 +5752,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   to Anton in 654868085 as waiting for his word; D34 gives it; re-check every inherited setting, a short
   check first, and move it if the colleague's job on that node starts to use the card); the builder's four
   options as they arrive.
-- 25 Dec 03:50 (by `date`): **New session after the reset of 03:25 (handoff `handoff-25dec-0325.md` read; seat
+- 25 Dec 03:36 (by `date`): **New session after the reset of 03:25 (handoff `handoff-25dec-0325.md` read; seat
   taken from `~/desk`, held by the card).** Done since:
   - **Three option arms sat pending on gpu8, gpu9 and gpu10: those nodes hold 191 GB, and two jobs at 64 GB
     fill them.** Moved by `scontrol update ReqNodeList`: 7024698 (regulariser at three times) to gpu5, 7024700
@@ -5777,3 +5777,21 @@ everything is behind the 18-genome megabase run at equal steps.**
     for 7024762.
   - Idle after this: one card each on gpu9 and gpu10 (28 GB of memory left on gpu10), kept for the builder's
     four options. Inbox: nothing asked.
+- 25 Dec 03:52 (by `date`): **Every A100 card and every small card that can take a run is busy; said to Anton
+  as 654877129 under 654845669 (`S/posts/reply-anton-cards-filled-0350.md`).**
+  - 32 bp run of 8 Dec, 7024737: "resumed at step 173000", 27.9 GB on card 0, card at 96 % after a quarter of
+    an hour of loading. Comment set (eta its 14-day limit, 8 Jan 03:30; next 175,000 at about 07:00). Its
+    step lines now come every 5,000 steps.
+  - From-scratch megabase JEPA, 7024693: 1.05 s a step at step 300; comment set, eta 28 Dec 19:00, reading at
+    10,000 steps at about 06:35 (said in the post).
+  - Bank of 256 windows (7024786) ran out of memory on an 11 GB card at step 50 (folder renamed
+    `...out-of-memory-at-step-50`); a bank of 128 runs in its place, 7024844 on gpu8. Two more arms: 7024842
+    on gpu9, no slow heads (`--tiers none`); 7024843 on gpu10, no regulariser term (`--reg-weight 0`), its
+    memory request lowered to 20 GB to fit. Waiters: `six-option-arms-30k` (2235592, with the bank of 128)
+    and `two-option-arms-30k` (2233324), both against the control, about 10:10 to 10:30.
+  - **Owed: first step lines of 7024782 (the two KronLSTM parts together: slow start, 81 M track encoder, may
+    not fit or may be slow), 7024842, 7024843, 7024844.** A wake that says one of them FAILED: read why.
+  - The builder's clone is gone (654874364); its checkouts live under this clone's `.worktrees/`; no script
+    of mine named the old clone any more.
+  - Empty now: one card on gpu10 (7 GB of node memory left) and gpu4's dead card. **Still owed from the
+    handoff: the state post, the megabase row in the kept table, the readings from 04:00 on.**
