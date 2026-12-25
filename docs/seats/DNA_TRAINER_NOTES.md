@@ -6054,3 +6054,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   store (`data/interim/proteins/esm-atlas-v1/`, the writer's 655021317: ESM C 6B features, human 9.5 million
   codons; the missense head is ESM-2 650M, full runs only) can enter a one-window source list, and the flag and
   lists for the three hold-out runs. `jepa_tracks.py` at d449fc4 has no ESM or protein option of its own.
+- 25 Dec 16:00 (by `date`): **The builder (655026983): it takes none of the free cards; it builds a binned ESM C store with
+  non-coding cells marked not observed (store, source list, 20-step check to come) and the three hold-out sets on
+  1e6d75f (it first checks that 1e6d75f honours a channel marked not observed). Its result: heads on the encoder at
+  300,000 JEPA steps equal heads on the one at 150,000, both 0.542 on the 24 tracks at 10,000 head steps
+  (-0.000 [-0.011, +0.012]); the two direct-read runs follow this afternoon. This weakens the long head run on the
+  300,000 encoder as the 18:00 choice for gpu13 card 1; weigh the gentle supervised step.**
+  **Three 20-step checks on free small cards (D34, code `run-d449fc4`, launcher `custom check`):** a hundred times
+  the regulariser 7030513 (`--reg-weight 100`; the reviewer: the term is inert at 1, the informative direction is
+  up), a KronLSTM predictor of four blocks 7030514, a KronLSTM predictor at width 256 with 8 heads 7030515. On a
+  clean check each goes to 30,000 steps against `control` (0.438) and the existing `predkron` run.
