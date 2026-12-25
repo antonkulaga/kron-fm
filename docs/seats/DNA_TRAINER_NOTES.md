@@ -5804,3 +5804,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   32 bp continuation, one ask left for Anton (the long head run). **Not yet done: the megabase's row at
   300,000 in the kept table `jepa-experiments`.** With every small card full, readout jobs wait for a card:
   `probe-four-seeds-10k` started only at 03:53.
+- 25 Dec 04:02 (by `date`): Kept table `jepa-experiments` republished with the megabase rows at 250,000 and
+  300,000 (backup `.bak-25dec-0400`). At 04:01 no step line yet from 7024782, 7024843, 7024911: look at
+  the next wake. Next readings: four seeds at 10,000 (its readout job started 03:53), then the list of the
+  handoff of 03:25 from 06:25 on, the from-scratch megabase at 10,000 at about 06:35, the 32 bp run's 175,000
+  at about 07:00.
