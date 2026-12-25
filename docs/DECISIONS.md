@@ -660,3 +660,25 @@ Rejected: dropping the ENCSR114HGS pair now.
 
 Follows: until the replacement the trainer gives the 22-track score beside every 24-track score; the pair stays in
 the training stores.
+
+## D38 — The from-scratch megabase JEPA restarts with Schedule-Free AdamW and the regulariser gain (2026-12-25)
+
+Anton, 2026-12-25, in `#kron-fm > human decisions` (655031993, 655033466), asked how the from-scratch megabase JEPA
+stood and which gains it lacked: "maybe we just stop it and start a new from scratch that has all the goodies you
+mentioned?", then "if you can afford it, why not, but we also need fancy Schedule-Free AdamW and other goodies".
+
+Decided: the from-scratch megabase JEPA 7024693 (gpu12 card 1) is stopped at step 59,550 and replaced by a new one
+from step 0 with `--optimizer schedulefree --lr 6e-4 --cov-weight 100`, the same sources, window and model. Started
+25 Dec 21:10 as job 7032856, code 0b2a6c4 (the builder's option on the megabase code 1b10d59), launcher
+`launch-fresh-megabase-jepa-schedule-free.sh` in the trainer's scratch folder. Control: the stopped run's kept
+checkpoints at 5,000 to 50,000 steps.
+
+Why: at one 131 kb window and 30,000 steps Schedule-Free AdamW at 6e-4 scored 0.482 and twenty times the covariance
+term 0.469, against the control's 0.438 (five seeds 0.425 to 0.440); the stopped run was level with the earlier
+megabase JEPA at 50,000 steps (0.521 against 0.525).
+
+Rejected: a fifth of the level term, which Anton's list of that afternoon named: the evening's readings showed that
+it takes the covariance term's gain away, and that the two gains do not add. A second run beside the first (D29).
+
+Follows: each change was measured alone and at one window; together and at 1 Mb they are untested. The rates 1.2e-3
+and 2e-3 were not yet read when the run started.

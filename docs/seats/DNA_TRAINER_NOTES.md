@@ -6196,3 +6196,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   ./launch-fresh-megabase-jepa-schedule-free.sh run` in one command, D37, readout waiters at 30,000 and 50,000,
   tell Anton in human decisions and close 655030205 with ✅.** Memory at 1 Mb is unchecked (the old run peaks at
   36.9 GB of 40): if the new run fails on memory, `RESUME=1` on the old launcher brings 7024693's run back.
+- 25 Dec 21:35 (by `date`): **Megabase restart DONE: 7024693 cancelled at step 59,550, new run 7032856 on gpu12 card 1
+  since 21:10** (folder `J/fresh-megabase-jepa-schedule-free-adamw-and-twenty-times-the-covariance-term`, 1.05 s a
+  step, 37.1 GB peak; check 7032373 clean; D38). Readout waiters `probe_when_full5.sh` (reads with `run-0b2a6c4`) at
+  10,000, 30,000, 50,000 against the stopped run's checkpoints: files `J/probe-schedule-free-megabase-<N>k-against-
+  replaced-megabase-<N>k.json`, about 00:25, 06:15, 12:10. The old 100,000 waiter (pid 2349260) was killed. Anton
+  told (655096260, closes the 16:14 ask). **If 1.2e-3 or 2e-3 reads clearly above 0.482 at about 23:00, say so to
+  Anton as a fact with its size; a second restart is his call, not mine.**
+  Anton 655087856: bad benchmark tracks replaced in one go after just-pipelines' check (D37, answered 655091045).
+  Long head run at 100,000: gene finding 7032255 done (genic F1 in `board/genes.tsv` once collected); variant tests
+  run. Quota: Fable weekly read 100 % at about 21:15, then the bosun said the account has room.
