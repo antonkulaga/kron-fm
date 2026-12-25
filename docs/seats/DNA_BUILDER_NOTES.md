@@ -1441,3 +1441,19 @@ when an earlier day matters; nothing in it is pending.
   assay order, a pilot list, and a way to judge a redone track with a frozen model on chr8 and chr9. Owed to it:
   the list of the 91 RNA-seq pairs with strands from two runs, and paths by direct message.
 - **The export job 7027474 still runs its check** (model.onnx 688 MB written 10:53); its agent has not reported.
+
+### State at 2026-12-25 12:04 CET: the replacement model is exported, checked and staged; ITS UPLOAD WAS REFUSED by the auto-mode check
+
+- **Staged:** `$SCRATCH/kron-dna-build/onnx-old64-320k/hf/` (model.onnx 687,578,017 bytes, meta, channels, config,
+  safetensors, README with licence cc-by-nc-4.0 as F and two wording fixes; the card before my edits is
+  `README.before-publish.md` beside it). Check: ORT against the model's own forward about 1e-6 of the largest
+  value on 18 outputs, 4 real windows, both strands (job 7027474). **No `ntv3` output: the just-dna-lite reader
+  must drop or replace its NTv3 score.**
+- **The upload:** `hf_publish.py` in that folder (`uv run --script hf_publish.py hf`): creates
+  `just-dna-seq/KronGenome-64bp-10x6h` (public), uploads the folder, creates the collection "KronGenome" in the
+  organisation with this model first and `KronGenome-64bp-9x8h-frame-protein` second. The machine's token is
+  Anton's, write role, admin of the organisation (read with `hf_look.py`). **Refused by the classifier
+  (sensitive information leakage); the person is asked at the terminal.** To file: the kit rule gap (a granted
+  publish of a model refused), by `report-to-kit`.
+- **Told the just-dna-lite lead** (under 654952289): not published, the model's facts, the table against F. Owed
+  to it: the address and the commit to pin, after the upload.
