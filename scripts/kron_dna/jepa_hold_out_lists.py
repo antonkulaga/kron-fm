@@ -26,7 +26,7 @@ import typer
 
 app = typer.Typer(add_completion=False)
 FIELDS = ["source", "genome", "store", "folder", "path", "channel", "id", "assay", "target", "biosample",
-          "biosample_term", "biosample_class", "role", "measured", "observed"]
+          "description", "biosample_term", "biosample_class", "role", "measured", "observed"]
 
 
 def norm(name: str) -> str:
@@ -52,10 +52,11 @@ def rows_of(spec: dict) -> list[dict]:
             raise typer.BadParameter(f"{p}: tracks.json does not list the record's channels in order")
         for k, (i, a, t) in enumerate(zip(ids, assays, tracks)):
             s = sam[k] if sam else {}
-            bio = t.get("biosample") or (extra[k].get("description", "") if extra else "")
+            # a per-base store's tracks.json has a description ("spleen_gene_expression"), no biosample field
             out.append(dict(source=spec["name"], genome=spec["genome"], store=name, folder=p.name, path=str(p),
                             channel=k, id=i, assay=t.get("assay") or a, target=t.get("target") or "",
-                            biosample=bio, biosample_term=s.get("biosample_term", ""),
+                            biosample=t.get("biosample") or "", description=extra[k].get("description", "") if extra else "",
+                            biosample_term=s.get("biosample_term", ""),
                             biosample_class=s.get("biosample_class", ""), role=s.get("role", ""),
                             measured=s.get("measured", ""), observed="no" if t.get("unobserved_contigs") else "yes"))
     return out
