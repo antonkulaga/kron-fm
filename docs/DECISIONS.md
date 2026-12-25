@@ -589,3 +589,39 @@ running job on a 350,000-step schedule, which raises the rate at once from 1.5 %
 
 Follows: the recipe goes to Anton as one table for his yes before the run is armed, with the A100 card it would
 take. It is read against the megabase JEPA's own curve at the same steps, with no new control run (D29).
+
+## D34 — No card stays idle: one from-scratch run with the best of everything, all other cards for experiments (2026-12-25)
+
+[Anton in the JEPA topic](https://longevity-genie.zulipchat.com/#narrow/near/654845506) on 25 Dec, after the
+trainer and the builder both answered that two A100 cards and 33 of 40 small cards stood idle: “why the fuck we
+do not use the GPUs to the maximum? We can run one from-scratch run with all the best stuff we can on one and we
+can use all others for experiments. We have so many ideas that we have not tested and you are not running
+anything”, then “I will go for a sleep soon so please make all GPUs busy, it is treachery to keep GPUs idle”, and
+“it is better to do not the best experiment rather than to keep idle”.
+
+Decided: a free card is filled at once. A lesser experiment goes before an empty card. One A100 card holds the
+from-scratch megabase JEPA with all promising changes; the other cards hold experiments.
+
+Why: the cards are the scarce thing, and an untested idea costs nothing on a card that would stand idle.
+
+Rejected: holding a card until the best experiment for it is designed, built and approved.
+
+The DNA trainer's reading, not Anton's words: his first sentence is the yes to the recipe of the from-scratch
+megabase JEPA that D33 asked for, with the recipe's defaults (the reading frame of 675 species in). D29 stands
+for the A100 cards: a twin or an extra seed there still needs his word. On the small cards a repeat that measures
+noise is an experiment like any other.
+
+## D35 — The free A100 card of gpu12 is taken (2026-12-25)
+
+[Anton in human decisions](https://longevity-genie.zulipchat.com/#narrow/near/654845578) on 25 Dec answered “1”
+to the trainer's ask whether to take card 1 of gpu12, which read empty under a colleague's interactive job.
+
+Decided: the trainer takes card 1 of gpu12. If the colleague's basecalling returns to that card, the trainer
+moves its run.
+
+Why: the card stood empty while two runs competed for one card of gpu13.
+
+Rejected: leaving the node to the colleague, with the card empty while nobody uses it.
+
+Follows: the ask named the paused 64-base full run for that card. That run had taken its own card on gpu13 back
+by the time the answer was read, so the from-scratch megabase JEPA takes the gpu12 card.
