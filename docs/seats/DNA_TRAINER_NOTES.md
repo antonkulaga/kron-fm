@@ -6156,3 +6156,22 @@ everything is behind the 18-genome megabase run at equal steps.**
   to splice sites 0.394 and 0.285 against 0.005 and 0.003; exact exons 0.000 in both.** Asked the builder whether
   that control had the gene heads in every group. **Context at about 305,000 tokens: reset prepared. Handoff:
   `handoff-25dec-1830.md` in the scratch folder.**
+- 25 Dec 20:30 (by `date`): New session after the reset (the first try at 18:30 was cut by the usage limit; it left a stray
+  note commit in the first clone, removed). **ENCSR114HGS confirmed uncapped by the builder (655057905); answered
+  (655081089): the pair stays in the training stores; every 24-track score carries the 22-track score beside it until
+  Anton decides.** The writer's recount: best models at 88.5 % of AlphaGenome on 22 tracks, 93 % on 24 (655058154).
+  **Posted (655080956, `S/posts/combined-runs-and-megabase-50k.md`):** from-scratch megabase at 50,000 0.521 against
+  0.525, -0.004 [-0.016, +0.004], cannot tell; combined runs against control 0.438: a fifth of the level term without
+  SADL 0.462 (+0.024), KronLSTM track encoder with a fifth of the level term 0.454, with five times the covariance
+  term 0.453, with both 0.439, a quarter of the learning rate 0.417. Megabase restart settings unchanged
+  (Schedule-Free, `--cov-weight 100`, level 5, KronLSTM track encoder).
+  **gpu13 card 1 was empty from 18:28; the builder's launch line never came. Built
+  `S/jepaheads/heads-megabase-long-direct.sbatch` from its heads-megabase-xcore.sbatch (checkout
+  `run-heads-frozen-xhead-mix` 2498483 in the first clone, `--xhead-core` all 18 groups, encoder
+  `kron-dna-build/heads-on-frozen-encoders/megabase-jepa-300000-encoder.pt`). 20-step check with one evaluation:
+  7032202, folder `S/jepaheads/direct-read/check-20-steps`. Then the run: STEPS=100000 EVAL_EVERY=5000
+  GENE_HEADS_IN_EVERY_GROUP=1, new folder under `direct-read/`, board waiters at the kept steps, and the decision
+  into `docs/DECISIONS.md`.** Asked the builder (655081168, `wait:`) for any differing flag and for Schedule-Free
+  on the megabase code. The long head run 6994790 ended at 18:28 without its step-100000 copy (the keeper was
+  stopped first): copied by hand at 20:25 after reading step 100000 from the file; the two `board_when.sh` waiters
+  (pids 1341348, 1744505, label `jepa150k-long-heads-1mb-100k`) take it from there.
