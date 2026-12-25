@@ -35,7 +35,8 @@ the 4 kb around the start and over the whole window (34 numbers). Body mass alon
     relatives among the other species.
 (b) log10 maximum lifespan by ridge regression, whole clades held out in turn (a clade of one species is its
     own fold: none of its clade is in training); the ridge strength chosen inside the training clades by the same
-    scheme. Spearman and R-squared over the pooled held-out species; R-squared is against each fold's training mean.
+    scheme. Spearman and R-squared over the pooled held-out species, both against each fold's training mean
+    (Spearman of the predicted and the true departure from it; see ``scores`` for why, changed after the pilot).
 (c) the same for the lifespan residual after body mass: log10 lifespan minus its straight-line fit on log10 mass,
     the line fitted on the training clades of the fold alone.
 (d) the baselines above through the same folds, and the paired difference of each encoder feature set to each.
@@ -364,8 +365,12 @@ def clade_draws(clades: np.ndarray, draws: int, seed: int) -> list[np.ndarray]:
 
 
 def scores(h: dict, idx: np.ndarray | None = None) -> tuple[float, float]:
+    """Spearman and R-squared of held-out predictions, both against each fold's training mean: the rank correlation
+    is between the predicted and the true departure from that mean. (Raw pooled values carry an artefact: a fold's
+    training mean is anti-correlated with what the fold leaves out, so a readout shrunk to the mean scores below
+    zero. The 200-gene pilot showed it on the baselines and the shuffles alike; ``spearman_raw`` keeps that score.)"""
     p, t, r = (h[k] if idx is None else h[k][idx] for k in ("pred", "truth", "ref"))
-    return spearman(p, t), r_squared(p, t, r)
+    return spearman(p - r, t - r), r_squared(p, t, r)
 
 
 def interval(values) -> list[float]:
@@ -468,6 +473,7 @@ def analyse_sets(sets: dict, kind: dict, species: list[dict], draws: int = 2000,
                 s, r2 = scores(h)
                 out.setdefault(name, {})[target] = dict(
                     spearman=s, spearman_interval=interval(boot[:, 0]), r2=r2, r2_interval=interval(boot[:, 1]),
+                    spearman_raw=spearman(h["pred"], h["truth"]),
                     alphas=[ALPHAS[k] for k in h["chosen"]], boot=boot)
         rng = np.random.default_rng(seed + 2)
         perms = [shuffled_within(clades, rng) for _ in range(shuffles)]
@@ -513,7 +519,8 @@ def table(res: dict) -> str:
     for scheme, out in res["schemes"].items():
         for target, what in (("lifespan", "(b) log10 maximum lifespan"), ("residual", "(c) lifespan residual after "
                                                                                       "body mass")):
-            lines += ["", f"{what}, whole {scheme} held out, n = {res['n_species']} (higher is better; chance 0)", "",
+            lines += ["", f"{what}, whole {scheme} held out, n = {res['n_species']} (higher is better; chance 0; "
+                      "both scores against the fold's training mean)", "",
                       "| features | Spearman [interval] | R2 [interval] | shuffled within clades: Spearman mean "
                       "[95 % range], p | R2 mean, p |", "|---|---|---|---|---|"]
             for name, o in out.items():
