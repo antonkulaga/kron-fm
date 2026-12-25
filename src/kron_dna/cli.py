@@ -1014,6 +1014,16 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                        "Repeatable"),
                  xhead_recompute: bool = typer.Option(False, help="recompute each --xhead head's inside in backward: "
                                                       "only its input and output are kept"),
+                 xhead_mix: bool = typer.Option(False, "--xhead-mix", help="every --xhead head reads its own learned "
+                                                "mix of the states after ALL core layers, not the last layer's "
+                                                "alone: the sum over layers of w[l] x that layer's states (each "
+                                                "through the core's final norm), w one plain scalar per layer and "
+                                                "head (no softmax), trained with the head, starting at 0 for every "
+                                                "layer and 1 for the last, which is exactly the last layer. The "
+                                                "heads must read the core directly: name all of them in "
+                                                "--xhead-core, or use --decoder fuse (heads x core layers more "
+                                                "trained parameters; the weights are logged at every evaluation; "
+                                                "model config xhead_mix)"),
                  xhead_genome_split: list[str] = typer.Option([], help="GENOME=SPLIT: a further genome's per-base split "
                                                               "(uint8, 1 training, 4 held out; prep_syntenic_split.py): "
                                                               "its rows are supervised where it is 1, scored where 4, "
@@ -2998,6 +3008,13 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             raise typer.BadParameter(f"--xhead-pre {spec_p!r}: give NAME=WIDTH for a binned head of --xhead")
         x_pres.append([name_p, int(w_p)])
         say(f"--xhead-pre: {name_p} also reads single bases before its bins of {x_bin[name_p]}, width {int(w_p)}")
+    core_x_ = {t_.strip() for t_ in xhead_core.split(",") if t_.strip()}
+    if xhead_mix and (not xhead_sizes or (decoder != "fuse" and set(xhead_sizes) - core_x_)):
+        raise typer.BadParameter("--xhead-mix needs --xhead heads that all read the core directly: name every "
+                                 "head in --xhead-core (missing: "
+                                 f"{sorted(set(xhead_sizes) - core_x_) or 'no head given'}), or use --decoder "
+                                 "fuse. Heads on the convolutional decoder share it, so a mix per head would "
+                                 "need one pass of the decoder per head, which is not built")
     config = G.KronGenomeConfig(d_model=d_model, n_layers=n_layers, n_heads=n_heads, stem_channels=stem_channels, n_down=n_down,
                                 xheads=[[n_x, k_x] + ([x_bin[n_x]] if x_bin.get(n_x, 1) > 1 else [])
                                         for n_x, k_x in xhead_sizes.items()], xhead_hidden=xhead_hidden,
@@ -3005,7 +3022,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 xhead_hint_skip=hint_skip if hint_stores else 0.0,
                                 xheads_core=[t_.strip() for t_ in xhead_core.split(",") if t_.strip()],
                                 xhead_kind=xhead_kind, xhead_layers=xhead_layers, xhead_bin=xhead_step_bases,
-                                xhead_width=xhead_width,
+                                xhead_width=xhead_width, xhead_mix=xhead_mix,
                                 xhead_towers=x_towers, xhead_reads=x_reads, xhead_pres=x_pres,
                                 n_tracks=len(G.TRACKS) if labels else 0, arch=arch, head_hidden=head_hidden,
                                 n_contexts=n_contexts, n_in_extra=n_in_extra, jepa=jepa_weight > 0,
@@ -3174,6 +3191,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         if xhead and moved:
             raise typer.BadParameter(f"refusing to resume {ckpt}: heads {moved} were trained with other outputs or "
                                      f"bins ({ {n_: rows_saved[n_] for n_ in moved} }); add a new head instead")
+        if bool((state.get("config") or {}).get("xhead_mix", False)) != xhead_mix:
+            raise typer.BadParameter(f"refusing to resume {ckpt}: it was trained "
+                                     + ("with" if not xhead_mix else "without") + " --xhead-mix, this run asks "
+                                     "the opposite; start a new run directory with --init")
         if xhead and kind_saved != xhead_kind:
             raise typer.BadParameter(f"refusing to resume {ckpt}: its --xhead heads are of kind {kind_saved}, this "
                                      f"run asks {xhead_kind}; start a new run directory with --init (the heads then "
@@ -4948,6 +4969,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             model.train()
             h = hours + (time.time() - t0) / 3600
             bits = float(np.mean([m.item() for m, _ in pairs])) / math.log(2)
+            if xhead_mix:                # what each head reads now: its weight on every core layer
+                say(f"step {step}: --xhead-mix weights, first core layer to last: "
+                    + "; ".join(f"{n_} " + " ".join(f"{v_:+.3f}" for v_ in w_)
+                                for n_, w_ in model.mix_weights().items()))
             extra = ""
             if labels:
                 val_track = float(np.mean([t.item() for _, t in pairs]))
