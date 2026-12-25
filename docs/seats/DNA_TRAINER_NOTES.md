@@ -5828,3 +5828,28 @@ everything is behind the 18-genome megabase run at equal steps.**
   1e6d75f, so those four arms rest on the launch log (item 21). `readouts-and-scoring.md` finds no readout
   fault. **Open: the reviewer's line that every 24-track score of a model trained with `--repeat-channel` was
   taken with that channel off; which rows it touches is asked.** Not yet read: the three `null-rows-*` files.
+- 25 Dec 04:25 (by `date`): **Filling every small card starved the readouts: `probe-second-seed-10k` (7024788)
+  failed after 30 minutes without a card, and `probe-four-seeds-10k` (7024870) was about to.** Fix: the bank
+  of 32 (7024911) cancelled, and **the fourth card of gpu8 is kept for readouts**. `probe_when2.sh` now sends
+  every readout to `--nodelist=gpu8 --mem=28000M` (backup `.bak-25dec-0415`); a second readout queues behind
+  the first. **gpu8 to gpu10: 191,500 MB with 2,048 MB reserved; with 64 + 64 + 28 GB taken, a fourth job
+  fits only at 28,000 MB or less.** All nine `probe_when2.sh` waiters were killed by pid and re-armed with
+  their own arguments (second seed at 30,000, the two long-heads readouts, four seeds at 30,000, learning
+  rate, eight, eleven, two and six option arms; the six-arm waiter still names the cancelled bank of 32, so
+  **re-arm `six-option-arms-30k` without it**). Four seeds at 10,000 read again as 7025030 on gpu8, started
+  04:23. Waiters of other scripts (`probe_when_full3.sh` and the head-run waiters) still pick any node.
+  **The builder's answers (654879937, 654880315), answered as 654881922:**
+  - The 64 bp full run trains without the pair loss since step 26,000 (`cf_weight 0.0` from C16 on); Anton's
+    open question, left as it runs.
+  - Weight-decay and clipping arms rest on the launch log; say so beside their rows.
+  - The repeat channel was off in every 24-track score of a model trained with `--repeat-channel` (KronGenome
+    runs and every head run on a JEPA encoder; the JEPA's own linear readouts are not touched). The builder
+    builds the scorer's option and hands it over with its test.
+  - Species-id readouts need code `run-03adf11`.
+  - **A third arm owed at about 06:05 with the two Schedule-Free arms: memory rates left free**
+    (`--tiers-free`, branch `tiers-free-on-run-code`, commit 0147b20 on 1e6d75f; guard: zero rows of
+    `core.*.f_proj.1.weight` at step 0, 4,608 with the option off and 0 with it on).
+  - Owed: read `review-25dec/live-runs-of-25-dec.md` in the builder's scratch folder when it lands (my four
+    points), and the three `null-rows-*` reports.
+  First step lines seen: 7024782 (two KronLSTM parts) step 950, 0.81 s a step; 7024843 (no regulariser
+  term) step 1,150.
