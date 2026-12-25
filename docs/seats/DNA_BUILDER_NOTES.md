@@ -1510,3 +1510,12 @@ when an earlier day matters; nothing in it is pending.
   exits.
 - **The upload is still refused**; Anton's two words are with the tooling seat, whose step to record them was
   refused too. Nothing published.
+
+### State at 2026-12-25 13:46 CET: before a reset (context past 800,000 tokens); the reset must be typed by the person
+
+- The handoff is `$SCRATCH/kron-dna-build/handoffs/handoff-20261225-1345.md`: the blocked upload, the three
+  evaluation agents and where their work lies, my six score jobs, what is with the trainer, what is owed.
+- `watchdog.sh clear` failed three times today (the pane is never idle). The person was told to type `/clear`
+  and then `/seats:seat dna-builder`.
+- **Next three runs and their cards:** none new of mine; the three head runs on the encoder at 300,000 end in the
+  afternoon on small cards, then their six scores.
