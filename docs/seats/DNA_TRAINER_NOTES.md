@@ -5795,3 +5795,12 @@ everything is behind the 18-genome megabase run at equal steps.**
     of mine named the old clone any more.
   - Empty now: one card on gpu10 (7 GB of node memory left) and gpu4's dead card. **Still owed from the
     handoff: the state post, the megabase row in the kept table, the readings from 04:00 on.**
+- 25 Dec 03:58 (by `date`): **A bank of 128 windows (7024844) ran out of memory at step 50 too; 64 is the
+  largest bank an 11 GB card holds.** A bank of 32 runs in its place, 7024911 on gpu8; waiter
+  `six-option-arms-30k` re-armed with it (pid 2366079; 2235592 killed). No slow heads (7024842): step 100,
+  0.75 s a step. **Still owed: first step lines of 7024782 (two KronLSTM parts; at 03:56 still scaling its
+  track states, 25 minutes in), 7024843 (no regulariser term), 7024911.** State post brought to 03:55
+  (backup `state.md.bak-25dec-0355`): all cards busy, the from-scratch run, the megabase at 300,000, the
+  32 bp continuation, one ask left for Anton (the long head run). **Not yet done: the megabase's row at
+  300,000 in the kept table `jepa-experiments`.** With every small card full, readout jobs wait for a card:
+  `probe-four-seeds-10k` started only at 03:53.
