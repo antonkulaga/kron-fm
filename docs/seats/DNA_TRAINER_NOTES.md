@@ -6226,3 +6226,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   learning rate, sources in the manifest against the run before), (2) whether `track24.sbatch`'s code `run-cpg`
   reads that checkpoint as its own code does (score the same file with `TRACK24_CODE=.../run-ed74b9f`), (3) the
   run's own in-log fixed-window loss across 170,000 to 180,000.** Kit moved to v0.8.6 (reload took).
+  22:15: check (3) done: `eval_fixed.csv` of `N-SCRATCH32F-H50-S3-C15` gives 1.6802 at 170,000 and 1.6762 at
+  180,000, so the masked-base side is unharmed (said in genomic benchmarks). Checks (1) and (2) remain; also look
+  at the in-log head scores' store list before and after the restart.
