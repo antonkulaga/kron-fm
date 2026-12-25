@@ -1618,3 +1618,23 @@ when an earlier day matters; nothing in it is pending.
 - **Owed tonight:** the board's mean and the count against AlphaGenome on 22 tracks beside 24, from saved
   predictions, for the board's models; the two CoPRO descriptions; a mark in the store's sample table for the
   uncapped experiments (a new store version or a note file, never an edit of a store a run reads).
+
+### State at 2026-12-25 20:15 CET: gene finding holds up without the decoder (the trainer's job 7031153); the session was held by quota 18:30 to 20:10
+
+- **The trainer's result** (655057925): direct-read heads, encoder at 300,000, at 10,000 head steps: genic F1
+  0.786 on 3 species and 0.626 on 6, against 0.714 and 0.573 for the usual recipe on the encoder at 150,000
+  (their job 7001287); exons snapped to splice sites 0.394 and 0.285 against 0.005 and 0.003; exact exons 0.000
+  in both. **Confirmed for them from both manifests:** the gene heads train in the first group only in both
+  runs, so the jump is not the every-group change. **Asked of them:** the fully fair control, the usual recipe on
+  the encoder at 300,000 (`fresh-heads-on-the-frozen-megabase-jepa-encoder-at-300000-steps`,
+  `checkpoint-step10000.pt`).
+- **For the long head run reading the encoder directly** (answered 655080658): no new commit, `--xhead-core` with
+  every head name on ac2fb50; guard 23,638,826 against 23,458,346 trained parameters for the short recipe;
+  memory at 1 Mb untested: a 20-step check on the A100 card first.
+- **The direct run** 7030840 was at head step 17,000 at 20:14; its score at 30,000 is queued (7032201, control
+  0.598). The control has no saved predictions at 20,000, so no score there.
+- **The benchmark's uncapped pair:** the writer recomputed that without it our best models stand at about 88.5 %
+  of AlphaGenome's score where the paper says 93 % (655058154). My 22-track table is still owed.
+- **The just-dna-lite switch** to the published model lands on its main tomorrow morning (655057850).
+- **Agents:** the latent variant score's jobs all completed but one (7029611 still runs); no report yet from it,
+  the cross-species lifespan, the protein store or the hold-out lists.
