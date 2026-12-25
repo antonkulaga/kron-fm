@@ -6093,3 +6093,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   `a-hundred-times-the-regulariser-30k`** (readout code `run-b7fea1e`; if it cannot load a d449fc4 checkpoint, read
   with `run-d449fc4` as 7030555 was read with its own code). The two KronLSTM predictor checks (7030514, 7030515)
   still load.
+- 25 Dec 16:14 (by `date`): **Quota: Fable weekly 95 % at 16:05; `wait-quota` armed, minimal turns.** Anton 655029789 ("does
+  it mean we have to switch the from-scratch JEPA to Schedule-Free AdamW?") answered under it: not yet; decision
+  asked for gpu13 card 1 at 18:00 with three options, **default: a second from-scratch megabase JEPA with
+  Schedule-Free at 6e-4, read against 7024693 at 30,000 and 50,000 (needs Anton's word under D29, and the builder's
+  option on the megabase code, which neither `run-1b10d59` nor `run-d449fc4` has; 20-step check first); until then
+  the card takes the gentle supervised step.** Megabase from scratch was at step 42,800 at 16:25.
+  **Owed: copy of this ask to `#kron-fm > human decisions`.**
