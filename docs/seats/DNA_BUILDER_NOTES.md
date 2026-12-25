@@ -1396,3 +1396,19 @@ when an earlier day matters; nothing in it is pending.
   and the checkout `.worktrees/run-heads-frozen-xhead-mix`. The pair also says what the decoder is worth
   (7026862 against 6998862's 0.542).
 - **The reset I asked for was not typed** (the pane was never idle): ask again with `watchdog.sh clear`.
+
+### State at 2026-12-25 09:50 CET: Anton asks why the encoder at 150,000 is still used (654949564); my head runs move to 300,000
+
+- **Answered under his message.** Converted `megabase-jepa-300000-encoder.pt` (the trainer's `convert.py`, 303
+  tensors, 58,024,768 parameters) in `heads-on-frozen-encoders/`.
+- **The first pair on 150,000 is gone:** its control 7026862 found no card on its node and failed; the mix run
+  7026863 was cancelled after 30 minutes. **Three runs on the encoder at 300,000, to 10,000 head steps, pending
+  for small cards** (nodes with a free card only): **7027278** the usual head recipe (`heads-megabase.sbatch`,
+  control job 6998862 on the encoder at 150,000, 0.542); **7027276** every head on the last encoder layer
+  directly (`heads-megabase-xcore.sbatch`); **7027277** the same with `MIX=1`, the learned layer mix. The mix
+  run on 150,000 trained 23,638,988 parameters; compare with 7027276's count: the difference should be the mix
+  weights alone.
+- **Score jobs for all three are still to make** (labels and checkout
+  `.worktrees/run-heads-frozen-xhead-mix` for the two direct runs; the control's predictions at 300,000 do
+  not exist, so the pairs are 7027278 against 6998862's at 150,000, and 7027277 against 7027276).
+- **The session reset failed twice** (the pane is never idle); the person was told the two commands to type.
