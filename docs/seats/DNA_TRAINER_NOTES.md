@@ -6214,3 +6214,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   every 5,000; read its pace then and correct the eta in the comment of 7032372), megabase readout at 10,000 (about
   00:25). Each posted with the 22-track column; rows into the kept table. Owed: variant tests of the long run at
   100,000 into the board post; waiters for 50,000, 75,000, 100,000 of the direct-read run.**
+- 25 Dec 21:50 (by `date`): **Predictor sizes at 30,000 (7032934, `S/posts/predictor-sizes-30k.md`, posted to Anton
+  in JEPA): a linear predictor 0.500 (22 tracks 0.518), +0.062 [+0.039, +0.080], the largest one-window gain so
+  far; wider 0.420, deeper 0.414, both behind.** Said: nothing on an A100 from it; on small cards I would run the
+  linear predictor with Schedule-Free at 6e-4 and `--cov-weight 100` (needs a code with both options: the linear
+  predictor is on `run-d449fc4`, Schedule-Free on `run-428dde9`; ask the builder which checkout has both).
+  Waiters for the direct-read run at 50,000, 75,000, 100,000 armed. Owed: this table into the kept table.
