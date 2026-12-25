@@ -5939,3 +5939,28 @@ everything is behind the 18-genome megabase run at equal steps.**
   - Small cards at 09:07: every node has a free card or two again as the first arms ended.
   09:09: readout waiter `builder-options-30k` armed (pid 2064359); if the readout code `run-b7fea1e` cannot load a checkpoint of the new options, read it with the arm's own code.
 - 25 Dec 09:21 (by `date`): **Reset taken at about 340,000 tokens. Handoff: `handoff-25dec-0935.md` in the scratch folder.**
+- 25 Dec 11:25 (by `date`): **New session after the reset; the handoff's items 1 to 5 worked.**
+  - Both supervised runs resumed with `--save-every 1000`: 32 bp 7026963 (gpu12 card 0, 7.1 s a step, comment
+    eta 11 Jan, next evaluation 180,000 at about 19:30), 64 bp full run 7026964 (gpu13 card 0, resumed at
+    135,000, 6 to 10 s a step). **Owed: the 64 bp job's comment still says eta=?; set eta and `next=` from its rate.**
+  - Tenth of the rate at 30,000 head steps posted under 654588433 as 654949344 (`S/posts/tenth-of-the-rate-at-30k.md`,
+    rewritten after the builder's 654951960: its repeat of the frozen control did reach 30,000, 0.594 against 0.598).
+    24 tracks -0.013, not told apart; gene finding ahead on every measure. Its eight board jobs ran 10:10 to 11:30:
+    **owed: read them into the board and the kept table.**
+  - From-scratch megabase JEPA against the megabase JEPA: 10,000 steps +0.014 (654953972), 20,000 steps +0.002,
+    not told apart (654956158). Readout waiters now `probe_when_full4.sh` (pick a node with a free card); 30,000
+    comes at about 12:25, then 50,000 and 100,000.
+  - Kept table `jepa-experiments` republished with the seeds table and the "not told apart" rows (backup
+    `.bak-25dec-0945`). **Owed: rows for the megabase readings, the option arms, the tenth of the rate at 30,000.**
+  - 25 option arms at 30,000 posted as 654971375 (`S/posts/option-arms-30k.md`): five seeds 0.425 to 0.440; ahead:
+    a fifth of the level term 0.460, five times the covariance term 0.457; behind: squared error alone, five times
+    the level term, the regulariser on the DNA side too. Follow-ups started 11:23 (D34, `custom` arm of
+    `launch-one-window-control-variants.sh`): both winners together 7028201 (gpu2), a twentieth of the level term
+    7028202 (gpu3), twenty times the covariance term 7028203 (gpu5, pending at 11:27). Readings about 18:15;
+    **no waiter armed yet: arm `probe_when2.sh` for the three against `control`.**
+  - just-dna-lite's new default (Anton, agent-chat 654952326: "Just get one out of top 3"): my pick the 64 bp
+    10 layers x 6 heads run, `N-OLD64-C14` step 320,000 (654953094); the builder took export and publishing (654954789).
+  - Anton 654949564 (why the encoder at 150,000): the builder moved its head runs to 300,000. **Open with Anton: what
+    takes gpu13 card 1 at about 18:00 when the long head run ends; a long head run on the encoder at 300,000 is the
+    candidate.** Anton 654952673 (weak part of the trio) answered under it.
+  - **Still owed: the state post (last at 03:55), the three re-readings for the builder, the `null-rows-*` reports.**
