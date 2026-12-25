@@ -1457,3 +1457,19 @@ when an earlier day matters; nothing in it is pending.
   publish of a model refused), by `report-to-kit`.
 - **Told the just-dna-lite lead** (under 654952289): not published, the model's facts, the table against F. Owed
   to it: the address and the commit to pin, after the upload.
+
+### State at 2026-12-25 12:41 CET: the upload still waits for Anton; the keeper helper is with the trainer; Anton's question on JEPA against KronGenome is answered
+
+- **The upload is not run** (refused three times; never try it a fourth time without the person's approval or the
+  rule). The tooling seat drafted a rule for it and asks Anton (654985074). The just-dna-lite lead has its side
+  ready on a branch and five of its six facts (my reply under 654986332); **owed: the commit to pin**, after the
+  upload: `uv run --script hf_publish.py hf` in `$SCRATCH/kron-dna-build/onnx-old64-320k/`.
+- **Keeper helper:** 4345048 on `keep-step-copy-by-the-step-inside`, pushed, handed over (654987762):
+  `scripts/kron_dna/runs/keep_step.py RUN_DIR K... [--ema]`, 16 tests passed (job 7029047).
+- **The scorer's repeat channel** has a backport for 05bb8de:
+  `$SCRATCH/kron-dna-build/state/tests/scorer-feeds-repeat-channel-backport-to-05bb8de.patch` (job 7028738, 27
+  passed); the trainer was told. No scorer of ours feeds the channel; the in-training evaluation by design.
+- **Answered Anton** (654981980): no evidence the JEPA route is superior; level on tracks, ahead on binding,
+  behind on gene finding; keep both lines. The trainer answered the same.
+- **Head runs on the encoder at 300,000:** all three past head step 5,000 at 12:09; six score jobs behind them
+  (7028194 to 7028199).
