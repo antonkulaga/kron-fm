@@ -6002,3 +6002,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   (655002733), option on branch `readout-fit-size` 36f09dd, 16 more draws queued in two lanes (gpu3, gpu9).
   Anton's batch of questions answered under 654997609 (mine) and by the builder and the writer.
   **Reset taken at about 320,000 tokens. Handoff: `handoff-25dec-1352.md` in the scratch folder.**
+- 25 Dec 13:55 (by `date`): **New session after the reset; handoff `handoff-25dec-1352.md` read.** Queue matches it: four
+  A100 jobs, the small-card runs, 16 fit-size jobs in two lanes (8 files written at 14:00). Waiters alive:
+  `regulariser-weights-30k`, `winners-combined-30k`, `predictor-sizes-30k`, `builder-options-30k`, megabase
+  from scratch at 50,000 and 100,000. `live-runs-of-25-dec.md` read; the three `null-rows-*` reports are being
+  read by a subagent. Inbox empty.
