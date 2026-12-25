@@ -5877,3 +5877,19 @@ everything is behind the 18-genome megabase run at equal steps.**
   the next restart, or a warm-up read of the stores. Comment set: 175,000 at about 08:35. **Owed: measure
   again at about 06:30; correct the time in the post to Anton (654877129 says about 11:00).** Nothing is
   restarted before the builder's `--save-every` is in.
+- 25 Dec 06:00 (by `date`): **The builder's advice on the 32 bp run (654900911): leave it, more job memory
+  at the next restart.** Read on the node at 05:53: the training process's cgroup has limit 130.6 GB, in use
+  7.4 GB, `file` 0.9 GB, which does not show a cache at the limit (but `ps` gives the process 10 GB, so the
+  level may be wrong). Small-card runs log 0.00 s waiting for data. Left running; answered under 654900911.
+  **Owed 06:30: its pace again; near 8.6 s still: ask the builder for the in-process preload.**
+  **The builder's options, four arms now** (run worktrees made: `run-428dde9` Schedule-Free, `run-0147b20`
+  memory rates free, `run-c6fda44` averaged target; the launcher takes `CODE=` now): 20-step checks 7025703
+  to 7025706 on gpu8 at `MEM=7G`, one after the other on the readout card. **On exit 0 of each (loss finite;
+  `target-ema: on` in the log; zero rows of `core.*.f_proj.1.weight` 0 with `--tiers-free`): the same line
+  without `check`, with `MEM=28G` on gpu8 to gpu10, on the first free cards (depth5-long-heads ends about
+  06:40 on gpu7, tenth of the rate about 06:50 on gpu2, second seed 07:35 on gpu6).** XARGS: `--optimizer
+  schedulefree`; `--optimizer schedulefree --lr 6e-4`; `--tiers-free`; `--target-ema 0.996`. The builder's own
+  head run 7025393 also needs a small card at 06:05.
+  **Repeat-channel scorer:** branch `scorer-feeds-repeat-channel` (8c0cd46, main's code),
+  `track_bench_map.py --repeat-channel auto`; give each such score its own label (the file names do not
+  change); it does not apply to `run-cpg`, so run it from the branch. Owed after the arms are out.
