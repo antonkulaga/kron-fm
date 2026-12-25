@@ -6048,3 +6048,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Tooling (655018804, #agent-chat>cluster): the herdr seats server needs a handoff that only Anton can run;
   until then `watchdog.sh clear` does not work for seats, and if the handoff fails every pane may close.** Notes
   pushed for that case; the handoff file for a restart is still `handoff-25dec-1352.md` plus the entries after it.
+- 25 Dec 15:46 (by `date`): Memory rates left free (7026958) and slowly averaged target (7026959) finished 30,000 steps; the
+  waiter `builder-options-30k` reads them when the two Schedule-Free runs end. **Five small cards free (gpu2 two,
+  gpu3 two, gpu5 one); my next runs all wait on the builder, asked `wait:` in JEPA:** whether the ESM C per-codon
+  store (`data/interim/proteins/esm-atlas-v1/`, the writer's 655021317: ESM C 6B features, human 9.5 million
+  codons; the missense head is ESM-2 650M, full runs only) can enter a one-window source list, and the flag and
+  lists for the three hold-out runs. `jepa_tracks.py` at d449fc4 has no ESM or protein option of its own.
