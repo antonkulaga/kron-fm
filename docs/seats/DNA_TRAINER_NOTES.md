@@ -5972,3 +5972,17 @@ everything is behind the 18-genome megabase run at equal steps.**
   under 654588433, all within noise; its row is on the board. Writer's 654971814 answered (the KronLSTM pair is
   not shown ahead). **Next: megabase 30,000 reading at about 12:25 (post it, one row in the kept table with the
   option arms); most small cards are idle (D34): the three re-readings owed to the builder are the next use.**
+- 25 Dec 12:50 (by `date`): **Megabase from scratch at 30,000: 0.508 against 0.504, not told apart (654987292;
+  the control's learning rate was at zero at that step). 50,000 comes at about 18:30 (control 0.525).** Kept table
+  republished with the 25 options, the megabase rows and the tenth of the rate (backup `.bak-25dec-1240`).
+  Anton's 654949564 and 654981727 (is the JEPA model superior: no; improve both) answered under them.
+  **Five more small-card runs, 12:40 (D34), new settings that combine things each ahead alone:** KronLSTM track
+  encoder with a fifth of the level term 7029048, with five times the covariance term 7029049 (gpu10), with both
+  7029050, a fifth of the level term without the SADL term 7029051 (gpu5), a fifth of the level term at a quarter
+  of the learning rate 7029052 (gpu9). Waiter `winners-combined-30k` (`probe-winners-combined-30k.json`), readings
+  about 19:45; the KronLSTM ones may take 7.5 h, about 20:30. At 12:50 the three KronLSTM runs had no step line yet.
+  **The builder's keeper helper** (branch `keep-step-copy-by-the-step-inside`, 4345048, `scripts/kron_dna/runs/keep_step.py`,
+  loop in `scripts/kron_dna/runs/README.md`): **put it into the 32 bp and 64 bp launchers before either run restarts;**
+  the running jobs keep their old keeper. **Repeat-channel re-score:** the builder's backport patch for the scoring
+  checkout at 05bb8de (`scorer-feeds-repeat-channel-backport-to-05bb8de.patch` in its scratch, `state/tests`),
+  flag `--repeat-channel auto`, new label per score: owed, not started.
