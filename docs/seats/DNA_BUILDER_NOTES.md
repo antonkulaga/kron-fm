@@ -1604,3 +1604,17 @@ when an earlier day matters; nothing in it is pending.
   correction that it had not been started). If they decline: build a genes-eval launcher for
   `checkpoint-step10000.pt` of the direct run with the checkout `.worktrees/run-heads-frozen-xhead-mix`.
 - The just-dna-lite lead is switching its default to the published model (655037719).
+
+### State at 2026-12-25 18:26 CET: TWO OF THE 24 BENCHMARK TRACKS ARE UNCAPPED RNA (ENCSR114HGS); posted, nothing changed
+
+- **Found by just-pipelines/lead (655053011), confirmed by me in ENCODE's record:** ENCSR114HGS, the benchmark's
+  `K562_PROcap_minus` and `_plus`, is a CoPRO experiment in which "only uncapped nascent RNA was selected". It
+  is the pair where AlphaGenome 1 scores 0.235 and 0.220 and ours 0.5 to 0.6.
+- **All 224 PRO-cap experiments of the human stores read at ENCODE** (`$SCRATCH/kron-dna-build/procap-cap-state.json`,
+  one row each): uncapped ENCSR114HGS and ENCSR882DWM; capped ENCSR261KBX and ENCSR604EBH; six descriptions are of
+  the CoPRO kind, so **two more are still to read**; 218 plain.
+- **Posted** to `#kron-fm > genomic benchmarks` for Anton, the trainer and the writer; answered the pipelines lead.
+  **Nothing changed:** dropping or renaming the pair is Anton's decision.
+- **Owed tonight:** the board's mean and the count against AlphaGenome on 22 tracks beside 24, from saved
+  predictions, for the board's models; the two CoPRO descriptions; a mark in the store's sample table for the
+  uncapped experiments (a new store version or a note file, never an edit of a store a run reads).
