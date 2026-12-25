@@ -1370,3 +1370,14 @@ when an earlier day matters; nothing in it is pending.
   job 7025119: 102 passed) and save-every (2 files) stood still from about 04:38 to 05:16 while the account's
   weekly Fable window was full; another account is active since 05:01. Each has a message asking it to commit and
   report. If one never answers: read its diff and its test log, commit it myself.
+
+### State at 2026-12-25 06:00 CET: before a reset (context past 600,000 tokens); every option is handed over; no agent runs
+
+- **Handed to the trainer since the last entry:** the averaged target (c6fda44), the scorer's repeat channel
+  (8c0cd46, on main's code only), save between evaluations (d286ed4, with two backports). The two stalled agents'
+  tested work was committed by me from their worktrees; a fresh agent finished the save option.
+- **Running:** scores 7024732, 7024733 (the real width test at 5,000 and 10,000); 7024729 (repeat to 30,000) then
+  7024731; 7025393 (the layer-mix head run, starts 06:05; its score jobs are still to make).
+- **Next three runs and their cards:** the layer-mix head run (a small card, queued); then the three head-only
+  retests of the review, each one small card: the splice tower, the ChIP reader, the k-mer memory.
+- The handoff is `$SCRATCH/kron-dna-build/handoffs/handoff-20261225-0605.md`, handed to the seat.
