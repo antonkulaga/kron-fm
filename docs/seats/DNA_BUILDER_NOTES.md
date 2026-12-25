@@ -1332,3 +1332,24 @@ when an earlier day matters; nothing in it is pending.
 - **Options:** Schedule-Free AdamW handed to the trainer (428dde9 on `schedule-free-on-run-code`; main's code
   56da61b); `--target-ema` built (1e1d621), its port onto 1e6d75f is with its agent; free memory rates and the
   layer mix are in tests.
+
+### State at 2026-12-25 04:09 CET: all seven review reports are in and posted (654881099); two options are with the trainer
+
+- **Posted to Anton** (654881099, JEPA topic): the review's result with the retest table. The seventh report
+  (`data-stores-and-splits.md`): 873 splice stores equal their source; one weak inherited fault in the fresh
+  megabase list: a DNA-alone entry of an annotated species holds out two chromosomes only, so the masked-base term
+  sees 13 to 29 % of the annotation split's held-out bases. **Next list: give the DNA-alone entry the same
+  `split` file.** Also: `pair41.sh` reuses a cut file of the same label (checked: my three queued scores have
+  no earlier cut); the unknown-mask CLI test passes even if `keep` never reaches the loss: add a test through
+  `SpeciesStores` before the first head run on the supported stores.
+- **With the trainer:** Schedule-Free AdamW (428dde9, `schedule-free-on-run-code`; they start it at 2e-4 and 6e-4
+  at about 06:05) and free memory rates (0147b20, `tiers-free-on-run-code`, 654880315; guard on the all-zero
+  rows of `core.*.f_proj.1.weight`: 4,608 off, 0 on).
+- **Agents still out:** the port of `--target-ema` onto 1e6d75f (branch `target-ema-on-run-code`), the layer mix
+  (`xhead-layer-mix`), the reviewer of tonight's live runs (`review-25dec/live-runs-of-25-dec.md`, the
+  trainer waits for it: answer under their 654879636), the repeat-mask option of the 24-track scorer
+  (`scorer-feeds-repeat-channel`, the trainer waits for its flag).
+- **Mine next:** reword the rows in both ideas files; the three head-only retests (splice tower, ChIP reader,
+  k-mer memory) as cards free; fix the guard; read my two runs' scores (7024732, 7024733 after 7024730;
+  7024731 after 7024729) and post them under Anton's 654530522.
+- **Context is past 500,000 tokens: reset once the four agents have reported** (they die with the session).
