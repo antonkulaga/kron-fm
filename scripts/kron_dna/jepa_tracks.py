@@ -80,6 +80,10 @@ def tiers_for(n_layers: int, mode: str, window: int = 131072, d_model: int = 384
     - ``window``: as ``extend``, with every range cut to the training window: its longest half-life at most
       ``window`` bases and its shortest at most half of that. At 131,072 bases the 30-300 kb heads become
       30-131 kb: as trained so far they are set to remember further than a window reaches;
+    - ``top``: for an encoder of fewer than nine layers, the 9-layer rows moved down so that the last layer keeps
+      the ninth's rows: layer ``l`` takes the rows of layer ``l + 9 - n_layers``. A 5-layer encoder then keeps all
+      six heads at 30-300 kb (in its layers 2 to 4), where ``extend`` leaves it none: a shallower twin that
+      differs from the 9-layer run in depth and not in its longest memory;
     - ``none``: no slow heads, every head keeps its own draw.
 
     A tier sets where a head's decay starts, no parameter's shape: a checkpoint loads under any of them."""
@@ -87,8 +91,12 @@ def tiers_for(n_layers: int, mode: str, window: int = 131072, d_model: int = 384
         return [list(r) for r in RECIPE_TIERS] if (d_model, n_layers) == (384, 9) else []
     if mode == "none":
         return []
+    if mode == "top":
+        if n_layers > 9:
+            raise ValueError(f"tiers 'top' is for at most nine layers, got {n_layers}: use extend")
+        return [[l - (9 - n_layers), *r] for l, *r in RECIPE_TIERS if l - (9 - n_layers) >= 0]
     if mode not in ("extend", "window"):
-        raise ValueError(f"tiers is '', extend, window or none, got {mode!r}")
+        raise ValueError(f"tiers is '', extend, window, top or none, got {mode!r}")
     rows = [list(r) for r in RECIPE_TIERS if r[0] < n_layers]
     top = [r for r in RECIPE_TIERS if r[0] == 8]
     rows += [[layer, *r[1:]] for layer in range(9, n_layers) for r in top]
@@ -445,7 +453,9 @@ def train(out: Path,
           tiers: str = typer.Option("", help="the core's slow heads: '' (the 9-layer run's for 384 x 9, none for "
                                              "any other shape, as every run so far) | extend (layers past the "
                                              "ninth take the ninth's: a deeper twin that differs in depth) | "
-                                             "window (as extend, ranges cut to --window) | none"),
+                                             "window (as extend, ranges cut to --window) | top (fewer than nine "
+                                             "layers: the last layers keep the 9-layer run's last rows, so its "
+                                             "30-300 kb heads stay) | none"),
           dtype: str = typer.Option("fp16", help="fp16 | bf16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           checkpoint_core: bool = typer.Option(False, help="recompute each core layer in backward (less memory)"),
           bank: int = typer.Option(16, help="earlier windows whose states (512 cells each, detached) join the "

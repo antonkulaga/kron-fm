@@ -73,11 +73,22 @@ def test_a_deeper_recipe_keeps_its_slow_heads_only_when_asked_and_the_default_is
     assert {(lo, hi) for _, _, lo, hi in JT.tiers_for(9, "window", 32768)} == {(3000, 30000), (16384, 32768)}
     assert JT.dna_recipe(384, 6, tiers="extend").layer_tiers == [r for r in JT.RECIPE_TIERS if r[0] < 6]
     assert JT.dna_recipe(384, 12, tiers="none").layer_tiers == []
+    # top: a shallower encoder keeps the 9-layer run's last rows in its own last layers, the 30-300 kb heads too
+    five = JT.dna_recipe(384, 5, tiers="top").layer_tiers
+    assert five == [[l - 4, h, lo, hi] for l, h, lo, hi in JT.RECIPE_TIERS if l >= 4]
+    assert sum(h for _, h, lo, hi in five if hi == 300000) == sum(h for _, h, _, hi in JT.RECIPE_TIERS if hi == 300000) == 6
+    assert not [r for r in JT.dna_recipe(384, 5, tiers="extend").layer_tiers if r[3] == 300000]     # extend loses them
+    assert JT.dna_recipe(384, 9, tiers="top").layer_tiers == JT.RECIPE_TIERS
+    small = JT.G.KronGenome(JT.dna_recipe(384, 5, tiers="top"))    # the model takes slow heads in its first layer
+    assert sum(p.numel() for p in small.parameters()) == sum(
+        p.numel() for p in JT.G.KronGenome(JT.dna_recipe(384, 5, tiers="extend")).parameters())     # no shape changes
+    with pytest.raises(ValueError, match="at most nine layers"):
+        JT.dna_recipe(384, 12, tiers="top")
     wide = JT.dna_recipe(384, 9, n_heads=6, head_dim=96)
     assert (wide.n_heads, wide.head_dim) == (6, 96)
     with pytest.raises(ValueError, match="slow heads take 4 heads"):
         JT.dna_recipe(384, 9, n_heads=4)
-    with pytest.raises(ValueError, match="extend, window or none"):
+    with pytest.raises(ValueError, match="extend, window, top or none"):
         JT.dna_recipe(384, 9, tiers="deep")
 
 
