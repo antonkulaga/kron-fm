@@ -6079,3 +6079,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   for it; store, source list and 20-step check come when its tests pass.** The store: ESM C 6B, 64 active features
   of 16,384 per codon, 18,541 human transcripts, mouse too. The builder's own checks for the hold-out sets are
   queued (7030565 to 7030567).
+- 25 Dec 16:11 (by `date`): **The builder's four options at 30,000, posted 655029383 in JEPA (source
+  `S/posts/reply-builder-options-30k.md`): Schedule-Free AdamW at 6e-4 0.482, +0.044 [+0.028, +0.053]; at 2e-4 0.462,
+  +0.023 [+0.014, +0.033]; memory rates left free 0.436, -0.003 [-0.010, +0.004]; slowly averaged target 0.427,
+  -0.011 [-0.017, -0.004]. Control 0.438, five seeds 0.425 to 0.440.** PRO-cap carries most of it (0.423 to 0.502).
+  Schedule-Free saves its averaged weights and has no decay; AdamW at 4e-4 and 8e-4 stayed inside the seeds' span.
+  **Launched (D34), code `run-428dde9`: Schedule-Free at 1.2e-3 7030617 (gpu5) and at 2e-3 7030618 (gpu6), 30,000
+  steps, end about 22:50; waiter `schedule-free-higher-rates-30k` reads them with the 6e-4 run and the control.**
+  **Owed: these four rows into the kept table `jepa-experiments` and the state post. To raise with Anton when the
+  higher rates are read: Schedule-Free on the megabase run is an A100 question, his to decide.**
