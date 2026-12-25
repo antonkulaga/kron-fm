@@ -169,7 +169,8 @@ class Source:
     (how often a step draws it), and where training may read: ``split`` (a per-base file, code 1 = training) or
     ``held_out`` (chromosomes left out). A source whose every store is a value store (known on few cells: the
     protein features on coding cells) draws only windows with at least ``min_known`` cells that hold a value
-    (default 1): its loss is over those cells alone."""
+    (default 16: the loss and its statistics are over those cells alone, and a spread over one or two cells is
+    none)."""
 
     def __init__(self, spec: dict, finest: int, window: int, cell: int = 64) -> None:
         self.name, self.share = spec["name"], float(spec.get("share", 1.0))
@@ -177,7 +178,7 @@ class Source:
         f = int(spec.get("finest", finest))                  # a source may set its own (cattle and rat: 1)
         self.table = J.TrackTable.open(list(spec["stores"]), cell=cell, finest=None if f >= cell else f)
         self.split = np.memmap(spec["split"], dtype=np.uint8, mode="r") if spec.get("split") else None
-        self.min_known = int(spec.get("min_known", 1)) if self.table.all_sparse else 0
+        self.min_known = int(spec.get("min_known", 16)) if self.table.all_sparse else 0
         held = tuple(spec.get("held_out", ()))
         self.window, self.grid = window, int(np.lcm(self.table.grid, cell))
         if window % self.grid:
