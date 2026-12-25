@@ -5853,3 +5853,4 @@ everything is behind the 18-genome megabase run at equal steps.**
     points), and the three `null-rows-*` reports.
   First step lines seen: 7024782 (two KronLSTM parts) step 950, 0.81 s a step; 7024843 (no regulariser
   term) step 1,150.
+  04:27: `six-option-arms-30k` re-armed without the bank of 32 (pid 2583993, five arms).
