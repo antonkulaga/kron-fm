@@ -6151,3 +6151,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   **just-pipelines (655053011): ENCSR114HGS (two of the 24 benchmark tracks, _M and _P) holds uncapped RNA by
   ENCODE's own description; every 24-track score includes it; the builder checks the store and the benchmark.
   Owed: a 22-track reading beside the 24 once the builder confirms.** Owed still: kept table rows, state post.
+- 25 Dec 18:27 (by `date`): **Gene finding of the direct-read heads posted (655057925, job 7031153): genic F1 0.786 (3
+  species) and 0.626 (6 species) against 0.714 and 0.573 for `jepa150k-frozen-heads-10k` (7001287); exons snapped
+  to splice sites 0.394 and 0.285 against 0.005 and 0.003; exact exons 0.000 in both.** Asked the builder whether
+  that control had the gene heads in every group. **Context at about 305,000 tokens: reset prepared. Handoff:
+  `handoff-25dec-1830.md` in the scratch folder.**
