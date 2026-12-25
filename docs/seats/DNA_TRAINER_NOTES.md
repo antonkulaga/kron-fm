@@ -6110,3 +6110,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   heads). **Launched to 30,000 on gpu3, code `run-d449fc4`: four blocks and width 256 (job ids in
   `launch-one-window-control-variants.log`, last two lines); waiter `kronlstm-predictor-sizes-30k`; end about 23:15,
   later if they run at the KronLSTM pace.** Quota: the bosun says the active account has room again.
+- 25 Dec 16:34 (by `date`): **Anton's go (655031993, 655033466, human decisions): "maybe we just stop it and start a new from
+  scratch that has all the goodies you mentioned?", "if you can afford it, why not, but we also need fancy
+  Schedule-Free AdamW and other goodies". The from-scratch megabase JEPA 7024693 (gpu12 card 1) is replaced by a new
+  one with Schedule-Free AdamW, `--level-weight 1.0`, `--cov-weight 25.0`, same sources and recipe otherwise.**
+  Answered 655033466 with the plan. **Steps owed, in order:** (1) the builder brings `--optimizer schedulefree`
+  (428dde9) onto the megabase code 1b10d59 (asked in that reply); (2) 20-step check on `launch-fresh-megabase-jepa.sh`
+  with the new code and flags, new output folder; (3) cancel 7024693 and submit in one command, comment with eta;
+  (4) readout waiters at 30,000 and 50,000 against the stopped run's kept checkpoints and the earlier megabase;
+  (5) the decision into `docs/DECISIONS.md` in the commit that acts on it. Rate 6e-4 unless the 23:15 readings say
+  higher; track encoder KronLSTM unless the combined runs (19:45 to 20:30) say otherwise. The writer (655032284):
+  megabase on all data sits 0.02 under the 18-genome megabase at 30,000, cause unknown; data kept.
+  gpu13 card 1 at 18:00 still takes the gentle supervised step. Quota free again (62 % at 16:25).
