@@ -5854,3 +5854,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   First step lines seen: 7024782 (two KronLSTM parts) step 950, 0.81 s a step; 7024843 (no regulariser
   term) step 1,150.
   04:27: `six-option-arms-30k` re-armed without the bank of 32 (pid 2583993, five arms).
+- 25 Dec 04:40 (by `date`): **The builder's check of tonight's runs (654883642, report
+  `review-25dec/live-runs-of-25-dec.md` in its scratch folder): no set-up fault; two things for me.**
+  - **The 32 bp run (7024737) is data-starved: 6 steps in 100 s at step 173,314 (about 16 s a step against
+    5.9 before), card 0 idle for 10 to 15 s at a time, my process alone on it, one core at 60 %, about 24 MB/s
+    read.** The megabase on card 1 and the 64 bp run keep their cards busy. Probably the cold page cache for
+    the 686 species stores (as on 14 Dec) plus tonight's load on the data disk. **Owed at 05:30: measure again
+    (`cf.csv` rows in 100 s; `nvidia-smi` samples of card 0). Still idle: ask the builder about preloading the
+    species stores. Correct the eta in the job comment and in the post to Anton (654877129 says 175,000 at
+    about 07:00; at 16 s a step it is about 11:00).**
+  - **Both supervised runs save only at an evaluation, now every 5,000 steps** (`genome-train` has no
+    save-between option at that code). 32 bp: decide at 05:30 between `EVALEVERY=2000` and leaving it. 64 bp
+    full run: saves at 135,000 at about 07:50; look then. Asked the builder for a cheap save option (reply
+    under 654883642).
+  - Weight-decay arms are confirmed from their optimiser state; clipping arms are not confirmable.
+  - A waiter waits for every arm of its group: if an arm dies, re-arm the group without it.
