@@ -5752,3 +5752,28 @@ everything is behind the 18-genome megabase run at equal steps.**
   to Anton in 654868085 as waiting for his word; D34 gives it; re-check every inherited setting, a short
   check first, and move it if the colleague's job on that node starts to use the card); the builder's four
   options as they arrive.
+- 25 Dec 03:50 (by `date`): **New session after the reset of 03:25 (handoff `handoff-25dec-0325.md` read; seat
+  taken from `~/desk`, held by the card).** Done since:
+  - **Three option arms sat pending on gpu8, gpu9 and gpu10: those nodes hold 191 GB, and two jobs at 64 GB
+    fill them.** Moved by `scontrol update ReqNodeList`: 7024698 (regulariser at three times) to gpu5, 7024700
+    (warm-up of 100) to gpu6, both run. 7024696 (no SADL term) went to gpu4, whose card 3 is dead (known since
+    13 Dec): cancelled, started again as 7024762 on gpu7. **gpu4 holds three usable cards; gpu8 to gpu10 take
+    more arms only with `MEM=28G`** (the launcher reads `MEM` now, backup `.bak-25dec-0345`; an arm's process
+    holds about 9 GB).
+  - **The 32 bp run of 8 Dec continues in place: job 7024737 on gpu12 card 0, from its `checkpoint.pt` at
+    173,000** (a copy kept as `checkpoint-step173000.pt`), `denovo/scratch32f-h50-s3.sbatch` with `ARM=T64
+    CARD=0 CODE=.worktrees/run-2810412 OUTDIR=.../N-SCRATCH32F-H50-S3-C15 SRC=<S2 checkpoint-step20000> START=20000
+    EVALEVERY=5000` and `CF=` the four `--cf-pairs` files, `--cf-weight 0.1 --cf-readout bench`, as the run's
+    manifest has them (the first try 7024736 stopped in a second: `CF` unset). `EVALEVERY` is new in the
+    launcher (backup `.bak-25dec`): 5,000 in place of 1,000, as the 64 bp full run. **Owed: its first step
+    line (the step it resumed at, s a step, loss near 1.2 to 1.7 held-out), then eta and `next=` in its
+    comment; move it if the colleague's interactive job on that node starts to use card 0.**
+  - **Six more one-option arms, 30,000 steps, code `run-1e6d75f`, seed 0 (launcher's `custom`):** 7024782 on
+    gpu1, KronLSTM track encoder and KronLSTM predictor together; 7024783 on gpu2, squared error alone as the
+    prediction loss (`--pred-loss mse`); 7024784 on gpu3, regulariser on the DNA side too (`--dna-reg 1`);
+    7024785 and 7024786 on gpu8, a third of the regulariser (`--reg-weight 0.3`) and a bank of 256 windows;
+    7024787 on gpu9, clipping at 0.3. No 20-step checks: **look at each one's first step line; the two
+    KronLSTM options together may not fit an 11 GB card.** No readout waiter is armed for these six, nor
+    for 7024762.
+  - Idle after this: one card each on gpu9 and gpu10 (28 GB of memory left on gpu10), kept for the builder's
+    four options. Inbox: nothing asked.
