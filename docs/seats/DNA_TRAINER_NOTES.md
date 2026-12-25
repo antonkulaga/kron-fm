@@ -5854,7 +5854,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   First step lines seen: 7024782 (two KronLSTM parts) step 950, 0.81 s a step; 7024843 (no regulariser
   term) step 1,150.
   04:27: `six-option-arms-30k` re-armed without the bank of 32 (pid 2583993, five arms).
-- 25 Dec 04:40 (by `date`): **The builder's check of tonight's runs (654883642, report
+- 25 Dec 04:28 (by `date`): **The builder's check of tonight's runs (654883642, report
   `review-25dec/live-runs-of-25-dec.md` in its scratch folder): no set-up fault; two things for me.**
   - **The 32 bp run (7024737) is data-starved: 6 steps in 100 s at step 173,314 (about 16 s a step against
     5.9 before), card 0 idle for 10 to 15 s at a time, my process alone on it, one core at 60 %, about 24 MB/s
