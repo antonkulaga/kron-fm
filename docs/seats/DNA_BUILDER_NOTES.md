@@ -1707,3 +1707,20 @@ when an earlier day matters; nothing in it is pending.
   655013524; GM12878 ATAC-seq ENCSR637XSC, 655081433), per-track table by direct message.
 - **Jobs at 22:39:** the direct run 7030840 at head step 23,000; agents' jobs queued (protein store, ten held-out
   biosamples).
+
+### State at 2026-12-25 22:50 CET: the redone GM12878 ATAC-seq track is being judged by a frozen model (jobs 7034286, 7034287)
+
+- **What:** the pipelines lead's redone track of ENCSR637XSC is channel 6 (`ATAC|GM12878`) of the 105-track ATAC-seq
+  store, whose ENCODE file is ENCFF603BJO (fold change over control). Job 7034286 predicts that channel on the 96
+  benchmark windows with the usual-recipe head run at 30,000 head steps on the megabase JEPA encoder at 150,000
+  (the board scorer with a one-track map); job 7034287 fetches ENCODE's bigWig (md5 checked against the store's
+  record) and compares on the 41 windows of chr8 and chr9.
+- **Declared before any number:** main measure Spearman over held-out cells (the units differ: fold change against
+  cut counts), second Pearson on log1p of the mean-scaled track; intervals from 2,000 resamples of windows; also
+  ENCODE against the redone track, and the redone track's two replicates against each other.
+- **Caveat to state with the result:** the model was trained on ENCODE's version of this track on other
+  chromosomes, so it leans towards ENCODE's shape; a redone track predicted as well is a good sign, one predicted
+  worse is not proof it is worse.
+- **Folder:** `$SCRATCH/kron-dna-build/pilot-tracks-vs-frozen-model/` (`compare.py`, per-window rows in the result
+  json). **The SEQC RNA-seq pilot has no counterpart in our stores** (reference RNA samples, not ENCODE
+  experiments), so only its source check is possible: say so to the lead with the ATAC table.
