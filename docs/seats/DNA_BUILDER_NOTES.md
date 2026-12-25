@@ -1225,3 +1225,31 @@ when an earlier day matters; nothing in it is pending.
   (the notes had grown to 705 kB, more than a session can read at its start).
 - **Jobs unchanged:** 7023409 and 7021893 run on small cards; scores 7023410, 7023411 (about 06:00) and 7021894
   (about 06:30) wait behind them.
+
+### State at 2026-12-25 01:37 CET: Anton asks whether all cards are used (654841567); four options are being built by agents for the trainer's idle small cards
+
+- **Answered Anton** (654841979 under 654841567, JEPA topic): no; the A100 cards of one node are both ours and busy,
+  one node's two are empty (one free by the kit's probe, one kept by the rigger's sentinel), one node is drained;
+  about 33 of the 40 small cards idle. The trainer answered too (654842293) and fills small cards with JEPA runs
+  around the one-window control (`all-conv-stop`, 0.438 under the linear readout at 30,000 steps): three more
+  seeds, the learning rate at half and at double, the 5-layer encoder with `--tiers top` (their job 7023753 on my
+  ba39db3, picked onto 1e6d75f; readout about 06:20).
+- **The split tonight (their 654842481, my answer 654843191):** they give a card to each built idea after a
+  20-step check; I hand over commit and flag. "On them we run out of built ideas before we run out of cards."
+- **Four Fable agents build, one worktree each (branches cut from main efce2e9, nothing pushed):**
+  `jepa-target-ema` (`--target-ema`: the JEPA's target from an averaged copy of the track encoder),
+  `jepa-optimizer-schedule-free` (`--optimizer schedulefree`, written in the repository, no new package),
+  `memory-rates-free-start` (the tiers' half-lives as starting values only, nothing pinned),
+  `xhead-layer-mix` (`--xhead-mix`: each head reads a learned mix of all core layers, equal to the last at the
+  start; for a head run on the frozen megabase JEPA encoder at 150,000 steps, control job 6998862, 0.542 at 10,000
+  head steps, rerun noise 0.015). Each reports its commit, its tests' job with pass and skip counts, and whether its
+  patch applies to the runs' code (1e6d75f; ac2fb50 for the head run).
+  **When each returns:** read its diff myself, check the test log's counts, push the branch, hand commit and flag
+  to the trainer in the JEPA topic (`done:`), add the row to the ideas file under "Running or queued" once the
+  trainer starts it. For `--xhead-mix` the head run is mine to launch (my launcher), with a guard on the
+  trained-parameter count.
+- **Not offered for a card:** the joint gene head on the frozen KronGenome encoder (its splice channels were weak
+  on the megabase JEPA encoder); the eCLIP store without controls and the supported splice stores wait for the
+  fresh run or Anton's word.
+- **Still open:** the trainer's push of main (the watcher runs); the review waits for Anton's word; scores at
+  about 06:00 and 06:30.
