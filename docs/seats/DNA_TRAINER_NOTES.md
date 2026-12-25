@@ -6269,3 +6269,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   board at 10,000 about 01:20; 64 bp evaluation at 145,000 about 05:30; hold-out runs end about 05:35; 32 bp
   evaluation at 185,000 about 07:30 (if low again: per-assay rows, ask the builder about the head stores).
   Before 27 Dec 15:00: ask Anton which run takes the direct-read run's card (candidates in the state post).
+  23:55: the builder answered (655125290): the linear predictor with Schedule-Free is on branch
+  `linear-predictor-and-schedule-free-on-run-code`, 67ee04c (tests in job 7034823; guard: `--pred-layers 0` gives
+  49,280 predictor parameters per source); the combined run still waits for Anton's word, and needs a worktree
+  `run-67ee04c` and a 20-step check first. The readout of the 597 hidden channels comes as an option on 1e6d75f in
+  the morning of 26 Dec; the answer is the hold-out run against the control on those channels.
