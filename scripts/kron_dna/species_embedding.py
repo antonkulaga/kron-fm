@@ -22,7 +22,8 @@ complemented), runs the encoder's tower and core (``jtrack.dna_states``, no cont
 model has a context table), and keeps two poolings per gene: the cell that holds the first transcribed base, and
 the mean over that cell and ``--half`` cells (31: 1,984 bases at 64 per cell) on either side. One file per genome
 (``vec`` [genes, 2, d]), written whole, so a requeued job resumes at the next genome. ``--fresh``: the same
-architecture with newly drawn weights. The species vector is the mean over genes.
+architecture with newly drawn weights. ``--shard I/N`` gives a job every N-th species. The species vector is the
+mean over genes.
 
 **Baselines.** ``composition``: per gene, GC share and the 16 dinucleotide shares of the same oriented window, over
 the 4 kb around the start and over the whole window (34 numbers). Body mass alone. The ``--fresh`` encoder.
@@ -147,6 +148,14 @@ def bases_of(genome: str) -> np.ndarray:
     return np.memmap(interim_dir("genome", genome) / "bases.u8", dtype=np.uint8, mode="r")
 
 
+def shard_of(species: list[dict], shard: str) -> list[dict]:
+    """``I/N``: every N-th species from the I-th on, so N jobs share one output folder without meeting."""
+    i, n = (int(v) for v in shard.split("/"))
+    if not 0 <= i < n:
+        raise ValueError(f"--shard {shard}: I/N with 0 <= I < N")
+    return species[i::n]
+
+
 def save_whole(path: Path, **arrays) -> None:
     tmp = path.with_name(path.name + f".tmp{os.getpid()}.npz")
     np.savez(tmp, **arrays)
@@ -210,7 +219,8 @@ def panel(out: Path, orthologs: Path = typer.Option(...), species: Path = typer.
 
 @app.command()
 def embed(out: Path, panel: Path = typer.Option(...), checkpoint: str = typer.Option(...), fresh: bool = False,
-          batch: int = 8, half: int = 31, dtype: str = "fp16", seed: int = 0) -> None:
+          batch: int = 8, half: int = 31, dtype: str = "fp16", seed: int = 0,
+          shard: str = typer.Option("0/1", help="I/N: this job's share of the species")) -> None:
     import torch
     species, genes, per, window = read_panel(panel)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -226,7 +236,7 @@ def embed(out: Path, panel: Path = typer.Option(...), checkpoint: str = typer.Op
         context="no id given: the nuclear row (0) for every species" if ctx is not None else "the model has none"),
         indent=1))
     t0, done, windows = time.time(), 0, 0
-    for sp in species:
+    for sp in shard_of(species, shard):
         path = out / f"{sp['genome']}.npz"
         if path.exists():
             continue
@@ -245,10 +255,10 @@ def embed(out: Path, panel: Path = typer.Option(...), checkpoint: str = typer.Op
 
 
 @app.command()
-def composition(out: Path, panel: Path = typer.Option(...), flank: int = 2000) -> None:
+def composition(out: Path, panel: Path = typer.Option(...), flank: int = 2000, shard: str = "0/1") -> None:
     species, genes, per, window = read_panel(panel)
     out.mkdir(parents=True, exist_ok=True)
-    for sp in species:
+    for sp in shard_of(species, shard):
         path = out / f"{sp['genome']}.npz"
         if path.exists():
             continue
@@ -258,7 +268,7 @@ def composition(out: Path, panel: Path = typer.Option(...), flank: int = 2000) -
             p = tss_position(r["tss_offset"], window, r["strand"])
             vec.append(np.stack([composition_of(codes[max(p - flank, 0):p + flank]), composition_of(codes)]))
         save_whole(path, vec=np.stack(vec), genes=np.array(genes, dtype=np.int64))
-    typer.echo(f"composition of {len(species)} genomes -> {out}")
+    typer.echo(f"composition of shard {shard} of {len(species)} genomes -> {out}")
 
 
 # ------------------------------------------------------------------------------------------------------ analysis

@@ -74,6 +74,15 @@ def test_composition_counts_known_bases_alone():
     assert c[1 + 1 * 4 + 1] == pytest.approx(1 / 4)
 
 
+def test_shards_cover_every_species_once():
+    sp = [dict(genome=f"g{i}") for i in range(7)]
+    parts = [se.shard_of(sp, f"{i}/3") for i in range(3)]
+    assert sorted(s["genome"] for p in parts for s in p) == sorted(s["genome"] for s in sp)
+    assert se.shard_of(sp, "0/1") == sp
+    with pytest.raises(ValueError):
+        se.shard_of(sp, "3/3")
+
+
 def test_ranks_and_scores():
     assert se.ranks(np.array([3.0, 1.0, 3.0, 2.0])).tolist() == [2.5, 0.0, 2.5, 1.0]
     assert se.spearman(np.array([1.0, 2, 3, 4]), np.array([1.0, 4, 9, 20])) == pytest.approx(1)
