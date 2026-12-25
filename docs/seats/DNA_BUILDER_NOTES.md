@@ -1562,3 +1562,26 @@ when an earlier day matters; nothing in it is pending.
 - **The protein store** cannot enter a JEPA run today (per codon, sparse, signed; the track table has no
   per-cell mask). Its agent now builds a value store with no value where there is no codon and a per-cell mask
   in the JEPA; told the trainer (655028587).
+
+### State at 2026-12-25 16:38 CET: the direct-reading result is verified and posted (655035020); it runs on to 30,000; the sample embedding failed as built
+
+- **Posted to Anton** (655035020 under his 655030403, human decisions): heads reading the last encoder layer
+  directly 0.629 against the usual recipe 0.542 at 10,000 head steps, +0.087 [+0.062, +0.109]; scorer check
+  passed (7030609: 0.542 by both checkouts, +0.000); the later encoder level (0.542 against 0.542); the layer mix
+  level with the direct run (0.628 against 0.629, -0.001 [-0.006, +0.005]; the heads kept the last layer at 0.89
+  to 1.03, earlier layers under 0.1).
+- **Running:** **7030840**, the direct run continued from 10,000 to 30,000 head steps (same folder; control 0.598
+  at 30,000). **Owed and NOT started, though the post says "started now": its gene finding at 10,000** (the
+  genes-eval job on `checkpoint-step10000.pt` of the direct run with the checkout
+  `.worktrees/xhead-layer-mix`): start it and, if it cannot be scored with that checkout, say so in the topic.
+  Then scores at 20,000 and 30,000 with `score-any.sbatch`.
+- **Sample embedding (agent's report, commit 86ee14d on `jepa-sample-embedding`):** one channel at a time through
+  the track encoder finds the same biosample at 0.131 top-1, the raw signal of the same windows at 0.426; across
+  assays 0.015 against chance 0.023. The plain version fails; a learned sample-level encoder is not designed.
+  Results `$SCRATCH/kron-dna-build/jepa-sample-embedding/megabase-step300000/`.
+- **Anton decided** (human decisions, the trainer's 655034197): the from-scratch megabase JEPA is replaced by a
+  new one with Schedule-Free AdamW and the two regulariser changes. The trainer's.
+- **frida asked for Anton** what he must type for the upload; answered by session message: nothing is published,
+  no prompt is open, his own words in this session or the one command in a terminal.
+- **Agents still out:** the latent variant score, the cross-species lifespan, the protein store's way in, the
+  hold-out lists (its three 20-step checks completed).
