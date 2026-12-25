@@ -112,9 +112,24 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     assert "cds_exon_f1_hmm" in r["annotations"]["new"] and "cds_exon_f1_hmm_frame" not in r["annotations"]["new"]
     # a frame head's saved logits beside the label's: rescore decodes with them too (no card)
     np.save(out / "m.frame.npy", np.zeros((2, 131072, 6), dtype=np.float16))
+    seen, real = set(), GE.hmm_exons              # what each decode with the frame output was called with
+
+    def recorded(*a, **k):
+        if k.get("frame") is not None:
+            seen.add((k.get("frame_w", 1.0), k.get("cds_w", 1.0), k.get("intron_w", 1.0)))
+        return real(*a, **k)
+    monkeypatch.setattr(GE, "hmm_exons", recorded)
     GE.rescore(out, "m", labels=labs, windows_csv=None)
+    monkeypatch.setattr(GE, "hmm_exons", real)
     again = json.loads((out / "m.genes.json").read_text())["annotations"]["new"]
     assert "cds_exon_f1_hmm_frame" in again and again["cds_exon_f1_hmm"] == r["annotations"]["new"]["cds_exon_f1_hmm"]
+    # the frame output is read at weight 1 and at the sweep's small weights, by the plain and the light decoder
+    assert seen == {(1.0, 1.0, 1.0), (1.0, GE.HMM_LIGHT, GE.HMM_LIGHT), (GE.HMM_FRAME_SOFT, 1.0, 1.0),
+                    (GE.HMM_LIGHT_FRAME_SOFT, GE.HMM_LIGHT, GE.HMM_LIGHT)}
+    # a frame head that says nothing (zeros) costs nothing at any weight: each reads what its decoder reads without it
+    assert again["cds_exon_f1_hmm_frame_soft"] == again["cds_exon_f1_hmm_frame"] == again["cds_exon_f1_hmm"]
+    assert again["cds_exon_f1_hmm_light_frame_soft"] == again["cds_exon_f1_hmm_light_frame"] == again["cds_exon_f1_hmm_light"]
+    assert 0 < GE.HMM_LIGHT_FRAME_SOFT < GE.HMM_FRAME_SOFT < 1
     # a joint gene head (structure 14 + splice 4 + frame 6 as one head, no splice or frame head of its own): the
     # scorer takes the splice and frame logits from its channels 14-17 and 18-23
     cfg_j = G.KronGenomeConfig(**{**cfg.to_dict(), "xheads": [["genes", 24]]})

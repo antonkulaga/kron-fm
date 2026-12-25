@@ -5558,7 +5558,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   **Owed at about 22:00: gene finding of both (jobs 7020265, 7020364; `gene_pairs.py LABEL CONTROL` with the
   same labels as the 24-track rows) and their variant shards, added under 654782601.**
   **The builder's combined 1 Mb list is in (654779149), folder
-  `$SCRATCH/kron-dna-build/jepa-sources-fresh-megabase/`: 1,537 sources, 675 species with reading
+  `kron-dna-build/jepa-sources-fresh-megabase/` beside the scratch folder: 1,537 sources, 675 species with reading
   frame (`pdab_pdgenome11` has no 1 Mb sequence), shares as astra's table; 40 steps at 131 kb ran on code
   1b10d59, every source gives a 1 Mb window; per-CpG estimated at 41 GB at 1 Mb, so out.** Recipe post edited
   with it (backup `.bak-24dec-2032`), answered 654781158.
@@ -5572,3 +5572,119 @@ everything is behind the 18-genome megabase run at equal steps.**
   steps, about 25 min: loss finite, memory under 40 GB, s a step, the record's shares), then `run`; release or
   re-point 6980109 only if he chose the other card. D34 with his words.**
   Tests 7019602 at 54 % at 20:40: end about 21:25.
+- 25 Dec 00:15 (by `date`): **The session processed no wakes from about 20:45 to 00:05 (the weekly Fable window
+  stood at 100 % for a time; the person typed "continue" at 00:05).** Done since:
+  **Main pushed: c5925ff at 00:10** (suite 7019602 on the merged main: 1,487 passed, 114 skipped, 73 minutes;
+  origin's six ideas-file commits merged first, documents only); said under 654770583 (654826569).
+  **Gene finding of the two head runs at 30,000 posted under 654588433 as 654826984
+  (`S/posts/track-heads-and-last-layer-at-30k-genes.md`):** track heads in every group, exact exons 0.225
+  against 0.215 (7 of 9), genic F1 0.733 against 0.726 (8 of 9); last layer 0.298 against 0.307 (2 of 9).
+  **Tenth of the rate at 20,000 head steps: its 24-track job 7022630 is done, but the frozen control had no
+  row at 20,000.** Submitted on gpu9: 7023028 (24 tracks, label `jepa150k-frozen-heads-20k`, checkpoint
+  `kron-dna-build/heads-on-frozen-encoders/fresh-heads-on-the-frozen-megabase-jepa-encoder-at-150000-steps/checkpoint-step20000.pt`)
+  and 7023029 (its gene finding). **Owed at about 01:15: `pair2.py
+  jepa150k-encoder-at-a-tenth-of-the-rate-heads-20k jepa150k-frozen-heads-20k` and `gene_pairs.py` with the
+  same labels, one reply under 654588433.**
+  **The builder's `hmm-frame-weight-chosen` (27af3c9; 654808735) is merged locally as 6eb4da4, NOT pushed:
+  suite job 7023030 (`S/logs/kron-dna-tests-main-with-frame-weight-decoders-7023030.out`, started 00:12, about
+  01:30). Pass: `git push origin main`, one line under 654808735. Failure in its tests: tell the builder,
+  `git revert -m 1 6eb4da4`, test, push. The suite runs in the clone: no code change in the working tree
+  until it ends.**
+  **Species id for the JEPA encoder (the builder's branch `jepa-species-id` 03adf11, 654801894; not merged,
+  worktree `.worktrees/run-03adf11`): new arm `with-species-ids` of
+  `S/jepatracks/launch-everything-131kb-gene-annotation-pair.sh` (backup `.bak-25dec-0015`; `OUT` may now come
+  from the environment), list `S/jepatracks/sources-masked-dnase-21dec-with-species-ids/` made by the
+  builder's `add-contexts.py` from the twin's own list (only `context` differs, checked; 36 ids; `mito-v2`
+  has no rule and stays at row 0), `--contexts 256`. Control reused: `everything-131kb-twin` at 30,000
+  (0.426). 20-step check 7023061 on gpu10 (folder `everything-131kb-with-species-ids.check-20-steps`).**
+  **On its exit 0 (loss finite, rows moved): the same command without STEPS, KEEP and OUT, `EXCLUDE` leaving
+  one node; a readout waiter on code `run-03adf11` (the older probe code does not know the ids); announce in
+  JEPA with the time (about 6.7 h). Plan of the reading: the linear readout against the twin, the same
+  readout with every id set to row 0 (does the benchmark feel the id at all?), then gene finding under a
+  10,000-step head run, which needs `jepaheads/convert.py` to carry `context.weight` and the head run's
+  `--genome` ids to be these (the builder's two points).**
+  Daily line posted (654827306).
+- 25 Dec 00:40 (by `date`): **Species-id check 7023061: exit 0, loss finite, 6.0 GB. The 30,000-step run is
+  7023483 on gpu10 (`EXCLUDE` leaving gpu10), started 00:38, ends about 07:35; readout waiter pid 146137
+  (`S/jepatracks/probe_when_code.sh`, new: the readout's code and context from the environment; code
+  `run-03adf11`, context 1,048,576 as every readout against the twin), result
+  `probe-everything-131kb-with-species-ids-30k-against-twin.json`. Announced as 654832013 under 654801894.**
+  **Tenth of the rate at 20,000 head steps, 24 tracks: 0.560 against the frozen control's 0.585, -0.025
+  [-0.045, -0.004], ahead on 6 of 24.** Its post waits for the control's gene finding (7023029, about 01:05).
+  Suite 7023030 started 00:27 after waiting on the core cap: about 01:40. The builder put efce2e9 (one row of
+  an ideas file) on origin's main: merge it before the push.
+  **Reset taken at 315,000 tokens. Handoff: `handoff-25dec-0040.md` in the scratch folder.**
+- 25 Dec 00:58 (by `date`): **New session after the reset of 00:40 (handoff `handoff-25dec-0040.md` read; seat
+  taken from `~/desk`).** Done since:
+  **5-layer JEPA posted in JEPA under 654768679 as 654835268 (`S/posts/five-encoder-layers-at-30k.md`): 0.427
+  against the 9-layer control's 0.438 at 30,000 steps, -0.012 [-0.017, -0.004], ahead on 8 of 24 tracks;
+  PRO-cap, polyA and total RNA down, ATAC-seq and histone not told apart; 0.53 s a step against 0.75.** Job
+  7019868 ended 00:50 with its `checkpoint-step30000.pt`; readout 7023546 took 4.5 minutes. Row added to the
+  kept table `jepa-experiments` (backup `.bak-25dec-0057`). Closed; no further run started on it (a 5-layer
+  encoder that keeps the long heads is the builder's to ask for).
+  Megabase JEPA at step 294,250 at 00:44, 1.01 s a step: ends about 02:25.
+  Species-id run 7023483: record written 00:46, no step logged at 00:57 (the check needed 24 minutes for its
+  20 steps, the compile in them). **Owed: its pace from the first logged steps.**
+- 25 Dec 01:05 (by `date`): **Tenth of the rate at 20,000 head steps posted under 654588433 as 654836316
+  (`S/posts/tenth-of-the-rate-at-20k.md`): 24 tracks 0.560 against the frozen control's 0.585, -0.025
+  [-0.045, -0.004], ahead on 6 of 24; exact exons 0.318 against 0.301 (5 of 9 species), intron bases ahead on
+  9 of 9.** Pace 43 to 45 minutes per 1,000 head steps (22,000 at 00:40): 30,000 at 06:25 to 06:50; job comment
+  updated (`next=` the last reading at about 08:00). Owed then: `pair2.py` and `gene_pairs.py` with the labels
+  `...-heads-30k` against `jepa150k-frozen-heads-30k`, and check that `keep_final_step.sh` (pid 1359939) made
+  `checkpoint-step30000.pt`.
+  State post brought to 01:05 (backup `state.md.bak-25dec-0102`): the 5-layer result, the tenth at 20,000, the
+  gene rows of the two head runs, the species-id run. Still to add there: main pushed, the megabase at 300,000.
+  Species-id run: step 50 at 10.5 s a step with the compile in it; the steady pace is still owed.
+- 25 Dec 01:12 (by `date`): **The builder's caution (654836667, with its correction 654830428): two head runs
+  of the same settings and seed differ by +0.015 on the 24 tracks at 10,000 head steps (and -0.010 at 5,000),
+  with a window interval clear of zero. So the interval over the windows does not cover the noise between
+  runs; for the JEPA linear readout that noise is not measured.** Acted on:
+  **Both posts of tonight rewritten in place** (`edit dna-trainer ID --file`; backups `.bak-25dec-0110`,
+  `.bak-25dec-0112`): the 5-layer post 654835268 now says "0.012 lower, we cannot yet tell whether that is a
+  real loss"; the tenth-of-the-rate post 654836316 says "0.025 lower, too little to call it behind". The kept
+  table `jepa-experiments` got a paragraph on how far to trust its verdicts and the 5-layer row reworded; the
+  state post the same two bullets. **From now on: a head-run difference on the 24 tracks is called ahead or
+  behind only when well beyond 0.015; the builder's repeat (7021893) gives the noise at 30,000 head steps at
+  about 06:50, and the tenth of the rate's last row is read against it.**
+  **Two small-card runs prepared (D30; small cards gpu3 to gpu9 stood idle at 01:06), 20-step checks running:**
+  1. 5-layer JEPA that keeps the six heads at 30 to 300 kb: the builder's `--tiers top` (branch
+     `jepa-tiers-top`, ba39db3 = main efce2e9 + one commit, not merged; worktree `.worktrees/run-ba39db3`),
+     launcher `S/jepatracks/launch-one-window-5-encoder-layers-long-heads.sh check|run`, folder
+     `all-conv-stop-depth5-long-heads`, check 7023654 on gpu7. Controls reused: `all-conv-stop-depth5` (0.427)
+     and `all-conv-stop` (0.438). Before `run`: the check's record equals the 5-layer run's but for `code` and
+     the tier rows.
+  2. A second run of the 9-layer control with seed 1, to measure the noise between two JEPA runs under the
+     linear readout: launcher `S/jepatracks/launch-one-window-9-layer-control-second-seed.sh check|run`, code
+     `run-1e6d75f`, folder `all-conv-stop-second-seed`, check 7023658 on gpu6. Before `run`: the record equals
+     `all-conv-stop`'s but for `code`, `seed` and the fields 671939e did not write. Said to Anton in the
+     5-layer post with the offer to cancel (a repeat on a small card; D29 names A100 cards).
+  **Owed: on each exit 0 the `run`, a readout waiter (`probe_when2.sh NAME layers-9 ...` at 30,000; for the
+  second seed also at 10,000), the announcement under 654836667 with the times, rows in the state post.**
+  A waiter for the megabase's row before the normalisation at 300,000 was missing: armed
+  (`lcprobe_when.sh megabase-everything-300k ...`, log `lcprobe_when-megabase-everything-300k.log`).
+  Species-id run: 0.81 s a step at step 300, 6.6 GB: ends about 07:40, as announced.
+- 25 Dec 01:33 (by `date`): **Anton asked in JEPA at 01:26 (654841567): "are we using all GPU-s we can to work
+  on JEPA and KRONGenome improvements?" Answered 654842293 (`S/posts/reply-anton-are-we-using-all-gpus.md`):
+  no; gpu13's two A100 cards busy; gpu12's two A100 cards read 0 MiB at 01:28 under bp2260's interactive job
+  6922709 (the rigger's sentinel file `rigger/cards/gpu12.csv` on the data disk; only Anton's word to the
+  colleague or the admins gets a card back); gpu11 drained; 33 of 40 small cards idle.** In it the red ask
+  for the recipe again (a yes before about 02:20 takes the megabase's card at 02:30).
+  **Started on small cards since 01:18 (all `S/jepatracks/`, 30,000 steps, code `run-1e6d75f` unless said):**
+  - second seed of the one-window control, seed 1: 7023720 on gpu6, `all-conv-stop-second-seed`, started 01:20,
+    ends about 07:35 (0.75 s a step); its check's record equalled the control's but for code and seed;
+  - 5-layer JEPA that keeps the long heads: 7023753 on gpu7, `all-conv-stop-depth5-long-heads`, started 01:28,
+    ends about 06:05. **Its code is `.worktrees/run-1e6d75f-tiers-top` (local commit ae6a6c9 = 1e6d75f + the
+    builder's ba39db3 picked onto it; a run worktree, never for main):** the first check on ba39db3 itself
+    ran on today's main, far from the first 5-layer run's code; on the picked code the record differs from the
+    first 5-layer run's in the tier rows alone. The folder of that first check is kept without its checkpoints
+    (`...check-20-steps-on-ba39db3`);
+  - third and fourth seed (seeds 2, 3): 7023775 on gpu3, 7023776 on gpu4, `all-conv-stop-third-seed`,
+    `all-conv-stop-fourth-seed`, launcher `launch-one-window-control-variants.sh ARM [check]` (NODE=gpuN);
+  - learning rate half (1e-4) and double (4e-4): checks 7023777 on gpu5, 7023778 on gpu8. **On exit 0:
+    `NODE=gpu5 ./launch-one-window-control-variants.sh lr-half`, `NODE=gpu8 ... lr-double`, then waiters.**
+  **Readout waiters armed (`probe_when2.sh`, pids): second seed alone at 10,000 and 30,000 (613708, 613709);
+  the four seeds together at 10,000 and 30,000 (742030, 742029; `probe-four-seeds-10k.json`, about 04:00;
+  `probe-four-seeds-30k.json`, about 08:15); long heads at 30,000 against the 9-layer control (704995) and
+  against the first 5-layer run (704996), about 06:25.** Read the four seeds as the spread of one setting
+  (range and sd of the four scores), then re-read the table's rows of about 0.01 against it.
+  Said to the builder under 654836667 (654842481), with the ask for its next built ideas for idle cards.
