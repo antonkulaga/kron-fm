@@ -6141,3 +6141,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   ends near 18:40, not 18:00. The builder agreed (655046125) that the next long head run reads the encoder directly
   if exons hold; its launch line has not come yet. Gene finding 7031153 is on its sixth species of nine. Three of the
   seven regulariser-weight runs finished 30,000 steps (7028230, 7028231, 7028233).
+- 25 Dec 18:09 (by `date`): **Seven regulariser weights at 30,000 (7031383, `probe-regulariser-weights-30k.json`, posted in
+  JEPA, source `S/posts/regulariser-weights-30k.md`), against control 0.438:** twenty times the covariance term
+  0.469, +0.030 [+0.019, +0.040]; a fifth of the level term with five times the covariance term 0.453, +0.015
+  [+0.007, +0.019]; three times the covariance term 0.451, +0.013; half the level term 0.446, +0.007; a twentieth
+  of the level term with twenty times the covariance term 0.445, +0.007; a twentieth of the level term 0.441,
+  +0.003; no level term 0.439, +0.000. **The two gains do not add. For the megabase restart: `--cov-weight 100`
+  with the level term left at 5, in place of level 1 with cov 25, unless the KronLSTM combined runs say otherwise.**
+  **just-pipelines (655053011): ENCSR114HGS (two of the 24 benchmark tracks, _M and _P) holds uncapped RNA by
+  ENCODE's own description; every 24-track score includes it; the builder checks the store and the benchmark.
+  Owed: a 22-track reading beside the 24 once the builder confirms.** Owed still: kept table rows, state post.
