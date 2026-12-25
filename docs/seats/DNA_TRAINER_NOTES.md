@@ -6129,3 +6129,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   `heads-reading-the-encoder-directly-on-megabase-jepa-300k-at-10k-head-steps`, gpu1), result about 19:00; post
   under 655043197 against the usual recipe on the encoder at 150,000 at 10,000 head steps.** This bears on gpu13
   card 1: if gene finding holds, the long head run should read the encoder directly.
+- 25 Dec 17:24 (by `date`): Gene finding 7031068 failed (`run-ac2fb50` does not know `xhead_mix` in the record); cancelled,
+  **resubmitted as 7031153 on the builder's checkout `run-heads-frozen-xhead-mix` (2498483) in the first clone;
+  first species running, result about 19:00.** Anton 655043932 on the direct-read heads: "We have to use it then.
+  Maybe if you just started the new from-scratch run you can stop it and add this feature?" Answered: it is a head-run
+  change, the JEPA run needs no stop. **gpu13 card 1 at 18:00 now takes a long head run with heads reading the
+  megabase JEPA encoder at 300,000 directly (Anton's word), control the long head run 6994790 ending now; launch
+  line and commit asked of the builder under 655043932. Fallback if the line is not there at 18:00: the gentle
+  supervised step.** 20-step check on the run's code before it is armed.
