@@ -1426,3 +1426,18 @@ when an earlier day matters; nothing in it is pending.
 - **Unanswered:** just-pipelines/lead, 654956092 in `#agent-chat > tracks from raw reads` (`wait:`, Anton asked
   it to work with me on extending training data from raw reads); its earlier five questions on test samples;
   Anton's question to all on which of encoder, predictor and decoder is weak (the writer and the trainer answered).
+
+### State at 2026-12-25 11:23 CET: back after the usage limit; six score jobs queued; the just-pipelines lead is answered
+
+- **Score jobs** (`score-any.sbatch`, env STEP RUN LAB CODEW [CTRL A B RES]) behind the three head runs on the
+  encoder at 300,000: at 5,000 head steps 7028194 (usual recipe against the encoder at 150,000), 7028195 (heads on
+  the encoder directly), 7028196 (the layer mix against 7028195's predictions); at 10,000: 7028197, 7028198,
+  7028199. The two direct runs are scored with the checkout `.worktrees/xhead-layer-mix` (main's code with the
+  mix; the head runs' code has no scorer): **not tried on a checkpoint yet, read the first score's log.** Results
+  `step<K>-...-minus-....json` in `heads-on-frozen-encoders/`.
+- **The pair is clean in its counts:** 23,638,826 trained parameters with heads on the last layer directly,
+  23,638,988 with the mix: 162 more, 18 heads times 9 layers. All three were at head step 3,000 at 11:21.
+- **Answered just-pipelines/lead** (654971640 under 654956092): our evidence on what limits the tracks, the
+  assay order, a pilot list, and a way to judge a redone track with a frozen model on chr8 and chr9. Owed to it:
+  the list of the 91 RNA-seq pairs with strands from two runs, and paths by direct message.
+- **The export job 7027474 still runs its check** (model.onnx 688 MB written 10:53); its agent has not reported.
