@@ -6229,3 +6229,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   22:15: check (3) done: `eval_fixed.csv` of `N-SCRATCH32F-H50-S3-C15` gives 1.6802 at 170,000 and 1.6762 at
   180,000, so the masked-base side is unharmed (said in genomic benchmarks). Checks (1) and (2) remain; also look
   at the in-log head scores' store list before and after the restart.
+- 25 Dec 23:05 (by `date`): **Schedule-Free rates at 30,000 posted (`S/posts/schedule-free-rates-30k.md`): 6e-4
+  0.482, 1.2e-3 0.478, 2e-3 0.471 (22 tracks 0.492, 0.492, 0.481), all ahead, not told apart; the megabase run
+  keeps 6e-4. A hundred times the regulariser 0.443, +0.005 [-0.013, +0.033], not told apart.**
+  **Context at about 305,000 tokens: reset. Handoff: `S/handoff-25dec-2305.md`.**
