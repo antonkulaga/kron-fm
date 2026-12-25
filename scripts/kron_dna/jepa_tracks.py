@@ -995,6 +995,8 @@ def probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
           untrained: list[str] = typer.Option([], help="LABEL=CHECKPOINT: that architecture with fresh weights"),
           context: int = typer.Option(131072, help="bases given to the model, centred on each 131 kb window"),
           against: str = typer.Option("", help="a label: paired differences to it"),
+          fit_windows: int = typer.Option(0, help="fit the ridge on this many of the fit windows, drawn with "
+                                                  "--seed (0: all of them); for a curve of score against fit size"),
           dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
     dev = torch.device("cuda")
     torch.cuda.init()
@@ -1008,6 +1010,10 @@ def probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
     target = torch.from_numpy(np.log1p(np.load(f"{b}/track24/target_128bp.npy")[:, :, [chan[n] for n in names]]
                                        .astype(np.float32)))                    # [96, 1024, 24]
     fit = [i for i in range(len(win)) if i not in set(held)]
+    if fit_windows:
+        if not 5 <= fit_windows <= len(fit):
+            raise typer.BadParameter(f"--fit-windows must be 5 to {len(fit)}")
+        fit = sorted(np.random.default_rng(seed).choice(fit, fit_windows, replace=False).tolist())
     dev_w = fit[::5]
     tr_w = [i for i in fit if i not in set(dev_w)]
     gen = Genome()
