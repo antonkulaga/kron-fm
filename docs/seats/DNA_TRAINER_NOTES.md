@@ -5869,3 +5869,4 @@ everything is behind the 18-genome megabase run at equal steps.**
     under 654883642).
   - Weight-decay arms are confirmed from their optimiser state; clipping arms are not confirmable.
   - A waiter waits for every arm of its group: if an arm dies, re-arm the group without it.
+- 25 Dec 04:40 (by `date`): Four seeds at 10,000 steps (7025030): 0.387, 0.379, 0.388, 0.392; range 0.013, sd 0.006. Posted in JEPA (`S/posts/four-seeds-10k.md`). Owed with the 30,000 reading: re-read the table's rows of about 0.01 against the noise, and a row in the kept table.
