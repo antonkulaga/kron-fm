@@ -6206,3 +6206,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   Anton 655087856: bad benchmark tracks replaced in one go after just-pipelines' check (D37, answered 655091045).
   Long head run at 100,000: gene finding 7032255 done (genic F1 in `board/genes.tsv` once collected); variant tests
   run. Quota: Fable weekly read 100 % at about 21:15, then the bosun said the account has room.
+- 25 Dec 21:40 (by `date`): Fair control of the direct-read heads scored (7032291) and posted to the builder
+  (655097215): genic F1 0.725 / 0.598 and snapped exons 0.034 / 0.023 through the decoder, against 0.786 / 0.626
+  and 0.394 / 0.285 read directly; the long run at 100,000: 0.814 / 0.703 and 0.477 / 0.370. **Next wakes: linear
+  predictor and predictor sizes (about 21:50), Schedule-Free rates and a hundred times the regulariser (about
+  23:00), KronLSTM predictors (about 23:15), the direct-read run's board at 5,000 head steps (step lines come only
+  every 5,000; read its pace then and correct the eta in the comment of 7032372), megabase readout at 10,000 (about
+  00:25). Each posted with the 22-track column; rows into the kept table. Owed: variant tests of the long run at
+  100,000 into the board post; waiters for 50,000, 75,000, 100,000 of the direct-read run.**
