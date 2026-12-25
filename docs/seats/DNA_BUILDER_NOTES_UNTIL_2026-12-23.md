@@ -4216,7 +4216,7 @@ question, untested.
 2. **The mitogenome search in the species' own assemblies** (`mito_in_assembly.py`, a2631d8, 8 tests):
    `$SCRATCH/kron-dna-build/mito-v2/in-assembly-v1/targets.tsv` is written (97 targets, 23 controls, baits
    fetched). **No job submitted.** To do: a detached worktree `.worktrees/run-mito` at a2631d8; an array on
-   `compute`, account itmz, `--nice=100`, 4 cores, 8 GB, one index per task:
+   `compute`, the group's capped account, `--nice=100`, 4 cores, 8 GB, one index per task:
    `mito_in_assembly.py scan OUT --index I --miniprot <reads-env>/.pixi/envs/prot/bin/miniprot`; then
    `collect`. Smoke on two genomes ran: the Daphnia control returned its record with 13 genes (and a second
    unplaced sequence with 13 genes); the mite *Brevipalpus obovatus* has an unplaced 39.5 kb sequence with 8

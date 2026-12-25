@@ -1018,7 +1018,7 @@ when an earlier day matters; nothing in it is pending.
 - **Still out:** the agent on the frame weight in the exon decoder (folder `frame-weight-in-exon-decoder/`).
 - **Slips of this session:** two commands printed megabytes of JSON (a store record with its scales); cap every
   print of a record. A sampler check started on the login node at a load of 52 was killed and sent to `compute`
-  (`itmz`, nice 100: started at once, where `test` sat on Priority).
+  (the group's capped account, nice 100: started at once, where `test` sat on Priority).
 
 ### State at 2026-12-24 20:32 CET: before a reset (context past 320,000 tokens); 831 genomes posted; five head-run scripts fixed
 
