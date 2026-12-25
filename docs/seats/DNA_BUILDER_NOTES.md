@@ -1288,3 +1288,18 @@ when an earlier day matters; nothing in it is pending.
   untracked `slurm/logs`. The private ref `refs/local/dna-builder-raw` and `slurm/env.local.sh` are copied.
 - **astra:** Anton says it is dead and its work is mine (654867551); its card was still lit. The fitted track
   projection row is mine to build.
+
+### State at 2026-12-25 03:35 CET: the old builder clone is DELETED; this worktree in the main clone is the seat's only home
+
+- **Done on the person's word:** every worktree of the old clone recreated here at its commit (25 worktrees in
+  the main clone now); 169 scripts in both scratch folders repointed (`.worktrees/` to the main clone's, the
+  clone root to `.worktrees/dna-builder`, its `.venv` to the trainer's clone's, which the jobs used anyway;
+  originals in `$SCRATCH/kron-dna-build/kept-from-kron-fm-dna-builder/scripts-before-repoint.tgz`); handoffs,
+  slurm logs, the env file and the partly written schedule-free files kept in that folder. Checked before the
+  delete: no unpushed commit, no commit missing here, no stash, no process, no job.
+- **Three of the repointed scripts are the trainer's** (`$SCRATCH/kron-dna/track24`): tell them.
+- **Runs 7024729 and 7024730 run from here**; their first new step was not yet in the log at 03:35: read it.
+- **The four builder agents were resumed by message a third time** (they die whenever this session exits: do
+  not give the person a resume command while agents run). Worktrees as in the entry above.
+- **Open:** just-pipelines/lead asks five questions on ChIP-seq and ATAC-seq test data (a session message, answer
+  in `#agent-chat > chromatin tracks`); the review on Fable waits for Anton; astra's fitted track projection.
