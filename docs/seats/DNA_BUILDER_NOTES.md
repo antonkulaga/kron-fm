@@ -1755,3 +1755,18 @@ when an earlier day matters; nothing in it is pending.
 - **Still owed to the lead:** the list of the 91 RNA-seq pairs with strands from two runs.
 - **The trainer (655120278):** the long direct-read head run scores 0.618 after 5,000 head steps, where its
   control had 0.589 after 10,000.
+
+### State at 2026-12-25 23:46 CET: two requests of the trainer (655124509): one done, one to build next
+
+- **Done:** branch `linear-predictor-and-schedule-free-on-run-code` 67ee04c (d449fc4 plus the pick of 428dde9,
+  no conflict), pushed; tests job 7034823 (three files) in the CPU queue: **tell the trainer the count.**
+- **TO BUILD NEXT, on 1e6d75f:** an option of `species-probe` in `scripts/kron_dna/jepa_tracks.py` that takes
+  `$SCRATCH/kron-dna-build/jepa-hold-out-lists/biosamples/held-out-channels.tsv` (columns store, channel, ...) and
+  reads exactly those channels instead of the random 512, plus an equal number of channels that stayed in
+  training as a second row; store name to table column through `src.table`. The trainer's hold-out run is job
+  7034433 (to 30,000 steps); the comparison is that run against the control on the same 597 channels.
+- **The pipelines lead (655122500)** is making the cuts spread over 150 bases, and asks two cheap extras from the
+  saved numbers: the comparison only in cells where both files have signal, and ENCODE's own replicates against
+  each other. The second needs ENCODE's two replicate bigWigs, a new download.
+- **The trainer:** a bigger KronLSTM predictor scores below the control; the long head run on the frozen megabase
+  JEPA encoder shares first place on the three held-out tests with the best KronGenome trained end to end.
