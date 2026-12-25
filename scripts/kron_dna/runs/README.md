@@ -31,4 +31,26 @@ as it reads a list.
 | `headspan/` | the 11 Dec rescore of the binding head's span and both strands |
 | `agboard/` | AlphaGenome 1 predictions merged into the board's format (evaluation only, non-commercial terms) |
 
+## Keeping a checkpoint at chosen steps
+
+`keep_step.py RUN_DIR K [K ...] [--ema]` copies `checkpoint.pt` to `checkpoint-step<K>.pt` only when the `step`
+inside the file equals K (with `--ema` also `checkpoint-ema.pt` to `checkpoint-ema-step<K>.pt`, judged by its own
+step). It reads the step from the zip's `data.pkl` entry without torch, copies from one open handle through a `.part`
+file, reads the copy's step back before naming it, never overwrites and always exits 0. The older launchers' loop
+(the last `step N` of `train.log`, `sleep 180`, `cp`) could put a later step's weights under the step-K name when
+`checkpoint.pt` had moved on; a launcher's keeper is now this loop, which says a kept, missed or failed copy once:
+
+```bash
+( declare -A said; while sleep 120; do
+    while IFS= read -r line; do
+      set -- $line; key="$1 $2 ${line##* }"
+      case $1 in kept|missed:|failed:) [ -n "${said[$key]:-}" ] || { echo "$line"; said[$key]=1; } ;; esac
+    done < <($P $W/scripts/kron_dna/runs/keep_step.py $OUT $(seq 175000 5000 380000) --ema)
+  done ) &
+KEEP=$!
+```
+
+`missed: checkpoint.pt holds step S > K` means that copy can no longer be made (checkpoints written less than about
+two minutes apart, or a restart past K). The file imports nothing of the package, so `$W` may be any checkout.
+
 Stop rules for the from-scratch runs: `docs/plans/krongenome-from-scratch-stop-rules-2026-12-06.md`.
