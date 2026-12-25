@@ -6064,3 +6064,11 @@ everything is behind the 18-genome megabase run at equal steps.**
   the regulariser 7030513 (`--reg-weight 100`; the reviewer: the term is inert at 1, the informative direction is
   up), a KronLSTM predictor of four blocks 7030514, a KronLSTM predictor at width 256 with 8 heads 7030515. On a
   clean check each goes to 30,000 steps against `control` (0.438) and the existing `predkron` run.
+- 25 Dec 16:02 (by `date`): **Readout `builder-options-30k` (7030454) failed: the readout code `run-b7fea1e` cannot load the
+  record of the run with memory rates left free (`tiers_free` is unknown to it).** Before it stopped it printed, not
+  yet paired: Schedule-Free AdamW 0.462 and Schedule-Free AdamW at three times the learning rate 0.482 on the 24
+  tracks (control 0.438, five seeds 0.425 to 0.440). Resubmitted in two: 7030554 on `run-b7fea1e` for the two
+  Schedule-Free runs and the slowly averaged target (gpu8, file `probe-builder-options-30k.json`); 7030555 on the
+  run's own code `run-0147b20` for memory rates left free with the control read in the same job (gpu3, file
+  `probe-memory-rates-left-free-30k.json`; its `probe` reads the benchmark path through `bench()`, else the same).
+  **A run on a code newer than the readout's gets its own readout job on its own code.**
