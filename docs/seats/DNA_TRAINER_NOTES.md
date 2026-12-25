@@ -6256,3 +6256,16 @@ everything is behind the 18-genome megabase run at equal steps.**
   Megabase JEPA 7032856: 5,800 steps at 23:10, 1.24 s a step, so 10,000 is at about 00:40 and the end nearer 30
   Dec 04:00 than the comment's 29 Dec 13:00: correct the comment at the 10,000 readout.
   Seen: board jobs (`vb_node4.sbatch`) ask 200 GB, more than gpu8 to gpu10 hold, so they never start there.
+- 25 Dec 23:45 (by `date`): **posted tonight:** direct-read long head run at 5,000 head steps 0.618 (22 tracks
+  0.641), control 0.589 at 10,000 (655120278, JEPA); KronLSTM predictor sizes 0.424 and 0.414 against 0.438, both
+  no gain (655124131, JEPA); **the 32 bp fall at 180,000 is the model's own** (655124158, genomic benchmarks):
+  check (2), job 7034439, gave predictions identical to the board's (the job failed only at `row.py`, which needs
+  an existing table: copy the board's first when using `TRACK24_TSV`); the long head run at 100,000 with its whole
+  board row (655124279, genomic benchmarks; it was trained with the reading frame of 691 species, see its
+  manifest). Kept table `jepa-experiments` and the state post carry tonight's rows.
+  Asked the builder (655124509): one checkout with the linear predictor and Schedule-Free together; how to read
+  the 597 held-out biosample channels.
+  Next: megabase JEPA at 10,000 about 00:40 (waiter armed, correct eta in the comment of 7032856); direct-read
+  board at 10,000 about 01:20; 64 bp evaluation at 145,000 about 05:30; hold-out runs end about 05:35; 32 bp
+  evaluation at 185,000 about 07:30 (if low again: per-assay rows, ask the builder about the head stores).
+  Before 27 Dec 15:00: ask Anton which run takes the direct-read run's card (candidates in the state post).
