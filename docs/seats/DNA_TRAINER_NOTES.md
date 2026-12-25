@@ -6041,3 +6041,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   readout; asked the builder whether the JEPA source lists carry the ESM-2 channels and whether an embedding store
   exists. **Owed: launch once the builder answers, after a 20-step check; item `unattended`.** Not checked: whether
   any JEPA run uses ESM-2 today (D24 keeps the eight missense scores in the protein task).
+- 25 Dec 15:20 (by `date`): **The writer on ESM (655017214): no run with and without ESM exists, so its help on the tracks
+  was never measured; the paper waits for my test.** The protein head is trained on ESM C features per codon (entries
+  of 5 and 6 Dec; a store for 20,103 human proteins, the builder to say whether it stands); held-out codons 0.161
+  against the bar 0.148. The eight ESM-2 missense scores are targets in both full runs, never scored.
+  **Tooling (655018804, #agent-chat>cluster): the herdr seats server needs a handoff that only Anton can run;
+  until then `watchdog.sh clear` does not work for seats, and if the handoff fails every pane may close.** Notes
+  pushed for that case; the handoff file for a restart is still `handoff-25dec-1352.md` plus the entries after it.
