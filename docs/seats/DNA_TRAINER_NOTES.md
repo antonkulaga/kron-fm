@@ -6024,3 +6024,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   - **Open decision, known:** the pair loss was lost at 26,000 on both full runs (rows 273, 274); the combined run
     sets `--cf-weight` on purpose.
   Not yet read: the "Every row" tables and the smaller doubts of the November and the recipe reports.
+- 25 Dec 14:23 (by `date`): **The linear-predictor run 7029549 failed after 30 minutes: gpu6 had five jobs for four cards
+  (`pick_card` found none).** Resubmitted as 7029829, same code `run-d449fc4` and arguments, same folder. gpu10 has
+  a free card but only 9,228 MB of job memory left (64 + 64 + 48 GB taken), under the run's 8.9 GB resident plus
+  margin, so the job waits on gpu9 with `afterany:7029569` (the last fit-size job of lane b, about 14:55) and 48 GB.
+  It ends about 21:30; the waiter `predictor-sizes-30k` holds all three readings until then (about 21:50).
+  **Before a launch on a small-card node: count its running jobs against its cards.**
