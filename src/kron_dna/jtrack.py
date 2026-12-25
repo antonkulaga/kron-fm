@@ -129,6 +129,37 @@ def cpg_sites_of(st, at: int, length: int, flip: bool = False) -> tuple[np.ndarr
     return base, z
 
 
+def named_columns(names: list[str], channels: list[int], features: list[int], rows: list[tuple[str, int]],
+                  rng: np.random.Generator | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Table columns of named channels, and as many other columns of the same stores to read them against.
+
+    ``names``, ``channels``, ``features``: a :class:`TrackTable`'s stores, their channel counts and their column
+    counts, which must be equal (one column per channel: the table read at its cell, without sub-bins). ``rows``:
+    ``(store name, channel)`` pairs; a store the table lacks is an error, since a silently shorter list would be
+    read as the whole one. Returns ``(named, others)``, both sorted: ``others`` holds, per store, as many columns
+    that are not named as that store has named ones (fewer where the store has not enough left), drawn with
+    ``rng`` (the first ones without it)."""
+    if list(channels) != list(features):
+        raise ValueError("named channels need one column per channel: read the table at its cell, without sub-bins")
+    start = dict(zip(names, np.concatenate([[0], np.cumsum(features)[:-1]]).astype(int)))
+    width = dict(zip(names, channels))
+    by_store: dict[str, set[int]] = {}
+    for store, ch in rows:
+        if store not in start:
+            raise ValueError(f"store {store} is named but not in the table ({', '.join(names)})")
+        if not 0 <= int(ch) < width[store]:
+            raise ValueError(f"{store}: channel {ch} of {width[store]}")
+        by_store.setdefault(store, set()).add(int(ch))
+    named, others = [], []
+    for store, chs in by_store.items():
+        named += [start[store] + c for c in chs]
+        rest = np.array([c for c in range(width[store]) if c not in chs], dtype=int)
+        k = min(len(chs), len(rest))
+        pick = rest[:k] if rng is None else rng.choice(rest, k, replace=False)
+        others += [start[store] + int(c) for c in pick]
+    return np.sort(np.array(named, dtype=int)), np.sort(np.array(others, dtype=int))
+
+
 class TrackTable:
     """The measured tracks of a window as one table: every channel of the given track stores, on cells of ``cell``
     bases. Two kinds of store are read: pre-binned ones (kind ``tracks_binned``,

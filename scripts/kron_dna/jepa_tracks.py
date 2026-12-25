@@ -808,6 +808,13 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
                   max_channels: int = typer.Option(512, help="channels read out per genome (a fixed random subset "
                                                              "of a larger table)"),
                   against: str = typer.Option("", help="a label: paired differences to it"),
+                  channels: Path = typer.Option(None, help="a tab-separated table with the columns genome, store "
+                                                "and channel: read out exactly these channels instead of a random "
+                                                "subset, and beside them as many other channels of the same "
+                                                "stores. Two rows per genome the table names (`NAME: named "
+                                                "channels`, `NAME: other channels of the same stores`); a genome "
+                                                "it does not name is left out. The store names are those of "
+                                                "--sources, so pass the list whose stores hold the truth"),
                   readout_cell: int = typer.Option(64, help="bases per cell of the readout (64, 32, 16 or 8). Below "
                                                    "64 it is the sharpness test: only stores binned at this cell "
                                                    "or finer are read out, a coarser encoder's states are repeated "
@@ -826,7 +833,18 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
     torch.cuda.init()
     rng = np.random.default_rng(20_000 + seed)
     data, skipped = {}, []
+    named: dict[str, list[tuple[str, int]]] = {}
+    if channels is not None:
+        if methylation:
+            raise typer.BadParameter("--channels names signal channels; it does not go with --methylation")
+        for row in csv.DictReader(open(channels), delimiter="\t"):
+            named.setdefault(row["genome"], []).append((row["store"], int(row["channel"])))
+        if not named:
+            raise typer.BadParameter(f"{channels} names no channel")
     for sp in json.load(open(sources)):
+        if channels is not None and sp.get("genome") not in named:
+            skipped.append(sp["name"])
+            continue
         src = Source({k_: v for k_, v in sp.items() if k_ != "finest"}, readout_cell, window, readout_cell)   # the table at the cell
         offs_f = [o for o in (src.draw(rng, True) for _ in range(fit_windows)) if o is not None]
         offs_h = ([o for o in (src.draw(rng, False) for _ in range(held_windows)) if o is not None]
@@ -840,15 +858,23 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
         if not len(cols):
             skipped.append(sp["name"])
             continue
-        if len(cols) > max_channels:
-            cols = np.sort(rng.choice(cols, max_channels, replace=False))
+        if channels is not None:
+            want, rest = J.named_columns(src.table.names, src.table.channels, src.table.features,
+                                         named[sp["genome"]], rng)
+            groups = {f"{sp['name']}: named channels": want,
+                      f"{sp['name']}: other channels of the same stores": rest}
+        else:
+            if len(cols) > max_channels:
+                cols = np.sort(rng.choice(cols, max_channels, replace=False))
+            groups = {sp["name"]: cols}
         read = [src.read(o, False) for o in offs_f + offs_h]
-        raw = np.stack([r[1][:, cols] for r in read])                                          # [W, cells, T]
-        y = torch.from_numpy(raw if methylation else np.log1p(raw.clip(min=0)))
-        keep = (y != 0).any(-1) if methylation else torch.ones(y.shape[:2], dtype=torch.bool)  # [W, cells]
         codes = [r[0] for r in read]
-        data[sp["name"]] = dict(codes=codes, y=y, keep=keep, n_fit=len(offs_f), cells=y.shape[1])
-        print(f"{sp['name']}: {len(offs_f)} fit and {len(offs_h)} held-out windows, {len(cols)} channels", flush=True)
+        for gname, cols in groups.items():
+            raw = np.stack([r[1][:, cols] for r in read])                                          # [W, cells, T]
+            y = torch.from_numpy(raw if methylation else np.log1p(raw.clip(min=0)))
+            keep = (y != 0).any(-1) if methylation else torch.ones(y.shape[:2], dtype=torch.bool)  # [W, cells]
+            data[gname] = dict(codes=codes, y=y, keep=keep, n_fit=len(offs_f), cells=y.shape[1])
+            print(f"{gname}: {len(offs_f)} fit and {len(offs_h)} held-out windows, {len(cols)} channels", flush=True)
     if skipped:
         print("no held-out part or no such tracks, left out: " + ", ".join(skipped), flush=True)
     res, per_window = {}, {}
