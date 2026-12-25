@@ -1140,6 +1140,10 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                  "layer_tiers)"),
                  slow_freeze: bool = typer.Option(False, help="the heads a memory tier set keep their decays (no gradient "
                                                   "to their rate, decay bias and input map; model config slow_freeze)"),
+                 layer_tiers_free: bool = typer.Option(False, help="a memory tier's half-lives are where its heads' decay "
+                                                       "bias starts and nothing more: the input-dependent part of their "
+                                                       "decay keeps its own draw in place of zeros (model config "
+                                                       "tiers_free)"),
                  coarse_ratio: int = typer.Option(0, help="> 0: a block over the core states pooled by this many bins "
                                                   "(model config coarse_ratio; 16 at 128-bp bins = 2,048 bp); it "
                                                   "starts at zero, so --init from a checkpoint without it is unchanged"),
@@ -3024,7 +3028,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 slow_tiers=[[int(x_) for x_ in t_.split(":")] for t_ in slow_tiers.split(",") if t_.strip()], coarse_ratio=coarse_ratio,
                                 layer_heads=[int(v_) for v_ in layer_heads.split(",") if v_.strip()],
                                 layer_tiers=[[int(x_) for x_ in t_.split(":")] for t_ in layer_tiers.split(",") if t_.strip()],
-                                slow_freeze=slow_freeze, head_dim=head_dim, decoder=decoder,
+                                slow_freeze=slow_freeze, tiers_free=layer_tiers_free, head_dim=head_dim, decoder=decoder,
                                 coarse_after=coarse_after, coarse_kind=coarse_kind, coarse_width=coarse_width,
                                 coarse_heads=coarse_heads,
                                 inter_levels=[int(v_) for v_ in inter_levels.split(",") if v_.strip()],

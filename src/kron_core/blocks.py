@@ -191,7 +191,7 @@ def _read_block(blk: KronLSTMBlock, h: torch.Tensor, mask: torch.Tensor | None, 
 
 
 def set_slow_heads(mixer: nn.Module, heads: int, lo: float, hi: float, pick: str = "longest",
-                   spread: str = "channels", skip: tuple = ()) -> list[int]:
+                   spread: str = "channels", skip: tuple = (), free: bool = False) -> list[int]:
     """``heads`` heads of a KronLSTM mixer get a slow memory, until training moves it: the heads whose memory is
     longest as the layer stands (median half-life of their channels with the input term at zero; in a trained layer
     the ones that cost least to take), or with ``pick`` "shortest" the heads whose memory is shortest (the longest
@@ -207,7 +207,12 @@ def set_slow_heads(mixer: nn.Module, heads: int, lo: float, hi: float, pick: str
     shortest band. With every head taken and a range from a few steps to the window, the layer starts as a spectrum
     of head speeds (6 heads over 1 kb to 1 Mb: bands of about 1-3, 3-10, 10-32, 32-100, 100-320 kb, 320 kb-1 Mb).
 
-    Heads in ``skip`` are never taken (the heads an earlier memory tier took, ``config.slow_tiers``)."""
+    Heads in ``skip`` are never taken (the heads an earlier memory tier took, ``config.slow_tiers``).
+
+    ``free``: the input-dependent part of those channels is left as the layer drew it. The half-lives above are
+    then where the decay's bias starts and exact for a zero input only: for any other input a channel's rate is
+    ``softplus(f(x) + bias)``, about ``exp(f(x))`` times the tier's at these small rates, so its half-life moves
+    with the input around the tier's value from the first step."""
     n_heads = mixer.A_log.shape[0]
     per = mixer.dt_bias.shape[0] // n_heads
     skip = sorted({int(k) for k in skip})
@@ -231,7 +236,8 @@ def set_slow_heads(mixer: nn.Module, heads: int, lo: float, hi: float, pick: str
             half = torch.logspace(float(edges[j]), float(edges[j + 1]), per, dtype=torch.float64)
             mixer.A_log[k] = 0.0
             mixer.dt_bias[k * per:(k + 1) * per] = torch.log(torch.expm1(math.log(2.0) / half)).float()   # inverse softplus
-            mixer.f_proj[-1].weight[k * per:(k + 1) * per] = 0.0
+            if not free:
+                mixer.f_proj[-1].weight[k * per:(k + 1) * per] = 0.0
     return taken
 
 

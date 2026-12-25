@@ -98,12 +98,14 @@ def tiers_for(n_layers: int, mode: str, window: int = 131072, d_model: int = 384
 
 
 def dna_recipe(d_model: int = 384, n_layers: int = 9, cell: int = 64, n_heads: int = 8, head_dim: int = 128,
-               tiers: str = "", window: int = 131072) -> G.KronGenomeConfig:
+               tiers: str = "", window: int = 131072, tiers_free: bool = False) -> G.KronGenomeConfig:
     """The 64 bp full run's encoder (N-SCRATCH64FULL): 256 stem channels, 64-base cells, a 9 x 8-head core, each
     head 128 wide, with its slow heads (:func:`tiers_for`); no decoder half, no heads, no context ids. No
     attention block either: ``coarse_ratio`` stays 0, so the ``coarse_*`` values below build nothing (the
     trainer, 20 Dec 2026: neither the 90,000-step JEPA checkpoint nor the 64 bp full run holds one). They are
-    kept as they were so that a saved configuration still equals its run's on resume."""
+    kept as they were so that a saved configuration still equals its run's on resume. ``tiers_free``: the rows
+    are where the slow heads' decay bias starts and the input-dependent part of their decay stays as drawn
+    (``KronGenomeConfig.tiers_free``)."""
     rows = tiers_for(n_layers, tiers, window, d_model)
     slow = {}
     for layer, heads, _, _ in rows:
@@ -113,7 +115,7 @@ def dna_recipe(d_model: int = 384, n_layers: int = 9, cell: int = 64, n_heads: i
                          "head its own draw (more heads, or tiers 'none')")
     return G.KronGenomeConfig(d_model=d_model, n_heads=n_heads, n_layers=n_layers, ff_units=3 * d_model, dropout=0.1,
                               stem_channels=256, n_down=int(math.log2(cell)), arch="v2", decoder="fuse",
-                              head_dim=head_dim, layer_tiers=rows,
+                              head_dim=head_dim, layer_tiers=rows, tiers_free=tiers_free,
                               coarse_after=5 if (d_model, n_layers) == (384, 9) else 0,
                               coarse_kind="attention", coarse_width=128, coarse_heads=4)
 
@@ -446,6 +448,10 @@ def train(out: Path,
                                              "any other shape, as every run so far) | extend (layers past the "
                                              "ninth take the ninth's: a deeper twin that differs in depth) | "
                                              "window (as extend, ranges cut to --window) | none"),
+          tiers_free: bool = typer.Option(False, help="the --tiers rows are where the slow heads' decay bias starts "
+                                                      "and nothing more: the input-dependent part of their decay "
+                                                      "keeps its own draw in place of zeros, so their rates move "
+                                                      "with the input from the first step"),
           dtype: str = typer.Option("fp16", help="fp16 | bf16 | fp32 (bf16 is emulated, slow, on Turing cards)"),
           checkpoint_core: bool = typer.Option(False, help="recompute each core layer in backward (less memory)"),
           bank: int = typer.Option(16, help="earlier windows whose states (512 cells each, detached) join the "
@@ -482,7 +488,7 @@ def train(out: Path,
         J.check_sources(len(names), len(dna_names), mlm_weight)
     except ValueError as e:
         raise typer.BadParameter(str(e)) from e
-    dcfg = dna_recipe(d_model, n_layers, cell, n_heads, head_dim, tiers, window)
+    dcfg = dna_recipe(d_model, n_layers, cell, n_heads, head_dim, tiers, window, tiers_free)
     jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
                              sub=1, track_kind=track_kind, track_width=track_width,
@@ -549,7 +555,7 @@ def train(out: Path,
     if ck.exists():
         s = torch.load(ck, map_location="cpu", weights_only=False)
         was = {n: J.filled(c_) for n, c_ in s.get("sources", {names[0]: s["jt"]}).items()}   # options added since
-        if was != jt_dicts or s["dna_config"] != asdict(dcfg):
+        if was != jt_dicts or {"tiers_free": False, **s["dna_config"]} != asdict(dcfg):   # an option added since
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
         if s.get("modules", {n: n for n in names}) != mod:
             raise typer.BadParameter(f"{ck} was trained with other \"shares\" in --sources: resume needs the same")
@@ -607,7 +613,7 @@ def train(out: Path,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
                   readout_weight=readout_weight, readout_cells=readout_cells,
                   encoder=dict(d_model=d_model, n_layers=n_layers, n_heads=n_heads, head_dim=head_dim, tiers=tiers,
-                               layer_tiers=dcfg.layer_tiers),
+                               tiers_free=tiers_free, layer_tiers=dcfg.layer_tiers),
                   track=dict(kind=track_kind, **(dict(width=track_width, layers=track_layers) if track_kind in
                                                  ("conv", "kronlstm") else {}),
                              **(dict(heads=track_heads) if track_kind == "kronlstm" else {})),
