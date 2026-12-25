@@ -1544,3 +1544,21 @@ when an earlier day matters; nothing in it is pending.
   random, ten biosamples held out whole, lists without mouse and without cattle; output in
   `$SCRATCH/kron-dna-build/jepa-hold-out-lists/`).
 - **Five agents run now** (with the latent variant score, the sample embedding and the cross-species lifespan).
+
+### State at 2026-12-25 16:08 CET: heads reading the encoder directly score 0.629 against 0.542; NOT posted until a scorer check is in
+
+- **Result to verify:** heads reading the last encoder layer directly, no convolutional decoder, on the frozen
+  megabase JEPA encoder at 300,000, at 10,000 head steps: **0.629** against 0.542 for the usual recipe on the
+  encoder at 150,000 (which equals the usual recipe at 300,000): **+0.087 [+0.062, +0.109]** (score job 7030002).
+  Rerun noise is 0.015. It was scored by the newer checkout (`.worktrees/xhead-layer-mix`), the control by the
+  older one (`run-cpg`).
+- **Check submitted: job 7030609**: the usual recipe's own checkpoint scored by the newer checkout against its
+  score by the older one; result `step10000-scorer-check-newer-minus-older-scorer-on-the-usual-recipe.json`;
+  the difference must be zero. **Only then post under Anton's 654949564**, with the caveats: one run each; at
+  10,000 head steps the decoder of the usual recipe is still far from its 30,000-step score (0.598), so the gap
+  may be the decoder learning slowly and can shrink with more steps; gene finding of the direct run is not
+  scored. If it holds: a direct-reading run to 30,000 head steps, and its gene finding, are the next two runs.
+- **The layer mix's score at 10,000 runs** (7030003), against the direct run.
+- **The protein store** cannot enter a JEPA run today (per codon, sparse, signed; the track table has no
+  per-cell mask). Its agent now builds a value store with no value where there is no codon and a per-cell mask
+  in the JEPA; told the trainer (655028587).
