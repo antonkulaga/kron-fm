@@ -1253,3 +1253,17 @@ when an earlier day matters; nothing in it is pending.
   fresh run or Anton's word.
 - **Still open:** the trainer's push of main (the watcher runs); the review waits for Anton's word; scores at
   about 06:00 and 06:30.
+
+### State at 2026-12-25 03:09 CET: the session was cut and resumed; the local clones are synced to main (433315e); the four agents were restarted
+
+- **The person at the terminal:** merge the local clones' work to main, push, and track what was cut off. Done:
+  astra's 162 local commits (the first clone's main) and `dna-builder` are merged into main and pushed (433315e);
+  four absolute paths in astra's notes rewritten by their roots; leak test job 7024590 passed. Worktree
+  `.worktrees/sync-local-clones-to-main` can go. **Not done, the person's word needed:** deleting a clone (each
+  has live sessions or running jobs; the first one holds the 11 TB data folder).
+- **Cut off:** the four builder agents had changed no file; all four were resumed by message at about 02:00 and
+  again run. No job of mine failed; no git lock, no unfinished file in my scratch.
+- **Anton (654845506, 654845669, 654845693):** every card busy before he sleeps; a weaker experiment beats an
+  idle card. The trainer fills cards; my part is the four options, then more.
+- **Still open:** the ideas worktree's corrected note and the frame-weight branch cleanup (main is pushed now,
+  087a7a8 holds 27af3c9); the review waits for Anton's word; scores about 06:00 and 06:30.
