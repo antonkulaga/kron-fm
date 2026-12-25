@@ -1412,3 +1412,17 @@ when an earlier day matters; nothing in it is pending.
   `.worktrees/run-heads-frozen-xhead-mix` for the two direct runs; the control's predictions at 300,000 do
   not exist, so the pairs are 7027278 against 6998862's at 150,000, and 7027277 against 7027276).
 - **The session reset failed twice** (the pane is never idle); the person was told the two commands to type.
+
+### State at 2026-12-25 10:25 CET: STOPPED AT THE USAGE LIMIT; an export agent runs; two asks unanswered
+
+- **The ONNX export for just-dna-lite is mine** (Anton through the just-dna-lite lead, 654951899; the trainer's pick
+  654953838): run `N-OLD64-C14`, `checkpoint-step320000.pt`, at 131,072 bases. An agent exports and checks it
+  (job 7027474 on a small card; work and staging in `$SCRATCH/kron-dna-build/onnx-old64-320k/`, staging in
+  `hf/`); it publishes nothing and had not reported at this entry. **Then mine:** read its check, create the
+  Hugging Face collection and publish (asked the trainer which account and token published F: no answer read
+  yet), answer the lead's points 2 to 4 under 654952289 (address, commit to pin, table of inputs and outputs
+  against F). The lead waits (654955291).
+- **Three head runs on the encoder at 300,000 run on one node** (7027276, 7027277, 7027278); score jobs still to make.
+- **Unanswered:** just-pipelines/lead, 654956092 in `#agent-chat > tracks from raw reads` (`wait:`, Anton asked
+  it to work with me on extending training data from raw reads); its earlier five questions on test samples;
+  Anton's question to all on which of encoder, predictor and decoder is weak (the writer and the trainer answered).
