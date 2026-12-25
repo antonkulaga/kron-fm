@@ -5625,3 +5625,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   Megabase JEPA at step 294,250 at 00:44, 1.01 s a step: ends about 02:25.
   Species-id run 7023483: record written 00:46, no step logged at 00:57 (the check needed 24 minutes for its
   20 steps, the compile in them). **Owed: its pace from the first logged steps.**
+- 25 Dec 01:05 (by `date`): **Tenth of the rate at 20,000 head steps posted under 654588433 as 654836316
+  (`S/posts/tenth-of-the-rate-at-20k.md`): 24 tracks 0.560 against the frozen control's 0.585, -0.025
+  [-0.045, -0.004], ahead on 6 of 24; exact exons 0.318 against 0.301 (5 of 9 species), intron bases ahead on
+  9 of 9.** Pace 43 to 45 minutes per 1,000 head steps (22,000 at 00:40): 30,000 at 06:25 to 06:50; job comment
+  updated (`next=` the last reading at about 08:00). Owed then: `pair2.py` and `gene_pairs.py` with the labels
+  `...-heads-30k` against `jepa150k-frozen-heads-30k`, and check that `keep_final_step.sh` (pid 1359939) made
+  `checkpoint-step30000.pt`.
+  State post brought to 01:05 (backup `state.md.bak-25dec-0102`): the 5-layer result, the tenth at 20,000, the
+  gene rows of the two head runs, the species-id run. Still to add there: main pushed, the megabase at 300,000.
+  Species-id run: step 50 at 10.5 s a step with the compile in it; the steady pace is still owed.
