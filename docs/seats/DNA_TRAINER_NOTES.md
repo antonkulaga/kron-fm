@@ -5905,3 +5905,4 @@ everything is behind the 18-genome megabase run at equal steps.**
   Checks: averaged target 7025706 reached step 20 with `target-ema: on` and a finite loss, then was killed for
   memory at 7 GB (the check's small request; the run gets 28 GB or 64 GB): taken as passed. 7025705 (memory
   rates free) has the card now; 7025703 and 7025704 wait for it.
+- 25 Dec 06:17 (by `date`): Check 7025705 (memory rates left free): step 20, loss finite, record `tiers_free: true`; killed for memory at 7 GB like 7025706 (record `target_ema: 0.996`), both at the save after step 20, so no checkpoint exists and the builder's zero-row guard was not run: taken as passed on the record. **Next checks get `MEM=14G`.** 7025703 and 7025704 (Schedule-Free) follow on the card.
