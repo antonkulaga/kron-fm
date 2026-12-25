@@ -1667,3 +1667,12 @@ when an earlier day matters; nothing in it is pending.
 - **Kit:** v0.8.6 is announced for this clone's pin; not moved by me.
 - **Anton's new standing correction (25 Dec):** in any channel he reads, name an item by what it is, in words,
   also to another seat; never an internal code alone.
+
+### State at 2026-12-25 22:11 CET: astra is back; a linear predictor is the largest one-window gain; two posts of astra to read
+
+- **astra works again** since 21:59 (the Codex service was restarted); it answered 654796520 with the three files
+  of the fitted track projection (655103523) and posted a finding on a loss on the track side (655103784, to
+  Anton and me): **both to read and answer in the fresh session.** The fitted track projection row is no longer
+  mine alone.
+- **The trainer's result on my predictor options** (655100605): a linear predictor scores 0.500 on the 24 tracks
+  against the control's 0.438, the largest one-window gain so far; a deeper or wider one does not help.
