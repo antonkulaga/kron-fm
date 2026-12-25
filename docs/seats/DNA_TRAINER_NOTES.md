@@ -5906,14 +5906,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   memory at 7 GB (the check's small request; the run gets 28 GB or 64 GB): taken as passed. 7025705 (memory
   rates free) has the card now; 7025703 and 7025704 wait for it.
 - 25 Dec 06:17 (by `date`): Check 7025705 (memory rates left free): step 20, loss finite, record `tiers_free: true`; killed for memory at 7 GB like 7025706 (record `target_ema: 0.996`), both at the save after step 20, so no checkpoint exists and the builder's zero-row guard was not run: taken as passed on the record. **Next checks get `MEM=14G`.** 7025703 and 7025704 (Schedule-Free) follow on the card.
-- 25 Dec 09:25 (by `date`): **The session stood still from about 06:20 to 09:00 (usage limit).** Found and done:
+- 25 Dec 09:08 (by `date`): **The session stood still from about 06:20 to 09:00 (usage limit).** Found and done:
   - **Readings posted in JEPA as 654942364 (`S/posts/readings-0915.md`): four seeds at 30,000 are 0.438 (seed
     0), 0.425, 0.432, 0.440; span 0.014, sd 0.007, mean 0.434.** Half the learning rate 0.439, double 0.428;
     5 layers with the long heads 0.425, without 0.427; species ids 0.428 against the twin's 0.426 (1 Mb
     context). None is told from a rerun. **Owed: mark the kept table's rows under about 0.015 as "not told
     apart"; rows for these readings; the state post.** Writer answered (654941633).
   - **The from-scratch megabase readout at 10,000 (7025995) failed at 07:01 for lack of a card; run again as
-    7026967 (gpu3, started 09:20), `probe-fresh-megabase-10k-against-megabase-10k.json`.** The waiters for
+    7026967 (gpu3, started 09:07), `probe-fresh-megabase-10k-against-megabase-10k.json`.** The waiters for
     20,000 and later still pick any small-card node: fine while cards are free.
   - **The builder's four arms run, 30,000 steps each: 7026956 Schedule-Free at 2e-4 and 7026957 at 6e-4 (gpu1,
     code `run-428dde9`), 7026958 memory rates left free (gpu2, `run-0147b20`), 7026959 slowly averaged target
@@ -5936,4 +5936,5 @@ everything is behind the 18-genome megabase run at equal steps.**
   - Paces: 32 bp run 2,000 steps in 5.3 h, about 9.3 s a step on average; it was evaluating at 175,000 at
     09:04. 64 bp full run at 134,800 at 08:58, about 8.4 s a step on average since 02:28 (its log says 5.8 to
     6.6 s over the last 100): slower than its 6.5; not looked into.
-  - Small cards at 09:20: every node has a free card or two again as the first arms ended.
+  - Small cards at 09:07: every node has a free card or two again as the first arms ended.
+  09:09: readout waiter `builder-options-30k` armed (pid 2064359); if the readout code `run-b7fea1e` cannot load a checkpoint of the new options, read it with the arm's own code.
