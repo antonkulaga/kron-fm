@@ -128,6 +128,9 @@ def test_whole_clades_are_held_out_and_a_planted_signal_is_found_and_lost_under_
     s, r2 = se.scores(h)
     assert s > 0.7 and r2 > 0.3
     assert np.array_equal(h["pred"], se.held_out(plan, life, mass, residual=True)["pred"])  # nothing is drawn
+    rho, size = se.within_clades(h, clade)
+    assert len(rho) == 8 and size.tolist() == [6.0] * 8 and se.weighted(rho, size) > 0.7
+    assert len(se.within_clades(h, clade, least=7)[0]) == 0 and se.weighted(np.array([]), np.array([])) == 0
     rng = np.random.default_rng(0)
     null = []
     for _ in range(20):
@@ -158,6 +161,8 @@ def test_draws_shares_and_the_full_analysis_on_planted_data():
     assert o["spearman"] > 0.7 and o["spearman_interval"][0] <= o["spearman"] <= o["spearman_interval"][1]
     assert set(o["minus"]) == {"random encoder, x", "body mass alone"} and o["beats_every_baseline"]
     assert o["shuffled_within_clades"]["p_spearman"] == pytest.approx(1 / 21)
+    assert o["within"] > 0.7 and o["within_clades"] == 8 and abs(o["within_shuffled"]["mean"]) < 0.2
+    assert o["within_shuffled"]["p"] == pytest.approx(1 / 21)
     assert "minus" not in res["schemes"]["order"]["random encoder, x"]["residual"]
     assert res["clades"]["family"]["n"] == 16 and "| trained encoder, x |" in se.table(res)
     # per-gene shares sum to one, and the gene that carries the signal has the largest

@@ -43,6 +43,9 @@ the 4 kb around the start and over the whole window (34 numbers). Body mass alon
 (e) lifespan and mass shuffled together among the species of each clade (the link to the embedding broken, the
     differences between clades kept): the scores' distribution over the shuffles.
 
+Beside the pooled scores, the rank correlation inside each held-out clade of five species or more (mean over those
+clades, weighted by size): differences between clades cannot make it, and its value under (e) centres on zero.
+
 Intervals: 95 %, clades resampled with replacement (the held-out predictions are not refitted). A feature set
 "beats the baselines" when the lower end of its paired Spearman difference to every baseline is above zero; only
 then are the genes listed whose vectors carry most of the held-out prediction (exploratory).
@@ -373,6 +376,19 @@ def scores(h: dict, idx: np.ndarray | None = None) -> tuple[float, float]:
     return spearman(p - r, t - r), r_squared(p, t, r)
 
 
+def within_clades(h: dict, clades: np.ndarray, least: int = 5) -> tuple[np.ndarray, np.ndarray]:
+    """Per held-out clade of ``least`` species or more, Spearman of prediction and truth among its own species, and
+    the clades' sizes: the score that no difference between clades can make (added after the pilot, where the
+    pooled score of the residual sat below zero for baselines and shuffles alike)."""
+    names = [c for c in sorted(set(clades)) if (clades == c).sum() >= least]
+    rho = np.array([spearman(h["pred"][clades == c], h["truth"][clades == c]) for c in names])
+    return rho, np.array([(clades == c).sum() for c in names], dtype=np.float64)
+
+
+def weighted(rho: np.ndarray, n: np.ndarray) -> float:
+    return float((rho * n).sum() / n.sum()) if len(n) else 0.0
+
+
 def interval(values) -> list[float]:
     lo, hi = np.percentile(np.asarray(values), [2.5, 97.5])
     return [float(lo), float(hi)]
@@ -471,7 +487,12 @@ def analyse_sets(sets: dict, kind: dict, species: list[dict], draws: int = 2000,
                 held[name, target] = h
                 boot = np.array([scores(h, i) for i in idx])
                 s, r2 = scores(h)
+                rho, size = within_clades(h, clades)
+                wrng = np.random.default_rng(seed + 3)
+                wboot = [weighted(rho[i], size[i]) for i in wrng.integers(0, max(len(size), 1), (draws, len(size)))]
                 out.setdefault(name, {})[target] = dict(
+                    within=weighted(rho, size), within_interval=interval(wboot) if len(size) else [0.0, 0.0],
+                    within_clades=len(size), within_species=int(size.sum()),
                     spearman=s, spearman_interval=interval(boot[:, 0]), r2=r2, r2_interval=interval(boot[:, 1]),
                     spearman_raw=spearman(h["pred"], h["truth"]),
                     alphas=[ALPHAS[k] for k in h["chosen"]], boot=boot)
@@ -489,8 +510,14 @@ def analyse_sets(sets: dict, kind: dict, species: list[dict], draws: int = 2000,
                             spearman_interval=interval(d[:, 0]), r2=o["r2"] - out[base][target]["r2"],
                             r2_interval=interval(d[:, 1]))
                     o["beats_every_baseline"] = all(v["spearman_interval"][0] > 0 for v in o["minus"].values())
-                null = np.array([scores(held_out(plans[name], log_l[p], log_m[p], target == "residual"))
-                                 for p in perms])
+                null, wnull = [], []
+                for p in perms:
+                    hp = held_out(plans[name], log_l[p], log_m[p], target == "residual")
+                    null.append(scores(hp))
+                    wnull.append(weighted(*within_clades(hp, clades)))
+                null, wnull = np.array(null), np.array(wnull)
+                o["within_shuffled"] = dict(mean=float(wnull.mean()), interval=interval(wnull),
+                                            p=float((1 + (wnull >= o["within"]).sum()) / (1 + shuffles)))
                 o["shuffled_within_clades"] = dict(
                     spearman_mean=float(null[:, 0].mean()), spearman_interval=interval(null[:, 0]),
                     r2_mean=float(null[:, 1].mean()), r2_interval=interval(null[:, 1]),
@@ -522,12 +549,15 @@ def table(res: dict) -> str:
             lines += ["", f"{what}, whole {scheme} held out, n = {res['n_species']} (higher is better; chance 0; "
                       "both scores against the fold's training mean)", "",
                       "| features | Spearman [interval] | R2 [interval] | shuffled within clades: Spearman mean "
-                      "[95 % range], p | R2 mean, p |", "|---|---|---|---|---|"]
+                      "[95 % range], p | R2 mean, p | Spearman inside held-out clades of 5 or more [interval]; "
+                      "shuffled mean [95 % range], p; clades, species |", "|---|---|---|---|---|---|"]
             for name, o in out.items():
                 o, s = o[target], o[target]["shuffled_within_clades"]
                 lines.append(f"| {name} | {f(o['spearman'], o['spearman_interval'])} | {f(o['r2'], o['r2_interval'])}"
                              f" | {f(s['spearman_mean'], s['spearman_interval'])}, p {s['p_spearman']:.3f} | "
-                             f"{s['r2_mean']:+.3f}, p {s['p_r2']:.3f} |")
+                             f"{s['r2_mean']:+.3f}, p {s['p_r2']:.3f} | {f(o['within'], o['within_interval'])}; "
+                             f"{f(o['within_shuffled']['mean'], o['within_shuffled']['interval'])}, "
+                             f"p {o['within_shuffled']['p']:.3f}; {o['within_clades']}, {o['within_species']} |")
             for name, o in out.items():
                 if "minus" in o[target]:
                     lines += ["", f"{name} minus each baseline (Spearman; R2): " + "; ".join(
