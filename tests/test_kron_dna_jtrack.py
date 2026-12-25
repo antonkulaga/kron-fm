@@ -409,6 +409,70 @@ def test_the_kronlstm_predictor_reads_along_the_window_and_never_across_rows(mon
         J.Predictor(J.JTrackConfig(channels=[3], pred_kind="attention"))
 
 
+def _mlp_before_the_options(d_dna: int, d_z: int) -> nn.Sequential:
+    """The per-cell predictor as the constructor built it before depth and width were options, written out."""
+    return nn.Sequential(nn.Linear(d_dna, 512), nn.GELU(), nn.Linear(512, 512), nn.GELU(), nn.Linear(512, d_z))
+
+
+def _linears(pred) -> list:
+    return [(m.in_features, m.out_features) for m in pred.net if isinstance(m, nn.Linear)]
+
+
+def _count(module) -> int:
+    return sum(p.numel() for p in module.parameters())
+
+
+def test_the_default_per_cell_predictor_is_the_one_every_run_had():
+    """Left at their defaults, ``pred_layers`` and ``pred_hidden`` give the predictor of every run so far: the
+    same modules in the same order, so the same draws from the generator, the same weights, the same output and
+    the same parameter count (525,440 on the recipe's 384-wide DNA states and 128-wide track states)."""
+    c = J.JTrackConfig(channels=[3], d_dna=384, d_z=128)
+    assert (c.pred_layers, c.pred_hidden, c.pred_kind) == (2, 512, "mlp")
+    torch.manual_seed(7)
+    new = J.Predictor(c)
+    torch.manual_seed(7)
+    old = _mlp_before_the_options(384, 128)
+    assert [type(m) for m in new.net] == [type(m) for m in old]
+    assert new.net.state_dict().keys() == old.state_dict().keys()
+    assert all(torch.equal(v, old.state_dict()[k]) for k, v in new.net.state_dict().items())
+    h = torch.randn(2, 5, 384)
+    assert torch.equal(new(h), old(h))
+    assert _count(new) == _count(old) == 525440
+    # the same from a config that names the defaults, as the command line passes them
+    torch.manual_seed(7)
+    named = J.Predictor(J.JTrackConfig(channels=[3], d_dna=384, d_z=128, pred_layers=2, pred_hidden=512))
+    assert all(torch.equal(v, new.state_dict()[k]) for k, v in named.state_dict().items())
+
+
+def test_depth_and_width_of_the_per_cell_predictor_are_its_layer_shapes_and_no_hidden_layer_is_one_linear_map():
+    """``pred_layers`` is the number of hidden layers and ``pred_hidden`` their width; 0 layers is a single
+    ``Linear`` from the DNA state to the track state, with no nonlinearity. The counts are those of the default
+    recipe's dimensions (d_dna 384, d_z 128), which a run's record gives once per source."""
+    def cfg(**kw):
+        return J.JTrackConfig(channels=[3], d_dna=384, d_z=128, **kw)
+
+    base = J.Predictor(cfg())
+    assert _linears(base) == [(384, 512), (512, 512), (512, 128)] and _count(base) == 525440
+    lin = J.Predictor(cfg(pred_layers=0))
+    assert len(lin.net) == 1 and isinstance(lin.net[0], nn.Linear) and _linears(lin) == [(384, 128)]
+    assert _count(lin) == 384 * 128 + 128 == 49280
+    h = torch.randn(2, 5, 384)
+    assert torch.allclose(lin(h), h @ lin.net[0].weight.T + lin.net[0].bias, atol=1e-6)
+    assert _count(J.Predictor(cfg(pred_layers=0, pred_hidden=1024))) == 49280       # no hidden layer, no width
+    deep = J.Predictor(cfg(pred_layers=3))
+    assert _linears(deep) == [(384, 512), (512, 512), (512, 512), (512, 128)]
+    assert _count(deep) == 525440 + 512 * 512 + 512 == 788096
+    assert sum(isinstance(m, nn.GELU) for m in deep.net) == 3
+    wide = J.Predictor(cfg(pred_hidden=1024))
+    assert _linears(wide) == [(384, 1024), (1024, 1024), (1024, 128)] and _count(wide) == 1575040
+    one = J.Predictor(cfg(pred_layers=1, pred_hidden=64))
+    assert _linears(one) == [(384, 64), (64, 128)] and one(h).shape == (2, 5, 128)
+    with pytest.raises(ValueError, match="pred_layers must be 0 or more"):
+        J.Predictor(cfg(pred_layers=-1))
+    with pytest.raises(ValueError, match="pred_hidden 1 or more"):
+        J.Predictor(cfg(pred_hidden=0))
+
+
 def test_the_kronlstm_track_encoder_reads_its_whole_window_and_never_another_row(monkeypatch):
     """``track_kind`` "kronlstm": conv's layout with KronLSTM blocks of the encoder's own. A cell's state moves
     with a measurement anywhere in its window, on both sides, and with nothing in another row; an uncovered

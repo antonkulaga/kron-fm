@@ -257,6 +257,43 @@ def collate(items):
             torch.from_numpy(np.stack([i[2] for i in items])))
 
 
+PRED_LAYERS, PRED_HIDDEN = J.JTrackConfig.pred_layers, J.JTrackConfig.pred_hidden      # the config's defaults
+
+
+def predictor_entry(pred_kind: str, pred_layers: int = PRED_LAYERS, pred_hidden: int = PRED_HIDDEN,
+                    pred_width: int = 128, pred_blocks: int = 2, pred_heads: int = 4) -> dict:
+    """The record's ``predictor`` entry: the kind with the settings that kind reads, so a reader of the manifest
+    can confirm what a run was built with. It refuses a setting the kind does not read: ``--pred-layers`` and
+    ``--pred-hidden`` are the per-cell predictor's, and a KronLSTM predictor given them would be recorded, and
+    compared at a resume, with a depth it does not have."""
+    if pred_kind not in ("mlp", "kronlstm"):
+        raise typer.BadParameter(f"--pred-kind is mlp or kronlstm, not {pred_kind!r}")
+    if pred_layers < 0 or pred_hidden < 1:
+        raise typer.BadParameter("--pred-layers is 0 or more (0: one linear map) and --pred-hidden 1 or more")
+    if pred_kind == "mlp":
+        return dict(kind=pred_kind, layers=pred_layers, hidden=pred_hidden)
+    if (pred_layers, pred_hidden) != (PRED_LAYERS, PRED_HIDDEN):
+        raise typer.BadParameter("--pred-layers and --pred-hidden are --pred-kind mlp's: a kronlstm predictor "
+                                 "takes --pred-width, --pred-blocks and --pred-heads")
+    return dict(kind=pred_kind, width=pred_width, blocks=pred_blocks, heads=pred_heads)
+
+
+def predictor_words(entry: dict) -> str:
+    """The start line's description of the predictor, from the record's entry."""
+    if entry["kind"] != "mlp":
+        return f"{entry['blocks']} KronLSTM blocks at {entry['width']} along the window"
+    if not entry["layers"]:
+        return "per cell, one linear map"
+    return f"per cell, {entry['layers']} hidden layer{'s' if entry['layers'] > 1 else ''} of {entry['hidden']}"
+
+
+def trained_with(saved: dict, first: str) -> dict:
+    """Each source's track settings as a checkpoint was trained with them, every option added since it was
+    written at that option's default (:func:`kron_dna.jtrack.filled`): what a resume compares with the settings
+    asked now."""
+    return {n: J.filled(c_) for n, c_ in saved.get("sources", {first: saved.get("jt")}).items()}
+
+
 @app.command()
 def train(out: Path,
           stores_from: Path = typer.Option(None, help="a run directory: its hg38 binned track stores"),
@@ -309,6 +346,10 @@ def train(out: Path,
                                                     "--pred-blocks bidirectional KronLSTM blocks of its own at "
                                                     "--pred-width). Judge a kronlstm run on the frozen DNA states' "
                                                     "readout against its mlp twin, not on its prediction loss"),
+          pred_layers: int = typer.Option(PRED_LAYERS, help="--pred-kind mlp: hidden layers of the per-cell "
+                                                            "predictor (0: one linear map from the DNA state to "
+                                                            "the track state)"),
+          pred_hidden: int = typer.Option(PRED_HIDDEN, help="--pred-kind mlp: width of its hidden layers"),
           pred_width: int = typer.Option(128, help="--pred-kind kronlstm: the blocks' width"),
           pred_blocks: int = typer.Option(2, help="--pred-kind kronlstm: the number of blocks"),
           pred_heads: int = typer.Option(4, help="--pred-kind kronlstm: heads per block (width / heads in 16..256)"),
@@ -347,6 +388,7 @@ def train(out: Path,
         raise typer.BadParameter("--cell is 8, 16, 32 or 64")
     if finest < 1 or (finest < cell and cell % finest):
         raise typer.BadParameter(f"--finest must divide the encoder's {cell}-base cell")
+    pred_entry = predictor_entry(pred_kind, pred_layers, pred_hidden, pred_width, pred_blocks, pred_heads)
     srcs = {sp["name"]: Source(sp, finest, window, cell) for sp in specs}
     names = list(srcs)
     dcfg = dna_recipe(d_model, n_layers, cell, n_heads, head_dim, tiers, window)
@@ -354,7 +396,7 @@ def train(out: Path,
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
                              sub=1, track_kind=track_kind, track_width=track_width,
                              track_layers=track_layers, track_heads=track_heads, pred_kind=pred_kind, pred_width=pred_width,
-                             pred_blocks=pred_blocks, pred_heads=pred_heads, seed=seed) for n, s_ in srcs.items()}
+                             pred_layers=pred_layers, pred_hidden=pred_hidden, pred_blocks=pred_blocks, pred_heads=pred_heads, seed=seed) for n, s_ in srcs.items()}
     dna = G.KronGenome(dcfg).to(dev)
     dna.checkpoint_core = checkpoint_core
     trk = torch.nn.ModuleDict({n: J.TrackEncoder(jts[n]) for n in names}).to(dev)       # one track encoder and
@@ -384,8 +426,7 @@ def train(out: Path,
     jt_dicts = {n: jts[n].to_dict() for n in names}
     if ck.exists():
         s = torch.load(ck, map_location="cpu", weights_only=False)
-        was = {n: J.filled(c_) for n, c_ in s.get("sources", {names[0]: s["jt"]}).items()}   # options added since
-        if was != jt_dicts or s["dna_config"] != asdict(dcfg):
+        if trained_with(s, names[0]) != jt_dicts or s["dna_config"] != asdict(dcfg):
             raise typer.BadParameter(f"{ck} was trained with other settings: resume needs the same ones")
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
         emb.load_state_dict(s["emb"])
@@ -414,8 +455,7 @@ def train(out: Path,
                   track=dict(kind=track_kind, **(dict(width=track_width, layers=track_layers) if track_kind in
                                                  ("conv", "kronlstm") else {}),
                              **(dict(heads=track_heads) if track_kind == "kronlstm" else {})),
-                  predictor=dict(kind=pred_kind, **(dict(width=pred_width, blocks=pred_blocks, heads=pred_heads)
-                                                    if pred_kind != "mlp" else {})),
+                  predictor=pred_entry,
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
@@ -433,7 +473,7 @@ def train(out: Path,
         + f"; stores read down to {finest} bases; {cell}-base cells; DNA encoder {record['parameters']['dna'] / 1e6:.1f} M, track "
           f"encoders {record['parameters']['track'] / 1e6:.2f} M ({track_kind}), predictors "
           f"{record['parameters']['pred'] / 1e6:.2f} M ("
-          + ("per cell" if pred_kind == "mlp" else f"{pred_blocks} KronLSTM blocks at {pred_width} along the window")
+          + predictor_words(pred_entry)
           + "), embedding linear"
         + (f", readout {sum(q_.numel() for q_ in reads.parameters()) / 1e6:.2f} M at weight {readout_weight:g}"
            + (f" on {readout_cells} cells a window" if readout_cells else "") if readout_weight else "")

@@ -63,8 +63,8 @@ class JTrackConfig:
     track_width: int = 256
     track_layers: int = 3       # conv: residual blocks, kernel 5, dilations 1, 2, 4, ...; kronlstm: blocks
     track_heads: int = 8        # kronlstm: heads per block; track_width / track_heads must lie in [16, 256]
-    pred_hidden: int = 512
-    pred_layers: int = 2        # hidden layers of the per-cell predictor
+    pred_hidden: int = 512      # mlp: width of the hidden layers
+    pred_layers: int = 2        # mlp: hidden layers of the per-cell predictor; 0: one linear map d_dna -> d_z
     pred_kind: str = "mlp"      # "mlp": per cell, the two lines above; "kronlstm": the predictor reads along the
                                 # window (Anton, 20 Dec: "Can we use KronLSTM there"; the trainer's experiment D): a
                                 # linear map to pred_width, pred_blocks bidirectional KronLSTM blocks with weights
@@ -448,8 +448,9 @@ def hide_mask(groupings: list, rng: np.random.Generator, dna_only: float = 0.3) 
 class Predictor(nn.Module):
     """DNA states -> predicted track states, ``[B, cells, d_dna]`` -> ``[B, cells, d_z]``.
 
-    ``pred_kind`` "mlp": per cell. Small on purpose: what the prediction needs has to be in the DNA encoder's
-    states.
+    ``pred_kind`` "mlp": per cell, ``pred_layers`` hidden layers of ``pred_hidden`` and a linear map to ``d_z``
+    (no hidden layer: that linear map alone, from the DNA state). Small on purpose: what the prediction needs has
+    to be in the DNA encoder's states.
 
     ``pred_kind`` "kronlstm": the predictor reads along the window, forward and backward, with weights of its
     own: a cell's prediction may use the DNA states of the cells around it. What that can buy is a target the
@@ -463,6 +464,9 @@ class Predictor(nn.Module):
         super().__init__()
         self.kind = c.pred_kind
         if c.pred_kind == "mlp":
+            if c.pred_layers < 0 or c.pred_hidden < 1:
+                raise ValueError(f"pred_layers must be 0 or more and pred_hidden 1 or more, got {c.pred_layers} "
+                                 f"and {c.pred_hidden}")
             layers, d = [], c.d_dna
             for _ in range(c.pred_layers):
                 layers += [nn.Linear(d, c.pred_hidden), nn.GELU()]
