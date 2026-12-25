@@ -5997,3 +5997,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   readout's fit-size curve on the megabase encoder at 300,000 (`probe` in `jepa_tracks.py` has no fit-size option
   yet: fit windows are `fit` minus every fifth; add an option, small enabling code).** Anton 654995254: the builder
   may publish the model on HuggingFace; its upload waits on a prompt in its pane.
+- 25 Dec 13:52 (by `date`): Predictor sizes (the builder's d449fc4, worktree `run-d449fc4`): 20-step checks
+  passed, runs 7029549 to 7029551 since 13:50, waiter `predictor-sizes-30k`. Readout fit-size curve posted
+  (655002733), option on branch `readout-fit-size` 36f09dd, 16 more draws queued in two lanes (gpu3, gpu9).
+  Anton's batch of questions answered under 654997609 (mine) and by the builder and the writer.
+  **Reset taken at about 320,000 tokens. Handoff: `handoff-25dec-1352.md` in the scratch folder.**
