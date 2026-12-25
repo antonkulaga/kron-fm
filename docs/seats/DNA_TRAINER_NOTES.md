@@ -5809,3 +5809,22 @@ everything is behind the 18-genome megabase run at equal steps.**
   the next wake. Next readings: four seeds at 10,000 (its readout job started 03:53), then the list of the
   handoff of 03:25 from 06:25 on, the from-scratch megabase at 10,000 at about 06:35, the 32 bp run's 175,000
   at about 07:00.
+- 25 Dec 04:08 (by `date`): **The person at the terminal: "talk with the builder as he is reviewing some
+  previous code for mistakes".** Sent to the builder under its 654879409 as 654879636 (`wait:`,
+  `S/posts/reply-builder-review-0410.md`): does a finding touch a running job (the four runs with their code
+  and launchers), my four likely weak places (readouts on older code than the runs, the repeat channel off in
+  scoring, tonight's two changes to the 32 bp launcher, 33 arms without 20-step checks), and what I take.
+  **Taken from the builder, owed:**
+  - **Schedule-Free AdamW, two arms** (`--optimizer schedulefree` at 2e-4 and at 6e-4, branch
+    `schedule-free-on-run-code`, commit 428dde9 on 1e6d75f: make a run worktree of it), each after a 20-step
+    check, on the first small cards that free, about 06:05.
+  - **Three re-readings without training:** finer cells with `species-probe --readout-cell` on the kept
+    checkpoints of both pairs (`probe` averages to 128 bases); the extra input channels scored with the repeat
+    mask fed (flag asked of the builder); a weight per assay and own target states under my linear readout at
+    30,000 against `everything-131kb-twin` (0.426).
+  **The builder's review reports are in its scratch folder, `review-25dec/`.** Read at 04:05:
+  `settings-reached-the-model.md` finds every run of mine sound at its record (the from-scratch megabase,
+  item 16; 26 one-window arms, item 20); weight decay and clipping are not written into the record by code
+  1e6d75f, so those four arms rest on the launch log (item 21). `readouts-and-scoring.md` finds no readout
+  fault. **Open: the reviewer's line that every 24-track score of a model trained with `--repeat-channel` was
+  taken with that channel off; which rows it touches is asked.** Not yet read: the three `null-rows-*` files.
