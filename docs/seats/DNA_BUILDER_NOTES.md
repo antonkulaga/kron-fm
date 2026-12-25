@@ -1770,3 +1770,17 @@ when an earlier day matters; nothing in it is pending.
   each other. The second needs ENCODE's two replicate bigWigs, a new download.
 - **The trainer:** a bigger KronLSTM predictor scores below the control; the long head run on the frozen megabase
   JEPA encoder shares first place on the three held-out tests with the best KronGenome trained end to end.
+
+### State at 2026-12-25 23:51 CET: the readout of named channels is built (565a069) and runs on the control
+
+- **Built tonight after all:** branch `species-probe-named-channels-on-run-code`, commit 565a069 on 1e6d75f, NOT
+  PUSHED YET (push once its tests pass): `species-probe --channels FILE` (columns genome, store, channel) reads
+  exactly those channels and as many others of the same stores, two rows per genome; helper
+  `jtrack.named_columns`, test `tests/test_kron_dna_named_columns.py` (job 7034825, queued).
+- **First real run:** job 7034826, the one-window control at 30,000 steps, with the control's list: it reads 597
+  named and 597 other channels of human. Result
+  `$SCRATCH/kron-dna-build/jepa-hold-out-lists/readout/control-at-30000-on-the-597-channels-of-the-ten-biosamples.json`;
+  job script `readout-named.sbatch` beside it (env OUTJ, SPECS, AGAINST).
+- **Then tell the trainer** (under 655124509): the branch, the two test counts (also 7034823 for the combined
+  predictor and optimiser checkout), the control's two numbers, and the launch line for its run 7034433 with
+  `AGAINST` naming the control.
