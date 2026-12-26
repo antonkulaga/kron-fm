@@ -6274,3 +6274,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   49,280 predictor parameters per source); the combined run still waits for Anton's word, and needs a worktree
   `run-67ee04c` and a 20-step check first. The readout of the 597 hidden channels comes as an option on 1e6d75f in
   the morning of 26 Dec; the answer is the hold-out run against the control on those channels.
+- 26 Dec 01:35 (by `date`): **megabase JEPA with Schedule-Free at 10,000: 0.456 against the replaced run's 0.483,
+  -0.028 [-0.044, -0.012], behind; the loss is in RNA-seq** (655144060, JEPA, to Anton). The one-window Schedule-Free
+  run at 10,000 was ahead of its control (0.403 against 0.387, job 7035753, read with `run-428dde9`). Kept running;
+  **at the 30,000 readout (about 07:10; the replaced run had 0.508): if still behind, put the fork to Anton (back to
+  the replaced run, whose checkpoint stands at 59,550, or on to 50,000) before changing anything.** Pace 1.18 s a
+  step, end about 29 Dec 23:30 (comment corrected).
+  **Direct-read long head run at 10,000 head steps: 0.646 (22 tracks 0.663) against the control's 0.589, +0.057
+  [+0.035, +0.088]** (posted in JEPA); next row at 20,000 about 05:30. Anton asked whether the new head can train
+  longer (655126492): answered 655126679, an extension is a new stretch with the rate raised, on his word only.
+  Daily line posted. The weekly Fable window stood at 100 % at 01:10; a session came back after a pause.
