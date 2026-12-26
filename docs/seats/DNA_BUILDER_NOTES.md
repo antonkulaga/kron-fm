@@ -1835,3 +1835,16 @@ when an earlier day matters; nothing in it is pending.
   also "in cells where both have signal"): running; send the table to the pipelines lead.
 - **The trainer:** the long direct-read head run is at 0.646 against 0.589 for its control at 10,000 head steps;
   the new from-scratch megabase JEPA is behind the run it replaced at 10,000 steps (0.456 against 0.483), early.
+
+### State at 2026-12-26 01:44 CET: the floor option is pushed (87f2137, 60 tests passed); the smoothed pilot comparison is sent
+
+- **Floor option:** branch `track-input-std-floor-on-run-code` 87f2137, pushed, job 7036039: 60 passed. Told the
+  trainer (655148914); the trainer had already said it gets a small card (655146687).
+- **Pilot, cuts spread over 150 bases** (job 7036032, result
+  `gm12878-atac-smoothed-cuts-against-encode-as-the-frozen-model-sees-them.json`): the prediction against ENCODE
+  0.702, against the redone sum spread 0.605 (-0.097 [-0.114, -0.082]), raw sum 0.577; ENCODE against the spread
+  sum 0.855; the redone replicates against each other 0.708 spread, 0.637 raw. In cells where both have signal
+  the gap stays. **My guess "mostly smoothing" was wrong**; left: the control division and the model's lean to
+  ENCODE, not separable by this test. Sent (655148896) with the fair test proposed: two heads from scratch on a
+  frozen encoder, one per version of the track, once the lead has a second assay ready; ENCODE's own replicates
+  against each other still owed with it.
