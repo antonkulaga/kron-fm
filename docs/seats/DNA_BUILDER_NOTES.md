@@ -1894,3 +1894,20 @@ when an earlier day matters; nothing in it is pending.
 - **The trainer runs now or soon:** the floor run (result about 08:50), three hold-out runs (about 06:15), the
   combined runs, track state widths 256 and 64, a five-layer track encoder, an encoder of width 512.
 - **Mine:** the head run on the supervised encoder (7036168) with its scores 7036169 and 7036170.
+
+### State at 2026-12-26 02:26 CET: the pipelines lead now works for our tracks directly (Anton's word to it); its three lists are sent
+
+- **just-pipelines/lead (655157855):** Anton asked it to work for our tracks more directly. Answered (655158539)
+  with the order to align again, our weak tracks by ENCODE's audit, and where our track checks live
+  (`check_stranded_store.py`, `check_chip_store.py`). The table went by direct message:
+  `$SCRATCH/kron-dna-build/for-just-pipelines/human-experiments-in-priority-order.tsv`, 5,388 ENCODE experiments
+  of the 14 human stores the one-window runs read: priority 0 the two uncapped libraries, 1 the 21 benchmark
+  experiments, 2 the 100 with an audit error on depth, signal or control (45 DNase-seq, 37 TF ChIP-seq, 8 CAGE, 7
+  histone, 3 ATAC), 3 eCLIP (508), 4 other audit errors (228, 155 of them RAMPAGE), 5 not compliant (1,411).
+- **The list of "91 RNA-seq pairs with strands from two runs" I had promised is NOT sent and I could not find
+  where it was made**; the table above replaces it for the lead's purpose. If it matters, rebuild it with
+  `check_stranded_store.py replaces` or from the RNA-seq store's file records.
+- **The fair test with two heads** (ENCODE's file against the redone one): the lead agrees; ATAC-seq GM12878 is
+  ready as bigWigs; for RNA-seq I asked for ENCSR701YIC or ENCSR619DQO. Mine to build when the RNA track comes:
+  bin both into stores (`prep_bigwig_binned.py`), two head runs on a frozen encoder.
+- **My head run on the supervised encoder:** at "" at this time.
