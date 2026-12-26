@@ -6361,3 +6361,18 @@ everything is behind the 18-genome megabase run at equal steps.**
   brought up to date with 25 and 26 Dec (26 tested rows, the schedule and the second stretch as running, four
   untested ideas, among them Anton's two: an embedding for each sample, and short- against long-lived species).
   The KronGenome file was not checked today: owed.
+- 26 Dec 14:40 (by `date`): **Anton: check that all ideas of 25 and 26 Dec are documented, then put them on small
+  cards with high priority.** His ideas of 25 Dec 12:03 to 12:26 (JEPA topic, 654992817 to 654997827) and the
+  builder's and writer's answers (654999773, 654996087, 655000035) had no rows; the lists of 26 Dec (655151273,
+  655151690, 655151374) neither. All are in `jepa-ideas.md` and `krongenome-ideas.md` now. **Correction of what I
+  told Anton at 14:15: the builder did test two of them on 25 Dec** (outputs in `kron-dna-build/`): lifespan from
+  species embeddings, 122 mammals, families held out, trained encoder +0.468 against a random encoder's +0.540
+  (not told apart); plain sample embedding, nearest neighbour of the same biosample 0.530 against 0.080 shuffled.
+  The latent variant score job (7029611) was stopped at 22:23 before it ended.
+  **gpu1 to gpu7 were idle (28 small cards): wave 2 of the schedule (nine runs) was moved there and trains since
+  14:35 on gpu3 to gpu7 (`scontrol update ... Dependency= ReqNodeList=`); wave 3 is chained behind wave 1 on gpu8
+  to gpu10 and ends about 03:10 on 27 Dec.** Free now: gpu1 and gpu2 whole (kept for board jobs, which need a
+  whole node, and the builder), and eleven cards on gpu3 to gpu7. **Owed: after about 20:40, when 20 runs end, a
+  next chain for the night, or the cards stand idle from then (gpu3 to gpu7) and from 03:10 (gpu8 to gpu10).**
+  High-priority ideas all wait on the builder (asked in JEPA): the learned sample embedding, the latent variant
+  score and just-dna-lite, the head-run pair on one-window encoders, gene finding on the long-lived species.
