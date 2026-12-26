@@ -6382,3 +6382,17 @@ everything is behind the 18-genome megabase run at equal steps.**
   against 0.054 shuffled; told Anton (655270179), the row is left to astra's patch.
   **Context at about 330,000 tokens: reset. Handoff: `S/handoff-26dec-1450.md`** (its "First, in this order" is
   the list of what is owed).
+- 26 Dec 14:20 (by `date`; a new session after the reset, handoff `S/handoff-26dec-1450.md` read; **the handoff's
+  "14:50" was really about 14:05, and wave 2 started 13:57**): queue matched the handoff. 7041944 and 7041938 took
+  about 15 minutes to reach step 50 and run. Measured pace: about 1 step a second with four runs on a node, 1.5
+  with two, so wave 1 ends about 22:00 (the comments say 20:03) and wave 2 about 20:00 to 22:00. **Eight wave-3
+  runs moved from the chain on gpu8 to gpu10 onto idle cards of gpu3, gpu5, gpu6, gpu7 and running since 14:17**
+  (7041942, 7041945, 7041948, 7041954, 7041956, 7041958, 7041961, 7041964; end about 22:45, comments corrected);
+  7041951, 7042007, 7042008 stay chained on gpu8 and gpu9. Left for the builder and readouts: gpu1 and gpu2 whole,
+  one card each on gpu4 and gpu7. The builder has not answered 655269184.
+  24-track jobs for the 32 bp run at 185,000 (7042192) and the 64 bp run at 145,000 (7042193) on gpu2, rows due
+  about 14:50. Posted: per-genome and biosample readouts of the hold-out runs under 655143599 (655271771,
+  `S/posts/hold-out-readouts-26dec.md`), rows in `jepa-ideas.md` (8a06044).
+  Still owed: the two full-run rows into genomic benchmarks and the state post; the daily line; the 64 bp run's
+  evaluation at 150,000 (about 15:00); a chain for the cards wave 1 frees on gpu8 to gpu10 about 22:00 (nine
+  slots, only three chained now) and for gpu3 to gpu7 after about 20:00.
