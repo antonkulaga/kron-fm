@@ -6376,3 +6376,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   next chain for the night, or the cards stand idle from then (gpu3 to gpu7) and from 03:10 (gpu8 to gpu10).**
   High-priority ideas all wait on the builder (asked in JEPA): the learned sample embedding, the latent variant
   score and just-dna-lite, the head-run pair on one-window encoders, gene finding on the long-lived species.
+- 26 Dec 14:50 (by `date`): 7041944 (Schedule-Free with width 512) failed at start on gpu4 with triton's "@jit
+  functions should be defined in a Python file" and runs again after `scontrol requeue`. astra corrected my
+  sample-embedding row: 0.530 is the normalised input before the encoder, the encoder's averaged states give 0.089
+  against 0.054 shuffled; told Anton (655270179), the row is left to astra's patch.
+  **Context at about 330,000 tokens: reset. Handoff: `S/handoff-26dec-1450.md`** (its "First, in this order" is
+  the list of what is owed).
