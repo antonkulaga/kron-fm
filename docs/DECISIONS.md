@@ -682,3 +682,26 @@ it takes the covariance term's gain away, and that the two gains do not add. A s
 
 Follows: each change was measured alone and at one window; together and at 1 Mb they are untested. The rates 1.2e-3
 and 2e-3 were not yet read when the run started.
+
+## D39 — The combined one-window run starts, and small cards stay busy with new ideas drawn from the results (2026-12-26)
+
+[Anton in human decisions](https://longevity-genie.zulipchat.com/#narrow/near/655152037) on 26 Dec answered “Yes”
+to the builder's question whether the trainer may start the combined one-window run, the linear predictor together
+with Schedule-Free AdamW, on one small card to 30,000 steps. In the JEPA topic he asked “are we exhausted all ideas
+or improvements that we had for either JEPAGenome or KronGenome? We have to keep small GPUs working, tell me what
+next can we schedule”, and after the trainer's, the builder's and the writer's lists he wrote
+“[So keep having all cards busy and based on results come with new ideas](https://longevity-genie.zulipchat.com/#narrow/near/655152165)”.
+
+Decided: the combined run starts (job 7036210: `--pred-layers 0 --optimizer schedulefree --lr 6e-4 --cov-weight
+100` on the builder's commit 67ee04c, with the two runs that leave one partner out beside it, jobs 7036253 and the
+one with the covariance term alone). Small cards are kept busy from the lists of
+[the trainer](https://longevity-genie.zulipchat.com/#narrow/near/655151374),
+[the builder](https://longevity-genie.zulipchat.com/#narrow/near/655151273) and
+[the writer](https://longevity-genie.zulipchat.com/#narrow/near/655151690) without a further go for each run, and
+each result is read for the next idea it suggests. Control of every one-window run: the one-window JEPA with 9
+encoder layers on 18 sources at 30,000 steps, 0.438 on the 24 tracks.
+
+Why: seven small cards stood idle that night while the three best one-window changes had never been run together.
+
+Rejected: waiting for a go for each small-card run. D29 stands: no twin and no seed on an A100 card without Anton's
+word.
