@@ -6338,3 +6338,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   185,000 and 64 bp at 145,000; tonight's rows into the kept table `jepa-experiments`; the state post; before 27
   Dec 15:00 Anton's choice for the direct-read run's A100 card (gpu11 is drained, so only four A100 cards exist
   now).**
+- 26 Dec 13:55 (by `date`): **the five readouts: linear predictor with Schedule-Free 0.503 (22 tracks 0.516),
+  with twenty times the covariance term 0.481, with both 0.440 (back at the control), track state of width 256
+  0.440, centred target 0.423 (-0.016 [-0.025, -0.009])** (posted, `S/posts/five-readouts-26dec.md`). So four
+  queued runs that stacked the three were replaced (`J/swap-schedule-26dec.sh`): 7041953, 7041963, 7041936,
+  7041939 cancelled; 7042005 to 7042008 stand in their places, the dependencies of 7041954 and 7041964 moved. The
+  waiters of the four cancelled runs still sleep on the login node and can be stopped by PID.
