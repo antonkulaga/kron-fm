@@ -1802,3 +1802,12 @@ when an earlier day matters; nothing in it is pending.
   1.40 seconds a head step on a small card, one run each, and less than half the steps to the same score.
 - **Daily line of 26 Dec posted** (655143728; 210 characters, over the 150 the base asks).
 - **Running:** the score of the direct run at 30,000 head steps (7032201, control 0.598).
+
+### State at 2026-12-26 01:19 CET: the direct-reading run at 30,000 head steps: 0.649 against 0.598, the lead narrows
+
+- **Job 7032201:** heads reading the encoder directly (megabase JEPA at 300,000) 0.649 against the usual recipe at
+  150,000 (job 6998862) 0.598: +0.051 [+0.034, +0.069] on 41 windows, 24 tracks. Series: +0.047 at 5,000, +0.087
+  at 10,000, +0.051 at 30,000; the direct heads rose 0.020 from 10,000 to 30,000, the decoder heads 0.056.
+  Posted to Anton and the trainer in the JEPA topic. My run 7030840 is complete; the trainer's long run 7032372
+  (100,000 head steps at 1 Mb) decides whether the two meet.
+- **No job of mine runs now.** Agents out: the cross-species lifespan, the protein store.
