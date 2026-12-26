@@ -705,3 +705,23 @@ Why: seven small cards stood idle that night while the three best one-window cha
 
 Rejected: waiting for a go for each small-card run. D29 stands: no twin and no seed on an A100 card without Anton's
 word.
+
+## D40 — The direct-read long head run goes on for a second stretch, chained in the queue; the small cards run from a schedule (2026-12-26)
+
+**Decided by Anton** at the trainer's terminal on 26 Dec, after the trainer's session had stood still for ten hours
+when the quota ran out and the small cards had been idle since the morning.
+
+- **The schedule.** His words: "can you have a schedule for the small cards experiments until tomorrow morning so
+  even if you will be out of quota again they will be running?" The runs of a night are queued ahead in waves,
+  each chained to the run before it on its card (`--dependency=afterany`), so no session has to be awake for a
+  card to get its next run.
+- **The A100 card that frees on 27 Dec** goes to the direct-read long head run. His words: "From what I understand
+  the direct read long head is the most promising, have it as priority it should be able to start even if your
+  session will die". The second stretch (head steps 100,000 to 200,000, the rate restarted at half its peak by a
+  cosine over 200,000 steps) is job 7042031, chained behind the first stretch with `--dependency=afterok`.
+
+**Why:** an idle card is the cost he wants gone, and the direct-read heads are the best head design so far (0.663 on
+the 24 tracks at 30,000 head steps, against 0.637 for the long head run through the decoder at the same step).
+
+**Rejected:** giving the card to the megabase JEPA on 18 genomes with the KronLSTM track encoder, or to the 64 bp
+run of 6 Dec from step 224,000; both were the trainer's other options.

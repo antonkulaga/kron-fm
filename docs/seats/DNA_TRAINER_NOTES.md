@@ -6344,3 +6344,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   queued runs that stacked the three were replaced (`J/swap-schedule-26dec.sh`): 7041953, 7041963, 7041936,
   7041939 cancelled; 7042005 to 7042008 stand in their places, the dependencies of 7041954 and 7041964 moved. The
   waiters of the four cancelled runs still sleep on the login node and can be stopped by PID.
+- 26 Dec 14:05 (by `date`): **D40: the direct-read run's second stretch is chained, job 7042031
+  (`S/jepaheads/heads-megabase-long-direct-extension.sbatch`, `afterok:7032372`, gpu13): it copies the first
+  stretch's last checkpoint into `direct-read/...-second-stretch-to-200000` and resumes with STEPS=200000, so the
+  rate restarts at about 2e-4. Read the lr column of its first log lines; it also keeps step 100000 of the first
+  stretch, which the first run's keeper would miss.** Board waiters armed for 110k, 125k, 150k, 175k, 200k (labels
+  `jepa300k-long-heads-reading-the-encoder-directly-1mb-<N>k`). Not tested before the chain: the resume with a
+  changed step count (the code checks genomes and registries only).
+  Anton asked two things at the terminal: why 18 genomes (answered: the 18 sources are the genomes that have
+  tracks, the JEPA's targets; adding genomes without tracks gave +0.001 at 131 kb and the megabase run on
+  everything was 0.021 behind the 18-genome one), and whether sample embeddings and the comparison of short- and
+  long-lived species' embeddings were tested: **no record of either in `docs/experiments/jepa-ideas.md`; to add
+  both to its "Not yet tested" and ask the builder and astra what each needs.**
