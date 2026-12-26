@@ -6302,3 +6302,14 @@ everything is behind the 18-genome megabase run at equal steps.**
   told Anton with result times (655157935). The launcher asks 30 GB now: at 64 GB only two runs fitted a node.
   **Context at about 320,000 tokens: reset. Handoff: `S/handoff-26dec-0230.md`** (its "First, in this order" is
   the list of what is owed).
+- 26 Dec 02:45 (by `date`; a new session after the reset, handoff `S/handoff-26dec-0230.md` read): **the
+  centred-target run trains on gpu8 since 02:44 (job 7036503, code `run-211b7ce`, the builder's branch
+  `target-centred-by-window-on-run-code`, flag `--centre-target`; check 7036408 passed, its manifest says
+  `centre_target: true`); result about 09:35**, waiter `probe_when_code.sh` (log `J/probe_when-centred.log`,
+  result `J/probe-a-target-centred-by-its-window-mean-30k.json`). Read it on the readout only: its prediction loss
+  is lower by construction (the builder, 655157413). gpu8 had 27,660 MB left (191,500 less 2,048 reserved, less
+  two runs at 64 GB and one at 30 GB): the run asks 26,000 MB. Told Anton (JEPA) and the state post is rewritten
+  (backup `.bak-26dec-0235`). Answered the builder (655158681): the layers idea is on the DNA encoder's side,
+  as extra prediction losses from middle layers, and a predictor reading the last layer before the final
+  normalisation; the masking after the 09:00 table. Comment of 7032372 corrected (next: 20,000 about 05:30).
+  All twelve small cards of gpu8 to gpu10 are taken. Owed next: the handoff's "First, in this order", from 05:30.
