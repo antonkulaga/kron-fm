@@ -1784,3 +1784,21 @@ when an earlier day matters; nothing in it is pending.
 - **Then tell the trainer** (under 655124509): the branch, the two test counts (also 7034823 for the combined
   predictor and optimiser checkout), the control's two numbers, and the launch line for its run 7034433 with
   `AGAINST` naming the control.
+
+### State at 2026-12-26 01:17 CET: the named-channels readout is pushed and handed over; astra finds the direct-reading gap is PRO-cap
+
+- **Handed to the trainer** (655143599): branch `species-probe-named-channels-on-run-code` 565a069, pushed, tests 11
+  passed (job 7035756); the control's first numbers (job 7034826, one-window control at 30,000 steps): 0.400 on the
+  597 channels of the ten biosamples, 0.375 on 597 other channels of the same stores; `readout-named.sbatch` with
+  SPECS, AGAINST, OUTJ reads the trainer's run 7034433 in six minutes.
+- **The combined checkout** 67ee04c: 24 passed, 1 skipped (job 7035755). **The `test` partition's queue did not
+  move for 90 minutes tonight; `compute` with account itmz and `--nice=100` ran at once.**
+- **astra (655126917):** on the one-window JEPA at 90,000 updates, PRO-cap carries 92 % of the advantage of the
+  direct DNA readout over the route through the fitted track projection (+0.096 on 8 PRO-cap tracks; +0.005 on
+  the 14 tracks without PRO-cap). **Mine to check, promised in the JEPA topic:** at which bin the PRO-cap store
+  enters that run's track table, whether plus and minus channels keep their strand under a reverse-complemented
+  read, and what the table's averaging to the cell does to single-base peaks.
+- **Anton asked** whether the direct-reading head trains longer (655126492); answered (655126887): 1.66 against
+  1.40 seconds a head step on a small card, one run each, and less than half the steps to the same score.
+- **Daily line of 26 Dec posted** (655143728; 210 characters, over the 150 the base asks).
+- **Running:** the score of the direct run at 30,000 head steps (7032201, control 0.598).
