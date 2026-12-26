@@ -6284,3 +6284,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   [+0.035, +0.088]** (posted in JEPA); next row at 20,000 about 05:30. Anton asked whether the new head can train
   longer (655126492): answered 655126679, an extension is a new stretch with the rate raised, on his word only.
   Daily line posted. The weekly Fable window stood at 100 % at 01:10; a session came back after a pause.
+  01:45: the builder's named-channels readout (655143599, 565a069) is armed: `J/biosamples_when.sh` waits for the
+  ten-biosamples checkpoint at 30,000 and submits `readout-named.sbatch` against the control; result in the
+  builder's folder `jepa-hold-out-lists/readout/ten-biosamples-held-out-against-control-30k.json` (control alone:
+  0.400 on the 597 hidden channels, 0.375 on 597 others). The builder's short direct-read pair at 30,000: 0.649
+  against 0.598, the lead shrinking (655144166).
