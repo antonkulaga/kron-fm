@@ -6313,3 +6313,28 @@ everything is behind the 18-genome megabase run at equal steps.**
   as extra prediction losses from middle layers, and a predictor reading the last layer before the final
   normalisation; the masking after the 09:00 table. Comment of 7032372 corrected (next: 20,000 about 05:30).
   All twelve small cards of gpu8 to gpu10 are taken. Owed next: the handoff's "First, in this order", from 05:30.
+- 26 Dec 13:40 (by `date`): **the session stood still from about 03:30 to 13:30** (Anton came back at 13:30: the
+  Fable quota had run out); the small cards were idle from about 09:30. **On Anton's word at the terminal ("have a
+  schedule for the small cards experiments until tomorrow morning so even if you will be out of quota again they
+  will be running") 31 one-window runs are queued in three waves on eleven cards of gpu8 to gpu10, chained per card
+  with `--dependency=afterany`: `J/launch-schedule-26dec.sh`, its log `J/launch-schedule-26dec.log` (job ids 7041934
+  to 7041964), outputs `J/linear-<name>/`.** Base of all: the linear predictor on `run-67ee04c`; control
+  `J/all-conv-stop-a-linear-predictor` at 30,000, the plain control read beside it. One card of gpu8 stays free
+  for readouts; each run has a `probe_when_code.sh` waiter (`J/probe-linear-<name>-30k.json`, or `-60k`), sent to
+  gpu8 or gpu1 to gpu7 by `EXCL`. Wave 1 ends about 20:20, wave 2 about 03:10, wave 3 about 10:00 on 27 Dec; the
+  two 60,000-step runs span waves 1 and 2. Posted with the night's results (655265844, JEPA).
+  **The night's results** (24 tracks, against the one-window control 0.438): mouse left out +0.016 [+0.008,
+  +0.026], cattle left out -0.015, ten biosamples held out -0.017, floor 0.3 -0.001, track encoder of five layers
+  -0.021, track state of width 64 -0.004, encoder of width 512 +0.006 [-0.003, +0.012]. Megabase JEPA with
+  Schedule-Free against the replaced run: -0.008 [-0.022, +0.004] at 30,000, -0.006 [-0.019, +0.005] at 50,000,
+  not told apart, so no fork was put to Anton. Direct-read long head run: 0.652 at 20,000, 0.663 at 30,000 head
+  steps (control 0.637 at 30,000). astra: the floor helped the track encoder recover PRO-cap, no gain from DNA
+  (655232765); astra would give a card to a predictor reading the last DNA layer before the final normalisation
+  (655184962), which needs the builder's option.
+  **Five readouts failed at 09:30 to 10:30 on gpu1 (no card free beside the board jobs): resubmitted at 13:32 on
+  gpu8 to gpu10** (the three linear-predictor runs, track state of width 256, the centred target; jobs 7041929 to
+  7041933). **Owed: their table; the per-genome and biosample readouts of the hold-out runs
+  (`hold-out-species-runs-30k`, the builder's `readout/` folder) and the answer under 655143599; the 32 bp run at
+  185,000 and 64 bp at 145,000; tonight's rows into the kept table `jepa-experiments`; the state post; before 27
+  Dec 15:00 Anton's choice for the direct-read run's A100 card (gpu11 is drained, so only four A100 cards exist
+  now).**
