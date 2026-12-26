@@ -316,6 +316,9 @@ def train(out: Path,
           pred_loss: str = typer.Option("corr", help="corr (1 - per-dimension correlation, plus --mse-weight times "
                                                  "the squared distance) | mse"),
           mse_weight: float = 0.1, stop_target: bool = False,
+          centre_target: bool = typer.Option(False, help="the prediction's target is the track state minus its mean "
+                                             "over the window's cells, so the prediction is not asked for the "
+                                             "window's level; the regularisers still see the state as it is"),
           dna_reg: float = typer.Option(1.0, help="factor on the DNA embedding's level, correlation and shape terms "
                                                   "(0: the DNA side is held by the prediction alone)"),
           d_model: int = 384, n_layers: int = 9,
@@ -406,7 +409,7 @@ def train(out: Path,
                   finest=finest, cell=cell, window=window, batch=batch, steps=steps, lr=lr,
                   warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
-                  dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
+                  dna_reg=dna_reg, stop_target=stop_target, centre_target=centre_target, dtype=dtype, seed=seed, bank=bank,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
                   readout_weight=readout_weight, readout_cells=readout_cells,
                   encoder=dict(d_model=d_model, n_layers=n_layers, n_heads=n_heads, head_dim=head_dim, tiers=tiers,
@@ -541,7 +544,8 @@ def train(out: Path,
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
                              level_weight=level_weight, cov_weight=cov_weight, pred_loss=pred_loss,
                              mse_weight=mse_weight, dna_reg=dna_reg,
-                             learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
+                             learned_target=track_kind != "fixed", stop_target=stop_target, centre_target=centre_target,
+                             generator=gen_,
                              diagnostics=diagnostics, bank_dna=torch.cat(bank_dna) if use and bank_dna else None,
                              bank_trk=torch.cat(bank_trk[n]) if use and bank_trk[n] else None)
         if train_step and bank > 0:                    # this batch's states, for the next steps' regulariser

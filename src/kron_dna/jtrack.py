@@ -730,8 +730,8 @@ def _subset(n: int, limit: int, device, generator: torch.Generator | None) -> to
 def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, h_trk: torch.Tensor,
                 z_trk: torch.Tensor, *, reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0,
                 cov_weight: float = 5.0, dna_reg: float = 1.0, pred_loss: str = "mse", mse_weight: float = 0.1,
-                learned_target: bool = True, stop_target: bool = False, samples: int = 4096,
-                generator: torch.Generator | None = None, diagnostics: bool = False,
+                learned_target: bool = True, stop_target: bool = False, centre_target: bool = False,
+                samples: int = 4096, generator: torch.Generator | None = None, diagnostics: bool = False,
                 bank_dna: torch.Tensor | None = None, bank_trk: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
     """The training loss of one step and its parts. Inputs are ``[B, cells, .]``: the DNA encoder's states, their
     embedding (:class:`Embedding`), their prediction of the track state (:class:`Predictor`), the track encoder's
@@ -740,6 +740,10 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
     - ``pred``: mean squared distance between ``z_pred`` and ``z_trk`` (``stop_target``: the target detached, so
       only the DNA side learns to predict; default off, as LeJEPA, since the regulariser holds the target up).
       Nothing else acts on the prediction: where little of the target can be predicted it may stay near the mean.
+      ``centre_target``: the target of this term is the track state minus its mean over the window's cells, per
+      window and dimension, so the prediction is asked only for what differs along a window and not for the
+      window's level (a silent region and an active one differ as wholes; that level can be guessed from little
+      and may take the prediction's capacity). The regularisers and SADL still see the track state as it is.
       (The first design regularised the prediction itself and so forced it to unit spread against this term.)
       ``pred_loss="corr"``: 1 - the mean over dimensions of the Pearson correlation between prediction and target
       over the batch's cells (:func:`dim_pearson`), plus ``mse_weight`` times the squared distance. The squared
@@ -767,6 +771,10 @@ def jtrack_loss(h_dna: torch.Tensor, e_dna: torch.Tensor, z_pred: torch.Tensor, 
         flat = lambda a: a.reshape(-1, a.shape[-1]).float()             # noqa: E731
         hd, ed, zp, ht, zt = flat(h_dna), flat(e_dna), flat(z_pred), flat(h_trk), flat(z_trk)
         target = zt.detach() if (stop_target or not learned_target) else zt
+        if centre_target:
+            z3 = z_trk.float()
+            z3 = z3.detach() if (stop_target or not learned_target) else z3
+            target = (z3 - z3.mean(1, keepdim=True)).reshape(-1, z3.shape[-1])
         mse = (zp - target).pow(2).mean()
         if pred_loss == "corr":
             pred = (1.0 - dim_pearson(zp, target).mean()) + mse_weight * mse

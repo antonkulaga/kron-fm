@@ -850,3 +850,22 @@ def test_the_weight_is_the_caller_s_to_apply_and_it_scales_the_norm():
     base = shared(x).pow(2).mean()
     got = J.grad_norms(dict(one=base, ten=10.0 * base), list(shared.parameters()))
     assert abs(got["ten"] - 10.0 * got["one"]) < 1e-5 * max(got["ten"], 1.0)
+
+
+def test_a_centred_target_asks_nothing_of_the_windows_level():
+    """With ``centre_target`` the prediction term is unchanged by a constant added to every cell of a window's
+    track state, and a prediction of the centred state scores zero; without it the level counts."""
+    torch.manual_seed(0)
+    b, cells, d = 2, 64, 8
+    h, e, ht = torch.randn(b, cells, 16), torch.randn(b, cells, d), torch.randn(b, cells, 16)
+    zt = torch.randn(b, cells, d)
+    shifted = zt + torch.tensor([3.0, -2.0]).view(b, 1, 1)
+    zp = zt - zt.mean(1, keepdim=True)
+    kw = dict(sadl_weight=0.0, samples=10 ** 6)
+    on = [J.jtrack_loss(h, e, zp, ht, z, centre_target=True, **kw)[1]["mse"] for z in (zt, shifted)]
+    off = [J.jtrack_loss(h, e, zp, ht, z, **kw)[1]["mse"] for z in (zt, shifted)]
+    assert on[0] == pytest.approx(0.0, abs=1e-10) and on[1] == pytest.approx(0.0, abs=1e-10)
+    assert off[1] > off[0] + 1.0
+    zt.requires_grad_(True)                                  # a stopped target passes no gradient to the track side
+    J.jtrack_loss(h, e, zp + 0.1, ht, zt, centre_target=True, stop_target=True, learned_target=False, **kw)[0].backward()
+    assert zt.grad is None or float(zt.grad.abs().sum()) == 0.0
