@@ -6356,3 +6356,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   everything was 0.021 behind the 18-genome one), and whether sample embeddings and the comparison of short- and
   long-lived species' embeddings were tested: **no record of either in `docs/experiments/jepa-ideas.md`; to add
   both to its "Not yet tested" and ask the builder and astra what each needs.**
+- 26 Dec 14:15 (by `date`): **D41 (Anton): every new idea and every corrected result goes into
+  `docs/experiments/jepa-ideas.md` or `krongenome-ideas.md` in the same turn as its post.** The JEPA file is
+  brought up to date with 25 and 26 Dec (26 tested rows, the schedule and the second stretch as running, four
+  untested ideas, among them Anton's two: an embedding for each sample, and short- against long-lived species).
+  The KronGenome file was not checked today: owed.

@@ -725,3 +725,22 @@ the 24 tracks at 30,000 head steps, against 0.637 for the long head run through 
 
 **Rejected:** giving the card to the megabase JEPA on 18 genomes with the KronLSTM track encoder, or to the 64 bp
 run of 6 Dec from step 224,000; both were the trainer's other options.
+
+## D41 — Every new idea, and every correction of one, goes into the ideas files the day it appears (2026-12-26)
+
+**Decided by Anton** at the trainer's terminal on 26 Dec. His words: "when you or builder get new ideas or idea
+corrections for jepagenome or krongenome do you update corresponding files? If not, you must always do so we do
+not forget".
+
+- The files are `docs/experiments/jepa-ideas.md` and `docs/experiments/krongenome-ideas.md`.
+- A new idea gets its row under "Not yet tested" when it is raised, by the seat that raised it or heard it, with
+  who raised it and what it waits for. An idea Anton names in chat or at a terminal is written down the same way.
+- A started run moves its idea to "Running or queued"; a result moves it to a tested table in the same turn as
+  the post that reports it. A corrected result changes its row, and the row is rewritten, with no note of what it
+  said before.
+
+**Why:** on 26 Dec the JEPA file was two days behind: it held neither the linear predictor nor Schedule-Free AdamW,
+the two largest gains of those days, and two ideas Anton remembered (an embedding for each sample; comparing the
+embeddings of short-lived and long-lived species) had no row and no run.
+
+**Rejected:** keeping ideas in chat posts and seat notes alone, which is how they were lost.
