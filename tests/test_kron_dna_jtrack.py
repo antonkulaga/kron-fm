@@ -850,3 +850,22 @@ def test_the_weight_is_the_caller_s_to_apply_and_it_scales_the_norm():
     base = shared(x).pow(2).mean()
     got = J.grad_norms(dict(one=base, ten=10.0 * base), list(shared.parameters()))
     assert abs(got["ten"] - 10.0 * got["one"]) < 1e-5 * max(got["ten"], 1.0)
+
+
+def test_the_input_floor_bounds_a_nearly_empty_columns_peak():
+    """A column that is zero in 999 of 1,000 cells: by default its peak enters about 30 standard deviations
+    high; with the floor at a dense column's own standard deviation it enters a few high, and a dense column
+    is left almost as it was."""
+    torch.manual_seed(0)
+    x = torch.zeros(1, 1000, 2)
+    x[0, 500, 0] = 1.0                                       # sparse: one peak
+    x[0, :, 1] = torch.randn(1000) * 0.35 + 0.5              # dense
+    out = {}
+    for floor in (0.01, 0.3):
+        n = J.RunningNorm(2, floor=floor).eval()
+        n.calibrate(x)
+        out[floor] = n(x)[0]
+    assert out[0.01][500, 0] > 25 and 2.5 < out[0.3][500, 0] < 3.5
+    assert float(out[0.01][:, 1].std()) > 0.99 and 0.7 < float(out[0.3][:, 1].std()) < 0.8
+    assert J.JTrackConfig().input_floor == 0.01              # the default is the earlier behaviour
+    assert J.TrackEncoder(J.JTrackConfig(channels=[2], input_floor=0.3)).inorm.eps == pytest.approx(0.09)

@@ -304,6 +304,10 @@ def train(out: Path,
           steps: int = 20000, window: int = 131072, batch: int = 1,
           lr: float = 2e-4, warmup: int = 500, weight_decay: float = 0.01, clip: float = 1.0,
           d_z: int = 128, track_width: int = 256, track_layers: int = 3,
+          track_input_floor: float = typer.Option(0.01, help="the least standard deviation a column of the track "
+                                                  "encoder's input is divided by (after log1p). The default "
+                                                  "leaves a nearly empty column's peaks about 110 high (PRO-cap, "
+                                                  "CAGE); 0.3, a dense assay's own, brings them to about 5"),
           pred_kind: str = typer.Option("mlp", help="the predictor: mlp (per cell: a DNA state gives its cell's "
                                                     "track state) | kronlstm (it reads along the window: "
                                                     "--pred-blocks bidirectional KronLSTM blocks of its own at "
@@ -354,7 +358,8 @@ def train(out: Path,
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
                              sub=1, track_kind=track_kind, track_width=track_width,
                              track_layers=track_layers, track_heads=track_heads, pred_kind=pred_kind, pred_width=pred_width,
-                             pred_blocks=pred_blocks, pred_heads=pred_heads, seed=seed) for n, s_ in srcs.items()}
+                             pred_blocks=pred_blocks, pred_heads=pred_heads, seed=seed,
+                             input_floor=track_input_floor) for n, s_ in srcs.items()}
     dna = G.KronGenome(dcfg).to(dev)
     dna.checkpoint_core = checkpoint_core
     trk = torch.nn.ModuleDict({n: J.TrackEncoder(jts[n]) for n in names}).to(dev)       # one track encoder and

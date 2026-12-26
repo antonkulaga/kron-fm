@@ -65,6 +65,10 @@ class JTrackConfig:
     track_heads: int = 8        # kronlstm: heads per block; track_width / track_heads must lie in [16, 256]
     pred_hidden: int = 512
     pred_layers: int = 2        # hidden layers of the per-cell predictor
+    input_floor: float = 0.01   # the least standard deviation a column of the track encoder's input is divided by.
+                                # A column that is zero in 997 of 1,000 cells (PRO-cap, CAGE: sd 0.007 to 0.014
+                                # after log1p) is divided by about this floor, so its peaks enter about 110 high
+                                # where a dense assay's enter 6 to 9; 0.3, a dense column's sd, brings them to 5
     pred_kind: str = "mlp"      # "mlp": per cell, the two lines above; "kronlstm": the predictor reads along the
                                 # window (Anton, 20 Dec: "Can we use KronLSTM there"; the trainer's experiment D): a
                                 # linear map to pred_width, pred_blocks bidirectional KronLSTM blocks with weights
@@ -270,9 +274,10 @@ class RunningNorm(nn.Module):
     or a few windows, so batch statistics would centre every window on itself; the running ones are the genome's.
     :meth:`calibrate` sets them from a sample before training; ``momentum`` then follows the data."""
 
-    def __init__(self, n: int, momentum: float = 0.01) -> None:
+    def __init__(self, n: int, momentum: float = 0.01, floor: float = 0.01) -> None:
         super().__init__()
         self.momentum = momentum
+        self.eps = float(floor) ** 2          # added to the variance: the least standard deviation divided by
         self.register_buffer("mean", torch.zeros(n))
         self.register_buffer("var", torch.ones(n))
 
@@ -302,7 +307,7 @@ class RunningNorm(nn.Module):
                 flat = x.reshape(-1, x.shape[-1]).float()
                 self.mean.lerp_(flat.mean(0), self.momentum)
                 self.var.lerp_(flat.var(0), self.momentum)
-        return (x - self.mean) / torch.sqrt(self.var + 1e-4)
+        return (x - self.mean) / torch.sqrt(self.var + self.eps)
 
 
 class TrackEncoder(nn.Module):
@@ -325,7 +330,7 @@ class TrackEncoder(nn.Module):
         self.kind = c.track_kind
         self.sub = int(c.sub)
         n = int(sum(c.channels)) * self.sub
-        self.inorm = RunningNorm(n)
+        self.inorm = RunningNorm(n, floor=c.input_floor)
         flags = list(c.signed) or [False] * len(c.channels)
         mask = torch.cat([torch.full((int(k),), bool(f)) for k, f in zip(c.channels, flags)]
                          or [torch.zeros(0, dtype=torch.bool)]).repeat(self.sub)
