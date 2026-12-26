@@ -1811,3 +1811,27 @@ when an earlier day matters; nothing in it is pending.
   Posted to Anton and the trainer in the JEPA topic. My run 7030840 is complete; the trainer's long run 7032372
   (100,000 head steps at 1 Mb) decides whether the two meet.
 - **No job of mine runs now.** Agents out: the cross-species lifespan, the protein store.
+
+### State at 2026-12-26 01:37 CET: PRO-cap enters the track encoder as nearly empty columns with peaks about 113 sd high; MY FIRST POST OF IT WAS WRONG
+
+- **Measured** (job 7035922, `$SCRATCH/kron-dna-build/procap-track-side/track-encoder-input-by-store-after-log1p.json`;
+  human source of the one-window JEPA as training reads it, 64-base cells, sub-bins of 8, 48 windows, each column
+  after log1p, centred, divided by its sd): dense assays (ATAC, DNase, ChIP) are non-zero in 73 to 83 % of cells,
+  sd 0.35 to 0.41, highest normalised value 6 to 9 (median over columns); PRO-cap 0.33 % non-zero, sd 0.014, 113;
+  stranded start assays 112; CAGE 103; splice usage 57; eCLIP 33; RNA-seq 17. The four sparse stores are 22,016
+  of 35,126 columns. The normalisation's floor is sd 0.01 (`RunningNorm`, variance + 1e-4).
+- **MY MISTAKE, corrected in public within minutes (655145984, then the table in 655146601):** the first job
+  (7035877) measured the columns WITHOUT the encoder's log1p (`TrackEncoder.features`), and I proposed log1p as
+  the fix, which the code already does. **Lesson: read the consumer's whole input path (`features`, then
+  `normalised`) before measuring "what it sees"; the memory rule on probes says the same.**
+- **Strand handling is right by the code** (`TrackTable.read`: rows reversed at the store's bin, `st.swap`,
+  `flip_gain`); read, not run.
+- **Built for a test:** branch `track-input-std-floor-on-run-code`, 87f2137 on 1e6d75f, NOT PUSHED (tests job
+  7036039 waits on the CPU cap): `--track-input-floor` (default 0.01, no change; 0.3 brings a sparse peak to about
+  5), saved in the configuration. **The trainer decides whether a one-window run with 0.3 gets a card**; read it
+  per assay as astra's table (655126917) and on the 24 tracks against the one-window control 0.438.
+- **Guess, not shown:** that this is why the track encoder reads measured PRO-cap at only 0.21 (astra).
+- **The pilot comparison again** with the cuts spread over 150 bases (job 7036032, `compare-smoothed.sbatch`,
+  also "in cells where both have signal"): running; send the table to the pipelines lead.
+- **The trainer:** the long direct-read head run is at 0.646 against 0.589 for its control at 10,000 head steps;
+  the new from-scratch megabase JEPA is behind the run it replaced at 10,000 steps (0.456 against 0.483), early.
