@@ -1880,3 +1880,17 @@ when an earlier day matters; nothing in it is pending.
   the originals were. Its folder: `$SCRATCH/kron-dna-build/retest-barely-trained-parts/`, with a `STATE.md` it
   writes once jobs are submitted. The k-mer memory retest is NOT started.
 - **Three agents now live in this session:** this one, the cross-species lifespan test, the protein store.
+
+### State at 2026-12-26 02:20 CET: Anton said yes to the combined run; the centred-target option is built for the trainer
+
+- **Anton: "Yes"** (655152037) to the combined one-window run (linear predictor with Schedule-Free AdamW);
+  forwarded to the trainer (655155241), the question in human decisions edited to ✅ in place. Anton also
+  (655152165): "So keep having all cards busy and based on results come with new ideas".
+- **The trainer's list for Anton (655151374)** names options it needs from me: a target centred by its window
+  mean (BUILT: branch `target-centred-by-window-on-run-code`, 211b7ce on 1e6d75f, pushed, 60 tests passed, flag
+  `--centre-target`; my first test of it had a faulty gradient check, fixed in 211b7ce); a target from a middle
+  layer or several layers (NOT BUILT: asked which layers are meant, the track encoder's blocks or the DNA
+  encoder's layers the predictor reads); the masking of the JEPA (to read with the trainer when it takes it up).
+- **The trainer runs now or soon:** the floor run (result about 08:50), three hold-out runs (about 06:15), the
+  combined runs, track state widths 256 and 64, a five-layer track encoder, an encoder of width 512.
+- **Mine:** the head run on the supervised encoder (7036168) with its scores 7036169 and 7036170.
