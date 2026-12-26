@@ -1848,3 +1848,27 @@ when an earlier day matters; nothing in it is pending.
   ENCODE, not separable by this test. Sent (655148896) with the fair test proposed: two heads from scratch on a
   frozen encoder, one per version of the track, once the lead has a second assay ready; ENCODE's own replicates
   against each other still owed with it.
+
+### State at 2026-12-26 02:01 CET: READ THIS FIRST. Anton asked what goes onto small cards next; my own run on the supervised encoder is started
+
+- **Anton (655149471):** "are we exhausted all ideas ... We have to keep small gpus working, tell me what next can
+  we schedule". Answered (655151273) with nine items; asked his go for the combined one-window run (linear
+  predictor with Schedule-Free AdamW, the trainer's to start), copied to human decisions (655151306, ❓ open:
+  edit ✅ in front when he answers).
+- **STARTED, mine:** job 7036168, fresh heads reading the frozen encoder of the complete KronGenome
+  (N-T64-FRAMEP-C14 at 380,000 steps) directly, to 10,000 head steps; script `heads-krongenome-xcore.sbatch`
+  (the control's own arguments plus `--xhead-core` with all 18 heads); folder
+  `fresh-heads-reading-the-encoder-directly-on-the-frozen-krongenome-encoder`. Checked: 23,638,826 trained
+  parameters against the control's 23,458,346. Control: job 6978727, heads through the decoder on the same
+  encoder (predictions `pred_128bp_control-<K>__ctx1048576.npy`). Scores queued: 7036169 (5,000), 7036170
+  (10,000), results `step<K>-heads-on-the-krongenome-encoder-directly-minus-heads-through-the-decoder.json`.
+  **Post the result to Anton in the JEPA topic: it says whether KronGenome itself should drop the decoder,
+  before any A100 run is asked for.**
+- **PROMISED TO ANTON, NOT STARTED:** head-only retests of the three parts the review found barely trained
+  (splice tower, ChIP reader, k-mer memory): read `$SCRATCH/kron-dna-build/review-25dec/null-rows-heads-decoders-finetunes.md`
+  for each one's flags and its control, then start them as `kron-dna-build-*` jobs. Then the code for assays
+  hidden at random within a cell type.
+- **With the trainer:** the floor run (`--track-input-floor 0.3`, 87f2137) with astra's track-encoder readout
+  beside it; the readout of the ten held-out biosamples when run 7034433 reaches 30,000.
+- **Agents still alive in this session** (a clear or exit kills them): the cross-species lifespan test, the
+  protein store. **Do not reset until both have reported or are judged stalled**; context is past 300,000.
