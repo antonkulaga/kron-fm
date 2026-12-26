@@ -6289,3 +6289,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   builder's folder `jepa-hold-out-lists/readout/ten-biosamples-held-out-against-control-30k.json` (control alone:
   0.400 on the 597 hidden channels, 0.375 on 597 others). The builder's short direct-read pair at 30,000: 0.649
   against 0.598, the lead shrinking (655144166).
+- 26 Dec 02:00 (by `date`): kit pin moved to v0.8.8 (6251ac9; the reload took). The builder found sparse columns
+  (PRO-cap, CAGE, start assays, splice usage: 63 % of the track encoder's columns) enter the track encoder with
+  peaks about 113 standard deviations high (655146601) and proposes a higher floor in the normalisation. **I said
+  yes to one small-card run (D30, D34): floor 0.3 on 1e6d75f, 30,000 steps, control the one-window control 0.438;
+  waits for the builder's branch and flag, then a 20-step check, launch with `launch-one-window-control-variants.sh
+  custom`, read per assay with PRO-cap deciding.**
