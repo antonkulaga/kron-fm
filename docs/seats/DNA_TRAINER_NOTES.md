@@ -6295,3 +6295,10 @@ everything is behind the 18-genome megabase run at equal steps.**
   yes to one small-card run (D30, D34): floor 0.3 on 1e6d75f, 30,000 steps, control the one-window control 0.438;
   waits for the builder's branch and flag, then a 20-step check, launch with `launch-one-window-control-variants.sh
   custom`, read per assay with PRO-cap deciding.**
+- 26 Dec 02:30 (by `date`): **Anton: "keep having all cards busy and based on results come with new ideas"
+  (655152165), and "Yes" to the combined run (655152037): D39 in the ledger (5a457c2).** Eleven one-window runs
+  train on gpu8 to gpu10: the three hold-out runs, the floor run 7036139, and seven on `run-67ee04c` (7036210,
+  7036253, 7036331, 7036211, 7036254, 7036329, 7036333), each after a 20-step check, each with a readout waiter;
+  told Anton with result times (655157935). The launcher asks 30 GB now: at 64 GB only two runs fitted a node.
+  **Context at about 320,000 tokens: reset. Handoff: `S/handoff-26dec-0230.md`** (its "First, in this order" is
+  the list of what is owed).
