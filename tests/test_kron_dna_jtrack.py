@@ -867,5 +867,7 @@ def test_a_centred_target_asks_nothing_of_the_windows_level():
     assert on[0] == pytest.approx(0.0, abs=1e-10) and on[1] == pytest.approx(0.0, abs=1e-10)
     assert off[1] > off[0] + 1.0
     zt.requires_grad_(True)                                  # a stopped target passes no gradient to the track side
-    J.jtrack_loss(h, e, zp + 0.1, ht, zt, centre_target=True, stop_target=True, learned_target=False, **kw)[0].backward()
+    zq = (zp + 0.1).detach().requires_grad_(True)            # the prediction is what learns
+    J.jtrack_loss(h, e, zq, ht, zt, centre_target=True, stop_target=True, learned_target=False, **kw)[0].backward()
+    assert zq.grad is not None and float(zq.grad.abs().sum()) > 0
     assert zt.grad is None or float(zt.grad.abs().sum()) == 0.0
