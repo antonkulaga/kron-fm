@@ -1872,3 +1872,11 @@ when an earlier day matters; nothing in it is pending.
   beside it; the readout of the ten held-out biosamples when run 7034433 reaches 30,000.
 - **Agents still alive in this session** (a clear or exit kills them): the cross-species lifespan test, the
   protein store. **Do not reset until both have reported or are judged stalled**; context is past 300,000.
+
+### State at 2026-12-26 02:02 CET: an agent retests the ChIP reader and the splice tower at a strength that could show an effect
+
+- **Agent started** (background, dies with the session): both arms of each pair again at the usual head rate
+  and four times the updates, with a parameter guard and the zero-initialised layer's weights printed; scored as
+  the originals were. Its folder: `$SCRATCH/kron-dna-build/retest-barely-trained-parts/`, with a `STATE.md` it
+  writes once jobs are submitted. The k-mer memory retest is NOT started.
+- **Three agents now live in this session:** this one, the cross-species lifespan test, the protein store.
