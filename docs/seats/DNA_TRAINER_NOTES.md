@@ -6715,3 +6715,20 @@ least 2-3 days if you will go out of fable".
 - Queue: two rows for the corrected list with the imputed DNase channels masked sit at the top of `queue.tsv`
   (`SRC_correctednoimputed` in `fill.sh`); filler loop pid 2750937 since 23:30.
 - Daily line of 28 Dec posted (655600919).
+
+### 28 Dec, 00:55 CET (by `date`): scores at 1 base, the RNA-hint pair, the sweeper's fix
+
+- **Anton (655607013): what do we lose at 1-base predictions.** Answered with a table (655607707), script and
+  numbers in `S/eval2080/track24/checks/score-at-1-32-128-bases.py` and
+  `alphagenome-2-and-32bp-run-at-1-32-128-bases.json`: AlphaGenome 2 on its 14 tracks 0.756 / 0.726 / 0.607 at
+  128 / 32 / 1 base; our 32 bp run at 200k 0.621 / 0.604 / 0.598 (repeated at 1 base). RNA-seq and histone lose
+  <= 0.01 from 32 to 1; ATAC-seq of AlphaGenome 2 falls 0.669 to 0.342 at 1 base while ours repeated keeps 0.566:
+  asked the builder how the 1-base ATAC target was made (cut sites against coverage?). PRO-cap ours 0.63 to 0.36.
+- **RNA-seq hint (the builder's e512019, 655606166):** worktree `W/run-rna-hint-e512019`; job script
+  `S/jepaheads/heads-direct-code-extra.sbatch` (the builder's `heads-megabase-xcore.sbatch` with `CODE` and
+  `EXTRA`); launcher `S/jepaheads/launch-gene-head-with-rna-hint.sh` (ARM=hint|control), both arms wait for a free
+  small card (logs `jepaheads/waiters/launch-rna-hint-*.log`, `launch-gene-head-with-rna-hint.log`). Not yet
+  checked: that e512019 accepts the old argument list and loads the converted encoder; read the first lines of
+  `train.log` when the jobs start. Then gene finding with `genes_eval.py score --hint track:STORE` and without.
+- **Sweeper:** it now passes the node it found free to the submit script (`FN`, `SETTLE=0`) and tries twelve times;
+  the 90 s gap had sent two readouts to full nodes (7056977, 7056979). Sweeper pid 3427296.
