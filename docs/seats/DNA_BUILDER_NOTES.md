@@ -1968,3 +1968,31 @@ when an earlier day matters; nothing in it is pending.
   blocks); the learned whole-sample embedding (design post owed).
 - **Still to do:** rows or status changes for these in the two ideas files (D41); read astra's brief and the
   pipelines lead's track file.
+
+### State at 2026-12-27 12:57 CET: READ THIS FIRST. Anton: move to corrected training data ASAP; the plan is posted and its first two steps run
+
+- **Anton (655479757):** "can you plan moving to proper data ASAP?" ... "we have to move to proper training and
+  validation data produced by just-pipelines ASAP". He also said (655480023) that the megabase JEPA may be
+  replaced "but first we have to fix training data issues". And (655479884) he wants a run with an encoder of
+  width 512 with slow, medium and fast heads: passed to the trainer (655480672), no code needed.
+- **The plan (655480542), six steps:** (1) copy what just-pipelines made; (2) the benchmark again from raw-read
+  tracks, old panel kept beside it for one round; (3) first correction of the training stores: 9 DNase-seq files
+  from ENCODE's newer ones, the uncapped libraries (ENCSR114HGS, ENCSR882DWM), three RAMPAGE tissues (temporal
+  lobe, frontal cortex, skin), the weak experiments and prostate ENCSR655HUL taken out; (4) CAGE (66) and RAMPAGE
+  (155) from the remade tracks as new store versions; (5) a fair test with two heads before larger exchanges;
+  (6) a corrected source list for the trainer. **Open ask to Anton** (human decisions 655480559, ❓): staged (my
+  default, long runs start on steps 3 and 4) or wait for all kinds. Asked the pipelines lead to make RNA-seq and
+  PRO-cap before eCLIP.
+- **The lead's files:** `tracks-for-krongenome.md` and `.tsv` in just-pipelines' `.cache/kron-handoff/` (1,600
+  track files, 284 experiments, 112.5 GB, a verdict per file; Ensembl chromosome names; raw counts with
+  `library_size`; `unique` is the main track).
+- **RUNNING:** job 7052458 copies them to `$KRON_FM_DATA/input/regulation/just-pipelines-tracks-2026-12-27/` with
+  a table of our paths; job 7052480 (after it) builds
+  `$SCRATCH/kron-dna-build/benchmark-from-raw-reads-v1/` (`target_128bp.npy` [96, 1024, 34], `tracks.csv`,
+  `benchmark.json`) by `$SCRATCH/kron-dna-build/move-to-corrected-tracks/make_benchmark.py`: replicates summed
+  per million, unique reads, ATAC-seq as smoothed cuts, ChIP-seq sample without control, the K562 pair from
+  capped ENCSR261KBX, each track scaled to the old target's mean (the scorer takes log1p in the old units). Its
+  log prints each track's agreement with the old target and flags a strand that fits the other strand better.
+- **THEN:** read that log (strands first), give the trainer the new target with `track_pair_ci.py`'s call, and
+  say that the model channel for the K562 pair must be remapped to a capped library before that pair is scored.
+  Then step 3 (masked store copies, as the hold-out lists agent did with `mask_channels.py`).
