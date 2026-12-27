@@ -212,6 +212,11 @@ class KronGenomeConfig:
     xhead_towers: list = field(default_factory=list)   # [name, kind, width] per head that is a TowerHead in place
                                 # of the run's kind: residual convolutions at single bases over the decoder states.
                                 # kind "short": one block of 9 bases; "long": SpliceAI's 10k stack (about 5 kb a side)
+    xhead_crfs: list = field(default_factory=list)     # [name, [source heads], [channel names], motifs] per gene
+                                # decoder trained with the heads (kron_dna.genecrf.GeneCRF): a conditional random
+                                # field over gene states that reads the outputs of the source heads (the first is
+                                # ``name``), kept as that head's part ``crf``. The heads' forward does not read it.
+                                # [] : none, and no parameter is added
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -1335,6 +1340,9 @@ class KronGenome(nn.Module):
             self.xpre.add(n)
         if set(self.xread_src) & {s for v in self.xread_src.values() for s in v}:
             raise ValueError(f"xhead_reads {c.xhead_reads}: a source reads no other head itself")
+        if c.xhead_crfs:                              # the gene decoders: no random draw, so the weights built
+            from kron_dna import genecrf              # after this are those of the same model without one
+            genecrf.attach(self.xheads, c.xhead_crfs)
         core_names = [str(n) for n in c.xheads_core]
         if set(core_names) - set(names):
             raise ValueError(f"xheads_core {core_names} must name heads of xheads {names}")

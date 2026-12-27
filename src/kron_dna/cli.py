@@ -1520,6 +1520,18 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                          "names exclusive groups of channels (one state per base and "
                                                          "strand, prep_gene_state_labels.py): the cross-entropy of a "
                                                          "softmax over each group, times WEIGHT (state:1)"),
+                 xhead_crf: list[str] = typer.Option([], "--xhead-crf", help="a gene decoder trained with the heads, "
+                                                     "NAME=WEIGHT[:SOURCE+SOURCE...] (repeatable): a conditional "
+                                                     "random field over gene states per strand (intergenic, coding "
+                                                     "exon in three frames, intron in three phases; kron_dna.genecrf) "
+                                                     "on the outputs of the binary head NAME (cds and intron channels; "
+                                                     "frame and splice channels where it has them) and of the SOURCE "
+                                                     "heads (e.g. splice+frame), with the negative log-likelihood of "
+                                                     "the annotated path per base added to NAME's loss times WEIGHT "
+                                                     "(genes=0.5:splice+frame). Its weights are the part "
+                                                     "xheads.NAME.crf of the head (model config xhead_crfs): trained "
+                                                     "with it under --freeze-core, alone with --train-only "
+                                                     "xheads.NAME.crf. Not with --split-cards"),
                  xhead_core: str = typer.Option("", "--xhead-core", help="names of --xhead heads (comma separated) "
                                                 "that read the core directly: the stem's 1-bp features plus the "
                                                 "bin's core state through a fusion layer of their own (parameters "
@@ -1907,6 +1919,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
     ntv3_held_code: dict = {-1: 4}      # species -> the split code its held-out bases carry
     ntv3_batch: list = []
     # --xhead: further heads, each on its own measured-track store over the primary genome (kron_dna.xheads)
+    from kron_dna import genecrf as GC
     from kron_dna import xheads as XH
     xstores: dict = {}                                # head -> its store (a head registered without data has none)
     xhead_sizes: dict[str, int] = {}                  # head -> outputs, in registration order
@@ -2114,6 +2127,35 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                      "softmax term has no mask for them")
         x_soft[f_[0]] = (float(f_[1]), gr_)
         say(f"--xhead-softmax: {f_[0]} gets a softmax cross-entropy at {float(f_[1]):g} over {len(gr_)} groups of {len(gr_[0])} states")
+    x_crf: dict = {}                         # --xhead-crf: head -> (weight, the heads it reads, their channel names)
+    crf_losses: dict = {}                    # head -> its decoder's training losses since the last report
+    for spec_ in xhead_crf:
+        name_c, _, rest_c = spec_.partition("=")
+        w_c, _, src_c = rest_c.partition(":")
+        srcs_c = [name_c] + [s_ for s_ in src_c.split("+") if s_]
+        try:
+            w_c = float(w_c)
+        except ValueError:
+            w_c = -1.0
+        if (name_c in x_crf or len(set(srcs_c)) != len(srcs_c) or w_c <= 0
+                or any(s_ not in xstores or xstores[s_].kind != "binary" for s_ in srcs_c)):
+            raise typer.BadParameter(f"--xhead-crf {spec_!r}: give NAME=WEIGHT[:SOURCE+SOURCE...] with a positive "
+                                     "weight and heads of --xhead that have label stores, each once")
+        ids_c = [i_ for s_ in srcs_c for i_ in xstores[s_].ids]
+        try:
+            kinds_c, sites_c = GC.kinds_of(ids_c)
+            if len(set(ids_c)) != len(ids_c):
+                raise ValueError(f"the heads {srcs_c} share channel names")
+        except ValueError as err:
+            raise typer.BadParameter(f"--xhead-crf {name_c}: {err}") from None
+        if split_cards > 1:
+            raise typer.BadParameter("--xhead-crf reads whole windows on one card: not with --split-cards")
+        if any((name_c in g_) != (s_ in g_) for g_ in x_groups for s_ in srcs_c):
+            raise typer.BadParameter(f"--xhead-crf {name_c}: --xhead-cycle must train {srcs_c} in the same groups")
+        x_crf[name_c], crf_losses[name_c] = (w_c, srcs_c, ids_c), []
+        say(f"--xhead-crf: {name_c} gets a gene decoder trained with it, on the outputs of {srcs_c}: its states "
+            f"read {kinds_c}, its donor and acceptor moves " + ("the splice channels" if sites_c else "no splice "
+            "channel (none among the heads)") + f"; the path's negative log-likelihood per base at {w_c:g}")
     x_bin: dict[str, int] = {}                        # head -> bases per output (1: per base)
     for spec_b in xhead_bin:
         name_b, _, val_b = spec_b.partition("=")
@@ -3007,6 +3049,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                 xhead_kind=xhead_kind, xhead_layers=xhead_layers, xhead_bin=xhead_step_bases,
                                 xhead_width=xhead_width,
                                 xhead_towers=x_towers, xhead_reads=x_reads, xhead_pres=x_pres,
+                                xhead_crfs=[[n_c, v_c[1], v_c[2], True] for n_c, v_c in x_crf.items()],
                                 n_tracks=len(G.TRACKS) if labels else 0, arch=arch, head_hidden=head_hidden,
                                 n_contexts=n_contexts, n_in_extra=n_in_extra, jepa=jepa_weight > 0,
                                 jepa_pred_kind=jepa_pred, jepa_pred_layers=jepa_pred_layers,
@@ -4087,6 +4130,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         st_[1] += x_.sum(0).cpu(); st_[2] += y_.sum(0).cpu()
                         st_[3] += (x_ * y_).sum(0).cpu()
                         st_[4] += (x_ * x_).sum(0).cpu(); st_[5] += (y_ * y_).sum(0).cpu()
+        x_pass: set = set()             # the heads with a training loss in this pass (--xhead-crf reads them)
         for n_ in x_now:                # --xhead: each active head on its own store
             want_x = ntv3_batch[0][4][n_]   # None: no row of this part reads the head (astra's loading audit)
             cm_x = ntv3_batch[0][5][n_]     # [B, T] the channels each row supervises
@@ -4130,6 +4174,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 mlm = mlm + xhead_weight * x_scale.get(n_, 1.0) * ramp_x * loss_x
                 x_losses[n_].append(float(loss_x.detach()))
                 x_step.add(n_)
+                x_pass.add(n_)
             else:                       # held-out rows whole: log1p signal at 128 bp, or logits against labels
                 if want_x is None:          # no row reads it: the zeros it always scored against (a no-op score)
                     want_x = torch.from_numpy(np.stack([xstores[n_].empty(x_ok.shape[1])] * x_ok.shape[0]))
@@ -4145,6 +4190,29 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                              {"vmask": keep_e.to(dev)[rows_x]} if keep_e is not None else {}))   # unknown values
                 if n_ in x_pearson_fine and x_where["genome"] is None:       # the same rows at the store's own cells
                     x_pearson_fine[n_].add(p_x[rows_x], w_x[rows_x], cm_x.to(dev)[rows_x], pm_x[rows_x])
+        for n_, (w_c, srcs_c, ids_c) in (x_crf.items() if model.training and not split_now else ()):
+            # --xhead-crf: the gene decoder on the outputs its heads gave in this pass, against the path their
+            # labels spell. Unsupervised bases, unknown values and channels a row does not have constrain nothing
+            if not all(s_ in x_pass for s_ in srcs_c):
+                continue
+            lo_x, hi_x = model.last_x_at
+            keep_all = ntv3_batch[0][6] if len(ntv3_batch[0]) > 6 else {}
+            keep_c = []
+            for s_ in srcs_c:
+                k_ = keep_all.get(s_)
+                k_ = (torch.ones(ntv3_batch[0][4][s_][:, lo_x:hi_x].shape, dtype=torch.bool) if k_ is None
+                      else k_[:, lo_x:hi_x].bool())
+                keep_c.append(k_ & ntv3_batch[0][5][s_].bool()[:, None, :].to(k_.device))
+            allowed_c, lab_c = GC.state_labels(torch.cat([ntv3_batch[0][4][s_][:, lo_x:hi_x] for s_ in srcs_c], -1),
+                                               ids_c, x_ok[:, lo_x:hi_x], torch.cat(keep_c, -1))
+            with torch.autocast(dev.type, enabled=False):
+                loss_c, info_c = model.xheads[n_].crf.nll(
+                    torch.cat([GC.upsample(model.last_x[s_].float(), x_bin.get(s_, 1)) for s_ in srcs_c], -1),
+                    ids_c, torch.from_numpy(allowed_c), seq[:, lo_x:hi_x].to(dev), drop_impossible=True)
+            if info_c["bases"]:
+                ramp_c = min(1.0, (xstage.state["updates"][n_] + 1) / max(xstage.plan.warmup_head, 1))
+                mlm = mlm + xhead_weight * x_scale.get(n_, 1.0) * ramp_c * w_c * loss_c
+                crf_losses[n_].append((float(loss_c.detach()), info_c["bases"], lab_c["undone"]))
         reg_t = None                    # the anti-collapse term of this micro-batch (JEPA_TRACE)
         if target is not None and model.training and model.last_jepa is not None:
             trk_out = None              # --jepa-track-dims: {head: [B, bins, channels]} of the clean window
@@ -5017,6 +5085,21 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                     x_pearson[n_] = (xstores[n_].scorer(x_bin.get(n_, 1)) if n_ in xstores
                                      else XH.Pearson(xhead_sizes[n_]))
                     x_losses[n_].clear()
+                    if n_ in crf_losses:        # --xhead-crf: the decoder's training loss, to its own file
+                        c_ = crf_losses[n_]
+                        nb_ = sum(v_[1] for v_ in c_)
+                        tl_c = sum(v_[0] * v_[1] for v_ in c_) / nb_ if nb_ else float("nan")
+                        un_ = sum(v_[2] for v_ in c_)
+                        say(f"--xhead-crf {n_}: path negative log-likelihood per base (lower is better) {tl_c:.5f} "
+                            f"over {nb_:,} labelled bases in {len(c_)} passes; {un_:,} bases left unknown where "
+                            f"the labels spell no path")
+                        if main:
+                            c_csv = out / "xhead_crf.csv"
+                            if not c_csv.exists():
+                                c_csv.write_text("step,head,train_nll_per_base,labelled_bases,passes,bases_made_unknown\n")
+                            with c_csv.open("a") as fh:
+                                fh.write(f"{step},{n_},{tl_c:.6f},{nb_},{len(c_)},{un_}\n")
+                        c_.clear()
                     if n_ in x_pearson_fine:
                         r_f = x_pearson_fine[n_].value()
                         ok_f = r_f[~np.isnan(r_f)]

@@ -35,6 +35,10 @@ For each window the model reads 1,048,576 bases centred on it; its ``genes`` hea
   **hmm_frame** and **hmm_light_frame** also read its output at weight 1, and **hmm_frame_soft** and **hmm_light_frame_soft**
   read it at ``HMM_FRAME_SOFT`` and ``HMM_LIGHT_FRAME_SOFT``, the small weights a sweep chose (24 Dec 2026).
 
+  **crf**: the decoder trained with the heads (``genome-train --xhead-crf``, ``kron_dna.genecrf``), when the
+  checkpoint's ``head`` has one: its weights are saved as ``OUT/<label>.crf.pt`` and the best path's coding exons
+  are scored like every other decoder's (so ``merge`` and ``rescore`` decode again without the checkpoint).
+
 - every site-based decoder is also scored **against each isoform's exons** (``..._isoforms``): the distinct coding
   exons of every transcript of the annotation's GTF, wholly inside a window, exact ends. That is gffcompare's
   exon level on a CDS-only reference (what Tiberius and Helixer report), except that windows are scored, not whole
@@ -60,6 +64,7 @@ import typer
 
 from kron_core.paths import interim_dir
 from kron_dna import evalkit as EK
+from kron_dna import genecrf as GC
 from kron_dna import genome as G
 from kron_dna import xheads as X
 
@@ -516,6 +521,8 @@ def hmm_exons(cds: np.ndarray, intron: np.ndarray, sites: np.ndarray, strand: st
     return out
 
 
+SPLICE_IDS = ["donor_plus", "acceptor_plus", "donor_minus", "acceptor_minus"]        # the saved splice logits' channels
+FRAME_IDS = [f"frame{k}_{st}" for st in ("plus", "minus") for k in range(3)]          # and the frame logits'
 STATE_NAMES = (["intergenic"] + [f"intron{k}" for k in range(3)] + [f"exon{k}" for k in range(3)] + ["start"]
                + [f"donor{k}" for k in range(3)] + [f"acceptor{k}" for k in range(3)] + ["stop"])   # as the label
                                                                                 # script names them, in its order
@@ -687,6 +694,11 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
                     context=context, chunk=chunk, hint=str(hint) if hint else None,
                     hint_skip=float(model.config.xhead_hint_skip) if hint else 0.0,
                     n_windows=win.height, seconds=round(time.time() - t0, 1))
+        crf = getattr(model.xheads[head], "crf", None)    # a decoder trained with the head (--xhead-crf): its
+        if crf is not None:                               # weights beside the logits, for finish, merge and rescore
+            out.mkdir(parents=True, exist_ok=True)
+            GC.save_decoder(out / f"{label}.crf.pt", crf, next(c[2] for c in model.config.xhead_crfs if c[0] == head),
+                            checkpoint=str(where), step=info["step"])
         del model
         if dev.type == "cuda":
             torch.cuda.empty_cache()
@@ -1021,6 +1033,23 @@ def finish(out: Path, info: dict, pred: np.ndarray, lab: dict, ids: list[str], s
         n_st = len(STATE_NAMES)
         snapped = dict(snapped or {}, state={st: state_exons(state[..., k * n_st:(k + 1) * n_st].astype(np.float32), st)
                                              for k, st in enumerate(("plus", "minus"))})
+    crf_file = out / f"{label}.crf.pt"                # the decoder trained with the heads, saved by score
+    if crf_file.exists():
+        crf, saved = GC.load_decoder(crf_file)
+        have = [(pred, list(ids))] + ([(splice, SPLICE_IDS)] if splice is not None else []) \
+            + ([(frame, FRAME_IDS)] if frame is not None else [])
+        names = [i for _, n in have for i in n]
+        need = [f"{k}_{st}" for st in ("plus", "minus") for k in crf.kinds + (["donor", "acceptor"] if crf.sites else [])]
+        if (saved.get("checkpoint"), saved.get("step")) != (info.get("checkpoint"), info.get("step")):
+            typer.echo(f"{label}: {crf_file.name} is of another checkpoint ({saved.get('checkpoint')} at step "
+                       f"{saved.get('step')}); the trained decoder is not scored")
+        elif any(i not in names for i in need):
+            typer.echo(f"{label}: the trained decoder reads {need}; the saved outputs lack "
+                       f"{[i for i in need if i not in names]}; it is not scored")
+        else:
+            if torch.cuda.is_available():
+                crf = crf.cuda()
+            snapped = dict(snapped or {}, crf=crf.exons([a for a, _ in have], names, seqs))
     res = dict(info, annotations={})
     for t, y in lab.items():
         per = {}
