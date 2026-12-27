@@ -6416,3 +6416,9 @@ everything is behind the 18-genome megabase run at equal steps.**
   100000. The state post (last 26 Dec 14:45). The table of all 31 into the kept table `jepa-experiments`. The 32
   bp run at 195,000 and the megabase JEPA at 100,000 (never read). gpu4 and gpu7 are free; the builder has not
   answered 655269184.**
+- 27 Dec 12:50 (by `date`): the builder is back and answered (655476441; taken in 655476591): direct-read head
+  runs on one-window encoders, the finer-cell reading, gene finding on the long-lived species can start. Submitted:
+  megabase JEPA at 100,000 readouts (7052145, 7052146), the 32-base run read at 32-base cells (7052149). State
+  post brought to 12:40.
+  **Context at about 310,000 tokens: reset. Handoff: `S/handoff-27dec-1250.md`** (its "First, in this order" is
+  the list of what is owed).
