@@ -2182,3 +2182,39 @@ when an earlier day matters; nothing in it is pending.
   `--hide-by`). **Rule for me: read a control's record (sources, columns, flags) before naming it.**
 - **The trainer:** the width-512 encoder with the three memory speeds reads 0.494, not told apart from the
   reference at 30,000 steps.
+
+### State at 2026-12-27 22:03 CET: the megabase list's corrected stores built by hand; a new finding on the small list
+
+- **The agent for the corrected stores stayed silent**, so I did the megabase list myself. Folder
+  `$SCRATCH/kron-dna-build/move-to-corrected-tracks/megabase-list/` (`search.py`, `assemble.py`, `plan/plan.tsv`,
+  `readback.sbatch`, `readback2.sbatch`, `logs/`).
+- **Search of the list's 24 human stores for the 16 excluded experiments and the nine DNase files:** five stores
+  already corrected; `dnase-rest-v3-bin8` holds the nine files; `ntv3-v1-bin32` (the 34 benchmark tracks as a
+  training store) holds ENCSR114HGS, the uncapped library filed as PRO-cap; the other 17 hold none (the
+  non-binned ones searched as text: dnase-pilot, methylation, gene labels, reporter, missense, splice-site use).
+- **Two new stores, hard links only (no table copied):**
+  - `dnase-rest-v3-corrected-20261227-bin8`: v3's tables are the same files as v2's (same inode), so it links the
+    tables and cells of `dnase-rest-v2-corrected-20261227-bin8`; its record is that store's with v3's 121 imputed
+    channels unobserved. Read back by job 7056431 on the megabase code (0b2a6c4): OK, nine channels at Pearson
+    1.000000 against their bigWigs.
+  - `ntv3-v1-corrected-20261227-bin32`: the two channels of ENCSR114HGS unobserved. **Its record gained
+    `genome: hg38`** (the old record had none, and the reader finds an unobserved stretch's layout by it); a head
+    checkpoint saved on the old store would see a changed identity. Read-back: job 7056456.
+- **The list:** `$SCRATCH/kron-dna-build/move-to-corrected-tracks/sources-megabase-everything-corrected-20261227.json`,
+  seven store paths exchanged, written by 7056456 only if every read-back passed. **Check both logs before
+  handing it over.** Still to write: the same with the remade start-assay store, after job 7055956.
+- **FINDING: the one-window runs' list (`sources-all-finest.json`, and my corrected copy of it) reads
+  `dnase-rest-v2`, where 121 of 303 DNase channels are ENCODE imputations (Avocado's predictions) trained as if
+  experiments.** v3 has them unobserved since 21 Dec; the megabase list reads v3. To do: a variant of the small
+  corrected list reading `dnase-rest-v3-corrected`, and tell the trainer (it changes comparability with the
+  control, so it is the trainer's call which list new runs take).
+- **The agent's worktree `corrected-stores-first-correction` holds uncommitted changes to `corrected_stores.py`**
+  (step 4's: masks the old store brought along). Mine: a scratch copy `corrected_stores_tolerant2.py` that accepts
+  an old record without track entries. To commit and push both on that branch.
+- **The pipelines' lead (655564345):** ENCODE's donor ENCDO269AAA stands for at least two people (lung fibroblast
+  RNA-seq ENCSR000CPM: replicate 1 a woman's reads, replicate 2 a man's); 22 experiments name it. **In any split or
+  grouping by donor, treat it as unknown** (matters for the learned sample embedding's held-out donors).
+- **Retest agent's final report:** ChIP reader of predicted accessibility +0.0010 [−0.0001, +0.0022] at proper
+  strength (no gain from the accessibility input; the wider reader itself gives +0.006 to +0.007 over no reader);
+  splice tower: could not tell, its zero-started output map did not move (a real test needs a non-zero start or
+  its own rate: a code change, not done). Folder `retest-barely-trained-parts/`.
