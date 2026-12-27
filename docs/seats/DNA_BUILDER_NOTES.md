@@ -2050,3 +2050,14 @@ when an earlier day matters; nothing in it is pending.
 - **Step 3 agent:** masked copies of five stores done and read back; the rewrite of nine DNase-seq channels is
   on its fourth attempt (a bug, a slow memory map, then out of memory). Fallback written in its `STATE.md`: the
   nine stay masked. Then give the same agent step 4 (CAGE and RAMPAGE stores at 8 bases).
+
+### State at 2026-12-27 14:42 CET: the trainer's two requests for the sample embedding; context at 60 %
+
+- **The trainer (655493991), no objection to the design, two requests to build in:** the held-out biosamples and
+  donors come from a file the command reads, so every later run is scored on the same ones; and the command can
+  train with task 1 alone (other windows of the same channel) as well as with both tasks, so one pair of runs
+  shows whether the second assay earns the gain. It runs on a small card once the command is on main.
+- **Step 3:** the cells of the nine newer DNase-seq files are made (job 7053356, the fourth attempt); the store
+  rebuild 7053357 runs, the corrected source list 7053358 waits behind it.
+- **Reset:** context is at 596,000 tokens. Reset once the step 3 agent has reported (it lives in this session);
+  the notes from "READ THIS FIRST. Anton: move to corrected training data ASAP" on are the handoff.
