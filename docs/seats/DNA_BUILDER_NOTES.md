@@ -1911,3 +1911,35 @@ when an earlier day matters; nothing in it is pending.
   ready as bigWigs; for RNA-seq I asked for ENCSR701YIC or ENCSR619DQO. Mine to build when the RNA track comes:
   bin both into stores (`prep_bigwig_binned.py`), two head runs on a frozen encoder.
 - **My head run on the supervised encoder:** at "" at this time.
+
+### State at 2026-12-27 12:38 CET: READ THIS FIRST. Back after a stall of 33 hours (26 Dec 03:10 to 27 Dec 12:20); the person's priority: training runs and the trainer's questions
+
+- **The person at the terminal (27 Dec):** Fable may run out again soon, so "prioritize what is needed in terms
+  of setting up training runs and answering the trainer questions".
+- **Results that came in while I stood still:** direct heads on the frozen supervised KronGenome encoder
+  (N-T64-FRAMEP-C14 at 380,000; job 7036168): 0.582 against 0.515 through the decoder at 10,000 head steps,
+  +0.066 [+0.053, +0.077]; at 5,000 0.537 against 0.463, +0.074. **ChIP reader retest:** no gain on held-out
+  loci (0.701 against 0.701); **splice tower retest:** +0.0004 [-0.0001, +0.0009]: both parts stay "no gain",
+  now at a strength that could have shown one (`$SCRATCH/kron-dna-build/retest-barely-trained-parts/`).
+  **Floor run (astra, 655232765):** the higher floor helped the track encoder recover PRO-cap (+0.116) but the
+  DNA side did not gain (-0.004): keep the original floor for pretraining.
+- **Answered the trainer's table (655476441, 655269184):** what it can start now (direct-read head run on a
+  one-window checkpoint with `heads-megabase-xcore.sbatch`; `species-probe --readout-cell 16` for finer cells;
+  gene finding scored on each genome's own 13 % held-out split); the latent variant score is done and negative;
+  the sample embedding row is astra's correction (encoder 0.13, the 0.53 is the normalised input); the lifespan
+  row confirmed from `species-embedding-lifespan/mammals-full/analysis.md`.
+- **BUILT today:** `--focus-draws` (windows drawn where genes are), branch
+  `jepa-windows-drawn-where-genes-are-on-run-code` 33553da on 1e6d75f, pushed, 60 tests passed (job 7052173);
+  list `$SCRATCH/kron-dna-build/jepa-windows-where-genes-are/sources-all-finest-human-windows-where-genes-are.json`;
+  8 candidates raise a human window's share of marked cells from 6.3 % to 11.8 %. Handed to the trainer.
+- **NEXT, in this order:** (1) code for assays hidden at random within a cell type (jepa_tracks `hide_mask`,
+  `groupings_of`); (2) the design post for a learned whole-sample embedding; (3) "a target from a middle layer":
+  astra's brief says the first check is the last DNA layer before final normalisation.
+- **TO READ, not read yet:** astra's brief (handoff of 26 Dec, shared copy under the first clone's
+  `data/output/eval/astra/kron-and-jepa-builder-20261226.md`) and the pipelines lead's file "Tracks for
+  KronGenome" (handoff of 27 Dec, 59,834 characters; 256 experiments made again, with verdicts; leave out
+  prostate gland ENCSR655HUL; three RAMPAGE tissues also hold stomach; 21 CAGE experiments miss most reads in
+  ENCODE's files). Anton decided (D41) that every new idea and corrected result goes into the ideas files the
+  day it appears.
+- **The cap on CPU jobs of account itmz held my test job; `--partition=GPUrequeue --account=cluster` ran a
+  CPU-only check at once.**
