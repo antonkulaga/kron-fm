@@ -2281,3 +2281,25 @@ when an earlier day matters; nothing in it is pending.
   remade twin (midday 28 Dec). It tests the imputed-DNase finding directly: one-window JEPA with the linear
   predictor on my list with the 121 channels masked, two seeds, against the same recipe with them in (job
   7053902); read about 10:00 on 28 Dec.
+
+### State at 2026-12-27 23:51 CET: a trainable decoder is mine to build; RNA-seq of other species asked for; a claim corrected
+
+- **Anton (655596942, gene finding): would an HMM trained with the network give us anything?** The writer answered
+  (yes, likely; never measured). **I took the build (655597854):** a decoder layer over gene states (a conditional
+  random field with the frame kept), trained with the gene and splice heads on a frozen KronGenome, single bases
+  at exon ends, loss on the whole path. Promised: about a day of my work, then a run of hours on small cards;
+  start after the data work. Read first: `genes_eval.py` (`hmm_exons`, `chain_exons_framed`), the Tiberius
+  clone in the trainer's scratch `design-2026/repos/` (`tiberius/hmm.py`, `custom_cce_f1_loss`).
+- **MY MISTAKE (corrected in 655598155):** I wrote that most of our wrong exons miss an end by a little, unmeasured.
+  Counted from the rows: of 5,161 wrong exons (64-base full run at 130,000, chain decoder, no hint) 36 % have one
+  end right; Tiberius 34 % of 1,873; with the protein hint 54 % of 2,833. **Our main fault is exons where none is
+  annotated.** Rule: no reason in a post that I did not count.
+- **Anton (655596480): is missing RNA-seq why Tiberius beats us; ask just-pipelines for more?** Answered
+  (655597833): no (it reads DNA alone), but useful as a second input and as a judge. **Asked the pipelines' lead
+  (655598291)** for RNA-seq of the nine benchmark species first, then dog and cat, then long-lived species; wants
+  the splice junction table too. Its answer is owed; send the list of 95 long-lived species if it asks.
+- **The trainer (655596325) wanted to take the AlphaGenome 2 download:** told it I run it (655597801) and it scores.
+  All eight items of today are in the ideas files (655596414).
+- **Jobs:** 7056913 AlphaGenome 2 fetch (ends about 00:55), 7056917 benchmark targets at 1 base
+  (`benchmark-1bp.sbatch` in `move-to-corrected-tracks/`; writes `target_1bp.npy` into
+  `benchmark-from-raw-reads-v1/`). The hint agent's test jobs ran out of memory twice (its own to fix).
