@@ -6511,3 +6511,27 @@ everything is behind the 18-genome megabase run at equal steps.**
   head steps at 15:06; its second stretch has not started.
   Fact: small-card jobs land on gpu12 and gpu13 only when gpu1 to gpu10 are full; the armed probe waiters exclude
   only some small nodes, so look at where tonight's readouts land.
+- 27 Dec 19:35 (by `date`): **the session stood on the usage limit from about 16:00 to 19:30.** Done since:
+  **board at 32 bases posted (655549686), all 93 rows** in `S/eval2080/board/tracks24-32bp-corrected.tsv`: 32 bp run at
+  190,000 0.613 on 22 tracks (13 tracks with 32-base heads 0.640), the 6 Dec run (label scratch128) 0.605, direct-read
+  heads at 75,000 head steps 0.603, 64 bp full run at 145,000 0.597. Every JEPA head run is repeated four times on
+  all 22 tracks (trained on 128-base stores). **Owed: paired intervals with `pair41-32bp.sh` (32 bp run against the
+  direct-read heads first); AlphaGenome 1 on the new targets (ask the builder).**
+  Direct-read second stretch 7042031 resumed at 100,000, lr 1.84e-4 at 105,000 (as meant). Board jobs for its
+  100,000 and for the 32 bp run at 200,000 were started by the armed board waiters; their 128-base track24 jobs
+  failed (file read fault, and a scorer path missing in `run-heads-frozen-xhead-mix`). **At 32 bases instead:
+  7055620 (direct-read 100,000), 7055621, 7055622 (32 bp run at 195,000 and 200,000), rows go to the same table.**
+  Head pair on the one-window encoders: both head runs ended 18:28; the 128-base score jobs failed or were
+  cancelled by me (7052660); **scored at 32 bases by 7055618 (linear predictor) and 7055619 (plain control), rows
+  in `track24/checks/pair-direct-heads-one-window-32bp.tsv`; then `pair41-32bp.sh` on the two `pred32` files,
+  post in JEPA, row in `jepa-ideas.md`.**
+  Anton asked whether RNA can guide gene finding (655540520); the writer answered, I added that liver RNA-seq
+  stores of 14 more mammals allow a first test with `--xhead-hint` (655550010). **If he does not say wait: ask the
+  builder to scope the RNA input.**
+  The writer (655504042) wants, not urgent: an interval per group for the long-lived species, and the board's
+  eight unseen species scored in the same job (their windows must be chosen first).
+  Readouts arriving since 19:25 (`J/probe-linear-*-30k.json`): three times the level term 0.493, bank of 4 0.470,
+  track state 256 0.498, third seed 0.490, width 512 to 60,000 read at 30,000 0.511, the 120,000 run read at
+  30,000 0.483 (so the control's seeds now span 0.483 to 0.500). **Owed: one table in JEPA when fourth seed, bank
+  32 and 64 and the Schedule-Free width 512 seed are in; then the four builder options about 21:30 with
+  `fused-probe --hide-by cell-assay` and `probe --pre-norm` by hand.**
