@@ -200,9 +200,16 @@ class Source:
         self.window, self.grid = window, int(np.lcm(self.table.grid, cell)) if self.table else int(np.lcm(128, cell))
         self.cell = cell
         self.records = bool(spec.get("records"))
+        # (26 Dec) windows drawn where genes are: the source's own focus map (scripts/kron_dna/focus_map.py), read
+        # only when the trainer sets focus_draws; a probe draws its windows evenly whatever the list says. Set
+        # here, before a records source returns: it has no focus map and draws as it always did
+        self.focus, self.focus_cols, self.focus_bin, self.focus_draws, self.focus_floor = None, [], 128, 0, 0.0
         if self.records:
             if self.table is not None:
                 raise typer.BadParameter(f"{self.name}: \"records\" goes with no \"stores\"")
+            if spec.get("focus_map"):
+                raise typer.BadParameter(f"{self.name}: \"focus_map\" does not go with \"records\" (a window "
+                                         "packed from whole records has no one place on the map)")
             unit = max(cell, 64)                             # a segment starts on a cell of the model
             ok = [r for r in self.gen.contigs if (r["end"] - r["start"]) // unit * unit >= 1024]
             pick = lambda held_: [(int(r["offset"]), int(r["end"] - r["start"]), bool(r.get("circular", False)))  # noqa: E731
@@ -235,6 +242,14 @@ class Source:
             self.train = self.val = rows
         if not self.train:
             raise typer.BadParameter(f"{self.name}: no contig has room for a window of {window} bases")
+        if spec.get("focus_map"):                        # with or without tracks: the map is on the genome's layout
+            meta = json.loads((Path(spec["focus_map"]) / "focus.json").read_text())
+            if meta.get("genome") != spec["genome"]:
+                raise typer.BadParameter(f"{self.name}: the focus map is of {meta.get('genome')}, not {spec['genome']}")
+            self.focus_bin = int(meta["bin"])
+            self.focus = np.memmap(Path(spec["focus_map"]) / "focus.u8", dtype=np.uint8, mode="r").reshape(
+                int(meta["cells"]), len(meta["columns"]))
+            self.focus_cols = J.focus_columns(meta, list(spec.get("focus_columns") or ["label:exon"]))
 
     def _fits(self, off: int, train: bool) -> bool:
         if self.split is None:
@@ -244,16 +259,26 @@ class Source:
 
     def draw(self, rng: np.random.Generator, train: bool = True) -> int | None:
         """The offset of a window wholly inside the training part (or wholly outside it); None after 200 misses,
-        or when that part has no sequence with room."""
+        or when that part has no sequence with room. A training draw of a source with a focus map, when the trainer
+        set ``focus_draws`` above 1: of that many candidates, one kept in proportion to its focus."""
         if not (self.train if train else self.val):
             return None
         if self.records:                                 # a seed: the window is packed from it when it is read
             return ("records", train, int(rng.integers(1 << 62)))
+        k = self.focus_draws if (train and self.focus is not None) else 0
+        cands = []
         for _ in range(200):
             off = J.draw_window(self.train if train else self.val, self.window, self.grid, rng)
             if self._fits(off, train):
-                return off
-        return None
+                if k <= 1:
+                    return off
+                cands.append(off)
+                if len(cands) == k:
+                    break
+        if not cands:
+            return None
+        scores = [J.window_focus(self.focus, self.focus_cols, o, self.window, self.focus_bin) for o in cands]
+        return cands[J.pick_by_focus(scores, rng, self.focus_floor)]
 
     def partner(self, rng: np.random.Generator, off, train: bool = True) -> int | None:
         """A second window for the one at ``off``: same chromosome, the same part (training or held out), no
@@ -414,6 +439,13 @@ def train(out: Path,
           pred_width: int = typer.Option(128, help="--pred-kind kronlstm: the blocks' width"),
           pred_blocks: int = typer.Option(2, help="--pred-kind kronlstm: the number of blocks"),
           pred_heads: int = typer.Option(4, help="--pred-kind kronlstm: heads per block (width / heads in 16..256)"),
+          focus_draws: int = typer.Option(0, help="windows drawn where genes are: for a source whose entry in "
+                                          "--sources names a `focus_map` (a folder of focus_map.py; "
+                                          "`focus_columns`: its columns, default label:exon), draw this many "
+                                          "candidate training windows and keep one in proportion to --focus-floor "
+                                          "+ its share of marked cells. 0 or 1: off, windows drawn evenly"),
+          focus_floor: float = typer.Option(0.0, help="with --focus-draws: added to every candidate's share, so a "
+                                            "window with nothing marked can still be kept"),
           reg_weight: float = 1.0, sadl_weight: float = 0.01, level_weight: float = 5.0, cov_weight: float = 5.0,
           pred_loss: str = typer.Option("corr", help="corr (1 - per-dimension correlation, plus --mse-weight times "
                                                  "the squared distance) | mse"),
@@ -488,6 +520,16 @@ def train(out: Path,
         J.check_sources(len(names), len(dna_names), mlm_weight)
     except ValueError as e:
         raise typer.BadParameter(str(e)) from e
+    focused = []
+    for s_ in srcs.values():
+        s_.focus_draws, s_.focus_floor = focus_draws, focus_floor
+        if focus_draws > 1 and s_.focus is not None:
+            focused.append(s_.name)
+    if focus_draws > 1:
+        if not focused:
+            raise typer.BadParameter("--focus-draws is set and no source of --sources names a focus_map")
+        print(f"--focus-draws {focus_draws}: training windows of {', '.join(focused)} are kept in proportion to "
+              f"their focus ({focus_floor} + the map's share), of {focus_draws} candidates each", flush=True)
     dcfg = dna_recipe(d_model, n_layers, cell, n_heads, head_dim, tiers, window)
     jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
@@ -617,6 +659,7 @@ def train(out: Path,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
                   dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
+                  focus_draws=focus_draws, focus_floor=focus_floor, focused_sources=focused,
                   readout_weight=readout_weight, readout_cells=readout_cells,
                   encoder=dict(d_model=d_model, n_layers=n_layers, n_heads=n_heads, head_dim=head_dim, tiers=tiers,
                                layer_tiers=dcfg.layer_tiers),
