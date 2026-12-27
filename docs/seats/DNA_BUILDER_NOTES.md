@@ -2082,3 +2082,24 @@ when an earlier day matters; nothing in it is pending.
 - **NEXT: step 4**, CAGE (66 experiments) and RAMPAGE (155) from the remade tracks as a new stranded store at 8
   bases: replicates summed per million, unique reads, the lead's verdicts and "what to take of ours" column
   honoured; the same agent is asked to do it.
+
+### State at 2026-12-27 19:32 CET: a second stall (about 15:45 to 19:30); step 4's strand check passed; three things came in
+
+- **Step 4:** the cells of the CAGE and RAMPAGE channels are made (array 7053914, 12 of 12) and the compare job
+  7053915 says "209 experiments compared, strand check passed for 209". The store build, read-backs and list are
+  NOT done yet: the agent was told at 19:35 to continue (its `STATE.md` in
+  `$SCRATCH/kron-dna-build/move-to-corrected-tracks/stores-remade-start-assays/` names `build.sbatch` then
+  `sources.sbatch`). If the agent is dead, run those two by hand after reading `compare/agreement.tsv`.
+- **The pipelines lead updated its findings (655517613):** now 1,700 tracks of 305 experiments (our copy is the
+  older 1,600); six CAGE experiments moved to "with care" (ENCSR000CJO, CJQ, CKC, CKY, CKZ, CJG); ENCODE names
+  the wrong sex for seven libraries (osteoblasts ENCSR000CKK and aortic fibroblasts ENCSR000CKF seem exchanged):
+  matters only where donor, sex or age of a sample is used. **And (655543133): do not take its eCLIP tracks with
+  paired reads yet, they are made again**: the ten eCLIP tracks of the new benchmark targets are affected (not in
+  the 24 or 22 panels); told the trainer; **rebuild those ten when the new files come**, and copy the newer
+  table then.
+- **Anton (655540520, general chat):** can the model annotate with RNA as a guide? Answered (655549581): three
+  places (decoder hint, input channels, the fused JEPA), none tested with RNA; the protein-alignment hint was
+  tried and mostly measured the alignment; first test proposed: gene heads on human and mouse with and without
+  the sample's RNA-seq shown as input, after step 4.
+- **The trainer:** runs the 20-step check of the corrected source list; gene finding on 95 long-lived species
+  gives genic F1 0.792 against 0.797 on the eight unseen species of the board.
