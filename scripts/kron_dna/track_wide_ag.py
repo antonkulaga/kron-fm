@@ -13,7 +13,9 @@ November run; asking for eight at once has not been measured here, so each type 
 trunk is recomputed per type. ``--together`` asks for all of them in one call instead, which is faster if the card
 holds it.
 
-Writes ``BENCH/pred/<label>/tracks_128.npy`` float32 ``[rows, 1024, tracks]`` (its own units; NaN for a track whose
+Writes ``BENCH/pred/<label>/tracks_<bin>.npy`` float32 ``[rows, 131072 / bin, tracks]`` (``--bin`` 32 by default,
+64 or 128; an output type AlphaGenome gives coarser than the cell, ChIP-seq at 128 bases, is repeated and named in
+``index.json``; its own units; NaN for a track whose
 output type this version does not serve) and ``index.json``. AlphaGenome's weights and outputs are non-commercial:
 nothing written here feeds a training job.
 
@@ -42,19 +44,24 @@ UNITS = "signal"
 #: our assay kinds, as ag_channel_match wrote them into tracks.csv, are already AlphaGenome's output type names
 
 
-def cells_of(values: np.ndarray, resolution: int, lo: int, cols: list[list[int]]) -> np.ndarray:
-    """AlphaGenome's output ``[CTX / resolution, tracks]`` as ``[1024, channels]``: per benchmark cell the mean
-    signal over its 128 bases, then per channel the mean of its tracks."""
-    if BIN % resolution or lo % BIN:
-        raise ValueError(f"resolution {resolution} or offset {lo} does not fit {BIN}-base cells")
+def cells_of(values: np.ndarray, resolution: int, lo: int, cols: list[list[int]], bin: int = BIN) -> np.ndarray:
+    """AlphaGenome's output ``[CTX / resolution, tracks]`` as ``[WIN / bin, channels]``: per benchmark cell of
+    ``bin`` bases the mean signal over its bases, then per channel the mean of its tracks. An output coarser than
+    the cell (AlphaGenome 1 gives ChIP-seq at 128 bases) is repeated over the cells it covers: it cannot be made
+    finer, and :func:`main` names such output types in ``index.json``."""
+    if lo % max(bin, resolution) or (max(bin, resolution) % min(bin, resolution)):
+        raise ValueError(f"resolution {resolution} or offset {lo} does not fit {bin}-base cells")
     v = np.asarray(values[lo // resolution:(lo + WIN) // resolution], dtype=np.float64)
-    v = v.reshape(WIN // BIN, BIN // resolution, v.shape[1]).mean(1)
+    if resolution <= bin:
+        v = v.reshape(WIN // bin, bin // resolution, v.shape[1]).mean(1)
+    else:
+        v = np.repeat(v, resolution // bin, axis=0)
     return np.stack([v[:, c].mean(1) for c in cols], 1)
 
 
-def stored(values: np.ndarray, resolution: int, lo: int, cols: list[list[int]]) -> np.ndarray:
+def stored(values: np.ndarray, resolution: int, lo: int, cols: list[list[int]], bin: int = BIN) -> np.ndarray:
     """What is written per window: :func:`cells_of`, floored at zero, as signal (:data:`UNITS`), not logged."""
-    return np.maximum(cells_of(values, resolution, lo, cols), 0)
+    return np.maximum(cells_of(values, resolution, lo, cols, bin), 0)
 
 
 def plan(tracks: list[dict]) -> dict:
@@ -77,6 +84,9 @@ def main() -> None:
     ap.add_argument("--label", default="")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--together", action="store_true")
+    ap.add_argument("--bin", type=int, default=32, choices=(32, 64, 128),
+                    help="bases per cell of what is written (27 Dec 2026, Anton: no more targets or predictions "
+                         "at 128 bases; 128 still writes the earlier tracks_128.npy)")
     args = ap.parse_args()
     sys.path.insert(0, str(args.ag_dir))
     from ag_common import MODELS, Hg38, make_model
@@ -107,7 +117,8 @@ def main() -> None:
     model = make_model(MODELS / f"alphagenome-{args.model}")
     g = Hg38()
     lo = (CTX - WIN) // 2
-    pred = np.full((win.height, WIN // BIN, len(tracks)), np.nan, dtype=np.float32)
+    pred = np.full((win.height, WIN // args.bin, len(tracks)), np.nan, dtype=np.float32)
+    coarser: dict = {}                           # output types AlphaGenome gives coarser than the cell
     times, t0 = [], time.time()
     types = [[t] for t in by_type] if not args.together else [list(by_type)]
     for k, r in enumerate(win.iter_rows(named=True)):
@@ -128,19 +139,22 @@ def main() -> None:
             for t in group:
                 d = getattr(o, t.lower())
                 rows_, cols = zip(*by_type[t])
-                pred[k][:, list(rows_)] = stored(np.asarray(d.values), int(d.resolution), lo, list(cols))
+                pred[k][:, list(rows_)] = stored(np.asarray(d.values), int(d.resolution), lo, list(cols), args.bin)
+                if int(d.resolution) > args.bin:
+                    coarser[t] = int(d.resolution)
             del o
         if k % 4 == 0:
             print(f"window {k + 1}/{win.height}, {time.time() - t0:.0f} s", flush=True)
     out.mkdir(parents=True, exist_ok=True)
-    np.save(out / "tracks_128.npy", pred)
+    np.save(out / f"tracks_{args.bin}.npy", pred)
     from importlib.metadata import version
     (out / "index.json").write_text(json.dumps(dict(
         label=label, kind="AlphaGenome", model=args.model, subset=args.subset, context=CTX, together=args.together,
         windows=win["row"].to_list(), benchmark_windows=win["w"].to_list(),
         tracks_scored=sorted(t for v in by_type.values() for t, _ in v), output_types=sorted(by_type),
         output_types_not_served=absent,
-        units=UNITS, values="the mean signal per 128-base cell, AlphaGenome's own units, not logged",
+        units=UNITS, bin=args.bin, values=f"the mean signal per {args.bin}-base cell, AlphaGenome's own units, not logged",
+        output_types_coarser_than_the_cell=coarser,   # their values repeat over the cells one output step covers
         seconds_median_per_call=round(float(np.median(times)), 2), seconds=round(time.time() - t0, 1),
         versions={p: version(p) for p in ("alphagenome", "alphagenome-research", "jax")}), indent=1))
     print(f"done: {label}, {win.height} windows, {time.time() - t0:.0f} s, median {np.median(times):.2f} s a call", flush=True)

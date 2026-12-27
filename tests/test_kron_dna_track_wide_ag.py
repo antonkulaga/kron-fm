@@ -47,3 +47,18 @@ def test_what_is_stored_is_signal_not_its_logarithm():
     assert np.allclose(got[:, 0], 100.0), "a logged value would read about 4.6"
     assert np.all(got[:, 1] == 0.0)
     assert WA.UNITS == "signal"
+
+
+def test_a_finer_cell_averages_a_per_base_output_and_repeats_a_coarser_one():
+    lo = (WA.CTX - WA.WIN) // 2
+    fine = np.arange(WA.CTX, dtype=np.float32)[:, None]            # one track, per base: its value is its position
+    got = WA.cells_of(fine, 1, lo, [[0]], 32)
+    assert got.shape == (WA.WIN // 32, 1)
+    assert np.isclose(got[0, 0], lo + 15.5) and np.isclose(got[1, 0], lo + 47.5)
+    coarse = np.arange(WA.CTX // 128, dtype=np.float32)[:, None]   # ChIP-seq: one value per 128 bases
+    rep = WA.cells_of(coarse, 128, lo, [[0]], 32)
+    assert rep.shape == (WA.WIN // 32, 1)
+    assert rep[:4, 0].tolist() == [lo // 128] * 4 and rep[4, 0] == lo // 128 + 1   # repeated, never interpolated
+    assert np.allclose(WA.cells_of(coarse, 128, lo, [[0]], 128)[:, 0], coarse[lo // 128:(lo + WA.WIN) // 128, 0])
+    with pytest.raises(ValueError):
+        WA.cells_of(fine, 48, lo, [[0]], 32)
