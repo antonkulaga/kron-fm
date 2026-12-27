@@ -6625,3 +6625,15 @@ everything is behind the 18-genome megabase run at equal steps.**
   is long-lived against short-lived species with matched relatives, from existing scores, by about 12:00 on
   28 Dec.** Tooling: herdr is desk issue 258, waits for Anton. Rigger's fact: small-card jobs name their node or
   exclude gpu11 to gpu13 (the filler names the node, my readouts exclude).
+- 27 Dec 20:45 (by `date`): **builder options posted in JEPA (655561315, seed check in the next post): windows
+  drawn where genes are 0.513 against 0.500, +0.013 [-0.006, +0.027] overall, but total RNA-seq +0.059
+  [+0.020, +0.096] and polyA plus RNA-seq +0.048 [+0.008, +0.121]; the control's four seeds span 0.011 and 0.024
+  there. Owed: a second seed of it and a run on the corrected stores (code worktree
+  `run-windows-where-genes-are`, `launch-27dec-builder-options.sh WHICH=focus`; the filler takes one code only,
+  so start by hand or give the queue a CODE column).** Hidden assays: the builder confirmed no matched control
+  exists (655560471); **control started 20:21, job 7055989 on gpu5, `J/fused-default-hiding-on-the-18-sources`;
+  waiter `J/fprobe-hidden-assays-pair-when.sh` submits the fill-in readout (500 groups hidden) and the plain
+  readout of the pair at its 30,000 steps, about 04:30 on 28 Dec; outputs
+  `J/{fprobe,probe}-hidden-assays-against-matched-control-30k.json`.** Still running: pre-norm readout 7055915,
+  plain readout of the unmatched pair 7055958 (confounded by the source list; say so if quoted). Rows for
+  `jepa-ideas.md` and the state post are still owed, with the corrected-stores reading at about 00:30.
