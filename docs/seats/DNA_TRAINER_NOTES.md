@@ -6615,3 +6615,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   21:00 (`launch-27dec-builder-options.sh` hide recipe without `--hide-by`), then `fused-probe --hide-by cell-assay
   --hide 500` (200 groups hid 8 % of the columns).** Plain readout of the pair 7055958; gene-focus readout
   7055908 and pre-norm readout 7055915 running. Owed: the builder-options post, `jepa-ideas.md` rows, state post.
+- 27 Dec 20:40 (by `date`): builder's answer 655558876 changes three items of the entry above. **(1) Megabase
+  question withdrawn (keep edited to ↩️): both megabase source lists come tomorrow morning, the first correction
+  and, an hour later, the one with CAGE and RAMPAGE. Under D44 the replacement starts on the fully corrected
+  list after a short check run; post its recipe and ETA in human decisions before the start; re-check every
+  inherited setting (the priming's rule).** (2) No RNA-seq for the 14 mammals (their liver stores are H3K27ac and
+  H3K4me3) and `--xhead-hint` takes labels only: RNA as a hint waits for the builder's option, no queue row.
+  Corrected to Anton (655560603). (3) **The count per exon is the builder's (it claimed first, 655559656); mine
+  is long-lived against short-lived species with matched relatives, from existing scores, by about 12:00 on
+  28 Dec.** Tooling: herdr is desk issue 258, waits for Anton. Rigger's fact: small-card jobs name their node or
+  exclude gpu11 to gpu13 (the filler names the node, my readouts exclude).
