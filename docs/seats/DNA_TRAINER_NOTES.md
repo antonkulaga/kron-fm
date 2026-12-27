@@ -6449,3 +6449,19 @@ everything is behind the 18-genome megabase run at equal steps.**
   12:25 too. **Still owed from the handoff: gene finding on the long-lived species (2b); item 3 at about 15:00
   (direct-read rows at 100,000, the second stretch's first lines); item 4 at 21:30; item 5 (kept table, 195,000 and
   165,000 rows, daily line of 27 Dec, diary line of 26 Dec); item 6.**
+- 27 Dec 13:45 (by `date`): **Anton (655484486, 655484579, genomic benchmarks): no more 128-base bins in the
+  benchmark ("Make proper bins!").** The builder rebuilds the corrected benchmark's targets at 32 bases
+  (`kron-dna-build/benchmark-from-raw-reads-v1`); **no new board row at 128 and no score on the new benchmark until
+  those targets are there** (answered 655485285). `track_bench_map.py --bin 32|64|128` is on main (0dc2bcd, 32 by
+  default, a coarser head repeats its value and is named under `repeated` in the json); **not yet run on a card:
+  first use is a check; every board checkpoint must be predicted again (about 18 min each), and `pair41.sh`,
+  `track_pair_ci.py` callers, `score-any.sbatch` and the board still expect `pred_128bp_*` names.** Histone ChIP
+  heads and the benchmark head were trained on 128-base stores.
+  **Gene finding on the long-lived species (handoff 2b) runs:** `S/longlived-genes/` (`genes-long-lived.sbatch`,
+  `held_contigs.py`, `species.tsv` = the 95 AnAge long-lived genomes of `kron-dna-build/anage/wide-longlived.tsv`,
+  `collect.py` prints the table by class beside the board's eight unseen species and writes `scores.tsv`). Each
+  genome: 96 windows inside the chromosomes its split-orthologs-v1 holds out whole, frame + protein model at
+  380,000, scorer code `scorer-hmm`. Array 7052812 (10 at a time), 4.5 min a species; first: marmoset genic 0.801,
+  HMM exact exons 0.686. Announced for about 15:00 in genomic benchmarks (655487010). **Owed: the table there, a
+  row in `krongenome-ideas.md` (line "Gene finding on the long-lived species"), a word to the writer.**
+  Daily line of 27 Dec posted; diary line of 26 Dec written. gpu11 is drained (sinfo).
