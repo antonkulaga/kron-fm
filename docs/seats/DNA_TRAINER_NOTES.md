@@ -6668,3 +6668,31 @@ everything is behind the 18-genome megabase run at equal steps.**
   was at 25,900 at 21:42, so its end is about 23:00 and its readout follows. The matched control 7055989 trains
   (step 4,550 at 21:42), end about 03:00.
 - Still owed: the kept table `jepa-experiments` (`S/posts/jepa-experiments-table.md`) lacks tonight's rows.
+
+### 27 Dec, 23:30 CET (by `date`): two to three days of small-card work without the model (Anton at the terminal)
+
+Anton, at the terminal, 27 Dec about 23:15: "make sure that you have automatic execution plan [that] will go for at
+least 2-3 days if you will go out of fable".
+
+- **Two loops run on haumea1 under setsid, no model in them.** `S/queue/fill.sh loop` (pid 913764) starts the next
+  queued row on each idle small card and leaves two cards. New: `S/queue/readouts.sh loop` (pid 2656405, log
+  `readouts.log`, stop with `touch STOP-READOUTS`), the readout sweeper: every 5 min it takes the newest kept
+  checkpoint of a `J/linear-*` run (step >= 30,000) that has no `probe-linear-<name>-<k>k.json` and no readout job
+  in the queue, and submits it on a node with an idle card; four tries a readout (`readouts-tried.txt`). It exists
+  because a waiter submits once and the job fails after 30 min on a full node (7055915, and tonight 7056689, the
+  corrected-stores readout, which I cancelled for the sweeper to resubmit). It also reads the 30k and 45k
+  checkpoints of the older 60,000-step runs, which never had readouts.
+- **Queue depth.** `fallback.tsv` got 59 rows (backup `.fallback.bak-2330`): seven gene-windows rows (third seed,
+  120,000 steps, 4 and 16 candidate windows, with width 512 and the slow heads, with cells of 32, with a bank of
+  32), two 240,000-step runs (plain; corrected with a second seed), then a grid of five recipes times ten seeds
+  (`--seed 5` to `14`): corrected control, gene windows (plain stores), corrected width 512 with the slow heads,
+  corrected bank 32, all at 120,000 steps, and corrected cells of 32 at 60,000. With the 14 rows that waited
+  before, about 2,300 card-hours against 2,700 for 38 cards over three days. `Q/code/<ID>` names the gene-windows
+  worktree for each gene-windows row.
+- **What the loops do not survive:** a reboot of haumea1 (herdr is refused, desk issue 258; no crontab). After a
+  reboot: `cd S/queue && setsid nohup ./fill.sh loop >> fill.out 2>&1 < /dev/null &` and the same for
+  `./readouts.sh loop >> readouts.out`.
+- **What stays with the model or Anton:** the megabase run on the corrected stores (D44: check run, recipe and
+  ETA in human decisions first), the A100 cards, AlphaGenome 1 at 32 bases, posts of results.
+- Read tonight: readout taken before the final normalisation (`probe-pre-norm-...-30k.json`): the changed
+  predictor against the two-layer control 0.4803, +0.0090 [-0.0016, +0.0307]: no difference there either.
