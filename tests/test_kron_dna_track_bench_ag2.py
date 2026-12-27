@@ -44,3 +44,18 @@ def test_an_output_is_cut_to_the_windows_bins():
     assert b.shape == (1024, 2) and b[0, 0] == np.mean(np.arange(8, 12)) and b[-1, 1] == np.mean(np.arange(8 + 4092, 8 + 4096))
     with pytest.raises(ValueError):
         T2.bins_of(v, 48, lo)
+
+
+def test_a_finer_bin_averages_and_a_coarser_output_is_repeated():
+    lo, tracks = 2048, 2
+    fine = np.arange((lo * 2 + T2.WIN) * tracks, dtype=np.float64).reshape(-1, tracks)        # one value per base
+    b32 = T2.bins_of(fine, 1, lo, 32)
+    assert b32.shape == (T2.WIN // 32, tracks)
+    assert np.allclose(b32[0], fine[lo:lo + 32].mean(0)) and np.allclose(b32[-1], fine[lo + T2.WIN - 32:lo + T2.WIN].mean(0))
+    assert np.allclose(b32.reshape(-1, 4, tracks).mean(1), T2.bins_of(fine, 1, lo, 128))       # 128 is the mean of four
+    coarse = np.arange((lo * 2 + T2.WIN) // 128 * tracks, dtype=np.float64).reshape(-1, tracks)  # one value per 128
+    r = T2.bins_of(coarse, 128, lo, 32)
+    assert r.shape == (T2.WIN // 32, tracks)
+    assert np.array_equal(r[::4], coarse[lo // 128:(lo + T2.WIN) // 128]) and np.array_equal(r[1::4], r[::4])
+    with pytest.raises(ValueError):
+        T2.bins_of(coarse, 128, 32, 32)                 # a start that is not on the coarser grid

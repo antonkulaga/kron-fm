@@ -3,7 +3,7 @@
 nothing written here feeds a training job.
 
     uv run python scripts/kron_dna/track_bench_ag2.py WINDOWS.csv MATCHING.csv OUT_DIR [--model all-folds]
-        [--context 1048576] [--rows 20,21,30] [--per-minute 20] [--label L]
+        [--context 1048576] [--rows 20,21,30] [--per-minute 20] [--label L] [--bin 32]
 
 ``WINDOWS.csv``: 131,072-base windows (``chrom``, ``start``, ``end``, 0-based half-open). ``MATCHING.csv``: one row
 per benchmark track (``channel``, and for a track AlphaGenome has: ``ag_output_type``, ``ag_ontology_curie``,
@@ -11,11 +11,14 @@ per benchmark track (``channel``, and for a track AlphaGenome has: ``ag_output_t
 predicts one condition per call, so each window is called once per biosample term with the output types its tracks
 need; of the tracks returned, a benchmark track takes those of its assay title, strand and histone mark (their mean
 where several), observed before imputed. Each window is the middle of ``--context`` bases; the values are averaged
-per 128-base bin counted from the window start.
+per ``--bin`` bases (32 by default; 64 or 128) counted from the window start. An output the service gives at a
+coarser resolution than ``--bin`` is repeated, never interpolated, and ``index.json`` names it.
 
-Writes ``OUT_DIR/pred_128bp.npy`` float32 ``[rows, 1024, tracks]`` (its own units; NaN where it has no track or the
+Writes ``OUT_DIR/pred_<bin>bp.npy`` float32 ``[rows, 131072 / bin, tracks]`` (its own units; NaN where it has no track or the
 API refuses the condition, or this version has no such output type: recorded), ``index.json`` (``windows``: the rows scored, the model version, what was refused) and
-keeps every call in ``OUT_DIR/calls/`` so a rerun asks nothing twice. The API key is read from
+keeps every call in ``OUT_DIR/calls/`` (128 bases; ``calls-<bin>bp/`` otherwise, so calls kept at one bin are never
+read as another's) so a rerun asks nothing twice. ``index.json`` records under ``native_resolution`` the resolution
+at which the service answered each output type. The API key is read from
 ``$ALPHAGENOME_KEY_FILE`` and never printed.
 """
 from __future__ import annotations
@@ -55,17 +58,19 @@ def pick(meta: list[dict], strand: str, mark: str, assay: str) -> list[int]:
     return seen or hit
 
 
-def bins_of(values: np.ndarray, resolution: int, lo: int) -> np.ndarray:
-    """An output ``[context / resolution, tracks]`` as the window's 1,024 bins of 128 bases (the window starts
-    ``lo`` bases into the context): the mean per bin."""
-    if BIN % resolution or lo % BIN:
-        raise ValueError(f"resolution {resolution} or offset {lo} does not fit 128-base bins")
+def bins_of(values: np.ndarray, resolution: int, lo: int, bin: int = BIN) -> np.ndarray:
+    """An output ``[context / resolution, tracks]`` as the window's bins of ``bin`` bases (the window starts
+    ``lo`` bases into the context): the mean per bin; an output coarser than ``bin`` is repeated."""
+    if lo % max(bin, resolution) or (bin % resolution and resolution % bin):
+        raise ValueError(f"resolution {resolution} or offset {lo} does not fit {bin}-base bins")
     v = np.asarray(values[lo // resolution:(lo + WIN) // resolution], dtype=np.float64)
-    return v.reshape(WIN // BIN, BIN // resolution, v.shape[1]).mean(1)
+    if resolution > bin:
+        return np.repeat(v, resolution // bin, axis=0)
+    return v.reshape(WIN // bin, bin // resolution, v.shape[1]).mean(1)
 
 
 def main(argv: list[str]) -> None:
-    opts = dict(model="all-folds", context=1048576, rows="", per_minute=20.0, label="")
+    opts = dict(model="all-folds", context=1048576, rows="", per_minute=20.0, label="", bin=32)
     pos = []
     while argv:
         a = argv.pop(0)
@@ -83,6 +88,10 @@ def main(argv: list[str]) -> None:
     n_tracks = len(match)
     context = int(opts["context"])
     flank = (context - WIN) // 2
+    b = int(opts["bin"])
+    if b not in (32, 64, 128):
+        raise SystemExit("--bin is 32, 64 or 128")
+    calls = out / ("calls" if b == BIN else f"calls-{b}bp")
     from alphagenome.data import genome
     from alphagenome.models.v2 import dna_client as dc
     from alphagenome.models.v2 import dna_output
@@ -94,19 +103,22 @@ def main(argv: list[str]) -> None:
     client = dc.create(Path(os.environ.get("ALPHAGENOME_KEY_FILE", Path.home() / ".config/kron-fm/alphagenome.key")
                             ).read_text().strip(),
                        model_version=getattr(dc.ModelVersion, opts["model"].upper().replace("-", "_")))
-    (out / "calls").mkdir(parents=True, exist_ok=True)
-    pred = np.full((len(rows), WIN // BIN, n_tracks), np.nan, dtype=np.float32)
-    refused, used, last, t0, asked = {}, {}, 0.0, time.time(), 0
+    calls.mkdir(parents=True, exist_ok=True)
+    pred = np.full((len(rows), WIN // b, n_tracks), np.nan, dtype=np.float32)
+    refused, used, last, t0, asked, native = {}, {}, 0.0, time.time(), 0, {}
     for k, w in enumerate(rows):
         r = win[w]
         lo = int(r["start"]) - flank
         for curie, by_type in todo.items():
             if curie in refused:
                 continue
-            kept = out / "calls" / f"w{w:03d}__{curie.replace(':', '_')}.npz"
+            kept = calls / f"w{w:03d}__{curie.replace(':', '_')}.npz"
             if kept.exists():
                 z = np.load(kept, allow_pickle=False)
                 got = {t: (z[f"{t}__values"], int(z[f"{t}__res"]), json.loads(str(z[f"{t}__meta"]))) for t in by_type}
+                for t in by_type:                      # calls kept before 27 Dec 2026 did not record it
+                    if f"{t}__native" in z.files:
+                        native[t] = int(z[f"{t}__native"])
             else:
                 types = [getattr(dna_output.OutputType, t) for t in by_type]
                 attempt = 0
@@ -136,14 +148,17 @@ def main(argv: list[str]) -> None:
                     d = getattr(o, t.lower())
                     meta = d.metadata.reset_index(drop=True).to_dict("records")
                     meta = [{a: (None if b != b else b) for a, b in m.items()} for m in meta]
-                    vals = bins_of(np.asarray(d.values), int(d.resolution), flank).astype(np.float32)
-                    got[t] = (vals, BIN, meta)
-                    save.update({f"{t}__values": vals, f"{t}__res": BIN, f"{t}__meta": json.dumps(meta, default=str)})
+                    vals = bins_of(np.asarray(d.values), int(d.resolution), flank, b).astype(np.float32)
+                    got[t], native[t] = (vals, b, meta), int(d.resolution)
+                    save.update({f"{t}__values": vals, f"{t}__res": b, f"{t}__native": int(d.resolution),
+                                 f"{t}__meta": json.dumps(meta, default=str)})
                 np.savez_compressed(kept.with_suffix(".tmp.npz"), **save)
                 kept.with_suffix(".tmp.npz").replace(kept)
             for t, tracks in by_type.items():
                 vals, res, meta = got[t]
-                v = vals if res == BIN and len(vals) == WIN // BIN else bins_of(vals, res, flank)
+                if res != b or len(vals) != WIN // b:
+                    raise SystemExit(f"{kept}: kept at {res} bases, asked for {b}")
+                v = vals
                 for ch, strand, mark, assay in tracks:
                     cols = pick(meta, strand, mark, assay)
                     used[ch] = [str(meta[c].get("name")) for c in cols]
@@ -151,13 +166,14 @@ def main(argv: list[str]) -> None:
                         pred[k, :, ch] = v[:, cols].mean(1)
         if k % 4 == 0:
             print(f"window {k + 1}/{len(rows)}, {asked} calls, {time.time() - t0:.0f} s", flush=True)
-    np.save(out / "pred_128bp.npy", pred)
+    np.save(out / f"pred_{b}bp.npy", pred)
     from importlib.metadata import version
     (out / "index.json").write_text(json.dumps(dict(
         label=opts["label"] or f"alphagenome2-{opts['model']}", model=opts["model"], windows=rows, context=context,
         tracks_used={str(k): v for k, v in sorted(used.items())}, refused=refused, calls=asked,
         outputs_not_offered=absent,
-        units="its own; mean per 128-base bin", versions={"alphagenome": version("alphagenome")},
+        units=f"its own; mean per {b}-base bin", bin=b, native_resolution=native,
+        repeated_from_coarser={t: r for t, r in native.items() if r > b}, versions={"alphagenome": version("alphagenome")},
         seconds=round(time.time() - t0, 1)), indent=1))
     print(f"done: {len(rows)} windows, {asked} calls, refused {sorted(refused)}", flush=True)
 
