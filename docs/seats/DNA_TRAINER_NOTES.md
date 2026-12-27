@@ -6553,3 +6553,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   left); a line "THE QUEUE IS EMPTY" in `fill.log` means cards idle; ask the builder and astra to add rows; put
   heads runs and board jobs into the same scheme; the A100 cards have no such rule yet (D44 holds the megabase
   card). Answer Anton's 655550055 (a JEPA shared by DNA and RNA, or a separate RNA model).**
+- 27 Dec 19:55 (by `date`): **Anton asked whether AlphaGenome 1 and 2 were scored again on the corrected tracks.**
+  AlphaGenome 2 now is, from its saved predictions (`kron-dna-build/track24/ag2-allfolds-41/pred_128bp.npy`, 14
+  tracks, 128-base bins, `track_pair_ci.py --rescale-a`, panel `ag2-allfolds-41-vs-ours.json`): 0.796 on the
+  corrected targets against 0.754 on the old; the 32 bp run at 190,000 0.610 against 0.635; gap +0.187
+  [+0.150, +0.208] (results `S/eval2080/track24/checks/ag2-vs-32bp-run-190k-128bp-{corrected,old}-targets.json`;
+  posted 655552460). Unsure: the all-folds model may have trained on the 41 windows. **Owed: AlphaGenome 1 (the
+  builder asked for the file behind `alphagenome-folds`), both at 32 bases, a row in `krongenome-ideas.md`.**
+  Answered Anton's 655550055 (655552137). The filler had started 12 rows by 19:42; 4 fallback rows are left.
+  Handoff for the reset: `S/handoff-27dec-1950.md` (add this entry's owed line to its item 7).
