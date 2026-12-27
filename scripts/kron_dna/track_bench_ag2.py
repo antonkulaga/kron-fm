@@ -11,14 +11,15 @@ per benchmark track (``channel``, and for a track AlphaGenome has: ``ag_output_t
 predicts one condition per call, so each window is called once per biosample term with the output types its tracks
 need; of the tracks returned, a benchmark track takes those of its assay title, strand and histone mark (their mean
 where several), observed before imputed. Each window is the middle of ``--context`` bases; the values are averaged
-per ``--bin`` bases (32 by default; 64 or 128) counted from the window start. An output the service gives at a
+per ``--bin`` bases (32 by default; any power of two from 1 to 128) counted from the window start. An output the service gives at a
 coarser resolution than ``--bin`` is repeated, never interpolated, and ``index.json`` names it.
 
 Writes ``OUT_DIR/pred_<bin>bp.npy`` float32 ``[rows, 131072 / bin, tracks]`` (its own units; NaN where it has no track or the
 API refuses the condition, or this version has no such output type: recorded), ``index.json`` (``windows``: the rows scored, the model version, what was refused) and
-keeps every call in ``OUT_DIR/calls/`` (128 bases; ``calls-<bin>bp/`` otherwise, so calls kept at one bin are never
-read as another's) so a rerun asks nothing twice. ``index.json`` records under ``native_resolution`` the resolution
-at which the service answered each output type. The API key is read from
+keeps every call in ``OUT_DIR/calls-native/`` at the resolution the service answered (the window's own bases only,
+float32), so a rerun asks nothing twice and any ``--bin`` is made from the same calls without asking again.
+``index.json`` records that resolution per output type under ``native_resolution``. (Calls kept before 27 Dec 2026
+under ``calls/`` hold 128-base means only and are not read.) The API key is read from
 ``$ALPHAGENOME_KEY_FILE`` and never printed.
 """
 from __future__ import annotations
@@ -89,9 +90,9 @@ def main(argv: list[str]) -> None:
     context = int(opts["context"])
     flank = (context - WIN) // 2
     b = int(opts["bin"])
-    if b not in (32, 64, 128):
-        raise SystemExit("--bin is 32, 64 or 128")
-    calls = out / ("calls" if b == BIN else f"calls-{b}bp")
+    if b not in (1, 2, 4, 8, 16, 32, 64, 128):
+        raise SystemExit("--bin is a power of two from 1 to 128")
+    calls = out / "calls-native"
     from alphagenome.data import genome
     from alphagenome.models.v2 import dna_client as dc
     from alphagenome.models.v2 import dna_output
@@ -116,9 +117,7 @@ def main(argv: list[str]) -> None:
             if kept.exists():
                 z = np.load(kept, allow_pickle=False)
                 got = {t: (z[f"{t}__values"], int(z[f"{t}__res"]), json.loads(str(z[f"{t}__meta"]))) for t in by_type}
-                for t in by_type:                      # calls kept before 27 Dec 2026 did not record it
-                    if f"{t}__native" in z.files:
-                        native[t] = int(z[f"{t}__native"])
+                native.update({t: got[t][1] for t in by_type})
             else:
                 types = [getattr(dna_output.OutputType, t) for t in by_type]
                 attempt = 0
@@ -148,17 +147,19 @@ def main(argv: list[str]) -> None:
                     d = getattr(o, t.lower())
                     meta = d.metadata.reset_index(drop=True).to_dict("records")
                     meta = [{a: (None if b != b else b) for a, b in m.items()} for m in meta]
-                    vals = bins_of(np.asarray(d.values), int(d.resolution), flank, b).astype(np.float32)
-                    got[t], native[t] = (vals, b, meta), int(d.resolution)
-                    save.update({f"{t}__values": vals, f"{t}__res": b, f"{t}__native": int(d.resolution),
-                                 f"{t}__meta": json.dumps(meta, default=str)})
+                    res = int(d.resolution)
+                    if flank % res or WIN % res:
+                        raise SystemExit(f"{t}: resolution {res} does not fit the window")
+                    vals = np.asarray(d.values[flank // res:(flank + WIN) // res], dtype=np.float32)   # as answered
+                    got[t], native[t] = (vals, res, meta), res
+                    save.update({f"{t}__values": vals, f"{t}__res": res, f"{t}__meta": json.dumps(meta, default=str)})
                 np.savez_compressed(kept.with_suffix(".tmp.npz"), **save)
                 kept.with_suffix(".tmp.npz").replace(kept)
             for t, tracks in by_type.items():
                 vals, res, meta = got[t]
-                if res != b or len(vals) != WIN // b:
-                    raise SystemExit(f"{kept}: kept at {res} bases, asked for {b}")
-                v = vals
+                if len(vals) != WIN // res:
+                    raise SystemExit(f"{kept}: {len(vals)} values at {res} bases are not the window")
+                v = bins_of(vals, res, 0, b)
                 for ch, strand, mark, assay in tracks:
                     cols = pick(meta, strand, mark, assay)
                     used[ch] = [str(meta[c].get("name")) for c in cols]
