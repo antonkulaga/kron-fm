@@ -744,3 +744,27 @@ the two largest gains of those days, and two ideas Anton remembered (an embeddin
 embeddings of short-lived and long-lived species) had no row and no run.
 
 **Rejected:** keeping ideas in chat posts and seat notes alone, which is how they were lost.
+
+## D42 — Use free GPUs for pending work and release cards on clear failures (2026-12-27)
+
+[Anton in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/655373690) gave Astra permission to act while
+the trainer is away. “If you see that some GPUs are free you can set up jobs without waiting. Also, if some
+experiments already show super-bad results you can free GPUs to let the next queue go.”
+
+This extends the scheduling in D40. Several evaluations had exhausted the wait for a free card on one node
+while other nodes had capacity. Astra can pick up that work without waiting for the trainer to return.
+Anton also allowed ending a clearly unsuccessful project run early so the next queued run can start.
+
+Waiting for a separate go-ahead for every available card would leave completed checkpoints unscored.
+For this batch Astra kept all training runs active because the available comparisons did not show a clear failure.
+
+## D43 — Keep SADL in JEPA training (2026-12-27)
+
+[Anton in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/655376447) decided to keep the SADL term.
+“Let’s keep SADL. We do not want unexpected collapse at the end of training.”
+
+The [short-window results](https://longevity-genie.zulipchat.com/#narrow/near/655376333) did not establish
+stability late in a long run. Removing SADL alone gave an uncertain gain. The strongest result without
+SADL also changed the optimizer and learning rate. Keep those measurements as comparisons and leave
+SADL enabled in the training recipe. The six active short-window runs and the fresh megabase JEPA
+already use a weight of 0.01. No restart is required.
