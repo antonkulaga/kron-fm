@@ -1842,12 +1842,12 @@ class KronGenome(nn.Module):
     coarse_local = False                # evaluation: the coarse block without mixing between positions (a control)
 
     def run_core(self, h: torch.Tensor, cu: torch.Tensor, checkpoint: bool = False, rows: int = 1,
-                 ctx: torch.Tensor | None = None) -> torch.Tensor:
+                 ctx: torch.Tensor | None = None, norm: bool = True) -> torch.Tensor:
         """The KronLSTM core over ``[1, N, d_model]`` packed bins; ``checkpoint`` recomputes each layer in backward.
         The coarse block, when the model has one, works per segment of ``cu`` as the layers do (``rows`` is kept
         for callers and no longer read). ``ctx``: the windows' context vectors, ``[rows, d_model]`` (each row's bins
         are N / rows consecutive ones) or ``[d_model]``; a model with ``context_layers`` adds them before those
-        layers and refuses to run without them."""
+        layers and refuses to run without them. ``norm=False``: the last layer's output before ``core_norm``."""
         coarse = None if self.coarse_off else getattr(self, "coarse", None)
         deep = getattr(self, "context_deep", None)
         if deep is not None:
@@ -1861,7 +1861,7 @@ class KronGenome(nn.Module):
             h = torch.utils.checkpoint.checkpoint(layer, h, cu, use_reentrant=False) if checkpoint else layer(h, cu)
             if coarse is not None and i + 1 == self.config.coarse_after:
                 h = coarse(h[0], cu, local=self.coarse_local).unsqueeze(0)
-        return self.core_norm(h)
+        return self.core_norm(h) if norm else h
 
     def train(self, mode: bool = True) -> "KronGenome":
         """As ``nn.Module.train``; after :func:`freeze_core` the frozen part stays in inference mode (no dropout)."""

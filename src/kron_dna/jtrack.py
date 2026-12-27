@@ -568,18 +568,21 @@ class Embedding(nn.Module):
         return self.out(h)
 
 
-def core_states(model, h: torch.Tensor, ctx: torch.Tensor | None = None) -> torch.Tensor:
-    """A ``KronGenome``'s KronLSTM core over cells ``h`` ``[B, cells, d_model]``, each row its own segment."""
+def core_states(model, h: torch.Tensor, ctx: torch.Tensor | None = None, norm: bool = True) -> torch.Tensor:
+    """A ``KronGenome``'s KronLSTM core over cells ``h`` ``[B, cells, d_model]``, each row its own segment.
+    ``norm=False``: the last layer's output before the core's final normalisation."""
     b, bins = h.shape[0], h.shape[1]
     cu = torch.arange(0, b * bins + 1, bins, device=h.device, dtype=torch.int32)
     ck = bool(getattr(model, "checkpoint_core", False)) and torch.is_grad_enabled()
-    return model.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx, checkpoint=ck).reshape(b, bins, -1)
+    return model.run_core(h.reshape(1, b * bins, -1), cu, rows=b, ctx=ctx, checkpoint=ck,
+                          **({} if norm else {"norm": False})).reshape(b, bins, -1)
 
 
-def dna_states(model, seq: torch.Tensor, extra: torch.Tensor | None = None) -> torch.Tensor:
+def dna_states(model, seq: torch.Tensor, extra: torch.Tensor | None = None, norm: bool = True) -> torch.Tensor:
     """A ``KronGenome``'s core states ``[B, L / 2**n_down, d_model]`` of ``seq`` ``[B, L]``: the convolution tower
     down to the cells and the KronLSTM core, each row its own segment, as ``KronGenome.forward`` before its decoder.
-    Nothing past the core runs."""
+    Nothing past the core runs. ``norm=False``: the last layer's output before the core's final normalisation
+    (``model.core_norm`` of it is the usual state)."""
     b = seq.shape[0]
     x, _ = model.encode(seq, None)
     h = x.transpose(1, 2)
@@ -589,7 +592,7 @@ def dna_states(model, seq: torch.Tensor, extra: torch.Tensor | None = None) -> t
         h = h + ctx.unsqueeze(1).to(h.dtype)
     if extra is not None:                       # the merged design: the visible tracks, added to the DNA cells
         h = h + extra.to(h.dtype)
-    return core_states(model, h, ctx)
+    return core_states(model, h, ctx, norm)
 
 
 # --------------------------------------------------------------------------------------------------------- losses
