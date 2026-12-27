@@ -6651,3 +6651,20 @@ everything is behind the 18-genome megabase run at equal steps.**
   "Unable to determine the device handle" again (rigger knows of it since 13 Dec; tell it again). Hidden assays
   against the unmatched control: 0.432 against 0.453, -0.021 [-0.037, -0.008], confounded by the source list,
   not posted.
+
+### 27 Dec, 21:55 CET (by `date`): ideas file and state post brought to the evening
+
+- `docs/experiments/jepa-ideas.md` has a section "27 December 2026, evening: fourteen more one-window readouts"
+  (22 tracks = the 24 without ENCSR114HGS_M/_P) and the Running rows updated; a row for the small-card queue.
+- State post rewritten (`S/state.md`, backup `S/posts/.state.bak-27dec-2150`): headline bullets and the two-runs
+  table now at 32-base bins, the queue, next steps. Still at 128 bases there: the table "What the JEPA
+  experiments have shown" (linear readouts, unaffected) and the head rows in it (0.558 to 0.594, 128-base: redo
+  or mark at the next rewrite).
+- Job comments' `next=` updated on 7026963 (205,000, ~04:30), 7026964 (165,000, ~22:30), 7042031 (110,000 head
+  steps, ~22:30), 7032856 (keeps its card until the corrected megabase run, D44).
+- Kit v0.8.25: this seat moves the clone's pin; `move-to-tag.py --take v0.8.25` answered "held for the daily
+  Claude batch", due 28 Dec 20:12 CET; the watchdog tells this seat then. Run it again then.
+- Rates measured: one-window runs 0.77 s a step, so 30,000 steps take 6.4 h; the corrected-stores run (7053902)
+  was at 25,900 at 21:42, so its end is about 23:00 and its readout follows. The matched control 7055989 trains
+  (step 4,550 at 21:42), end about 03:00.
+- Still owed: the kept table `jepa-experiments` (`S/posts/jepa-experiments-table.md`) lacks tonight's rows.
