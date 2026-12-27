@@ -6467,3 +6467,21 @@ everything is behind the 18-genome megabase run at equal steps.**
   Daily line of 27 Dec posted; diary line of 26 Dec written. gpu11 is drained (sinfo).
   **Context at about 310,000 tokens: reset at 13:45. Handoff: `S/handoff-27dec-1345.md`.** The builder made the
   32- and 64-base targets (655486862).
+- 27 Dec 13:52 (by `date`): **new session after the reset of 13:45** (handoff `S/handoff-27dec-1345.md`). Queue
+  matched the notes. **Board at 32 bases (handoff item 2):** `S/eval2080/track24/track32.sbatch` (track24.sbatch
+  with main's `track_bench_map.py --bin 32`, output `pred32/pred_32bp_<label>__ctx1048576.npy`, then `row32.py`:
+  24- and 22-track mean against `kron-dna-build/benchmark-from-raw-reads-v1/target_32bp.npy` on the 41 held-out
+  windows, the 22 split into heads at 32 or finer and heads whose value is repeated; table
+  `S/eval2080/board/tracks24-32bp-corrected.tsv`; no AlphaGenome count, its saved scores are on the old 128-base
+  targets). Check: 7052953 (32 bp run at 190,000, gpu3, about 14:07). All 93 board checkpoints are listed with
+  their paths and the run's commit in `track24/board-checkpoints-27dec.tsv` (all exist; head runs live in
+  `S/jepaheads/...` and the builder's `heads-on-frozen-encoders`); `MODE=list|run rescore32.sh [REGEX]` submits one
+  job each with the run's own worktree as `TRACK24_CODE` and 10 cores (four jobs a 40-core node, one a card),
+  excluding gpu1, gpu4, gpu7 to gpu10. **Not started: wait for the check, read `repeated`, say plan and time in
+  genomic benchmarks, then `MODE=run`.** Still to change for 32 bases: `pair41.sh`, `score-any.sbatch`, `pair2.py`,
+  `row22.py`, `track_pair_ci.py` callers.
+  Builder asked (655489185) whether the frame + protein model read the bases of the held-out chromosomes of the
+  long-lived species in masked-base training; default caveat written if no answer by 14:50. State post brought to
+  13:51; kept table `jepa-experiments` now has the 25 rows of 26 Dec (astra's table in `jepa-ideas.md`), today's
+  runs still owed there. Megabase JEPA at 100,000 is in `jepa-ideas.md` (0.525, 0.022 below the earlier run).
+  All 15 one-window runs pass their first steps (bank 64 and level weight 15 too), about 1.15 steps a second.
