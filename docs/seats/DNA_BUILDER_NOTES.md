@@ -1943,3 +1943,16 @@ when an earlier day matters; nothing in it is pending.
   day it appears.
 - **The cap on CPU jobs of account itmz held my test job; `--partition=GPUrequeue --account=cluster` ran a
   CPU-only check at once.**
+
+### State at 2026-12-27 12:45 CET: assays hidden at random within a cell type: training option and readout built (a0201b7)
+
+- **Branch** `jepa-hide-one-assay-of-one-cell-type-on-run-code`, a0201b7 on 1e6d75f, pushed, 68 tests passed (job
+  7052284): `train --fuse --hide-by cell-assay` (ways: store, cell, cell-assay; default store,cell) and
+  `fused-probe`/`jepa-readout --hide-by cell-assay` (helper `hidden_groups`). Handed to the trainer (655478734,
+  then the readout). Its control is the fused run with default hiding (`fuse-readout-conv-stop` at 30,000).
+  `--hide` must be raised by hand for the readout: 24 groups hide under 1 % of the columns.
+- **The trainer** started three runs from my answers (finer-cell reading, direct-read heads on a one-window
+  checkpoint, gene finding) and has the focus-draws option; its long direct-read head run reached 0.678 on the 24
+  tracks at 75,000 head steps, the best score so far.
+- **NEXT:** the design post for a learned whole-sample embedding; then the two handoffs to read (astra's brief,
+  the pipelines lead's track file), and rows for today's options in the ideas files (D41).
