@@ -1956,3 +1956,15 @@ when an earlier day matters; nothing in it is pending.
   tracks at 75,000 head steps, the best score so far.
 - **NEXT:** the design post for a learned whole-sample embedding; then the two handoffs to read (astra's brief,
   the pipelines lead's track file), and rows for today's options in the ideas files (D41).
+
+### State at 2026-12-27 12:49 CET: the predictor can read before the final normalisation (735761d); three options of today are with the trainer
+
+- **Built:** branch `jepa-predictor-reads-before-the-final-norm-on-run-code`, 735761d on 1e6d75f, pushed, 70 tests
+  passed (job 7052419): `train --pred-reads pre` (only the predictor's input changes; `run_core(norm=False)`,
+  `dna_states(norm=False)`) and `probe --pre-norm`. astra's proposal (655184962).
+- **Today's three options, each on its own branch from 1e6d75f:** `--focus-draws 8` (33553da), `--hide-by
+  cell-assay` with its readout (a0201b7), `--pred-reads pre` (735761d). All posted to the trainer.
+- **Not built:** the track-side target from an earlier convolution block (waits for astra's readout of the
+  blocks); the learned whole-sample embedding (design post owed).
+- **Still to do:** rows or status changes for these in the two ideas files (D41); read astra's brief and the
+  pipelines lead's track file.
