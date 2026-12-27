@@ -6535,3 +6535,21 @@ everything is behind the 18-genome megabase run at equal steps.**
   30,000 0.483 (its schedule is stretched over 120,000 steps, so it is no seed of the control; the control's three seeds are 0.500, 0.484 and 0.490). **Owed: one table in JEPA when fourth seed, bank
   32 and 64 and the Schedule-Free width 512 seed are in; then the four builder options about 21:30 with
   `fused-probe --hide-by cell-assay` and `probe --pre-norm` by hand.**
+- 27 Dec 19:45 (by `date`): **Anton at the terminal: idle small cards are "disgraceful, we have to have a plan to
+  keep stuff busy a day ahead at least and it should be automated in a way that even if fable is down we have some
+  basic logic what to run in which order ... if the metrics of result on benchmark 1 is larger than something we
+  do this, otherwise that".** Built and started: **the queue filler `S/queue/fill.sh loop`** (detached with
+  setsid, pid in `fill.log`; herdr's socket was not found from this shell, so it is in no herdr tab: move it there).
+  Every 10 minutes it reads the cards of gpu1 to gpu10 over ssh and starts the first eligible row of
+  `S/queue/queue.tsv`, then of `fallback.tsv`, on each card idle on two readings. A row is `ID WHEN STEPS KEEP
+  SOURCES NAME ARGS`; WHEN is `-` or a rule on a linear readout (`READOUT>X`, `&` joins; a missing readout waits,
+  a false rule skips for good). Started rows are in `done.txt`, skipped in `skipped.txt`; `touch S/queue/STOP`
+  ends it; `fill.sh dry` shows what it would start. Readout waiters are armed per kept step. The control of every
+  row is the one-window JEPA with the linear predictor at the same step.
+  First cycle 19:40: corrected stores second seed (7055697), to 60,000 (7055698), with 32-base cells (7055699),
+  width 512 with the memory tiers (7055701), bank of 8 (7055702), and fallback rows 7055703, 7055704, 7055706.
+  Bank 32 and 64 were not above 0.52, so their longer runs were skipped by rule.
+  **Owed: keep at least a day of rows in both files (about 30 rows of 7 to 14 hours for 15 cards; 7 fallback rows
+  left); a line "THE QUEUE IS EMPTY" in `fill.log` means cards idle; ask the builder and astra to add rows; put
+  heads runs and board jobs into the same scheme; the A100 cards have no such rule yet (D44 holds the megabase
+  card). Answer Anton's 655550055 (a JEPA shared by DNA and RNA, or a separate RNA model).**
