@@ -49,3 +49,19 @@ def test_the_default_is_the_two_earlier_ways_and_a_wrong_name_is_refused(recipe)
         recipe.groupings_of(SPEC, TABLE, LABELS, ("assay",))
     with pytest.raises(Exception, match="needs cell-type labels"):
         recipe.groupings_of(SPEC, TABLE, {}, ("cell-assay",))
+
+
+def test_a_readout_hides_one_assay_of_a_cell_type_and_shows_its_others(recipe):
+    signed = np.zeros(7, dtype=bool)
+    rng = np.random.default_rng(0)
+    hidden, chosen, line, what = recipe.hidden_groups(SPEC, TABLE, LABELS, "cell-assay", 1, signed, rng)
+    assert what == "groups of one assay of one cell type" and len(chosen) == 1
+    cols = np.flatnonzero(hidden)
+    by_cell = recipe.groupings_of(SPEC, TABLE, LABELS, ("cell",))[0][0]
+    cell = by_cell[cols[0]]
+    assert (by_cell[cols] == cell).all() and (by_cell[~hidden] == cell).any()     # its other assay stays shown
+    assert 6 not in cols                                                            # never the unlabelled channel
+    whole, chosen, _, what = recipe.hidden_groups(SPEC, TABLE, LABELS, "cell", 1, signed, rng)
+    assert what == "cell types" and not (by_cell[~whole] == by_cell[np.flatnonzero(whole)[0]]).any()
+    with pytest.raises(Exception, match="cell or cell-assay"):
+        recipe.hidden_groups(SPEC, TABLE, LABELS, "store", 1, signed, rng)

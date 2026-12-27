@@ -254,6 +254,37 @@ def groupings_of(spec: dict, table, labels: dict, hide_by: tuple = ("store", "ce
                               if known else ", no cell-type labels"))
 
 
+def hidden_groups(sp: dict, table, labels: dict, hide_by: str, hide: int, signed: np.ndarray,
+                  rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, str, str]:
+    """The columns a fill-in readout hides, ``[columns]`` bool, with the chosen groups, the log line and what a
+    group is. ``hide_by="cell"``: ``hide`` whole cell types, drawn among those with 2 to 400 columns, none signed
+    (methylation is read out by its own command), so never a whole unlabelled store. ``"cell-assay"``: ``hide``
+    groups of one assay of one cell type, drawn among those of up to 400 unsigned columns whose cell type has
+    columns in another assay too, which stay shown: the reading of a run trained with ``--hide-by cell-assay``."""
+    if hide_by not in ("cell", "cell-assay"):
+        raise typer.BadParameter(f"--hide-by {hide_by}: cell or cell-assay")
+    try:
+        groups, line = groupings_of(sp, table, labels, ("cell", "cell-assay"))
+    except typer.BadParameter:
+        raise typer.BadParameter(f"{sp['name']}: no cell-type labels")
+    by_cell, pair = groups
+    if hide_by == "cell":
+        by, what = by_cell, "cell types"
+        ok = [int(g_) for g_ in np.unique(by) if 2 <= int((by == g_).sum()) <= 400 and not signed[by == g_].any()]
+    else:
+        by, what = pair, "groups of one assay of one cell type"
+        ok = []
+        for g_ in np.unique(by):
+            m = by == g_
+            cell = by_cell[m][0]
+            if int(m.sum()) <= 400 and not signed[m].any() and int((by_cell == cell).sum()) > int(m.sum()):
+                ok.append(int(g_))
+    if not ok:
+        raise typer.BadParameter(f"{sp['name']}: nothing can be hidden by {hide_by}")
+    chosen = np.sort(rng.choice(ok, min(hide, len(ok)), replace=False))
+    return np.isin(by, chosen), chosen, line, what
+
+
 def read_labels(files: list) -> dict:
     """``(genome, store, channel) -> biosample`` from TSV files with columns store, channel, biosample and
     optionally genome (hg38 where absent)."""
@@ -1201,6 +1232,9 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                 sources: Path = typer.Option(..., help="the genomes and their track stores, as for train"),
                 labels: list[Path] = typer.Option(..., help="the channels' cell types, as for train --fuse"),
                 source: str = typer.Option("human", help="the genome to test on"),
+                hide_by: str = typer.Option("cell", help="what --hide counts: cell (whole cell types) or cell-assay (one "
+                                           "assay of one cell type, its other assays shown: the reading of a run "
+                                           "trained with --hide-by cell-assay)"),
                 hide: int = typer.Option(24, help="cell types hidden whole (drawn among those with 2 to 400 columns)"),
                 finest: int = 8, fit_windows: int = 24, held_windows: int = 12, window: int = 131072,
                 max_targets: int = 512, against: str = typer.Option("", help="a row's name: paired differences"),
@@ -1236,22 +1270,13 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     rng = np.random.default_rng(30_000 + seed)
     sp = next(x for x in json.load(open(sources)) if x["name"] == source)
     src = Source(sp, finest, window, 64)
-    groups, line = groupings_of(sp, src.table, read_labels(labels))
-    if len(groups) < 2:
-        raise typer.BadParameter(f"{source}: no cell-type labels")
-    by_cell = groups[1]
     signed = np.repeat(np.array(src.table.signed), src.table.features)
-    # a cell type that can be hidden: a few channels (2 to 400 columns), none of them signed (methylation is
-    # read out by its own command), so never a whole unlabelled store
-    ok = [int(g_) for g_ in np.unique(by_cell)
-          if 2 <= int((by_cell == g_).sum()) <= 400 and not signed[by_cell == g_].any()]
-    chosen = np.sort(rng.choice(ok, min(hide, len(ok)), replace=False))
-    hidden = np.isin(by_cell, chosen)
+    hidden, chosen, line, what = hidden_groups(sp, src.table, read_labels(labels), hide_by, hide, signed, rng)
     vis = torch.from_numpy(~hidden).to(dev)
     tcols = np.flatnonzero(hidden)
     if len(tcols) > max_targets:
         tcols = np.sort(rng.choice(tcols, max_targets, replace=False))
-    print(f"{source}: {line}; hidden: {len(chosen)} cell types, {int(hidden.sum())} columns ({len(tcols)} read "
+    print(f"{source}: {line}; hidden: {len(chosen)} {what}, {int(hidden.sum())} columns ({len(tcols)} read "
           f"out); shown: {int((~hidden).sum())} columns", flush=True)
     if predictor:
         ok, why = target_mask_fits_training(int(hidden.sum()), len(hidden))
@@ -1432,6 +1457,9 @@ def jepa_readout(out: Path, checkpoints: list[str] = typer.Argument(..., help="L
                  sources: Path = typer.Option(..., help="the genomes and their track stores, as for train"),
                  labels: list[Path] = typer.Option(..., help="the channels' cell types, as for train --fuse"),
                  source: str = typer.Option("human", help="the genome to test on"),
+                 hide_by: str = typer.Option("cell", help="what --hide counts: cell (whole cell types) or cell-assay (one "
+                                            "assay of one cell type, its other assays shown: the reading of a run "
+                                            "trained with --hide-by cell-assay)"),
                  hide: int = typer.Option(24, help="cell types hidden whole (drawn among those with 2 to 400 "
                                                    "columns), as fused-probe draws them"),
                  finest: int = 8, fit_windows: int = 24, held_windows: int = 12, window: int = 131072,
@@ -1456,20 +1484,13 @@ def jepa_readout(out: Path, checkpoints: list[str] = typer.Argument(..., help="L
     rng = np.random.default_rng(30_000 + seed)
     sp = next(x for x in json.load(open(sources)) if x["name"] == source)
     src = Source(sp, finest, window, cell)
-    groups, line = groupings_of(sp, src.table, read_labels(labels))
-    if len(groups) < 2:
-        raise typer.BadParameter(f"{source}: no cell-type labels")
-    by_cell = groups[1]
     signed = np.repeat(np.array(src.table.signed), src.table.features)
-    ok = [int(g_) for g_ in np.unique(by_cell)
-          if 2 <= int((by_cell == g_).sum()) <= 400 and not signed[by_cell == g_].any()]
-    chosen = np.sort(rng.choice(ok, min(hide, len(ok)), replace=False))
-    hidden = np.isin(by_cell, chosen)
+    hidden, chosen, line, what = hidden_groups(sp, src.table, read_labels(labels), hide_by, hide, signed, rng)
     vis = torch.from_numpy(~hidden).to(dev)
     tcols = np.flatnonzero(hidden)
     if len(tcols) > max_targets:
         tcols = np.sort(rng.choice(tcols, max_targets, replace=False))
-    print(f"{source}: {line}; hidden: {len(chosen)} cell types, {int(hidden.sum())} columns ({len(tcols)} read "
+    print(f"{source}: {line}; hidden: {len(chosen)} {what}, {int(hidden.sum())} columns ({len(tcols)} read "
           f"out); shown: {int((~hidden).sum())} columns", flush=True)
     offs = ([o for o in (src.draw(rng, True) for _ in range(fit_windows)) if o is not None],
             [o for o in (src.draw(rng, False) for _ in range(held_windows)) if o is not None])
