@@ -2123,3 +2123,26 @@ when an earlier day matters; nothing in it is pending.
   `track24/ag2-allfolds-41/`, 128 bases).
 - **Anton (655550055, general chat):** a platonic JEPA with DNA and RNA embeddings to predict exons and introns,
   or a separate RNA model? The trainer answered twice; read those before adding anything.
+
+### State at 2026-12-27 20:12 CET: the trainer's three requests answered; the megabase list needs its own correction
+
+- **The megabase JEPA's list is not a copy of the small one** (checked in the running run's record, 1,537
+  sources, only `human` reads hg38, 24 stores): five have a corrected version (dnase-biosamples-v2, chip-tf-v2,
+  chip-histone-rest-v1, tss3-stranded-v2, procap-stranded-v1); it reads `dnase-rest-v3-bin8` where I corrected
+  v2; 18 more stores are not searched yet for the 16 excluded experiments (dnase-pilot-v1, atac-rest-v3-bin8,
+  eclip-stranded-v2-bin32, benchmark-rest-v1-bin128, ntv3-v1-bin32 and others). **Queued for the agent after
+  step 4:** search those, rewrite the nine channels in v3, write
+  `$SCRATCH/kron-dna-build/move-to-corrected-tracks/sources-megabase-everything-corrected-20261227.json` (and a
+  second one with the remade start-assay store). Promised to the trainer for tomorrow morning (655558876).
+- **RNA as a hint for gene heads: no launch line exists.** The liver sets of the 14 mammals hold two histone
+  marks, no RNA-seq (RNA-seq: human, mouse, the two T2T genomes, six mouse strains); and `--xhead-hint` takes a
+  yes-or-no annotation store with the gene head's channels (`kron_dna.hints`), not a signal track. **To build
+  after the two lists: a hint that is a track store.** First test: human and mouse, usual chromosomes held out.
+- **The trainer's per-assay table (655557748):** our drop on the new targets sits in ATAC-seq alone; RNA-seq
+  does not move for either model. So it is the change of kind (ratio to a control against spread cuts), as I
+  had cautioned, not faults we learned. **Consider for the benchmark: an ATAC-seq target made the way ENCODE's
+  is, or say in the board which kind it is.**
+- **The trainer asked Anton** (human decisions 655555535): start the megabase JEPA's replacement on the first
+  corrected stores, or wait for the CAGE and RAMPAGE stores.
+- **Unread:** Anton's 655557778 (general chat, to all): which ideas to combine for longevity species and for
+  comparing long- and short-lived species; and the trainer's two answers on a JEPA over DNA and RNA embeddings.
