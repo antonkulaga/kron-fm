@@ -2346,3 +2346,24 @@ when an earlier day matters; nothing in it is pending.
   libraries.
 - **Context is past 300,000 tokens.** Two agents live in this session (the decoder build, the corrected stores'
   step 4): reset after they report, or when both have a current `STATE.md`, not before.
+
+### State at 2026-12-28 00:58 CET: the benchmark's ATAC-seq target is the wrong kind for AlphaGenome 2; a second target is being built
+
+- **Anton (655607013): what is the chance we lose much performance going to 1 base?** The trainer scored
+  tonight's files (655607707): RNA-seq and histone marks lose 0.01 or less between 32 bases and 1 base; AlphaGenome
+  2's ATAC-seq falls from 0.669 to 0.342, and it asked me how the 1-base ATAC-seq target was made.
+- **FINDING (job 7057245, posted 655608891):** my benchmark target for ATAC-seq is just-pipelines'
+  `raw.smoothed.bw` (each cut spread over 150 bases); AlphaGenome 2 predicts cuts at the exact base. Its five
+  ATAC-seq tracks over 96 windows, pooled correlation of log values: against spread cuts 0.26 at 1 base and 0.50
+  at 32 bases; against exact cuts (`raw.bw`) 0.58 and 0.80. 93 % of bases are zero in the exact-cut target. File
+  `$SCRATCH/kron-dna-build/alphagenome-2-finer-bins/alphagenome-2-atac-at-1-base-against-exact-cuts-and-spread-cuts.json`
+  (script `atac_kind.py` beside it). **So the board's ATAC-seq row understates AlphaGenome 2.** Our own stores
+  hold ENCODE's fold change over a control, a third kind.
+- **Being built (job 7057268):** `target_32bp-atac-exact-cuts.npy`, `target_1bp-atac-exact-cuts.npy` and their
+  `benchmark-*-atac-exact-cuts.json` in `benchmark-from-raw-reads-v1/`
+  (`make_benchmark_atac_exact_cuts.py`, `benchmark-atac-exact-cuts.sbatch` in `move-to-corrected-tracks/`);
+  only the ATAC-seq channels differ from the first version. **Then: check the other channels are identical, tell
+  the trainer.** Open: which kind our own ATAC-seq head should train on (ask after the trainer rescored).
+- **Unexplained, to look at:** why spreading a cut over 150 bases lowers the 32-base correlation so much (0.80 to
+  0.50); a centred spread should not. Ask the pipelines' lead whether the spread is centred on the cut and whether
+  the smoothed file drops anything.
