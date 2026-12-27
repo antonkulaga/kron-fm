@@ -6594,3 +6594,24 @@ everything is behind the 18-genome megabase run at equal steps.**
   `jepa-ideas.md` (tonight's table too), the state post.** Fallback queue: eight combination rows added at 20:05
   (`.fallback.bak-2005` is the file before). herdr: client protocol 22 against server 20 in session `seats`, tab
   commands refused; tooling told (655556229); the filler stays under setsid.
+- 27 Dec 20:30 (by `date`): **Filler fixed twice (`S/queue/fill.sh`, old file `.fill.sh.bak-2010`; loop restarted
+  20:10, pid 494807).** (1) It read cards over ssh, which is refused on a node where I hold no job, so the wholly
+  idle gpu5, gpu6 and gpu9 (12 cards) were never filled: a node sinfo calls idle now counts as four free cards.
+  (2) **My own fault:** a `fill.sh dry` restored `done.txt` from its backup and erased rows the live loop had
+  started meanwhile, so five rows started twice (7055939 to 7055942, 7055945 into folders of 7055831 to 7055834,
+  7055836). I cancelled the five after about a minute; no checkpoint existed yet, the first runs go on, their
+  `train.log` lost its first lines. `dry` now works on its own copies. Row `fallback-corrected-60k-fourth-seed`
+  failed once on a file read (7055837) and runs again as 7055946. About 16 rows wait: **refill tomorrow morning.**
+  **Anton (655557778, 655558575): which ideas to combine for long-lived species, and how to know who is better,
+  us or Tiberius. Answered 655559665: grade on evidence independent of both (RNA-seq junctions, curated genes,
+  BUSCO). Owed by about 12:00 on 28 Dec: the count per coding exon on the nine unseen species (ours only,
+  Tiberius only, both, neither), from the builder's saved outputs (`kron-dna-build/genes-eval`, `genefind/tiberius`),
+  then split by junctions RNA-seq supports; then long-lived against short-lived with matched relatives.**
+  Width 512 with the memory tiers: 0.494 against 0.500, -0.006 [-0.028, +0.013], replied to Anton's 655479884
+  (655559992); the writer's fact: tonight's two width 512 rows had no slow heads.
+  **Hidden assays: the control `fuse-readout-conv-stop` trained on the list with per-CpG methylation (54,070
+  columns), the run on 35,126, so `fused-probe` cannot pair them (7055912 failed, the others cancelled). Asked the
+  builder (655559873) for a fused run with default hiding on the 18 sources; default: I start that control at
+  21:00 (`launch-27dec-builder-options.sh` hide recipe without `--hide-by`), then `fused-probe --hide-by cell-assay
+  --hide 500` (200 groups hid 8 % of the columns).** Plain readout of the pair 7055958; gene-focus readout
+  7055908 and pre-norm readout 7055915 running. Owed: the builder-options post, `jepa-ideas.md` rows, state post.
