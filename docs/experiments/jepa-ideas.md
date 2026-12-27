@@ -169,7 +169,7 @@ Notes on these rows:
 | A slowly averaged target | the target comes from a slowly averaged copy of the track encoder | the one-window JEPA (9 encoder layers, 8 memory heads of width 128, 64-base cells, a convolutional track encoder, an MLP predictor, one 131 kb window a step, 18 genomes), at 30,000 steps, linear readout; its five seeds span 0.425 to 0.440 | 0.427 | 0.438 | -0.011, -0.017 to -0.004 | yes | slightly worse, inside the seeds' span | 25 Dec |
 | The learning rate of AdamW | the row is double the rate; half gave +0.001, a quarter +0.007, four times -0.012 | the one-window JEPA (9 encoder layers, 8 memory heads of width 128, 64-base cells, a convolutional track encoder, an MLP predictor, one 131 kb window a step, 18 genomes), at 30,000 steps, linear readout; its five seeds span 0.425 to 0.440 | 0.427 | 0.438 | -0.011, -0.019 to -0.004 | yes | no rate of AdamW beats 2e-4 beyond the seeds' span | 25 Dec |
 | Weight decay, warm-up, the bank of earlier windows, gradient clipping, the SADL term | one option each; the row is five times the weight decay. No weight decay -0.001, a warm-up of 2,000 steps +0.001, of 100 steps -0.010, no bank -0.008, a bank of 64 windows -0.017, tighter clipping +0.006, looser -0.005, no SADL term +0.009, ten times the SADL term -0.007, memory rates left free -0.003 | the one-window JEPA (9 encoder layers, 8 memory heads of width 128, 64-base cells, a convolutional track encoder, an MLP predictor, one 131 kb window a step, 18 genomes), at 30,000 steps, linear readout; its five seeds span 0.425 to 0.440 | 0.424 | 0.438 | -0.014, -0.026 to -0.007 | yes, each | none of them moves the score beyond the seeds' span | 25 Dec |
-| Schedule-Free AdamW with twenty times the covariance term on the megabase JEPA (Anton's decision D38) | the from-scratch megabase JEPA restarted with Schedule-Free AdamW at 6e-4 and the covariance term at 100; the row is 50,000 steps, and at 30,000 it stood at -0.008, -0.022 to +0.004, at 10,000 at -0.028 | the from-scratch megabase JEPA it replaced (AdamW at 2e-4, covariance term 5, job 7024693), read at the same step, linear readout | 0.006 lower | | -0.006, -0.019 to +0.005 | no: two changes | we cannot tell at 50,000 steps; it was behind at 10,000. The run goes on. | 26 Dec |
+| Schedule-Free AdamW with twenty times the covariance term on the megabase JEPA (Anton's decision D38) | the from-scratch megabase JEPA restarted with Schedule-Free AdamW at 6e-4 and the covariance term at 100 (job 7032856); the row is 100,000 steps. Against the run it replaced (same 1,537 sources, AdamW at 2e-4, covariance term 5, job 7024693, stopped near 59,500 steps) it stood at -0.028 at 10,000 steps, at -0.008, -0.022 to +0.004 at 30,000, and at -0.006, -0.019 to +0.005 at 50,000 | the earlier megabase JEPA on all data (job chain of 21 Dec: 862 sources without the 675 gene-annotation sources, AdamW at 2e-4, covariance term 5; it later reached 0.569 at 300,000 steps), read at 100,000 steps, linear readout at 1 Mb | 0.525 | 0.547 | -0.022, -0.034 to -0.012 | no: the optimiser with its rate, the covariance term, and the data recipe (the section "Tested on the small cards and A100s, 27 December" lists every difference) | behind at 100,000 steps, by 0.040 on ATAC-seq and 0.032 on histone ChIP-seq; on 22 tracks 0.537 against 0.557. It gained +0.011, -0.004 to +0.025 over its own 50,000 steps, where the earlier run gained 0.022 over the same stretch. The card's next use is Anton's decision. | 27 Dec |
 
 Notes on these rows:
 
@@ -371,9 +371,41 @@ The intervals refer to paired windows on the full panel.
 |---|---:|---:|---|---|
 | Frozen DNA ridge on 32 bp cells versus 64 bp, both with a linear predictor, convolutional track targets, nine DNA layers and 18 sources at 30,000 updates with one 131 kb window per step | 0.480 vs 0.500 | 0.499 vs 0.518 | −0.021 (−0.041 to −0.006) | Lower at 128 bp scoring resolution. Finer localisation remains open. |
 | Frozen DNA ridge on the fresh megabase JEPA with Schedule-Free AdamW and twentyfold covariance weight versus the replaced megabase recipe with the same data and architecture, both at 50,000 updates and 1 Mb context | 0.514 vs 0.521 | 0.524 vs 0.529 | −0.006 (−0.019 to +0.005) | Uncertain. This comparison changes the optimizer, rate and regularisation together. |
+| Frozen DNA ridge on the megabase JEPA with Schedule-Free AdamW and twentyfold covariance weight (job 7032856) versus the earlier megabase JEPA on all data (862 sources, AdamW at 2e-4, covariance weight 5), both at 100,000 updates and 1 Mb context | 0.525 vs 0.547 | 0.537 vs 0.557 | −0.022 (−0.034 to −0.012) | Lower. The runs differ in the optimizer, the rate, the covariance weight and the data recipe; see the list below. |
+| The same Schedule-Free megabase run at 100,000 updates versus itself at 50,000 | 0.525 vs 0.514 | 0.537 vs 0.524 | +0.011 (−0.004 to +0.025) | Uncertain. The earlier megabase run gained 0.022 over the same stretch (0.525 to 0.547). |
+| The megabase run that the Schedule-Free run replaced (job 7024693: the 1,537 sources of the Schedule-Free run, AdamW at 2e-4, covariance weight 5) versus the earlier megabase JEPA on all data (862 sources), both at 50,000 updates and 1 Mb context | 0.521 vs 0.525 | not computed | −0.004 (−0.016 to +0.004) | Uncertain. Up to 50,000 updates the added gene-annotation sources cost nothing that this readout sees. |
 | Long run with direct heads on the frozen 300,000-step megabase JEPA, 50,000 versus 30,000 head updates, 41 windows at 1 Mb context | 0.6666 vs 0.6628 | 0.6762 vs 0.6738 | +0.0039 (−0.0012 to +0.0075) | Uncertain. The interval on 22 tracks also includes zero. |
 | Same direct heads at 50,000 updates versus the supervised 32 bp KronGenome trained from scratch at 190,000 updates, same windows and context | 0.6666 vs 0.6628 | 0.6762 vs 0.6691 | +0.0038 (−0.0171 to +0.0307) | No clear lead. Both comparisons use 2,000 paired window draws. |
 | Long run with direct heads on the frozen 300,000-step megabase JEPA, 30,000 versus 20,000 head updates, 41 windows at 1 Mb context | 0.663 vs 0.652 | 0.674 vs 0.669 | +0.011, no interval here | Higher point estimate. The builder’s shorter head schedule is separate. |
+
+**What differs between the two megabase runs compared at 100,000 updates** (read from the two run records,
+`manifest.txt` in `$SCRATCH/kron-dna/jepatracks/megabase-everything-krongenome` and in
+`.../fresh-megabase-jepa-schedule-free-adamw-and-twenty-times-the-covariance-term`):
+
+| What differs | Earlier megabase JEPA on all data (0.547) | Schedule-Free megabase JEPA (0.525) |
+|---|---|---|
+| Optimizer and rate | AdamW at 2e-4 | Schedule-Free AdamW at 6e-4 |
+| Covariance weight | 5 | 100 |
+| Sources | 862 | 1,537: the same 862 and 675 species that carry only a RefSeq gene-frame track |
+| Share of training draws | human 32.8 %, mouse 16.4 %, no annotation-only species | human 27.9 %, mouse 13.9 %, the 675 annotation-only species 20 %; most other species at about half their earlier share |
+| Human track stores | 36,582 channels | 39,438 channels: one ATAC-seq store added (`atac-rest-v3-bin8`), and other builds of both RNA-seq stores, of eCLIP and of the benchmark store |
+| Other stores | liver ChIP-seq of 14 species in its first build, mitochondria set 4 | liver ChIP-seq in its second build, mitochondria set 6 |
+| Track encoder and predictor size | 118.8 M and 19.8 M parameters | 127.4 M and 21.3 M (they grow with the channel count) |
+| Code | 239d0e0 | 0b2a6c4 |
+
+The DNA encoder (58.3 M parameters, 9 layers of width 384), the 1 Mb window, the 64-base cells, the KronLSTM
+predictor and track encoder, the bank of 16, the seed, the warm-up and the other loss weights are the same.
+The run that was replaced (job 7024693) had the data recipe of the Schedule-Free run and the optimizer of the
+earlier run. It was level with the earlier run at 50,000 updates and stopped near 59,500, so the data recipe
+is unmeasured beyond that step. The Schedule-Free run differs from it only in the optimizer, the rate and the
+covariance weight.
+
+**Cells of 32 bases read at 32-base resolution** (27 Dec, species readout on 12 held-out windows per genome,
+the 32-base one-window run against the 64-base reference with the linear predictor, both at 30,000 updates):
+human 0.355 against 0.359 (−0.004, −0.009 to +0.012), mouse 0.404 against 0.417 (−0.013, −0.023 to +0.010),
+cattle 0.577 against 0.580 (−0.004, −0.010 to +0.004), rat 0.441 against 0.487 (−0.046, −0.106 to +0.009).
+We cannot tell the two runs apart on any of the four genomes. The deficit of 0.021 in the first row of the
+table above appears only when the 32-base run is scored at 128 bp.
 
 The earlier comparison at 1 Mb kept the KronLSTM predictor on both sides. At equal amounts of DNA
 the 1 Mb training window scored 0.448 against 0.438 for the 131 kb window. On 22 tracks those values were
