@@ -2325,3 +2325,24 @@ when an earlier day matters; nothing in it is pending.
   against the control's 0.500, inside its seeds).
 - **Benchmark targets at 1 base written** (job 7056917): `target_1bp.npy`, `benchmark-1bp.json` in
   `benchmark-from-raw-reads-v1/`. Not yet checked by me beyond the log's end line.
+
+### State at 2026-12-28 00:43 CET: AlphaGenome 2 at the service's resolution is down; the RNA-seq hint is handed over
+
+- **AlphaGenome 2 download done (job 7056913, exit 0; posted 655606884):** 576 calls, none refused. The service
+  answers ATAC-seq and RNA-seq at 1 base, histone ChIP-seq at 128 bases, PRO-cap is not offered. Files in
+  `$SCRATCH/kron-dna-build/track24/ag2-allfolds-96-windows-at-the-service-resolution/`: `pred_1bp.npy`,
+  `pred_32bp.npy` ([96, cells, 34], 14 tracks with a counterpart: channels 0-8 and 29-33), `calls-native/`.
+  **Checked by me:** 32-base file averaged to 128 equals the earlier download on its 41 windows (r 1.000000 per
+  track); 1-base averaged to 32 equals the 32-base file; `target_1bp.npy` averaged to 32 equals
+  `target_32bp.npy`. No score at 1 base computed.
+- **RNA-seq track as a hint for gene heads: built by the agent, handed to the trainer (655606166).** Branch
+  `gene-heads-read-an-rna-seq-track-as-a-hint` e512019 (pushed). `--xhead-hint NAME=track:STORE[:CHANNELS]`
+  (further genome: `NAME=GENOME:track:STORE`), four pooled channels plus presence; scoring
+  `genes_eval.py score --hint track:STORE`. Test logs read by me: 1,493 passed 118 skipped (job 7056952), 37
+  passed (7056911), 5 passed (7056951; needs 64G, 21 GB peak). Mouse store: `mm39/rna-from-mm10-v3-bin32`.
+  Known limits: the pooled default is diffuse (63-92 % of bases non-zero); at scoring the hint is zero over the
+  flanks; `--hint-skip` refused with a track hint; the option is `--hint-drop`, not hint-skip.
+- **The pipelines' lead (655601001):** RNA-seq of dog and cat is queued, 49 healthy dog tissues and 27 cat
+  libraries.
+- **Context is past 300,000 tokens.** Two agents live in this session (the decoder build, the corrected stores'
+  step 4): reset after they report, or when both have a current `STATE.md`, not before.
