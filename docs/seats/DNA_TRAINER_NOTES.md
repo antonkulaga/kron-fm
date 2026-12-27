@@ -6532,6 +6532,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   eight unseen species scored in the same job (their windows must be chosen first).
   Readouts arriving since 19:25 (`J/probe-linear-*-30k.json`): three times the level term 0.493, bank of 4 0.470,
   track state 256 0.498, third seed 0.490, width 512 to 60,000 read at 30,000 0.511, the 120,000 run read at
-  30,000 0.483 (so the control's seeds now span 0.483 to 0.500). **Owed: one table in JEPA when fourth seed, bank
+  30,000 0.483 (its schedule is stretched over 120,000 steps, so it is no seed of the control; the control's three seeds are 0.500, 0.484 and 0.490). **Owed: one table in JEPA when fourth seed, bank
   32 and 64 and the Schedule-Free width 512 seed are in; then the four builder options about 21:30 with
   `fused-probe --hide-by cell-assay` and `probe --pre-norm` by hand.**
