@@ -2146,3 +2146,22 @@ when an earlier day matters; nothing in it is pending.
   corrected stores, or wait for the CAGE and RAMPAGE stores.
 - **Unread:** Anton's 655557778 (general chat, to all): which ideas to combine for longevity species and for
   comparing long- and short-lived species; and the trainer's two answers on a JEPA over DNA and RNA embeddings.
+
+### State at 2026-12-27 20:16 CET: Anton's question on longevity species answered; what I promised him
+
+- **Anton (655557778, general chat):** which ideas to combine for longevity species and for comparing long- and
+  short-lived ones; could an ensemble with the best annotation tool beat the tools of 2026. **Answered
+  (655559656):** bet on gene finding, not a lifespan predictor (95 long-lived species at genic F1 0.792 against
+  0.797 on unseen species; the lifespan embedding 0.552 against body mass 0.725, not apart from a random
+  encoder; exact exons are the gap: Tiberius 0.872, ours about 0.64 with a protein hint).
+- **PROMISED, first after tonight's data work:** the error-overlap count with the best tool on saved outputs
+  (per exon: both right, only the tool, only us, neither), to see whether an ensemble can beat both. **First
+  check that the tool's outputs are saved** (the six newer species of the hint tests; `krongenome-ideas.md` rows
+  on the protein-alignment hint name the comparison).
+- **Other points I named:** the three head changes never run together (direct reading, splice labels of 686
+  species, gene heads in every group: 0.18 to 0.51 exact exons at an early step); RNA as a guide (needs the
+  track-store hint option); tracks across species need data first.
+- **Owed for D41 (ideas files the day an idea appears):** rows for today's options and ideas: windows drawn where
+  genes are, one assay of one cell type hidden, the predictor reading before the final normalisation, the
+  learned sample embedding (design), the track-store hint for RNA, the error-overlap count for an ensemble, the
+  corrected stores and the new benchmark. Ask the trainer which of them it has entered already.
