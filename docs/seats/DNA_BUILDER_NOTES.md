@@ -1996,3 +1996,24 @@ when an earlier day matters; nothing in it is pending.
 - **THEN:** read that log (strands first), give the trainer the new target with `track_pair_ci.py`'s call, and
   say that the model channel for the K562 pair must be remapped to a capped library before that pair is scored.
   Then step 3 (masked store copies, as the hold-out lists agent did with `mask_channels.py`).
+
+### State at 2026-12-27 13:13 CET: steps 1 and 2 of the data move are done; an agent builds step 3
+
+- **Step 1 done:** 1,600 files, 112.5 GB, copied with sizes checked (job 7052458) to
+  `$KRON_FM_DATA/input/regulation/just-pipelines-tracks-2026-12-27/`; its `tracks-for-krongenome.tsv` has our
+  paths in `file` and theirs in `source_file`.
+- **Step 2 done:** `$SCRATCH/kron-dna-build/benchmark-from-raw-reads-v1/` (job 7052480): `target_128bp.npy`,
+  `tracks.csv`, `benchmark.json`, `panel-24-tracks.json`, `panel-22-tracks-without-the-k562-pair.json`. New
+  against old target (Pearson of log1p): PRO-cap 0.986 to 0.999, eCLIP 0.83 to 0.94, histone ChIP-seq 0.84 to
+  0.95, RNA-seq 0.87 to 0.99, ATAC-seq 0.77 to 0.89, the K562 pair (capped ENCSR261KBX against the old uncapped)
+  0.31 and 0.42; no exchanged strand. Handed to the trainer (655483403). **Open:** the model channel for the K562
+  pair must be remapped to a capped library before that pair is scored; asked the lead why ENCSR527JGN's new
+  tracks have signal in more cells than ENCODE's (86 % empty against 95 %).
+- **Step 3, an agent (background, dies with the session; its jobs do not):** masked copies of the stores for
+  the uncapped libraries, the three RAMPAGE tissues, the prostate sample, every "do not use" experiment and the 9
+  bad DNase-seq files, then the 9 DNase-seq channels written anew from ENCODE's newer files; stores named
+  `<store>-corrected-20261227-bin<N>`; list `$SCRATCH/kron-dna-build/move-to-corrected-tracks/sources-all-finest-corrected-20261227.json`;
+  its folder `.../move-to-corrected-tracks/stores-first-correction/` with a `STATE.md`.
+- **The pipelines lead** agreed: RNA-seq and PRO-cap before eCLIP. **The trainer** wrote Anton's word as D44 (the
+  Schedule-Free megabase run may be replaced, its replacement on corrected data) and started the width-512 run
+  (job 7052592).
