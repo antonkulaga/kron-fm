@@ -6565,3 +6565,16 @@ everything is behind the 18-genome megabase run at equal steps.**
 - 27 Dec 20:05 (by `date`): head pair on the one-window encoders read at 32 bases and posted in JEPA: 0.447 against
   0.431 on 22 tracks, +0.015 [+0.002, +0.030]; row in `jepa-ideas.md`. Queue refilled (6 rule rows, 14 fallback
   rows waiting). **Reset now; handoff `S/handoff-27dec-1950.md` with its "Added 20:05".**
+- 27 Dec 20:00 (by `date`; the two entries above were written near 19:45 and 19:53, their clock was ahead): **new
+  session after the reset.** Done: **megabase replacement question asked in human decisions (655555535, kept
+  `kron-dna-decision-megabase-replacement-start-27dec`, source `S/posts/megabase-replacement-start-27dec.md`):
+  option 1 start on the first correction, option 2 wait for CAGE and RAMPAGE (default). Owed there: the corrected
+  stores readout of 7053902 (about 00:30 on 28 Dec) posted under it; edit to ✅ on his answer, D-entry.** Builder
+  asked in JEPA (655555692) for the corrected megabase source list and a date for CAGE and RAMPAGE, the launch line
+  of gene heads with RNA as a hint, and the AlphaGenome 1 prediction file. Board rows at 32 bases posted in
+  genomic benchmarks (655555750): 32 bp run 0.614 at 195,000 and 0.612 at 200,000, direct-read heads 0.603 at
+  100,000 head steps; pair 32 bp run at 200,000 against direct-read at 100,000 +0.009 [-0.030, +0.030]
+  (655555896, `checks/pair-32bp-32bp-run-200k-vs-direct-read-100k.json`). Readouts in since the handoff: bank of 32
+  0.503, bank of 64 0.492, fourth seed 0.488. **Owed: the JEPA table once the Schedule-Free width 512 second seed
+  (7055742, about 20:31) is read; rows into `jepa-ideas.md`; the four builder options about 22:05 to 22:15 (their
+  jobs' comments say 21:34 and 21:41 for the end); the state post; the filler into a herdr tab.**
