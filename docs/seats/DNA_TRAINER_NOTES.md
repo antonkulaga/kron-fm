@@ -6396,3 +6396,23 @@ everything is behind the 18-genome megabase run at equal steps.**
   Still owed: the two full-run rows into genomic benchmarks and the state post; the daily line; the 64 bp run's
   evaluation at 150,000 (about 15:00); a chain for the cards wave 1 frees on gpu8 to gpu10 about 22:00 (nine
   slots, only three chained now) and for gpu3 to gpu7 after about 20:00.
+- 27 Dec 12:45 (by `date`): **the session stood on the Fable limit from 26 Dec about 14:40 to 27 Dec 12:20.** The
+  schedule ran to its end without it (all 31 runs have readouts, `J/probe-linear-*.json`); astra (Codex) posted the
+  tables overnight, retried the failed evaluations, and sent patches, now on main (e899005: both ideas files, D42
+  free cards may be used without a go, D43 SADL stays). The small cards were idle from about 07:00.
+  **Reading of the 31:** reference seeds 0.500 and 0.484, so under about 0.02 is noise. Clear: no bank -0.063, a
+  fifth of the level term -0.034, KronLSTM track encoder -0.033, half the rate -0.021, cells of 32 bases -0.021,
+  60,000 steps +0.012. Schedule-Free with width 512 0.517 and without SADL 0.516 are inside the noise.
+  **Eleven runs since 12:25 (`J/launch-27dec.sh`, log `launch-27dec.log`, jobs 7052134 to 7052144, gpu8 to
+  gpu10):** seeds 2 and 3, bank 4, 32, 64, track state 256, level term 15, Schedule-Free width 512 seed 1 (30,000
+  steps, about 21:30); width 512 to 60,000 (about 06:00 on 28 Dec); cells of 32 bases to 60,000 (about 22:00 on 28
+  Dec); the reference to 120,000 (about 22:00 on 28 Dec). Waiters `probe_when_code.sh` at every kept step from
+  30,000. `--bank 64` and `--level-weight 15` are new values: look that both pass their first steps.
+  Posted: the batch (655476133, JEPA), the A100 rows (655476265, genomic benchmarks): direct-read heads 0.678 at
+  75,000 head steps (22 tracks 0.687), 32 bp run 0.663 at 190,000, 64 bp full run 0.643 at 160,000. Answered the
+  secretary (eight old handoffs read) and astra.
+  7041964 and 7041955 ended with exit 134 after their last checkpoint; their readouts exist.
+  **Owed: about 15:00 the direct-read run ends and 7042031 starts: read its lr (about 2e-4) and that it resumed at
+  100000. The state post (last 26 Dec 14:45). The table of all 31 into the kept table `jepa-experiments`. The 32
+  bp run at 195,000 and the megabase JEPA at 100,000 (never read). gpu4 and gpu7 are free; the builder has not
+  answered 655269184.**
