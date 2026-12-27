@@ -395,6 +395,10 @@ def train(out: Path,
           pred_loss: str = typer.Option("corr", help="corr (1 - per-dimension correlation, plus --mse-weight times "
                                                  "the squared distance) | mse"),
           mse_weight: float = 0.1, stop_target: bool = False,
+          pred_reads: str = typer.Option("post", help="where the predictor reads the DNA encoder: post (the core's "
+                                         "states, after its final normalisation, as before) or pre (the last "
+                                         "layer's output before that normalisation). The regularised embedding, "
+                                         "SADL and every readout still take the states after it"),
           dna_reg: float = typer.Option(1.0, help="factor on the DNA embedding's level, correlation and shape terms "
                                                   "(0: the DNA side is held by the prediction alone)"),
           d_model: int = 384, n_layers: int = 9,
@@ -427,6 +431,8 @@ def train(out: Path,
     if finest < 1 or (finest < cell and cell % finest):
         raise typer.BadParameter(f"--finest must divide the encoder's {cell}-base cell")
     pred_entry = predictor_entry(pred_kind, pred_layers, pred_hidden, pred_width, pred_blocks, pred_heads)
+    if pred_reads not in ("post", "pre"):
+        raise typer.BadParameter(f"--pred-reads {pred_reads}: post or pre")
     srcs = {sp["name"]: Source(sp, finest, window, cell) for sp in specs}
     focused = []
     for s_ in srcs.values():
@@ -501,7 +507,7 @@ def train(out: Path,
                   optimizer=optimizer,
                   warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
-                  dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
+                  dna_reg=dna_reg, stop_target=stop_target, pred_reads=pred_reads, dtype=dtype, seed=seed, bank=bank,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
                   focus_draws=focus_draws, focus_floor=focus_floor, focused_sources=focused,
                   readout_weight=readout_weight, readout_cells=readout_cells,
@@ -633,18 +639,21 @@ def train(out: Path,
                 xn = trk[n].normalised(x.to(dev))
         if v is not None:
             with autocast_of(dtype):
-                hd = J.dna_states(dna, codes.to(dev), extra=fuser[n](xn, v))
-                zp, ed = pred[n](hd), emb(hd)
+                hp = J.dna_states(dna, codes.to(dev), extra=fuser[n](xn, v), norm=False)
+                hd = dna.core_norm(hp)
+                zp, ed = pred[n](hp if pred_reads == "pre" else hd), emb(hd)
             ht, zt = track_states(n, xn, cov.to(dev) & ~v, normalised=True)
         elif xn is not None:
             with autocast_of(dtype):
-                hd = J.dna_states(dna, codes.to(dev))
-                zp, ed = pred[n](hd), emb(hd)
+                hp = J.dna_states(dna, codes.to(dev), norm=False)
+                hd = dna.core_norm(hp)
+                zp, ed = pred[n](hp if pred_reads == "pre" else hd), emb(hd)
             ht, zt = track_states(n, xn, cov.to(dev), normalised=True)
         else:
             with autocast_of(dtype):
-                hd = J.dna_states(dna, codes.to(dev))
-                zp, ed = pred[n](hd), emb(hd)
+                hp = J.dna_states(dna, codes.to(dev), norm=False)
+                hd = dna.core_norm(hp)
+                zp, ed = pred[n](hp if pred_reads == "pre" else hd), emb(hd)
             ht, zt = track_states(n, x, cov)
         use = train_step and bank > 0
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
@@ -824,6 +833,8 @@ def pooled_pearson(p: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
 def probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CHECKPOINT"),
           untrained: list[str] = typer.Option([], help="LABEL=CHECKPOINT: that architecture with fresh weights"),
           context: int = typer.Option(131072, help="bases given to the model, centred on each 131 kb window"),
+          pre_norm: bool = typer.Option(False, help="read the last DNA layer's output before the core's final "
+                                                    "normalisation, in place of the states after it"),
           against: str = typer.Option("", help="a label: paired differences to it"),
           dtype: str = "fp16", draws: int = 1000, seed: int = 0) -> None:
     dev = torch.device("cuda")
@@ -854,7 +865,7 @@ def probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
         with torch.no_grad(), autocast_of(dtype):
             for w in win:
                 codes = torch.from_numpy(gen.codes(w["chrom"], w["start"] - flank, w["end"] + flank)).to(dev)
-                h = J.dna_states(model, codes[None])[0].float()                 # [cells, d]
+                h = J.dna_states(model, codes[None], norm=not pre_norm)[0].float()   # [cells, d]
                 h = h[flank // cell:(flank + 131072) // cell]
                 feats.append(h.reshape(1024, 128 // cell, -1).mean(1).cpu())
         x = torch.stack(feats)                                                  # [96, 1024, d]
@@ -909,7 +920,7 @@ def probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
             res[label]["minus_" + against] = out_d
             print(f"{label} minus {against}: {out_d['all'][0]:+.4f} [{out_d['all'][1]:+.4f}, {out_d['all'][2]:+.4f}]",
                   flush=True)
-    json.dump(dict(context=context, fit_windows=len(fit), held_out_windows=len(held), tracks=names,
+    json.dump(dict(context=context, pre_norm=pre_norm, fit_windows=len(fit), held_out_windows=len(held), tracks=names,
                    score="ridge readout on frozen DNA states; per track Pearson of log1p over all cells of the "
                          "held-out windows pooled; mean over tracks", models=res), open(out, "w"), indent=1)
 
