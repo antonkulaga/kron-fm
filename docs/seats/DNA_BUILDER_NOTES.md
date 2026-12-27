@@ -2165,3 +2165,20 @@ when an earlier day matters; nothing in it is pending.
   genes are, one assay of one cell type hidden, the predictor reading before the final normalisation, the
   learned sample embedding (design), the track-store hint for RNA, the error-overlap count for an ensemble, the
   corrected stores and the new benchmark. Ask the trainer which of them it has entered already.
+
+### State at 2026-12-27 20:19 CET: step 4's store build runs (submitted by me); a wrong control of mine corrected
+
+- **Step 4:** the agent had not resumed after the stall, so I submitted its own two scripts: build 7055956
+  (`tss3-stranded-v2-remade-20261227-bin8`, 209 experiments' CAGE and RAMPAGE channels written anew; one table
+  is 653 GB, so the copy takes hours) and the source list 7055957 after it
+  (`sources-all-finest-corrected-and-remade-20261227.json`). Noted in the agent's `STATE.md` so it does not
+  repeat them. Three experiments left as ambiguous (ENCSR000CKL, ENCSR000CKM, ENCSR108KHH). The agent still has
+  two queued messages (resume; the megabase list): if it stays silent, do the megabase list by hand with
+  `corrected_stores.py` (`build`, `readback`, `sources`).
+- **MY MISTAKE (655559873):** I named `fuse-readout-conv-stop` as the control of the hidden-assays run without
+  reading its record: it trained with per-CpG methylation (54,070 human columns), the new run without (35,126),
+  so `fused-probe` cannot load them together. No fused run on the 18 sources without methylation exists (I
+  scanned every fused run's record). The trainer starts the right control at 21:00 (same line without
+  `--hide-by`). **Rule for me: read a control's record (sources, columns, flags) before naming it.**
+- **The trainer:** the width-512 encoder with the three memory speeds reads 0.494, not told apart from the
+  reference at 30,000 steps.
