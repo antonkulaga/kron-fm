@@ -6422,3 +6422,30 @@ everything is behind the 18-genome megabase run at equal steps.**
   post brought to 12:40.
   **Context at about 310,000 tokens: reset. Handoff: `S/handoff-27dec-1250.md`** (its "First, in this order" is
   the list of what is owed).
+- 27 Dec 13:20 (by `date`): **new session after the reset** (handoff `S/handoff-27dec-1250.md`, its items 1, 1b, 1c, 2a
+  done or started). **Megabase card: Anton decided (655480023, D44): the Schedule-Free megabase run (7032856) may be
+  replaced, and its replacement waits for the corrected track data (the builder moves in the just-pipelines tracks,
+  staged, first stage in about two days). Until then it keeps the card; stop it in one command with the new start.**
+  What differs between the megabase runs is in `jepa-ideas.md` (27 December section): the replaced run 7024693 has
+  the 1,537 sources of the Schedule-Free run and the earlier run's optimizer, and was level with the earlier run at
+  50,000. Posts: `S/posts/megabase-card-decision-27dec.md` (kept `kron-dna-decision-megabase-card-27dec`), human
+  decisions copy `hd-megabase-card-27dec`, both marked decided.
+  **Started on small cards** (`J/launch-27dec-builder-options.sh MODE=check|run WHICH=focus|hide|wide|pre NODE=`,
+  each after a 20-step check): windows drawn where genes are 7052516 (gpu7, code b25357e = builder's 33553da picked
+  onto 67ee04c, worktree `run-windows-where-genes-are`, pushed as branch
+  `run-windows-drawn-where-genes-are-with-the-linear-predictor`, out `J/linear-windows-drawn-where-genes-are`);
+  assays hidden within a cell type 7052517 (gpu4, a0201b7, out `J/fused-assays-hidden-at-random-within-a-cell-type`,
+  control `fuse-readout-conv-stop`; **its fill-in readout has no waiter: `fused-probe --hide-by cell-assay --hide N`,
+  try N on a short run until about a fifth of the columns are hidden, on run and control**); predictor reads before
+  the final norm 7052593 (gpu4, 735761d, out `J/control-predictor-reads-before-the-final-normalisation`, waiter
+  armed for the plain probe; **owed: `probe --pre-norm` on run and control**); width 512 with `--tiers extend`
+  7052592 (gpu7, Anton 655479884, 5.9 GB peak, waiter armed). All four read at about 21:30.
+  **Head pair on one-window encoders** (`S/jepaheads/launch-direct-heads-on-one-window-encoders.sh`): linear
+  7052653, plain control 7052654 (both on gpu1, 10,000 head steps, about 4 h; the launcher prints only every 1,000
+  steps and `STOP=20` does not end a check early), scores chained 7052659 and 7052660
+  (`pair-direct-heads-one-window-linear-predictor-against-plain-control-10000.json` in the builder's heads folder),
+  about 17:45. Rows for all five are in `jepa-ideas.md` "Running or queued" (1b63931).
+  The writer (655479559): every earlier width 512 or twelve-layer run had no slow heads; the three width 512 runs of
+  12:25 too. **Still owed from the handoff: gene finding on the long-lived species (2b); item 3 at about 15:00
+  (direct-read rows at 100,000, the second stretch's first lines); item 4 at 21:30; item 5 (kept table, 195,000 and
+  165,000 rows, daily line of 27 Dec, diary line of 26 Dec); item 6.**
