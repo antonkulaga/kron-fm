@@ -103,6 +103,24 @@ def test_genes_eval_scores_two_annotations(tmp_path, monkeypatch):
     kw["hint_skip"] = 0.0
     with pytest.raises(typer.BadParameter):                                 # a checkpoint without a hint input
         GE.score(out, [f"x={tmp_path / 'ck.pt'}"], chunk=0, hint=tmp_path / "old", **kw)
+    # a checkpoint whose genes head reads a track hint (4 channels + 1): scored with a pre-binned store, and without
+    from test_kron_dna_xhead_hint import binned_store
+    rna = binned_store(tmp_path / "rna", rng.integers(0, 64, (n // 32, 4)).astype(np.float32) / 8,
+                       ["S1_P", "S1_M", "S2_P", "S2_M"], bin=32)
+    cfg_t = G.KronGenomeConfig(**{**cfg.to_dict(), "xhead_hints": [["genes", 5]]})
+    tracked = G.KronGenome(cfg_t)
+    tracked.load_state_dict(model.state_dict(), strict=False)
+    torch.nn.init.normal_(tracked.xhint["genes"].weight, std=0.5)
+    torch.save(dict(config=cfg_t.to_dict(), model=tracked.state_dict(), step=9), tmp_path / "ckt.pt")
+    GE.score(out, [f"t0={tmp_path / 'ckt.pt'}"], chunk=0, hint=None, **kw)
+    GE.score(out, [f"t1={tmp_path / 'ckt.pt'}"], chunk=0, hint=f"track:{rna}", **kw)
+    GE.score(out, [f"t2={tmp_path / 'ckt.pt'}"], chunk=16384, hint=f"track:{rna}:S1", **kw)
+    t0, t1, t2 = (np.load(out / f"{t}.genes.npy").astype(np.float32) for t in ("t0", "t1", "t2"))
+    assert np.allclose(t0, np.load(out / "m.genes.npy").astype(np.float32), atol=1e-2)     # no hint: the head alone
+    assert np.abs(t1 - t0).max() > 0.05 and np.abs(t2 - t0).max() > 0.05 and np.abs(t2 - t1).max() > 0.05
+    assert json.loads((out / "t1.genes.json").read_text())["hint"] == f"track:{rna}"
+    with pytest.raises(typer.BadParameter):                                 # a label hint for a track-hinted checkpoint
+        GE.score(out, [f"x={tmp_path / 'ckt.pt'}"], chunk=0, hint=tmp_path / "old", **kw)
     rs = json.loads((out / "s.genes.json").read_text())
     r = json.loads((out / "m.genes.json").read_text())
     assert rs["annotations"] == r["annotations"] and rs["shards"] == 2

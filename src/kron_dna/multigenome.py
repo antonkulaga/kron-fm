@@ -148,7 +148,8 @@ def read_genome_file(path: Path, tracks: Callable[[str], Path]) -> tuple[list[st
 def read_genome_hints(path: Path, tracks: Callable[[str], Path]) -> dict[str, str]:
     """``{genome: hint store}`` from the table's optional ``hint`` column (a carried-over annotation as a label
     store of that genome, read by the genes head beside the sequence: ``kron_dna.hints``); a path under
-    ``tracks(genome)`` unless absolute. Genomes with an empty cell are left out."""
+    ``tracks(genome)`` unless absolute. A cell ``track:STORE[:CHANNELS]`` (a measured track as the hint) keeps its
+    prefix and channels, its STORE placed the same way. Genomes with an empty cell are left out."""
     lines = [l.rstrip("\n") for l in Path(path).read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")]
     head = [h.strip() for h in lines[0].split("\t")] if lines else []
     if "hint" not in head:
@@ -159,7 +160,8 @@ def read_genome_hints(path: Path, tracks: Callable[[str], Path]) -> dict[str, st
         cells = [c.strip() for c in line.split("\t")]
         v = cells[hi] if len(cells) > hi else ""
         if v and v != "-":
-            out[cells[gi]] = v if Path(v).is_absolute() else str(tracks(cells[gi]) / v)
+            pre, v = ("track:", v[6:]) if v.startswith("track:") else ("", v)
+            out[cells[gi]] = pre + (v if Path(v).is_absolute() else str(tracks(cells[gi]) / v))
     return out
 
 

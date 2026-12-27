@@ -608,8 +608,9 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
           chunk: int = typer.Option(0, help="bases per encoder chunk (memory cap: e.g. 131072 runs a 1 Mb context "
                                             "on an 11 GB card; 0: the whole window at once)"),
           shard: str = typer.Option("", help="i/n: windows k % n == i only, written under OUT/shards/; then merge"),
-          hint: Path = typer.Option(None, help="a label store of this genome (a carried-over annotation: miniprot's, "
-                                               "Liftoff's) given to the head as its hint; the checkpoint must have "
+          hint: str = typer.Option(None, help="a label store of this genome (a carried-over annotation: miniprot's, "
+                                               "Liftoff's) or track:STORE[:CHANNELS] (a pre-binned track store, "
+                                               "as --xhead-hint takes it) given to the head as its hint; the checkpoint must have "
                                                "been trained with --xhead-hint. Without it such a checkpoint is "
                                                "scored on the sequence alone"),
           hint_skip: float = typer.Option(0.0, help="with --hint, for a checkpoint trained without --hint-skip: add "
@@ -618,7 +619,8 @@ def score(out: Path, checkpoints: list[str] = typer.Argument(..., help="LABEL=CH
           ) -> None:
     sh = EK.parse_shard(shard)
     win = pl.read_csv(windows_csv or out / "windows.csv")
-    hint_store = X.open_store(hint) if hint else None
+    from kron_dna import hints as HN
+    hint_store = HN.open_hint(hint) if hint else None
     lab, ids = labels_of(labels, win) if sh[1] == 1 else (None, ids_of(labels))
     src = interim_dir("genome", name)
     bases = np.memmap(src / "bases.u8", dtype=np.uint8, mode="r")
@@ -712,8 +714,11 @@ def hint_window(store, offset: int, flank: int, context: int, device=None) -> to
     carry no hint: the head's hint map reaches 3 bases, and only the window's bases are scored."""
     from kron_dna import hints as HN
     n = len(store.ids)
+    got = store.window(offset, WIN, WIN)
+    if got is None:                                   # a track hint whose channels do not cover the window: no hint
+        return HN.make_hint([None], context, n, device=device)
     row = np.zeros((context, n), dtype=np.float32)
-    row[flank:flank + WIN] = np.asarray(store.window(offset, WIN, WIN), dtype=np.float32)
+    row[flank:flank + WIN] = np.asarray(got, dtype=np.float32)
     return HN.make_hint([row], context, n, device=device)
 
 

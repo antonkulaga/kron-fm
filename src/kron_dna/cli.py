@@ -1507,7 +1507,12 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                                                       "channels (miniprot's or Liftoff's projection). "
                                                       "NAME=GENOME:STORE (repeat): the hint of a --genome; "
                                                       "genomes of a --genome-file name theirs in its column "
-                                                      "'hint'. One head only. See kron_dna.hints"),
+                                                      "'hint'. One head only. STORE may be "
+                                                      "track:STORE[:CHANNELS], a pre-binned track store "
+                                                      "(RNA-seq) as the hint: the largest and the mean log1p "
+                                                      "signal over its channels (or those named, joined by "
+                                                      "','), per strand, 4 channels; not with --hint-skip. "
+                                                      "See kron_dna.hints"),
                  hint_drop: float = typer.Option(0.5, help="with a hint: the share of training rows whose hint is "
                                                  "withheld, so the head still works without one"),
                  xhead_f1: list[str] = typer.Option([], "--xhead-f1", help="an F1 term added to a binary head's loss, "
@@ -2015,10 +2020,19 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
             if g_h not in g_len_h or not path_h:
                 raise typer.BadParameter(f"hint for {g_h!r}: not a genome of this run (--genome, or a row of --genome-file)")
             try:
-                st_h = XH.open_store(path_h)
+                st_h = HN_.open_hint(path_h)
             except (OSError, ValueError, KeyError) as err:
                 raise typer.BadParameter(f"hint store of {g_h or name}: {err}") from None
-            if st_h.kind != "binary" or st_h.dense.shape[0] != g_len_h[g_h]:
+            if st_h.kind == "track_hint":
+                if st_h.total_bases != g_len_h[g_h]:
+                    raise typer.BadParameter(f"hint store of {g_h or name}: its track store covers "
+                                             f"{st_h.total_bases:,} bases, the genome has {g_len_h[g_h]:,} ({path_h})")
+                if hint_skip > 0:
+                    raise typer.BadParameter("--hint-skip adds a hint to the head's own output channels: not for a "
+                                             "track hint")
+                say(f"--xhead-hint {hint_head}: {g_h or name} reads a track, {len(st_h.channels)} channels of "
+                    f"{st_h.path.name} summed up as {', '.join(st_h.ids)}")
+            elif st_h.kind != "binary" or st_h.dense.shape[0] != g_len_h[g_h]:
                 raise typer.BadParameter(f"hint store of {g_h or name}: it must be a label store over the genome's "
                                          f"{g_len_h[g_h]:,} bases ({path_h})")
             if want_ids is None:

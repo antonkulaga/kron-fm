@@ -862,6 +862,78 @@ def test_a_hint_reaches_the_head_in_training_and_stays_out_of_held_out_scores(ge
         assert res.exit_code != 0 and why in MGT.flat(res.output + repr(res.exception)), bad
 
 
+def test_a_track_store_is_a_hint_too_with_the_same_presence_channel_and_withholding(genomes, tmp_path, monkeypatch):
+    """--xhead-hint splice=track:STORE: a pre-binned track store of the primary genome as the hint. Training
+    forwards get ``x_hint`` [rows, 4 + 1, window] of the store's summed-up log1p signal, the flag set on the primary's
+    rows that were not withheld; held-out forwards get none unless --eval-hints; --hint-skip and a store of another
+    size are refused; the model is built with a 5-channel hint and nothing else new."""
+    import importlib.util
+    from pathlib import Path as P_
+    spec = importlib.util.spec_from_file_location(
+        "bin_track_store", P_(__file__).resolve().parents[1] / "scripts" / "kron_dna" / "bin_track_store.py")
+    BT = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(BT)
+    root, parent, store, child = setup(genomes, tmp_path, monkeypatch)
+    monkeypatch.setattr(G, "KronGenome", StubWithHints)
+    lab_h = splice_labels(tmp_path, genomes["hgt"], "lab_h")
+    binned = tmp_path / "binned"
+    with monkeypatch.context() as mp:                  # the harness records reads; building the store writes
+        mp.setattr(np, "memmap", MGT.REAL_MEMMAP)
+        BT.main(store, binned, bin=32, part=0, parts=1, block_cells=2048)
+    args = [a if a != "splice:2" else f"splice:{lab_h}" for a in child] + [
+        "--xhead-only", "0", "--xhead-hint", f"splice=track:{binned}"]
+
+    def go(name, more):
+        HINTS.clear()
+        res, _ = run(cli, monkeypatch, root, tmp_path / name, args + more)
+        assert res.exit_code == 0, res.output + repr(res.exception)
+        return MGT.flat(res.output), list(HINTS)
+
+    text, seen = go("all", ["--hint-drop", "0"])
+    assert "--xhead-hint splice: 4 channels + 1, hint stores for the primary and 0 further genomes" in text
+    assert "reads a track, 3 channels of binned" in text and "sense_max, sense_mean, antisense_max" in text
+    end = torch.load(tmp_path / "all" / "checkpoint.pt", map_location="cpu", weights_only=False)
+    assert end["config"]["xhead_hints"] == [["splice", 5]] and end["config"]["xhead_hint_skip"] == 0.0
+    train = [h["splice"] for tr, h, _ in seen if tr]
+    assert train and all(h is None for tr, h, _ in seen if not tr)    # held-out scores read no hint
+    for (tr, h, shape) in seen:
+        if tr:
+            assert h["splice"].shape == (shape[0], 5, shape[-1]) and h["splice"].dtype == torch.float32
+    rows = torch.cat([x.reshape(-1, 5, x.shape[-1]) for x in train if x.shape[-1] == train[0].shape[-1]])
+    shown = rows[:, 4, 0] > 0
+    assert shown.any() and set(rows[:, 4].unique().tolist()) <= {0.0, 1.0}
+    assert all(bool(r[4].all()) for r in rows[shown]) and not rows[~shown].any()   # no hint: values and flag zero
+    sig = rows[shown][:, :4]
+    assert sig.max() > 0.5 and sig.min() >= 0                          # log1p signal, not 0/1 labels
+    assert torch.equal(sig[:, 0], sig[:, 2]) and torch.equal(sig[:, 1], sig[:, 3])  # unstranded channels: on both
+    assert (sig[:, 0] >= sig[:, 1] - 1e-6).all() and (sig[:, 0] > sig[:, 1]).any()         # the largest and the mean
+    _, seen = go("half", ["--hint-drop", "0.5"])
+    held = [h["splice"] for tr, h, _ in seen if tr]
+    flags = torch.cat([x[:, 4, 0] for x in held])
+    assert 0 < float(flags.mean()) < 1 and all(not x[x[:, 4, 0] == 0].any() for x in held)   # a withheld row is zero
+    _, seen = go("eval", ["--hint-drop", "0", "--eval-hints"])
+    assert any(h is not None for tr, h, _ in seen if not tr)
+    swap = lambda new: [a if a != f"splice=track:{binned}" else new for a in args]
+    HINTS.clear()
+    res, _ = run(cli, monkeypatch, root, tmp_path / "one", swap(f"splice=track:{binned}:F1") + ["--hint-drop", "0"])
+    assert res.exit_code == 0, res.output + repr(res.exception)
+    assert "reads a track, 1 channels of binned" in MGT.flat(res.output)
+    one = torch.cat([h["splice"] for tr, h, _ in HINTS if tr])
+    assert one[:, 4].any() and one[:, 0].max() > 0 and torch.equal(one[:, 0], one[:, 1])   # one channel: it is both
+    short = tmp_path / "short"
+    short.mkdir()
+    for f_ in ("log1p.f16", "target.f16"):
+        (short / f_).write_bytes((binned / f_).read_bytes())
+    meta = json.loads((binned / "binned.json").read_text())
+    (short / "binned.json").write_text(json.dumps(dict(meta, total_bases=meta["total_bases"] - 32)))
+    for bad, why in ((args + ["--hint-skip", "3"], "not for a track hint"),
+                     (swap(f"splice=track:{binned}:nope"), "no channel"),
+                     (swap(f"splice=track:{store}"), "pre-binned track store"),
+                     (swap(f"splice=track:{short}"), "its track store covers")):
+        res, _ = run(cli, monkeypatch, root, tmp_path / "bad", bad)
+        assert res.exit_code != 0 and why in MGT.flat(res.output + repr(res.exception)), why
+
+
 def test_a_plain_resume_takes_a_genome_added_to_the_splice_head_only_when_told(genomes, tmp_path, monkeypatch):
     """The 691-species case (14 Dec): a run whose splice head learns from the primary only is stopped and resumed
     in place with a further genome's labels. Refused as another store unless --xhead-species-added names the head;

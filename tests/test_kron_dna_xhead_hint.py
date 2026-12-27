@@ -191,3 +191,183 @@ def test_a_split_forward_adds_the_hint_skip_as_the_whole_forward_does(cpu_mixer,
     assert torch.allclose(got, whole["genes"], rtol=1e-4, atol=1e-5)
     sum(p.x["genes"].sum() for p in pieces).backward()
     assert m.xhint_skip["genes"].weight.grad.abs().sum() > 0
+
+
+# ------------------------------------------------------------------- a measured track as the hint (RNA-seq)
+
+def binned_store(path, log1p, ids, bin=4, total=None, genome="toy"):
+    """A pre-binned track store on disk holding ``log1p`` ``[cells, channels]``, as bin_track_store.py lays one out."""
+    import json
+
+    import numpy as np
+    path.mkdir(parents=True)
+    a = np.asarray(log1p, dtype=np.float16)
+    a.tofile(path / "log1p.f16")
+    np.zeros_like(a).tofile(path / "target.f16")
+    (path / "binned.json").write_text(json.dumps(dict(
+        ids=list(ids), cells=len(a), bin=bin, total_bases=len(a) * bin if total is None else total, genome=genome,
+        scales=[3.0] * len(ids), nonzero_mean=[1.0] * len(ids), assays=["RNA-seq"] * len(ids),
+        tracks=[{} for _ in ids])))
+    return path
+
+
+TRACK_CHANNELS = ["A_P", "A_M", "B_P", "B_M", "U"]
+
+
+def track_store(tmp_path):
+    import numpy as np
+    vals = np.random.default_rng(5).integers(0, 64, (16, 5)).astype(np.float32) / 8        # exact in float16
+    return vals, binned_store(tmp_path / "rna", vals, TRACK_CHANNELS)
+
+
+def track_want(vals, at, take, width, sense, antisense, flip=False, bin=4):
+    """The hint by its definition, base by base: [width, 4] from the columns named for each strand."""
+    import numpy as np
+    out = np.zeros((width, 4), dtype=np.float32)
+    for i in range(take):
+        row = vals[(at + i) // bin]
+        for g, names in enumerate((sense, antisense)):
+            v = [row[TRACK_CHANNELS.index(n)] for n in names]
+            if v:
+                out[i, 2 * g], out[i, 2 * g + 1] = max(v), sum(v) / len(v)
+    if flip:
+        out[:take] = out[:take][::-1]
+    return out
+
+
+def test_a_track_hint_is_the_strands_summary_per_base_and_swaps_the_strands_on_the_reverse_read(tmp_path):
+    import numpy as np
+
+    from kron_dna import hints as H
+    vals, path = track_store(tmp_path)
+    th = H.open_hint(f"track:{path}")
+    assert th.kind == "track_hint" and th.ids == list(H.TRACK_IDS) and len(th.ids) == 4 and th.total_bases == 64
+    assert th.channels == TRACK_CHANNELS
+    plus, minus = ["A_P", "B_P", "U"], ["A_M", "B_M", "U"]                 # a channel without a strand: on both
+    fwd = th.window(8, 24, 32)
+    assert fwd.shape == (32, 4) and fwd.dtype == np.float32
+    assert np.allclose(fwd, track_want(vals, 8, 24, 32, plus, minus), atol=1e-6)
+    assert not fwd[24:].any() and fwd[:24].any()                           # padding past the bases read
+    assert np.array_equal(fwd[0], fwd[3]) and not np.array_equal(fwd[3], fwd[4])   # a cell's value over its 4 bases
+    rev = th.window(8, 24, 32, flip=True)                                  # the minus channels are now the sense ones,
+    assert np.allclose(rev, track_want(vals, 8, 24, 32, minus, plus, flip=True), atol=1e-6)   # and the bases reversed
+    assert np.allclose(rev[:24], fwd[:24][::-1][:, [2, 3, 0, 1]], atol=1e-6) and not rev[24:].any()
+    off = th.window(6, 13, 16)                                             # a window off the store's grid
+    assert np.allclose(off, track_want(vals, 6, 13, 16, plus, minus), atol=1e-6)
+    assert np.allclose(th.window(6, 13, 16, flip=True), track_want(vals, 6, 13, 16, minus, plus, flip=True), atol=1e-6)
+    assert th.window(60, 8, 8)[:4].any() and not th.window(60, 8, 8)[4:].any()     # past the store's last cell: zero
+
+
+def test_a_track_hint_reads_the_channels_named_and_their_partners_on_the_reverse_strand(tmp_path):
+    import numpy as np
+
+    from kron_dna import hints as H
+    vals, path = track_store(tmp_path)
+    both = H.open_hint(f"track:{path}:A")                                  # a sample: its two strands
+    assert both.channels == ["A_P", "A_M"]
+    assert np.allclose(both.window(0, 32, 32), track_want(vals, 0, 32, 32, ["A_P"], ["A_M"]), atol=1e-6)
+    assert np.allclose(both.window(0, 32, 32, True), track_want(vals, 0, 32, 32, ["A_M"], ["A_P"], True), atol=1e-6)
+    one = H.open_hint(f"track:{path}:B_P,U")
+    assert one.channels == ["B_P", "U"]
+    assert np.allclose(one.window(0, 32, 32), track_want(vals, 0, 32, 32, ["B_P", "U"], ["U"]), atol=1e-6)
+    # read on the reverse strand, B_P's column holds its partner B_M: the sense signal there
+    assert np.allclose(one.window(0, 32, 32, True), track_want(vals, 0, 32, 32, ["B_M", "U"], ["U"], True), atol=1e-6)
+    with pytest.raises(ValueError, match="no channel"):
+        H.open_hint(f"track:{path}:A,nope")
+    with pytest.raises(ValueError):
+        H.open_hint("track:")
+    from kron_dna import xheads as XH
+    assert H.open_hint(str(path)).kind == "tracks_binned"                  # without the prefix: the store as it is
+    with pytest.raises(ValueError, match="pre-binned"):
+        H.TrackHint(type("S", (), dict(kind="binary", ids=["a"]))())
+    assert isinstance(H.open_hint(f"track:{path}").store, XH.BinnedTrackStore)
+
+
+def test_a_track_hint_leaves_out_unobserved_channels_and_is_absent_when_none_is_observed(tmp_path):
+    import numpy as np
+
+    from kron_dna import hints as H
+    vals, path = track_store(tmp_path)
+    th = H.open_hint(f"track:{path}")
+    none = np.zeros((0, 2), dtype=np.int64)
+    th.store.gaps = [none, none, np.array([[0, 16]]), none, none]          # B_P's source lacks bases 0:16
+    assert np.allclose(th.window(8, 24, 32), track_want(vals, 8, 24, 32, ["A_P", "U"], ["A_M", "B_M", "U"]), atol=1e-6)
+    # on the reverse strand B_P's values would be the antisense ones: left out there
+    assert np.allclose(th.window(8, 24, 32, True), track_want(vals, 8, 24, 32, ["A_M", "B_M", "U"], ["A_P", "U"], True),
+                       atol=1e-6)
+    assert np.allclose(th.window(16, 16, 16), track_want(vals, 16, 16, 16, ["A_P", "B_P", "U"], ["A_M", "B_M", "U"]),
+                       atol=1e-6)                                          # a window clear of the stretch: all channels
+    th.store.gaps = [np.array([[0, 16]])] * 5                              # no channel observed there: no hint
+    assert th.window(8, 24, 32) is None and th.window(8, 24, 32, True) is None
+    assert th.window(16, 16, 16) is not None and th.window(0, 0, 16) is None
+    row = th.window(16, 16, 16)
+    h = H.make_hint([row, th.window(8, 8, 16), row], 16, 4)                # the tensor the model takes
+    assert h.shape == (3, 5, 16) and h.dtype == torch.float32
+    assert torch.equal(h[0, :4], torch.from_numpy(row.T.copy())) and h[0, 4].all()
+    assert not h[1].any()                                                  # unobserved: values and presence both zero
+    rng = np.random.default_rng(0)
+    assert not H.make_hint([row, row], 16, 4, drop=1.0, rng=rng).any()     # withheld: values and presence together
+    shown = [H.make_hint([row], 16, 4, drop=0.5, rng=rng)[0] for _ in range(200)]
+    assert all(bool(x[4].all()) == bool(x[:4].any()) and bool(x[4].all()) == bool(x.any()) for x in shown)
+    assert 60 < sum(bool(x[4].all()) for x in shown) < 140
+
+
+def test_track_hint_options_keep_the_prefix_and_the_channels():
+    from pathlib import Path
+
+    from kron_dna import hints as HN
+    from kron_dna import multigenome as MG
+    assert HN.parse_options(["genes=track:/a/b", "genes=mm39:track:/x/y:S1,S2", "genes=tgut:track:rel"]) == (
+        "genes", {None: "track:/a/b", "mm39": "track:/x/y:S1,S2", "tgut": "track:rel"})
+    assert HN.parse_options(["genes=track:/a/b:S1_P"]) == ("genes", {None: "track:/a/b:S1_P"})
+    with pytest.raises(ValueError):
+        HN.parse_options(["genes=track:/a", "genes=/b"])                   # two stores for the primary
+
+
+def test_the_genome_table_places_a_track_hint_like_any_hint(tmp_path):
+    from pathlib import Path
+
+    from kron_dna import multigenome as MG
+    f = tmp_path / "g.tsv"
+    f.write_text("genome\tshare\thead\tstore\thint\naaa\t0.1\tgenes\tlab\ttrack:rna-bin32:S1\n"
+                 "bbb\t0.1\tgenes\tlab\ttrack:/abs/rna\nccc\t0.1\tgenes\tlab\tplain\n")
+    assert MG.read_genome_hints(f, lambda n: Path("/T") / n) == {
+        "aaa": "track:/T/aaa/rna-bin32:S1", "bbb": "track:/abs/rna", "ccc": "/T/ccc/plain"}
+
+
+def test_a_head_with_a_track_hint_grows_by_its_hint_map_only_and_trains_through_it(cpu_mixer, tmp_path):
+    """The model's side: the head's hint map takes the 4 track channels and the presence channel, nothing else is
+    new; one forward and backward on the CPU with a hint read from a store, on both strands."""
+    import numpy as np
+
+    from kron_dna import hints as H
+    plain, m = small(), small(xhead_hints=[["genes", len(H.TRACK_IDS) + 1]])
+    w = m.xhint["genes"].weight
+    assert m.xhint["genes"].in_channels == 5 and w.shape[1] == 5 and not m.xhint_skip
+    count = lambda mod: sum(p.numel() for p in mod.parameters())
+    assert count(m) - count(plain) == w.numel() == w.shape[0] * 5 * 7      # the map's weights and nothing else
+    new = set(m.state_dict()) - set(plain.state_dict())
+    assert new == {"xhint.genes.weight"} and not set(plain.state_dict()) - set(m.state_dict())
+    assert all(m.state_dict()[k].shape == v.shape for k, v in plain.state_dict().items())
+    assert not w.any()                                                     # starts at zero: the model without a hint
+    vals = np.random.default_rng(6).integers(0, 64, (64, 5)).astype(np.float32) / 8
+    th = H.open_hint(f"track:{binned_store(tmp_path / 'rna', vals, TRACK_CHANNELS)}")
+    hint = H.make_hint([th.window(0, 256, 256), th.window(0, 256, 256, flip=True), None], 256, 4)
+    assert hint.shape == (3, 5, 256) and hint[:2, 4].all() and not hint[2].any()
+    seq = torch.randint(0, 4, (3, 256), generator=torch.Generator().manual_seed(2))
+    base = run(m, seq)
+    assert torch.equal(run(m, seq, {"genes": hint})["genes"], base["genes"])
+    with torch.no_grad():
+        w.copy_(torch.randn(w.shape, generator=torch.Generator().manual_seed(3)) * 0.1)
+    got = run(m, seq, {"genes": hint})
+    assert not torch.allclose(got["genes"][:2], base["genes"][:2])         # the rows with a hint move,
+    assert torch.allclose(got["genes"][2], base["genes"][2], atol=1e-6) and torch.equal(got["other"], base["other"])
+    m.train()
+    m.x_hint, m.x_span = {"genes": hint}, None
+    m(seq)
+    loss = torch.nn.functional.binary_cross_entropy_with_logits(m.last_x["genes"], torch.zeros_like(m.last_x["genes"]))
+    assert torch.isfinite(loss)
+    loss.backward()
+    g = m.xhint["genes"].weight.grad
+    assert g is not None and torch.isfinite(g).all() and (g.abs().sum((0, 2)) > 0).all()   # every hint channel trains
+    m.x_hint = None
