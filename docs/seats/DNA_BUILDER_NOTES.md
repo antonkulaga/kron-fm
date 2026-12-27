@@ -2017,3 +2017,20 @@ when an earlier day matters; nothing in it is pending.
 - **The pipelines lead** agreed: RNA-seq and PRO-cap before eCLIP. **The trainer** wrote Anton's word as D44 (the
   Schedule-Free megabase run may be replaced, its replacement on corrected data) and started the width-512 run
   (job 7052592).
+
+### State at 2026-12-27 13:34 CET: Anton: no more 128-base bins; the new benchmark targets exist at 32 and 64 bases
+
+- **Anton (655484486, 655484579):** "why do we do 128 bins if most of our models are 64 or 32? Make proper
+  bins!" ... "now we are not allowed it to do anymore". The trainer scores nothing new at 128; the pipelines lead
+  delivers per-base files, so any bin can be made.
+- **Done (job 7052797):** `target_32bp.npy` [96, 4096, 34] and `target_64bp.npy` in
+  `$SCRATCH/kron-dna-build/benchmark-from-raw-reads-v1/`, with `benchmark-32bp.json` and `-64bp.json`;
+  `make_benchmark.py` now takes the cell size and averages the old per-base targets to the same cells. New
+  against old at 32 bases: PRO-cap 0.984 to 0.998, RNA-seq 0.885 to 0.995, histone 0.834 to 0.945, ATAC-seq 0.779
+  to 0.894, eCLIP 0.664 to 0.846 (0.83 to 0.94 at 128: crosslink base against read coverage), the K562 pair 0.29
+  and 0.30. `track_bench_map.py` on main already has `--bin 32` (the trainer's change of today).
+- **The old benchmark targets lose weak cells** (256 log levels; a deep RNA-seq library per million has cells
+  under the first level): the lead's finding on ENCSR527JGN; gone with the new targets.
+- **For every new store I build from now on: bins of 32 bases or finer, never 128.** The agent on step 3 keeps
+  the existing stores' own bins (it only masks and rewrites channels); step 4's new CAGE and RAMPAGE stores go at
+  8 bases, as `tss3-stranded-v2-bin8` is.
