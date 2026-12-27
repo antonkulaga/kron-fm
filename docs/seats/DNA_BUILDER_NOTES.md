@@ -2218,3 +2218,22 @@ when an earlier day matters; nothing in it is pending.
   strength (no gain from the accessibility input; the wider reader itself gives +0.006 to +0.007 over no reader);
   splice tower: could not tell, its zero-started output map did not move (a real test needs a non-zero start or
   its own rate: a code change, not done). Folder `retest-barely-trained-parts/`.
+
+### State at 2026-12-27 23:21 CET: the corrected megabase list is written and handed over (655593239)
+
+- **Written:** `$SCRATCH/kron-dna-build/move-to-corrected-tracks/sources-megabase-everything-corrected-20261227.json`,
+  seven human store paths exchanged, nothing else (the list command's own check). All seven stores read back OK on
+  the megabase code (jobs 7056431 and 7056458; both end `exit=1` only because of my script faults, each OK line
+  is in the logs: read the OK lines, not the exit).
+- **Script faults of mine, fixed in scratch copies:** an old record without track entries, masked entries without
+  `id` (I rewrote the record of my own new ntv3 store once, before any use), and sources without a `stores` key
+  in the list command. The copy with all three: `megabase-list/corrected_stores_tolerant3.py`. **To fold into the
+  branch `corrected-stores-first-correction`** once the agent committed its own changes there.
+- **Also written:** `sources-all-finest-corrected-20261227-imputed-dnase-out.json` (the small corrected list
+  reading `dnase-rest-v3-corrected`). Told the trainer it is its call which list new one-window runs take.
+- **The agent a268622ae15ef13cb is alive again** (22:02): it runs a read-ahead job for the slow store build and
+  keeps step 4. I asked it to write the megabase list's remade twin after the build
+  (`sources-megabase-everything-corrected-and-remade-20261227.json`) and to commit its script changes.
+- **Step 4's build (7055956) is slow:** 358 GB of the first of two 653 GB tables after 3 h. Not before midday 28 Dec.
+- **Next, in order:** the error-overlap count against the best annotation tool (promised to Anton); the
+  track-store hint for RNA; D41 rows in the ideas files; AlphaGenome 2's answering resolution (owed to the trainer).
