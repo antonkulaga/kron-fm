@@ -2237,3 +2237,20 @@ when an earlier day matters; nothing in it is pending.
 - **Step 4's build (7055956) is slow:** 358 GB of the first of two 653 GB tables after 3 h. Not before midday 28 Dec.
 - **Next, in order:** the error-overlap count against the best annotation tool (promised to Anton); the
   track-store hint for RNA; D41 rows in the ideas files; AlphaGenome 2's answering resolution (owed to the trainer).
+
+### State at 2026-12-27 23:27 CET: AlphaGenome 2 at finer bins built; two agents started
+
+- **AlphaGenome 2's answering resolution (owed to the trainer): not recorded.** `track_bench_ag2.py` averaged to
+  128 bases before saving and wrote 128 as the resolution. **Built:** branch
+  `alphagenome-2-predictions-at-finer-bins` 8db8b4c (pushed): `--bin 32|64|128` (default 32), `pred_<bin>bp.npy`,
+  coarser outputs repeated and named, `native_resolution` per output type in `index.json`, calls per bin in their
+  own folder. Tests: job 7056768, 4 passed, none skipped. Not run against the service (the calls are the
+  trainer's). Told the trainer (655594258).
+- **Agents running in this session (they die with it; each keeps a `STATE.md`):**
+  - exon error overlap with Tiberius, folder `$SCRATCH/kron-dna-build/exon-error-overlap-with-tiberius/` (for
+    Anton's ensemble question; the tool's calls exist as stores `gene-structure-tiberius-<model>` for nine species;
+    it must reproduce each side's saved F1 before the overlap counts);
+  - gene heads read an RNA-seq track as a hint: worktree and branch
+    `gene-heads-read-an-rna-seq-track-as-a-hint`, folder `$SCRATCH/kron-dna-build/rna-seq-track-as-a-hint/`.
+  - the corrected-stores agent (step 4, the remade twin of the megabase list).
+- **Check every agent's report before relaying it** (tests passed and skipped counts, reproduced scores).
