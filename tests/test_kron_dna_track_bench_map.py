@@ -91,3 +91,15 @@ def test_strands_apart_needs_both_strands(tmp_path):
     """The two predictions that are averaged cannot be saved apart when only one is made."""
     with pytest.raises(SystemExit, match="needs both strands"):
         TM.main(["windows.csv", "map.json", str(tmp_path), "--one-strand", "--strands-apart"])
+
+
+def test_a_head_coarser_than_the_bin_repeats_its_value_and_says_so():
+    coarse = np.arange(8, dtype=np.float32).reshape(4, 2)               # 4 cells per window, 2 tracks
+    got = TM.to_bins(coarse, cells=16)                                  # 16 bins asked for
+    assert got.shape == (16, 2)
+    assert np.array_equal(got[:4], np.repeat(coarse[:1], 4, axis=0)) and np.array_equal(got[::4], coarse)
+    assert got.mean(0).tolist() == coarse.mean(0).tolist()              # the mean signal is kept
+    assert TM.repeat_factor(4, 16) == 4 and TM.repeat_factor(16, 16) == 1 and TM.repeat_factor(64, 16) == 1
+    import pytest
+    with pytest.raises(ValueError):
+        TM.to_bins(coarse[:3], cells=16)
