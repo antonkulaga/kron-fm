@@ -2034,3 +2034,19 @@ when an earlier day matters; nothing in it is pending.
 - **For every new store I build from now on: bins of 32 bases or finer, never 128.** The agent on step 3 keeps
   the existing stores' own bins (it only masks and rewrites channels); step 4's new CAGE and RAMPAGE stores go at
   8 bases, as `tss3-stranded-v2-bin8` is.
+
+### State at 2026-12-27 14:20 CET: the design of the learned sample embedding is posted; the trainer rescored-board question answered
+
+- **Design posted (655493891)** with the count after it: a window reader, a set reader and a predictor over one
+  channel's windows; two label-free tasks (other windows of the same channel; another assay of the same
+  biosample); judged by retrieving a held-out biosample's other assay among tissue-matched candidates, against
+  the normalised input pooled the same way (0.27 on that stricter test, plain hidden states 0.015). 372 of 1,246
+  human biosamples are in two or more assay stores (244 in three or more); PRO-cap and the start-assay store
+  share experiments, so that pair is not two assays. **Build after the corrected stores, about five hours.**
+- **Answered the trainer (655491130):** in the December model's training (code 8700818 and aee08b7, table
+  `genomes-final-831.tsv`), a genome with a per-base split reads N at every held-out base: no input, no
+  masked-base target, no label. 675 of the 831 genomes name `split-orthologs-v1`; 156 name none. Read, not run.
+- **The trainer** scores the whole board again at 32-base bins on the corrected targets (93 checkpoints).
+- **Step 3 agent:** masked copies of five stores done and read back; the rewrite of nine DNase-seq channels is
+  on its fourth attempt (a bug, a slow memory map, then out of memory). Fallback written in its `STATE.md`: the
+  nine stay masked. Then give the same agent step 4 (CAGE and RAMPAGE stores at 8 bases).
