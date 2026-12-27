@@ -210,11 +210,14 @@ class Source:
         return codes, x, cov
 
 
-def groupings_of(spec: dict, table, labels: dict) -> tuple[list, str]:
+def groupings_of(spec: dict, table, labels: dict, hide_by: tuple = ("store", "cell")) -> tuple[list, str]:
     """The ways a genome's columns can be hidden whole (:func:`kron_dna.jtrack.hide_mask`): by assay (the store),
     and, where the channels' biosamples are known, by cell type across stores. ``labels``:
     ``(genome, store, channel) -> biosample``, the store by its name in the spec or by its folder. A channel
-    without a label is hidden with its store. Returns them and a line for the log."""
+    without a label is hidden with its store. ``hide_by``: which ways to return, of ``store`` (by assay),
+    ``cell`` (a cell type across its assays) and ``cell-assay`` (one assay of one cell type: the columns of one
+    biosample within one store, so a step can show a cell type's other assays and hide this one; it needs
+    labels). Returns them and a line for the log."""
     by_store, by_cell, by_assay, names, anames, known = [], [], [], {}, {}, 0
     for i, (st, c, k) in enumerate(zip(spec["stores"], table.channels, table.subs)):
         name, path = st.split(":", 1)
@@ -235,10 +238,20 @@ def groupings_of(spec: dict, table, labels: dict) -> tuple[list, str]:
         by_cell.append(np.tile(np.array(ids, dtype=np.int64), k))
     by_store, by_cell, by_assay = np.concatenate(by_store), np.concatenate(by_cell), np.concatenate(by_assay)
     finer = len(np.unique(by_assay)) > 1 and len(np.unique(by_store)) == 1    # one store holding several assays
-    out = [by_assay if finer else by_store] + ([by_cell] if known else [])
-    return out, (f"{len(np.unique(out[0]))} assay groups"
-                 + (f", {len(np.unique(by_cell))} cell-type groups ({known} of {sum(table.channels)} channels "
-                    f"labelled)" if known else ", no cell-type labels"))
+    bad = [h for h in hide_by if h not in ("store", "cell", "cell-assay")]
+    if bad or not hide_by:
+        raise typer.BadParameter(f"--hide-by {','.join(hide_by)}: a list of store, cell, cell-assay")
+    assay = by_assay if finer else by_store
+    _, pair = np.unique(np.stack([by_cell, assay]), axis=1, return_inverse=True)     # one assay of one cell type
+    ways = {"store": assay, "cell": by_cell if known else None, "cell-assay": pair.reshape(-1) if known else None}
+    out = [ways[h] for h in hide_by if ways[h] is not None]
+    if not out:
+        raise typer.BadParameter(f"{spec['name']}: --hide-by {','.join(hide_by)} needs cell-type labels, and "
+                                 f"--labels names none of its channels")
+    return out, (f"hidden by {', '.join(h for h in hide_by if ways[h] is not None)}: {len(np.unique(assay))} assay "
+                 f"groups" + (f", {len(np.unique(by_cell))} cell-type groups, {len(np.unique(pair))} groups of one "
+                              f"assay of one cell type ({known} of {sum(table.channels)} channels labelled)"
+                              if known else ", no cell-type labels"))
 
 
 def read_labels(files: list) -> dict:
@@ -276,6 +289,10 @@ def train(out: Path,
                                                 "core with the DNA, and the target is the state of the hidden "
                                                 "ones; whole assays or whole cell types are hidden"),
           dna_only: float = typer.Option(0.3, help="with --fuse: the share of steps that show no track at all"),
+          hide_by: str = typer.Option("store,cell", help="with --fuse: the ways a step may hide columns, a list of "
+                                      "store (a whole assay), cell (a cell type across its assays) and cell-assay "
+                                      "(one assay of one cell type, shown its other assays: the test of filling "
+                                      "in the assays a cell lacks). A source without labels is hidden by store"),
           labels: list[Path] = typer.Option([], help="with --fuse: TSV files (store, channel, biosample[, genome]) "
                                                     "naming each channel's cell type, to hide whole cell types"),
           readout_weight: float = typer.Option(0.0, help="with --fuse: weight of the readout head's loss (the "
@@ -369,8 +386,18 @@ def train(out: Path,
                                 if readout_weight else {}).to(dev)
     lab = read_labels(labels) if fuse else {}
     groupings, group_lines = {}, {}
+    ways = [h.strip() for h in hide_by.split(",") if h.strip()]
+    if fuse and (not ways or any(h not in ("store", "cell", "cell-assay") for h in ways)):
+        raise typer.BadParameter(f"--hide-by {hide_by}: a list of store, cell, cell-assay")
     for sp in specs if fuse else []:
-        groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(sp, srcs[sp["name"]].table, lab)
+        try:
+            groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(
+                sp, srcs[sp["name"]].table, lab, tuple(h.strip() for h in hide_by.split(",") if h.strip()))
+        except typer.BadParameter:
+            if hide_by == "store,cell" or not lab:
+                raise                                    # a source without labels under a way that needs them:
+            groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(sp, srcs[sp["name"]].table, lab)
+            group_lines[sp["name"]] += " (no labels here: hidden by store, as without --hide-by)"
     dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train()
     probe_seq = torch.randint(0, 4, (1, 8192), device=dev)
     dna_params = used_parameters(dna, probe_seq, dtype)
@@ -408,6 +435,7 @@ def train(out: Path,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
                   dna_reg=dna_reg, stop_target=stop_target, dtype=dtype, seed=seed, bank=bank,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
+                  hide_by=hide_by if fuse else None,
                   readout_weight=readout_weight, readout_cells=readout_cells,
                   encoder=dict(d_model=d_model, n_layers=n_layers, n_heads=n_heads, head_dim=head_dim, tiers=tiers,
                                layer_tiers=dcfg.layer_tiers),

@@ -1,0 +1,51 @@
+"""The ways a fused JEPA step may hide columns: a whole assay, a cell type, or one assay of one cell type."""
+from __future__ import annotations
+
+import importlib.util
+import types
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from kron_dna import jtrack as J
+
+
+@pytest.fixture(scope="module")
+def recipe():
+    spec = importlib.util.spec_from_file_location(
+        "jepa_tracks_hide_by", Path(__file__).parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+SPEC = dict(name="human", genome="hg38", stores=["dnase:/nowhere/dnase", "rna:/nowhere/rna"])
+TABLE = types.SimpleNamespace(channels=[3, 4], subs=[1, 1])
+LABELS = {("hg38", "dnase", 0): "liver", ("hg38", "dnase", 1): "lung", ("hg38", "dnase", 2): "lung",
+          ("hg38", "rna", 0): "liver", ("hg38", "rna", 1): "liver", ("hg38", "rna", 2): "lung"}   # rna 3: no label
+
+
+def test_one_assay_of_one_cell_type_is_a_group_of_its_own(recipe):
+    out, line = recipe.groupings_of(SPEC, TABLE, LABELS, ("cell-assay",))
+    assert len(out) == 1
+    g = out[0]
+    assert g[1] == g[2] and g[3] == g[4]                          # lung's DNase, liver's RNA
+    assert len({g[0], g[1], g[3], g[5], g[6]}) == 5               # five groups: the unlabelled channel has its own
+    assert "5 groups of one assay of one cell type" in line and "hidden by cell-assay" in line
+    rng = np.random.default_rng(0)
+    seen = set()
+    for _ in range(200):
+        vis = J.hide_mask(out, rng, dna_only=0.0)
+        assert vis[1] == vis[2] and vis[3] == vis[4] and vis.any() and not vis.all()
+        seen.add((bool(vis[0]), bool(vis[3])))                    # liver's DNase and liver's RNA
+    assert (True, False) in seen and (False, True) in seen        # a cell type shown one assay and hidden the other
+
+
+def test_the_default_is_the_two_earlier_ways_and_a_wrong_name_is_refused(recipe):
+    out, line = recipe.groupings_of(SPEC, TABLE, LABELS)
+    assert len(out) == 2 and len(np.unique(out[0])) == 2 and "hidden by store, cell" in line
+    with pytest.raises(Exception, match="store, cell, cell-assay"):
+        recipe.groupings_of(SPEC, TABLE, LABELS, ("assay",))
+    with pytest.raises(Exception, match="needs cell-type labels"):
+        recipe.groupings_of(SPEC, TABLE, {}, ("cell-assay",))
