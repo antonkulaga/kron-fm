@@ -784,3 +784,18 @@ run keeps its A100 card: stopping it now would free a card with no long run to p
 
 Rejected: resuming at once the run that it replaced (AdamW at 2e-4, covariance term 5, the same 1,537 sources)
 from its save near 59,500 steps, since that run would train on the track data now known to hold mistakes.
+
+## D45 — Predictions of other models are kept at the resolution the service gives (2026-12-27)
+
+Anton, 27 Dec 2026, [answering the builder](https://longevity-genie.zulipchat.com/#narrow/near/655594642), who
+had found that the AlphaGenome 2 fetch script averaged every answer to 128-base bins before saving: “Rewrite
+the script and redownload stuff. We have enough space and can get even with bp resolution. Ignoring resolution
+just because of legacy code is bullshit”.
+
+Predictions fetched from another model are saved exactly as the service answers, at its own resolution, down to
+single bases where it gives them. Any coarser bin is made afterwards from the saved calls. The builder rewrote
+`track_bench_ag2.py` that way (branch `alphagenome-2-predictions-at-finer-bins`) and fetches AlphaGenome 2 again
+on all 96 benchmark windows (job 7056913).
+
+Rejected: keeping the calls saved at 128-base bins, which cannot be scored on the 32-base benchmark (D-ruling of
+27 Dec that the benchmark no longer uses 128-base bins) and which never recorded the service's resolution.
