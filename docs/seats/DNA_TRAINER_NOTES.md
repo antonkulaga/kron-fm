@@ -6578,3 +6578,19 @@ everything is behind the 18-genome megabase run at equal steps.**
   0.503, bank of 64 0.492, fourth seed 0.488. **Owed: the JEPA table once the Schedule-Free width 512 second seed
   (7055742, about 20:31) is read; rows into `jepa-ideas.md`; the four builder options about 22:05 to 22:15 (their
   jobs' comments say 21:34 and 21:41 for the end); the state post; the filler into a herdr tab.**
+- 27 Dec 20:20 (by `date`): **one-window readout table of the evening posted in JEPA (655557531, source
+  `S/posts/one-window-readouts-27dec-evening.md`): only the bank of 4 is clearly behind (-0.031); width 512 at
+  30,000 is +0.010, inside the noise; four seeds 0.484 to 0.500.** Schedule-Free width 512 second seed 0.503, so
+  its longer row was skipped by rule. Builder answered (655557748) with AlphaGenome 2 per assay: our drop on the
+  new targets is in ATAC-seq alone (0.674 to 0.572), histone rises, RNA-seq level. **AlphaGenome 1 at 32 bases:
+  the builder's `track_wide_ag.py --bin 32` (5ffb663) needs about 20 GB of an A100 card; none had that free at
+  20:10. Owed when a card frees; read its first window's log.** Builder options, ended earlier than their
+  comments said: predictor reads before the final normalisation 0.442 against 0.438, +0.003 [-0.004, +0.011].
+  **Submitted by hand: fill-in readouts 7055912 to 7055914 (`J/fprobe-assays-hidden-within-a-cell-type-30k-hide{200,1000,3000}.json`,
+  rows `hidden-assays` and `default-hiding`; take the N whose log says about a fifth of the columns hidden) and
+  the readout before the final normalisation 7055915 (`J/probe-pre-norm-...-30k.json`). Waiters run the plain
+  readouts of width 512 with the memory tiers and of windows drawn where genes are (7055835, 7055908). Owed: one
+  post of the four builder options in JEPA, the width 512 row as a reply to Anton's 655479884, rows into
+  `jepa-ideas.md` (tonight's table too), the state post.** Fallback queue: eight combination rows added at 20:05
+  (`.fallback.bak-2005` is the file before). herdr: client protocol 22 against server 20 in session `seats`, tab
+  commands refused; tooling told (655556229); the filler stays under setsid.
