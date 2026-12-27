@@ -2061,3 +2061,24 @@ when an earlier day matters; nothing in it is pending.
   rebuild 7053357 runs, the corrected source list 7053358 waits behind it.
 - **Reset:** context is at 596,000 tokens. Reset once the step 3 agent has reported (it lives in this session);
   the notes from "READ THIS FIRST. Anton: move to corrected training data ASAP" on are the handoff.
+
+### State at 2026-12-27 15:12 CET: STEP 3 DONE: six corrected stores and the corrected source list; checked and handed over
+
+- **Built by the agent, checked by me in the logs and files** (jobs 7052718, 7052719, 7053356, 7053357, 7053358):
+  six stores `<store>-corrected-20261227-bin<N>` under `$KRON_FM_DATA/interim/tracks/hg38/`: tss3-stranded-v2 (26
+  of 890 channels masked), procap-stranded-v1 (4 of 448), dnase-biosamples-v2 (1), chip-tf-v2 (1),
+  chip-histone-rest-v1 (1), and dnase-rest-v2 with channels 121 to 129 made anew from ENCODE's files of 2020
+  (ids kept, `file` names the new accession, `replaced` holds the old). 33 channels of 16 experiments masked;
+  each track entry carries its reason in `masked`.
+- **List:** `$SCRATCH/kron-dna-build/move-to-corrected-tracks/sources-all-finest-corrected-20261227.json`: six
+  store paths differ from the control's list, nothing else (my own comparison). Read-back through
+  `TrackTable.read` OK for all six; the nine new channels at Pearson 1.000000 against their bigWig; the builder's
+  route reproduced an old channel byte for byte.
+- **Code:** branch `corrected-stores-first-correction` 5840e2f, pushed by me
+  (`scripts/kron_dna/corrected_stores.py`). Folder with `plan/plan.tsv`, `left-with-care-or-in-part.tsv`, `STATE.md`:
+  `$SCRATCH/kron-dna-build/move-to-corrected-tracks/stores-first-correction/`.
+- **Posted** to the trainer, Anton and the pipelines lead in `#kron-fm > tracks from raw reads`. The 20-step
+  check is the trainer's. The dnase-rest store copy takes 2 x 222 GB.
+- **NEXT: step 4**, CAGE (66 experiments) and RAMPAGE (155) from the remade tracks as a new stranded store at 8
+  bases: replicates summed per million, unique reads, the lead's verdicts and "what to take of ours" column
+  honoured; the same agent is asked to do it.
