@@ -850,3 +850,24 @@ def test_the_weight_is_the_caller_s_to_apply_and_it_scales_the_norm():
     base = shared(x).pow(2).mean()
     got = J.grad_norms(dict(one=base, ten=10.0 * base), list(shared.parameters()))
     assert abs(got["ten"] - 10.0 * got["one"]) < 1e-5 * max(got["ten"], 1.0)
+
+
+def test_windows_are_kept_in_proportion_to_the_focus_map():
+    """A map with exons in the second half of a toy genome: the window's score is its share of marked cells, and
+    of many candidates the dense ones are kept far more often; a floor lets empty windows through."""
+    focus = np.zeros((100, 3), dtype=np.uint8)
+    focus[50:, 1] = 255
+    focus[50:75, 2] = 128
+    cols = J.focus_columns(dict(columns=["a", "label:exon", "c"]), ["label:exon"])
+    assert cols == [1]
+    with pytest.raises(ValueError, match="no column"):
+        J.focus_columns(dict(columns=["a"]), ["label:exon"])
+    assert J.window_focus(focus, cols, 0, 128 * 10, 128) == 0.0
+    assert J.window_focus(focus, cols, 128 * 45, 128 * 10, 128) == pytest.approx(0.5)
+    assert J.window_focus(focus, [1, 2], 128 * 50, 128 * 10, 128) == pytest.approx(1.0)      # the largest column
+    rng = np.random.default_rng(0)
+    picks = [J.pick_by_focus([0.0, 0.1, 0.4], rng) for _ in range(4000)]
+    assert picks.count(0) == 0 and 3.2 < picks.count(2) / picks.count(1) < 4.8
+    assert J.pick_by_focus([0.0, 0.0], rng) == 0
+    with_floor = [J.pick_by_focus([0.0, 0.4], rng, floor=0.1) for _ in range(4000)]
+    assert 0.15 < with_floor.count(0) / 4000 < 0.25                                           # 0.1 of 0.6

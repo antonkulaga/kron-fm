@@ -844,6 +844,31 @@ def draw_window(contigs: list, length: int, grid: int, rng: np.random.Generator)
     return int(rng.integers(lo // grid, hi // grid + 1)) * grid
 
 
+def focus_columns(meta: dict, wanted: list[str]) -> list[int]:
+    """The indices of the focus map's columns named in ``wanted`` (``focus.json``'s ``columns``); an unknown name
+    is an error that lists the map's own."""
+    cols = list(meta["columns"])
+    bad = [w for w in wanted if w not in cols]
+    if bad:
+        raise ValueError(f"the focus map has no column {bad}; it has {cols}")
+    return [cols.index(w) for w in wanted]
+
+
+def window_focus(focus: np.ndarray, cols: list[int], off: int, length: int, bin: int) -> float:
+    """How much a window holds of what the focus map marks, 0..1: per cell the largest of the chosen columns
+    (``focus [cells, K]`` uint8, cells of ``bin`` bases on the genome's global layout), averaged over the window."""
+    rows = np.asarray(focus[off // bin:(off + length) // bin][:, cols])
+    return float(rows.max(1).mean()) / 255.0 if len(rows) else 0.0
+
+
+def pick_by_focus(scores: list[float], rng: np.random.Generator, floor: float = 0.0) -> int:
+    """Which of several candidate windows to keep: one drawn in proportion to ``floor + score``. With many
+    candidates the kept windows follow the map (a window twice as dense is drawn twice as often); ``floor`` keeps
+    empty windows in the draw. All scores zero and no floor: the first."""
+    w = np.asarray(scores, dtype=np.float64) + float(floor)
+    return int(rng.choice(len(w), p=w / w.sum())) if w.sum() > 0 else 0
+
+
 def save_checkpoint(path: str | Path, *, dna_config: dict, jt: JTrackConfig, dna, track, pred, emb, step: int,
                     optimizer=None, record: dict | None = None) -> None:
     state = dict(dna_config=dna_config, jt=jt.to_dict(), dna=dna.state_dict(), track=track.state_dict(),
