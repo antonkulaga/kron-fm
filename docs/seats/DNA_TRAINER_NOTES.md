@@ -6696,3 +6696,22 @@ least 2-3 days if you will go out of fable".
   ETA in human decisions first), the A100 cards, AlphaGenome 1 at 32 bases, posts of results.
 - Read tonight: readout taken before the final normalisation (`probe-pre-norm-...-30k.json`): the changed
   predictor against the two-layer control 0.4803, +0.0090 [-0.0016, +0.0307]: no difference there either.
+
+### 28 Dec, 00:20 CET (by `date`): the head run's board rows at 32 bases, and tonight's later items
+
+- The head run's board waiters (`jepaheads/board_when_direct.sh`, armed for 125k to 200k) still submit
+  `track24.sbatch`, the 128-base row. 7056520 (110k) failed after 2 h without a card. New
+  `jepaheads/board32_when.sh RUNDIR STEP LABEL`: submits `track32.sbatch` on a node with an idle card, tries six
+  times half an hour apart until the row is in `tracks24-32bp-corrected.tsv`. Armed for 110k (job 7057081), 125k,
+  150k, 175k, 200k; logs `jepaheads/waiters/board32-<k>k.log`. The 128-base jobs of the old waiters still come;
+  their rows go to the old `tracks24.tsv` and are not posted.
+- First corrected stores at 30,000 steps: 0.4932 / 0.5103 (24 / 22 tracks), -0.0072 [-0.0217, +0.0036] against the
+  18-source control: no difference. Posted 655598603; ideas file row updated.
+- D45 entered (other models' predictions kept at the service's resolution). The builder fetches AlphaGenome 2 on all
+  96 windows (job 7056913, `B/track24/ag2-allfolds-96-windows-at-the-service-resolution/pred_32bp.npy`): score it
+  against our 32-base rows when it lands.
+- The builder builds a decoder trained with the network (a conditional random field over gene states), option
+  expected on a pushed branch by the evening of 28 Dec; first test on a small card on the frozen 32 bp run.
+- Queue: two rows for the corrected list with the imputed DNase channels masked sit at the top of `queue.tsv`
+  (`SRC_correctednoimputed` in `fill.sh`); filler loop pid 2750937 since 23:30.
+- Daily line of 28 Dec posted (655600919).
