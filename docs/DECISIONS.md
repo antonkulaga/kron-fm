@@ -768,3 +768,19 @@ stability late in a long run. Removing SADL alone gave an uncertain gain. The st
 SADL also changed the optimizer and learning rate. Keep those measurements as comparisons and leave
 SADL enabled in the training recipe. The six active short-window runs and the fresh megabase JEPA
 already use a weight of 0.01. No restart is required.
+
+## D44 — The megabase JEPA with Schedule-Free may be replaced, once the training data is corrected (2026-12-27)
+
+[Anton in human decisions](https://longevity-genie.zulipchat.com/#narrow/near/655480023), on the trainer's
+[question](https://longevity-genie.zulipchat.com/#narrow/near/655479756): “I am ok to replace it but first we
+have to fix training data issues as many encode tracks apparently have mistakes and just-pipelines prepared a
+lot of new data”.
+
+The megabase JEPA with Schedule-Free AdamW at 6e-4 and twenty times the covariance term (job 7032856) scored
+0.525 on the 24 tracks at 100,000 steps, 0.022 behind the earlier megabase JEPA on all data at the same step.
+It may be replaced. Its replacement starts on the corrected track data, which the builder moves in from the
+just-pipelines tracks (the builder's plan in the topic "tracks from raw reads"). Until that data is ready the
+run keeps its A100 card: stopping it now would free a card with no long run to put on it.
+
+Rejected: resuming at once the run that it replaced (AdamW at 2e-4, covariance term 5, the same 1,537 sources)
+from its save near 59,500 steps, since that run would train on the track data now known to hold mistakes.
