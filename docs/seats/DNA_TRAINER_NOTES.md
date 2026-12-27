@@ -6562,3 +6562,6 @@ everything is behind the 18-genome megabase run at equal steps.**
   builder asked for the file behind `alphagenome-folds`), both at 32 bases, a row in `krongenome-ideas.md`.**
   Answered Anton's 655550055 (655552137). The filler had started 12 rows by 19:42; 4 fallback rows are left.
   Handoff for the reset: `S/handoff-27dec-1950.md` (add this entry's owed line to its item 7).
+- 27 Dec 20:05 (by `date`): head pair on the one-window encoders read at 32 bases and posted in JEPA: 0.447 against
+  0.431 on 22 tracks, +0.015 [+0.002, +0.030]; row in `jepa-ideas.md`. Queue refilled (6 rule rows, 14 fallback
+  rows waiting). **Reset now; handoff `S/handoff-27dec-1950.md` with its "Added 20:05".**
