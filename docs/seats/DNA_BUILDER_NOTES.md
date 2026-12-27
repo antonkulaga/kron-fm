@@ -2254,3 +2254,30 @@ when an earlier day matters; nothing in it is pending.
     `gene-heads-read-an-rna-seq-track-as-a-hint`, folder `$SCRATCH/kron-dna-build/rna-seq-track-as-a-hint/`.
   - the corrected-stores agent (step 4, the remade twin of the megabase list).
 - **Check every agent's report before relaying it** (tests passed and skipped counts, reproduced scores).
+
+### State at 2026-12-27 23:42 CET: Anton: keep other models' predictions at their own resolution; AlphaGenome 2 fetched again
+
+- **Anton (655594642), to my note that the saved AlphaGenome 2 calls are 128-base means:** "Rewrite the script
+  and redownload stuff. We have enough space and can get even with bp resolution. Ignoring resolution just because
+  of legacy code is bullshit". **Rule for me: a fetched or computed prediction is saved at the resolution it comes
+  in; bins are made afterwards.**
+- **Done:** branch `alphagenome-2-predictions-at-finer-bins` b34417e (pushed): calls kept under `calls-native/`
+  as answered, `--bin` any power of two from 1 to 128 from the same calls. Tests job 7056912, then fetch job
+  **7056913** (all folds, all 96 windows, writes `pred_32bp.npy`, `pred_1bp.npy`, `index-32bp.json`,
+  `index-1bp.json`) into `$SCRATCH/kron-dna-build/track24/ag2-allfolds-96-windows-at-the-service-resolution/`;
+  job script `$SCRATCH/kron-dna-build/alphagenome-2-finer-bins/fetch.sbatch`. Answered Anton (655596570), told
+  the trainer. **Owed when it ends: the service's resolution per assay (`native_resolution` in the index), posted
+  in tracks from raw reads; check the log for refused conditions.**
+- **Offered to Anton, to do next:** benchmark targets at 1 base, cut from the per-base tracks just-pipelines made
+  again (`make_benchmark.py` takes BIN; check it accepts 1 and the size: 96 x 131,072 x 34).
+- **Same fault to look for in AlphaGenome 1's local runs:** my branch `alphagenome-predictions-at-finer-bins`
+  5ffb663 writes 32, 64 or 128; by the same rule it should keep the model's own resolution too.
+- **Ensemble count with Tiberius posted to Anton (655596072):** Tiberius alone F1 0.875; Tiberius plus exons that
+  KronGenome and the protein alignment both call 0.883 (9 of 9 species); at least two of three 0.886 (7 of 9).
+  We recover 496 of the 1,948 exons Tiberius misses; a Tiberius exon we also call is right 95 %, one we do not
+  call 67 %; exons only we call are right about 10 %. Rules chosen after seeing the counts, no intervals. Folder
+  `$SCRATCH/kron-dna-build/exon-error-overlap-with-tiberius/` (per-exon rows, `tables.md`, `reslice.md`).
+- **The trainer (655595124):** under D44 the megabase run starts on the fully corrected list, so it waits for the
+  remade twin (midday 28 Dec). It tests the imputed-DNase finding directly: one-window JEPA with the linear
+  predictor on my list with the 121 channels masked, two seeds, against the same recipe with them in (job
+  7053902); read about 10:00 on 28 Dec.
