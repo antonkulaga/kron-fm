@@ -6485,3 +6485,13 @@ everything is behind the 18-genome megabase run at equal steps.**
   13:51; kept table `jepa-experiments` now has the 25 rows of 26 Dec (astra's table in `jepa-ideas.md`), today's
   runs still owed there. Megabase JEPA at 100,000 is in `jepa-ideas.md` (0.525, 0.022 below the earlier run).
   All 15 one-window runs pass their first steps (bank 64 and level weight 15 too), about 1.15 steps a second.
+- 27 Dec 14:12 (by `date`): **the check passed** (7052953: 0.582 on 24, 0.613 on 22; 13 tracks with 32-base heads
+  0.640, the 9 tracks of the benchmark head `bench9`, repeated four times, 0.574). **Mass run started 14:08**:
+  92 jobs `kron-dna-track32-<label>` (ids in `track24/rescore32-27dec.log`), plan posted (655491916), table about
+  16:30 in `S/eval2080/board/tracks24-32bp-corrected.tsv`. **Fact: `GPUrequeue` under account `cluster` also
+  places jobs on gpu12 and gpu13**; nine landed there, cancelled within a minute and resubmitted;
+  `rescore32.sh` and `EXCL` now exclude gpu11 to gpu13 as well: every small-card launcher must.
+  **Long-lived species: the builder (655491130) says a genome with a split had its held-out bases cut out of
+  every loss, but all 95 long-lived species are among the 156 genomes of `genomes-final-831.tsv` with no split:
+  the model read all their bases in masked-base training and saw no gene label of theirs.** Caveat to write so.
+  Owed after the table: AlphaGenome 1 predicted again on the new targets (ask the builder), the pair scripts at 32.
