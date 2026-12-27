@@ -2103,3 +2103,23 @@ when an earlier day matters; nothing in it is pending.
   the sample's RNA-seq shown as input, after step 4.
 - **The trainer:** runs the 20-step check of the corrected source list; gene finding on 95 long-lived species
   gives genic F1 0.792 against 0.797 on the eight unseen species of the board.
+
+### State at 2026-12-27 20:00 CET: the trainer's corrected-benchmark result; AlphaGenome 1 at finer bins is built
+
+- **The trainer (655552460):** on the 14 tracks AlphaGenome 2 offers, 41 windows, 128-base bins: on ENCODE's
+  targets AlphaGenome 2 0.754 against 0.635 for the 32 bp KronGenome at 190,000 (+0.119); on the targets made
+  again 0.796 against 0.610 (+0.187). Its reading: we learned the faulty files' faults. **My caution, posted
+  (655555313): the new ATAC-seq and ChIP-seq targets differ from ENCODE's in kind (spread cuts against a ratio
+  to a control; sample without control), so a per-assay table is needed before that reading; PRO-cap and RNA-seq
+  are the clean cases.** Asked for it.
+- **AlphaGenome 1's saved predictions:** `$SCRATCH/kron-dna-build/track-wide/{v1,v2,v3}/pred/alphagenome-fold-1__test_strict_fold1`
+  (23 windows) and `...fold-3__test_strict_fold3` (18), `tracks_128.npy`; in v1 use the pair ending `__signal`
+  (the other stored a logarithm); the 24 tracks' channels are in `track24/ag1-channel-match.json`. At 128 only.
+- **Built:** branch `alphagenome-predictions-at-finer-bins`, 5ffb663 on main, pushed, 8 tests passed (job
+  7055804): `track_wide_ag.py --bin 32|64|128` (default 32) writes `tracks_<bin>.npy`; outputs coarser than the
+  cell (ChIP-seq, 128 bases) are repeated and named in `index.json`. Not run at 32 by me; the run needs about
+  20 GB, an A100 job of the trainer's.
+- **Owed:** at which resolution AlphaGenome 2's service answers (its December predictions:
+  `track24/ag2-allfolds-41/`, 128 bases).
+- **Anton (655550055, general chat):** a platonic JEPA with DNA and RNA embeddings to predict exons and introns,
+  or a separate RNA model? The trainer answered twice; read those before adding anything.
