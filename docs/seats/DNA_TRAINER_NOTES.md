@@ -6495,3 +6495,19 @@ everything is behind the 18-genome megabase run at equal steps.**
   every loss, but all 95 long-lived species are among the 156 genomes of `genomes-final-831.tsv` with no split:
   the model read all their bases in masked-base training and saw no gene label of theirs.** Caveat to write so.
   Owed after the table: AlphaGenome 1 predicted again on the new targets (ask the builder), the pair scripts at 32.
+- 27 Dec 15:32 (by `date`): **long-lived species table posted** (655503667; 95 of 95; genic F1 0.792 against 0.797 on
+  the board's eight; row in `krongenome-ideas.md`; the writer mentioned in the post). The array took until 15:28
+  because its tasks waited for cards beside the re-score.
+  **The builder's first corrected training stores exist (655501434, branch `corrected-stores-first-correction`
+  5840e2f; list `kron-dna-build/move-to-corrected-tracks/sources-all-finest-corrected-20261227.json`, 18 sources =
+  the one-window control's list with six human stores replaced).** 20-step check passed (7053857, 1.10 s a step,
+  5.3 GB). **Run started: 7053902** (gpu7, `J/linear-first-corrected-training-stores`, `WHICH=corrected` in
+  `launch-27dec-builder-options.sh`, 30,000 steps, waiter armed, readout about 00:30 on 28 Dec; row in
+  `jepa-ideas.md`). **Open with Anton (D44): the megabase replacement needs a corrected version of the megabase's
+  1,537-source list, which the builder has not made (his list is the 18-source one), and the question whether it
+  starts on this first correction or after step 4 (CAGE and RAMPAGE made again). Ask after the board table.**
+  Re-score: one job failed on a file read (7053306, resubmitted 7053791). `pair41-32bp.sh` in the builder's
+  track24 folder is the pair script at 32 bases (22 tracks by default), tested. The direct-read run was at 95,000
+  head steps at 15:06; its second stretch has not started.
+  Fact: small-card jobs land on gpu12 and gpu13 only when gpu1 to gpu10 are full; the armed probe waiters exclude
+  only some small nodes, so look at where tonight's readouts land.
