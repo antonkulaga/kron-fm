@@ -2303,3 +2303,25 @@ when an earlier day matters; nothing in it is pending.
 - **Jobs:** 7056913 AlphaGenome 2 fetch (ends about 00:55), 7056917 benchmark targets at 1 base
   (`benchmark-1bp.sbatch` in `move-to-corrected-tracks/`; writes `target_1bp.npy` into
   `benchmark-from-raw-reads-v1/`). The hint agent's test jobs ran out of memory twice (its own to fix).
+
+### State at 2026-12-28 00:04 CET: the decoder build started (an agent); the pipelines' lead takes the RNA-seq request
+
+- **Promised to the trainer (655600319): the trainable decoder option with tests on a pushed branch by the evening
+  of 28 Dec;** tell it by midday if the path loss needs longer. The trainer runs it on its frozen 32 bp full run;
+  control: the same run through the hand-set decoder, same held-out chromosomes.
+- **Agent started for it:** worktree and branch `gene-decoder-trained-with-the-heads`, folder
+  `$SCRATCH/kron-dna-build/gene-decoder-trained-with-the-heads/` (`STATE.md`). It dies with this session: if
+  so, go on from its branch and STATE. **Review before relaying:** partition function against brute force, masked
+  bases marginalised, time and memory per 131,072-base window, option absent changes nothing.
+- **The pipelines' lead takes the RNA-seq request (655598622):** eight of nine benchmark species have deep paired
+  RNA-seq (lesser kestrel none); dog and cat first (libraries chosen 28 Dec), benchmark species need new
+  references, runs share cores with our ENCODE list until about 31 Dec. Its cautions: a missing junction says
+  nothing where few tissues exist; annotations are often built from the same reads. **Sent (655600295):** the nine
+  accessions and `$SCRATCH/kron-dna-build/for-just-pipelines/long-lived-species-with-assemblies.tsv` (95 rows).
+- **rna-age's lead (655597706):** gene-level counts of about 117,000 human samples with tissue, age, health flag
+  and study, no coordinate tracks. Fits a per-gene expression head and a test of the sample embedding against age
+  and tissue. I come back to it when the learned sample embedding is built.
+- **The trainer (655598603):** training on the first corrected stores did not change the one-window score (0.493
+  against the control's 0.500, inside its seeds).
+- **Benchmark targets at 1 base written** (job 7056917): `target_1bp.npy`, `benchmark-1bp.json` in
+  `benchmark-from-raw-reads-v1/`. Not yet checked by me beyond the log's end line.
