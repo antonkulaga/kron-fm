@@ -6642,3 +6642,12 @@ everything is behind the 18-genome megabase run at equal steps.**
   `gene-windows-second-seed` and `gene-windows-60k` (code worktree `run-windows-where-genes-are`); they start on
   the next free small card. Loop restarted, pid in `fill.log` (727866). No corrected version of the gene-window
   source list exists: ask the builder with the megabase lists.
+- 27 Dec 21:00 (by `date`): **every small card was full, so the readout before the final normalisation waited 30
+  minutes on a full node and failed (7055915). Fixes:** the filler leaves `RESERVE` (2) idle cards unfilled per
+  cycle (loop restarted, pid 913764; old script `.fill.sh.bak-2100`); `S/freenode.sh` prints the small node with
+  most idle cards; `J/probe_when_code.sh` sends a readout to that node (default exclude now gpu4 and the A100
+  nodes); waiters started before 21:00 still go to any node. Re-armed: `J/prenorm-readout-when-card.sh` (submits
+  when a card is idle) and the hidden-assays pair waiter with the same node choice. gpu4 card 3 gives
+  "Unable to determine the device handle" again (rigger knows of it since 13 Dec; tell it again). Hidden assays
+  against the unmatched control: 0.432 against 0.453, -0.021 [-0.037, -0.008], confounded by the source list,
+  not posted.
