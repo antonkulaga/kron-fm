@@ -6637,3 +6637,8 @@ everything is behind the 18-genome megabase run at equal steps.**
   `J/{fprobe,probe}-hidden-assays-against-matched-control-30k.json`.** Still running: pre-norm readout 7055915,
   plain readout of the unmatched pair 7055958 (confounded by the source list; say so if quoted). Rows for
   `jepa-ideas.md` and the state post are still owed, with the corrected-stores reading at about 00:30.
+- 27 Dec 20:50 (by `date`): the filler takes a row's code from `S/queue/code/<ID>` when that file exists, and a
+  SOURCES value `genewindows` (plain stores with the human sampling map). Two rows at the top of `queue.tsv`:
+  `gene-windows-second-seed` and `gene-windows-60k` (code worktree `run-windows-where-genes-are`); they start on
+  the next free small card. Loop restarted, pid in `fill.log` (727866). No corrected version of the gene-window
+  source list exists: ask the builder with the megabase lists.
