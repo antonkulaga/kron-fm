@@ -6449,7 +6449,7 @@ everything is behind the 18-genome megabase run at equal steps.**
   12:25 too. **Still owed from the handoff: gene finding on the long-lived species (2b); item 3 at about 15:00
   (direct-read rows at 100,000, the second stretch's first lines); item 4 at 21:30; item 5 (kept table, 195,000 and
   165,000 rows, daily line of 27 Dec, diary line of 26 Dec); item 6.**
-- 27 Dec 13:45 (by `date`): **Anton (655484486, 655484579, genomic benchmarks): no more 128-base bins in the
+- 27 Dec 13:37 (by `date`): **Anton (655484486, 655484579, genomic benchmarks): no more 128-base bins in the
   benchmark ("Make proper bins!").** The builder rebuilds the corrected benchmark's targets at 32 bases
   (`kron-dna-build/benchmark-from-raw-reads-v1`); **no new board row at 128 and no score on the new benchmark until
   those targets are there** (answered 655485285). `track_bench_map.py --bin 32|64|128` is on main (0dc2bcd, 32 by
@@ -6465,3 +6465,5 @@ everything is behind the 18-genome megabase run at equal steps.**
   HMM exact exons 0.686. Announced for about 15:00 in genomic benchmarks (655487010). **Owed: the table there, a
   row in `krongenome-ideas.md` (line "Gene finding on the long-lived species"), a word to the writer.**
   Daily line of 27 Dec posted; diary line of 26 Dec written. gpu11 is drained (sinfo).
+  **Context at about 310,000 tokens: reset at 13:45. Handoff: `S/handoff-27dec-1345.md`.** The builder made the
+  32- and 64-base targets (655486862).
