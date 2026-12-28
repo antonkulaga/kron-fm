@@ -392,6 +392,10 @@ on 24 tracks, 0.5181 on 22). One seed each; no further seed is run (D47).
 | Unchanged recipe, 60,000-step schedule | old | 0.5128 | 0.5279 | +0.0124 | +0.0020 to +0.0246 | higher |
 | Cells of 32 bases, 60,000-step schedule | old | 0.5067 | 0.5218 | +0.0063 | -0.0129 to +0.0222 | uncertain |
 | Track state width 256, 60,000-step schedule | corrected | 0.5043 | 0.5203 | +0.0039 | -0.0093 to +0.0159 | uncertain |
+| Bank of 32 earlier windows, 60,000-step schedule | corrected | 0.5374 | 0.5524 | +0.0370 | +0.0243 to +0.0523 | higher |
+| Encoder width 512 with the slow memory heads, 60,000-step schedule | corrected | 0.5316 | 0.5471 | +0.0311 | +0.0168 to +0.0433 | higher |
+| Encoder width 512, 120,000-step schedule | corrected | 0.5262 | 0.5422 | +0.0258 | +0.0144 to +0.0393 | higher |
+| Schedule-Free AdamW and width 512, 60,000-step schedule | corrected | 0.5165 | 0.5265 | +0.0161 | +0.0021 to +0.0299 | higher |
 
 A run halfway through a 120,000-step schedule is about 0.02 ahead of a run that finished a 60,000-step one, on
 both store lists. Width 512 adds 0.01 to 0.025 at equal schedule. Runs with width 512 and a bank of 32 on the

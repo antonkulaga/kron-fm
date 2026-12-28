@@ -6886,3 +6886,5 @@ least 2-3 days if you will go out of fable".
 - 28 Dec 15:00: imputed-DNase-masked run read: 0.4975 / 0.5149 against 0.4932 / 0.5103; told the builder (under 655593239). **New queue rows use `correctednoimputed`.** Bank 32 with track state 256 at 30k: 0.5051 (no gain over bank 32 alone, 0.5087).
 
 - 28 Dec 15:05: cancelled my job 7057664 ("...at-four-times-the-training-steps-by-rule"): the rule row started the same recipe, stores and seed as 7055773 (fallback row), a plain repeat (D47). Its folder keeps a 30k checkpoint and readout.
+
+- 28 Dec 15:50 (by `date`): four more 60k rows posted (655802...) and added to the 60k table in `jepa-ideas.md`: bank 32 0.5374; width 512 on the 120k schedule 0.5262, below the unchanged recipe on that schedule (0.5375). Decoder-alone run at step 2,000 of 5,000: path loss 0.0037 a base (0.0107 at step 20), 194 passes.
