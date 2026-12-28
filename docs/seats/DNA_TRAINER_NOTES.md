@@ -6916,3 +6916,14 @@ least 2-3 days if you will go out of fable".
 - 28 Dec 19:35: the megabase store slips to about 01:00 on 29 Dec (the builder, 655851198). Anton asked (655851395) whether just-pipelines prepared additional training data: answered from the training side (none in a run yet); the builder lists it.
 
 - 28 Dec 19:50 (by `date`): Anton asked for the day's experiments and about recount (655851641): answered (655851985, `S/posts/day-summary-28dec.md`); recount3 idea row in `krongenome-ideas.md`, the builder asked what a first store takes.
+
+### 28 Dec, 19:40 CET (by `date`): the trained decoder beats the hand-set ones
+
+- First three genomes (`S/crf-genes/*-v1/decoder-trained.genes.json`, key `cds_exon_variants.crf.f1`): human
+  chr8+9 0.666 against best hand-set 0.620 (`hmm_light_frame_soft`) and 0.572 (`hmm_frame`, the board's); beluga
+  0.783 / 0.743 / 0.704; saker falcon 0.751 / 0.722 / 0.673. Posted (655852509; correction: the decoder trained on
+  the gene labels of 19 genomes, not human only). Seven more species in job 7058758: **post the full table of ten,
+  row into `krongenome-ideas.md` (move the idea from Not yet tested to Tested: helped), tell the writer.**
+- Announced next, one run each on a small card: the decoder trained together with the gene head (not frozen;
+  `--xhead-crf genes=0.5:splice+frame` without `--train-only`, the builder: `--freeze-core` then), and the decoder
+  on the 32 bp full run.
