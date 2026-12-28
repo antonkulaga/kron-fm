@@ -2520,3 +2520,22 @@ when an earlier day matters; nothing in it is pending.
 - **Anton (655752968, JEPA):** "We have a signal, just stop wasting gpus on seed replication". The trainer took
   51 waiting seed rows out of the queue. For me: propose no seeds (as on 24 Dec).
 - **The trainer queued the ESM codon source run** (655753196): my list as it is, linear predictor, 30,000 steps.
+
+### State at 2026-12-28 12:58 CET: the core histone store at 8 bases is verified; the codon source moved to the reference's code
+
+- **`chip-histone-core-v1-bin8` is verified (job 7058129, exit 0; 44 OK lines, no FAIL):** record equal to the
+  128 store's (ids, scales, non-zero means, entries); tables 16.0000 times the coarse ones (361 GB each); 16-cell
+  means against the 128 cells per channel over the whole genome: Pearson at least 0.999927; log1p within one byte
+  step of the 128 store's encoding; read through the megabase code on 8 windows, both strands, all 492 channels
+  covered. **Not yet handed to the trainer: one message when the rest store is done too** (assembling: 7058095,
+  7058096; then 7058097, 7058130 with the corrected copy). Say then: new heads through `--init` (a head's bin is
+  fixed), lists need the new paths, and offer to write the lists.
+- **Codon source on the reference's code (the trainer's 655757034: a6bdbb1 had no `--pred-layers`):** branch
+  `esm-codon-source-with-the-linear-predictor-on-run-code` **da30c76** (the two commits picked onto 67ee04c;
+  pushed; tests job 7058205: 90 passed, 1 skipped for a card). Told the trainer (655761725). **Rule for me: before
+  handing over a branch for the queue, check its base has the queue's recipe options (`--pred-layers 0`).**
+  The other branches of mine on 1e6d75f (hide-by, focus draws, pred-reads, named channels, floor, centred target)
+  have the same gap if the trainer wants them with the linear predictor; it ran focus draws on its own merged
+  branch `run-windows-drawn-where-genes-are-with-the-linear-predictor`.
+- **The trainer (655756184):** gene finding is as good on long-lived species as on short-lived ones of the same
+  class.
