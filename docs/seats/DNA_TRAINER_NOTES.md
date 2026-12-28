@@ -6951,3 +6951,18 @@ least 2-3 days if you will go out of fable".
 - 28 Dec 20:15 (by `date`): kit pin to v0.8.27 in this clone (committed). The watchdog's line named the other clone `/data/uq2347/sources/kron-fm`; the take there changed its working-tree `.claude/settings.json` from v0.1.169 to v0.8.27. That clone is 24 ahead and 1,144 behind main with an uncommitted `.blueprints.toml`: I committed nothing there. Board rows: 32 bp run 205k 0.602 (200k 0.612); 64 bp run 165k 0.581, 170k 0.597.
 
 - 28 Dec 20:45: **gpu4 lent** (Anton sent glucowatch and glucosuite-ml to us for small cards; 655872800, 655872891): the filler runs with `NODES` without gpu4 (restart it the same way: `NODES="gpu1 gpu2 gpu3 gpu5 gpu6 gpu7 gpu8 gpu9 gpu10" ./fill.sh loop`); card 1 free now, the other two when my 7058555 and 7058365 end (10 to 12 h). Offered a full node sooner on request (would end two young runs of mine). Take gpu4 back when they say done.
+
+### 28 Dec, 23:50 CET (by `date`)
+
+- **Trained decoder, full table posted** (655913328), in `krongenome-ideas.md`: nine species mean 0.669 against
+  0.640 (best hand-set) and 0.582 (the board's `hmm_frame`); 8 of 9 ahead. Common names of three genomes unsure
+  (pret, rtyp, epus): said so. Next announced: decoder with the gene head trained too; decoder on the 32 bp run.
+- **KronLSTM predictor row failed at start** (7059975: `--pred-layers` refused with `--pred-kind kronlstm`).
+  `fill.sh` now leaves `--pred-layers 0` out for such rows (backup `.fill.sh.bak-2345`); row requeued; filler
+  restarted without gpu4 (pid 1007275). Check both KronLSTM rows start; first reading 7 h later; post under 655858275.
+- gpu4: glucosuite-ml's job ended 21:30 and its card is free again (655885374); the runner needs no card. gpu4
+  stays out of the filler until my two runs there end and nobody asks; **put gpu4 back into `NODES` on 29 Dec**.
+- 120k ends are late: old-stores run at 107,050 at 23:45 (0.86 s a step with waiting: about 02:50); corrected run
+  at 86,500 (0.48 s of each 1.24 s is waiting for data: about 11:30 on 29 Dec). The waiting-for-data share is the
+  shared-disk contention; it also slows the full runs.
+- Kit v0.8.28 out, held to 29 Dec 20:13.
