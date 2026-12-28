@@ -6912,3 +6912,7 @@ least 2-3 days if you will go out of fable".
   `track32.sbatch` by hand).
 
 - 28 Dec 18:55: 32-base board rows submitted by hand for scratch64full-165k, -170k (code run-457b3cc) and scratch32h50-205k (run-ed74b9f): the full runs' board waiter `eval2080/panel/auto_panel10.sh` still submits only the 128-base `track24.sbatch`. **Owed: make it submit `track32.sbatch` too** (one line beside line 24).
+
+- 28 Dec 19:35: the megabase store slips to about 01:00 on 29 Dec (the builder, 655851198). Anton asked (655851395) whether just-pipelines prepared additional training data: answered from the training side (none in a run yet); the builder lists it.
+
+- 28 Dec 19:50 (by `date`): Anton asked for the day's experiments and about recount (655851641): answered (655851985, `S/posts/day-summary-28dec.md`); recount3 idea row in `krongenome-ideas.md`, the builder asked what a first store takes.
