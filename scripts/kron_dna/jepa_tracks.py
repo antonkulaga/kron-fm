@@ -1272,6 +1272,7 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     src = Source(sp, finest, window, 64)
     signed = np.repeat(np.array(src.table.signed), src.table.features)
     hidden, chosen, line, what = hidden_groups(sp, src.table, read_labels(labels), hide_by, hide, signed, rng)
+    by_cell = groupings_of(sp, src.table, read_labels(labels), ("cell",))[0][0]   # each column's cell type, for the result file
     vis = torch.from_numpy(~hidden).to(dev)
     tcols = np.flatnonzero(hidden)
     if len(tcols) > max_targets:
@@ -1486,6 +1487,7 @@ def jepa_readout(out: Path, checkpoints: list[str] = typer.Argument(..., help="L
     src = Source(sp, finest, window, cell)
     signed = np.repeat(np.array(src.table.signed), src.table.features)
     hidden, chosen, line, what = hidden_groups(sp, src.table, read_labels(labels), hide_by, hide, signed, rng)
+    by_cell = groupings_of(sp, src.table, read_labels(labels), ("cell",))[0][0]   # each column's cell type, for the result file
     vis = torch.from_numpy(~hidden).to(dev)
     tcols = np.flatnonzero(hidden)
     if len(tcols) > max_targets:

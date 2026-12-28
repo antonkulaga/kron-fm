@@ -65,3 +65,50 @@ def test_a_readout_hides_one_assay_of_a_cell_type_and_shows_its_others(recipe):
     assert what == "cell types" and not (by_cell[~whole] == by_cell[np.flatnonzero(whole)[0]]).any()
     with pytest.raises(Exception, match="cell or cell-assay"):
         recipe.hidden_groups(SPEC, TABLE, LABELS, "store", 1, signed, rng)
+
+
+def test_no_function_of_the_script_reads_a_name_that_nothing_defines():
+    """A readout once ran twelve minutes and died writing its result on a name left behind by a change
+    (``by_cell``): every name a function loads must be its own, an enclosing function's, the module's or a builtin."""
+    import ast
+    import builtins
+    src = (Path(__file__).parents[1] / "scripts" / "kron_dna" / "jepa_tracks.py").read_text()
+    tree = ast.parse(src)
+    top = set(dir(builtins)) | {"__file__", "__name__", "__doc__"}
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n in tree.body:
+            top.add(n.name)
+    for n in tree.body:
+        for m in ast.walk(n) if not isinstance(n, (ast.FunctionDef, ast.ClassDef)) else []:
+            if isinstance(m, ast.Name) and isinstance(m.ctx, ast.Store):
+                top.add(m.id)
+            if isinstance(m, ast.alias):
+                top.add((m.asname or m.name).split(".")[0])
+
+    def bound(fn):
+        names = {a.arg for a in fn.args.args + fn.args.kwonlyargs + fn.args.posonlyargs}
+        names |= {a.arg for a in (fn.args.vararg, fn.args.kwarg) if a}
+        for m in ast.walk(fn):
+            if isinstance(m, ast.Name) and isinstance(m.ctx, (ast.Store, ast.Del)):
+                names.add(m.id)
+            elif isinstance(m, (ast.FunctionDef, ast.ClassDef, ast.Lambda)) and m is not fn:
+                if not isinstance(m, ast.Lambda):
+                    names.add(m.name)
+                names |= {a.arg for a in m.args.args + m.args.kwonlyargs + m.args.posonlyargs} if not isinstance(m, ast.ClassDef) else set()
+                names |= {a.arg for a in (m.args.vararg, m.args.kwarg) if a} if not isinstance(m, ast.ClassDef) else set()
+            elif isinstance(m, ast.alias):
+                names.add((m.asname or m.name).split(".")[0])
+            elif isinstance(m, ast.ExceptHandler) and m.name:
+                names.add(m.name)
+            elif isinstance(m, (ast.Global, ast.Nonlocal)):
+                names |= set(m.names)
+        return names
+
+    missing = {}
+    for fn in [n for n in tree.body if isinstance(n, ast.FunctionDef)]:
+        own = bound(fn)
+        bad = sorted({m.id for m in ast.walk(fn) if isinstance(m, ast.Name) and isinstance(m.ctx, ast.Load)
+                      and m.id not in own and m.id not in top})
+        if bad:
+            missing[fn.name] = bad
+    assert not missing, missing
