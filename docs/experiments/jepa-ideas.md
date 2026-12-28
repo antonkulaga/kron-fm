@@ -377,6 +377,27 @@ width 512 are each about 0.015 above the best seed of the unchanged recipe at 45
 pair with both, two seeds, to 60,000 steps was queued on 28 Dec at 10:15.
 
 
+### 28 December 2026, 14:30: one-window runs at 60,000 steps
+
+[The post](https://longevity-genie.zulipchat.com/#narrow/near/655783797). Reference and readout as above (0.5004
+on 24 tracks, 0.5181 on 22). One seed each; no further seed is run (D47).
+
+| Run, read at 60,000 steps | Stores | 24 tracks ↑ | 22 tracks ↑ | Change on 24 | 95% interval | Direction |
+|---|---|---:|---:|---:|---|---|
+| 120,000-step schedule, unchanged recipe | old | 0.5389 | 0.5541 | +0.0385 | +0.0195 to +0.0558 | higher |
+| Encoder width 512, 60,000-step schedule | old | 0.5387 | 0.5504 | +0.0383 | +0.0241 to +0.0548 | higher |
+| 120,000-step schedule, unchanged recipe | corrected | 0.5375 | 0.5537 | +0.0371 | +0.0189 to +0.0516 | higher |
+| Encoder width 512, 60,000-step schedule | corrected | 0.5295 | 0.5425 | +0.0290 | +0.0152 to +0.0503 | higher |
+| Unchanged recipe, 60,000-step schedule | corrected | 0.5209 | 0.5348 | +0.0204 | +0.0081 to +0.0337 | higher |
+| Unchanged recipe, 60,000-step schedule | old | 0.5128 | 0.5279 | +0.0124 | +0.0020 to +0.0246 | higher |
+| Cells of 32 bases, 60,000-step schedule | old | 0.5067 | 0.5218 | +0.0063 | -0.0129 to +0.0222 | uncertain |
+| Track state width 256, 60,000-step schedule | corrected | 0.5043 | 0.5203 | +0.0039 | -0.0093 to +0.0159 | uncertain |
+
+A run halfway through a 120,000-step schedule is about 0.02 ahead of a run that finished a 60,000-step one, on
+both store lists. Width 512 adds 0.01 to 0.025 at equal schedule. Runs with width 512 and a bank of 32 on the
+120,000-step schedule started on 28 Dec at 14:20.
+
+
 ## Running or queued
 
 | Idea | What is changed | Control, in full | Result due (CET) |
