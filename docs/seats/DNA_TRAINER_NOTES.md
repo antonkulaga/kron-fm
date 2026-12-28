@@ -6966,3 +6966,5 @@ least 2-3 days if you will go out of fable".
   at 86,500 (0.48 s of each 1.24 s is waiting for data: about 11:30 on 29 Dec). The waiting-for-data share is the
   shared-disk contention; it also slows the full runs.
 - Kit v0.8.28 out, held to 29 Dec 20:13.
+
+- 28 Dec 23:58: names corrected (fnau = lesser kestrel, epus = tungara frog; 655913706). Dog RNA-seq store ready (655913494; megabase list `...-with-dog-rna-seq.json`): asked the builder for a one-window list with it on the masked base; then row on the bank-of-32 base, 60k, control `base32-masked-60k`.
