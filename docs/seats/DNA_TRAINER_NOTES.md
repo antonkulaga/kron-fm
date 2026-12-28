@@ -6785,3 +6785,18 @@ least 2-3 days if you will go out of fable".
   `probe_when_code.sh linear-*` waiters and their parent subshells (all mine, children of the filler) are killed.
   They kept sending readouts to full nodes, each failing after 30 min. `readouts.sh loop` runs every 150 s
   (pid 2685334); filler pid 2685312. Readouts of runs outside `J/linear-*` (fused, pre-norm, heads) are not swept.
+
+- 05:35: the decoder run is HELD (the builder, 655660917: a defect that would teach the decoder something false); start only on the builder's word with the new commit.
+
+### 28 Dec, 10:20 CET (by `date`)
+
+- Kit pin moved to v0.8.26 (`move-to-tag.py --take v0.8.26`, 10:07); `/reload-plugins` is typed by the kit.
+- Overnight batch posted (655721481, correction 655721854) and in `jepa-ideas.md`. Queue: two rows on top,
+  `corrected-bank-32-width-512-60k` and its second seed.
+- Decoder run HELD on the builder's word (655660917). Hidden-assays plain readout 7057725 failed without a card:
+  resubmit by hand with `FN=$(S/freenode.sh)` (the lines are in `J/fprobe-hidden-assays-pair-when.sh`), then post
+  the pair (fused: -0.0002 [-0.0009, +0.0007]).
+- RNA-hint run 7057266 ended 09:15; its control 7057670 at head step 8,000 at 10:07, end about 11:45. Then gene
+  finding with and without the hint.
+- Head run at 125,000 head steps: the 32-base row job 7058025 ran at 09:20; read the board row.
+- Not started: long-lived against short-lived species (promised for 12:00).

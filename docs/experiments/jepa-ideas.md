@@ -345,6 +345,38 @@ tracks, 0.5103 on 22): three times the level weight 0.4985 and 0.5179; a second 
 bank of 8 earlier windows 0.4705 and 0.4897, lower. The rest of that batch is being read.
 
 
+### 28 December 2026, 10:00: the overnight batch on the first corrected stores
+
+49 readouts ([the post](https://longevity-genie.zulipchat.com/#narrow/near/655721481)). Reference and readout as
+above (0.5004 on 24 tracks, 0.5181 on 22). At 30,000 steps five seeds of the unchanged recipe on the corrected
+stores span 0.4808 to 0.4954 on 24 tracks (0.4932, 0.4871, 0.4954, 0.4935, 0.4808).
+
+| Run on the corrected stores | Step | 24 tracks ↑ | 22 tracks ↑ | Change on 24 | 95% interval | Direction |
+|---|---:|---:|---:|---:|---|---|
+| Bank of 32 earlier windows | 30,000 | 0.5087 | 0.5240 | +0.0083 | -0.0028 to +0.0187 | uncertain |
+| Encoder width 512 with the slow memory heads | 30,000 | 0.5011 | 0.5171 | +0.0007 | -0.0127 to +0.0095 | uncertain |
+| Encoder width 512 (60,000-step schedule) | 30,000 | 0.5010 | 0.5166 | +0.0006 | -0.0135 to +0.0126 | uncertain |
+| Three times the level weight | 30,000 | 0.4985 | 0.5179 | -0.0019 | -0.0125 to +0.0072 | uncertain |
+| Schedule-Free AdamW | 30,000 | 0.4984 | 0.5111 | -0.0021 | -0.0175 to +0.0094 | uncertain |
+| Track state width 256 | 30,000 | 0.4926 | 0.5100 | -0.0078 | -0.0311 to +0.0062 | uncertain |
+| Cells of 32 bases (60,000-step schedule) | 30,000 | 0.4896 | 0.5078 | -0.0108 | -0.0288 to +0.0059 | uncertain |
+| Bank of 8 earlier windows | 30,000 | 0.4705 | 0.4897 | -0.0299 | -0.0494 to -0.0126 | lower |
+| Bank of 8 earlier windows, old stores | 30,000 | 0.4728 | 0.4914 | -0.0277 | -0.0418 to -0.0176 | lower |
+| Bank of 32 earlier windows | 45,000 | 0.5342 | 0.5489 | +0.0338 | +0.0191 to +0.0467 | higher |
+| Encoder width 512 | 45,000 | 0.5321 | 0.5452 | +0.0316 | +0.0176 to +0.0528 | higher |
+| Encoder width 512 with the slow memory heads | 45,000 | 0.5228 | 0.5387 | +0.0224 | +0.0050 to +0.0362 | higher |
+| Unchanged recipe | 45,000 | 0.5199 | 0.5359 | +0.0195 | +0.0072 to +0.0323 | higher |
+| Schedule-Free AdamW and width 512 | 45,000 | 0.5138 | 0.5249 | +0.0134 | -0.0013 to +0.0260 | uncertain |
+| Unchanged recipe, third seed | 45,000 | 0.5118 | 0.5262 | +0.0114 | -0.0048 to +0.0266 | uncertain |
+| Track state width 256 | 45,000 | 0.5050 | 0.5214 | +0.0046 | -0.0073 to +0.0152 | uncertain |
+| Unchanged recipe, second seed | 45,000 | 0.5021 | 0.5175 | +0.0016 | -0.0098 to +0.0130 | uncertain |
+| Encoder width 512, old stores | 60,000 | 0.5387 | 0.5504 | +0.0383 | +0.0241 to +0.0548 | higher |
+
+On the old stores the unchanged recipe scored 0.5080 and 0.4972 (second seed) at 45,000 steps. A bank of 32 and
+width 512 are each about 0.015 above the best seed of the unchanged recipe at 45,000 steps, one run each; the
+pair with both, two seeds, to 60,000 steps was queued on 28 Dec at 10:15.
+
+
 ## Running or queued
 
 | Idea | What is changed | Control, in full | Result due (CET) |
