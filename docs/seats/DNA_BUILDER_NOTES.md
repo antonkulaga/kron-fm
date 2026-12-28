@@ -2655,3 +2655,29 @@ when an earlier day matters; nothing in it is pending.
   now, per assay, and what is left out and why.** Then tell the trainer in tracks from raw reads.
 - **Context is at 61 %.** A reset now would end six agents. Reset when the raw-read stores and the dog store are
   handed over, or sooner only with every agent's `STATE.md` current.
+
+### State at 2026-12-28 20:08 CET: READ FIRST. Anton: several samples mean nothing, make a big extension of the training data
+
+- **Anton (655857960), to my plan of five stores with about 200 experiments:** "in ML several samples mean nothing
+  to see the difference we have to make a big update/extension of the training data". **He is right: those stores
+  are a correction.** Answered with a plan at scale (655861504), counted from recount3 tonight: GTEx 19,214
+  samples in 31 tissues; public archive human 329,290 samples in 8,802 studies; mouse 417,966 in 10,116; TCGA
+  11,348.
+- **Promised to Anton:**
+  1. all 19,214 GTEx samples as channels (3.2 TB download, about two days; about 7 TB as a store at 32 bases);
+  2. then 20,000 mouse archive samples chosen across studies;
+  3. the five stores from just-pipelines' tracks still tonight (PRO-cap, DNase-seq, ATAC-seq are assays recount3
+     lacks);
+  4. **the code that makes a 19,000-channel store usable: training draws a subset of channels each step** (about a
+     day, in parallel with the download);
+  5. tomorrow: check ChIP-Atlas (other assays and species at archive scale) and report before building on it.
+- **Agents for it:** the recount3 agent was told to scale up (finish the 31 pooled channels first, then download
+  all GTEx, build `rnaseq-recount3-gtex-samples-v1-bin32` with `samples.json`; not into a source list until
+  channel drawing exists); a new agent builds the option: branch `jepa-draws-channels-of-a-large-store` (from
+  1264e80), folder `$SCRATCH/kron-dna-build/jepa-draws-channels/`. **The megabase code needs the same option
+  afterwards** (it asked the agent what that takes).
+- **Also from Anton tonight (the trainer and the writer answered):** the megabase JEPA uses a KronLSTM predictor
+  and track encoder, the one-window runs the linear predictor; the trainer queued the KronLSTM pair on today's
+  best one-window base. Nothing asked of me there.
+- **Seven agents alive in this session:** five human stores from raw reads; dog RNA-seq; recount3; channel drawing;
+  longevity gene sets; corrected stores' step 4; histone stores. **Do not clear the session.**
