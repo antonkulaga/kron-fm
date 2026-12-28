@@ -814,3 +814,17 @@ encoder, on a small card, with the present 32-base heads as the control, before 
 output.
 
 Rejected: keeping stores at the bin size of the run that first read them.
+
+## D47 — No more seed replication on the one-window runs (2026-12-28)
+
+Anton, 28 Dec 2026, [in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/655752968), after the overnight
+table and the writer's note that a second seed put width 512 back inside the seeds of the unchanged recipe: “We
+have a signal, just stop wasting gpus on seed replication”.
+
+The small-card queue starts no further seed of a recipe. The 51 waiting seed rows, the grid of five recipes
+times ten seeds among them, are taken out. The cards go to combinations and longer runs of what gave a signal:
+longer training, an encoder of width 512, a bank of 32 earlier windows, and human windows drawn where genes are.
+A result that rests on one seed is said so where its number is given. This extends D29, which covers the A100
+cards, to the small cards.
+
+Rejected: confirming each single-run gain with further seeds before combining them.
