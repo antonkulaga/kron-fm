@@ -6778,3 +6778,10 @@ least 2-3 days if you will go out of fable".
   -0.0002 [-0.0009, +0.0007]; shown tracks alone 0.5492 against 0.5354; DNA alone 0.3703 against 0.3749. No gain
   from hiding whole assays where both sides are read together. The plain readout (7057725) waited for a card at
   05:00; **not posted yet: post both together in JEPA and update the row in `jepa-ideas.md`.**
+
+### 28 Dec, 05:20 CET: only the sweeper submits one-window readouts now
+
+- `fill.sh` no longer arms a readout waiter per kept step (backup `.fill.sh.bak-0520`); the 81 armed
+  `probe_when_code.sh linear-*` waiters and their parent subshells (all mine, children of the filler) are killed.
+  They kept sending readouts to full nodes, each failing after 30 min. `readouts.sh loop` runs every 150 s
+  (pid 2685334); filler pid 2685312. Readouts of runs outside `J/linear-*` (fused, pre-norm, heads) are not swept.
