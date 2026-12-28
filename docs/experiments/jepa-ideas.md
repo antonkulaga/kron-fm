@@ -319,6 +319,32 @@ The earlier rows of width 512 and of twelve layers trained without the slow memo
 finding of 27 December). With the heads kept, width 512 still shows no gain at 30,000 steps.
 
 
+### 28 December 2026, morning: longer one-window runs
+
+Longer training lifts the one-window score, mostly through RNA-seq. The reference and the readout are those
+of the tables above (the linear predictor alone at 30,000 steps, 0.5004 on 24 tracks). One seed each; second
+seeds of the 60,000-step and 120,000-step runs are training. [The post](https://longevity-genie.zulipchat.com/#narrow/near/655654443).
+
+| Run, read at | 24 tracks ↑ | 22 tracks ↑ | Change on 24 | 95% interval | Direction |
+|---|---:|---:|---:|---|---|
+| 120,000-step schedule at 60,000 steps | 0.5389 | 0.5541 | +0.0385 | +0.0195 to +0.0558 | higher |
+| Encoder width 512, 60,000-step schedule at 45,000 steps | 0.5298 | 0.5417 | +0.0294 | +0.0130 to +0.0428 | higher |
+| 60,000-step schedule at 60,000 steps (27 Dec) | 0.5128 | 0.5279 | +0.0124 | +0.0020 to +0.0246 | higher |
+| 60,000-step schedule at 45,000 steps | 0.5080 | 0.5235 | +0.0076 | -0.0028 to +0.0179 | uncertain |
+| Schedule-Free AdamW, 60,000-step run at 45,000 steps | 0.5048 | 0.5163 | +0.0043 | -0.0107 to +0.0172 | uncertain |
+| 60,000-step schedule at 30,000 steps | 0.4923 | 0.5106 | -0.0081 | -0.0206 to +0.0064 | uncertain |
+| Cells of 32 bases, 60,000-step schedule at 30,000 steps | 0.4860 | 0.5049 | -0.0144 | -0.0385 to +0.0024 | uncertain |
+| 120,000-step schedule at 30,000 steps (27 Dec) | 0.4833 | 0.4996 | -0.0171 | -0.0348 to -0.0036 | lower |
+
+At 60,000 steps of the 120,000-step schedule, polyA plus RNA-seq rose by 0.168 and total RNA-seq by 0.142 over
+the reference; ATAC-seq by 0.029; histone marks and PRO-cap did not move. A longer schedule is behind at 30,000
+steps and ahead at 60,000 (0.5389 against 0.5128 for the 60,000-step schedule at its end).
+
+First readings on the first corrected stores at 30,000 steps, against the corrected-stores run (0.4932 on 24
+tracks, 0.5103 on 22): three times the level weight 0.4985 and 0.5179; a second seed 0.4871 and 0.5040; a
+bank of 8 earlier windows 0.4705 and 0.4897, lower. The rest of that batch is being read.
+
+
 ## Running or queued
 
 | Idea | What is changed | Control, in full | Result due (CET) |
