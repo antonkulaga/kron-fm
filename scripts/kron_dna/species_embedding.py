@@ -21,7 +21,8 @@ shuffle of them, so a pilot's genes are a subset of a larger run's.
 complemented), runs the encoder's tower and core (``jtrack.dna_states``, no context id: the nuclear row when the
 model has a context table), and keeps two poolings per gene: the cell that holds the first transcribed base, and
 the mean over that cell and ``--half`` cells (31: 1,984 bases at 64 per cell) on either side. One file per genome
-(``vec`` [genes, 2, d]), written whole, so a requeued job resumes at the next genome. ``--fresh``: the same
+(``vec`` [genes, 2, d] and ``genes``, the species' own list when a panel lacks some gene there), written whole,
+so a requeued job resumes at the next genome. ``--fresh``: the same
 architecture with newly drawn weights. ``--shard I/N`` gives a job every N-th species. The species vector is the
 mean over genes.
 
@@ -248,13 +249,13 @@ def embed(out: Path, panel: Path = typer.Option(...), checkpoint: str = typer.Op
         if path.exists():
             continue
         rows, bases, vec = per[sp["genome"]], bases_of(sp["genome"]), []
-        assert [r["human_gene_id"] for r in rows] == genes
+        mine = [r["human_gene_id"] for r in rows]          # a panel may lack a gene in a species: its own list
         for i in range(0, len(rows), batch):
             part = rows[i:i + batch]
             codes = np.stack([oriented(bases, r["global_start"], window, r["strand"]) for r in part])
             vec.append(embed_windows(model, codes, [tss_position(r["tss_offset"], window, r["strand"]) for r in part],
                                      half, dtype))
-        save_whole(path, vec=np.concatenate(vec), genes=np.array(genes, dtype=np.int64))
+        save_whole(path, vec=np.concatenate(vec), genes=np.array(mine, dtype=np.int64))
         done, windows = done + 1, windows + len(rows)
         typer.echo(f"{sp['genome']}: {len(rows)} windows; {windows / (time.time() - t0):.1f} windows/s so far "
                    f"({done} genomes this session)")
@@ -274,7 +275,8 @@ def composition(out: Path, panel: Path = typer.Option(...), flank: int = 2000, s
             codes = oriented(bases, r["global_start"], window, r["strand"])
             p = tss_position(r["tss_offset"], window, r["strand"])
             vec.append(np.stack([composition_of(codes[max(p - flank, 0):p + flank]), composition_of(codes)]))
-        save_whole(path, vec=np.stack(vec), genes=np.array(genes, dtype=np.int64))
+        save_whole(path, vec=np.stack(vec), genes=np.array([r["human_gene_id"] for r in per[sp["genome"]]],
+                                                           dtype=np.int64))
     typer.echo(f"composition of shard {shard} of {len(species)} genomes -> {out}")
 
 
