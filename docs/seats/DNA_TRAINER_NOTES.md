@@ -6746,3 +6746,7 @@ least 2-3 days if you will go out of fable".
 - ATAC-seq against exact cuts (the builder's second target), 41 windows, 32 bases: AlphaGenome 2 0.644, our 32 bp
   run 0.442, direct-read heads 0.474 (spread target: 0.669, 0.571, 0.614). Posted 655612671. D46 entered.
 - Head run at 110,000 head steps: 0.603 on 22 tracks at 32 bases (as at 100,000).
+
+### 28 Dec, 04:30 CET: handoff written before a reset
+
+- `S/handoff-28dec-0430.md` holds the order of what is due; the megabase list with CAGE and RAMPAGE made again comes about 17:00 on 28 Dec (the builder, 655649759), later than midday.
