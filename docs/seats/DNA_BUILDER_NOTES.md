@@ -2626,3 +2626,32 @@ when an earlier day matters; nothing in it is pending.
   whole, record check 7058097 running, verify 7058130 after it.
 - **The trainer:** best one-window score 0.551 at 90,000 steps of the long schedule; three of my four rows queued
   on 1264e80; the gene decoder's exons promised this evening.
+
+### State at 2026-12-28 19:54 CET: READ FIRST. Anton: why is not all of just-pipelines' data in training? Three builds started
+
+- **Anton (655855838):** "why did you not put all the data that just pipelines gave you and confirmed to be proper
+  in training? I also remember that I requested making additional rnaseq and other tracks for other species".
+  **MY FAILURE, owned (655857196):** I built CAGE and RAMPAGE alone, with a whole-table check of 23 hours, and
+  started nothing for the other delivered assays; his request of 12 Dec for other species' RNA-seq reached
+  just-pipelines only on 27 Dec. **Promised him: stores for PRO-cap, RNA-seq, DNase-seq, ChIP-seq, ATAC-seq
+  tonight side by side, checked by samples; one source list to the trainer during the morning of 29 Dec, the time
+  posted in general chat when the builds show their pace; a dog RNA-seq store tonight; each further species the
+  day its tracks are checked.**
+- **Three agents run for it (they die if this session is cleared: do NOT reset before they report; each keeps
+  `STATE.md`, so their work can be taken over by hand):**
+  - five human stores from raw reads: `$SCRATCH/kron-dna-build/stores-from-raw-reads/`; stores
+    `{procap,rnaseq,dnase,atac,chip}-from-raw-reads-v1-bin8`; lists
+    `…-imputed-dnase-out-with-tracks-from-raw-reads.json` and
+    `sources-megabase-everything-corrected-20261227-with-tracks-from-raw-reads.json` in
+    `move-to-corrected-tracks/`; the old ENCODE channels of the same experiments are NOT masked yet (an overlap
+    TSV is to come: mask after).
+  - dog: `$SCRATCH/kron-dna-build/dog-rna-seq-store/`; new genome `clup_roscfam10` (ROS_Cfam_1.0, not prepared
+    before), store `tracks/clup_roscfam10/rnaseq-from-raw-reads-v1-bin8`, lists
+    `sources-megabase-everything-corrected-20261227-with-dog-rna-seq.json`, `sources-dog-rna-seq-only.json`.
+  - recount3 GTEx: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (the trainer agreed, 655855551).
+  - still alive too: longevity gene sets (report owed to Anton under 655752735), the corrected stores' step 4, the
+    histone stores.
+- **Owed to Anton when the lists exist: one post in general chat under 655855838 with what is in training lists
+  now, per assay, and what is left out and why.** Then tell the trainer in tracks from raw reads.
+- **Context is at 61 %.** A reset now would end six agents. Reset when the raw-read stores and the dog store are
+  handed over, or sooner only with every agent's `STATE.md` current.
