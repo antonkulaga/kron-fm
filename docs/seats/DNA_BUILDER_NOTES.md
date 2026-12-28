@@ -2426,3 +2426,37 @@ when an earlier day matters; nothing in it is pending.
 - **Step 4's store: now expected about 17:00 on 28 Dec** (first table written in 5.5 h, in whole-table comparison
   since 01:47). Told the trainer (655649759); it may start the megabase run on the first correction instead
   (its and Anton's choice under D44).
+
+### State at 2026-12-28 10:22 CET: back after a second stall (05:25 to 10:05); two fixes pushed; the decoder's hold lifted
+
+- **Fused readout fault fixed (the trainer's 655657024):** `fused-probe`/`jepa-readout --hide-by` died writing
+  the result on `by_cell`, a name my a0201b7 had moved into `hidden_groups`. Fixed in **7ced652** on
+  `jepa-hide-one-assay-of-one-cell-type-on-run-code` (pushed; job 7057794, 4 passed), with a test that fails on any
+  name a function of the script reads and nothing defines. Told the trainer (655721582). **Rule for me: after moving
+  code into a helper, search the old function for every name the moved block defined.**
+- **Independent review of the gene decoder (an agent; scripts and logs in
+  `$SCRATCH/kron-dna-build/gene-decoder-review/`):** passes, best path and hand-made gradient are correct against
+  a float64 one-step-per-base reference at 131,072 bases. **One defect, in the labels:** pooled isoforms made the
+  path take a donor after another isoform's stop codon: 68 of 775 claimed donors on human (`gene-all-v1`, 40
+  windows) had no donor label; 3 of 767 acceptors.
+- **Fixed in 511b391** on `gene-decoder-trained-with-the-heads` (pushed; tests job 7058089: 27 passed, none
+  skipped; real-label count job 7058090: 0 of 669 donors and 0 of 700 acceptors without a label): a run that begins
+  on 3' UTR or ends on 5' UTR is intergenic and the exon on its other side unknown (needs `utr3_*`/`utr5_*` in the
+  labels); the decoder's maps are exempt from weight decay; the log counts dropped chains. **Hold lifted
+  (655723912)**, with the launch-line cautions: masked-base loss weight 0 for the decoder-alone run; decoder into a
+  new run directory through `--init`; `--freeze-core` and `--train-only` not combined.
+  **Left as they are:** no gradient beyond logit ±8; the global clip at 1.0 includes the decoder; multi-card
+  unverified; about 7 % of real donor labels lie on bases pooled labels make exon-only.
+- **Histone stores at 8 bases:** all 1,923 cell files exist. Queued by me: equivalence check 7058091 (my assembly
+  against the store builder, byte for byte, four files), assemble 7058092/7058093 (core) and 7058095/7058096
+  (rest), check-and-record 7058094 (core) and 7058097 (rest). **Then:** `check_against_128.py`, `readback.py` in
+  that folder, the corrected copy of the rest store, and tell the trainer (new stores enter as new heads).
+  **CHECK: the assemble jobs show RUNNING although they depend on the equivalence job: read whether it had ended.**
+- **Step 4's store: now about 23:30 on 28 Dec** (told the trainer, 655724159). First table whole and compared (472
+  columns bit for bit, 418 new); the second written since 09:36, then compared (8 h for the first). The corrected
+  stores' agent is alive and queued the rest itself: later verdicts and read-back 7058085, small list 7055957,
+  megabase twin 7058086. Its code: 3a05590 on `corrected-stores-first-correction`, **not pushed: push it**.
+- **Second correction, to do after the twin exists:** the pipelines' lead (655687634) has 31 more experiments (30
+  use, 1 do not use: **ENCSR686JJB**, an RNA-seq experiment in `rnaseq-stranded-v3-bin32`, which both lists read).
+  Automatic verdicts, nobody has looked yet. Its table: just-pipelines' `.cache/kron-handoff/tracks-for-krongenome.tsv`
+  (410 experiments now). Mask it with `mask_channels.py` into `rnaseq-stranded-v3-corrected-<date>-bin32`.
