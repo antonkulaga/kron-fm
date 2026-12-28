@@ -2367,3 +2367,20 @@ when an earlier day matters; nothing in it is pending.
 - **Unexplained, to look at:** why spreading a cut over 150 bases lowers the 32-base correlation so much (0.80 to
   0.50); a centred spread should not. Ask the pipelines' lead whether the spread is centred on the cut and whether
   the smoothed file drops anything.
+
+### State at 2026-12-28 01:04 CET: Anton: best possible resolution on all tracks; the histone stores at 8 bases started
+
+- **Anton (655609148):** "can you overall try to get as good resolution as possible on all tracks just in case".
+  **Answered with the order (655610242):** (1) histone ChIP-seq stores from 128 to 8 bases, tonight; (2)
+  transcription-factor ChIP-seq, RNA-seq, eCLIP from 32 to 8; (3) DNase-seq, ATAC-seq, CAGE, RAMPAGE, PRO-cap,
+  splicing at 1 base (about 40 TB together; 319 TB free; needs a per-base head to pay off); (4) AlphaGenome 1's
+  local predictions rerun at the model's own resolution. Source bigWigs are all kept under
+  `$SCRATCH/kron-dna-build/tracks/<set>/files`.
+- **Agent started for (1):** folder `$SCRATCH/kron-dna-build/histone-stores-at-8-bases/` (`STATE.md`), new stores
+  `chip-histone-core-v1-bin8`, `chip-histone-rest-v1-bin8` and `chip-histone-rest-v1-corrected-20261227-bin8`;
+  recipe of 7 Dec (`prep_bigwig_binned.py --bin N --exact --constants <128 store>`, scratch `bin32/`). It is
+  to return the recipe for (2). **Then the source lists need the new paths, and a head's bin is fixed for life,
+  so new stores enter as new heads (`--init`): say so to the trainer when handing over.**
+- **Exact-cut ATAC-seq targets written and checked (job 7057268):** only channels 0-4 differ at 32 bases. Told the
+  trainer (in tracks from raw reads).
+- **Agents alive in this session now:** corrected stores' step 4; the trainable decoder; histone stores at 8 bases.
