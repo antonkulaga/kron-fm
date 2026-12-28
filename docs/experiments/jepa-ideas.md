@@ -313,7 +313,7 @@ Two rows of that evening have other controls:
 | Change | Control, in full | 24 tracks ↑ | 22 tracks ↑ | Change on 24 | 95% interval | Direction |
 |---|---|---:|---:|---:|---|---|
 | The predictor reads the last DNA layer before the final normalisation | one-window JEPA with the two-layer predictor at 30,000 steps (0.4383 on 24 tracks, 0.4500 on 22) | 0.4415 | 0.4528 | +0.0032 | -0.0043 to +0.0105 | uncertain |
-| One assay of one cell type hidden as a whole, fused recipe | fused one-window JEPA with default hiding at 30,000 steps, trained on a different source list (0.4531, 0.4647); confounded | 0.4319 | 0.4464 | -0.0212 | -0.0365 to -0.0080 | lower, confounded |
+| One assay of one cell type hidden as a whole, fused recipe | fused one-window JEPA with default hiding at 30,000 steps, trained on a different source list (0.4531, 0.4647); confounded | 0.4319 | 0.4464 | -0.0212 | -0.0365 to -0.0080 | read on 28 Dec against the matched control (job 7055989, default hiding on the same 18 sources, code a0201b7, 30,000 steps): linear readout from DNA alone 0.4319 on 24 tracks and 0.4464 on 22 against 0.4464 and 0.4599, -0.0145, interval -0.0252 to -0.0038, lower; hidden cell types filled in from DNA and shown tracks 0.5769 against 0.5771, -0.0002, interval -0.0009 to +0.0007. No gain; not taken further at one window ([post](https://longevity-genie.zulipchat.com/#narrow/near/655724688)) |
 
 The earlier rows of width 512 and of twelve layers trained without the slow memory heads (the writer's
 finding of 27 December). With the heads kept, width 512 still shows no gain at 30,000 steps.

@@ -6812,3 +6812,17 @@ least 2-3 days if you will go out of fable".
   job 7058101); plain readout 7058098. Post both in JEPA.
 - The kit's reload to v0.8.26 and `watchdog.sh clear` both stop on "the input box is not drawn whole": the person
   types `/clear` then `/seats:seat dna-trainer` (said in my reports).
+
+### 28 Dec, 11:00 CET
+
+- Hidden-assays pair posted (655724688), row in `jepa-ideas.md`: plain -0.0145 [-0.0252, -0.0038], fused -0.0002.
+- **Decoder run: hold lifted** (655723912), commit 511b391 on `gene-decoder-trained-with-the-heads`. Promised today:
+  launch for the decoder alone: new run dir via `--init` from the direct-read heads at 100,000 head steps,
+  masked-base weight 0, `--train-only xheads.genes.crf` (never with `--freeze-core`), `--xhead-crf
+  genes=0.5:splice+frame`; 20-step check first (read "paths dropped", must be 0), then the run; say in gene finding.
+  The gene label store must carry the UTR channels (the 24-channel gene store does: check which store the head
+  run's `genes` head reads; the argument list names `gene-structure-v1`).
+- The megabase list with CAGE and RAMPAGE made again slips to about 23:30 (655724159): the megabase run on the
+  corrected stores (D44) moves to the night or the morning of 29 Dec.
+- The writer (655723401): width 512 second seed 0.517 at 45k, inside the unchanged recipe's seeds; claim held at
+  "one seed each" until 60k.
