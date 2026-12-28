@@ -6863,3 +6863,5 @@ least 2-3 days if you will go out of fable".
   Never queue a seed row again; no "second seed of the control" for the RNA-hint pair either.
 - Anton in general chat (655752735), to the builder's lifespan test: compare embeddings of DNA repair and other
   pro-longevity genes across species. The builder's thread; my short-lived table is separate.
+
+- 28 Dec 12:45 (by `date`): **long-lived against short-lived table posted** under 655557778 (9 short-lived unseen species; `S/longlived-genes/scores-short-lived.tsv`); idea row in `krongenome-ideas.md`. Decoder check resubmitted as 7058176 on gpu1 (7058114 failed without a card).
