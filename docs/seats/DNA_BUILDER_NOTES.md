@@ -2473,3 +2473,19 @@ when an earlier day matters; nothing in it is pending.
   against 0.446 on the plain readout; 0.577 for both where DNA and shown tracks are read together). Not taken
   further at one window. **(655721481):** corrected stores a little ahead of the old at 45,000 steps; a bank of 32
   windows and width 512 each about 0.015 above the best seed. It builds the decoder-alone run on 511b391 today.
+
+### State at 2026-12-28 12:13 CET: the ESM codon source landed (an old agent); the first RNA-hint result
+
+- **ESM C codon features as a JEPA source of their own (agent of 26 Dec, reported today):** branch
+  `esm-codon-store-as-jepa-source-on-run-code` a6bdbb1 (pushed by me), on 1e6d75f. Converter
+  `scripts/kron_dna/codon_store_to_tracks.py`; new store `hg38/esm-codons-v1-bin8` (94 GB, 128 channels, 1 % of
+  cells known, `known.u8`); `jtrack` reads kind `value_binned`, the loss runs on known cells only, a sparse
+  source draws windows with at least `min_known` (16) known cells. List
+  `$SCRATCH/kron-dna-build/esm-codon-source/sources-all-finest-esm-codons.json` (old stores; share 0.05, a
+  guess). Logs read by me: 68 passed (7030635), identity with the base on 18 sources (7034629; the first try in
+  7030635 had failed on a script error), 20-step check exit 0 (7034630). Handed to the trainer in JEPA as an
+  option, with its limits. **If asked: write the list on the corrected stores.**
+- **The trainer's first RNA-hint run (655748261):** trained with the hint genic F1 0.682 scored with it and 0.677
+  without, control 0.649; one seed, 10,000 head steps, human. The hint at scoring moves little: the pooled hint
+  is diffuse. Its next run takes a few deep samples of one tissue (`track:STORE:ID1,ID2`).
+- **Histone core store at 8 bases:** record written (7058094, exit 0); its verification 7058129 runs.
