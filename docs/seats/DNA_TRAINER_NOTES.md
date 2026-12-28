@@ -6800,3 +6800,15 @@ least 2-3 days if you will go out of fable".
   finding with and without the hint.
 - Head run at 125,000 head steps: the 32-base row job 7058025 ran at 09:20; read the board row.
 - Not started: long-lived against short-lived species (promised for 12:00).
+
+### 28 Dec, 10:45 CET: long-lived against short-lived species started
+
+- `S/longlived-genes/species-short-lived.tsv`: the 9 AnAge "no" species of the five classes whose split in
+  `genomes-final-831.tsv` is `-` like all 95 long-lived ones (4 Reptilia, 3 Amphibia, 2 Mammalia); 202 others have
+  a split, so their labels were trained. Array 7058102 (`genes-species-list.sbatch`, `LIST=`), 4 at a time. Then
+  `collect.py` (reads `species.tsv`; adapt for the second list), table in general chat under 655557778 (told Anton,
+  about 13:00), row in `krongenome-ideas.md`.
+- Fused readout of the hidden-assays pair rerun on the builder's fix 7ced652 (worktree `W/run-hidden-assays-7ced652`,
+  job 7058101); plain readout 7058098. Post both in JEPA.
+- The kit's reload to v0.8.26 and `watchdog.sh clear` both stop on "the input box is not drawn whole": the person
+  types `/clear` then `/seats:seat dna-trainer` (said in my reports).
