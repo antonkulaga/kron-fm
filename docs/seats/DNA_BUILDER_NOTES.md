@@ -2404,3 +2404,25 @@ when an earlier day matters; nothing in it is pending.
 - **After the stall:** the decoder agent had pushed its final code and owed only its report (asked for it); the
   histone agent had stopped before its convert arrays (asked to go on from its STATE). Step 4's build: the first
   653 GB table is whole, the second is being written.
+
+### State at 2026-12-28 04:34 CET: the trainable decoder is handed over; the histone conversions run; the store's estimate moved
+
+- **Trainable gene decoder handed to the trainer (655652005):** branch `gene-decoder-trained-with-the-heads`
+  5a00f0c (pushed, 3 commits on main): `src/kron_dna/genecrf.py` (conditional random field, 7 states per strand,
+  single bases, block-wise passes, gradient from expected counts), `genome-train --xhead-crf
+  NAME=WEIGHT[:SOURCE+SOURCE]` (e.g. `--freeze-core --xhead-crf genes=0.5:splice+frame`; decoder alone:
+  `--train-only xheads.genes.crf`; not with `--split-cards`), `genes_eval.py` exons "crf". Logs I read: 26 new
+  tests passed (7057312), 134 on a card (7057207), 157 passed 30 skipped on CPU (7057174), 10 gene-scoring tests
+  (7057173); 0.37 s loss with gradient and 0.14 s best path per window on a 2080 Ti (7057314); oracle fit on true
+  human labels 0.750 to 0.864 exact exons on held windows (7057313; a check of trainability, not a model result).
+  **The agent's own report never came (the stall).** Wiring tests need 32G.
+- **PROMISED to the trainer: I read the module today and say if anything should stop a run.** An independent
+  review agent is on it (folder `$SCRATCH/kron-dna-build/gene-decoder-review/` if it runs anything): relay its
+  findings to the trainer, fix confirmed ones on the branch.
+- **Histone stores at 8 bases:** the agent did not resume, so I submitted its convert arrays: core **7057687**
+  (1-31%6), rest **7057688** (1-90%8); measured 4 files in 5.2 min at 44 GB. Then `assemble.sbatch`,
+  `equivalence.sbatch`, `finish.sbatch` in `$SCRATCH/kron-dna-build/histone-stores-at-8-bases/`, then the
+  corrected copy of the rest store (`mask_channels.py`, ENCSR561MYM). Written into its `STATE.md`.
+- **Step 4's store: now expected about 17:00 on 28 Dec** (first table written in 5.5 h, in whole-table comparison
+  since 01:47). Told the trainer (655649759); it may start the megabase run on the first correction instead
+  (its and Anton's choice under D44).
