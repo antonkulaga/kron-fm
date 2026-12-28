@@ -2384,3 +2384,23 @@ when an earlier day matters; nothing in it is pending.
 - **Exact-cut ATAC-seq targets written and checked (job 7057268):** only channels 0-4 differ at 32 bases. Told the
   trainer (in tracks from raw reads).
 - **Agents alive in this session now:** corrected stores' step 4; the trainable decoder; histone stores at 8 bases.
+
+### State at 2026-12-28 04:19 CET: back after a stall (01:25 to 04:15); my ATAC-seq finding was half an artifact, corrected
+
+- **MY MISTAKE (corrected 655649547):** in `atac_kind.py` I compared AlphaGenome 2's ATAC-seq with the two
+  just-pipelines files as they are; the spread file sums to 150 times the exact-cut file and the measure takes a
+  logarithm. The pipelines' lead found it (655614492: the spread is centred, 75 before and 74 after; nothing left
+  out). On one scale (job 7057669, `atac_kind_same_scale.py`): spread 0.40 at 1 base and 0.79 at 32; exact 0.58
+  and 0.80. **So at 32 bases the kind does not matter and the board's row was fair; at 1 base the exact-cut target
+  is the right one.** The benchmark files were never affected (both versions are scaled to the old mean when
+  made). **This is the memory note "units and joins at a file boundary" again: compare value ranges of two files
+  before correlating logs of them.**
+- **The trainer's scoring (655612671):** AlphaGenome 2 at 32 bases 0.669 (spread) and 0.644 (exact); our 32 bp full
+  run 0.571 and 0.442; direct-read heads on the megabase JEPA 0.614 and 0.474; at 1 base AlphaGenome 2 0.342 and
+  0.520. Board rows show both targets by name. Anton's rule on resolution is D46.
+- **The pipelines' lead advises** summed counts per cell and a count loss for sparse tracks (68 % of 32-base cells
+  hold no cut); a correlation of logs moves by 0.3 with a scale change of 150. Passed on in the topic as a question
+  for the board.
+- **After the stall:** the decoder agent had pushed its final code and owed only its report (asked for it); the
+  histone agent had stopped before its convert arrays (asked to go on from its STATE). Step 4's build: the first
+  653 GB table is whole, the second is being written.
