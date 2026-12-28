@@ -6732,3 +6732,17 @@ least 2-3 days if you will go out of fable".
   `train.log` when the jobs start. Then gene finding with `genes_eval.py score --hint track:STORE` and without.
 - **Sweeper:** it now passes the node it found free to the submit script (`FN`, `SETTLE=0`) and tries twelve times;
   the 90 s gap had sent two readouts to full nodes (7056977, 7056979). Sweeper pid 3427296.
+
+### 28 Dec, 04:20 CET (by `date`): rows that die at their start are requeued; the hint pair
+
+- The 30,000-step batch ended about 04:00; the filler started the next rows (imputed-DNase-out pair 7057657 and
+  7057658, gene windows second seed 7057659, corrected 120k by rule 7057664) and skipped the two rules that the
+  corrected-stores reading (0.493) made false. Readouts of the batch started 04:00 on gpu1 to gpu3.
+- Row `gene-windows-60k` (7057660) died after 3 min on the triton file read (`target_info.py` not found), the same
+  fault as 7055837. `readouts.sh` now has `retry_failed_starts`: a row whose latest job is gone and whose folder
+  holds no `checkpoint.pt` goes back into the queue, twice at most (`Q/retried.txt`). Sweeper pid 2030128.
+- RNA-hint pair: hint run 7057266 (gpu7) at head step 4,000 at 04:17, about 50 min per 1,000 steps, end about
+  09:15. Its control 7057267 found no card in 30 min; resubmitted as 7057670 on gpu3 at 04:17, end about 12:45.
+- ATAC-seq against exact cuts (the builder's second target), 41 windows, 32 bases: AlphaGenome 2 0.644, our 32 bp
+  run 0.442, direct-read heads 0.474 (spread target: 0.669, 0.571, 0.614). Posted 655612671. D46 entered.
+- Head run at 110,000 head steps: 0.603 on 22 tracks at 32 bases (as at 100,000).
