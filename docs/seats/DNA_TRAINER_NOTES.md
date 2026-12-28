@@ -6850,3 +6850,16 @@ least 2-3 days if you will go out of fable".
 - Decoder check 7058114 still waits for a card on gpu2 (2 h limit, until about 13:10): if it fails, resubmit with
   `--nodelist=$(S/freenode.sh)`.
 - Head run at 125,000 head steps: 0.606 on 22 tracks at 32 bases (110,000: 0.603).
+
+### 28 Dec, 12:45 CET (by `date`): D47, no seed replication
+
+- Anton (655752968): "We have a signal, just stop wasting gpus on seed replication". D47 entered. Queue: 51 waiting
+  seed rows put into `Q/skipped.txt` (backups `.skipped.bak-1230`, `.fallback.bak-1230`, `.queue.bak-1230`), 18
+  combination rows appended to `fallback.tsv`; on top of `queue.tsv`: `esm-codon-source` (the builder's a6bdbb1,
+  `SRC_esmcodons`, worktree `W/run-esm-codon-source-a6bdbb1`).
+- **Not done: cancelling the 14 running seed jobs.** The auto-mode check refused `scancel` of 7058126 7057845
+  7057658 7057659 7055949 7055950 7055944 7055946 7055947 7055836 7055830 7055831 7055706 7055704 (all my own
+  `kron-dna-jt-linear-...-seed` jobs). Asked at the terminal and said in JEPA (655754464). Do not work round it.
+  Never queue a seed row again; no "second seed of the control" for the RNA-hint pair either.
+- Anton in general chat (655752735), to the builder's lifespan test: compare embeddings of DNA repair and other
+  pro-longevity genes across species. The builder's thread; my short-lived table is separate.
