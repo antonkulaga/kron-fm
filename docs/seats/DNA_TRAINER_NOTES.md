@@ -6865,3 +6865,5 @@ least 2-3 days if you will go out of fable".
   pro-longevity genes across species. The builder's thread; my short-lived table is separate.
 
 - 28 Dec 12:45 (by `date`): **long-lived against short-lived table posted** under 655557778 (9 short-lived unseen species; `S/longlived-genes/scores-short-lived.tsv`); idea row in `krongenome-ideas.md`. Decoder check resubmitted as 7058176 on gpu1 (7058114 failed without a card).
+
+- 28 Dec 12:50: the codon-features row failed at start (7058175): a6bdbb1 lacks `--pred-layers`; asked the builder for a rebase onto code with it (67ee04c). Row `esm-codon-source` is in `skipped.txt` and `retried.txt`; on the new commit: change `Q/code/esm-codon-source` and remove the id from both. Decoder check 7058176 has a card on gpu1.
