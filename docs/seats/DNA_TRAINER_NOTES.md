@@ -6884,3 +6884,5 @@ least 2-3 days if you will go out of fable".
 - 28 Dec 14:55: width 512 with cells of 32 bases runs out of memory on an 11 GB card (7058366, with a bank of 32). Both rows with that pair are skipped; it needs an A100 or a smaller window, so it is not run.
 
 - 28 Dec 15:00: imputed-DNase-masked run read: 0.4975 / 0.5149 against 0.4932 / 0.5103; told the builder (under 655593239). **New queue rows use `correctednoimputed`.** Bank 32 with track state 256 at 30k: 0.5051 (no gain over bank 32 alone, 0.5087).
+
+- 28 Dec 15:05: cancelled my job 7057664 ("...at-four-times-the-training-steps-by-rule"): the rule row started the same recipe, stores and seed as 7055773 (fallback row), a plain repeat (D47). Its folder keeps a 30k checkpoint and readout.
