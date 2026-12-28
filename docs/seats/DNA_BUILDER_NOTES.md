@@ -2503,3 +2503,20 @@ when an earlier day matters; nothing in it is pending.
   `$SCRATCH/kron-dna-build/species-embedding-lifespan/{mammals,birds}-full/analysis.md`; new bird ortholog table
   there. The scoring was changed once after a pilot (said in the post).
 - **Agents of this session still alive:** only the corrected stores' agent (step 4). All others have reported.
+
+### State at 2026-12-28 12:32 CET: Anton corrected the lifespan test; the right comparison is running (an agent)
+
+- **Anton (655752735), to my "negative result":** "it is not the way we compare, we take embeddings of DNA repair
+  and other prolongevity genes and compare them with each other to see if longevity species cluster or predicted
+  in any way". **My test used 489 unselected shared genes, so it did not answer his question.** Said so
+  (655755449) and promised the table in general chat.
+- **Agent started:** DNA repair genes (curated human list) and pro-longevity genes (GenAge, Open Genes), their
+  one-to-one orthologs (genes present in about 90 % of species allowed), the frozen megabase JEPA encoder at gene
+  starts, per gene and per set: clustering of long-lived species and prediction of the lifespan residual with
+  orders held out; **the deciding control is random gene sets of the same size**, plus the untrained encoder and
+  base composition; phylogeny controlled. Folder `$SCRATCH/kron-dna-build/longevity-genes-embedding/`
+  (`STATE.md`), code on `jepa-cross-species-lifespan`. Mammals first, then birds. **Owed to Anton: the table,
+  with the genes that carry most, under 655752735.**
+- **Anton (655752968, JEPA):** "We have a signal, just stop wasting gpus on seed replication". The trainer took
+  51 waiting seed rows out of the queue. For me: propose no seeds (as on 24 Dec).
+- **The trainer queued the ESM codon source run** (655753196): my list as it is, linear predictor, 30,000 steps.
