@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -162,6 +164,146 @@ def split_known(x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     return torch.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0), known
 
 
+_CELL_FDS: dict = {}
+_CELL_LOCK = threading.Lock()
+
+
+def _fd_room() -> int:
+    """How many descriptors of per-channel files a process keeps open: half of what it may open."""
+    try:
+        import resource
+
+        return max(64, int(resource.getrlimit(resource.RLIMIT_NOFILE)[0]) // 2)
+    except (ImportError, ValueError, OSError):
+        return 256
+
+
+def read_cell_file(path: str, a: int, n: int, dtype=np.float16) -> np.ndarray:
+    """Cells ``a:a + n`` of one channel's own file (a flat array, one value per store cell: a pre-binned store's
+    ``cells/<file>.target.f16``), read with ``os.pread`` at their offset, as :func:`kron_dna.xheads.read_rows`
+    reads the table. A window of one channel is a few kilobytes, where the same window of the store's table is
+    every channel's. The descriptor stays open (one per file and process, up to half the process's limit; past
+    that a file is opened for the read and closed). A file that ends before the window is an error: the full
+    table and the channel's file would then disagree on what the cells are."""
+    size = np.dtype(dtype).itemsize
+    key = (os.getpid(), path)
+    fd = _CELL_FDS.get(key)
+    own = False
+    if fd is None:
+        with _CELL_LOCK:
+            fd = _CELL_FDS.get(key)
+            if fd is None:
+                fd = os.open(path, os.O_RDONLY)
+                if len(_CELL_FDS) < _fd_room():
+                    _CELL_FDS[key] = fd
+                else:
+                    own = True
+    try:
+        want, at = n * size, a * size
+        buf = os.pread(fd, want, at)
+        while len(buf) < want:
+            more = os.pread(fd, want - len(buf), at + len(buf))
+            if not more:
+                raise OSError(f"{path}: ends before cell {a + n}")
+            buf += more
+    finally:
+        if own:
+            os.close(fd)
+    return np.frombuffer(buf, dtype=dtype)
+
+
+class ChannelDraw:
+    """Which channels of one large store a step reads (Anton, 28 Dec 2026: a store of 19,214 RNA-seq samples;
+    a window of all of them is 157 MB at 131,072 bases and 1.2 GB at a megabase). ``count`` channels are drawn
+    anew for each window; the others are left unread, read zero and count as not covered in that step, which
+    is what a channel whose source does not cover the window already is.
+
+    - A channel and its strand partner (ids ending ``_P`` and ``_M``, the store's ``swap``) are one unit and
+      are drawn together; an unstranded channel is a unit of its own. Units are drawn without replacement,
+      each with the same chance: ``count`` channels are ``round(count * units / channels)`` units, so a store
+      of pairs gives ``count / 2`` pairs and an unstranded store ``count`` channels, the same number each step.
+    - A channel the store's record marks as masked (a ``masked`` entry of its track, as the stores with held-out
+      biosamples carry) is never drawn, and neither is its strand partner.
+    - ``by``: a field of the store's ``samples.json`` (``channels``: one row per channel, in the store's order;
+      ``biosample_term``, a tissue). The draw then goes round the field's values: one unit of each value, in a
+      random order, then a second of each, until the count is reached, so a step sees as many values as it has
+      room for and a value with few channels is not crowded out by one with thousands.
+
+    The drawn channels are read from the store's per-channel files (``cells/<file>.target.f16``, named by the
+    track's ``file``), which the store's builder leaves beside the table; a store without them cannot draw."""
+
+    def __init__(self, st, name: str, count: int, by: str | None = None) -> None:
+        if getattr(st, "kind", "") != "tracks_binned" or not getattr(st, "path", None):
+            raise ValueError(f"{name}: channels are drawn from a pre-binned track store on disk")
+        if int(count) < 1:
+            raise ValueError(f"{name}: draw {count}: at least one channel")
+        path = Path(st.path)
+        tracks = json.loads((path / "binned.json").read_text()).get("tracks") or []
+        c = len(st.ids)
+        if len(tracks) != c:
+            raise ValueError(f"{name}: its record names {len(tracks)} tracks for {c} channels")
+        files = [str(t.get("file") or "") for t in tracks]
+        there = {e.name for e in os.scandir(path / "cells")} if (path / "cells").is_dir() else set()
+        missing = [f for f in files if f"{f}.target.f16" not in there]
+        if missing:
+            raise ValueError(f"{name}: {len(missing)} of {c} channels have no file of their own in {path.name}/cells "
+                             f"(first: {missing[:3]}): such a store is read whole, it cannot draw")
+        self.name, self.count, self.by = name, int(count), by
+        self.paths = [str(path / "cells" / f"{f}.target.f16") for f in files]
+        self.masked = np.array([bool(t.get("masked")) for t in tracks], dtype=bool)
+        swap = np.asarray(st.swap, dtype=np.int64)
+        first = np.flatnonzero(np.arange(c) <= swap)                    # a unit's first channel
+        first = first[~(self.masked[first] | self.masked[swap[first]])]
+        if not len(first):
+            raise ValueError(f"{name}: every channel is masked in its record: nothing to draw")
+        self.first, self.second = first, swap[first]                    # second == first: unstranded
+        paired = self.second != self.first
+        self.eligible = int(len(first) + paired.sum())                  # channels that can be drawn
+        self.take = int(min(len(first), max(1, round(self.count * len(first) / self.eligible))))
+        self.stratum, self.values = None, []
+        if by:
+            f = path / "samples.json"
+            rows = json.loads(f.read_text()).get("channels") if f.exists() else None
+            if not rows or len(rows) != c:
+                raise ValueError(f"{name}: draw_by {by!r} needs samples.json with one row per channel "
+                                 f"({0 if not rows else len(rows)} rows for {c} channels)")
+            if any(r.get("id") not in (None, i) for r, i in zip(rows, st.ids)):
+                raise ValueError(f"{name}: samples.json lists other channels than the store, or in another order")
+            if not any(by in r for r in rows):
+                raise ValueError(f"{name}: samples.json has no field {by!r}; it has {sorted(rows[0])}")
+            labels = [str(rows[k].get(by, "")) for k in first]
+            self.values = sorted(set(labels))
+            at = {v: j for j, v in enumerate(self.values)}
+            self.stratum = np.array([at[v] for v in labels], dtype=np.int64)
+
+    def draw(self, rng: np.random.Generator) -> np.ndarray:
+        """The channels of one window, increasing; with every unit's partner, so the other strand reads the
+        same channels."""
+        n = len(self.first)
+        if self.take >= n:
+            u = np.arange(n)
+        elif self.stratum is None:
+            u = rng.choice(n, self.take, replace=False)
+        else:
+            # round the values: a unit's place within its own value (a random order), then a random order
+            # among the units of one place; the first ``take`` of that order
+            r = rng.random(n)
+            order = np.lexsort((r, self.stratum))
+            start = np.r_[0, np.flatnonzero(np.diff(self.stratum[order])) + 1]
+            sizes = np.diff(np.r_[start, n])
+            place = np.empty(n, dtype=np.float64)
+            place[order] = np.arange(n) - np.repeat(start, sizes)
+            u = np.argpartition(place + rng.random(n), self.take - 1)[:self.take]
+        return np.unique(np.concatenate([self.first[u], self.second[u]]))
+
+    def words(self) -> str:
+        return (f"{self.name}: {self.take} of {len(self.first)} "
+                + ("channels" if self.eligible == len(self.first) else "strand pairs or unstranded channels")
+                + " drawn for each window"
+                + (f", round the {len(self.values)} values of {self.by}" if self.by else "")
+                + (f"; {int(self.masked.sum())} masked in the record, never drawn" if self.masked.any() else ""))
+
+
 class TrackTable:
     """The measured tracks of a window as one table: every channel of the given track stores, on cells of ``cell``
     bases. Two kinds of store are read: pre-binned ones (kind ``tracks_binned``,
@@ -179,12 +321,20 @@ class TrackTable:
 
     ``cell`` is the table's own cell, which may be finer than the DNA encoder's: a sharp assay is read at 32 bases
     (Anton, 18 Dec: ATAC at 32 bp or lower) while the encoder steps at 64; the model then takes ``sub`` table cells
-    per encoder cell (:func:`fold_cells`)."""
+    per encoder cell (:func:`fold_cells`).
+
+    ``draw`` (``{store name: channels}``): those stores give only a drawn subset of their channels to each window
+    (:class:`ChannelDraw`; ``draw_by``: ``{store name: a field of its samples.json}``, or one field for all of
+    them). The table keeps one column per channel as before: :meth:`draw` names a window's channels,
+    :meth:`read` with them reads those alone, from the store's per-channel files, and leaves every other channel
+    of such a store zero and not covered. Without ``draw`` nothing changes. :meth:`read_columns` reads any chosen
+    columns, for a readout that scores channels a step did not draw."""
 
     KINDS = ("tracks_binned", "tracks", "cpg_sites", "value_binned")
     PER_BASE = ("tracks", "cpg_sites")
 
-    def __init__(self, stores: dict, cell: int = 64, finest: int | None = None) -> None:
+    def __init__(self, stores: dict, cell: int = 64, finest: int | None = None, draw: dict | None = None,
+                 draw_by: dict | str | None = None, draw_seed: int = 0) -> None:
         """``finest``: read every store at its own resolution instead of the cell's (Anton, 18 Dec: "if we have
         finer resolution why do we make them larger"): a store binned finer than the cell keeps its bins, down to
         ``finest`` bases (a per-base store is averaged to that; 1 keeps single bases), and each cell's sub-bins
@@ -223,15 +373,70 @@ class TrackTable:
         self.features = [c * k for c, k in zip(self.channels, self.subs)]
         self.n = int(sum(self.features))
         self.grid = int(np.lcm.reduce([self.cell] + self.bins))   # windows start on it
+        self.starts = [int(v) for v in np.cumsum([0] + self.features[:-1])]   # a store's first column
+        draw = dict(draw or {})
+        unknown = [n for n in draw if n not in self.names]
+        if unknown:
+            raise ValueError(f"draw names {unknown}, which are no stores of this table ({self.names})")
+        if isinstance(draw_by, dict) and [n for n in draw_by if n not in draw]:
+            raise ValueError(f"draw_by names {[n for n in draw_by if n not in draw]}, which draw does not")
+        by = (lambda n: draw_by.get(n)) if isinstance(draw_by, dict) else (lambda n: draw_by)
+        self.draws = {self.names.index(n): ChannelDraw(self.stores[self.names.index(n)], n, k, by(n))
+                      for n, k in draw.items()}
+        self.draw_seed = int(draw_seed)
 
     @classmethod
-    def open(cls, spec: list[str], cell: int = 64, finest: int | None = None) -> "TrackTable":
+    def open(cls, spec: list[str], cell: int = 64, finest: int | None = None, draw: dict | None = None,
+             draw_by: dict | str | None = None, draw_seed: int = 0) -> "TrackTable":
         """``spec``: ``NAME:PATH`` per store."""
         stores = {}
         for s in spec:
             name, path = s.split(":", 1)
             stores[name] = CpgSites(path) if (Path(path) / "cpg.json").exists() else XH.open_store(path)
-        return cls(stores, cell, finest)
+        if not draw:
+            return cls(stores, cell, finest)
+        return cls(stores, cell, finest, draw, draw_by, draw_seed)
+
+    def draw(self, rng: np.random.Generator | None = None, at: int = 0, flip: bool = False) -> dict | None:
+        """The channels one window reads of each drawing store, ``{store index: channels, increasing}``, for
+        :meth:`read`'s ``picked``; None for a table that draws nothing (it consumes no random number then).
+        ``rng``: the caller's generator (a training worker's: each window its own draw, reproducible from the
+        worker's seed). Without one the draw is a fixed function of the window (``draw_seed``, ``at``, the
+        strand): a held-out window read twice reads the same channels."""
+        if not self.draws:
+            return None
+        if rng is None:
+            rng = np.random.default_rng([self.draw_seed, int(at), int(bool(flip))])
+        return {i: d.draw(rng) for i, d in self.draws.items()}
+
+    def _drawn(self, i: int, ch: np.ndarray, at: int, length: int, flip: bool) -> tuple[np.ndarray, np.ndarray]:
+        """``(rows [cells, sub, k] float32, covered [k])`` of the channels ``ch`` of drawing store ``i``, as
+        :meth:`read` gives those columns when it reads the whole store (the same operations on the same
+        numbers, so the values are the same bits), from the channels' own files."""
+        st, c, b, rb, sub = self.stores[i], self.channels[i], self.bins[i], self.read_bins[i], self.subs[i]
+        d = self.draws[i]
+        ch = np.asarray(ch, dtype=np.int64)
+        one = len(ch) == 1                 # a single column would be averaged in another order: read it twice
+        if one:
+            ch = np.repeat(ch, 2)
+        src = np.asarray(st.swap, dtype=np.int64)[ch] if flip else ch       # the other strand: from the partner
+        n = length // b
+        rows = np.empty((n, len(ch)), dtype=np.float32)
+        for j, k in enumerate(src):
+            rows[:, j] = read_cell_file(d.paths[int(k)], at // b, n)
+        if flip:
+            # column-major, as the whole read's flipped table is (numpy lays ``rows[::-1][:, swap]`` out so): the
+            # mean below then adds a cell's values in the same order, and the result is the same to the last bit
+            rows = np.asfortranarray(rows[::-1] * np.asarray(st.flip_gain, dtype=np.float32)[ch])
+        gaps = getattr(st, "gaps", None)
+        ok = np.array([not bool(((gaps[int(k)][:, 0] < at + length) & (gaps[int(k)][:, 1] > at)).any())
+                       for k in src], dtype=bool) if gaps else np.ones(len(ch), dtype=bool)
+        if b < rb:
+            rows = rows.reshape(length // rb, rb // b, len(ch)).mean(1)
+        elif b > rb:
+            rows = np.repeat(rows, b // rb, axis=0)
+        rows = (rows * ok[None, :]).reshape(length // self.cell, sub, len(ch))
+        return (rows[:, :, :1], ok[:1]) if one else (rows, ok)
 
     def _dense(self, st, at: int, length: int, flip: bool) -> np.ndarray:
         """A per-base store's targets of the window, ``[length, T]`` float32."""
@@ -239,13 +444,22 @@ class TrackTable:
         consts = (torch.as_tensor(np.asarray(v)) for v in (st.scales, st.nonzero_mean, st.is_rna))
         return XH.targets_of(u8, *consts).numpy()
 
-    def read(self, at: int, length: int, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    def read(self, at: int, length: int, flip: bool = False, picked: dict | None = None,
+             only: set | None = None) -> tuple[np.ndarray, np.ndarray]:
         """``(x [length / cell, columns] float32, covered [columns] bool)`` of global bases ``at:at + length``;
         a store's columns are its channels, or with ``finest`` its channels at each sub-bin of the cell (sub-bin
         after sub-bin, each all channels). ``flip``: the other strand (rows reversed, each channel its strand
         partner's, in this channel's units), as the stores' own ``window(flip=True)``. A channel whose source does
         not cover the window reads zero and is not ``covered`` (pre-binned stores record that; a per-base store's
-        channels count as covered). A value store's cell with no value reads NaN (see the class)."""
+        channels count as covered). A value store's cell with no value reads NaN (see the class).
+
+        ``picked`` (:meth:`draw`): of each drawing store named in it, these channels alone are read (with
+        ``flip`` each from its partner's file, so a draw that holds both strands of a pair reads the pair
+        swapped); the store's other channels stay zero and are not ``covered``. A drawing store ``picked`` does
+        not name, and every store when ``picked`` is None, is read whole, as a table without drawing reads it.
+        ``only``: the stores (by index) to read at all; the others stay zero and not covered."""
+        if picked and [i for i in picked if i not in self.draws]:
+            raise ValueError(f"picked names stores {[i for i in picked if i not in self.draws]} that do not draw")
         if at % self.grid or length % self.grid:
             raise ValueError(f"a window at {at} of {length} bases is off the table's {self.grid}-base grid")
         cells = length // self.cell
@@ -253,6 +467,20 @@ class TrackTable:
         cov = np.ones(self.n, dtype=bool)
         k = 0
         for i, (st, c, b, rb, sub) in enumerate(zip(self.stores, self.channels, self.bins, self.read_bins, self.subs)):
+            if only is not None and i not in only:
+                cov[k:k + sub * c] = False
+                k += sub * c
+                continue
+            if picked is not None and i in picked:
+                cov[k:k + sub * c] = False
+                ch = np.asarray(picked[i], dtype=np.int64)
+                if len(ch):
+                    rows, ok = self._drawn(i, ch, at, length, flip)
+                    for s_ in range(sub):                          # a cell's sub-bins side by side
+                        out[:, k + s_ * c + ch] = rows[:, s_]
+                        cov[k + s_ * c + ch] = ok
+                k += sub * c
+                continue
             if st.kind == "value_binned":
                 rows = np.asarray(XH.read_rows(st.fraction, at // b, at // b + length // b), dtype=np.float32)
                 if flip:                                           # the other strand: reversed, each from its partner
@@ -303,6 +531,44 @@ class TrackTable:
             k += sub * c
         return out, cov
 
+    def read_columns(self, at: int, length: int, cols, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        """``(x [length / cell, len(cols)] float32, covered [len(cols)])``: the table's columns ``cols`` of the
+        window, as :meth:`read` of the whole table gives them. Of a drawing store only the channels behind
+        ``cols`` are read (from their own files), and a store that holds none of ``cols`` is not read at all:
+        what a readout scores on channels a step did not draw, or on all of them a chunk of columns at a time
+        (:meth:`column_chunks`)."""
+        cols = np.asarray(cols, dtype=np.int64)
+        if len(cols) and (cols.min() < 0 or cols.max() >= self.n):
+            raise ValueError(f"columns outside the table's {self.n}")
+        if not self.draws:
+            x, cov = self.read(at, length, flip)
+            return x[:, cols], cov[cols]
+        out = np.zeros((length // self.cell, len(cols)), dtype=np.float32)
+        cov = np.zeros(len(cols), dtype=bool)
+        rest = np.ones(len(cols), dtype=bool)
+        for i in self.draws:
+            lo, c, sub = self.starts[i], self.channels[i], self.subs[i]
+            mine = np.flatnonzero((cols >= lo) & (cols < lo + sub * c))
+            rest[mine] = False
+            if not len(mine):
+                continue
+            ch, at_ = np.unique((cols[mine] - lo) % c, return_inverse=True)
+            rows, ok = self._drawn(i, ch, at, length, flip)
+            out[:, mine] = rows[:, (cols[mine] - lo) // c, at_]
+            cov[mine] = ok[at_]
+        if rest.any():                                             # the other stores: read whole, then cut
+            stores = {i for i in range(len(self.stores)) if i not in self.draws
+                      and ((cols[rest] >= self.starts[i]) & (cols[rest] < self.starts[i] + self.features[i])).any()}
+            x, cv = self.read(at, length, flip, picked={i: np.zeros(0, dtype=np.int64) for i in self.draws},
+                              only=stores)
+            out[:, rest], cov[rest] = x[:, cols[rest]], cv[cols[rest]]
+        return out, cov
+
+    def column_chunks(self, chunk: int = 1024):
+        """Every column of the table, ``chunk`` at a time (index arrays for :meth:`read_columns`)."""
+        for a in range(0, self.n, int(chunk)):
+            yield np.arange(a, min(a + int(chunk), self.n))
+
     def known_cells(self, at: int, length: int) -> int:
         """How many of the window's cells hold a value of any value store (its strand does not change the
         count). Read from a store's ``known.u8`` (one byte per store cell, 1 = some channel has a value) where
@@ -347,7 +613,12 @@ class _ResConv(nn.Module):
 class RunningNorm(nn.Module):
     """Per channel: (x - mean) / std with running statistics, in training and in evaluation alike. A batch is one
     or a few windows, so batch statistics would centre every window on itself; the running ones are the genome's.
-    :meth:`calibrate` sets them from a sample before training; ``momentum`` then follows the data."""
+    :meth:`calibrate` sets them from a sample before training; ``momentum`` then follows the data.
+
+    ``observed`` (a table that draws channels, :class:`ChannelDraw`): which channels each row measured,
+    ``[B, n]`` or ``[n]`` bool. A channel's statistics then follow its measured rows alone and stay as they are
+    in a step that did not read it: a channel drawn in one step of 75 reads zero in the other 74, and those
+    zeros are no measurement. Without it every value counts, as before."""
 
     def __init__(self, n: int, momentum: float = 0.01) -> None:
         super().__init__()
@@ -367,6 +638,8 @@ class RunningNorm(nn.Module):
         per-CpG methylation has 54,000 columns: eight windows at once do not fit an 11 GB card)."""
         n, tot, sq = 0, None, None
         for x in chunks:
+            if isinstance(x, tuple):
+                raise TypeError("chunks with a mask of measured channels go to calibrate_observed")
             flat = x.reshape(-1, x.shape[-1])
             a, b = flat.sum(0, dtype=torch.float64), flat.square().sum(0, dtype=torch.float64)
             tot, sq = (a, b) if tot is None else (tot + a, sq + b)
@@ -375,12 +648,58 @@ class RunningNorm(nn.Module):
         self.mean.copy_(mean)
         self.var.copy_(((sq / n - mean.square()) * (n / max(n - 1, 1))).clamp_min(0))
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    @torch.no_grad()
+    def calibrate_observed(self, chunks) -> int:
+        """As :meth:`calibrate_from`, each chunk with the channels it measured: ``(x [..., n], observed [n])``
+        pairs. A channel's mean and variance are over the chunks that measured it; one that no chunk measured
+        keeps the values it has. Returns how many channels were set."""
+        dev = self.mean.device
+        cnt = torch.zeros_like(self.mean, dtype=torch.float64)
+        tot, sq = torch.zeros_like(cnt), torch.zeros_like(cnt)
+        for x, obs in chunks:
+            flat = x.reshape(-1, x.shape[-1])
+            at = obs.to(dev).nonzero().squeeze(1)
+            got = flat[:, at]
+            tot[at] += got.sum(0, dtype=torch.float64)
+            sq[at] += got.square().sum(0, dtype=torch.float64)
+            cnt[at] += flat.shape[0]
+        seen = cnt > 0
+        n = cnt.clamp_min(1)
+        mean = tot / n
+        var = ((sq / n - mean.square()) * (n / (n - 1).clamp_min(1))).clamp_min(0)
+        self.mean.copy_(torch.where(seen, mean.to(self.mean.dtype), self.mean))
+        self.var.copy_(torch.where(seen, var.to(self.var.dtype), self.var))
+        return int(seen.sum())
+
+    @torch.no_grad()
+    def _follow(self, x: torch.Tensor, observed: torch.Tensor) -> None:
+        obs = observed.to(x.device)
+        x = x.reshape(-1, *x.shape[-2:]) if x.dim() > 2 else x.unsqueeze(0)        # [B, cells, n]
+        obs = obs.expand(x.shape[0], -1) if obs.dim() == 1 else obs
+        cnt = torch.zeros_like(self.mean, dtype=torch.float64)
+        tot, sq = torch.zeros_like(cnt), torch.zeros_like(cnt)
+        for row, ob in zip(x, obs):                    # a row's measured columns only: no table-wide copy
+            at = ob.nonzero().squeeze(1)
+            got = row[:, at].float()
+            tot[at] += got.sum(0, dtype=torch.float64)
+            sq[at] += got.square().sum(0, dtype=torch.float64)
+            cnt[at] += row.shape[0]
+        at = (cnt > 0).nonzero().squeeze(1)
+        n = cnt[at]
+        mean = tot[at] / n
+        var = ((sq[at] / n - mean.square()) * (n / (n - 1).clamp_min(1))).clamp_min(0)
+        self.mean[at] = torch.lerp(self.mean[at], mean.to(self.mean.dtype), self.momentum)
+        self.var[at] = torch.lerp(self.var[at], var.to(self.var.dtype), self.momentum)
+
+    def forward(self, x: torch.Tensor, observed: torch.Tensor | None = None) -> torch.Tensor:
         if self.training:
-            with torch.no_grad():
-                flat = x.reshape(-1, x.shape[-1]).float()
-                self.mean.lerp_(flat.mean(0), self.momentum)
-                self.var.lerp_(flat.var(0), self.momentum)
+            if observed is not None:
+                self._follow(x, observed)
+            else:
+                with torch.no_grad():
+                    flat = x.reshape(-1, x.shape[-1]).float()
+                    self.mean.lerp_(flat.mean(0), self.momentum)
+                    self.var.lerp_(flat.var(0), self.momentum)
         return (x - self.mean) / torch.sqrt(self.var + 1e-4)
 
 
@@ -440,21 +759,25 @@ class TrackEncoder(nn.Module):
             return torch.where(self.signed, x, x.clamp_min(0).log1p_())
         return x.clamp_min(0).log1p_()
 
-    def normalised(self, x: torch.Tensor) -> torch.Tensor:
+    def normalised(self, x: torch.Tensor, observed: torch.Tensor | None = None) -> torch.Tensor:
         """The table as the encoder's first layer reads it: :meth:`features`, centred and scaled by the running
-        statistics (signed columns as they come)."""
+        statistics (signed columns as they come). ``observed`` ``[B, channels]`` bool (a table that draws
+        channels): the channels each row measured, the only ones whose running statistics this call moves
+        (:class:`RunningNorm`); a channel it did not measure still comes back as its zero centred and scaled,
+        which :meth:`forward`'s ``covered`` then sets to 0."""
         f = self.features(x)
-        x = self.inorm(f)
+        x = self.inorm(f) if observed is None else self.inorm(f, observed.repeat(1, self.sub))
         if bool(self.signed.any()):                               # signed columns arrive standardised
             x = torch.where(self.signed, f, x)
         return x
 
-    def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None, normalised: bool = False
-                ) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None, normalised: bool = False,
+                observed: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
         """``core``: for kind ``core``, the DNA encoder's core as a function of cells ``[B, cells, d_dna]``
-        (:func:`core_states` on the DNA model). ``normalised``: ``x`` is already :meth:`normalised`."""
+        (:func:`core_states` on the DNA model). ``normalised``: ``x`` is already :meth:`normalised`.
+        ``observed``: for :meth:`normalised`, when this call does it."""
         if not normalised:
-            x = self.normalised(x)
+            x = self.normalised(x, observed)
         if covered is not None:                                   # an uncovered channel reads as its genome mean
             x = x * covered.repeat(1, self.sub).unsqueeze(1).to(x.dtype)
         if self.kind == "fixed":
@@ -487,7 +810,10 @@ class TrackFuse(nn.Module):
     ``xn [B, cells, columns]`` (normalised, :meth:`TrackEncoder.normalised`) and ``visible [columns]`` give
     ``[B, cells, d_dna]`` to add to the DNA cells before the core: a linear map of the visible columns, plus one
     vector that says which columns are visible, so the model knows what it is asked to predict. Both start at
-    zero: at the start, and whenever nothing is visible, the model is the DNA encoder alone."""
+    zero: at the start, and whenever nothing is visible, the model is the DNA encoder alone.
+
+    ``visible`` may be ``[B, columns]``, each row its own (a table that draws channels shows a row only the
+    channels that row read): the result is the same as calling each row with its own mask."""
 
     def __init__(self, columns: int, d_dna: int, d_which: int = 32) -> None:
         super().__init__()
@@ -499,16 +825,38 @@ class TrackFuse(nn.Module):
 
     def forward(self, xn: torch.Tensor, visible: torch.Tensor) -> torch.Tensor:
         v = visible.to(xn.dtype)
+        if v.dim() == 2:                                          # a mask per row
+            return self.inp(xn * v.unsqueeze(1)) + self.out(torch.tanh(self.which(v))).unsqueeze(1)
         return self.inp(xn * v) + self.out(torch.tanh(self.which(v)))
 
 
-def hide_mask(groupings: list, rng: np.random.Generator, dna_only: float = 0.3) -> np.ndarray:
+def hide_mask(groupings: list, rng: np.random.Generator, dna_only: float = 0.3,
+              present: np.ndarray | None = None) -> np.ndarray:
     """Which columns a step shows the model, ``[columns]`` bool. ``groupings``: one or more ``[columns]`` int
     arrays, each a way to cut the columns into groups that are hidden or shown whole (by assay: the store; by
     cell type: the biosample across stores). With probability ``dna_only`` nothing is shown (the model reads
     DNA alone and predicts every track). Otherwise one grouping is drawn, among those with two groups or more,
-    and a random part of its groups is shown, at least one shown and at least one hidden."""
+    and a random part of its groups is shown, at least one shown and at least one hidden.
+
+    ``present`` ``[columns]`` bool (a table that draws channels): the columns this step read. The groups are
+    then those of the present columns alone: a grouping counts when two of its groups are present, at least one
+    present group is shown and one hidden, and no column the step did not read is shown."""
     n = len(groupings[0])
+    if present is not None:
+        present = np.asarray(present, dtype=bool)
+        if rng.random() < dna_only:
+            return np.zeros(n, dtype=bool)
+        usable = [g for g in groupings if len(np.unique(g[present])) >= 2]
+        if not usable:
+            return np.zeros(n, dtype=bool)
+        g = usable[int(rng.integers(len(usable)))]
+        ids = np.unique(g[present])
+        shown = rng.random(len(ids)) < rng.uniform(0.2, 0.8)
+        if shown.all():
+            shown[int(rng.integers(len(ids)))] = False
+        if not shown.any():
+            shown[int(rng.integers(len(ids)))] = True
+        return np.isin(g, ids[shown]) & present
     if rng.random() < dna_only:
         return np.zeros(n, dtype=bool)
     usable = [g for g in groupings if len(np.unique(g)) >= 2]
