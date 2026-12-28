@@ -2575,3 +2575,22 @@ when an earlier day matters; nothing in it is pending.
 - **This session now runs kit v0.8.26** (reloaded); base rules reread: a fact of live state is rechecked just before
   posting and said "as of"; a date is an ETA, not a commitment; a classifier refusal with no rule is filed urgent
   with the organisation's tooling seat.
+
+### State at 2026-12-28 16:32 CET: four rows for the trainer's small-card queue
+
+- **The trainer asked for rows (655807909; no seeds, by Anton's ruling).** Its base: bank of 32, the corrected list
+  with imputed DNase masked, linear predictor, 60,000 steps. **Sent four (655812799):**
+  - one code: branch `one-window-options-of-28-dec-on-the-linear-predictor-code` **1264e80** (pushed) = 67ee04c +
+    codon source (7c92662, da30c76) + `--focus-draws` (a95f2ce) + `--pred-reads pre`; two conflicts resolved by me
+    (`Source.draw` keeps both the known-cells minimum and the focus candidates; the predictor entry line); tests
+    job 7058535: 97 passed, 1 skipped (a card).
+  - lists in `$SCRATCH/kron-dna-build/move-to-corrected-tracks/`:
+    `sources-all-finest-corrected-20261227-imputed-dnase-out-windows-where-genes-are.json` (with `--focus-draws 8`),
+    `…-core-histone-marks-at-8-bases.json` (the `chip492b` store swapped for `chip-histone-core-v1-bin8`),
+    `…-with-protein-codon-features.json` (19th source `protein`, share 0.05); the fourth row is `--pred-reads pre`
+    on the base list.
+  - corrected in a second post: the histone row gives 8 times more columns (3,936 for 492), not 16.
+- **Sidecars of `chip-histone-core-v1-bin8`:** `samples.json` and `sample-kinds.json` hard-linked from the 128
+  store by me (same channels in the same order; the training code does not read them). Do the same for the rest
+  store when it is finished.
+- **Owed to the trainer:** the learned sample embedding (not built; next after tonight's stores).
