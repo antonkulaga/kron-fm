@@ -6826,3 +6826,14 @@ least 2-3 days if you will go out of fable".
   corrected stores (D44) moves to the night or the morning of 29 Dec.
 - The writer (655723401): width 512 second seed 0.517 at 45k, inside the unchanged recipe's seeds; claim held at
   "one seed each" until 60k.
+
+### 28 Dec, 11:25 CET: the decoder-alone check is submitted
+
+- `S/jepaheads/decoder-alone.sbatch` (env `OUT STEPS [STOP] [DRY=1]`): the first stretch's argument list of the
+  direct-read long head run with init = its `checkpoint-step100000.pt`, window 131,072, `--freeze-core` out,
+  `--mlm-weight 0 --train-only xheads.genes.crf --xhead-crf genes=0.5:splice+frame`, code `W/run-crf-511b391`.
+  The dry run showed the changed arguments as meant. **20-step check: job 7058114** (no node had an idle card; it
+  waits up to 2 h), out `S/jepaheads/direct-read/gene-decoder-trained-alone-on-the-direct-read-heads-at-100000.check-20-steps`.
+  Read in its `train.log`: that only the decoder trains, the "paths dropped" count (must be 0), memory and step time.
+  Then the run: same script without `STOP`, `STEPS=5000`, `OUT=...-at-100000`; then `genes_eval.py score` (rows
+  "crf" beside the hand-set decoder); post in gene finding; row in `krongenome-ideas.md` (under Not yet tested now).
