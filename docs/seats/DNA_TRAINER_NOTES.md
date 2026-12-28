@@ -6943,3 +6943,5 @@ least 2-3 days if you will go out of fable".
   read-back: one run on the bank-of-32 base with it added, 60,000 steps.
 
 - 28 Dec 20:10: new handoff `S/handoff-28dec-2010.md` handed to my seat (replaces the 04:30 one). Context 60 %.
+
+- 28 Dec 20:25 (by `date`): Anton (655857523): "for predictor we use KronLSTM and not linear or mlp". True for the megabase runs (manifest of 7032856: predictor kind kronlstm, track encoder kronlstm). One-window: linear 0.500, MLP 0.438, KronLSTM 0.424 / 0.424 / 0.414 (`probe-kronlstm-predictor-sizes-30k.json`, `probe-six-option-arms-30k.json`). **The linear predictor was never run at megabase.** Proposed in my reply (655857...) for the megabase restart; it is Anton's go, in the recipe post (D44).
