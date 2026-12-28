@@ -6927,3 +6927,17 @@ least 2-3 days if you will go out of fable".
 - Announced next, one run each on a small card: the decoder trained together with the gene head (not frozen;
   `--xhead-crf genes=0.5:splice+frame` without `--train-only`, the builder: `--freeze-core` then), and the decoder
   on the 32 bp full run.
+
+### 28 Dec, 20:00 CET (by `date`): Anton doubts the summary; astra audits
+
+- Anton (655854892, to astra): "something is fishy in trainer answer: I remember that schedule free adam and wider
+  tracks were really working well, now it says no gain, can you independently examine today and yesterday
+  experiments and results". Answered (655855442) with the Schedule-Free and width rows and my account's weak
+  points. **Lesson: a day summary must carry the earlier result when today's contradicts it, and name the
+  schedule; "no gain" alone reads as a mistake.**
+- **The reference (seed zero, 0.5004) is the best of its four seeds (0.484, 0.490, 0.488):** every "difference to
+  the reference" is about 0.01 pessimistic against a typical seed. Say it in tables from now on; consider giving
+  the seed mean (0.4905) as a second reference column.
+- Help astra with whatever it asks to rerun or export; do not defend, check.
+- recount3: the builder starts the first store tonight (GTEx, 32 tissues, coverage at 8 bases; 655854388); on its
+  read-back: one run on the bank-of-32 base with it added, 60,000 steps.
