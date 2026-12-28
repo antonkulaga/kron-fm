@@ -2709,3 +2709,34 @@ when an earlier day matters; nothing in it is pending.
 - **Open helpers:** five human stores from raw reads (`stores-from-raw-reads/`; the copy job 7058791 ended, so its
   remaining RNA-seq parts can be submitted); channel drawing (`jepa-draws-channels/`; **found: the megabase run
   peaks at 37.6 GB of 40, so it cannot take a dense column per new sample**); longevity gene sets (at its report).
+
+### State at 2026-12-28 23:45 CET: back after a stall (20:50 to 23:40); the dog store handed over; times given to Anton
+
+- **Dog RNA-seq store DONE and handed to the trainer (655913494):**
+  `tracks/clup_roscfam10/rnaseq-from-raw-reads-v1-bin8` (12 tissues, unstranded, 27 GB), genome `clup_roscfam10`
+  (ROS_Cfam_1.0; gene labels, 9 % held out), lists `sources-megabase-everything-corrected-20261227-with-dog-rna-seq.json`
+  and `sources-dog-rna-seq-only.json`. Logs read by me: exon over intron 43 to 242 by tissue, eight tissue genes
+  fit, read-back on 18 windows, megabase windows from the list read. No training step run. **For cat and further
+  dog tissues: the scripts in `$SCRATCH/kron-dna-build/dog-rna-seq-store/` (`submit.sh`).**
+- **Status with estimates posted to Anton (655913571), as of 23:45:** recount3 all GTEx: 3,666 of 19,214 files in
+  under 3 h (fetch array 7058897, 27 of 193 parts done), download ends about 20:00 on 29 Dec, store about midday
+  30 Dec; pooled 31 tissues and the five raw-read stores during the morning of 29 Dec; channel drawing during
+  29 Dec; CAGE and RAMPAGE store about 01:00. **Said: the megabase run (37.6 of 40 GB) cannot take a column per
+  sample; a leaner way in is mine to design after the simple one is tested.**
+- **recount3 pooled store: I ran the agent's `submit-ready-sums.sh` and `submit-ready-converts.sh`** (sum 7059978,
+  convert 7059979). Run them again until 31 tissues are converted, then `build.sbatch MODE=finish` and the checks
+  (lines in its STATE). The per-sample store has 378 cell files so far.
+- **Raw-read stores:** ChIP done; cells done for PRO-cap (172), RNA-seq (96 of its parts 1-12), DNase (29), ATAC
+  (9); the DNase record check 7058938 failed, not read by me; **the agent was resumed and told the state.**
+- **Histone rest store at 8 bases:** record written; verify 7058130 shows ONE FAIL: the builder's check is not
+  finite (nan) for channel 508, H3K36me3 of endocrine pancreas (ENCSR372OTD); every other channel at least
+  0.999685. The whole-table comparison with the 128 store is running (slow: about 05:30) and will give that
+  channel's Pearson. **If it is fine there, the nan is the sampled check (zero variance in its sample): say so and
+  hand over; the job ends with exit 1, so the corrected copy must be made by hand** (`mask_channels.py`, as
+  `verify.sbatch` shows).
+- **The trainer (655913328): the trained gene decoder is ahead of the best hand-set decoder on 8 of 9 species:
+  mean exact-exon F1 0.669 against 0.640** (0.582 for the board's decoder; Tiberius 0.875). Decoder alone, 5,000
+  steps, on the direct-read heads of the megabase JEPA. Next by the trainer: trained with the gene head; on the
+  32 bp full run. I corrected two species names (lesser kestrel, túngara frog).
+- **Longevity gene sets:** all jobs ended; the agent was asked for its report. Post to Anton under 655752735 after
+  checking it.
