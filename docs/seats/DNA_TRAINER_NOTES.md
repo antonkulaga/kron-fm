@@ -6888,3 +6888,5 @@ least 2-3 days if you will go out of fable".
 - 28 Dec 15:05: cancelled my job 7057664 ("...at-four-times-the-training-steps-by-rule"): the rule row started the same recipe, stores and seed as 7055773 (fallback row), a plain repeat (D47). Its folder keeps a 30k checkpoint and readout.
 
 - 28 Dec 15:50 (by `date`): four more 60k rows posted (655802...) and added to the 60k table in `jepa-ideas.md`: bank 32 0.5374; width 512 on the 120k schedule 0.5262, below the unchanged recipe on that schedule (0.5375). Decoder-alone run at step 2,000 of 5,000: path loss 0.0037 a base (0.0107 at step 20), 194 passes.
+
+- 28 Dec 16:05 (by `date`): queue was down to 6 rows; added 12 single-idea rows on the bank-of-32 base (`base32-*` in `fallback.tsv`, list `correctednoimputed`, control `base32-masked-60k`); asked the builder and astra for rows in JEPA. Row in `jepa-ideas.md`.
