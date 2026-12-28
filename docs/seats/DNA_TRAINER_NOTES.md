@@ -6765,3 +6765,16 @@ least 2-3 days if you will go out of fable".
 - Nine one-shot readouts of the 04:00 batch failed without a card; the sweeper resubmits them one per free card.
 - `watchdog.sh clear` stopped twice ("the input box is not drawn whole"): the person types `/clear`, then
   `/seats:seat dna-trainer`.
+
+### 28 Dec, 05:05 CET: longer runs, the hidden-assays pair
+
+- **Longer one-window runs score higher** (posted 655654443, section in `jepa-ideas.md`): 120,000-step schedule at
+  60,000 steps 0.5389 / 0.5541, +0.0385 [+0.0195, +0.0558]; width 512 at 45,000 steps 0.5298, +0.0294
+  [+0.0130, +0.0428]; RNA-seq carries it. Next: width 512 at 60k (readout 7057727 started 04:55), 120k run at 90k
+  about 13:00 and at 120k about 22:00.
+- **Hidden assays against the matched control, fused readout (job 7057724):** the job printed its scores and then
+  died in the save (`by_cell` not defined, line 1425 of the builder's a0201b7; told the builder, 655657024).
+  From the log, hidden cell types, 500 hidden: DNA and shown tracks together 0.5769 against 0.5771 for the control,
+  -0.0002 [-0.0009, +0.0007]; shown tracks alone 0.5492 against 0.5354; DNA alone 0.3703 against 0.3749. No gain
+  from hiding whole assays where both sides are read together. The plain readout (7057725) waited for a card at
+  05:00; **not posted yet: post both together in JEPA and update the row in `jepa-ideas.md`.**
