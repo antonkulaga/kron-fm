@@ -2489,3 +2489,17 @@ when an earlier day matters; nothing in it is pending.
   without, control 0.649; one seed, 10,000 head steps, human. The hint at scoring moves little: the pooled hint
   is diffuse. Its next run takes a few deep samples of one tissue (`track:STORE:ID1,ID2`).
 - **Histone core store at 8 bases:** record written (7058094, exit 0); its verification 7058129 runs.
+
+### State at 2026-12-28 12:17 CET: the lifespan agent's final report: a negative result, posted to Anton
+
+- **Cross-species lifespan from the frozen megabase JEPA encoder (agent of 26 Dec, final report today):** in none
+  of 16 comparisons (mammals and birds, order or family held out, lifespan or residual, two poolings) does the
+  encoder beat every baseline. Mammals, orders held out: body mass 0.72 (inside held-out orders 0.53), encoder
+  mean over 4 kb 0.55 (inside 0.24, p 0.015, 6 orders; gone on the residual after mass), untrained network 0.23,
+  base composition -0.48. Family hold-out scores do not drop under a within-clade shuffle: they are clade
+  membership. Birds: mass 0.74, encoder 0.51. Phylogeny recovered at 0.93 by every feature set alike.
+  Posted under Anton's 655557778. Branch `jepa-cross-species-lifespan` 5a763ac (pushed by me): `scripts/kron_dna/
+  species_embedding.py` (panel, embed, composition, analyse). Results
+  `$SCRATCH/kron-dna-build/species-embedding-lifespan/{mammals,birds}-full/analysis.md`; new bird ortholog table
+  there. The scoring was changed once after a pilot (said in the post).
+- **Agents of this session still alive:** only the corrected stores' agent (step 4). All others have reported.
