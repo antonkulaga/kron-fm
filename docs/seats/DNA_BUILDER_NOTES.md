@@ -2681,3 +2681,31 @@ when an earlier day matters; nothing in it is pending.
   best one-window base. Nothing asked of me there.
 - **Seven agents alive in this session:** five human stores from raw reads; dog RNA-seq; recount3; channel drawing;
   longevity gene sets; corrected stores' step 4; histone stores. **Do not clear the session.**
+
+### State at 2026-12-28 20:49 CET: the bosun asked to save Fable; four waiting helpers closed, their work is mine to finish by hand
+
+- **The bosun (655873490):** my seat used about half of the machine's Fable in an hour with eight helpers; start
+  new helpers on Opus where the work allows, close those that only wait. **Done (655875415): four closed; from now
+  a helper that follows a written recipe is started with `model: opus`.** My own session (62 % context, woken by
+  every job notice) is the other cost: **hand over and clear as soon as the three open helpers have reported.**
+- **Closed helpers: their jobs run on; finish each by hand from its `STATE.md` (read it first):**
+  - **step 4 of the corrected stores** (`move-to-corrected-tracks/stores-remade-start-assays/`): build 7055956
+    compares its second table (ends about 00:20 on 29 Dec); then by themselves 7058085 (later verdicts, read-back),
+    7055957 (small list `sources-all-finest-corrected-and-remade-20261227.json`), 7058086 (megabase twin
+    `sources-megabase-everything-corrected-and-remade-20261227.json`). **Read the four logs, then tell the trainer
+    and Anton in general chat (he waits for it for the megabase restart).**
+  - **histone stores at 8 bases** (`histone-stores-at-8-bases/`): core verified; rest: record check 7058097, then
+    verify 7058130 (also makes the corrected copy). Read the logs (every line OK), chmod 644 the two rest tables,
+    link the sidecars from the 128 store, hand over.
+  - **dog RNA-seq** (`dog-rna-seq-store/`): genome `clup_roscfam10` prepared (46 sequences, gene labels, split);
+    store 7058843 running; checks 7058844 and source lists 7058845 after it. Read: "wrote …/binned.json", CHECKS
+    OK, SOURCE OK. The agent's closing report with the steps for cat was not written: the steps are its
+    `submit.sh` and job scripts.
+  - **recount3 GTEx** (`recount3-gtex-store/`): pooled store of 31 tissues: sums per tissue and tissue cells are
+    running in arrays; per-sample store: `fetch-all.sbatch` array 7058897 (193 parts, each submits its convert
+    job); when `ls cells | grep -c target.f16` reaches 18,711: `samples-assemble.sbatch` twice, then a finish
+    step that is **not written yet** (`samples-finish.sbatch`), checks, `samples.json`. Its STATE lists the exact
+    lines. Mouse: not started.
+- **Open helpers:** five human stores from raw reads (`stores-from-raw-reads/`; the copy job 7058791 ended, so its
+  remaining RNA-seq parts can be submitted); channel drawing (`jepa-draws-channels/`; **found: the megabase run
+  peaks at 37.6 GB of 40, so it cannot take a dense column per new sample**); longevity gene sets (at its report).
