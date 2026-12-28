@@ -2594,3 +2594,35 @@ when an earlier day matters; nothing in it is pending.
   store by me (same channels in the same order; the training code does not read them). Do the same for the rest
   store when it is finished.
 - **Owed to the trainer:** the learned sample embedding (not built; next after tonight's stores).
+
+### State at 2026-12-28 19:43 CET: Anton asked about just-pipelines' data and recount; a first longevity-gene reading
+
+- **Anton (655851395): did just-pipelines prepare additional training data?** Answered (655853912), counted from
+  its table as of 19:32: 446 human ENCODE experiments made from raw reads (RAMPAGE 155, PRO-cap 89, RNA-seq 69,
+  CAGE 66, DNase-seq 32, eCLIP 16, ChIP-seq 10, ATAC-seq 9); only CAGE and RAMPAGE are in a store (tonight's);
+  162 experiments are new since my copy of 27 Dec (284); ten dog RNA-seq tissues, unstranded. **Promised: copy the
+  newer table tonight, then stores for PRO-cap, RNA-seq and DNase-seq from raw reads, in that order, at 8 bases or
+  finer, each handed over as a source list after its read-back.**
+  - Copy job **7058791** (`copy-28-dec.sbatch`, `copy_tracks_from_an_earlier_copy.py` in
+    `move-to-corrected-tracks/`): into `$KRON_FM_DATA/input/regulation/just-pipelines-tracks-2026-12-28/`, hard
+    links from the copy of 27 Dec where size matches and the source is not newer. **Read its log; then build the
+    three stores** (how the remade CAGE store was built is in `stores-remade-start-assays/`: cells from the per-base
+    files, strand check, compare with the old channels).
+- **Anton asked the trainer about recount; the trainer asked me what a first recount3 store takes (655851985).**
+  Checked the resource from the cluster: GTEx has 19,214 samples in 32 tissues, one unstranded coverage bigWig of
+  about 170 MB per sample, junction tables per tissue (1.3 GB). **Answered (655854388) and started an agent:**
+  store `rnaseq-recount3-gtex-v1-bin8`, 32 channels, each 20 samples of a tissue summed at a common depth; list
+  `…-imputed-dnase-out-with-recount3-gtex-rna-seq.json`; folder
+  `$SCRATCH/kron-dna-build/recount3-gtex-store/` (`STATE.md`); downloads in
+  `$KRON_FM_DATA/input/regulation/recount3-gtex-2026-12-28/`. Junctions are a later task (we already train on
+  GTEx splice usage, 216 channels).
+- **Longevity gene sets, mammals, interim (`mammals-v1/analysis.md`, read by me; prediction jobs still running):**
+  DNA repair genes (202) show a little more lifespan signal than 1,000 random gene sets: distance against
+  lifespan residual inside orders 0.064 against 0.055 (p 0.002), also inside families; **but base composition at
+  the same gene starts shows the same excess (p 0.004)**, so it is not specific to the encoder. Pro-longevity
+  genes (333, GenAge) do not stand out. Told the person at the terminal; **not yet posted to Anton: wait for the
+  agent's full report, check it, then post under 655752735.**
+- **Estimate given to Anton (655851198): step 4's store about 01:00 on 29 Dec.** Histone rest store: both tables
+  whole, record check 7058097 running, verify 7058130 after it.
+- **The trainer:** best one-window score 0.551 at 90,000 steps of the long schedule; three of my four rows queued
+  on 1264e80; the gene decoder's exons promised this evening.
