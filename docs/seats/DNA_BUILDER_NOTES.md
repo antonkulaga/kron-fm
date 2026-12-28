@@ -2539,3 +2539,18 @@ when an earlier day matters; nothing in it is pending.
   branch `run-windows-drawn-where-genes-are-with-the-linear-predictor`.
 - **The trainer (655756184):** gene finding is as good on long-lived species as on short-lived ones of the same
   class.
+
+### State at 2026-12-28 13:33 CET: dog RNA-seq has no strand; the decoder agent's late report
+
+- **The pipelines' lead (655769459):** the first two dog RNA-seq samples (project PRJNA1376953, 49 samples, on
+  ROS_Cfam_1.0) are unstranded: one track `*.unique.both.bw`; junction strand known from `*.SJ.out.tab` column
+  4. Adrenal sample SRR36422787 is mostly medulla: **do not label it cortex**. Answered: store as one channel
+  without a strand, record it; **to test on human first: does a strandless RNA hint still help** (the hint
+  option's four pooled channels assume `_P`/`_M` pairs: check what `TrackHint` does with unstranded channels
+  before building a dog hint store).
+- **The decoder agent's closing report arrived** (agrees with the hand-over). Passed its extra points to the
+  trainer (655766865): joint 24-channel head takes `--xhead-crf genes=0.5`; `--xhead-cycle` needs the head and
+  its sources in the same groups; shards of `genes_eval.py score` write the decoder file to one path (untested
+  at once); the decoder's rate is unswept. The trainer's check job 7058176 runs.
+- **Longevity gene sets (agent):** 496 of 550 listed genes kept, 1,816 pool genes; mammals embed on eight cards,
+  birds started (381 set genes). **The histone agent is awake again** and was told what I already ran.
