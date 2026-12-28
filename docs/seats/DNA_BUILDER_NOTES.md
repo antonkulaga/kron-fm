@@ -2460,3 +2460,16 @@ when an earlier day matters; nothing in it is pending.
   use, 1 do not use: **ENCSR686JJB**, an RNA-seq experiment in `rnaseq-stranded-v3-bin32`, which both lists read).
   Automatic verdicts, nobody has looked yet. Its table: just-pipelines' `.cache/kron-handoff/tracks-for-krongenome.tsv`
   (410 experiments now). Mask it with `mask_channels.py` into `rnaseq-stranded-v3-corrected-<date>-bin32`.
+
+### State at 2026-12-28 11:22 CET: the histone stores' checks are queued; the trainer's results on my options
+
+- **Histone stores at 8 bases:** my assembly equals the store builder byte for byte on four files (job 7058091).
+  Core is assembled, its check-and-record job 7058094 runs; rest assembles (7058095, 7058096), then 7058097.
+  **Queued by me: `verify.sbatch`** (written by me, not yet run once: read its logs) core **7058129**, rest
+  **7058130**: whole tables against the 128 store, read-back on the megabase code, and for rest the corrected copy
+  `chip-histone-rest-v1-corrected-20261227-bin8` with its read-back. Outputs in that folder's `checks/`.
+  Then hand over to the trainer: new stores enter as new heads; the megabase and small lists need new paths.
+- **The trainer (655724688): hiding one assay of a cell type does not help** against its matched control (0.432
+  against 0.446 on the plain readout; 0.577 for both where DNA and shown tracks are read together). Not taken
+  further at one window. **(655721481):** corrected stores a little ahead of the old at 45,000 steps; a bank of 32
+  windows and width 512 each about 0.015 above the best seed. It builds the decoder-alone run on 511b391 today.
