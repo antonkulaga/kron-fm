@@ -6837,3 +6837,16 @@ least 2-3 days if you will go out of fable".
   Read in its `train.log`: that only the decoder trains, the "paths dropped" count (must be 0), memory and step time.
   Then the run: same script without `STOP`, `STEPS=5000`, `OUT=...-at-100000`; then `genes_eval.py score` (rows
   "crf" beside the hand-set decoder); post in gene finding; row in `krongenome-ideas.md` (under Not yet tested now).
+
+### 28 Dec, 12:10 CET (by `date`)
+
+- **RNA-seq hint pair read and posted** (655748261; `S/rna-hint-genes/score.sbatch`, outputs `hg38-v1/`): genic F1
+  0.682 (hint run with hint), 0.677 (hint run without), 0.649 (control). Announced next: the hint from a few deep
+  samples of one tissue (`track:STORE:ID1,ID2`), and a second seed of the control; not started.
+- Short-lived species: the array waited over an hour for an unclaimed card. `genes-species-list.sbatch` got
+  `RIDE=1` (takes the card with most free memory, >= 3500 MB, beside a training job; CLAUDE.md allows small
+  inference to ride). Array 7058151 on gpu1 (7058102 and 7058141 cancelled or failed without a card). Then the
+  table under 655557778 (told Anton about 13:00).
+- Decoder check 7058114 still waits for a card on gpu2 (2 h limit, until about 13:10): if it fails, resubmit with
+  `--nodelist=$(S/freenode.sh)`.
+- Head run at 125,000 head steps: 0.606 on 22 tracks at 32 bases (110,000: 0.603).
