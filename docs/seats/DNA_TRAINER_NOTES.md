@@ -6941,3 +6941,5 @@ least 2-3 days if you will go out of fable".
 - Help astra with whatever it asks to rerun or export; do not defend, check.
 - recount3: the builder starts the first store tonight (GTEx, 32 tissues, coverage at 8 bases; 655854388); on its
   read-back: one run on the bank-of-32 base with it added, 60,000 steps.
+
+- 28 Dec 20:10: new handoff `S/handoff-28dec-2010.md` handed to my seat (replaces the 04:30 one). Context 60 %.
