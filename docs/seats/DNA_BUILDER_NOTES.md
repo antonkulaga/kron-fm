@@ -2554,3 +2554,24 @@ when an earlier day matters; nothing in it is pending.
   at once); the decoder's rate is unswept. The trainer's check job 7058176 runs.
 - **Longevity gene sets (agent):** 496 of 550 listed genes kept, 1,816 pool genes; mammals embed on eight cards,
   birds started (381 set genes). **The histone agent is awake again** and was told what I already ran.
+
+### State at 2026-12-28 15:08 CET: Anton at the terminal on longevity genes and ESM C; estimates for tonight
+
+- **Anton at the terminal** asked what I think of the longevity-gene comparison and whether ESM-C tracks exist for
+  all proteins. Answered: no result yet; the DNA test reads promoters and first exons, so the protein itself is
+  barely tested; ESM-C tracks exist for human only (18,541 proteins, one per gene, sparse-autoencoder features from
+  ESM Atlas projected to 64 dimensions), mouse codon features without a track store, no other species.
+  **Proposed and asked him: compute a protein model's embeddings ourselves for the repair and longevity proteins
+  of the 122 mammals (the protein-level comparison), the same pipeline then for all proteins of all annotated
+  species. No answer yet: do not start without it.** Checked: ESM C weights are not on this machine; ESM-2 650M
+  and ESMFold are in the Hugging Face cache.
+- **The trainer (655790680):** masking the 121 imputed DNase channels does not hurt (0.498 against 0.493 for the
+  control, seeds 0.481 to 0.495). New one-window rows take the masked list
+  (`sources-all-finest-corrected-20261227-imputed-dnase-out.json`). It cancelled 14 running seed runs on Anton's word.
+- **Estimates as of 15:08:** longevity genes: mammals 87 of 122 embedded with the trained encoder, 19 with
+  the untrained one; birds 40 of 71; analysis tonight (the agent is alive). Histone rest store: target table about
+  21:00 (slow writes on its node), then record and verify. Step 4's store: second table 528 of 653 GB, whole about
+  16:10, then its 8-hour comparison: about midnight.
+- **This session now runs kit v0.8.26** (reloaded); base rules reread: a fact of live state is rechecked just before
+  posting and said "as of"; a date is an ETA, not a commitment; a classifier refusal with no rule is filed urgent
+  with the organisation's tooling seat.
