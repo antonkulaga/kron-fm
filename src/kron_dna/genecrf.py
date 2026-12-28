@@ -14,16 +14,27 @@ follows, so the place is kept across the intron.
 **Moves** (15; no other is possible, :data:`EDGES`): intergenic stays; intergenic to exon0 (a start); exon0 to
 exon1 to exon2 to exon0 (the codon); exon2 to intergenic (a stop); exon k to intron k+1 (a donor: the intron's
 first base); intron k stays; intron k to exon k (an acceptor: the intron's last base is the one before). A path may
-begin and end in any state, since windows cut genes. So a gene that begins and ends inside the window has a coding
+begin and end in any state, since windows cut genes; beginning or ending inside an exon or an intron has a learned
+score (without it a path would rather begin in an exon at the window's edge than pay for a start). So a gene that begins and ends inside the window has a coding
 length that is a multiple of 3, and no exon begins or ends except at a start, a stop, a donor or an acceptor.
 
 **Scores**, all learned: a state's score at a base is a linear map of the heads' logits of that strand there (the
-gene-structure channels and the frame channels, clipped to +-``clip``); a move has its own score, plus for a donor
-or an acceptor the splice head's logit at the site times a learned weight, plus, where the sequence is given, a
-learned score for a move against the sequence (a donor without GT or GC, an acceptor without AG, a start without
-ATG, a stop without a stop codon, a codon boundary crossed right after a stop codon). These are scores, not bans:
+gene-structure channels and the frame channels, clipped to +-``clip`` and divided by it); a move into or out of
+coding has its own score, plus for a donor or an acceptor the splice head's logit at the site (clipped and divided
+alike) times a learned weight, plus, where the sequence is given, a learned score for a move against the sequence
+(a donor without GT or GC, an acceptor without AG, a start without ATG, a stop without a stop codon, a codon
+boundary crossed right after a stop codon). These are scores, not bans:
 annotations hold non-canonical sites and incomplete coding sequences, and a ban would make their paths impossible.
 A codon split by an intron is not checked (as in the fixed decoder).
+
+**What is fixed, and why.** Only the difference between the states' scores at a base matters, so intergenic scores
+0 and the exon and intron states carry the maps; and a state's own bias already says what staying in it costs, so
+the moves that stay (intergenic, the codon's three, an intron's) score 0. Neither takes anything from the model.
+A weight that acts at every base of a long stretch moves a path's score by the stretch's length times its step, so
+the exon states' maps are stored 8 times, and the intron states' 32 times, the score they give per base
+(:data:`EXON_UNIT`, :data:`INTRON_UNIT`): one learning rate then moves a typical exon's and a typical intron's
+score about as much as it moves a splice site's. Fitted on oracle outputs of real labels without this (every
+state its own map, per base), the loss rose and exact exons fell from 0.75 to 0.47 at rate 0.004.
 
 **Left out**: UTRs, non-coding genes and their exons (all intergenic here), alternative isoforms (the labels pool
 them: a base coding in two frames allows both, and a stretch the grammar cannot follow is left unknown,
@@ -55,10 +66,11 @@ EDGES = ([(0, 0, "outside"), (0, 1, "start"), (1, 2, "codon"), (2, 3, "codon"), 
          + [(4 + k, 1 + k, "acceptor") for k in range(3)])
 E = len(EDGES)
 NEG = -1.0e9          # what a state the labels exclude costs: more than any path's score can differ by
-#: a move's score before training: the geometric rates of the fixed decoder (exons of 200 bases, introns of 4,500,
-#: 10,000 bases between genes)
-TRANS_INIT = dict(outside=0.0, start=math.log(1e-4), codon=0.0, wrap=0.0, stop=math.log(1 / 200),
-                  donor=math.log(1 / 200), intron=0.0, acceptor=math.log(1 / 4500))
+#: a learned move's score before training: the geometric rates of the fixed decoder (exons of 200 bases, introns of
+#: 4,500, 10,000 bases between genes). The moves that stay in a state are not listed: they score 0, always
+TRANS_INIT = dict(start=math.log(1e-4), stop=math.log(1 / 200), donor=math.log(1 / 200), acceptor=math.log(1 / 4500))
+LEARNED = [k for k, e in enumerate(EDGES) if e[2] in TRANS_INIT]      # the moves with a score of their own
+EXON_UNIT, INTRON_UNIT = 8.0, 32.0    # a stored weight of an exon or intron state is this many times its score per base
 MOTIFS = ("donor without GT or GC", "acceptor without AG", "start without ATG", "stop without a stop codon",
           "codon boundary after a stop codon")
 
@@ -207,7 +219,8 @@ def viterbi(em: torch.Tensor, tr: torch.Tensor, block: int = 0) -> torch.Tensor:
         for i in range(k):
             best, arg = (v[..., tb.psrc] + wp[:, :, i][..., tb.pred]).max(-1)
             ok = valid[:, i].view(1, nb, 1)
-            back[:, :, i] = torch.where(ok, tb.psrc.expand(n, nb, S, -1).gather(-1, arg.unsqueeze(-1)).squeeze(-1), same)
+            came = tb.psrc.expand(n, nb, S, -1).gather(-1, arg.unsqueeze(-1)).squeeze(-1)
+            back[:, :, i] = torch.where(ok, came, same)
             v = torch.where(ok, best - best.amax(-1, keepdim=True), v)
         whole = same                                                         # a block's last state -> its first
         for i in range(k - 1, -1, -1):
@@ -245,9 +258,10 @@ def upsample(x: torch.Tensor, bin: int) -> torch.Tensor:
 
 def kinds_of(ids: list[str]) -> tuple[list[str], bool]:
     """From channel names (``cds_plus``, ``frame0_minus``, ``donor_plus``, ...): the kinds that have both strands
-    and feed the states' scores, in order, and whether both splice sites are among the channels."""
+    and feed the states' scores, in order, and whether both splice sites are among the channels. A channel that only
+    one further genome of a head has (``<genome>:<id>``, ``xheads.SpeciesStores``) is not read."""
     have = set(ids)
-    both = [i[:-5] for i in ids if i.endswith("_plus") and i[:-5] + "_minus" in have]
+    both = [i[:-5] for i in ids if i.endswith("_plus") and i[:-5] + "_minus" in have and ":" not in i]
     sites = "donor" in both and "acceptor" in both
     kinds = [k for k in both if k not in ("donor", "acceptor")]
     if "cds" not in kinds or "intron" not in kinds:
@@ -259,25 +273,38 @@ class GeneCRF(nn.Module):
     """The trained decoder (module docstring). ``kinds``: the channels its states' scores read, without the strand
     (``cds``, ``intron``, ``frame0``, ...); ``sites``: donor and acceptor moves also read the splice logits;
     ``motifs``: moves against the sequence get their own learned scores when the sequence is given; ``clip``: the
-    logits are cut to +-clip before they are read."""
+    logits are cut to +-clip and divided by it before they are read (a feature lies in [-1, 1]).
+
+    Weights: ``weight`` ``[6, kinds]`` and ``bias`` ``[6]``, the maps of exon0-2 and intron0-2 (intergenic scores
+    0), stored :data:`EXON_UNIT` and :data:`INTRON_UNIT` times the score per base; ``trans`` ``[8]``, the scores of
+    the moves :data:`LEARNED`; ``ends`` ``[2]``, what a path pays to begin or to end inside an exon or inside an
+    intron (in intergenic: 0), since a window cuts genes; ``site`` ``[2]``, ``motif`` ``[5]``.
+
+    As built it weighs the tracks lightly against the sites, as the fixed decoder's best setting does (a coding or
+    intron logit at the clip moves a base's score by 0.1 against intergenic, a splice logit at the clip a move's by
+    16): neighbouring bases' calls are not independent evidence. Training sets the weights from there."""
 
     def __init__(self, kinds: list[str], sites: bool = True, motifs: bool = True, clip: float = 8.0) -> None:
         super().__init__()
         self.kinds, self.sites, self.motifs, self.clip = list(kinds), bool(sites), bool(motifs), float(clip)
-        # the states' linear map; set, not drawn, so that a model built with a decoder draws every other weight as
-        # the same model without one. It starts reading the heads as the fixed decoder does
-        weight = torch.zeros(S, len(self.kinds))
+        # the exon and intron states' linear maps; set, not drawn, so that a model built with a decoder draws
+        # every other weight as the same model without one. It starts reading the heads as the fixed decoder does
+        weight = torch.zeros(S - 1, len(self.kinds))
         for c, k in enumerate(self.kinds):
             if k == "cds":
-                weight[0, c], weight[1:4, c] = -0.05, 0.05
+                weight[0:3, c] = 0.1 * EXON_UNIT
             elif k == "intron":
-                weight[0, c], weight[4:7, c] = -0.05, 0.05
+                weight[3:6, c] = 0.1 * INTRON_UNIT
             elif k in ("frame0", "frame1", "frame2"):
-                weight[1 + int(k[-1]), c] = 0.02
+                weight[int(k[-1]), c] = 0.02 * EXON_UNIT
         self.weight = nn.Parameter(weight)
-        self.bias = nn.Parameter(torch.zeros(S))
-        self.trans = nn.Parameter(torch.tensor([TRANS_INIT[e[2]] for e in EDGES]))
-        self.site = nn.Parameter(torch.ones(2)) if self.sites else None           # donor, acceptor
+        self.bias = nn.Parameter(torch.zeros(S - 1))
+        self.trans = nn.Parameter(torch.tensor([TRANS_INIT[EDGES[k][2]] for k in LEARNED]))
+        # what a path pays to begin or to end inside an exon, inside an intron (a window cuts few exons, some introns)
+        self.ends = nn.Parameter(torch.tensor([math.log(0.01), math.log(0.2)]))
+        self.register_buffer("unit", torch.tensor([1 / EXON_UNIT] * 3 + [1 / INTRON_UNIT] * 3), persistent=False)
+        self.register_buffer("learned", torch.tensor(LEARNED), persistent=False)
+        self.site = nn.Parameter(torch.full((2,), 16.0)) if self.sites else None  # donor, acceptor
         self.motif = nn.Parameter(torch.full((len(MOTIFS),), -6.0)) if self.motifs else None
 
     @classmethod
@@ -311,7 +338,12 @@ class GeneCRF(nn.Module):
         """``(em [N, T, S], tr [N, T, E])`` of chains read 5' to 3': the states' scores and the moves' scores into
         each position (:func:`forward_backward`)."""
         n, t, _ = x.shape
-        em = F.linear(x.to(self.trans.dtype).clamp(-self.clip, self.clip), self.weight, self.bias)
+        em = F.linear(x.to(self.trans.dtype).clamp(-self.clip, self.clip) / self.clip, self.weight, self.bias)
+        em = F.pad(em * self.unit.to(em.dtype), (1, 0))                      # intergenic: 0
+        cut = em.new_zeros(t)                                                # the chain's two ends
+        cut[0] += 1
+        cut[-1] += 1
+        em = em + cut[None, :, None] * F.pad(self.ends.repeat_interleave(3), (1, 0))[None, None, :]
         add = [None] * E
 
         def prev(a: torch.Tensor, by: int) -> torch.Tensor:                  # a[t - by], zeros before the start
@@ -327,8 +359,9 @@ class GeneCRF(nn.Module):
             return out
 
         if self.sites and don is not None and acc is not None:
-            d = self.site[0] * don.to(em.dtype).clamp(-self.clip, self.clip)     # the donor is the intron's first base
-            a = self.site[1] * prev(acc.to(em.dtype).clamp(-self.clip, self.clip), 1)     # the acceptor its last
+            cut = lambda v: v.to(em.dtype).clamp(-self.clip, self.clip) / self.clip
+            d = self.site[0] * cut(don)                  # the donor is the intron's first base: where the move lands
+            a = self.site[1] * prev(cut(acc), 1)         # the acceptor its last: the base before
             for k in range(3):
                 add[6 + k], add[12 + k] = d, a
         if self.motifs and seq is not None:
@@ -350,7 +383,8 @@ class GeneCRF(nn.Module):
                 add[12 + k] = terms[1] if add[12 + k] is None else add[12 + k] + terms[1]
             add[1], add[5], add[4] = terms[2], terms[3], terms[4]
         zero = em.new_zeros(n, t)
-        tr = torch.stack([self.trans[e] + (zero if add[e] is None else add[e]) for e in range(E)], -1)
+        own = self.trans.new_zeros(E).index_copy(0, self.learned, self.trans)       # the moves that stay: 0
+        tr = torch.stack([own[e] + (zero if add[e] is None else add[e]) for e in range(E)], -1)
         return em, tr
 
     def scores(self, logits: torch.Tensor, ids: list[str], seq: torch.Tensor | None = None
@@ -518,12 +552,13 @@ def state_labels(want, ids: list[str], ok=None, keep=None) -> tuple[np.ndarray, 
     value unknown (None: all known). Returns ``allowed`` ``[B, 2, T, S]`` bool (strand plus, then minus; each read
     5' to 3' on its strand, as :meth:`GeneCRF.nll` takes it) and counts.
 
-    Per base of a strand: not supervised, or an unknown cds, intron or frame value: every state (the base is summed
+    Per base of a strand: not supervised, or an unknown cds or intron value: every state (the base is summed
     over). A cds base: the exon state of its frame label; of each of its frame labels where isoforms disagree; any
-    exon state without a frame store. An intron base that is not cds: an intron state when the run of such bases
-    lies between two cds bases; intergenic when a known base that is neither bounds it (a UTR intron, a non-coding
-    gene's); either when the window or an unknown base cuts it. Anything else: intergenic. Then :func:`_follow`
-    makes unknown what no path can follow."""
+    exon state without a frame store or where a frame value is unknown (a row whose genome has no frame channels).
+    An intron base that is not cds: an intron state when the run of such bases lies between two cds bases;
+    intergenic when a known base that is neither bounds it (a UTR intron, a non-coding gene's); either when the
+    window or an unknown base cuts it. Anything else: intergenic. Then :func:`_follow` makes unknown what no path
+    can follow."""
     want = np.asarray(want.cpu() if isinstance(want, torch.Tensor) else want)
     b, t, _ = want.shape
     at = {i: k for k, i in enumerate(ids)}
@@ -535,13 +570,17 @@ def state_labels(want, ids: list[str], ok=None, keep=None) -> tuple[np.ndarray, 
     for s, st in enumerate(STRANDS):
         cols = [at[f"cds_{st}"], at[f"intron_{st}"]] + ([at[f"frame{k}_{st}"] for k in range(3)] if framed else [])
         y = want[..., cols] > 0
-        known = ok if keep is None else ok & keep[..., cols].all(-1)
+        known = ok if keep is None else ok & keep[..., cols[:2]].all(-1)
+        placed = None if keep is None or not framed else keep[..., cols[2:]].all(-1)     # the frame values are known
         if st == "minus":
             y, known = y[:, ::-1], known[:, ::-1]
+            placed = None if placed is None else placed[:, ::-1]
         cds, intron = y[..., 0], y[..., 1] & ~y[..., 0]
         bits = np.full((b, t), _OUT, dtype=np.uint8)
         if framed:
-            fb = (y[..., 2].astype(np.uint8) << 1) | (y[..., 3].astype(np.uint8) << 2) | (y[..., 4].astype(np.uint8) << 3)
+            fb = sum(y[..., 2 + k].astype(np.uint8) << (1 + k) for k in range(3))
+            if placed is not None:
+                fb = np.where(placed, fb, 0).astype(np.uint8)
             bits[cds] = np.where(fb[cds] > 0, fb[cds], _EXONS)
         else:
             bits[cds] = _EXONS

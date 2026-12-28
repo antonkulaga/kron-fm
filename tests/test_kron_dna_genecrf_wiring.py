@@ -49,10 +49,10 @@ def test_absent_it_adds_nothing_and_present_it_is_its_heads_part(monkeypatch, tm
     with_ = small(xheads=heads, xhead_crfs=[["genes", ["genes", "splice"], GENE + SPLICE, True]])
     crf = with_.xheads["genes"].crf
     n_crf = sum(p.numel() for p in crf.parameters())
-    assert n_crf == 7 * 5 + 7 + GC.E + 2 + 5
+    assert n_crf == 6 * 5 + 6 + 8 + 2 + 2 + 5
     assert sum(p.numel() for p in with_.parameters()) == sum(p.numel() for p in plain.parameters()) + n_crf
     a, b = plain.state_dict(), with_.state_dict()
-    assert set(b) - set(a) == {f"xheads.genes.crf.{k}" for k in ("weight", "bias", "trans", "site", "motif")}
+    assert set(b) - set(a) == {f"xheads.genes.crf.{k}" for k in ("weight", "bias", "trans", "ends", "site", "motif")}
     assert all(torch.equal(a[k], b[k]) for k in a)            # every other weight as without the decoder
     seq = torch.randint(0, 4, (2, 256))
     plain.eval(), with_.eval()
@@ -144,7 +144,7 @@ def test_genome_train_trains_the_decoder_with_its_heads(genomes, tmp_path, monke
     assert f["config"]["xhead_crfs"] == [["genes", ["genes", "splice"], GENE + SPLICE, True]]
     assert p["config"]["xhead_crfs"] == [] and not any(".crf." in k for k in p["model"])
     crf_keys = {k for k in f["model"] if ".crf." in k}
-    assert crf_keys == {f"xheads.genes.crf.{k}" for k in ("weight", "bias", "trans", "site", "motif")}
+    assert crf_keys == {f"xheads.genes.crf.{k}" for k in ("weight", "bias", "trans", "ends", "site", "motif")}
     assert set(f["model"]) - crf_keys == set(p["model"])
     assert all(f["model"][k].shape == p["model"][k].shape for k in p["model"])          # nothing else changed size
     fresh = GC.GeneCRF.from_ids(GENE + SPLICE)
@@ -215,7 +215,8 @@ def test_genes_eval_scores_the_saved_decoder(tmp_path):
     GE.finish(out, dict(info), pred, {"new": lab}, STRUCT, splice, seqs, None, frame=frame)
     r = json.loads((out / "m.genes.json").read_text())["annotations"]["new"]
     v = r["cds_exon_variants"]["crf"]
-    assert r["cds_exon_f1_crf"] == 1.0 and v["per_strand"]["plus"]["exact"] == 2 and v["per_strand"]["minus"]["exact"] == 2
+    assert r["cds_exon_f1_crf"] == 1.0
+    assert v["per_strand"]["plus"]["exact"] == 2 and v["per_strand"]["minus"]["exact"] == 2
     # a decoder saved from another checkpoint is not scored; without the file nothing changes
     GC.save_decoder(out / "o.crf.pt", crf, ids, checkpoint="ck.pt", step=8)
     GE.finish(out, dict(info, label="o"), pred, {"new": lab}, STRUCT, splice, seqs, None, frame=frame)
@@ -227,3 +228,60 @@ def test_genes_eval_scores_the_saved_decoder(tmp_path):
     GC.save_decoder(out / "q.crf.pt", crf, ids, checkpoint="ck.pt", step=7)
     GE.finish(out, dict(info, label="q"), pred, {"new": lab}, STRUCT, splice, seqs, None, frame=None)
     assert "cds_exon_f1_crf" not in json.loads((out / "q.genes.json").read_text())["annotations"]["new"]
+
+
+def test_genes_eval_score_saves_a_checkpoints_decoder_and_rescore_decodes_again(tmp_path, monkeypatch):
+    """``score`` on a checkpoint whose genes head has a decoder: the decoder is saved beside the logits with the
+    checkpoint's weights, its exons are scored, and ``rescore`` gives the same without the checkpoint."""
+    from test_kron_dna_split import small as split_small
+    monkeypatch.setattr(kron_core.blocks, "kronlstm_mixer", CausalMixer)
+    GS, GE, SZ = load("prep_gene_structure_labels"), load("genes_eval"), load("splice_zeroshot")
+    rng = np.random.default_rng(0)
+    n = 300_000
+    seq = rng.integers(0, 4, n).astype(np.uint8)
+    rows = []
+    for k, s0 in enumerate(range(1000, n - 5000, 20_000)):      # genes: exon, GT..AG intron, exon; ATG at the start
+        seq[s0:s0 + 3] = [0, 3, 2]
+        seq[s0 + 300:s0 + 302] = [2, 3]
+        seq[s0 + 798:s0 + 800] = [0, 2]
+        rows += [f"chr1\tX\texon\t{s0 + 1}\t{s0 + 300}\t.\t+\t.\ttranscript_id \"t{k}\";",
+                 f"chr1\tX\texon\t{s0 + 801}\t{s0 + 1100}\t.\t+\t.\ttranscript_id \"t{k}\";",
+                 f"chr1\tX\tCDS\t{s0 + 1}\t{s0 + 300}\t.\t+\t.\ttranscript_id \"t{k}\";",
+                 f"chr1\tX\tstart_codon\t{s0 + 1}\t{s0 + 3}\t.\t+\t.\ttranscript_id \"t{k}\";"]
+    g = tmp_path / "genome" / "toy"
+    g.mkdir(parents=True)
+    seq.tofile(g / "bases.u8")
+    pl.DataFrame(dict(chrom=["chr1"], start=[0], end=[n], offset=[0])).write_parquet(g / "contigs.parquet")
+    (tmp_path / "new.gtf").write_text("\n".join(rows) + "\n")
+    for mod in (GS, GE, SZ):
+        monkeypatch.setattr(mod, "interim_dir", lambda *a: g)
+    GS.main(tmp_path / "new", name="toy", gtf=tmp_path / "new.gtf", basic_only=False, chrom_prefix="", source="",
+            split=None, projected=False)
+    ids = STRUCT + SPLICE
+    cfg = G.KronGenomeConfig(**{**split_small("v2").config.to_dict(), "xheads": [["genes", 14], ["splice", 4]],
+                                "xhead_kind": "kron", "xhead_bin": 4, "xhead_width": 64,
+                                "xhead_crfs": [["genes", ["genes", "splice"], ids, True]]})
+    torch.manual_seed(0)
+    model = G.KronGenome(cfg)
+    with torch.no_grad():
+        model.xheads["genes"].crf.trans.add_(0.25)             # not the weights a fresh decoder has
+    torch.save(dict(config=cfg.to_dict(), model=model.state_dict(), step=7), tmp_path / "ck.pt")
+    out = tmp_path / "eval"
+    SZ.windows(out, name="toy", n=1, seed=0, context=131072, chroms="", keep=None, max_n=0.0)
+    labs = [f"new={tmp_path / 'new'}"]
+    GE.score(out, [f"m={tmp_path / 'ck.pt'}"], name="toy", labels=labs, windows_csv=None, head="genes",
+             splice_head="splice", frame_head="frame", context=131072, device="cpu", dtype="fp32", shard="", chunk=0,
+             hint=None, hint_skip=0.0)
+    crf, saved = GC.load_decoder(out / "m.crf.pt")
+    assert saved["ids"] == ids and saved["step"] == 7 and saved["checkpoint"] == str(tmp_path / "ck.pt")
+    assert torch.equal(crf.trans, model.xheads["genes"].crf.trans) and crf.kinds == [i[:-5] for i in STRUCT[:7]]
+    r = json.loads((out / "m.genes.json").read_text())["annotations"]["new"]
+    assert "cds_exon_f1_crf" in r and set(r["cds_exon_variants"]["crf"]["per_strand"]) == {"plus", "minus"}
+    # the decoder's own exons, from the saved outputs: what finish scored
+    want = crf.exons([np.load(out / "m.genes.npy"), np.load(out / "m.splice.npy")], ids,
+                     GE.seqs_of("toy", pl.read_csv(out / "windows.csv")))
+    assert r["cds_exon_variants"]["crf"]["per_strand"]["plus"]["predicted"] == len(want["plus"])
+    assert r["cds_exon_variants"]["crf"]["per_strand"]["minus"]["predicted"] == len(want["minus"])
+    GE.rescore(out, "m", labels=labs, windows_csv=None)
+    again = json.loads((out / "m.genes.json").read_text())["annotations"]["new"]
+    assert again["cds_exon_variants"]["crf"] == r["cds_exon_variants"]["crf"]

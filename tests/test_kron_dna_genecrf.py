@@ -135,7 +135,8 @@ def tiny_crf(sites=True, motifs=True) -> GC.GeneCRF:
     return crf
 
 
-IDS = [f"{k}_{st}" for st in ("plus", "minus") for k in ("cds", "intron", "frame0", "frame1", "frame2", "donor", "acceptor")]
+IDS = [f"{k}_{st}" for st in ("plus", "minus")
+       for k in ("cds", "intron", "frame0", "frame1", "frame2", "donor", "acceptor")]
 
 
 def test_masked_bases_are_summed_over_and_a_window_without_labels_costs_nothing():
@@ -184,7 +185,7 @@ def test_the_gradient_equals_backpropagation_through_a_plain_forward_pass(block)
     ref = (plain_log_z(em, tr) - plain_log_z(em + mask, tr)).sum() / info["bases"]
     want = torch.autograd.grad(ref, [logits] + list(crf.parameters()))
     assert loss.item() == pytest.approx(ref.item(), rel=1e-4)
-    assert len(got) == 6                          # logits, the states' weight and bias, trans, site, motif
+    assert len(got) == 7                          # logits, the states' weight and bias, trans, ends, site, motif
     for g, w in zip(got, want):
         assert g.abs().sum() > 0
         assert torch.allclose(g.double(), w, atol=2e-4, rtol=2e-3), (g - w).abs().max()
@@ -245,6 +246,11 @@ def test_labels_become_the_states_a_path_may_take():
     assert (a2[0, 0, 400:450].argmax(-1) == 0).all() and (a2[0, 0, 400:450].sum(-1) == 1).all()
     assert a2[0, 0, 500:].all() and a2[0, 0, 20:25].all() and a2[0, 1, :100].all()      # minus: reversed
     assert not a2[0, 1, 100:].all(-1).any()
+    keep[0, 100:160, at["frame1_plus"]] = False   # frame values unknown: coding in any frame, the place left open
+    a2f, _ = GC.state_labels(lab2, IDS, ok, keep)
+    assert (a2f[0, 0, 100:160] == ((np.arange(S) >= 1) & (np.arange(S) <= 3))).all()
+    assert (a2f[0, 0, 260:323] == a2[0, 0, 260:323]).all()
+    assert GC.kinds_of(IDS + ["gA:cds_plus", "gA:cds_minus"]) == (["cds", "intron", "frame0", "frame1", "frame2"], True)
     # an intron cut by an unknown stretch may be either; a frame that does not fit loses its exon, not the window
     lab3 = lab.copy()
     for k in range(3):
@@ -305,7 +311,7 @@ def test_trained_on_one_gene_it_decodes_its_exact_exons_on_both_strands():
     assert crf.exons([x.numpy()[..., :5], x.numpy()[..., 5:]], IDS, list(sq.numpy())) == want    # outputs in parts
     # without the sequence and without the splice channels it still runs (no exact ends are claimed)
     bare = GC.GeneCRF(["cds", "intron"], sites=False, motifs=False)
-    assert sum(p.numel() for p in bare.parameters()) == 2 * S + S + E
+    assert sum(p.numel() for p in bare.parameters()) == 2 * 6 + 6 + len(GC.LEARNED) + 2 == 28
     assert set(bare.exons(lg, IDS)) == {"plus", "minus"}
     with pytest.raises(ValueError, match="missing"):
         crf.scores(x[..., :5], IDS[:5])
@@ -327,8 +333,8 @@ def test_attached_to_a_head_it_is_that_heads_part_and_absent_it_adds_nothing():
     assert sum(p.numel() for p in heads.parameters()) == before and not hasattr(heads["genes"], "crf")
     GC.attach(heads, [["genes", ["genes", "splice"], IDS, True]])
     keys = [k for k in heads.state_dict() if ".crf." in k]
-    assert sorted(keys) == ["genes.crf.bias", "genes.crf.motif", "genes.crf.site", "genes.crf.trans",
-                            "genes.crf.weight"]
+    assert sorted(keys) == ["genes.crf.bias", "genes.crf.ends", "genes.crf.motif", "genes.crf.site",
+                            "genes.crf.trans", "genes.crf.weight"]
     assert torch.equal(heads["genes"](torch.ones(4)), torch.nn.functional.linear(
         torch.ones(4), heads["genes"].weight, heads["genes"].bias))
     with pytest.raises(ValueError, match="once"):
