@@ -6892,3 +6892,21 @@ least 2-3 days if you will go out of fable".
 - 28 Dec 16:05 (by `date`): queue was down to 6 rows; added 12 single-idea rows on the bank-of-32 base (`base32-*` in `fallback.tsv`, list `correctednoimputed`, control `base32-masked-60k`); asked the builder and astra for rows in JEPA. Row in `jepa-ideas.md`.
 
 - 28 Dec 16:40 (by `date`): the builder's rows (655812799) queued on top of `queue.tsv` behind `base32-masked-60k`: `base32-gene-windows-60k`, `base32-core-histone-marks-at-8-bases-60k` (watch memory), `base32-predictor-reads-before-the-final-norm-60k`; code `W/run-options-28dec-1264e80`, lists `SRC_maskedgenewindows`, `SRC_maskedhistone8`. Filler restarted.
+
+### 28 Dec, 18:50 CET (by `date`)
+
+- **120k run at 90k: 0.5505 / 0.5659, +0.0501 [+0.0300, +0.0702]**, posted (655841868), in `jepa-ideas.md`. Its end
+  about 22:00. Megabase JEPA at 100k was 0.547: for the megabase recipe (D44, tonight or 29 Dec) keep the long
+  schedule; a bank of 32 is the candidate change to raise in the recipe post.
+- **Decoder-alone run finished** (7058264, 5,000 steps, loss 0.0029 a base, 209 passes in the last 1,000 steps).
+  Scoring job 7058758 (`S/crf-genes/score.sbatch`): human chr8+chr9, then the nine benchmark species; rows "crf"
+  beside the hand-set decoder. Post in gene finding (promised 18:00, late), row in `krongenome-ideas.md`.
+- Cells of 32 with a bank of 32 runs out of memory (7058711): row skipped. Histone marks at 8 bases trains (6.7 GB
+  peak at step 6,200). Three more readings: cells 32 corrected 60k 0.5107; gene windows 60k schedule at 30k 0.5099;
+  width 512 120k schedule at 30k 0.5043.
+- Kit v0.8.27 is out, held for the batch at 20:12: run `move-to-tag.py --take` when the watchdog says so. The
+  rigger (655826330): the per-job watchers of 7026963, 7026964, 7042031 are dead; the repository's job watcher
+  still reports ends, nothing done.
+- 64 bp full run reached 170,000: its board jobs ran at 17:20 (`track24` is the 128-base one; the 32-base row
+  for full runs comes from where? check `tracks24-32bp-corrected.tsv` for `scratch64full-165k/170k`, else submit
+  `track32.sbatch` by hand).

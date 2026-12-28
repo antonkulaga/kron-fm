@@ -396,6 +396,9 @@ on 24 tracks, 0.5181 on 22). One seed each; no further seed is run (D47).
 | Encoder width 512 with the slow memory heads, 60,000-step schedule | corrected | 0.5316 | 0.5471 | +0.0311 | +0.0168 to +0.0433 | higher |
 | Encoder width 512, 120,000-step schedule | corrected | 0.5262 | 0.5422 | +0.0258 | +0.0144 to +0.0393 | higher |
 | Schedule-Free AdamW and width 512, 60,000-step schedule | corrected | 0.5165 | 0.5265 | +0.0161 | +0.0021 to +0.0299 | higher |
+| Cells of 32 bases, 60,000-step schedule | corrected | 0.5107 | 0.5267 | +0.0103 | -0.0029 to +0.0237 | uncertain |
+
+**At 90,000 steps the 120,000-step run on the old stores scored 0.5505 on 24 tracks and 0.5659 on 22**, +0.0501 over the reference, interval +0.0300 to +0.0702 (read 28 Dec 17:10; [post](https://longevity-genie.zulipchat.com/#narrow/near/655841868)); polyA plus RNA-seq +0.239, total RNA-seq +0.226. The megabase JEPA scored 0.547 at 100,000 steps with the same readout.
 
 A run halfway through a 120,000-step schedule is about 0.02 ahead of a run that finished a 60,000-step one, on
 both store lists. Width 512 adds 0.01 to 0.025 at equal schedule. Runs with width 512 and a bank of 32 on the
