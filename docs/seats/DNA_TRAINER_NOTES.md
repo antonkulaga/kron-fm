@@ -6968,3 +6968,5 @@ least 2-3 days if you will go out of fable".
 - Kit v0.8.28 out, held to 29 Dec 20:13.
 
 - 28 Dec 23:58: names corrected (fnau = lesser kestrel, epus = tungara frog; 655913706). Dog RNA-seq store ready (655913494; megabase list `...-with-dog-rna-seq.json`): asked the builder for a one-window list with it on the masked base; then row on the bank-of-32 base, 60k, control `base32-masked-60k`.
+
+- 29 Dec 00:15: daily line posted (655916870). Dog RNA-seq row `base32-dog-rna-seq-60k` on top of the queue (`SRC_maskeddog`); row in `jepa-ideas.md`. The builder writes ONE megabase list (remade CAGE/RAMPAGE + dog + passed just-pipelines stores) and names it in tracks from raw reads: then the recipe post.
