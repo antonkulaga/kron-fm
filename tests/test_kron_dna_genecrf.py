@@ -339,3 +339,38 @@ def test_attached_to_a_head_it_is_that_heads_part_and_absent_it_adds_nothing():
         torch.ones(4), heads["genes"].weight, heads["genes"].bias))
     with pytest.raises(ValueError, match="once"):
         GC.attach(heads, [["genes", ["genes"], IDS, True]])
+
+
+def test_a_run_that_is_another_isoforms_utr_claims_no_donor_and_no_acceptor():
+    """Pooled isoforms: after a stop codon the bases are one isoform's 3' UTR and another's intron. The labels
+    once made the path take a donor there (8.8 % of the claimed donors on human GENCODE basic)."""
+    _, _, lab = honest()
+    ids = IDS + ["utr3_plus", "utr3_minus", "utr5_plus", "utr5_minus"]
+    wide = np.concatenate([lab, np.zeros(lab.shape[:2] + (4,), lab.dtype)], -1)
+    at = {i: k for k, i in enumerate(ids)}
+    same, info = GC.state_labels(wide, ids)
+    plain, _ = GC.state_labels(lab, IDS)
+    assert (same == plain).all() and info["utr_runs"] == 0          # the channels alone change nothing
+    after_stop = wide.copy()
+    after_stop[0, 160:200, at["utr3_plus"]] = 1                     # the run 160:260 begins on a 3' UTR base
+    a, info = GC.state_labels(after_stop, ids)
+    assert info["utr_runs"] == 1 and info["undone"] >= 63
+    assert (a[0, 0, 160:260].argmax(-1) == 0).all() and (a[0, 0, 160:260].sum(-1) == 1).all()    # intergenic only
+    assert a[0, 0, 260:323].all()                                   # the exon after it: unknown
+    assert (a[0, 0, :160] == plain[0, 0, :160]).all() and (a[0, 1] == plain[0, 1]).all()
+    path = GC.viterbi(10.0 * torch.as_tensor(a[0]).float(), torch.zeros(2, 600, E)).numpy()
+    assert is_legal(path[0]) and not ((path[0, 160:260] >= 4).any())       # no intron, so no donor after the stop
+    before_start = wide.copy()
+    before_start[0, 240:260, at["utr5_plus"]] = 1                   # the run ends on a 5' UTR base
+    b, info = GC.state_labels(before_start, ids)
+    assert info["utr_runs"] == 1 and (b[0, 0, 160:260].argmax(-1) == 0).all() and b[0, 0, 100:160].all()
+    assert (b[0, 0, 260:] == plain[0, 0, 260:]).all()
+    inside = wide.copy()
+    inside[0, 200:220, at["utr3_plus"]] = 1                         # a UTR inside the run, not at its first base
+    c, info = GC.state_labels(inside, ids)
+    assert info["utr_runs"] == 0 and (c == plain).all()
+    # the minus strand is read 5' to 3': the mirrored labels give the mirrored states
+    flip = {i: ids.index(i.replace("plus", "tmp").replace("minus", "plus").replace("tmp", "minus")) for i in ids}
+    mirrored = after_stop[:, ::-1][..., [flip[i] for i in ids]].copy()
+    m, info = GC.state_labels(mirrored, ids)
+    assert info["utr_runs"] == 1 and (m[0, 1] == a[0, 0]).all()

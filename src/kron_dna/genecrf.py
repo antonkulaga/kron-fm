@@ -558,7 +558,17 @@ def state_labels(want, ids: list[str], ok=None, keep=None) -> tuple[np.ndarray, 
     An intron base that is not cds: an intron state when the run of such bases lies between two cds bases;
     intergenic when a known base that is neither bounds it (a UTR intron, a non-coding gene's); either when the
     window or an unknown base cuts it. Anything else: intergenic. Then :func:`_follow` makes unknown what no path
-    can follow."""
+    can follow.
+
+    Pooled isoforms can make such a run look like an intron between two coding exons when it is not one transcript's:
+    an isoform that reads past another's donor to a stop codon leaves, after its stop, bases that are its 3' UTR and
+    the other's intron, so the run begins right after a stop codon (measured on human GENCODE basic: 8.8 % of the
+    donors the labels claimed, none with a donor label); and an isoform whose coding sequence begins inside
+    another's intron leaves a run that ends on its 5' UTR, right before a start codon. Where the labels carry
+    ``utr3_*`` and ``utr5_*``, a run whose first base is 3' UTR or whose last base is 5' UTR is therefore
+    intergenic (no donor or acceptor is claimed there), and the coding exon on its other side, which the path
+    could then only enter by a start or leave by a stop that the annotation does not have, is made unknown
+    (counted in ``utr_runs``). Without those channels the run stays an intron, as before."""
     want = np.asarray(want.cpu() if isinstance(want, torch.Tensor) else want)
     b, t, _ = want.shape
     at = {i: k for k, i in enumerate(ids)}
@@ -566,7 +576,7 @@ def state_labels(want, ids: list[str], ok=None, keep=None) -> tuple[np.ndarray, 
     keep = None if keep is None else np.asarray(keep.cpu() if isinstance(keep, torch.Tensor) else keep).astype(bool)
     framed = all(f"frame{k}_{st}" in at for st in STRANDS for k in range(3))
     out = np.empty((b, 2, t, S), dtype=bool)
-    undone = 0
+    undone = utr_runs = 0
     for s, st in enumerate(STRANDS):
         cols = [at[f"cds_{st}"], at[f"intron_{st}"]] + ([at[f"frame{k}_{st}"] for k in range(3)] if framed else [])
         y = want[..., cols] > 0
@@ -576,6 +586,14 @@ def state_labels(want, ids: list[str], ok=None, keep=None) -> tuple[np.ndarray, 
             y, known = y[:, ::-1], known[:, ::-1]
             placed = None if placed is None else placed[:, ::-1]
         cds, intron = y[..., 0], y[..., 1] & ~y[..., 0]
+        utr = [None, None]                         # 3' UTR and 5' UTR of this strand, where the labels have them
+        for k, name in enumerate((f"utr3_{st}", f"utr5_{st}")):
+            if name in at:
+                utr[k] = want[..., at[name]] > 0
+                if keep is not None:
+                    utr[k] = utr[k] & keep[..., at[name]]
+                if st == "minus":
+                    utr[k] = utr[k][:, ::-1]
         bits = np.full((b, t), _OUT, dtype=np.uint8)
         if framed:
             fb = sum(y[..., 2 + k].astype(np.uint8) << (1 + k) for k in range(3))
@@ -594,10 +612,27 @@ def state_labels(want, ids: list[str], ok=None, keep=None) -> tuple[np.ndarray, 
                     ends.append("cut" if cut else "cds" if cds[r, q] else "other")
                 bits[r, a:e] = (_INTRONS if ends == ["cds", "cds"] else _OUT if "other" in ends
                                 else _OUT | _INTRONS)
+                after_stop = utr[0] is not None and ends[0] == "cds" and bool(utr[0][r, a])
+                before_start = utr[1] is not None and ends[1] == "cds" and bool(utr[1][r, e - 1])
+                if after_stop or before_start:     # another isoform's UTR: no intron of one transcript
+                    bits[r, a:e] = _OUT
+                    utr_runs += 1
+                    if after_stop and ends[1] == "cds":        # the exon after it: unknown
+                        q = e
+                        while q < t and cds[r, q] and known[r, q]:
+                            q += 1
+                        bits[r, e:q] = ALL
+                        undone += q - e
+                    if before_start and ends[0] == "cds":      # the exon before it: unknown
+                        q = a
+                        while q > 0 and cds[r, q - 1] and known[r, q - 1]:
+                            q -= 1
+                        bits[r, q:a] = ALL
+                        undone += a - q
             bits[r, ~known[r]] = ALL
             undone += _follow(bits[r])
         out[:, s] = (bits[..., None] >> np.arange(S, dtype=np.uint8)) & 1 > 0
-    return out, dict(undone=undone, known=int((~out.all(-1)).sum()))
+    return out, dict(undone=undone, known=int((~out.all(-1)).sum()), utr_runs=utr_runs)
 
 
 def path_labels(path) -> np.ndarray:

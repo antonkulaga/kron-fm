@@ -1515,7 +1515,9 @@ def param_groups(model: G.KronGenome, weight_decay: float = 0.1, core_apart: boo
     (:func:`kron_dna.genome.reads_core` false: stem, down path, core, its norm, context rows, the heads on the core
     itself). The first group stays an "inherited" one, so the rate a log reads from it is the run's own."""
     def decays(n: str, p: torch.Tensor) -> bool:
-        return p.ndim >= 2 and "context" not in n
+        # a gene decoder's maps (xheads.NAME.crf.*, kron_dna.genecrf) are scores of a path, stored 8 and 32 times
+        # their value per base so that one rate trains them: a decay would pull hardest on exactly those
+        return p.ndim >= 2 and "context" not in n and ".crf." not in n
 
     groups = []
     named = [(n, p) for n, p in model.named_parameters()]

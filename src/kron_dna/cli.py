@@ -2129,6 +2129,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
         say(f"--xhead-softmax: {f_[0]} gets a softmax cross-entropy at {float(f_[1]):g} over {len(gr_)} groups of {len(gr_[0])} states")
     x_crf: dict = {}                         # --xhead-crf: head -> (weight, the heads it reads, their channel names)
     crf_losses: dict = {}                    # head -> its decoder's training losses since the last report
+    crf_dropped: dict = {}                   # head -> chains left out since the last report: no path fits their labels
     for spec_ in xhead_crf:
         name_c, _, rest_c = spec_.partition("=")
         w_c, _, src_c = rest_c.partition(":")
@@ -4209,6 +4210,7 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                 loss_c, info_c = model.xheads[n_].crf.nll(
                     torch.cat([GC.upsample(model.last_x[s_].float(), x_bin.get(s_, 1)) for s_ in srcs_c], -1),
                     ids_c, torch.from_numpy(allowed_c), seq[:, lo_x:hi_x].to(dev), drop_impossible=True)
+            crf_dropped[n_] = crf_dropped.get(n_, 0) + int(info_c["impossible"])
             if info_c["bases"]:
                 ramp_c = min(1.0, (xstage.state["updates"][n_] + 1) / max(xstage.plan.warmup_head, 1))
                 mlm = mlm + xhead_weight * x_scale.get(n_, 1.0) * ramp_c * w_c * loss_c
@@ -5092,7 +5094,9 @@ def genome_train(out: Path = typer.Argument(..., help="run directory (resumes fr
                         un_ = sum(v_[2] for v_ in c_)
                         say(f"--xhead-crf {n_}: path negative log-likelihood per base (lower is better) {tl_c:.5f} "
                             f"over {nb_:,} labelled bases in {len(c_)} passes; {un_:,} bases left unknown where "
-                            f"the labels spell no path")
+                            f"the labels spell no path; {crf_dropped.get(n_, 0):,} chains left out because no path "
+                            f"fits their labels (expected 0)")
+                        crf_dropped[n_] = 0
                         if main:
                             c_csv = out / "xhead_crf.csv"
                             if not c_csv.exists():
