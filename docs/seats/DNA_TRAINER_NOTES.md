@@ -6867,3 +6867,10 @@ least 2-3 days if you will go out of fable".
 - 28 Dec 12:45 (by `date`): **long-lived against short-lived table posted** under 655557778 (9 short-lived unseen species; `S/longlived-genes/scores-short-lived.tsv`); idea row in `krongenome-ideas.md`. Decoder check resubmitted as 7058176 on gpu1 (7058114 failed without a card).
 
 - 28 Dec 12:50: the codon-features row failed at start (7058175): a6bdbb1 lacks `--pred-layers`; asked the builder for a rebase onto code with it (67ee04c). Row `esm-codon-source` is in `skipped.txt` and `retried.txt`; on the new commit: change `Q/code/esm-codon-source` and remove the id from both. Decoder check 7058176 has a card on gpu1.
+
+- 28 Dec 13:35 (by `date`): **decoder-alone run started, job 7058264** (gpu1), out
+  `S/jepaheads/direct-read/gene-decoder-trained-alone-on-the-direct-read-heads-at-100000`, 5,000 steps; the check
+  7058176 was clean (83 parameters train, 0 chains left out, 312 of 523,976 bases unknown, 2 decoder passes in 20
+  steps, 1.6 GB). Then `genes_eval.py score` on code `W/run-crf-511b391`, unsharded the first time (the builder's
+  655766865), rows "crf" beside the hand-set decoder; told gene finding about 18:00 (655770...). Codon-features row
+  requeued on da30c76 (`W/run-esm-codon-source-da30c76`).
