@@ -6750,3 +6750,18 @@ least 2-3 days if you will go out of fable".
 ### 28 Dec, 04:30 CET: handoff written before a reset
 
 - `S/handoff-28dec-0430.md` holds the order of what is due; the megabase list with CAGE and RAMPAGE made again comes about 17:00 on 28 Dec (the builder, 655649759), later than midday.
+
+### 28 Dec, 04:40 CET: the trained decoder is built (handoff item 6 moves to this morning)
+
+- The builder's 655652005: branch `gene-decoder-trained-with-the-heads`, commit 5a00f0c. Flags
+  `--freeze-core --xhead-crf genes=0.5:splice+frame`; `--train-only xheads.genes.crf` trains the decoder alone on
+  finished heads; not with `--split-cards`; `genes_eval.py` scores the exons "crf" beside the hand-set decoder.
+  The wiring tests needed 32 GB of memory. The builder reads the module today and says if something should stop a run.
+- Promised (655652005 reply): start at 10:00 on 28 Dec unless the builder says stop: decoder alone on the direct-read
+  heads at 100,000 head steps (`S/jepaheads/direct-read/long-heads-...-directly*/checkpoint-step100000.pt`), small
+  card, 131 kb; worktree to make with `git worktree add --detach .worktrees/run-crf-5a00f0c 5a00f0c`; the job script
+  `S/jepaheads/heads-direct-code-extra.sbatch` takes `CODE` and `EXTRA`, but it starts fresh heads: a resume of the
+  finished head run with `--train-only` needs its own short script (read `heads-megabase-long-direct-extension.sbatch`).
+- Nine one-shot readouts of the 04:00 batch failed without a card; the sweeper resubmits them one per free card.
+- `watchdog.sh clear` stopped twice ("the input box is not drawn whole"): the person types `/clear`, then
+  `/seats:seat dna-trainer`.
