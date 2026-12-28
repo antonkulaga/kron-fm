@@ -6876,3 +6876,5 @@ least 2-3 days if you will go out of fable".
   requeued on da30c76 (`W/run-esm-codon-source-da30c76`).
 
 - 28 Dec 13:55 (by `date`): **the two full runs slowed since the small cards were filled.** 32 bp run: 195k to 200k in 10.3 h (7.4 s a step), 200k to 205k in 17.4 h (12.5 s); its card 0 to 27 % used. 64 bp run: 6.2 s a step on 27 Dec morning, 8.3 s 160k to 165k, 16.6 s now. Megabase JEPA unchanged (1.03 s). Cause not proven; my reading: 40 small jobs reading the same stores from the shared disk. Said to the person at the terminal with the fork (full runs against full small cards) and the test (cancel the 14 seed jobs, hold their cards an hour, measure). Waits for their word; do not thin the queue on my own.
+
+- 28 Dec 14:11 (by `date`): **the 14 running seed jobs are cancelled** on the person's word at the terminal ("can you try again", "it is disgraceful while we have so many ideas to waste all gpu-s on seeds"). The filler refills their cards with the combination rows. Their kept checkpoints (30k, 45k) stay; no further seed is started (D47). The slowdown of the full runs is still an open fork with the person.
