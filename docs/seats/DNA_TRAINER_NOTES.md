@@ -6910,3 +6910,5 @@ least 2-3 days if you will go out of fable".
 - 64 bp full run reached 170,000: its board jobs ran at 17:20 (`track24` is the 128-base one; the 32-base row
   for full runs comes from where? check `tracks24-32bp-corrected.tsv` for `scratch64full-165k/170k`, else submit
   `track32.sbatch` by hand).
+
+- 28 Dec 18:55: 32-base board rows submitted by hand for scratch64full-165k, -170k (code run-457b3cc) and scratch32h50-205k (run-ed74b9f): the full runs' board waiter `eval2080/panel/auto_panel10.sh` still submits only the 128-base `track24.sbatch`. **Owed: make it submit `track32.sbatch` too** (one line beside line 24).
