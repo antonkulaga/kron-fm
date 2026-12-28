@@ -6880,3 +6880,7 @@ least 2-3 days if you will go out of fable".
 - 28 Dec 14:11 (by `date`): **the 14 running seed jobs are cancelled** on the person's word at the terminal ("can you try again", "it is disgraceful while we have so many ideas to waste all gpu-s on seeds"). The filler refills their cards with the combination rows. Their kept checkpoints (30k, 45k) stay; no further seed is started (D47). The slowdown of the full runs is still an open fork with the person.
 
 - 28 Dec 14:35: 60,000-step table posted (655783797) and in `jepa-ideas.md`. Next: the 120k runs at 90k and at 120k (about 22:00).
+
+- 28 Dec 14:55: width 512 with cells of 32 bases runs out of memory on an 11 GB card (7058366, with a bank of 32). Both rows with that pair are skipped; it needs an A100 or a smaller window, so it is not run.
+
+- 28 Dec 15:00: imputed-DNase-masked run read: 0.4975 / 0.5149 against 0.4932 / 0.5103; told the builder (under 655593239). **New queue rows use `correctednoimputed`.** Bank 32 with track state 256 at 30k: 0.5051 (no gain over bank 32 alone, 0.5087).
