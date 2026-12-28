@@ -799,3 +799,18 @@ on all 96 benchmark windows (job 7056913).
 
 Rejected: keeping the calls saved at 128-base bins, which cannot be scored on the 32-base benchmark (D-ruling of
 27 Dec that the benchmark no longer uses 128-base bins) and which never recorded the service's resolution.
+
+## D46 — Every track is kept at the finest resolution its source gives (2026-12-28)
+
+Anton, 28 Dec 2026, [in "tracks from raw reads"](https://longevity-genie.zulipchat.com/#narrow/near/655609148),
+after the scores at 1 base showed that the sharp assays change most with the bin size: “can you overall try to
+get as good resolution as possible on all tracks just in case”.
+
+The builder takes it as a standing rule for the training stores and the benchmark and
+[gave the order](https://longevity-genie.zulipchat.com/#narrow/near/655610242): the histone stores go from
+128-base to 8-base bins first, then the 32-base stores go to 8, then the sharp assays (ATAC-seq cuts, PRO-cap,
+CAGE) are made at 1 base. The trainer trains heads that answer per base for the sharp assays on a frozen
+encoder, on a small card, with the present 32-base heads as the control, before any full run pays for a finer
+output.
+
+Rejected: keeping stores at the bin size of the run that first read them.
