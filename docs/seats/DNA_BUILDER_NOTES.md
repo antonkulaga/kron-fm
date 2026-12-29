@@ -3032,3 +3032,25 @@ store for every delivered assay the same day; propose data at the scale of thous
 - **GTEx conversion:** 14,622 of 18,711 at 19:45; then assemble, finish, checks, samples.json (recount3-gtex-store
   STATE.md).
 - **Not done and promised to Anton for 29 Dec: channel drawing; ChIP-Atlas.** Say so in the daily line.
+
+### Added at 2026-12-29 20:30 CET: one track per experiment and the linear predictor handed over
+
+- **Megabase branch `megabase-code-with-windows-where-genes-are` 8602698 (pushed):** 38e185d + `--pred-layers`,
+  `--pred-hidden` (cherry-pick of d449fc4 by me; tests job 7062033: 125 passed, 1 skipped, a card).
+- **Lists (all opened, jobs 7061993 and 7062030), in `move-to-corrected-tracks/`:**
+  `sources-megabase-one-track-per-experiment-20261229[-windows-where-genes-are].json`,
+  `sources-all-finest-one-track-per-experiment-20261229.json`, and the clean small-card test list
+  `sources-all-finest-corrected-20261227-imputed-dnase-out-with-tracks-from-raw-reads-encode-twins-masked.json`
+  (the trainer queued it as base32-raw-reads-one-track-60k). 546 twin channels masked on megabase (PRO-cap 352,
+  RNA-seq 140, DNase 29, ATAC 14, ChIP 11) + 59 correction channels; 22 new store copies (hard links). Work folder
+  `$SCRATCH/kron-dna-build/one-track-per-experiment/` (STATE.md, twins.tsv, corrections.tsv, final/plan.tsv).
+  Handed to the trainer (656354726 answered) and to Anton under 656331948. The megabase run starts after the
+  trainer's 20-step check.
+- **RNA-seq scale: no rebuild needed** (the target divides by the channel's own non-zero mean, so the divisor
+  cancels; target of an ordinary base x0.97 to x1.16). Corrected to Anton and the trainer. Not built: a
+  per-position mask for the small RNA genes (proposal: excluded intervals per store -> loss weight 0).
+- **Next data work, the real extension:** the raw-read RNA-seq store holds 68 of just-pipelines' 132 experiments
+  (table copy in `$KRON_FM_DATA/input/regulation/just-pipelines-tables-2026-12-29/`, 509 experiments, 2,920
+  tracks): build v2 stores for all five assays from the newest table. Also: good-replicate-only channels for
+  ENCSR000AEV and ENCSR000AGT; renames ENCSR000AAT, ENCSR376IXU, ENCSR897KTO; NTv3 store keeps 2 of 34 channels
+  (put back if the trainer wants them).
