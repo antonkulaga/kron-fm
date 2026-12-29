@@ -7054,3 +7054,5 @@ least 2-3 days if you will go out of fable".
 - Kit v0.8.30 out; reload in this pane needs `/reload-plugins` by hand.
 
 - 29 Dec 20:10 (by `date`): **megabase run 7061986 cancelled**: the builder makes `sources-megabase-one-track-per-experiment-20261229-windows-where-genes-are.json` tonight (Anton: one track per experiment). Check 7061985 stays (memory upper bound). When the builder posts the list opened: point `J/launch-megabase-option-b.sh` LIST at it, check + run on gpu12. Not there by 08:00 on 30 Dec: ask Anton. Small-card twins-masked list also coming (`...with-tracks-from-raw-reads-encode-twins-masked.json`): add a row against 0.519.
+
+- 29 Dec 20:30 (by `date`): row `base32-raw-reads-one-track-60k` first in `Q/queue.tsv` (`SRC_rawreadsonetrack`, the builder 656358456); control: `base32-tracks-from-raw-reads-60k` (both twins, 0.519 at 30k). Caveat for the result: the 24-track readout scores against the old ENCODE tracks; all nine `benchmark-rest-v1` channels are masked twins in this list. Filler restarted with STOP (new pid; check `tail -2 Q/fill.log` at the next real wake).
