@@ -7052,3 +7052,5 @@ least 2-3 days if you will go out of fable".
   fed. Asked the builder for a small-card list with the ENCODE twins masked; run it against 0.519 (both, 30k).
 - New-data at 30k (writer's table): raw-read stores 0.519, GTEx 0.498, base 0.497; dog not read yet.
 - Kit v0.8.30 out; reload in this pane needs `/reload-plugins` by hand.
+
+- 29 Dec 20:10 (by `date`): **megabase run 7061986 cancelled**: the builder makes `sources-megabase-one-track-per-experiment-20261229-windows-where-genes-are.json` tonight (Anton: one track per experiment). Check 7061985 stays (memory upper bound). When the builder posts the list opened: point `J/launch-megabase-option-b.sh` LIST at it, check + run on gpu12. Not there by 08:00 on 30 Dec: ask Anton. Small-card twins-masked list also coming (`...with-tracks-from-raw-reads-encode-twins-masked.json`): add a row against 0.519.
