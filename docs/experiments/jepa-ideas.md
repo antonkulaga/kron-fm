@@ -405,6 +405,26 @@ both store lists. Width 512 adds 0.01 to 0.025 at equal schedule. Runs with widt
 120,000-step schedule started on 28 Dec at 14:20.
 
 
+### 29 December 2026, 01:00: human windows drawn where genes are, read later in training
+
+[The post](https://longevity-genie.zulipchat.com/#narrow/near/655928607). Old stores, linear predictor, one run each;
+reference and readout as above (0.5004 on 24 tracks, the best of its four seeds).
+
+| Run | Read at | 24 tracks ↑ | 22 tracks ↑ | Change on 24 | 95% interval | Same recipe without gene windows |
+|---|---:|---:|---:|---:|---|---:|
+| Gene windows, 60,000-step schedule | 45,000 | 0.5457 | 0.5627 | +0.0453 | +0.0274 to +0.0627 | 0.5080 |
+| Gene windows, 60,000-step schedule | 30,000 | 0.5099 | 0.5276 | +0.0095 | -0.0055 to +0.0249 | 0.4923 |
+| Gene windows, 120,000-step schedule | 30,000 | 0.5218 | 0.5362 | +0.0214 | +0.0063 to +0.0411 | 0.4833 |
+| Gene windows with 16 candidate windows a draw, 30,000-step schedule | 30,000 | 0.5028 | 0.5175 | +0.0023 | -0.0173 to +0.0182 | 0.5004 |
+| Gene windows with 4 candidate windows a draw, 30,000-step schedule | 30,000 | 0.4991 | 0.5155 | -0.0013 | -0.0132 to +0.0104 | 0.5004 |
+| Bank of 32 and width 512, corrected stores, 60,000-step schedule | 30,000 | 0.5056 | 0.5206 | +0.0052 | -0.0083 to +0.0170 | |
+| Bank of 32 and width 512, corrected stores, 120,000-step schedule | 30,000 | 0.5040 | 0.5209 | +0.0036 | -0.0107 to +0.0158 | |
+| Width 640, corrected stores, 60,000-step schedule | 30,000 | 0.5044 | 0.5191 | +0.0040 | -0.0117 to +0.0160 | |
+
+Against its twin without gene windows the gain is 0.02 to 0.04 at every step read. At 45,000 steps polyA plus
+RNA-seq is +0.181 and total RNA-seq +0.181 over the reference. 8 candidate windows a draw is the setting that works.
+
+
 ## Running or queued
 
 | Idea | What is changed | Control, in full | Result due (CET) |
