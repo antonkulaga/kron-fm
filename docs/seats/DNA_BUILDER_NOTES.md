@@ -2875,3 +2875,22 @@ store for every delivered assay the same day; propose data at the scale of thous
   best; the three changes add up.
 - **The /clear did not go through** (the pane's input box could not be read). Ask again with `watchdog.sh clear`;
   if it stops again, the person types `/clear` then `/seats:seat dna-builder` in this pane.
+
+### Added at 2026-12-29 06:15 CET: step 1 of the handoff is DONE: the second correction and the two final lists
+
+- **Second correction done (job 7060612, both OK):** `tss3-stranded-v2-remade-20261229-bin8` (ENCSR000AGY out) and
+  `rnaseq-stranded-v3-corrected-20261229-bin32` (ENCSR686JJB, ENCSR000AFK, ENCSR000AFN out); scripts in
+  `move-to-corrected-tracks/second-correction/`.
+- **The two final lists, handed to the trainer (655986362) and announced to Anton (655986434):**
+  `sources-megabase-everything-corrected-20261229-with-all-new-data.json` (opens on the megabase code: 42,510 human
+  columns, job 7060617) and `sources-all-finest-corrected-20261229-with-all-new-data.json` (38,198, job 7060616):
+  remade tss3 store + second correction + five raw-read stores + pooled GTEx + the `dog_rna` source. They replace
+  every list sent since 27 Dec. The megabase run now waits only for the trainer's 20-step check and Anton's go.
+- **Still to read:** the end of job 7055956 (the remade store's comparison against the bigWigs; record and reader
+  read-back are done) and its dependants 7058085, 7055957, 7058086, whose lists are now superseded by the two above
+  (7058085 writes the six "with care" verdicts into the 20261227 record: the 20261229 store was linked before
+  that, so **add those six notes to the 20261229 record too, or say they are missing**).
+- **Histone rest store:** verify 7058130 ended exit 1 on the one expected line (43 OK); do the corrected copy and
+  hand-over by hand (handoff item 2).
+- **The clear stopped twice** (the pane's input box could not be read): the person types `/clear` then
+  `/seats:seat dna-builder`; told at the terminal.
