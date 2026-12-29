@@ -2974,3 +2974,20 @@ store for every delivered assay the same day; propose data at the scale of thous
   **Third correction = apply that file** (mask / rename), rescale the raw-read RNA-seq store without the five
   small RNA genes, copy the newer tracks.
 - **Not started and promised for today: channel drawing** (read whole rows, take drawn columns in memory).
+
+### Added at 2026-12-29 14:56 CET: the bosun asks again to clear this session; the plan for it
+
+- **The bosun (terminal, 29 Dec afternoon):** this seat used 41 % of the machine's Fable in half an hour; hand off
+  and clear at the next safe point, one helper at a time, poll jobs in a background shell, not in the turn.
+- **Safe point = when the two running helpers have reported** (life-history traits; gene windows on the megabase
+  code). Until then I answer people only and let job notices go. **Then: `watchdog.sh clear`. It stopped twice on
+  29 Dec ("the input box is not drawn whole"); if it stops again the person types `/clear` and
+  `/seats:seat dna-builder` in this pane (asked at the terminal; needs their YES).** The handoff file was handed
+  on 29 Dec 04:44 and the sections after it in these notes are current: a new session reads from "HANDOFF at
+  2026-12-29" to the end.
+- **For the next session, in order:** (1) post the life-history table to Anton (656097832) after checking it;
+  (2) hand the megabase gene-windows branch and list to the trainer with the measured marked share; (3) the GTEx
+  sample store when array 7060863 ends (assemble, finish, checks, samples.json); (4) channel drawing by whole-row
+  reads; (5) the third correction from just-pipelines' `corrections-for-krongenome.tsv`, the RNA-seq rescaling
+  (their new column), the newer tracks; (6) the histone rest store's corrected copy and hand-over; (7) ChIP-Atlas,
+  promised to Anton for 29 Dec and NOT done: say so to him.
