@@ -3065,3 +3065,18 @@ store for every delivered assay the same day; propose data at the scale of thous
   report before posting; tell Anton the count of experiments added.
 - **GTEx conversion:** 15,644 of 18,711 at 20:31 (array 7060863); then the assemble chain by hand
   (`recount3-gtex-store/STATE.md`).
+
+### Added at 2026-12-29 20:54 CET: Anton's four questions answered; the v2 stores' inventory
+
+- **Anton in general chat (answered: 656379274, 656379385, 656379442):** metabolic rate IS where repair genes beat
+  random sets (+0.42 vs +0.15; he was right, I said so; the writer put it in the paper draft); recount3: no
+  training gain so far (the trainer's reading at 30,000 steps), the 19,214-sample store not in training yet; RNA-seq
+  hint: genic F1 0.649 -> 0.682 (0.677 scored without it), one seed.
+- **v2 raw-read stores (helper resumed after an account switch cut it; folder `stores-from-raw-reads-v2/`):**
+  table copy `just-pipelines-tables-2026-12-29-2035/` (530 experiments, 3,064 tracks). Taken 493 experiments, 941
+  channels: RNA-seq 146 (79 new), CAGE 60 and RAMPAGE 151 (new stores `cage-`, `rampage-from-raw-reads-v2-bin8`;
+  all but 3 already train inside the remade tss3 store, whose twins get masked), eCLIP 5 (crosslinks; my default:
+  in the list, ENCODE twins masked), PRO-cap/DNase/ATAC/ChIP unchanged sets. Jobs: copy 7062068, cells arrays
+  7062069, 7062070. Helper's estimate: stores verified 00:30 to 01:30 on 30 Dec, lists after.
+  **The new lists have more human columns: a run on tonight's list cannot continue on them.** Told the trainer
+  (suggestion: start tonight, restart on the larger list when it opens).
