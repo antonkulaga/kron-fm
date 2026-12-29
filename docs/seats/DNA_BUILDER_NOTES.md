@@ -3054,3 +3054,14 @@ store for every delivered assay the same day; propose data at the scale of thous
   tracks): build v2 stores for all five assays from the newest table. Also: good-replicate-only channels for
   ENCSR000AEV and ENCSR000AGT; renames ENCSR000AAT, ENCSR376IXU, ENCSR897KTO; NTv3 store keeps 2 of 34 channels
   (put back if the trainer wants them).
+
+### Added at 2026-12-29 20:31 CET: the v2 raw-read stores started
+
+- **Running helper (Fable, the only one): raw-read stores v2 from just-pipelines' newest table** (519 experiments,
+  2,992 tracks; v1 holds 199 experiments). Folder `$SCRATCH/kron-dna-build/stores-from-raw-reads-v2/` (STATE.md).
+  It sends an inventory with a time estimate first, then builds `<assay>-from-raw-reads-v2-bin8`, verifies, and
+  writes lists `…-one-track-per-experiment-<date>-with-all-recomputed-tracks.json`. The megabase run that starts
+  tonight is on the 20261229 one-track list; the v2 list is for the next restart or a small-card test. Check its
+  report before posting; tell Anton the count of experiments added.
+- **GTEx conversion:** 15,644 of 18,711 at 20:31 (array 7060863); then the assemble chain by hand
+  (`recount3-gtex-store/STATE.md`).
