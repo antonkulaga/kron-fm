@@ -2957,3 +2957,20 @@ store for every delivered assay the same day; propose data at the scale of thous
   7055956 COMPLETED (read its last lines), 7058085 running, 7055957 and 7058086 behind it (their lists are
   superseded). Megabase recipe: still shown open in human decisions; ask the trainer whether option A started.
 - **Still owed today and not started: gene windows on the megabase code; channel drawing finished.**
+
+### Added at 2026-12-29 14:45 CET: Opus helpers are stopped by the safeguard on our work; both redone on Fable
+
+- **Two helpers started on Opus (as the bosun asked) were both stopped by Opus 5.6's `[bio]` safeguard**: the
+  life-history analysis (before it ran anything) and the code port of the gene-windows option (a pure software
+  task). **Redone once each on Fable, same briefs** (Anton's standing rule of 18 and 29 Dec). **So for this seat's
+  work Opus helpers do not hold: say so to the bosun (not yet said), and use Fable helpers sparingly.**
+- **Running helpers (Fable):** life-history traits (`longevity-genes-embedding/mammals-v1/life-history.md` to
+  come; 63 primary cells, corrected for their number; post under Anton's 656097832); the port of
+  `--focus-draws` to the megabase code (branch `megabase-code-with-windows-where-genes-are`, folder
+  `$SCRATCH/kron-dna-build/megabase-windows-where-genes-are/`; it also measures whether the sampling changes
+  anything at megabase windows and writes `sources-megabase-everything-corrected-20261229-with-all-new-data-windows-where-genes-are.json`).
+- **The pipelines' lead (656157087): the track list is rebuilt: 493 experiments, 73 corrections in
+  `corrections-for-krongenome.tsv`** (just-pipelines' `.cache/kron-handoff/`), with new RNA-seq samples to mask.
+  **Third correction = apply that file** (mask / rename), rescale the raw-read RNA-seq store without the five
+  small RNA genes, copy the newer tracks.
+- **Not started and promised for today: channel drawing** (read whole rows, take drawn columns in memory).
