@@ -7012,3 +7012,5 @@ least 2-3 days if you will go out of fable".
 - Asked the builder for a sampling map for the megabase list (`--focus-draws` at 1 Mb).
 - Small cards: add a row with the all-new-data small list on the gene-windows base when the builder says whether
   that list carries the focus map (the `maskedgenewindows` list is the present gene-windows base).
+
+- 29 Dec 06:55 (by `date`): **new best 0.5633 / 0.5786 at 45k: gene windows + width 512 with slow heads** (old stores, 60k schedule). Posted in JEPA; rows in `jepa-ideas.md`. Width 512 on the old stores, 120k schedule, at 60k: 0.5509 (ahead of the plain 0.5389; my statement of 28 Dec applied to the corrected-stores run only: corrected in the post).

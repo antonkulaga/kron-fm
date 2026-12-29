@@ -476,6 +476,9 @@ each; reference 0.5004 on 24 tracks (best of four seeds).
 | Bank of 32 and 12 memory heads a direction | corrected, imputed DNase masked | 30,000 | 0.4885 | 0.5028 | -0.0119 | -0.0336 to +0.0051 | uncertain |
 | Bank of 32 and a track encoder of width 384 | corrected, imputed DNase masked | 30,000 | 0.4869 | 0.5034 | -0.0135 | -0.0259 to -0.0022 | lower |
 | Bank of 32 and a track encoder of 5 layers | corrected, imputed DNase masked | 30,000 | 0.4837 | 0.5004 | -0.0167 | -0.0357 to -0.0026 | lower |
+| Gene windows and width 512 with the slow memory heads, 60,000-step schedule | old | 45,000 | 0.5633 | 0.5786 | +0.0629 | +0.0457 to +0.0773 | higher |
+| Width 512, 120,000-step schedule | old | 60,000 | 0.5509 | 0.5650 | +0.0505 | +0.0314 to +0.0674 | higher |
+| Cells of 32 bases, 120,000-step schedule | corrected | 90,000 | 0.5430 | 0.5578 | +0.0426 | +0.0265 to +0.0611 | higher |
 
 The long run read 0.4833, 0.5389, 0.5505, 0.5553 at 30,000, 60,000, 90,000 and 120,000 steps. Gene windows against
 the same recipe without them: +0.018, +0.038, +0.037 at 30,000, 45,000 and 60,000 steps of the 60,000-step schedule.
