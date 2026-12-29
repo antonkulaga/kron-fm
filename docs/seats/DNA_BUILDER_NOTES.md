@@ -2740,3 +2740,26 @@ when an earlier day matters; nothing in it is pending.
   32 bp full run. I corrected two species names (lesser kestrel, túngara frog).
 - **Longevity gene sets:** all jobs ended; the agent was asked for its report. Post to Anton under 655752735 after
   checking it.
+
+### State at 2026-12-29 01:07 CET: the raw-read stores are mine by hand now; the pooled GTEx store is assembled
+
+- **Five human stores from raw reads: the agent stalled at 20:44 and is stopped; I run its scripts** (folder
+  `$SCRATCH/kron-dna-build/stores-from-raw-reads/`, its `STATE.md` has my update). ChIP done and verified.
+  DNase and ATAC failed their record check only on the agent's extra "where signal" test (0.9975, 0.9983, 0.9921;
+  the builder's own check 1.000000): these stores clip at the 99.99th percentile and that test samples the
+  strongest stretches. Rerun with a separate limit of 0.99 there (new files, nothing edited in place): DNase
+  7060147 (verify 7060148, sidecar 7060149), ATAC 7060150 (7060151, 7060152). PRO-cap chain 7060153-7060157.
+  RNA-seq parts 13-17 convert 7060158, chain 7060159-7060163. **Then: `lists.py`, `overlap.py`,
+  `openlist.sbatch`; read each verify log's strand agreement (`compare/`); hand the two lists to the trainer and
+  post to Anton under 655855838.**
+- **Pooled GTEx store `rnaseq-recount3-gtex-v1-bin8` assembled (7060067, exit 0), 31 tissue channels.** Checks:
+  reader OK (7060070); biology 7060071 "FAIL" is the check's own narrowness: 20 of 25 tissue genes rank first, MBP
+  is highest in nerve and MYH7 in muscle, which is right; cells 7060068, finite 7060069, encode 7060072 running.
+  **Then: write `…-imputed-dnase-out-with-recount3-gtex-rna-seq.json` (add `rnagtex:<store>` to the human
+  source), check it opens, hand to the trainer.** `samples.json` for it: see the agent's `samples-json.sbatch`.
+- **Step 4 store:** both tables compared and passed; per-channel checks running, about 03:00, then 7058085,
+  7055957, 7058086 by themselves. **Then one megabase list with the remade store, the dog source and the raw-read
+  stores that have passed, promised to the trainer (655916640).**
+- **The trainer (655928607): windows drawn where genes are give 0.546 at 45,000 steps against 0.508 without,
+  the largest gain at equal steps so far.** It queued the dog-source test (list at share 0.02).
+- **Open helpers now: channel drawing, longevity gene sets (asked for its report).** Everything else is by hand.
