@@ -2910,3 +2910,28 @@ store for every delivered assay the same day; propose data at the scale of thous
   (the megabase checkout's own test files plus the focus tests), push, and write the megabase list with the two
   focus keys in the human source. **Also offered: masking the raw-read stores' old ENCODE twins within the hour
   if the 20-step check runs out of memory.**
+
+### Added at 2026-12-29 09:43 CET: the GTEx conversion had hung for 12 hours; fixed; two corrections acknowledged
+
+- **GTEx per-sample store: the download finished (193 parts), but the four convert lanes hung for 12 h** at 96 of
+  100 files each: 16 workers in 32G, four workers of each job killed for memory, the pool waited for ever.
+  **All 193 lane jobs cancelled (mine) and resubmitted as ONE array 7060863** (parts 1-193%12, 8 workers, 8 cpus,
+  64G; finished tracks are skipped). Ends in about 15 h, so **the store is about a day later than I told Anton
+  (655913571: "store about midday on 30 Dec"): now during the evening of 30 Dec; tell him when the pace is
+  measured.** Then `samples-assemble.sbatch` twice, `samples-finish.sbatch`, checks, `samples.json`.
+  **Rule: a pool of workers that loses one hangs silently: check a long job's progress line, not only that it
+  runs.**
+- **The writer checked my longevity post (655988913) and found three omissions; acknowledged to Anton
+  (656073915):** the test fixed as primary is lifespan with body mass removed and it FAILS in mammals (0.18
+  against 0.17); birds show nothing; with families held out repair genes score -0.15. **Honest headline: a
+  negative result at gene starts, one weak secondary signal in mammals.** The protein-level test is proposed, not
+  started, and waits for Anton's word. **Rule: lead with the test that was fixed as primary.**
+- **The pipelines' lead, five more mislabelled samples (656021429, 656035311); answered (656074028):** to take out
+  in the next correction: RNA-seq ENCSR000AAH, CTCF ENCSR000DTI (in `chip-tf-v2-…`), RNA-seq ENCSR357XTU; to
+  rename in our sample table: ENCSR000AAT (endothelial), ENCSR376IXU and ENCSR897KTO (fibroblast-like). **Third
+  correction, not started; the megabase list of today does not have it.**
+- **Megabase recipe:** still open before Anton at 09:41 (human decisions 655986904); the trainer's default (the old
+  recipe on the new list) starts at 10:00. **Still owed today: gene windows on the megabase code.**
+- **Job 7055956 (remade store, last comparison against the bigWigs) still runs at 09:41**, 5 h in that step; its
+  dependants are superseded by the 20261229 lists. Read its end when it comes.
+- **The trainer:** gene windows with width 512 and the slow memory heads reach 0.563 at 45,000 steps, a new best.
