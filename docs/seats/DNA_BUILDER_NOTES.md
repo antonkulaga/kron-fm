@@ -2894,3 +2894,19 @@ store for every delivered assay the same day; propose data at the scale of thous
   hand-over by hand (handoff item 2).
 - **The clear stopped twice** (the pane's input box could not be read): the person types `/clear` then
   `/seats:seat dna-builder`; told at the terminal.
+
+### Added at 2026-12-29 06:20 CET: the megabase recipe is before Anton; gene windows must be ported to the megabase code
+
+- **The trainer asked Anton (human decisions 655986904):** A = the earlier megabase recipe on the new list (its
+  default, starts at 10:00 if no word), B = A with a bank of 32 and gene windows, C = B with the linear predictor.
+  **I answered there (655987271): the human focus map exists (per genome; a list names it with `focus_map`,
+  `focus_columns`), what is missing is `--focus-draws` in the megabase code.**
+- **PROMISED FOR TODAY (29 Dec): bring gene windows (and check the bank size option) onto the megabase run's code.**
+  Tried: worktree and branch `megabase-code-with-windows-where-genes-are` (from 0b2a6c4, clean, the pick was
+  aborted); cherry-picking b25357e conflicts in three places: `Source.draw` (the megabase code returns early for
+  an empty part and for `records` sources: keep those, then the candidate loop), the block in `train` after the
+  sources are built (keep its `all_names`/`names`/`dna_names` lines and add the `focused` block; sources
+  without a table have no focus), and `tests/test_kron_dna_jtrack.py` (keep both sides). Then tests in a job
+  (the megabase checkout's own test files plus the focus tests), push, and write the megabase list with the two
+  focus keys in the human source. **Also offered: masking the raw-read stores' old ENCODE twins within the hour
+  if the 20-step check runs out of memory.**
