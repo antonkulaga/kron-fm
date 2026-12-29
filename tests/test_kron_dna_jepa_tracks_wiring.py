@@ -216,3 +216,98 @@ def test_a_store_of_short_records_gives_packed_windows_with_segments_and_its_own
     assert (f[0] == JT.G.reverse_complement(codes)).all() and (f[4] == seg[::-1]).all()
     batch = JT.collate([s.read(o, False), s.read(o, True)])
     assert batch[4].shape == (2, 128) and batch[3] is None and batch[5] is None
+
+
+def test_focus_draws_leave_every_other_draw_as_it_was(monkeypatch, tmp_path):
+    """--focus-draws on this code line: a records source, a source without a focus map and every held-out draw give
+    what they gave before for the same seed; with 0 or 1 so does a source with a map; with 8 a source without
+    tracks that names a map has its training windows where the map is marked, inside its training part."""
+    import json
+
+    import numpy as np
+    import typer
+
+    JT = _load_trainer()
+
+    class FakeGenome:
+        def __init__(self, name):
+            self.bases = (np.arange(600_000) % 4).astype(np.uint8)
+            self.contigs = [dict(chrom="NC_000001.1", start=0, end=400_000, offset=0, held_out=False),
+                            dict(chrom="NW_000002.1", start=0, end=200_000, offset=400_000, held_out=True)]
+
+    class FakeMito:
+        def __init__(self, name):
+            self.bases = np.concatenate([np.full(3000, 0), np.full(5000, 1), np.full(4000, 2)]).astype(np.uint8)
+            self.contigs = [dict(chrom="NC_a", start=0, end=3000, offset=0, held_out=False, circular=True),
+                            dict(chrom="NC_b", start=0, end=5000, offset=3000, held_out=False, circular=True),
+                            dict(chrom="NC_c", start=0, end=4000, offset=8000, held_out=True, circular=True)]
+
+    def before(s, rng, train=True):                      # Source.draw as it was before the option
+        rows = s.train if train else s.val
+        if not rows:
+            return None
+        for _ in range(200):
+            off = JT.J.draw_window(rows, s.window, s.grid, rng)
+            if s._fits(off, train):
+                return off
+        return None
+
+    def same(s, train):
+        a, b = np.random.default_rng(7), np.random.default_rng(7)
+        return [s.draw(a, train) for _ in range(50)] == [before(s, b, train) for _ in range(50)]
+
+    cells = 600_000 // 128 + 1
+    focus = np.zeros((cells, 2), dtype=np.uint8)
+    focus[300_000 // 128:400_000 // 128, 1] = 255          # "exons": the last quarter of the training sequence
+    focus[400_000 // 128:, 1] = 255                        # and the whole held-out one
+    focus.tofile(tmp_path / "focus.u8")
+    meta = dict(genome="frog", bin=128, cells=cells, columns=["label:promoter", "label:exon"])
+    (tmp_path / "focus.json").write_text(json.dumps(meta))
+    base = dict(name="frog", genome="frog", share=1.0)
+
+    monkeypatch.setattr(JT, "Genome", FakeGenome)
+    plain = JT.Source(dict(base), finest=8, window=8192, cell=64)
+    mapped = JT.Source(dict(base, focus_map=str(tmp_path)), finest=8, window=8192, cell=64)
+    assert plain.focus is None and plain.focus_draws == 0 and mapped.table is None and mapped.focus_cols == [1]
+    for k in (0, 1, 8):
+        plain.focus_draws = mapped.focus_draws = k
+        assert same(plain, True) and same(plain, False)    # no map: the option changes nothing
+        assert same(mapped, False)                         # held-out windows: drawn evenly whatever is set
+        assert same(mapped, True) == (k <= 1)              # 0 or 1: off
+
+    share = lambda offs: float(np.mean([JT.J.window_focus(mapped.focus, mapped.focus_cols, o, 8192, 128)  # noqa: E731
+                                        for o in offs]))
+    rng = np.random.default_rng(3)
+    mapped.focus_draws = 0
+    even = [mapped.draw(rng) for _ in range(300)]
+    mapped.focus_draws = 8
+    kept = [mapped.draw(rng) for _ in range(300)]
+    assert all(o is not None and o % 128 == 0 and o + 8192 <= 400_000 for o in kept)     # the training part only
+    assert 0.15 < share(even) < 0.35 and share(kept) > 0.7
+    mapped.focus_floor = 1000.0                            # a floor far above any share: evenly again
+    assert share([mapped.draw(rng) for _ in range(300)]) < 0.4
+
+    split = np.zeros(600_000, dtype=np.uint8)              # a per-base split: training is the first half of it
+    split[:200_000] = 1
+    split.tofile(tmp_path / "split.u8")
+    by_split = JT.Source(dict(base, focus_map=str(tmp_path), split=str(tmp_path / "split.u8")), finest=8,
+                         window=8192, cell=64)
+    by_split.focus_draws = 8
+    assert same(by_split, False) and all(o + 8192 <= 200_000 + 1024 for o in (by_split.draw(rng) for _ in range(50)))
+
+    with pytest.raises(typer.BadParameter, match="the focus map is of frog"):
+        JT.Source(dict(base, genome="toad", focus_map=str(tmp_path)), finest=8, window=8192, cell=64)
+    with pytest.raises(ValueError, match="no column"):
+        JT.Source(dict(base, focus_map=str(tmp_path), focus_columns=["label:CDS"]), finest=8, window=8192, cell=64)
+
+    monkeypatch.setattr(JT, "Genome", FakeMito)
+    rec = JT.Source(dict(name="mitochondria", genome="mito", records=True), finest=8, window=8192, cell=64)
+    assert rec.focus is None and rec.focus_draws == 0
+    a, b = np.random.default_rng(5), np.random.default_rng(5)
+    drawn = [(rec.draw(a), rec.draw(a, train=False)) for _ in range(20)]
+    rec.focus_draws, rec.focus_floor = 8, 0.5
+    assert drawn == [(rec.draw(b), rec.draw(b, train=False)) for _ in range(20)]
+    assert drawn[0][0] == ("records", True, drawn[0][0][2])
+    with pytest.raises(typer.BadParameter, match="does not go with"):
+        JT.Source(dict(name="mitochondria", genome="mito", records=True, focus_map=str(tmp_path)), finest=8,
+                  window=8192, cell=64)
