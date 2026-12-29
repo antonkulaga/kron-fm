@@ -6994,3 +6994,5 @@ least 2-3 days if you will go out of fable".
   has not started (check `fill.log`).
 - Old-stores 120k run 7052138 still running at 04:42 (1 d 16 h): its end is later than I said again; read it when
   the sweeper posts `four-times-the-training-steps-120k`.
+
+- 29 Dec 06:10 (by `date`): **120k run ended 0.5553 / 0.5705; gene windows at 60k 0.5500 / 0.5647.** Posted (655984092), section in `jepa-ideas.md`. Width 640, banks 48 and 64 at 45k level with bank 32 + width 512. Track encoder of 5 layers and of width 384 hurt at 30k.

@@ -460,6 +460,27 @@ Gene windows make the other changes count: without them a bank of 32 and width 5
 with them each adds about 0.02.
 
 
+### 29 December 2026, 06:00: the long run's end, and gene windows at 60,000 steps
+
+[The post](https://longevity-genie.zulipchat.com/#narrow/near/655984092). One-window JEPA, linear predictor, one run
+each; reference 0.5004 on 24 tracks (best of four seeds).
+
+| Run | Stores | Read at | 24 tracks ↑ | 22 tracks ↑ | Change on 24 | 95% interval | Direction |
+|---|---|---:|---:|---:|---:|---|---|
+| Unchanged recipe, 120,000-step schedule, at its end | old | 120,000 | 0.5553 | 0.5705 | +0.0549 | +0.0312 to +0.0756 | higher |
+| Gene windows, 60,000-step schedule, at its end | old | 60,000 | 0.5500 | 0.5647 | +0.0495 | +0.0285 to +0.0705 | higher |
+| Width 640, 60,000-step schedule | corrected | 45,000 | 0.5324 | 0.5459 | +0.0320 | +0.0174 to +0.0480 | higher |
+| Bank of 64, 60,000-step schedule | corrected | 45,000 | 0.5322 | 0.5437 | +0.0318 | +0.0101 to +0.0515 | higher |
+| Bank of 48, 60,000-step schedule | corrected | 45,000 | 0.5287 | 0.5446 | +0.0283 | +0.0118 to +0.0472 | higher |
+| Gene windows with 16 candidate windows, 60,000-step schedule | old | 30,000 | 0.5171 | 0.5312 | +0.0167 | -0.0006 to +0.0338 | uncertain |
+| Bank of 32 and 12 memory heads a direction | corrected, imputed DNase masked | 30,000 | 0.4885 | 0.5028 | -0.0119 | -0.0336 to +0.0051 | uncertain |
+| Bank of 32 and a track encoder of width 384 | corrected, imputed DNase masked | 30,000 | 0.4869 | 0.5034 | -0.0135 | -0.0259 to -0.0022 | lower |
+| Bank of 32 and a track encoder of 5 layers | corrected, imputed DNase masked | 30,000 | 0.4837 | 0.5004 | -0.0167 | -0.0357 to -0.0026 | lower |
+
+The long run read 0.4833, 0.5389, 0.5505, 0.5553 at 30,000, 60,000, 90,000 and 120,000 steps. Gene windows against
+the same recipe without them: +0.018, +0.038, +0.037 at 30,000, 45,000 and 60,000 steps of the 60,000-step schedule.
+
+
 ## Running or queued
 
 | Idea | What is changed | Control, in full | Result due (CET) |
