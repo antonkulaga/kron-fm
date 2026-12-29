@@ -7014,3 +7014,23 @@ least 2-3 days if you will go out of fable".
   that list carries the focus map (the `maskedgenewindows` list is the present gene-windows base).
 
 - 29 Dec 06:55 (by `date`): **new best 0.5633 / 0.5786 at 45k: gene windows + width 512 with slow heads** (old stores, 60k schedule). Posted in JEPA; rows in `jepa-ideas.md`. Width 512 on the old stores, 120k schedule, at 60k: 0.5509 (ahead of the plain 0.5389; my statement of 28 Dec applied to the corrected-stores run only: corrected in the post).
+
+### 29 Dec, 15:10 CET (by `date`): megabase option A chained; idle cards from 10:00 to 14:40 were my fault
+
+- **Megabase:** I missed my own 10:00 default. At 15:00 the Schedule-Free run 7032856 was at 276,050 of 300,000
+  (ends about 23:30 by itself): not ended. `J/launch-megabase-on-all-new-data.sh check|run` (code `W/run-0b2a6c4`,
+  the builder's all-new-data megabase list, the Schedule-Free launcher's flags without `--optimizer schedulefree
+  --lr 6e-4 --cov-weight 100`, so AdamW 2e-4, cov 5; out
+  `J/megabase-jepa-on-the-corrected-stores-with-all-the-new-data`). **Check 7061279 (`afterany:7032856`), run
+  7061280 (`afterok:7061279`), both on gpu12.** Kept post edited to ✅ with the update. In the morning: read the
+  check's memory line and that the run started; if the check failed (memory): ask the builder for the list with the
+  raw-read twins masked, resubmit. gpu11 is drained ("Kill task failed"), not usable.
+- **Small cards idle about 10 cards for 4.5 h:** the 14 `gw32-*` rows had names so long that SLURM could not open
+  their output file (exit 0:53 at once; the sweeper requeued each twice, then they stayed out). Found at 14:41.
+  Fixed: rows `gwb-*` with short run names (name + job name + `.out` under 200 characters; the python in the notes
+  asserts it), 15 of them, plus `bank-32-all-new-data-60k` on the builder's small all-new-data list (`SRC_allnew`;
+  it has no focus map, so no gene windows there). Filler restarted on all nodes with `CYCLE=300`; six rows started
+  14:42 to 14:44. **Rule: a run name stays under about 150 characters.** Memory heads of width 192 with gene
+  windows runs out of memory (7061094): not requeued.
+- Still unread in detail: the readings since 10:00 (KronLSTM predictor at 30k, the three new-data runs at 30k, many
+  60k ends, the corrected 120k ends). Next: one table in JEPA.
