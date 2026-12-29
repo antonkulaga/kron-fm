@@ -420,6 +420,8 @@ reference and readout as above (0.5004 on 24 tracks, the best of its four seeds)
 | Bank of 32 and width 512, corrected stores, 60,000-step schedule | 30,000 | 0.5056 | 0.5206 | +0.0052 | -0.0083 to +0.0170 | |
 | Bank of 32 and width 512, corrected stores, 120,000-step schedule | 30,000 | 0.5040 | 0.5209 | +0.0036 | -0.0107 to +0.0158 | |
 | Width 640, corrected stores, 60,000-step schedule | 30,000 | 0.5044 | 0.5191 | +0.0040 | -0.0117 to +0.0160 | |
+| Gene windows and width 512 with the slow memory heads, old stores, 60,000-step schedule | 30,000 | 0.5369 | 0.5515 | +0.0365 | +0.0148 to +0.0519 | 0.5011 at 30,000 for width 512 with the slow heads alone (corrected stores) |
+| Unchanged recipe, corrected stores, 120,000-step schedule | 90,000 | 0.5417 | 0.5591 | +0.0413 | +0.0170 to +0.0572 | old stores: 0.5505 |
 
 Against its twin without gene windows the gain is 0.02 to 0.04 at every step read. At 45,000 steps polyA plus
 RNA-seq is +0.181 and total RNA-seq +0.181 over the reference. 8 candidate windows a draw is the setting that works.
