@@ -2791,3 +2791,72 @@ when an earlier day matters; nothing in it is pending.
   it; he does not). And the longevity-gene table under 655752735 (the agent has not handed back).
 - **Step 4 store:** 253 of 418 channels checked at 02:00; about 03:30. Then the single megabase list with the
   remade store, the dog source, the raw-read stores and (my addition) the pooled GTEx store.
+
+### HANDOFF at 2026-12-29 04:43 CET (context 80 %; every helper agent is stopped; jobs run on). READ THIS FIRST
+
+**Standing orders from Anton, in force (28 Dec):** (1) put every validated data subset into training at once,
+side by side, checked by samples (655855838); (2) a data update must be a BIG extension, thousands of samples,
+not a few hundred corrected experiments (655857960); (3) keep tracks and predictions at the finest resolution
+the source gives (655594642, 655609148; D46); (4) no seed replication (655752968); (5) compare long- and
+short-lived species on embeddings of DNA repair and pro-longevity genes (655752735). The bosun (655873490):
+start helpers on Opus (`model: opus`) where the work follows a written recipe, close helpers that only wait.
+
+**Jobs running or queued, and what to do when each ends:**
+1. **CAGE and RAMPAGE store** `tss3-stranded-v2-remade-20261227-bin8`: record written, read-back OK at 04:40;
+   job 7055956 is in its last step (read-back against the bigWigs). Then by themselves: 7058085 (later verdicts,
+   read-back), 7055957 (`sources-all-finest-corrected-and-remade-20261227.json`), 7058086
+   (`sources-megabase-everything-corrected-and-remade-20261227.json`), all in `move-to-corrected-tracks/`.
+   **THEN, PROMISED TO THE TRAINER (655916640): ONE megabase list for Anton's go** = the megabase list with the
+   remade tss3 store + the dog source + the five raw-read stores + the pooled GTEx store (`rnagtex`), and the
+   matching one-window list. Build from `sources-megabase-everything-corrected-20261227-with-tracks-from-raw-reads.json`
+   (swap the tss3 store path, add the `dog_rna` source from `…-with-dog-rna-seq.json`, add `rnagtex`); check it
+   opens (`stores-from-raw-reads/openlist.sbatch` shows how); post in tracks from raw reads and tell Anton in
+   general chat that the megabase run can start.
+2. **Histone rest store at 8 bases** (`chip-histone-rest-v1-bin8`): whole-table check passed for every channel
+   (16-cell means against the 128 cells: min 0.999981), so channel 508's "not finite" is only the sampled check.
+   Job 7058130 is in its read-back and will END WITH exit 1 because of that one line. **By hand then:** make
+   `chip-histone-rest-v1-corrected-20261227-bin8` with `mask_channels.py` (ENCSR561MYM; `verify.sbatch` in
+   `histone-stores-at-8-bases/` shows the lines), read it back (`readback.py … --masked`), hard-link
+   `samples.json`/`sample-kinds.json` from the 128 stores, chmod 644 the tables, hand both stores to the trainer
+   (core is already in a queued one-window row).
+3. **All GTEx samples from recount3** (`recount3-gtex-store/`, STATE.md has every line): fetch array 7058897
+   (193 parts; each submits its convert job; about a quarter was down at midnight; ends about 20:00 on 29 Dec).
+   When `ls <store>/cells | grep -c target.f16` = 18,711: `samples-assemble.sbatch` twice (KIND=target, log1p),
+   `samples-finish.sbatch`, `samples-check.sbatch` (CHECK=cells|finite|reader|biology|pooled|encode),
+   `samples-json.sbatch`. Store `rnaseq-recount3-gtex-samples-v1-bin32`. **Not into a list until channel drawing
+   works.** Mouse (20,000 archive samples) promised to Anton next, not started.
+
+**Channel drawing (promised to Anton "during 29 Dec"; the helper is stopped mid-work):** branch
+`jepa-draws-channels-of-a-large-store` cf3bb79 (pushed; from 1264e80): `ChannelDraw`, source-list draw keys,
+`RunningNorm` on observed channels, probes; new tests 26 passed, 1 skipped (job 7058882). **Uncommitted in its
+worktree:** a thread pool for per-channel reads (`read_cell_files`). **Its measurement changes the design:** on
+`cage-fantom5-v2-bin8` a drawn read of 128 channel pairs from the per-channel cell files takes 45 s a window (20 s
+warm, 6 s with 8 threads; 85 ms per small read on this file system), while the WHOLE row read of all 1,198 channels
+takes 0.7 s, and the bytes of a 19,214-channel window read in about 0.65 s. **So: read the whole rows and take the
+drawn columns in memory; do not read per-channel files.** Not done: the full existing test suite on a card (two
+jobs died waiting for a card), memory with 19,214 channels (`memory-on-a-card.sbatch`, not submitted), `--fuse`,
+the bank, resume. The megabase run peaks at 37.6 of 40 GB, so it needs a leaner way in than a column per sample
+(told to Anton, 655913571): design it after the simple one is tested.
+
+**Owed, in order:** (a) the single megabase list (1 above); (b) channel drawing finished and handed to the trainer;
+(c) the histone hand-over (2); (d) the GTEx sample store (3) and then mouse; (e) ChIP-Atlas checked and reported
+to Anton (promised for 29 Dec, "before building on it"); (f) birds of the longevity gene sets
+(`longevity-genes-embedding/birds-v1/`: computed, unread) and the protein-level comparison I proposed (ESM
+embeddings of repair proteins across species; ESM C weights are not on this machine, ESM-2 650M is); the person
+at the terminal was asked whether to start it and has not answered; (g) masking the old ENCODE channels that the
+raw-read stores duplicate, on the trainer's word; (h) second correction: ENCSR686JJB (RNA-seq, "do not use") is
+in `rnaseq-stranded-v3-bin32`; (i) the learned sample embedding (promised to the trainer; the GTEx samples'
+`samples.json` and rna-age's table are its data); (j) cat and further dog tissues as just-pipelines finishes
+them (`dog-rna-seq-store/submit.sh`); benchmark species need their references first; (k) daily line for 29 Dec.
+
+**Posted tonight, for reference:** longevity genes to Anton (655969729): repair genes rank lifespan inside
+held-out orders at 0.40 against 0.22 for random gene sets (2.5 % reach it), gone after body mass is removed;
+what is in the lists (655939791); raw-read stores (655939515), pooled GTEx (655932464), dog (655913494) to the
+trainer. The trainer's results: trained gene decoder 0.669 against 0.640 (8 of 9 species); gene windows 0.546
+against 0.508 at 45,000 steps; codon source no difference on tracks.
+
+**My mistakes of this session, as rules:** read a consumer's whole input path before measuring what it sees; read
+a control's record before naming it; no reason in a post that I did not count; compare two files' value ranges
+before correlating their logs; after moving code into a helper, search for every name it defined; check a
+branch's base has the queue's recipe options; read a writer's own summary line before using its file; start a
+store for every delivered assay the same day; propose data at the scale of thousands of samples.
