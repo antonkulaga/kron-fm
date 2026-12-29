@@ -2860,3 +2860,18 @@ a control's record before naming it; no reason in a post that I did not count; c
 before correlating their logs; after moving code into a helper, search for every name it defined; check a
 branch's base has the queue's recipe options; read a writer's own summary line before using its file; start a
 store for every delivered assay the same day; propose data at the scale of thousands of samples.
+
+### Added at 2026-12-29 04:51 CET, after the handoff: a second correction is needed BEFORE the megabase list
+
+- **The pipelines' lead (655969993): two "thyroid gland" experiments hold no thyroid:** RAMPAGE **ENCSR000AGY** (in
+  `tss3-stranded-v2-corrected-20261227-bin8` AND in the remade store) and RNA-seq **ENCSR000AFK** (in
+  `rnaseq-stranded-v3-bin32`; not in the raw-read RNA-seq store). Embryonic uterus **ENCSR000AFN**: replicate 2
+  only (check which stores hold it). With **ENCSR686JJB** (adipose RNA-seq, do not use) that is the second
+  correction. **Promised (in my reply): masked before the megabase run starts on the new list.** So step 1 of the
+  handoff becomes: mask these with `mask_channels.py` (hard links, minutes) into
+  `tss3-stranded-v2-remade-20261229-bin8` and `rnaseq-stranded-v3-corrected-20261229-bin32`, read back, and use
+  those paths in the single megabase list and the one-window lists; tell the trainer which lists it replaces.
+- **The trainer (655969999):** gene windows, a bank of 32 and width 512 together score 0.555 at 30,000 steps, a new
+  best; the three changes add up.
+- **The /clear did not go through** (the pane's input box could not be read). Ask again with `watchdog.sh clear`;
+  if it stops again, the person types `/clear` then `/seats:seat dna-builder` in this pane.
