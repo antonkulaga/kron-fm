@@ -2935,3 +2935,25 @@ store for every delivered assay the same day; propose data at the scale of thous
 - **Job 7055956 (remade store, last comparison against the bigWigs) still runs at 09:41**, 5 h in that step; its
   dependants are superseded by the 20261229 lists. Read its end when it comes.
 - **The trainer:** gene windows with width 512 and the slow memory heads reach 0.563 at 45,000 steps, a new best.
+
+### Added at 2026-12-29 14:42 CET: Anton wants life-history traits tested; RNA-seq scaling fault; state of jobs
+
+- **Anton (656096437, 656097832):** "It is still a result that the model shows lifespan with body mass as we never
+  trained it on mass" and "we can see if we have correlation with any life history info as well". **Answered
+  (656216109) and promised the table in general chat today.** A helper on Opus runs it: AnAge traits (body mass,
+  maturity, gestation, weaning, litter size, litters per year, birth weight, growth rate, metabolic rate, body
+  temperature), raw and with mass removed, same test as fixed before (ranking inside held-out orders, random gene
+  sets as the null, untrained network and composition beside), with a correction for the number of cells. Output
+  `longevity-genes-embedding/mammals-v1/life-history.md`. **Check it, then post under 656097832.**
+- **The pipelines' lead (656101772): total RNA-seq must be scaled without five small RNA genes** (RN7SL1, RN7SL2,
+  RN7SK, RMRP, RPPH1: a quarter to 72 % of reads in 26 of 101 experiments). **My `rnaseq-from-raw-reads-v1-bin8`
+  divides by the whole library size, so it has the fault; it is in the lists handed over this morning.** To do:
+  rebuild its scale (ask for, or count, reads outside those genes), tell the trainer; check how large the fault
+  is in ENCODE's own RNA-seq channels. Also: `parts-of-cells-for-krongenome.tsv` and
+  `corrections-for-krongenome.tsv` in just-pipelines' `.cache/kron-handoff/` (nucleus/cytosol; a "rename to /
+  mask" column I asked for) go into our sample table; replicate 2 of ENCSR000AEV, ENCSR000AFA, ENCSR000AFG holds
+  muscle. Its table now has 95 more experiments (not copied). **All of this is the third correction, not started.**
+- **Jobs at 14:42:** GTEx conversion 7,910 of 18,711 samples (array 7060863, about 22:00); the remade store's job
+  7055956 COMPLETED (read its last lines), 7058085 running, 7055957 and 7058086 behind it (their lists are
+  superseded). Megabase recipe: still shown open in human decisions; ask the trainer whether option A started.
+- **Still owed today and not started: gene windows on the megabase code; channel drawing finished.**
