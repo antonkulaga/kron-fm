@@ -9,7 +9,10 @@
         --trained DIR[,DIR] --random DIR[,DIR] --composition DIR[,DIR] [--pairs PAIRS.parquet]
     python scripts/kron_dna/gene_set_lifespan.py analyse OUT.json --panel PANEL.parquet --distances DIST.npz
     python scripts/kron_dna/gene_set_lifespan.py predict OUT.json --panel PANEL.parquet \
-        --trained DIR[,DIR] --random DIR[,DIR] --composition DIR[,DIR]
+        --trained DIR[,DIR] --random DIR[,DIR] --composition DIR[,DIR] \
+        [--target-table TRAITS.tsv --target NAME [--no-residual] --predictions ROWS.parquet]
+    python scripts/kron_dna/gene_set_lifespan.py traits TRAITS.tsv --anage anage_data.txt --species SPECIES.tsv
+    python scripts/kron_dna/gene_set_lifespan.py life-history OUT.json --runs DIR --target-table TRAITS.tsv
 
 The comparison (Anton, 28 Dec 2026): take the embeddings of DNA-repair and other pro-longevity genes, compare them
 between species, and see whether long-lived species cluster or are predicted in any way. ``species_embedding.py``
@@ -83,6 +86,32 @@ inside held-out orders. A set "carries signal" only when its value stands above 
 
 **Over genes.** Per set the count of genes with a shuffle p below 0.05 and 0.01 beside the count expected and the
 share among pool genes; Benjamini-Hochberg q within the set; the top genes listed whatever the outcome.
+
+**Other life-history traits** (``traits``, ``predict --target``, ``life-history``; added 29 Dec 2026 after the
+lifespan result was read, and fixed here before any trait was predicted). The same held-out prediction for
+other AnAge traits of the same species. Targets, log10 unless said: adult body mass (g); female maturity
+(days); gestation (days); weaning age (days); litter size (a count, logged as a positive size); litters per year
+(a rate); interbirth interval (days); birth weight (g); metabolic rate (W); metabolic rate per gram (W over the
+mass in g of the animal it was measured on); body temperature (K, not logged). A value that is missing or not
+above zero makes the species missing for that trait. Every target but body mass also as its residual after log10
+adult body mass, the line fitted on each fold's training clades alone: 11 raw forms and 10 residuals, 21 forms.
+A trait's species are those that have it: every gene's vector is standardised over those species, the folds,
+the random gene sets and the shuffles are made among them, and a held-out clade is scored when five or more of
+its species have the trait.
+
+Primary, fixed in advance: the rank correlation inside held-out orders of five or more, orders held out, the
+species vector of ``predict`` (mean over the set's genes of standardised vectors, trained encoder, mean over
+4 kb), for the three primary sets: 63 cells. Per cell the value, the 200 random gene sets' mean and range, the
+share of them at or above the value and the empirical p (one-sided, the value counted), the same score for the
+untrained encoder and for composition, and the p against 1,000 shuffles of the target and mass inside orders.
+Benjamini-Hochberg over the 63 empirical p values; a cell survives at q below 0.05. With 200 random sets the
+smallest p is 1/201, so no cell can survive unless seven or more sit at that floor: this is stated with the
+result, and beside it, as an approximation only, the q from a normal fit to the 200 random sets (the value's z
+against their mean and standard deviation). A cell is called a signal only when it survives the correction on the
+empirical p AND the paired differences trained minus untrained and trained minus composition both stand above
+the same differences in the random sets (p below 0.05); the controls' own scores are printed beside every cell.
+Secondary, in a separate table: families held out (no random gene sets; shuffles alone) and the centre-cell
+pooling. Lifespan itself goes through the same path as a check and is not among the 63 cells.
 """
 from __future__ import annotations
 
@@ -777,15 +806,17 @@ def report(res: dict) -> str:
 # ---------------------------------------------------------------------------------------------------- prediction
 
 def held_out_scores(x: np.ndarray, clades: np.ndarray, life: np.ndarray, mass: np.ndarray,
-                    perms: np.ndarray | None = None) -> dict:
-    """Per target the pooled Spearman and R2 against each fold's training mean and the rank correlation inside
-    held-out clades of five or more (``species_embedding.py``'s), and under ``perms`` when given."""
+                    perms: np.ndarray | None = None, forms: tuple[str, ...] = ("resid", "life")) -> dict:
+    """Per target form the pooled Spearman and R2 against each fold's training mean and the rank correlation
+    inside held-out clades of five or more (``species_embedding.py``'s), and under ``perms`` when given.
+    ``life`` is any target vector (lifespan by default); ``resid`` is its residual after ``mass``, the line
+    fitted on each fold's training clades. ``held`` keeps the per-species predictions."""
     plan = se.plan_of(x, clades)
     out = {}
-    for target in ("resid", "life"):
+    for target in forms:
         h = se.held_out(plan, life, mass, target == "resid")
         s, r2 = se.scores(h)
-        e = dict(spearman=s, r2=r2, within=se.weighted(*se.within_clades(h, clades)))
+        e = dict(spearman=s, r2=r2, within=se.weighted(*se.within_clades(h, clades)), held=h)
         if perms is not None:
             null = []
             for p in perms:
@@ -807,10 +838,21 @@ def standardised(x: np.ndarray) -> np.ndarray:
 def predict(out: Path, panel: Path = typer.Option(...), trained: str = typer.Option(...),
             random: str = typer.Option(...), composition: str = typer.Option(...), shuffles: int = 1000,
             draws: int = 200, seed: int = 0, whole: bool = False, concatenate: bool = False,
-            only: str = typer.Option("", help="set names, comma-separated (default: every set)")) -> None:
+            only: str = typer.Option("", help="set names, comma-separated (default: every set)"),
+            target_table: Path = None, target: str = "", residual: bool = True, predictions: Path = None) -> None:
+    """Held-out prediction of lifespan, or of the column ``--target`` of a ``traits`` table (``--target-table``)
+    over the species that have it; ``--no-residual`` leaves out the residual after body mass; ``--predictions``
+    writes the per-species held-out predictions of the sets (parquet)."""
     sp, genes, present = read_gene_panel(panel)
     ids = [int(g["human_gene_id"]) for g in genes]
+    forms = ("resid", "life") if residual else ("life",)
+    if target:                                   # the species that have the trait; all that follows is among them
+        y = read_target(target_table, target, sp)
+        keep = np.flatnonzero(~np.isnan(y))
+        sp, present = [sp[i] for i in keep], present[:, keep]
     t = targets(sp)
+    if target:
+        t["life"] = y[keep]
     member, pool = set_members(genes)
     if concatenate and not whole:
         raise SystemExit("--concatenate needs --whole: joined vectors cannot lack a gene")
@@ -833,6 +875,11 @@ def predict(out: Path, panel: Path = typer.Option(...), trained: str = typer.Opt
         join = lambda x: np.nanmean(x, axis=1)                                            # noqa: E731
         stratum = np.array([int(g["stratum"]) for g in genes])
     res = dict(species=len(sp), shuffles=shuffles, draws=draws, whole=whole, concatenate=concatenate, sets={})
+    if target:
+        res.update(target=target, forms=list(forms), scored_clades={
+            scheme: {c: int((t[scheme] == c).sum()) for c in sorted(set(t[scheme])) if (t[scheme] == c).sum() >= 5}
+            for scheme in ("order", "family")})
+    held = []
     for set_name, idx in member.items():
         idx = idx[everywhere[idx]] if whole else idx
         if (only and set_name not in only.split(",")) or len(idx) < 5:
@@ -842,19 +889,25 @@ def predict(out: Path, panel: Path = typer.Option(...), trained: str = typer.Opt
         for scheme in ("order", "family"):
             perms = permutations(t[scheme], shuffles, seed + 30)[1:]
             for name, x in feats.items():
-                own = held_out_scores(join(x[:, idx]), t[scheme], t["life"], t["mass"], perms)
+                own = held_out_scores(join(x[:, idx]), t[scheme], t["life"], t["mass"], perms, forms)
                 null = None
                 if scheme == "order":                                # the families' 52 folds: label shuffles alone
-                    null = [held_out_scores(join(x[:, pk]), t[scheme], t["life"], t["mass"]) for pk in picks]
-                for target in ("resid", "life"):
+                    null = [held_out_scores(join(x[:, pk]), t[scheme], t["life"], t["mass"], None, forms)
+                            for pk in picks]
+                for form in forms:
                     e = {}
                     for k, score in enumerate(("spearman", "r2", "within")):
-                        v = own[target][score]
-                        e[score] = dict(value=v, label_shuffle=summary(v, own[target]["shuffled"][:, k]))
+                        v = own[form][score]
+                        e[score] = dict(value=v, label_shuffle=summary(v, own[form]["shuffled"][:, k]))
                         if null is not None:
-                            e[score]["random_genes"] = summary(v, np.array([d[target][score] for d in null]))
-                            e[score]["random_gene_values"] = [d[target][score] for d in null]
-                    o[f"{scheme} | {target} | {name}"] = e
+                            e[score]["random_genes"] = summary(v, np.array([d[form][score] for d in null]))
+                            e[score]["random_gene_values"] = [d[form][score] for d in null]
+                    o[f"{scheme} | {form} | {name}"] = e
+                    h = own[form]["held"]
+                    held += [dict(set=set_name, held_out=scheme, form=form, features=name, genome=s["genome"],
+                                  latin=s["latin"], clade=str(t[scheme][i]), predicted=float(h["pred"][i]),
+                                  truth=float(h["truth"][i]), training_mean=float(h["ref"][i]))
+                             for i, s in enumerate(sp)]
                 typer.echo(f"{set_name} / {scheme} / {name}: done")
         res["sets"][set_name] = o
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -871,6 +924,10 @@ def predict(out: Path, panel: Path = typer.Option(...), trained: str = typer.Opt
                         np.array(e[score]["random_gene_values"]) - np.array(b[score]["random_gene_values"]))
     out.write_text(json.dumps(res, indent=1))
     out.with_suffix(".md").write_text(predict_report(res))
+    if predictions is not None:
+        import polars as pl
+        predictions.parent.mkdir(parents=True, exist_ok=True)
+        pl.DataFrame(held).with_columns(pl.lit(target or "log10 lifespan").alias("target")).write_parquet(predictions)
     typer.echo(predict_report(res))
 
 
@@ -881,7 +938,13 @@ def predict_report(res: dict) -> str:
     lines = [f"Held-out prediction from the set's {how}, "
              f"{res['species']} species; higher is better, chance 0. A cell: the set's value; random gene sets of "
              f"the same size ({res['draws']}): mean [smallest, largest], p; then p against {res['shuffles']} "
-             "shuffles of lifespan and mass inside clades. With families held out there are no random gene sets."]
+             f"shuffles of {'the target' if res.get('target') else 'lifespan'} and mass inside clades. With "
+             "families held out there are no random gene sets."]
+    if res.get("target"):
+        lines[0] += (f" Target: {res['target']}, over the species that have it; held-out clades scored (species "
+                     "with the trait): " + "; ".join(
+                         f"{k}: " + ", ".join(f"{c} {n}" for c, n in v.items())
+                         for k, v in res["scored_clades"].items()) + ".")
     for set_name, o in res["sets"].items():
         lines += ["", f"### {set_name}, {o['genes']} genes", "",
                   "| held out | target | features | rank correlation inside held-out clades of 5 or more | pooled "
@@ -900,7 +963,7 @@ def predict_report(res: dict) -> str:
                           f"p {r['p']:.3f}")
                 c += f"; shuffles p {s['label_shuffle']['p']:.3f}"
                 cells.append(c)
-            what = "residual after mass" if target == "resid" else "log10 lifespan"
+            what = "residual after mass" if target == "resid" else res.get("target", "log10 lifespan")
             lines.append(f"| {scheme} | {what} | {name} | " + " | ".join(cells) + " |")
         for key, e in o.items():
             if key != "genes" and any(k.startswith("minus") for k in e["within"]):
@@ -911,6 +974,224 @@ def predict_report(res: dict) -> str:
                               for score in ("within", "spearman") for k, v in e[score].items()
                               if k.startswith("minus")) + "."]
     return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------------------------------- life-history traits
+
+TRAITS = {  # name: (AnAge column, a second column to divide by or None, log10)
+    "adult body mass": ("Adult weight (g)", None, True),
+    "female maturity": ("Female maturity (days)", None, True),
+    "gestation": ("Gestation/Incubation (days)", None, True),
+    "weaning age": ("Weaning (days)", None, True),
+    "litter size": ("Litter/Clutch size", None, True),
+    "litters per year": ("Litters/Clutches per year", None, True),
+    "interbirth interval": ("Inter-litter/Interbirth interval", None, True),
+    "birth weight": ("Birth weight (g)", None, True),
+    "metabolic rate": ("Metabolic rate (W)", None, True),
+    "metabolic rate per gram": ("Metabolic rate (W)", "Body mass (g)", True),
+    "body temperature": ("Temperature (K)", None, False),
+}
+LIFESPAN = "maximum lifespan"                    # from the species table: the check through the general path
+NO_RESIDUAL = ("adult body mass",)
+UNTRAINED, COMPOSITION = "random encoder, mean over 4 kb", "composition, both spans"
+
+
+def number(text: str) -> float:
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return float("nan")
+
+
+def read_target(table: Path, name: str, species: list[dict]) -> np.ndarray:
+    """The column ``name`` of a ``traits`` table for ``species``, NaN where a species has no value."""
+    rows = {r["genome"]: r for r in csv.DictReader(open(table), delimiter="\t")}
+    if name not in next(iter(rows.values())):
+        raise SystemExit(f"{table} has no column {name!r}")
+    return np.array([number(rows.get(s["genome"], {}).get(name, "")) for s in species])
+
+
+@app.command()
+def traits(out: Path, anage: Path = typer.Option(..., help="AnAge's anage_data.txt"),
+           species: Path = typer.Option(..., help="the panel's species table")) -> None:
+    """The targets table: per species every trait of ``TRAITS`` as it is predicted (log10 where said), empty where
+    AnAge has no value above zero; ``maximum lifespan`` and the mass come from the species table."""
+    sp = list(csv.DictReader(open(species), delimiter="\t"))
+    by = {f"{r['Genus']} {r['Species']}": r for r in csv.DictReader(open(anage, encoding="latin-1"), delimiter="\t")}
+    rows, note = [], dict(species=len(sp), not_in_anage=[s["latin"] for s in sp if s["latin"] not in by],
+                          traits={}, mass_differs_from_species_table=[])
+    for s in sp:
+        a = by.get(s["latin"], {})
+        row = dict(genome=s["genome"], latin=s["latin"],
+                   **{LIFESPAN: f"{math.log10(float(s['max_longevity_years'])):.6f}"})
+        for name, (col, over, log) in TRAITS.items():
+            v = number(a.get(col, ""))
+            if over:
+                d = number(a.get(over, ""))
+                v = v / d if d > 0 else float("nan")
+            ok = not math.isnan(v) and v > 0
+            row[name] = f"{math.log10(v) if log else v:.6f}" if ok else ""
+        w = number(a.get("Adult weight (g)", ""))
+        if not math.isnan(w) and abs(w - float(s["adult_weight_g"])) > 1e-6 * max(w, 1.0):
+            note["mass_differs_from_species_table"].append(s["latin"])
+        rows.append(row)
+    for name in [LIFESPAN, *TRAITS]:
+        col, over, log = TRAITS.get(name, ("the species table's max_longevity_years", None, True))
+        note["traits"][name] = dict(column=col, divided_by=over, log10=log, species=sum(r[name] != "" for r in rows))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), delimiter="\t")
+        w.writeheader()
+        w.writerows(rows)
+    out.with_suffix(".json").write_text(json.dumps(note, indent=1))
+    typer.echo(json.dumps(note, indent=1))
+
+
+def trait_correlations(table: Path) -> dict:
+    """Spearman among the targets over the species that have both, and that count."""
+    rows = list(csv.DictReader(open(table), delimiter="\t"))
+    names = [c for c in rows[0] if c not in ("genome", "latin")]
+    v = np.array([[number(r[c]) for c in names] for r in rows])
+    rho, n = np.eye(len(names)), np.zeros((len(names), len(names)), dtype=int)
+    for i in range(len(names)):
+        for j in range(len(names)):
+            ok = ~np.isnan(v[:, i]) & ~np.isnan(v[:, j])
+            n[i, j] = int(ok.sum())
+            rho[i, j] = se.spearman(v[ok, i], v[ok, j]) if ok.sum() >= 5 else float("nan")
+    return dict(names=names, rho=rho.tolist(), n=n.tolist())
+
+
+def normal_p(value: float, null: np.ndarray) -> float:
+    """One-sided p of ``value`` under a normal fit to ``null``: an approximation below the empirical floor."""
+    null = np.asarray(null, dtype=np.float64)
+    sd = float(null.std(ddof=1))
+    return 0.5 * math.erfc((value - float(null.mean())) / sd / math.sqrt(2)) if sd > 0 else float("nan")
+
+
+def life_history_cells(runs: dict[str, dict]) -> list[dict]:
+    """One row per trait form and primary set from the ``predict --target`` results, the primary score."""
+    cells = []
+    for name, res in runs.items():
+        for form in res["forms"]:
+            for set_name in PRIMARY_SETS:
+                o = res["sets"][set_name]
+                e = o[f"order | {form} | {PRIMARY_FEATURE}"]["within"]
+                null = np.array(e["random_gene_values"])
+                row = dict(trait=name, form=form, set=set_name, genes=o["genes"], species=res["species"],
+                           orders=res["scored_clades"]["order"], value=e["value"],
+                           random_mean=e["random_genes"]["null_mean"], random_range=e["random_genes"]["null_range"],
+                           share_at_or_above=float((null >= e["value"]).mean()), p=e["random_genes"]["p"],
+                           p_normal=normal_p(e["value"], null), p_shuffles=e["label_shuffle"]["p"])
+                for label, other in (("untrained", UNTRAINED), ("composition", COMPOSITION)):
+                    b = o[f"order | {form} | {other}"]["within"]
+                    row[label] = b["value"]
+                    row[f"{label}_p"] = b["random_genes"]["p"]
+                    row[f"minus_{label}"] = e[f"minus {other}"]["value"]
+                    row[f"minus_{label}_p"] = e[f"minus {other}"]["p"]
+                c = o[f"order | {form} | trained encoder, centre cell"]["within"]
+                f = o[f"family | {form} | {PRIMARY_FEATURE}"]["within"]
+                row.update(centre=c["value"], centre_random_mean=c["random_genes"]["null_mean"],
+                           centre_p=c["random_genes"]["p"], centre_p_shuffles=c["label_shuffle"]["p"],
+                           family=f["value"], family_p_shuffles=f["label_shuffle"]["p"],
+                           families=res["scored_clades"]["family"])
+                cells.append(row)
+    return cells
+
+
+def life_history_report(res: dict) -> str:
+    cells, short = res["cells"], {"DNA repair": "DNA repair", "pro-longevity": "pro-longevity",
+                                  "repair or pro-longevity": "union"}
+    best = lambda c: max(c["value"], c["untrained"], c["composition"])                    # noqa: E731
+    mark = lambda v, c: f"**{v:+.2f}**" if v == best(c) else f"{v:+.2f}"                  # noqa: E731
+    lines = [
+        f"# Other life-history traits from the gene sets' embeddings, {res['panel_species']} mammals", "",
+        "Score: the rank correlation of the held-out prediction with the trait inside held-out orders of five or "
+        "more species that have the trait (higher is better, chance 0; mean over those orders weighted by "
+        "species). Orders held out; species vector: mean over the set's genes of standardised vectors, trained "
+        "encoder, mean over 4 kb. Random sets: 200 gene sets of the same size from the 1,816 other genes, mean "
+        "[smallest, largest]; share: the share of them at or above the set's score. Untrained, composition: the "
+        "same score from the untrained network and from base composition for the same genes; the largest of the "
+        "three scores in a row is bold. Shuffles p: against 1,000 shuffles of the trait and mass inside orders. "
+        f"q: Benjamini-Hochberg over the {res['cells_tested']} primary cells on the empirical p against the "
+        "random sets (smallest possible p 1/201 = 0.005, so q below 0.05 needs seven cells at the floor); "
+        "q normal: the same from a normal fit to the random sets, an approximation. Signal: q below 0.05 AND the "
+        "encoder above both controls by the paired difference against the random sets (p below 0.05).", "",
+        f"Cells tested: {res['cells_tested']}. Empirical p below 0.05: {res['p_below_0.05']} (about "
+        f"{res['cells_tested'] * 0.05:.1f} expected by chance). Surviving the correction: {res['survive']}; by the "
+        f"normal approximation: {res['survive_normal']}. Called a signal: {res['signals']}.", ""]
+    for form, title in (("life", "The trait itself"), ("resid", "The trait with body mass removed (residual "
+                                                                 "after log10 adult mass, fitted on training orders)")):
+        lines += [f"## {title}", "",
+                  "| trait | species (orders scored) | gene set | score | random sets | share at or above | "
+                  "shuffles p | untrained | composition | q | q normal | survives | signal |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        for c in cells:
+            if c["form"] != form:
+                continue
+            lines.append(
+                f"| {c['trait']} | {c['species']} ({len(c['orders'])}) | {short[c['set']]} | {mark(c['value'], c)} | "
+                f"{c['random_mean']:+.2f} [{c['random_range'][0]:+.2f}, {c['random_range'][1]:+.2f}] | "
+                f"{c['share_at_or_above']:.3f} | {c['p_shuffles']:.3f} | {mark(c['untrained'], c)} | "
+                f"{mark(c['composition'], c)} | {c['q']:.2f} | {c['q_normal']:.2f} | "
+                f"{'yes' if c['survives'] else 'no'} | {'yes' if c['signal'] else 'no'} |")
+        lines.append("")
+    lines += ["## Secondary: families held out; the centre-cell pooling", "",
+              "Families: the same score inside held-out families of five or more with the trait (no random gene "
+              "sets; p against shuffles inside families). Centre cell: orders held out, the vector at the cell of "
+              "the first transcribed base; its random sets' mean and p. Not corrected; not part of the primary test.",
+              "", "| trait | form | gene set | families held out (families scored) | shuffles p | centre cell | "
+              "random sets mean | p random sets | shuffles p |", "|---|---|---|---|---|---|---|---|---|"]
+    for c in cells:
+        lines.append(f"| {c['trait']} | {'itself' if c['form'] == 'life' else 'mass removed'} | {short[c['set']]} | "
+                     f"{c['family']:+.2f} ({len(c['families'])}) | {c['family_p_shuffles']:.3f} | {c['centre']:+.2f} | "
+                     f"{c['centre_random_mean']:+.2f} | {c['centre_p']:.3f} | {c['centre_p_shuffles']:.3f} |")
+    if res.get("lifespan_check"):
+        lines += ["", "## Check: lifespan through the same path", "",
+                  "| form | gene set | score | random sets mean | p random sets | untrained | composition |",
+                  "|---|---|---|---|---|---|---|"]
+        for c in res["lifespan_check"]:
+            lines.append(f"| {'itself' if c['form'] == 'life' else 'mass removed'} | {short[c['set']]} | "
+                         f"{c['value']:+.3f} | {c['random_mean']:+.3f} | {c['p']:.3f} | {c['untrained']:+.3f} | "
+                         f"{c['composition']:+.3f} |")
+    k = res["trait_correlations"]
+    lines += ["", "## Rank correlations among the targets", "",
+              "Spearman over the species that have both (their count in brackets); targets as predicted (log10 "
+              "but for temperature).", "",
+              "| | " + " | ".join(k["names"]) + " |", "|---|" + "---|" * len(k["names"])]
+    for i, a in enumerate(k["names"]):
+        lines.append(f"| {a} | " + " | ".join(
+            "1" if i == j else f"{k['rho'][i][j]:+.2f} ({k['n'][i][j]})" for j in range(len(k["names"]))) + " |")
+    return "\n".join(lines) + "\n"
+
+
+@app.command("life-history")
+def life_history(out: Path, runs: Path = typer.Option(..., help="folder of predict --target results (json)"),
+                 target_table: Path = typer.Option(...), alpha: float = 0.05) -> None:
+    """The table over traits: the primary cells, Benjamini-Hochberg over them, the secondary scores, and the
+    targets' rank correlations (the rules are in the module's docstring)."""
+    found = {}
+    for path in sorted(runs.glob("*.json")):
+        r = json.loads(path.read_text())
+        if "target" in r and all(s in r["sets"] for s in PRIMARY_SETS):
+            found[r["target"]] = r
+    missing = [t for t in TRAITS if t not in found]
+    if missing:
+        raise SystemExit(f"no finished result for: {', '.join(missing)}")
+    cells = life_history_cells({t: found[t] for t in TRAITS})
+    q, qn = bh(np.array([c["p"] for c in cells])), bh(np.array([c["p_normal"] for c in cells]))
+    for c, a, b in zip(cells, q, qn):
+        above = c["minus_untrained_p"] < alpha and c["minus_composition_p"] < alpha
+        c.update(q=float(a), q_normal=float(b), survives=bool(a < alpha), survives_normal=bool(b < alpha),
+                 above_both_controls=bool(above), signal=bool(a < alpha and above))
+    res = dict(panel_species=max(r["species"] for r in found.values()), cells_tested=len(cells),
+               **{"p_below_0.05": sum(c["p"] < 0.05 for c in cells)}, survive=sum(c["survives"] for c in cells),
+               survive_normal=sum(c["survives_normal"] for c in cells), signals=sum(c["signal"] for c in cells),
+               cells=cells, trait_correlations=trait_correlations(target_table))
+    if LIFESPAN in found:
+        res["lifespan_check"] = life_history_cells({LIFESPAN: found[LIFESPAN]})
+    out.write_text(json.dumps(res, indent=1))
+    out.with_suffix(".md").write_text(life_history_report(res))
+    typer.echo(life_history_report(res))
 
 
 if __name__ == "__main__":

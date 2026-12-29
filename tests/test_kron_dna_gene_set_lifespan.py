@@ -213,3 +213,85 @@ def test_the_commands_end_to_end_on_a_tiny_panel(tmp_path):
     gs.predict(tmp_path / "concat.json", panel=panel, shuffles=3, draws=2, seed=0, whole=True, concatenate=True,
                only="DNA repair", **spec)
     assert list(json.loads((tmp_path / "concat.json").read_text())["sets"]) == ["DNA repair"]
+    # another target: lifespan through the targets table gives the default path's numbers; a trait that two
+    # species lack is predicted among the others; body mass has no residual
+    gs.predict(tmp_path / "plain.json", panel=panel, shuffles=4, draws=2, seed=0, whole=False, concatenate=False,
+               only="DNA repair", predictions=tmp_path / "plain.parquet", **spec)
+    anage = [dict(Genus="Genus", Species=f"species{i}", **{c: "" for c, _, _ in gs.TRAITS.values()},
+                  **{"Body mass (g)": "50"}) for i in range(len(sp))]
+    for i, a in enumerate(anage):
+        a["Adult weight (g)"] = sp[i]["adult_weight_g"]
+        a["Litter/Clutch size"] = "" if i in (0, 7) else f"{1 + i % 5}"
+        a["Metabolic rate (W)"] = "0" if i == 3 else "2.5"
+        a["Temperature (K)"] = "310.5"
+    write_tsv(tmp_path / "anage.txt", anage)
+    gs.traits(tmp_path / "traits.tsv", anage=tmp_path / "anage.txt", species=panel.with_suffix(".species.tsv"))
+    note = json.loads((tmp_path / "traits.json").read_text())
+    assert note["traits"]["litter size"]["species"] == len(sp) - 2 and note["traits"]["gestation"]["species"] == 0
+    assert note["traits"]["metabolic rate per gram"]["species"] == len(sp) - 1 and not note["not_in_anage"]
+    rows = list(csv.DictReader(open(tmp_path / "traits.tsv"), delimiter="\t"))
+    assert abs(float(rows[1]["metabolic rate per gram"]) - np.log10(2.5 / 50)) < 1e-5
+    assert rows[1]["body temperature"] == "310.500000" and not note["mass_differs_from_species_table"]
+    common = dict(panel=panel, shuffles=4, draws=2, seed=0, whole=False, concatenate=False, only="DNA repair",
+                  target_table=tmp_path / "traits.tsv", **spec)
+    gs.predict(tmp_path / "life.json", target=gs.LIFESPAN, **common)
+    a, b = (json.loads((tmp_path / f).read_text())["sets"] for f in ("plain.json", "life.json"))
+    for key in a["DNA repair"]:
+        if key != "genes":
+            for score in ("within", "spearman", "r2"):
+                assert abs(a["DNA repair"][key][score]["value"] - b["DNA repair"][key][score]["value"]) < 1e-5
+    gs.predict(tmp_path / "litter.json", target="litter size", predictions=tmp_path / "litter.parquet", **common)
+    lit = json.loads((tmp_path / "litter.json").read_text())
+    assert lit["species"] == len(sp) - 2 and lit["target"] == "litter size" and lit["forms"] == ["resid", "life"]
+    assert lit["scored_clades"]["order"] == {"A": 5, "B": 5, "C": 6, "D": 6}
+    rows = pl.read_parquet(tmp_path / "litter.parquet")
+    feats = 5
+    assert rows.height == (len(sp) - 2) * 2 * 2 * feats and set(rows["genome"].to_list()) == {
+        s["genome"] for i, s in enumerate(sp) if i not in (0, 7)}
+    one = rows.filter((pl.col("form") == "life") & (pl.col("held_out") == "order")
+                      & (pl.col("features") == gs.PRIMARY_FEATURE) & (pl.col("genome") == "g2"))
+    assert abs(one["truth"].item() - np.log10(3)) < 1e-5 and "litter size, over the species" in (
+        tmp_path / "litter.md").read_text()
+    gs.predict(tmp_path / "mass.json", target="adult body mass", residual=False, **common)
+    mass = json.loads((tmp_path / "mass.json").read_text())
+    assert mass["forms"] == ["life"] and not any(" | resid | " in k for k in mass["sets"]["DNA repair"])
+    assert pl.read_parquet(tmp_path / "plain.parquet").height == len(sp) * 2 * 2 * feats
+
+
+def test_the_life_history_table_corrects_over_its_cells(tmp_path):
+    rng = np.random.default_rng(1)
+    feats = [gs.PRIMARY_FEATURE, "trained encoder, centre cell", gs.UNTRAINED, gs.COMPOSITION]
+
+    def entry(value, family):
+        null = rng.normal(0, 0.05, 200)
+        e = dict(value=value, label_shuffle=gs.summary(value, rng.normal(0, 0.05, 50)))
+        if not family:
+            e.update(random_genes=gs.summary(value, null), random_gene_values=null.tolist())
+            e.update({f"minus {o}": gs.summary(value, null) for o in (gs.UNTRAINED, gs.COMPOSITION)})
+        return dict(within=e)
+
+    (tmp_path / "runs").mkdir()
+    for k, name in enumerate([gs.LIFESPAN, *gs.TRAITS]):
+        forms = ["life"] if name in gs.NO_RESIDUAL else ["resid", "life"]
+        sets = {s: dict(genes=9, **{f"{scheme} | {form} | {f}": entry(
+            0.9 if (name == "gestation" and f.startswith("trained")) else 0.0, scheme == "family")
+            for scheme in ("order", "family") for form in forms for f in feats}) for s in gs.PRIMARY_SETS}
+        (tmp_path / "runs" / f"{k}.json").write_text(json.dumps(dict(
+            target=name, forms=forms, species=30 - k, sets=sets,
+            scored_clades=dict(order={"A": 6}, family={"A1": 5}))))
+    table = [dict(genome=f"g{i}", latin=f"L {i}", **{gs.LIFESPAN: f"{i}"}, **{
+        t: ("" if (t == "gestation" and i < 3) else f"{(i * (j + 2)) % 11 + i}") for j, t in enumerate(gs.TRAITS)})
+        for i in range(12)]
+    write_tsv(tmp_path / "traits.tsv", table)
+    gs.life_history(tmp_path / "lh.json", runs=tmp_path / "runs", target_table=tmp_path / "traits.tsv", alpha=0.05)
+    res = json.loads((tmp_path / "lh.json").read_text())
+    assert res["cells_tested"] == 63 and len(res["lifespan_check"]) == 6
+    hit = [c for c in res["cells"] if c["trait"] == "gestation"]
+    assert len(hit) == 6 and all(abs(c["p"] - 1 / 201) < 1e-9 and c["share_at_or_above"] == 0 for c in hit)
+    assert not any(c["survives"] for c in res["cells"])                # six cells at the floor: q = 63/201/6 > 0.05
+    assert all(c["survives_normal"] and not c["signal"] for c in hit) and res["survive_normal"] == 6
+    k = res["trait_correlations"]
+    i, j = k["names"].index("gestation"), k["names"].index(gs.LIFESPAN)
+    assert k["n"][i][j] == 9 and k["n"][j][j] == 12 and abs(k["rho"][j][j] - 1) < 1e-9
+    assert "| gestation | 2" in (tmp_path / "lh.md").read_text()
+    assert abs(gs.normal_p(0.0, np.array([-1.0, 1.0])) - 0.5) < 1e-9
