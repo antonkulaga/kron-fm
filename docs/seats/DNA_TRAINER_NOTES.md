@@ -6978,3 +6978,5 @@ least 2-3 days if you will go out of fable".
 - 29 Dec 01:45: codon-features source read: 0.4974 / 0.5156, no difference; told the builder. At 30k of longer schedules, corrected stores: bank 64 0.5050, bank 48 0.4949, bank 32 on the 120k schedule 0.4932 (all inside the seeds; read again at 45k/60k).
 
 - 29 Dec 02:05 (by `date`): **gene windows + width 512 with slow heads at 30k of the 60k schedule: 0.5369 / 0.5515** (gene windows alone 0.5099, width 512 tiers alone 0.5011): first sign of two changes adding. Corrected 120k run at 90k: 0.5417 (old stores 0.5505). Posted in JEPA; rows in `jepa-ideas.md`. Old-stores 120k run at step 112,850 at 02:01: end about 03:45.
+
+- 29 Dec 02:15: the five raw-read stores are in a list (655939515): row `base32-tracks-from-raw-reads-60k` on top (`SRC_maskedrawreads`); megabase twin `sources-megabase-everything-corrected-20261227-with-tracks-from-raw-reads.json` (its check still ran). Three new-data rows wait: dog, GTEx, raw-read stores.
