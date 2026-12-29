@@ -484,6 +484,39 @@ The long run read 0.4833, 0.5389, 0.5505, 0.5553 at 30,000, 60,000, 90,000 and 1
 the same recipe without them: +0.018, +0.038, +0.037 at 30,000, 45,000 and 60,000 steps of the 60,000-step schedule.
 
 
+### 29 December 2026, 15:20: ends of the 60,000-step runs, and the KronLSTM predictor
+
+[The ends](https://longevity-genie.zulipchat.com/#narrow/near/656218975); [the predictor](https://longevity-genie.zulipchat.com/#narrow/near/656218806).
+One run each; reference 0.5004 (best of four seeds).
+
+| Run, at its end | Stores | Steps | 24 tracks ↑ | 22 tracks ↑ | Change on 24 | 95% interval |
+|---|---|---:|---:|---:|---:|---|
+| Gene windows, bank of 32, width 512 | old | 60,000 | 0.5705 | 0.5844 | +0.0701 | +0.0508 to +0.0897 |
+| Gene windows, bank of 32 | old | 60,000 | 0.5646 | 0.5787 | +0.0642 | +0.0459 to +0.0838 |
+| Gene windows, width 512 with the slow memory heads | old | 60,000 | 0.5605 | 0.5748 | +0.0601 | +0.0419 to +0.0772 |
+| Gene windows, width 512 | old | 60,000 | 0.5580 | 0.5723 | +0.0576 | +0.0381 to +0.0781 |
+| Gene windows, cells of 32 bases | old | 60,000 | 0.5546 | 0.5709 | +0.0542 | +0.0368 to +0.0672 |
+| Width 512, 120,000-step schedule | corrected | 120,000 | 0.5541 | 0.5704 | +0.0537 | +0.0338 to +0.0719 |
+| Unchanged recipe, 120,000-step schedule | corrected | 120,000 | 0.5509 | 0.5685 | +0.0504 | +0.0274 to +0.0683 |
+| Gene windows, bank of 32 | corrected, imputed DNase masked | 60,000 | 0.5508 | 0.5643 | +0.0504 | +0.0325 to +0.0703 |
+| Bank of 32 and a track state of width 256 | corrected | 60,000 | 0.5435 | 0.5576 | +0.0431 | +0.0309 to +0.0606 |
+| Bank of 32 and width 512 | corrected, imputed DNase masked | 60,000 | 0.5413 | 0.5548 | +0.0409 | +0.0292 to +0.0583 |
+| Bank of 32 (base of the single-idea rows) | corrected, imputed DNase masked | 60,000 | 0.5343 | 0.5471 | +0.0339 | +0.0205 to +0.0505 |
+| Bank of 48 | corrected | 60,000 | 0.5319 | 0.5462 | +0.0315 | +0.0163 to +0.0491 |
+| Width 512 and a bank of 48 | corrected | 60,000 | 0.5312 | 0.5448 | +0.0308 | +0.0205 to +0.0404 |
+| Bank of 32, histone marks read at 8 bases | corrected, imputed DNase masked | 60,000 | 0.5269 | 0.5430 | +0.0265 | +0.0131 to +0.0419 |
+| Bank of 32 | old | 60,000 | 0.5267 | 0.5418 | +0.0263 | +0.0111 to +0.0424 |
+| Bank of 32, predictor reads before the final normalisation | corrected, imputed DNase masked | 60,000 | 0.5260 | 0.5393 | +0.0256 | +0.0026 to +0.0410 |
+| Imputed DNase masked, unchanged recipe | corrected | 60,000 | 0.5168 | 0.5307 | +0.0164 | +0.0038 to +0.0321 |
+
+At 30,000 steps on the bank-of-32 base (0.4965 with the linear predictor): **the KronLSTM predictor 0.4359 / 0.4459
+(-0.0645 to the reference, interval -0.0844 to -0.0421); the KronLSTM predictor with a KronLSTM track encoder
+0.4126 / 0.4254 (-0.0878, -0.1145 to -0.0444).** The megabase JEPA uses that pair; the linear predictor was never
+run at megabase. At 45,000 steps on the same base: 12 memory heads 0.5238, a track encoder of width 384 0.5077, of
+5 layers 0.4892 (base 0.5288). Gene windows on the 120,000-step schedule at 60,000 steps: 0.5486 alone, 0.5506
+with a bank of 32 and width 512.
+
+
 ## Running or queued
 
 | Idea | What is changed | Control, in full | Result due (CET) |

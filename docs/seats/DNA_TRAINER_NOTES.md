@@ -7034,3 +7034,5 @@ least 2-3 days if you will go out of fable".
   windows runs out of memory (7061094): not requeued.
 - Still unread in detail: the readings since 10:00 (KronLSTM predictor at 30k, the three new-data runs at 30k, many
   60k ends, the corrected 120k ends). Next: one table in JEPA.
+
+- 29 Dec 15:25 (by `date`): 60k ends posted (656218975) and the KronLSTM predictor answered to Anton (656218806); both in `jepa-ideas.md`. **Best: 0.5705 / 0.5844 (gene windows + bank 32 + width 512, old stores, 60k).** KronLSTM predictor at 30k: 0.4359; with KronLSTM track encoder 0.4126; linear base 0.4965. Proposed to Anton: the linear predictor as the first change tested at megabase after option A. Not yet read: the three new-data runs (dog, GTEx, raw-read stores) at 30k.
