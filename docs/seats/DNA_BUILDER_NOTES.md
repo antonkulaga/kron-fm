@@ -2991,3 +2991,16 @@ store for every delivered assay the same day; propose data at the scale of thous
   reads; (5) the third correction from just-pipelines' `corrections-for-krongenome.tsv`, the RNA-seq rescaling
   (their new column), the newer tracks; (6) the histone rest store's corrected copy and hand-over; (7) ChIP-Atlas,
   promised to Anton for 29 Dec and NOT done: say so to him.
+
+### Added at 2026-12-29 16:18 CET: gene windows on the megabase code: done and handed over
+
+- **Branch `megabase-code-with-windows-where-genes-are` 38e185d** (pushed; 0b2a6c4 + `--focus-draws`); tests job
+  7061318: 120 passed, 1 skipped (a card). List
+  `sources-megabase-everything-corrected-20261229-with-all-new-data-windows-where-genes-are.json`; all 1,538
+  sources opened at a megabase (job 7061294). **Measured: marked share of human windows 6.4 % to 9.1 % at a megabase
+  (6.3 % to 11.8 % at 131 kb); 16 candidates give 9.2 %.** Handed to the trainer in tracks from raw reads, with my
+  reading that the restart should not wait for it. Cautions: a resume needs the flag again; the start-up scale
+  windows are drawn with the option; `--bank 32` accepted, under 1 GB by reading.
+- **One helper left (life-history traits).** Its "lifespan unchanged" check 7061301 failed on some numbers (the
+  log shows differences in shuffled-control ranges; whether the main scores match is NOT confirmed): the helper
+  must settle it; do not post the table before.
