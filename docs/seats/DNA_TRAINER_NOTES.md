@@ -7040,3 +7040,15 @@ least 2-3 days if you will go out of fable".
 - 29 Dec 15:30: frida asks for a small session (this seat a third of the machine's Fable): handoff `S/handoff-29dec-1530.md` handed; clear asked.
 
 - 29 Dec 15:25 (by `date`; the 15:30 above was a guess): seat taken again after the clear. Filler, sweeper and the two head waiters alive; megabase check 7061279 and run 7061280 pending on their dependencies. Next: handoff `S/handoff-29dec-1530.md`, "Due" 1 to 8, readings in batches.
+
+### 29 Dec, 19:55 CET (by `date`): megabase switched to option B on Anton's word
+
+- Anton (656331584): "B looks better". Option A jobs 7061279/7061280 cancelled; **option B chained: check 7061985
+  (`afterany:7032856`), run 7061986 (`afterok`), gpu12**, `J/launch-megabase-option-b.sh` (code `W/run-38e185d` =
+  0b2a6c4 + `--focus-draws`, the builder's list `...with-all-new-data-windows-where-genes-are.json`,
+  `--bank 32 --focus-draws 8`; out `J/megabase-jepa-gene-windows-and-bank-32-on-all-the-new-data`). The log must
+  print `--focus-draws 8: training windows of human`; a resume needs the flag again.
+- Answered (656351444) with two forks, defaults running: predictor stays KronLSTM; both ENCODE and raw-read twins
+  fed. Asked the builder for a small-card list with the ENCODE twins masked; run it against 0.519 (both, 30k).
+- New-data at 30k (writer's table): raw-read stores 0.519, GTEx 0.498, base 0.497; dog not read yet.
+- Kit v0.8.30 out; reload in this pane needs `/reload-plugins` by hand.
