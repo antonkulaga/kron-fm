@@ -6996,3 +6996,19 @@ least 2-3 days if you will go out of fable".
   the sweeper posts `four-times-the-training-steps-120k`.
 
 - 29 Dec 06:10 (by `date`): **120k run ended 0.5553 / 0.5705; gene windows at 60k 0.5500 / 0.5647.** Posted (655984092), section in `jepa-ideas.md`. Width 640, banks 48 and 64 at 45k level with bank 32 + width 512. Track encoder of 5 layers and of width 384 hurt at 30k.
+
+### 29 Dec, 06:40 CET (by `date`): megabase restart asked in human decisions
+
+- The builder's final lists (655986362): megabase
+  `B/move-to-corrected-tracks/sources-megabase-everything-corrected-20261229-with-all-new-data.json`, small-card
+  `sources-all-finest-corrected-20261229-with-all-new-data.json`; they replace every list since 27 Dec.
+- **Asked (red, keep `kron-dna-decision-megabase-restart-on-new-data-29dec`, 655986904, source
+  `S/posts/hd-megabase-restart-on-new-data-29dec.md`):** option A (default) the earlier megabase recipe (AdamW 2e-4,
+  cov 5, KronLSTM predictor and track encoder, bank 16; launcher `J/launch-fresh-megabase-jepa.sh`) on the new list;
+  B adds bank 32 and gene windows; C adds the linear predictor. **Default at 10:00 on 29 Dec: end 7032856 (at
+  250,250 of 300,000), 20-step check on the new list on that card (read memory: 37.6 of 40 GB before, +2,824 human
+  columns; every source drawn), start option A, 300,000 steps, about 3.6 days.** Re-check every inherited setting of
+  the launcher before the start (D44). Edit the kept post to ✅ with the outcome.
+- Asked the builder for a sampling map for the megabase list (`--focus-draws` at 1 Mb).
+- Small cards: add a row with the all-new-data small list on the gene-windows base when the builder says whether
+  that list carries the focus map (the `maskedgenewindows` list is the present gene-windows base).
