@@ -7038,3 +7038,5 @@ least 2-3 days if you will go out of fable".
 - 29 Dec 15:25 (by `date`): 60k ends posted (656218975) and the KronLSTM predictor answered to Anton (656218806); both in `jepa-ideas.md`. **Best: 0.5705 / 0.5844 (gene windows + bank 32 + width 512, old stores, 60k).** KronLSTM predictor at 30k: 0.4359; with KronLSTM track encoder 0.4126; linear base 0.4965. Proposed to Anton: the linear predictor as the first change tested at megabase after option A. Not yet read: the three new-data runs (dog, GTEx, raw-read stores) at 30k.
 
 - 29 Dec 15:30: frida asks for a small session (this seat a third of the machine's Fable): handoff `S/handoff-29dec-1530.md` handed; clear asked.
+
+- 29 Dec 15:25 (by `date`; the 15:30 above was a guess): seat taken again after the clear. Filler, sweeper and the two head waiters alive; megabase check 7061279 and run 7061280 pending on their dependencies. Next: handoff `S/handoff-29dec-1530.md`, "Due" 1 to 8, readings in batches.
