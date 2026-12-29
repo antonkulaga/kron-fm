@@ -6974,3 +6974,5 @@ least 2-3 days if you will go out of fable".
 - 29 Dec 01:10 (by `date`): **gene windows at 45k of the 60k schedule: 0.5457 / 0.5627, +0.0453 [+0.0274, +0.0627]; its twin without 0.5080.** Posted (655928607), section in `jepa-ideas.md`. Gene windows on the 120k schedule at 30k: 0.5218 (plain 0.4833). Candidate for the megabase recipe post: the gene-windows sampling (the builder's `--focus-draws 8` and a focus map for the megabase list: ask the builder whether the megabase code has it). The codon-features run ended 00:40; its readout comes from the sweeper. Corrected megabase store now about 03:00.
 
 - 29 Dec 01:30: recount3 GTEx store ready (655932464): row `base32-recount3-gtex-rna-seq-60k` on top (`SRC_maskedgtex`), in `jepa-ideas.md`.
+
+- 29 Dec 01:45: codon-features source read: 0.4974 / 0.5156, no difference; told the builder. At 30k of longer schedules, corrected stores: bank 64 0.5050, bank 48 0.4949, bank 32 on the 120k schedule 0.4932 (all inside the seeds; read again at 45k/60k).
