@@ -427,6 +427,39 @@ Against its twin without gene windows the gain is 0.02 to 0.04 at every step rea
 RNA-seq is +0.181 and total RNA-seq +0.181 over the reference. 8 candidate windows a draw is the setting that works.
 
 
+### 29 December 2026, 04:45: gene windows, a bank of 32 and width 512 add up
+
+[The post](https://longevity-genie.zulipchat.com/#narrow/near/655969999). One-window JEPA, linear predictor, read at
+30,000 steps of a 60,000-step schedule unless said, one run each; reference 0.5004 on 24 tracks (best of four seeds).
+
+| Run | Stores | 24 tracks ↑ | 22 tracks ↑ | Change on 24 | 95% interval | Direction |
+|---|---|---:|---:|---:|---|---|
+| Gene windows, bank of 32 and width 512 | old | 0.5553 | 0.5725 | +0.0549 | +0.0336 to +0.0730 | higher |
+| Gene windows, bank of 32 and width 512, 120,000-step schedule | old | 0.5403 | 0.5567 | +0.0398 | +0.0154 to +0.0581 | higher |
+| Bank of 32 with gene windows | corrected, imputed DNase masked | 0.5395 | 0.5554 | +0.0391 | +0.0233 to +0.0529 | higher |
+| Gene windows and width 512 with the slow memory heads | old | 0.5369 | 0.5515 | +0.0365 | +0.0148 to +0.0519 | higher |
+| Gene windows and a bank of 32 | old | 0.5340 | 0.5496 | +0.0336 | +0.0168 to +0.0472 | higher |
+| Gene windows and width 512 | old | 0.5298 | 0.5463 | +0.0294 | +0.0086 to +0.0464 | higher |
+| Gene windows and a bank of 32, 30,000-step schedule | old | 0.5119 | 0.5258 | +0.0114 | -0.0045 to +0.0283 | uncertain |
+| Gene windows alone | old | 0.5099 | 0.5276 | +0.0095 | -0.0055 to +0.0249 | uncertain |
+| Gene windows and cells of 32 bases | old | 0.5094 | 0.5277 | +0.0090 | -0.0058 to +0.0210 | uncertain |
+| Bank of 32 and a track state of width 256 | corrected | 0.5101 | 0.5263 | +0.0096 | +0.0006 to +0.0188 | higher |
+| Bank of 32 and width 512 | corrected, imputed DNase masked | 0.5072 | 0.5221 | +0.0068 | -0.0069 to +0.0245 | uncertain |
+| Bank of 32 (the base of the single-idea rows) | corrected, imputed DNase masked | 0.4965 | 0.5131 | -0.0039 | -0.0172 to +0.0083 | uncertain |
+| Bank of 32, histone marks read at 8 bases | corrected, imputed DNase masked | 0.4950 | 0.5101 | -0.0054 | -0.0220 to +0.0084 | uncertain |
+| Bank of 32, predictor reads before the final normalisation | corrected, imputed DNase masked | 0.4946 | 0.5055 | -0.0058 | -0.0215 to +0.0129 | uncertain |
+| Bank of 32 | old | 0.4927 | 0.5092 | -0.0078 | -0.0218 to +0.0064 | uncertain |
+| Imputed DNase masked, unchanged recipe | corrected | 0.4899 | 0.5070 | -0.0105 | -0.0280 to +0.0035 | uncertain |
+| Width 512 and a bank of 48 | corrected | 0.4897 | 0.5053 | -0.0107 | -0.0332 to +0.0032 | uncertain |
+
+Later readings of the same night: bank of 32 and width 512 on the corrected stores at 45,000 steps 0.5340 / 0.5474
+(+0.0336, +0.0183 to +0.0473); width 512 on the corrected stores, 120,000-step schedule, at 90,000 steps 0.5444 /
+0.5618 (+0.0439, +0.0179 to +0.0648), level with the unchanged recipe there (0.5417).
+
+Gene windows make the other changes count: without them a bank of 32 and width 512 give nothing at 30,000 steps,
+with them each adds about 0.02.
+
+
 ## Running or queued
 
 | Idea | What is changed | Control, in full | Result due (CET) |

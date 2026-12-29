@@ -6980,3 +6980,17 @@ least 2-3 days if you will go out of fable".
 - 29 Dec 02:05 (by `date`): **gene windows + width 512 with slow heads at 30k of the 60k schedule: 0.5369 / 0.5515** (gene windows alone 0.5099, width 512 tiers alone 0.5011): first sign of two changes adding. Corrected 120k run at 90k: 0.5417 (old stores 0.5505). Posted in JEPA; rows in `jepa-ideas.md`. Old-stores 120k run at step 112,850 at 02:01: end about 03:45.
 
 - 29 Dec 02:15: the five raw-read stores are in a list (655939515): row `base32-tracks-from-raw-reads-60k` on top (`SRC_maskedrawreads`); megabase twin `sources-megabase-everything-corrected-20261227-with-tracks-from-raw-reads.json` (its check still ran). Three new-data rows wait: dog, GTEx, raw-read stores.
+
+### 29 Dec, 04:50 CET (by `date`): gene windows + bank 32 + width 512 = 0.5553 at 30k
+
+- Posted (655969999), section in `jepa-ideas.md`. **New best one-window score, at 30,000 steps.** On the corrected
+  masked list: bank 32 with gene windows 0.5395 against the base 0.4965. The base of the single-idea rows should
+  now include gene windows: **new queue rows use `maskedgenewindows` with `--bank 32 --focus-draws 8`, code
+  `W/run-options-28dec-1264e80`**, and the three new-data tests (dog, GTEx, raw reads) are worth repeating on that
+  base once their first readings are in.
+- Megabase recipe proposal changes: gene-windows sampling first (asked the builder whether the megabase code has
+  `--focus-draws` and a map for the megabase list), then the predictor question.
+- New-data runs started: raw-read stores 7060396 (gpu9, about 04:00), GTEx 7060431 (gpu3, about 04:40); the dog run
+  has not started (check `fill.log`).
+- Old-stores 120k run 7052138 still running at 04:42 (1 d 16 h): its end is later than I said again; read it when
+  the sweeper posts `four-times-the-training-steps-120k`.
