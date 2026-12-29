@@ -3004,3 +3004,31 @@ store for every delivered assay the same day; propose data at the scale of thous
 - **One helper left (life-history traits).** Its "lifespan unchanged" check 7061301 failed on some numbers (the
   log shows differences in shuffled-control ranges; whether the main scores match is NOT confirmed): the helper
   must settle it; do not post the table before.
+
+### Added at 2026-12-29 19:45 CET: after the compaction; Anton's three answers; one track per experiment
+
+- **The session was compacted (context 15 %), so the clear the bosun asked for is no longer pressing.** One helper
+  at a time (the bosun, 29 Dec evening).
+- **Life-history table posted to Anton (656350919, under 656097832):** the model ranks species by mass, metabolic
+  rate, birth interval, birth weight and litters per year above an untrained network and composition; random gene
+  sets do the same; nothing is left with mass removed; 63 cells, none survives. Files
+  `longevity-genes-embedding/mammals-v1/life-history.{md,json,predictions.parquet}`; code b1f0edd on
+  `jepa-cross-species-lifespan`. Open: `species_embedding.shuffled_within` iterates a set, so shuffle p-values
+  move by up to 0.05 between runs (fix: sort the clades); not fixed.
+- **Anton in human decisions, 29 Dec evening, answered:** (1) "what is a bank of 32": explained (a memory of the last
+  32 windows for the anti-collapse loss); he said **"B looks better"** for the megabase recipe. (2) **"why do we
+  feed both old encode and recomputed one, should we just give best?": he is right; I promised a list with one
+  track per experiment tonight.** (3) "info on all things that worked on small gpus ... new recipe will have all of
+  them as well as extended samples": table posted (656350536); width 512 and the linear predictor are open at a
+  megabase.
+- **Running helper (Fable): one track per experiment.** Folder `$SCRATCH/kron-dna-build/one-track-per-experiment/`
+  (STATE.md). It masks old ENCODE twins of recomputed experiments, fixes the RNA-seq scale with just-pipelines'
+  column `reads_outside_small_rna_genes_and_copies` (all 210 libraries have it), applies the new masks
+  (ENCSR052FJA, replicate 2 of ENCSR000AEV/AFA/AFG, ENCSR495HDM, earlier ENCSR000AAH/DTI, ENCSR357XTU), writes
+  `sources-megabase-one-track-per-experiment-20261229.json` (+ `-windows-where-genes-are`) and
+  `sources-all-finest-one-track-per-experiment-20261229.json`. Renames are left for later. **Check its report,
+  then post in tracks from raw reads and under Anton's 656331948.** The trainer was asked to hold the queued
+  megabase run 7061280 for the new list.
+- **GTEx conversion:** 14,622 of 18,711 at 19:45; then assemble, finish, checks, samples.json (recount3-gtex-store
+  STATE.md).
+- **Not done and promised to Anton for 29 Dec: channel drawing; ChIP-Atlas.** Say so in the daily line.
