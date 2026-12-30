@@ -7168,3 +7168,10 @@ least 2-3 days if you will go out of fable".
   7.1 to 7.2 GB, gene windows at 6.6 GB; both gene-windows runs print the `--focus-draws 8` line for human.
   Rows added on the larger list with gene windows (`allrecomputedgenes`): 12 layers, width 512 with tighter
   clipping, a bank of 64, and the plain recipe on the 120,000-step schedule (ids `allrecomputed-gw-*`).
+
+- 30 Dec 07:05: board job `kron-dna-track24-scratch64full-180k` 7062585 failed (exit 3: no card on gpu2 for two
+  hours, the node was full of filler rows); **resubmitted as 7062663 on gpu1** (CKPT `N-SCRATCH64FULL-SP-C18/
+  checkpoint-step180000.pt`). The board's variant jobs (16 cores, 200 GB each) queue behind each other: 55 pending,
+  reason Priority, the backlog since 28 Dec (125k, 150k, 170k, 175k, 180k, 210k). Not a fault, but slow: if the
+  board lags a day, give those jobs a node of their own (take one node out of the filler's `NODES`).
+  All four `allrecomputed-gw-*` rows started (7062659 to 7062662).
