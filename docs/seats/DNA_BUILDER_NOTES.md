@@ -3124,3 +3124,4 @@ store for every delivered assay the same day; propose data at the scale of thous
   ENCODE `lab` field in samples.json, new lists. Then: one list for the megabase restart, after a memory check
   by the trainer.
 - **GTEx sample store:** assemble 7062257/7062258 still running at 03:18 (started 23:07); finish 7062259 behind.
+- **just-pipelines' table grew again by 06:20 on 30 Dec (656606815): 617 experiments, 3,612 tracks.** The v3 store is from the 03:20 copy (582). A further increment follows v3; batch them, do not chase each delivery.
