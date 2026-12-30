@@ -7153,3 +7153,6 @@ least 2-3 days if you will go out of fable".
   11 GB card (the plain-stores run of 28 Dec, 7058711, got through). Not retried (`Q/retried.txt`). Both 32-base
   rows of this morning are out: a 32-base test of the gene-windows recipe needs an A100 card or a smaller bank;
   no new row for it without a plan. Ideas file: say so with tonight's results.
+- 30 Dec 06:45: queue empty again with idle cards; rows added: `onetrack-gene-windows-width-512-60k`,
+  `allrecomputed-gene-windows-width-512-60k`, `gwb16-cells-32-60k` (32-base cells with a bank of 16, to see whether
+  the smaller bank fits 11 GB; if it also runs out of memory, no further 32-base row on small cards).
