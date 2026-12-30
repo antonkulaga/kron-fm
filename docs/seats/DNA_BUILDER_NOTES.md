@@ -3185,3 +3185,5 @@ store for every delivered assay the same day; propose data at the scale of thous
 - The bosun at about 16:30: Fable has about 14 % of a week left for all Fable seats; astra covered urgent requests while Fable seats were paused.
 
 - 2026-12-30 16:37 The Opus helper for the packed read was stopped by the [bio] safeguard before changing anything (third Opus stop on this seat); the same brief runs on Fable now. Context passed 300,000 tokens: reset once this helper and job 7063676 have reported (handoff then).
+
+- 2026-12-30 16:48 **The person at the terminal: Fable runs out soon; complex or mistake-prone tasks wait for Friday (Fable back), the seat may be switched to Sonnet for simple tasks.** Handoff written with a simple list and a waits-for-Fable list (scratchpad handoff2.md, handed to self).
