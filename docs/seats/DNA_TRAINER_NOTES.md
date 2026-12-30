@@ -7282,3 +7282,11 @@ least 2-3 days if you will go out of fable".
   trains (the check took 25 minutes to its first step) and correct eta from its rate.** He also granted two exact
   commands in the pane: not run (the first would start a second megabase run, the second is the seed clean-up of
   28 Dec, already done).
+- 30 Dec 12:45: for the described-tracks runs, from the builder (656752608): **the pooled GTEx store with the
+  held-out tissues masked**, `$KRON_FM_DATA/interim/tracks/hg38/rnaseq-recount3-gtex-v1-held-out-tissues-masked-20261230-bin8`
+  (kidney and salivary gland supervise nothing; same channel order), to use in place of `rnaseq-recount3-gtex-v1-bin8`
+  in any run scored on held-out tissues; and `kron-dna-build/fancy-jepa/species-life-history-with-values-relative-to-body-mass.tsv`
+  (122 mammals; for reading out only: lifespan as an input makes the lifespan test circular). Tooling wrote
+  auto-mode rule 8 (end and resubmit my own job on a recorded decision, 656754118); not installed yet.
+  Context past 300,000 tokens: hand off and clear once the encoder helper has reported (its notice comes to
+  this session only).
