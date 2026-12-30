@@ -3141,3 +3141,12 @@ store for every delivered assay the same day; propose data at the scale of thous
   ENCSR376IXU as lung fibroblasts); GTEx tables due about 13:30; channel drawing; ChIP-Atlas; which GTEx
   samples to hold out.
 - **Context 30 %+: clear at this point** (`watchdog.sh clear`; it failed twice on 29 Dec on the pane's input box).
+
+## Added at 2026-12-30 09:23: after the compaction of 30 Dec morning
+
+- The session was compacted instead of cleared (the kit's clear stopped twice on the pane's input box), so the reset is done for now; a clear is the person's to type if wanted.
+- **Channel drawing**: one helper (Fable) is finishing it on `jepa-draws-channels-of-a-large-store`: it measures per-channel files with a thread pool against one whole-row read of the table, keeps the faster, tests on a small card, measures memory at 18,711 columns, commits and pushes, and writes the list keys into the work folder's STATE.md. Anton told it is late (656681947).
+- **GTEx per-sample tables**: the jobs' own lines at 09:20 say about 14:56 (target, 7062257) and 16:09 (log1p, 7062258), not 13:30; comments updated; Anton told. Then 7062259, then the checks and samples.json by hand.
+- **Held-out GTEx samples decided** (the writer's request, answered 656682382): 1,464 of 18,711: every sample of one donor in twenty (48 donors, sha1 of the donor id mod 20), and whole tissues putamen, kidney cortex with medulla, minor salivary gland. List and script in the store's work folder, `held-out/`. To apply after the record exists: a masked hard-link copy with mask_channels.py; training lists name the copy, probes read the full store.
+- **Pipeline table** at 09:21: 674 experiments; 92 new since the v3 store's copy (62 PRO-cap, 30 RNA-seq; 84 "use", 8 "with care"). RNA-seq is complete (235); PRO-cap is at 151 of 215. Next increment (v4) waits for PRO-cap to finish, then one batch. Leave out ENCSR233IJT, ENCSR495HDM. With care: ENCSR813CRU (named breast metastasis, expresses ovarian genes), ENCSR262PWK (named beta cells, are precursors): keep the tracks, correct the labels.
+- Trainer: three one-window runs on the v3 list queued on small cards, results in the evening; megabase memory of the 48,046-column list still unmeasured (no free A100); megabase run keeps the list of 29 Dec until Anton answers the restart question.
