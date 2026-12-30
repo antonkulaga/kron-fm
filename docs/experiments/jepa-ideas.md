@@ -735,3 +735,25 @@ the 120,000-step schedule read at 60,000 0.556, a warm-up of 2,000 steps 0.551, 
 two fifths of the covariance term 0.540 ([the post](https://longevity-genie.zulipchat.com/#narrow/near/656600555)).
 Started for tonight: cells of 32 bases, a memory of 64 windows, each alone and with width 512, and width 512 on the
 two lists with one track per experiment.
+
+## 30 Dec, 11:45 CET: the megabase JEPA with all gains at 30,000 steps
+
+Megabase windows, 24-track linear readout at 30,000 steps, one run each, higher is better
+([the post](https://longevity-genie.zulipchat.com/#narrow/near/656735243)). The control is the first megabase JEPA
+on all data (KronLSTM predictor, a memory of 16 windows, windows drawn anywhere) at the same step.
+
+| Megabase run | 24 tracks | PRO-cap | polyA RNA-seq | total RNA-seq |
+|---|---|---|---|---|
+| All gains: linear predictor, a memory of 32 windows, gene windows, the list of 29 Dec (job 7062469) | 0.552 | 0.510 | 0.493 | 0.591 |
+| Fresh megabase JEPA with all promising changes | 0.508 | 0.406 | 0.537 | 0.570 |
+| Control: first megabase JEPA on all data | 0.504 | 0.415 | 0.497 | 0.517 |
+
+- All gains minus the control: +0.049, interval +0.021 to +0.073. The gain is in PRO-cap and total RNA-seq; ATAC-seq
+  and the histone marks did not move.
+- Four changes went in together (predictor, memory, gene windows, data), so the run cannot say which carries the
+  gain at a megabase. It keeps the KronLSTM track encoder, which cost 0.033 at one window.
+- One-window ends at 60,000 steps on gene windows with a memory of 32 windows (control 0.551): 12 layers 0.550.
+  Width 512 on the 120,000-step schedule ended 0.560 on the plain stores, where width 384 ended 0.559: the wider
+  encoder is not ahead at 120,000 steps. 32-base cells with gene windows do not fit an 11 GB card with a memory of
+  32 windows; a memory of 16 is being tried.
+- A 300-step memory check of the megabase recipe on the builder's final list of 30 Dec runs (job 7063261).
