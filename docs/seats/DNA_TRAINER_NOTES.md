@@ -7087,3 +7087,26 @@ least 2-3 days if you will go out of fable".
 - 30 Dec 02:32: **megabase 7062469 trains**: step 300, 1.0 s a step, 36.6 GB peak; eta 2 Jan about 13:30; first readout (30k) about 11:00 on 30 Dec; comment set. Anton and the writer told.
 
 - 30 Dec 02:40: context past 300,000 tokens: handoff `S/handoff-30dec-0240.md` handed; clear asked.
+
+### 30 Dec, 03:30 CET (by `date`): seat taken again after the clear; queue refilled, megabase readouts armed
+
+- Megabase 7062469 trains (step 2,400 at 03:08, 1.0 s a step, 36.7 GB). **Readout waiters armed, they were missing**
+  (the sweeper reads only `J/linear-*`): `probe_when_code.sh megabase-all-gains-30k-against-megabase-30k` and `-50k`
+  (code `W/run-8602698`, context 1048576, against `megabase-everything-krongenome` at the same step, third model
+  `fresh-megabase-jepa-all-promising-changes`; logs `J/probe_when-megabase-all-gains-*.log`). Earlier readings at
+  30,000: first megabase JEPA 0.5035, fresh megabase 0.5076. **A restart on the larger list changes OUT: kill these
+  two waiters by pid and arm them again on the new folder.**
+- **The filler's queue was empty with idle small cards.** Three rows added to `Q/queue.tsv`, all started: width 512
+  with tighter clipping (7062515), 12 layers with tighter clipping (7062517), both on gene windows + bank 32
+  (control `base32-gene-windows-60k`, 0.5508 at 60k; code `run-options-28dec-1264e80`); and
+  `base32-one-track-per-experiment-60k` (7062521, new `SRC_onetrack` = the small-card list of 29 Dec with one track
+  per experiment, the megabase run's small twin; control `base32-masked-60k`, 0.534). Filler restarted, pid 1200295.
+  **The queue is empty again: next rows from the builder's lists of 30 Dec (`...20261230-with-all-recomputed-tracks`)
+  once it posts them opened.**
+- The builder's larger megabase list was written at 02:59 (`sources-megabase-one-track-per-experiment-20261230-with-
+  all-recomputed-tracks-windows-where-genes-are.json`), its job 7062506 completed about 03:27; **no post from the
+  builder yet. When it posts: the restart rule of 01:55 applies (opened by 08:00 -> restart once).**
+- No A100 card for the long head run: gpu11 is drained, gpu12 full (dorado), gpu13 holds our two runs.
+- Gene-windows variations at 45,000 steps so far: width 512 0.558, tighter clipping 0.555, three quarters of the
+  learning rate 0.546, twice the level term 0.539, no SADL 0.527, KronLSTM predictor 0.494. Ends at 60,000 about
+  05:00: then the table (Due 4 of the handoff).

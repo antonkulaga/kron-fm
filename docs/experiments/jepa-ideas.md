@@ -724,3 +724,8 @@ masked; the control is the same run without new data; 24-track linear readout, o
   no SADL term 0.517, twice the level term 0.513, track state of width 64 0.514, a floor on every candidate 0.517,
   12 candidates 0.517, five times the weight decay 0.515, two fifths of the covariance term 0.504, KronLSTM
   predictor 0.459. Ends at 60,000 steps follow.
+
+Started 30 Dec at 03:12 on idle small cards (one run each, 60,000 steps, results about 20:00 on 30 Dec): width 512
+with tighter gradient clipping, and 12 layers with tighter gradient clipping, both on gene windows with a memory of
+32 windows (control: that run alone, 0.5508 at 60,000 steps); and the small-card list with one track per experiment,
+the megabase run's list at one window (control: the masked corrected stores with a memory of 32 windows, 0.534).
