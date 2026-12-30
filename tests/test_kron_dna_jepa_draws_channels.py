@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import os
+import sys
 import types
 from pathlib import Path
 
@@ -113,10 +115,21 @@ def big_table(tmp_path, draw: int = 6, cell: int = 64, finest=8, by=None, masked
 
 # ------------------------------------------------------------------------------------------------------ the read
 
+ROUTES = ("cells", "table")       # the channels' own files; the table's whole rows with the drawn columns taken
+
+
+@pytest.fixture
+def cells_route(monkeypatch):
+    """The drawn channels from their own files, whatever the rule would choose for stores this small."""
+    monkeypatch.setattr(J, "DRAWN_FROM", "cells")
+
+
 @pytest.mark.parametrize("cell,finest,bin", [(64, 8, 8), (64, None, 8), (64, 32, 8), (32, 8, 32), (64, 16, 16)])
 @pytest.mark.parametrize("flip", [False, True])
-def test_the_drawn_channels_read_as_the_same_columns_of_the_whole_read_on_both_strands(tmp_path, cell, finest,
-                                                                                       bin, flip):
+@pytest.mark.parametrize("route", ROUTES)
+def test_the_drawn_channels_read_as_the_same_columns_of_the_whole_read_on_both_strands(tmp_path, monkeypatch, cell,
+                                                                                       finest, bin, flip, route):
+    monkeypatch.setattr(J, "DRAWN_FROM", route)
     whole, drawn = big_table(tmp_path, cell=cell, finest=finest, bin=bin)
     assert whole.draws == {} and sorted(drawn.draws) == [0, 2]
     assert (drawn.n, drawn.features, drawn.grid) == (whole.n, whole.features, whole.grid)   # one column a channel
@@ -141,7 +154,9 @@ def test_the_drawn_channels_read_as_the_same_columns_of_the_whole_read_on_both_s
     assert cov.sum() < drawn.n
 
 
-def test_the_other_strand_swaps_a_drawn_pair_and_leaves_an_unstranded_channel_in_place(tmp_path):
+@pytest.mark.parametrize("route", ROUTES)
+def test_the_other_strand_swaps_a_drawn_pair_and_leaves_an_unstranded_channel_in_place(tmp_path, monkeypatch, route):
+    monkeypatch.setattr(J, "DRAWN_FROM", route)
     _, drawn = big_table(tmp_path, finest=None)
     st = drawn.stores[2]                                             # nine unstranded channels and one pair, bin 128
     picked = {0: np.array([4, 5]), 2: np.array([3, 9, 10])}
@@ -158,7 +173,9 @@ def test_the_other_strand_swaps_a_drawn_pair_and_leaves_an_unstranded_channel_in
     assert cov[[lo + 3, lo + 9, lo + 10, a0 + 4, a0 + 5]].all() and cov.sum() == 5 + 7
 
 
-def test_one_drawn_channel_and_a_channel_its_source_does_not_cover(tmp_path):
+@pytest.mark.parametrize("route", ROUTES)
+def test_one_drawn_channel_and_a_channel_its_source_does_not_cover(tmp_path, monkeypatch, route):
+    monkeypatch.setattr(J, "DRAWN_FROM", route)
     whole, drawn = big_table(tmp_path, cell=64, finest=None)
     gaps = [np.zeros((0, 2), dtype=np.int64)] * 20
     gaps[6] = np.array([[1000, 1200]], dtype=np.int64)                # channel 6 does not cover bases 1000:1200
@@ -177,7 +194,9 @@ def test_one_drawn_channel_and_a_channel_its_source_does_not_cover(tmp_path):
     assert cf[6] and not cf[7] and not xf[:, 7].any() and xf[:, 6].any()
 
 
-def test_any_columns_are_read_whole_and_all_of_them_in_chunks(tmp_path):
+@pytest.mark.parametrize("route", ROUTES)
+def test_any_columns_are_read_whole_and_all_of_them_in_chunks(tmp_path, monkeypatch, route):
+    monkeypatch.setattr(J, "DRAWN_FROM", route)
     whole, drawn = big_table(tmp_path)
     rng = np.random.default_rng(1)
     for flip in (False, True):
@@ -197,7 +216,7 @@ def test_any_columns_are_read_whole_and_all_of_them_in_chunks(tmp_path):
         drawn.read_columns(0, 2048, [drawn.n])
 
 
-def test_a_drawing_store_is_not_read_whole_for_its_drawn_channels(tmp_path, monkeypatch):
+def test_a_drawing_store_is_not_read_whole_for_its_drawn_channels(tmp_path, monkeypatch, cells_route):
     _, drawn = big_table(tmp_path)
     seen = []
     real = XH.read_rows
@@ -209,6 +228,126 @@ def test_a_drawing_store_is_not_read_whole_for_its_drawn_channels(tmp_path, monk
     assert seen == []
     drawn.read(0, 2048)                                               # no draw named: every store whole
     assert seen == ["a", "b", "c"]
+
+
+# ------------------------------------------------------------------------- the two routes of a drawn read
+
+def spy_reads(monkeypatch):
+    """What a read goes through: the tables read by rows (their store's folder) and how many channel files."""
+    seen = dict(table=[], cells=0)
+    rows, files = XH.read_rows, J.read_cell_files
+
+    def read_rows(mm, a, b):
+        seen["table"].append(Path(mm.filename).parent.name)
+        return rows(mm, a, b)
+
+    def read_cell_files(paths, a, n, out):
+        seen["cells"] += len(paths)
+        return files(paths, a, n, out)
+
+    monkeypatch.setattr(XH, "read_rows", read_rows)
+    monkeypatch.setattr(J, "read_cell_files", read_cell_files)
+    return seen
+
+
+@pytest.mark.parametrize("cell,finest,bin", [(64, 8, 8), (64, None, 8), (32, 8, 32), (64, 16, 16)])
+@pytest.mark.parametrize("flip", [False, True])
+def test_the_table_s_rows_and_the_channel_files_give_a_drawn_read_the_same_bits(tmp_path, monkeypatch, cell, finest,
+                                                                                bin, flip):
+    whole, drawn = big_table(tmp_path, cell=cell, finest=finest, bin=bin)
+    seen = spy_reads(monkeypatch)
+    rng = np.random.default_rng(11)
+    for at in (0, 1024, TOTAL - 2048):
+        for picked in (drawn.draw(rng), {0: np.array([7]), 2: np.array([9, 10])},      # one channel; a pair
+                       {0: np.arange(20), 2: np.array([0, 3])}):                       # every channel of a store
+            got = {}
+            for route in ROUTES:
+                monkeypatch.setattr(J, "DRAWN_FROM", route)
+                seen["table"].clear()
+                seen["cells"] = 0
+                got[route] = drawn.read(at, 2048, flip, picked=picked)
+                files = sum(max(len(ch), 2) for ch in picked.values())                 # one channel is read twice
+                assert (sorted(seen["table"]), seen["cells"]) == \
+                    ((["b"], files) if route == "cells" else (["a", "b", "c"], 0))
+            (x, cov), (y, cov_y) = got["cells"], got["table"]
+            assert x.tobytes() == y.tobytes() and cov.tobytes() == cov_y.tobytes()     # bits, and zeros' signs too
+            full, _ = whole.read(at, 2048, flip)
+            np.testing.assert_array_equal(y[:, cov_y], full[:, cov_y])
+            cols = rng.choice(drawn.n, 30, replace=False)
+            both = []
+            for route in ROUTES:
+                monkeypatch.setattr(J, "DRAWN_FROM", route)
+                both.append(drawn.read_columns(at, 2048, cols, flip))
+            assert both[0][0].tobytes() == both[1][0].tobytes() and both[0][1].tobytes() == both[1][1].tobytes()
+            np.testing.assert_array_equal(both[1][0], full[:, cols])
+
+
+def test_the_route_is_the_faster_by_the_measured_rates_and_one_the_store_has(tmp_path, monkeypatch):
+    assert J.DRAWN_FROM == "auto" and J.CELL_READERS == 32
+    by_cells = lambda k: math.ceil(k / J.CELL_READERS) * J.CELL_ROUND_S                    # noqa: E731
+    by_table = lambda n: J.TABLE_WAIT_S + n / J.TABLE_BYTES_S                              # noqa: E731
+    # the measurement of 30 Dec on the 18,711-channel store, 256 drawn: the rule's times are the medians
+    gtex = {4096: 4096 * 18711 * 2, 32768: 32768 * 18711 * 2}
+    assert abs(by_cells(256) - 1.40) < 0.05 and abs(by_table(gtex[4096]) - 1.40) < 0.05
+    assert abs(by_table(gtex[32768]) - 4.26) < 0.05
+    assert J.drawn_route(gtex[4096], 256) == "cells"         # a tie at 131,072 bases: the channel files
+    assert J.drawn_route(gtex[32768], 256) == "cells"        # a megabase: the table is three times slower
+    # a store with fewer channels (1,643 at 32 bases, 13 MB a window): its table, when many channels are drawn
+    small = 4096 * 1643 * 2
+    assert J.drawn_route(small, 256) == "table" and J.drawn_route(1, 256) == "table"
+    assert J.drawn_route(10 ** 12, 256) == "cells"
+    few = next(k for k in range(1, 10 ** 6) if J.drawn_route(small, k) == "table")
+    assert few == 225 and J.drawn_route(small, few + 1000) == "table"
+    assert all(J.drawn_route(1, k) == "cells" for k in range(1, 193))                    # a few files beat any table
+    assert J.drawn_route(1, 193) == "table"
+    # not on a tie: the table has to be faster by TABLE_GAIN
+    edge = int((by_cells(256) / J.TABLE_GAIN - J.TABLE_WAIT_S) * J.TABLE_BYTES_S)
+    assert J.drawn_route(edge - 1000, 256) == "table" and J.drawn_route(edge + 1000, 256) == "cells"
+    assert by_table(edge + 1000) < by_cells(256)
+    # a route the store does not have is not taken, whatever is asked for
+    assert J.drawn_route(1, 256, has_table=False) == "cells" and J.drawn_route(10 ** 12, 256, has_cells=False) == "table"
+    monkeypatch.setattr(J, "DRAWN_FROM", "table")
+    assert J.drawn_route(10 ** 12, 256) == "table" and J.drawn_route(1, 256, has_table=False) == "cells"
+    monkeypatch.setattr(J, "DRAWN_FROM", "cells")
+    assert J.drawn_route(1, 256) == "cells" and J.drawn_route(1, 256, has_cells=False) == "table"
+    # by itself: the few channels drawn here come from their files; were a table read at once, from the table
+    monkeypatch.setattr(J, "DRAWN_FROM", "auto")
+    _, drawn = big_table(tmp_path)
+    seen = spy_reads(monkeypatch)
+    picked = drawn.draw(np.random.default_rng(0))
+    x, cov = drawn.read(0, 2048, picked=picked)
+    assert seen["table"] == ["b"] and seen["cells"] == sum(len(ch) for ch in picked.values())
+    monkeypatch.setattr(J, "TABLE_WAIT_S", 0.0)
+    seen["table"].clear()
+    seen["cells"] = 0
+    y, cov_y = drawn.read(0, 2048, picked=picked)
+    assert sorted(seen["table"]) == ["a", "b", "c"] and seen["cells"] == 0
+    assert x.tobytes() == y.tobytes() and cov.tobytes() == cov_y.tobytes()
+
+
+@pytest.mark.parametrize("flip", [False, True])
+def test_a_store_whose_table_is_not_there_is_read_from_its_channel_files(tmp_path, monkeypatch, flip):
+    whole, drawn = big_table(tmp_path)
+    picked = drawn.draw(np.random.default_rng(3))
+    monkeypatch.setattr(J, "DRAWN_FROM", "table")
+    want, cov_want = drawn.read(1024, 2048, flip, picked=picked)
+    assert all(t is not None and Path(t.filename).name == "target.f16" for t in drawn.whole_rows.values())
+    assert sorted(drawn.whole_rows) == [0, 2]
+    (tmp_path / "a" / "target.f16").rename(tmp_path / "a" / "target.f16.assembling")   # as while it is being written
+    late = J.TrackTable(dict(zip(drawn.names, drawn.stores)), cell=64, finest=8, draw={"a": 6, "c": 4})
+    assert late.whole_rows[0] is None and late.whole_rows[2] is not None
+    seen = spy_reads(monkeypatch)
+    for route in ("table", "auto"):
+        monkeypatch.setattr(J, "DRAWN_FROM", route)
+        seen["table"].clear()
+        seen["cells"] = 0
+        x, cov = late.read(1024, 2048, flip, picked=picked)
+        if route == "table":                                # a: its files, there is no table; c: its table
+            assert sorted(seen["table"]) == ["b", "c"] and seen["cells"] == len(picked[0])
+        else:                                               # the rule: so few channels come from their files
+            assert seen["table"] == ["b"] and seen["cells"] == len(picked[0]) + len(picked[2])
+        assert x.tobytes() == want.tobytes() and cov.tobytes() == cov_want.tobytes()
+    assert J.whole_rows_of(fake_store(64, 3, 32, 0)) is None                             # an array is no table file
 
 
 # ------------------------------------------------------------------------------------------------------ the draw
@@ -297,7 +436,7 @@ def test_the_draw_is_the_generator_s_and_a_window_without_one_has_its_own_fixed_
     assert not same(other.draw(None, 1024, False), drawn.draw(None, 1024, False))
 
 
-def test_what_cannot_draw_says_so(tmp_path):
+def test_what_cannot_draw_says_so(tmp_path, cells_route):
     whole, _ = big_table(tmp_path)
     stores = dict(zip(whole.names, whole.stores))
     with pytest.raises(ValueError, match="no file of their own"):
@@ -401,7 +540,11 @@ def test_the_reference_list_reads_the_same_through_the_code_before_and_after():
         pytest.skip("KRON_DNA_REFERENCE_SOURCES and KRON_DNA_REFERENCE_CODE are not set")
     sp_ = importlib.util.spec_from_file_location("jtrack_reference", Path(code) / "kron_dna" / "jtrack.py")
     old = importlib.util.module_from_spec(sp_)
-    sp_.loader.exec_module(old)
+    sys.modules["jtrack_reference"] = old              # its dataclasses look their own module up by name
+    try:
+        sp_.loader.exec_module(old)
+    finally:
+        del sys.modules["jtrack_reference"]
     assert not hasattr(old, "ChannelDraw")
     rng = np.random.default_rng(0)
     read = 0

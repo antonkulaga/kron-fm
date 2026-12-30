@@ -166,6 +166,8 @@ def split_known(x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
 
 _CELL_FDS: dict = {}
 _CELL_LOCK = threading.Lock()
+_CELL_POOL: dict = {}
+CELL_READERS = 32      # channel files read at once: on a network file system a read waits for the server, not the disk
 
 
 def _fd_room() -> int:
@@ -212,6 +214,92 @@ def read_cell_file(path: str, a: int, n: int, dtype=np.float16) -> np.ndarray:
     return np.frombuffer(buf, dtype=dtype)
 
 
+def read_cell_files(paths: list, a: int, n: int, out: np.ndarray) -> None:
+    """``out[:, j]`` = cells ``a:a + n`` of ``paths[j]`` (:func:`read_cell_file`), :data:`CELL_READERS` files at a
+    time when there are many. Measured on the cluster's parallel file system (28 Dec 2026, a busy evening): a
+    read of 8 kB from one channel's file took 85 ms whether or not it had been read before, so 256 channels one
+    after another are 56 s a window and sixteen at a time 6 s; the reads release the interpreter's lock. On
+    30 Dec, on the store of 18,711 channels: 31.7 s one at a time, 2.2 s sixteen at a time, 1.4 s thirty-two at
+    a time, the same for a window of 131,072 bases and of a megabase (the table in :func:`drawn_route`)."""
+    def one(j: int) -> None:
+        out[:, j] = read_cell_file(paths[j], a, n)
+
+    if len(paths) < 8 or CELL_READERS <= 1:
+        for j in range(len(paths)):
+            one(j)
+        return
+    pool = _CELL_POOL.get(os.getpid())                # one pool a process, whichever worker thread asks
+    if pool is None:
+        with _CELL_LOCK:
+            pool = _CELL_POOL.get(os.getpid())
+            if pool is None:
+                from concurrent.futures import ThreadPoolExecutor
+
+                pool = _CELL_POOL[os.getpid()] = ThreadPoolExecutor(CELL_READERS, thread_name_prefix="cells")
+    list(pool.map(one, range(len(paths))))            # the list raises a reader's error here
+
+
+DRAWN_FROM = "auto"    # where a window's drawn channels are read: "auto" (:func:`drawn_route`), "cells", "table"
+TABLE_WAIT_S = 1.0     # one contiguous cold read of a store's table: seconds before the bytes come,
+TABLE_BYTES_S = 375e6  # and bytes a second after that
+CELL_ROUND_S = 0.18    # one round of CELL_READERS cold reads, each a window of one channel's own file: seconds
+TABLE_GAIN = 1.25      # the table is taken when it is this many times faster, not on a tie
+
+
+def drawn_route(table_bytes: int, channels: int, has_table: bool = True, has_cells: bool = True) -> str:
+    """``"table"`` or ``"cells"``: where the ``channels`` drawn for one window are read from. ``table``: the
+    window's whole rows of the store's table in one contiguous read (``table_bytes`` = rows x all the store's
+    channels x 2), the drawn columns then taken in memory; ``cells``: each drawn channel's own file
+    (:func:`read_cell_files`, :data:`CELL_READERS` at a time).
+
+    Measured 30 Dec 2026, 09:23 to 09:51, on the GTEx per-sample store (18,711 channels at 32 bases, on the
+    cluster's parallel file system, a 2080 Ti node, four cores), 256 channels drawn, 20 random positions for each
+    line, nothing read before, seconds a window at the median (smallest to largest):
+
+    ====================================  =====================  =====================
+    route                                 131,072 bases          1,048,576 bases
+    ====================================  =====================  =====================
+    channel files, one at a time          31.68 (24.50 - 37.22)  30.03 (24.65 - 41.28)
+    channel files, 16 at a time            2.23 (1.93 - 2.69)     2.31 (1.88 - 4.63)
+    channel files, 32 at a time            1.40 (1.11 - 1.85)     1.41 (1.12 - 2.48)
+    table rows in one read, columns taken  1.40 (0.56 - 2.52)     4.26 (2.20 - 13.60)
+    the same bytes as 16 reads at once     1.33 (0.65 - 2.77)     4.46 (2.25 - 13.23)
+    ====================================  =====================  =====================
+
+    The table's window is 153 MB and 1,226 MB (taking the 256 columns from it: 0.01 and 0.10 s of the above),
+    the channel files' 2 MB and 17 MB. A channel file's read waits for the server whatever its length (0.12 s
+    alone, 0.18 s for a round of 32 at once), so its route costs the same at both lengths; the table's costs
+    by the byte, about 1.0 s and then 375 MB a second (the line through its two medians). On the evening of
+    28 Dec the same file system gave a table 20 MB a second and 256 channel files, eight at a time, in 6 s.
+
+    The rule is those numbers: the table's time is ``TABLE_WAIT_S + table_bytes / TABLE_BYTES_S``, the channel
+    files' ``ceil(channels / CELL_READERS) * CELL_ROUND_S``, and the table is taken when it is faster by
+    :data:`TABLE_GAIN` (a quarter) or more: on a tie the channel files, which hold 73 times fewer bytes in memory
+    here and spread less from window to window. For this store that is the channel files at both lengths (1.40
+    against 1.40 s, and 1.41 against 4.26 s); the table is the route of a store with fewer channels (256 drawn of
+    up to about 6,900 at 131,072 bases, of up to about 870 at a megabase, 32-base cells); 192 drawn channels
+    or fewer are quicker from their own files whatever the table's size.
+
+    A route the store does not have is not taken (``has_table``: the finished ``target.f16``; ``has_cells``:
+    the channel files), and :data:`DRAWN_FROM` set to ``"cells"`` or ``"table"`` takes that route wherever the
+    store has it."""
+    if not (has_table and has_cells):
+        return "table" if has_table else "cells"
+    if DRAWN_FROM in ("cells", "table"):
+        return DRAWN_FROM
+    by_table = TABLE_WAIT_S + table_bytes / TABLE_BYTES_S
+    by_cells = math.ceil(channels / max(CELL_READERS, 1)) * CELL_ROUND_S
+    return "table" if by_table * TABLE_GAIN < by_cells else "cells"
+
+
+def whole_rows_of(st):
+    """The finished table of a pre-binned store (``target.f16``, the memmap the whole read goes through), or None
+    when there is no such file to read rows from (a stand-in's array; a table not yet assembled or taken away)."""
+    t = getattr(st, "target", None)
+    fn = getattr(t, "filename", None)
+    return t if isinstance(t, np.memmap) and fn is not None and os.path.exists(fn) else None
+
+
 class ChannelDraw:
     """Which channels of one large store a step reads (Anton, 28 Dec 2026: a store of 19,214 RNA-seq samples;
     a window of all of them is 157 MB at 131,072 bases and 1.2 GB at a megabase). ``count`` channels are drawn
@@ -230,7 +318,9 @@ class ChannelDraw:
       room for and a value with few channels is not crowded out by one with thousands.
 
     The drawn channels are read from the store's per-channel files (``cells/<file>.target.f16``, named by the
-    track's ``file``), which the store's builder leaves beside the table; a store without them cannot draw."""
+    track's ``file``), which the store's builder leaves beside the table; a store without them cannot draw.
+    Where the window's whole rows of the table are the faster read, they are read instead and the drawn columns
+    taken from them (:func:`drawn_route`): the same values either way."""
 
     def __init__(self, st, name: str, count: int, by: str | None = None) -> None:
         if getattr(st, "kind", "") != "tracks_binned" or not getattr(st, "path", None):
@@ -326,7 +416,8 @@ class TrackTable:
     ``draw`` (``{store name: channels}``): those stores give only a drawn subset of their channels to each window
     (:class:`ChannelDraw`; ``draw_by``: ``{store name: a field of its samples.json}``, or one field for all of
     them). The table keeps one column per channel as before: :meth:`draw` names a window's channels,
-    :meth:`read` with them reads those alone, from the store's per-channel files, and leaves every other channel
+    :meth:`read` with them gives those alone (:meth:`_drawn`: from the store's per-channel files, or from the
+    table's rows where that is faster), and leaves every other channel
     of such a store zero and not covered. Without ``draw`` nothing changes. :meth:`read_columns` reads any chosen
     columns, for a readout that scores channels a step did not draw."""
 
@@ -384,6 +475,7 @@ class TrackTable:
         self.draws = {self.names.index(n): ChannelDraw(self.stores[self.names.index(n)], n, k, by(n))
                       for n, k in draw.items()}
         self.draw_seed = int(draw_seed)
+        self.whole_rows = {i: whole_rows_of(self.stores[i]) for i in self.draws}   # None: cell files only
 
     @classmethod
     def open(cls, spec: list[str], cell: int = 64, finest: int | None = None, draw: dict | None = None,
@@ -412,7 +504,11 @@ class TrackTable:
     def _drawn(self, i: int, ch: np.ndarray, at: int, length: int, flip: bool) -> tuple[np.ndarray, np.ndarray]:
         """``(rows [cells, sub, k] float32, covered [k])`` of the channels ``ch`` of drawing store ``i``, as
         :meth:`read` gives those columns when it reads the whole store (the same operations on the same
-        numbers, so the values are the same bits), from the channels' own files."""
+        numbers, so the values are the same bits). The numbers come by the faster of two routes
+        (:func:`drawn_route`, which holds the measurement): the channels' own files, or the window's whole rows
+        of the store's finished table with the drawn columns taken in memory; a store whose table is not there
+        is read from the channel files. Both give the same float16 values in the same C-ordered float32 array,
+        and everything after is one code path, so the two routes agree to the last bit on both strands."""
         st, c, b, rb, sub = self.stores[i], self.channels[i], self.bins[i], self.read_bins[i], self.subs[i]
         d = self.draws[i]
         ch = np.asarray(ch, dtype=np.int64)
@@ -422,8 +518,11 @@ class TrackTable:
         src = np.asarray(st.swap, dtype=np.int64)[ch] if flip else ch       # the other strand: from the partner
         n = length // b
         rows = np.empty((n, len(ch)), dtype=np.float32)
-        for j, k in enumerate(src):
-            rows[:, j] = read_cell_file(d.paths[int(k)], at // b, n)
+        table = self.whole_rows.get(i)
+        if drawn_route(n * c * 2, len(ch), has_table=table is not None) == "table":
+            rows[...] = XH.read_rows(table, at // b, at // b + n)[:, src]      # float16 to float32: exact
+        else:
+            read_cell_files([d.paths[int(k)] for k in src], at // b, n, rows)
         if flip:
             # column-major, as the whole read's flipped table is (numpy lays ``rows[::-1][:, swap]`` out so): the
             # mean below then adds a cell's values in the same order, and the result is the same to the last bit
