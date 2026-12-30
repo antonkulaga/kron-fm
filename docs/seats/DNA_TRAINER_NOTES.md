@@ -7076,3 +7076,10 @@ least 2-3 days if you will go out of fable".
 - Still due: restart once on the builder's larger list (not out at 01:32); the morning table (dog, GTEx, raw reads at 60k; KronLSTM predictor 60k; gwb rows at 30k); daily line owed.
 
 - 30 Dec 01:55: the builder (656502552): the larger list slips to 03:30 to 05:00 or later. **My rule: restart once on it if it has opened by 08:00 on 30 Dec (the run then has lost under 7 of about 87 hours); later than that the list stays frozen and the larger list goes to the next megabase run. Say which to Anton when it happens.** New-data table posted (656503134), correction in general chat, ideas file updated, daily posted.
+
+### 30 Dec, 02:15 CET (by `date`): the megabase card was taken by another user; run moved to the second A100 node
+
+- bp2260's interactive job 7062355 (dorado basecaller, since 23:12 on 29 Dec) fills card 1 of the first A100 node and holds 9.6 GB on card 0 beside our 32-base KronGenome run 7026963. It caused the width 512 out-of-memory at 23:13 (so "512 does not fit" is unproven: 38.3 of 39.5 GB peak alone) and 7062449 failed at 02:02 after 30 min without a card (exit 3). Rigger told.
+- **Long head run 7042031 cancelled by me at 02:11 to free a card** (checkpoint at head step 175,000 of 200,000 in `S/jepaheads/direct-read/long-heads-reading-the-megabase-jepa-encoder-at-300000-directly-second-stretch-to-200000/`; its 175k board jobs ran). **Resume it when a whole A100 card frees** (its launcher as in the notes of 27 Dec, RESUME).
+- **Megabase run: 7062469 on the second node** (`./launch-megabase-all-gains.sh run --nodelist=gpu13`), width 384. Waiter `bh0jygp5e` for 300 steps. Then: comment eta, confirm to Anton (human decisions) and the writer.
+- Risk: 7026963 shares its card with the dorado process; if it dies out of memory, resume it elsewhere.
