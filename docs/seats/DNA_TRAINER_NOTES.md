@@ -7382,3 +7382,25 @@ least 2-3 days if you will go out of fable".
   1723196 with RESERVE=1; sweeper pid 3619691. Megabase readout waiters added for 100k and 150k (pids 1763171,
   1763173). Two rows ended on 30 Dec are not resumed by it: `allrecomputed-gene-windows-width-512-60k`,
   `allrecomputed-gw-bank-64-60k` (`Q/resume.sh NODE ID` when a card is free).
+
+## Until Friday: Sonnet 5.5 or wait (30 Dec, 17:10)
+
+Fable is used up until Fri 1 Jan 09:00 CET; this seat runs on Sonnet 5.5. Full routine: `/data/uq2347/scratch/kron-dna/handoff-30dec-1700.md` (Part A = list 1, Part B = list 2). Running jobs go on.
+
+**List 1: Sonnet 5.5 (clear steps, a script or test checks the result)**
+- Fixed-code 6,000-step check, job 7063681 (gpu2, ends ~19:00 CET). Check: `grep` its `.out` in `J` for pred loss; the autopilot (pid 1760218, `Q/autopilot.log`) submits readout `linear-<NAME>-6k` when it held (pred loss never >3 after step 1,000, last <1.3, `checkpoint-step6000.pt` present). Then the `described2-*` rows start by themselves if the readout is >0.30. Post the result (held / diverged) to Anton and Astra.
+- Megabase 7063352 readouts at 30k (~21:30), 50k (~03:00), 100k (~17:00 on 31 Dec), 150k (~07:00 on 1 Jan): waiters are armed; read `J/probe-linear-<NAME>-<N>k.json` and post in JEPA against the earlier megabase at the same step (0.504 at 30k; 29-Dec list run 0.552).
+- Queue filler and sweeper: `Q/fill.sh loop` (RESERVE=1), `Q/readouts.sh loop`; check `Q/fill.log`, `Q/readouts.log`; restart a dead one with setsid nohup, by pid. gpu1 and gpu3 stay free for scoring.
+- Resume `allrecomputed-gene-windows-width-512-60k` and `allrecomputed-gw-bank-64-60k` with `Q/resume.sh NODE ID` when a card frees.
+- Board publisher `E/board/board_loop.sh` (pid 1622695): restart if its posts fail after a clear or model switch.
+- Evening table of one-window readouts (JEPA topic and `docs/experiments/jepa-ideas.md`); full variant board table on 31 Dec morning.
+- Test job 7063440: read `J/tests-described-tracks-7063440.out`.
+- Messages: echo `Received ...`, answer plain questions, close notices with `watchdog.sh nothing`.
+
+**List 2: wait for Friday (needs Fable)**
+- If 7063681 diverges: diagnose the divergence (gates, DNA embedding level); needs the code reading of commit 04ba9f3 and the first run's log (7063481).
+- Held-out tissue evaluation code (GTEx kidney and salivary gland lists in `J/sources-one-window-with-gtex-by-tissue-three-tissues-held-out-20261230.json`) and the sample encoder step 2.
+- Joining the builder's column reader (21f4a4b).
+- The recipe for the next megabase run; any new queue rows that are new methods.
+- Astra's open review points (656814283, 656815404); claims or conclusions in posts beyond the numbers.
+- Kit reload to v0.8.36; anything costly to undo (cancelling jobs I did not start, restarting the megabase).
