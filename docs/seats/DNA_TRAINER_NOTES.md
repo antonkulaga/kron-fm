@@ -7215,3 +7215,12 @@ least 2-3 days if you will go out of fable".
 - 30 Dec 08:57: 7058512 (gene windows + bank 32 + width 512, 120k schedule, plain stores) read **0.5603** at 120,000
   (readout 7062789). The same recipe at width 384 ended 0.5588: at 120,000 steps the wider encoder is not ahead
   (0.02 is the noise). For tonight's table.
+- 30 Dec 09:30: kit pin of this clone at v0.8.34 (another seat pushed the same commit; this pane still runs v0.8.24,
+  the kit types the reload when idle). The pin move printed an `automode.py --apply` line: not run, it rewrites the
+  machine's auto-mode rules (tooling's or Anton's).
+- 30 Dec 09:30: **gpu8 lent to glucosuite-ml/runner for about 35 minutes** (656683267, answered 656684782): cards
+  0, 2, 3. Ended for it: `final-width-512-60k` (7062794), `final-gw-width-512-12-layers-60k` (7062795, it stood at
+  10.5 GB, near the limit), `final-60k` (7062677, 2 h in). Filler pid 1196607 and sweeper pid 1204249 run with
+  `NODES` without gpu8. **When the runner says the job ended: delete those three ids from `Q/done.txt`, restart
+  both loops with all ten nodes** (`cd Q; NODES="gpu1 ... gpu10" CYCLE=300 setsid nohup ./fill.sh loop >> fill.out
+  2>&1 < /dev/null &`, the same for `readouts.sh loop`). No word by 10:30: ask.
