@@ -3125,3 +3125,19 @@ store for every delivered assay the same day; propose data at the scale of thous
   by the trainer.
 - **GTEx sample store:** assemble 7062257/7062258 still running at 03:18 (started 23:07); finish 7062259 behind.
 - **just-pipelines' table grew again by 06:20 on 30 Dec (656606815): 617 experiments, 3,612 tracks.** The v3 store is from the 03:20 copy (582). A further increment follows v3; batch them, do not chase each delivery.
+
+### Added at 2026-12-30 07:06 CET: the v3 RNA-seq store and its four lists handed over
+
+- **`rnaseq-from-raw-reads-v3-bin8`: 198 experiments, 396 channels, verified** (`stores-from-raw-reads-v3/`,
+  STATE.md; table copy `just-pipelines-tables-2026-12-30-0320/`, 582 experiments). 290 channels are hard links to
+  v2's cells; ENCSR000AAG from replicate 2 alone (my decision on the pipelines' remark). `lab` is in its
+  samples.json; the seven v2 stores have `samples.with-lab.json` beside. Lists (opened, job 7062658):
+  `sources-{megabase,all-finest}-one-track-per-experiment-20261230-with-all-recomputed-tracks-and-the-rna-seq-of-20261230[-windows-where-genes-are].json`;
+  megabase human columns 48,046 (covered 37,678). Handed to the trainer (in tracks from raw reads). Also written
+  by me for the trainer: `-windows-where-genes-are` variants of the two earlier one-window lists.
+- **No helper is running.** Open: megabase memory on the 48,046-column list (needs an A100; the trainer's);
+  Anton's go on restarting the megabase run (the trainer's ask in human decisions); the next increment (table at
+  617 experiments; per-replicate channels for ENCSR000CUJ, ENCSR000CUP undecided; rename ENCSR897KTO and
+  ENCSR376IXU as lung fibroblasts); GTEx tables due about 13:30; channel drawing; ChIP-Atlas; which GTEx
+  samples to hold out.
+- **Context 30 %+: clear at this point** (`watchdog.sh clear`; it failed twice on 29 Dec on the pane's input box).
