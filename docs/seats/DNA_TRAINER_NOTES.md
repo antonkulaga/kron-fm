@@ -7335,3 +7335,10 @@ least 2-3 days if you will go out of fable".
 - Review asked of Astra: 656787109 (`wait:`). Builder told of 151 ChIP-seq tracks in both `chip492b` and `chiphr`
   (656777391). Helper's open points: no held-out-track evaluation yet; sources with unknown-cell stores keep the
   old path; the builder's column reader (21f4a4b) is not joined (about 20 lines in `with_draw` and `Source.read`).
+- 13:55: readout, five times the squared-error share with gene windows and bank 32 at 60k = 0.5593 (same recipe without it 0.5508 at 60k: inside the noise of 0.02). For tonight's table. Check row started by hand on gpu2's reserve card (RESERVE=0 NODES=gpu2 ./fill.sh once).
+- 14:22 CET: **described-tracks check passed** (job 7063452: 200 steps, loss 4.23 to 2.34, 0.74 s a step + 0.44 s waiting for
+  data, 6.1 GB; human 7,737 of 8,492 tracks drawable, 156 held out, 599 skipped). The sweeper's readout (code
+  run-67ee04c) loads a described checkpoint (0.221 at 200 steps). **The 60,000-step run is job 7063481 on gpu2**
+  (row `described-tracks-60k`, started by hand with `RESERVE=0 NODES=gpu2 ./fill.sh once`); readouts about 01:00
+  and 11:30 CET on 31 Dec. Told Anton and Astra in JEPA. The row with target waits for a card. The writer changed
+  the test page (656792279): step 1 is judged without putamen.
