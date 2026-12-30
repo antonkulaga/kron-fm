@@ -7230,3 +7230,6 @@ least 2-3 days if you will go out of fable".
   step moves past 5,250). **When the runner gives gpu8 back: `./resume.sh gpu8 final-width-512-60k` and
   `./resume.sh gpu8 final-gw-width-512-12-layers-60k`, then restart both loops with all ten nodes** (this replaces
   the done.txt step of the 09:30 entry). The queue is empty otherwise: add rows.
+- 30 Dec 10:16: `final-60k` resumed and trains (step 5,350 at 10:11). **12 layers on gene windows + bank 32 ended
+  0.5501 at 60,000** (7061260; control `base32-gene-windows-60k` 0.5508): no gain from depth. For tonight's table.
+  gpu8 still lent (the loan job at 45 minutes).
