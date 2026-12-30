@@ -7135,3 +7135,10 @@ least 2-3 days if you will go out of fable".
   `allrecomputed-width-512-tiers-60k`. Check they train (`tail Q/fill.log`, the job watcher).
 - Asked the builder (656600841) for gene-windows variants of the two one-window lists; its final megabase list
   (52 more RNA-seq) comes about 07:45. Anton has not answered the restart question (656545088).
+
+- 30 Dec 06:20: the builder's gene-windows variants of the two one-window lists (656603561) are in the filler
+  (`SRC_onetrackgenes`, `SRC_allrecomputedgenes`), rows `onetrack-gene-windows-60k` and
+  `allrecomputed-gene-windows-60k` (bank 32, `--focus-draws 8`, code run-options); filler pid 3177892. **The start
+  line of each must say `--focus-draws 8: training windows of human`; if not, tell the builder.** Controls: the same
+  lists without gene windows (7062521, 7062531) and `base32-gene-windows-60k` (0.5508). Kit v0.8.33 is held for the
+  daily batch: take it when the watchdog says so.
