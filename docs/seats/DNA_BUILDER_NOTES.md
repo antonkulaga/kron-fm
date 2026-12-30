@@ -3107,3 +3107,20 @@ store for every delivered assay the same day; propose data at the scale of thous
 - **just-pipelines' table grew again (656532715, 656535156): 582 experiments, 3,396 tracks, 52 more RNA-seq, read
   counts for all 329 RNA-seq libraries.** The v2 stores are from the 20:33 copy (530 experiments). **Next
   increment: the 52 RNA-seq experiments**, with the ENCODE lab added to samples.json.
+
+### Added at 2026-12-30 03:20 CET: the v2 stores and lists are done and handed over; the v3 increment started
+
+- **v2 done (helper's report, checked by me: lists job 7062506 exit 0, eight `.verified`, megabase list differs
+  from the running one only in `human`'s stores):** eight stores `<assay>-from-raw-reads-v2-bin8` (procap 86
+  experiments, rnaseq 146, dnase 29, atac 9, chip 7, cage 60, rampage 151, eclip 5; 941 channels); lists
+  `sources-megabase-one-track-per-experiment-20261230-with-all-recomputed-tracks[-windows-where-genes-are].json`
+  and `sources-all-finest-one-track-per-experiment-20261230-with-all-recomputed-tracks.json`. Human columns
+  42,510 -> 47,214 (megabase), 38,198 -> 42,902 (one window). RNA-seq record check uses the clip-aware rule
+  (`raw3.py`). eCLIP: crosslinks in, ENCODE's coverage twins masked (my default; the trainer may ask it back).
+- **Handed to the trainer (656543118) with the advice NOT to restart the megabase run yet:** its peak is 36.6 of
+  40 GB and the list has 4,704 more columns (memory unmeasured), and the table grew by 52 RNA-seq experiments.
+- **Running helper (Fable, the only one): v3 increment**, folder `$SCRATCH/kron-dna-build/stores-from-raw-reads-v3/`
+  (STATE.md): newest table (582 experiments), v3 stores for kinds that changed (cells reused by hard link), the
+  ENCODE `lab` field in samples.json, new lists. Then: one list for the megabase restart, after a memory check
+  by the trainer.
+- **GTEx sample store:** assemble 7062257/7062258 still running at 03:18 (started 23:07); finish 7062259 behind.
