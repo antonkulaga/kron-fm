@@ -3210,3 +3210,5 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
 - **Species table in a test:** mass correction fitted on training orders only; where life history enters the model is the trainer's design.
 - **Open fix:** `species_embedding.shuffled_within` iterates a set (shuffle p-values vary by 0.05).
 - **Any claim for the paper, any reading of an unclear result, any decision about what is held out.**
+
+- 2026-12-30 20:55 **GTEx single-sample store handed to the trainer** (JEPA topic): full store, masked copy rnaseq-recount3-gtex-samples-v1-held-out-masked-20261230-bin32 (job 7063935, 1,464 masked read back), samples.json (7063765), list keys. Checks: cells, reader, pooled, encode OK; biology 19 of 20 (MYH7 fails its top-N rule, Friday); finite 7063739 due about 08:20 on 31 Dec; record from the sampled compare, full compare 7062259 replaces the original record in about two days. Simple list items 1 to 4 are done; open for me: read finite 7063739 when it ends, and the packed-read helper reports (relay unreviewed).
