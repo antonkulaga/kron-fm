@@ -7313,3 +7313,25 @@ least 2-3 days if you will go out of fable".
   label table) and 268 PRO-cap tracks train twice (`tss890` and `procap`). No restart. **The described-tracks
   encoder must draw only rows with masked 0, empty `do_not_use`, one of each tss890/procap pair: check the
   helper's code for it before the first run.**
+
+### 30 Dec, 13:55 CET (by `date`): described tracks (D48 step 1) are coded and queued; Astra asked to review
+
+- The helper (Fable 5.2; the Opus 5.6 one was flagged at once) wrote `--describe-tracks` on main (`origin/jepa-described-tracks`,
+  f713d15) and ported it to the run code: **branch `jepa-described-tracks-on-run-code`, worktree
+  `.worktrees/jepa-described-tracks-on-run-code`, commits c161527 and my f081a75** (never draw `do_not_use` rows
+  or a second copy of a track at the same bin; 21 tests of the new file pass). The whole JEPA suite runs as CPU job
+  7063440 (`J/tests-described-tracks-7063440.out`); never on the login node again (it took seven cores for 30 min).
+- **Step-1 data, made by me in `J/`**: `sources-one-window-with-gtex-by-tissue-three-tissues-held-out-20261230.json`
+  (the control's list with the store `rnaseq-recount3-gtex-v1-held-out-tissues-masked-20261230-bin8`; filler key
+  `gtexheldout`) and `column-labels-of-the-one-window-list-with-three-gtex-tissues-held-out-20261230.tsv`
+  (builder's `column_labels.py`, `do_not_use` carried over). Kidney and salivary gland are held out; **putamen is
+  not a track at tissue level** (brain is one track), so it is a step-2 test.
+- **Queue, top three rows**: `described-check-200` (200 steps), `described-tracks-60k`,
+  `described-tracks-with-target-60k` (adds target to the description). No card was free at 13:50. **When the check
+  has run: read its log for the line on tracks drawn and skipped, the loss, the memory; try the 24-track linear
+  readout on its checkpoint** (the helper says `fused-probe` and `jepa-readout` cannot read a described checkpoint;
+  whether the sweeper's probe can is not known). Control: the one-window JEPA with the linear predictor, bank 32,
+  GTEx by tissue as 31 plain columns, 0.524 at 60,000.
+- Review asked of Astra: 656787109 (`wait:`). Builder told of 151 ChIP-seq tracks in both `chip492b` and `chiphr`
+  (656777391). Helper's open points: no held-out-track evaluation yet; sources with unknown-cell stores keep the
+  old path; the builder's column reader (21f4a4b) is not joined (about 20 lines in `with_draw` and `Source.read`).
