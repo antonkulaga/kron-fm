@@ -7147,3 +7147,9 @@ least 2-3 days if you will go out of fable".
   in use at about step 700). Width 512 with 32-base cells does not fit a small card: not retried (its id is twice
   in `Q/retried.txt` so the sweeper leaves it). The other new rows train or load (7062612 cells of 32 at step 750,
   7062625 bank 64). Gene-windows rows on the one-track lists started: 7062640, 7062641.
+
+- 30 Dec 06:40: **row `gwb-cells-32-60k` (7062612) also failed out of memory** at about step 950 (9.0 GB peak
+  logged, 10.3 GB in use, width 384). Cells of 32 bases with gene windows and a bank of 32 are at the edge of an
+  11 GB card (the plain-stores run of 28 Dec, 7058711, got through). Not retried (`Q/retried.txt`). Both 32-base
+  rows of this morning are out: a 32-base test of the gene-windows recipe needs an A100 card or a smaller bank;
+  no new row for it without a plan. Ideas file: say so with tonight's results.
