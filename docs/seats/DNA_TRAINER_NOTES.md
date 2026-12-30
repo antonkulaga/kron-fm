@@ -7181,3 +7181,11 @@ least 2-3 days if you will go out of fable".
   (`NODES="gpu1 gpu2 gpu3 gpu5 gpu6 gpu7 gpu8 gpu9 gpu10" CYCLE=300 ./fill.sh loop`). **Put gpu4 back when that
   seat says the node is free.** More 60k ends: 12 candidate windows 0.5519, a third of the SADL term 0.5471
   (control 0.5508): no gain. `gwb-*` ends (level term, clipping, track state) are being read by the sweeper.
+
+- 30 Dec 07:20: **the builder's final lists opened (656626704, 545 experiments from raw reads, 5,536 columns more
+  than the megabase run's list).** One-window rows queued: `final-gene-windows-60k`, `final-gene-windows-width-512-60k`,
+  `final-60k`. **New lists now go into `Q/sources.env` (read at every start, no restart of the loop needed)**;
+  filler pid 3893952, still without gpu4. Megabase memory check of the final list
+  (`...-and-the-rna-seq-of-20261230-windows-where-genes-are.json`, megabase variant): no A100 card free; the
+  megabase run keeps its list until Anton answers 656545088. A 20-step check does not show the peak anyway:
+  the check must run about 300 steps.
