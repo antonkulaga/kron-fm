@@ -7202,3 +7202,13 @@ least 2-3 days if you will go out of fable".
   and the filler pid are superseded by this entry.
 
 - 30 Dec 08:35: 7058512 (gene windows + bank 32 + width 512, 120k schedule) ended; its 120k readout comes from the sweeper: add it to tonight's table. Row `final-gw-width-512-120k` queued for the freed card.
+
+### 30 Dec, 08:45 CET (by `date`): seat taken again after the clear; queue refilled
+
+- Megabase 7062469, both KronGenome runs, the filler (pid 131598, ten nodes), the sweeper and the two megabase
+  readout waiters (pids 1211291, 1211292) are alive. The queue was empty with four idle cards. Five rows added
+  (code run-options): `final-width-512-60k` (closes the two-by-two of gene windows and width on the final list),
+  `final-gw-width-512-12-layers-60k` (may run out of memory on 11 GB: no retry then),
+  `onetrack-gw-width-512-120k`, `final-gw-width-512-clip-60k`, `final-gw-bank-64-60k`.
+- Still due: Anton's answer on the megabase restart (656545088); megabase readout at 30,000 about 11:00; tonight's
+  table; the long head run when an A100 card frees; kit v0.8.33 when the watchdog says so.
