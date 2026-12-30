@@ -7224,3 +7224,9 @@ least 2-3 days if you will go out of fable".
   `NODES` without gpu8. **When the runner says the job ended: delete those three ids from `Q/done.txt`, restart
   both loops with all ten nodes** (`cd Q; NODES="gpu1 ... gpu10" CYCLE=300 setsid nohup ./fill.sh loop >> fill.out
   2>&1 < /dev/null &`, the same for `readouts.sh loop`). No word by 10:30: ask.
+- 30 Dec 10:00: the three rows ended for the gpu8 loan kept `checkpoint.pt` (steps 5,250, 1,150, 1,450) and
+  `jts.sbatch` resumes from it, but the filler marks a row with a checkpoint done. **New helper `Q/resume.sh NODE ID`**
+  submits a row again with its old OUT. `final-60k` resumed on gpu2 (7063162, loading at 10:01: check that its
+  step moves past 5,250). **When the runner gives gpu8 back: `./resume.sh gpu8 final-width-512-60k` and
+  `./resume.sh gpu8 final-gw-width-512-12-layers-60k`, then restart both loops with all ten nodes** (this replaces
+  the done.txt step of the 09:30 entry). The queue is empty otherwise: add rows.
