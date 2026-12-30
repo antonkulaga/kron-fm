@@ -7175,3 +7175,9 @@ least 2-3 days if you will go out of fable".
   reason Priority, the backlog since 28 Dec (125k, 150k, 170k, 175k, 180k, 210k). Not a fault, but slow: if the
   board lags a day, give those jobs a node of their own (take one node out of the filler's `NODES`).
   All four `allrecomputed-gw-*` rows started (7062659 to 7062662).
+
+- 30 Dec 07:10: **gpu4 lent to glucosuite-ml/builder for about an hour** (656624381: three cards for one job; my two
+  runs there had ended). Filler restarted without gpu4, pid 3798621
+  (`NODES="gpu1 gpu2 gpu3 gpu5 gpu6 gpu7 gpu8 gpu9 gpu10" CYCLE=300 ./fill.sh loop`). **Put gpu4 back when that
+  seat says the node is free.** More 60k ends: 12 candidate windows 0.5519, a third of the SADL term 0.5471
+  (control 0.5508): no gain. `gwb-*` ends (level term, clipping, track state) are being read by the sweeper.
