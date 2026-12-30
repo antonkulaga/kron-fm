@@ -7200,3 +7200,5 @@ least 2-3 days if you will go out of fable".
   `final-gw-120k`, `final-gw-12-layers-60k`, `onetrack-gw-12-layers-60k`. The kit's clear stopped twice on this
   pane; frida asked by direct message to type `/clear` and `/seats:seat dna-trainer`. The handoff's line on gpu4
   and the filler pid are superseded by this entry.
+
+- 30 Dec 08:35: 7058512 (gene windows + bank 32 + width 512, 120k schedule) ended; its 120k readout comes from the sweeper: add it to tonight's table. Row `final-gw-width-512-120k` queued for the freed card.
