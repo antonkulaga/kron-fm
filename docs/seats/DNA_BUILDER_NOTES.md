@@ -3097,3 +3097,13 @@ store for every delivered assay the same day; propose data at the scale of thous
   correction: the stores keep no lab column; **add the ENCODE lab to samples.json with the next store**). He asks
   for an experiment with a huge number of raw-read tracks of all types (656417792): the writer answered; the GTEx
   sample store plus channel drawing is its first version. **Channel drawing is still not finished: next code task.**
+
+### Added at 2026-12-30 03:06 CET: megabase training; v2 lists being written; the table grew again
+
+- **Megabase run 7062469 trains (the trainer, as of 02:32):** usual width, linear predictor, gene windows, bank 32,
+  on `sources-megabase-one-track-per-experiment-20261229-windows-where-genes-are.json`; 1.0 s a step, 36.6 GB peak.
+- **v2 stores: all eight verified by the helper's jobs** (RNA-seq clip-aware check 7062441 and the comparison with
+  v1 7062442 exit 0); lists job 7062506 running. Wait for the helper's report, check, post to the trainer.
+- **just-pipelines' table grew again (656532715, 656535156): 582 experiments, 3,396 tracks, 52 more RNA-seq, read
+  counts for all 329 RNA-seq libraries.** The v2 stores are from the 20:33 copy (530 experiments). **Next
+  increment: the 52 RNA-seq experiments**, with the ENCODE lab added to samples.json.
