@@ -7342,3 +7342,27 @@ least 2-3 days if you will go out of fable".
   (row `described-tracks-60k`, started by hand with `RESERVE=0 NODES=gpu2 ./fill.sh once`); readouts about 01:00
   and 11:30 CET on 31 Dec. Told Anton and Astra in JEPA. The row with target waits for a card. The writer changed
   the test page (656792279): step 1 is judged without putamen.
+
+### 30 Dec, 16:55 CET (by `date`): back after a quota pause (14:28 to 16:30, Astra covered); first described run diverged
+
+- **Described-tracks run 7063481 diverged and I cancelled it at 16:50** (folder `J/linear-tracks-described-by-assay-tissue-strand-and-species-...-60k-steps` kept):
+  pred loss 0.98 at step 3,850, DNA embedding level 1.6 to 3.9 at about step 4,200, pred 24 at 6,000, held-out
+  correlation about 0.01. Suspect: the predictor's unbounded gates (`h * (1 + ask_in)`, output scale). Told Anton
+  in JEPA. **A Fable helper** (the Opus 5.6 one was flagged again) changes on the branch, one commit: the
+  predictor's question = mean of a nonlinear map of each whole description (Astra 656814280: the mean of sums
+  loses which assay goes with which tissue), bounded gates, log of tracks actually drawn for focused and uniform
+  draws (Astra 656814283: 102 of 500 draws had four tracks or fewer). **When it reports: read the diff, push, send
+  Astra the commit, run 6,000 steps first** (queue row with STEPS 6000; the failure showed only after 4,000), then
+  the 60k rows. `described-tracks-with-target-60k` is in `done.txt` as a hold: take it out to start it.
+- **Board publisher restarted from this session** (pid 1622695, `eval2080/board/board_loop.sh`): after a session
+  clear its watchdog calls fail ("no recorded start for the previous client", kit issue 2310) until it is killed
+  by pid and started again with setsid nohup. **Do this after every clear.**
+- Anton (656806243): at least one small card for scoring always. Answered: gpu1 and gpu3 stay with scoring while
+  any scoring job waits (42 waited at 16:40, through about 01:30).
+- Readouts for tonight's table (24 tracks, higher is better): bank 32 on the stores with one track per experiment
+  at 30k 0.4974; bank 32 on the corrected stores with all the new data at 60k 0.5312; gene windows + bank 32 on
+  all recomputed tracks at 30k 0.5321; gene windows + bank 32 on one track per experiment at 30k 0.5303; gene
+  windows + bank 32 on the masked corrected stores at 90k 0.5506; with five times the squared-error share at 60k
+  0.5593. Astra's matched comparison of widths: 656815404 (DNA 384 to 512 with memory heads +0.011; track state
+  128 to 256 worse by 0.017).
+- Megabase on the final list: step 12,900 at 16:38, on rate. Long head run 7063343 runs.
