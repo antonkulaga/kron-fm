@@ -7238,3 +7238,16 @@ least 2-3 days if you will go out of fable".
   pid 1911323 run with all ten nodes. Kit v0.8.35 is held for tonight's 20:13 batch (tooling moves it).
   Rows added: `final-gw-predictor-reads-before-the-final-norm-60k`, `final-gw-4-candidate-windows-60k`,
   `onetrack-gw-bank-64-60k`, `allrecomputed-gw-width-512-120k`. Check that they start (`tail Q/fill.log`).
+
+### 30 Dec, 11:45 CET: megabase readout at 30,000 is 0.552; memory check of the final list runs
+
+- **Megabase JEPA with all gains at 30,000: 0.5524** (first megabase JEPA 0.5035, fresh megabase 0.5076; difference
+  +0.0489 [+0.0210, +0.0732]; PRO-cap 0.510 against 0.415). Posted in JEPA (656735243) and to Anton in general
+  chat (656734926, with what is integrated and why tracks cost memory). Next readout 50,000, about 17:00.
+- **gpu12 card 1 freed** (the other group's interactive job holds no card). **Memory check 7063261**: 300 steps of
+  the megabase recipe on the builder's final list (`CHECK_STEPS=300 TAG=on-the-final-list-of-30-dec FORCE_CARD=1
+  ./launch-megabase-all-gains.sh check`; the launcher now takes CHECK_STEPS and TAG). Loading at 11:46. **Post the
+  peak to Anton in general chat (promised for about 12:00), then put the long head run on that card** (launcher in
+  the notes of 27 Dec). Anton's restart question 656545088 is still open.
+- Kit pin v0.8.36 (urgent release, committed and pushed). Row `final-gw-4-candidate-windows-60k` returned to the
+  queue after it found no card on gpu8 (the filler counted the resumed rows' cards as idle).
