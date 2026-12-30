@@ -7163,3 +7163,8 @@ least 2-3 days if you will go out of fable".
   width 512 fits only with a bank of 32 and 128-base cells; 32-base cells do not fit with a bank of 32.** The
   logged peak under-reads by about 1.3 GB. Still to see: `gwb16-cells-32-60k` (7062648), `gwb-bank-64-60k`
   (7062625, width 384), and the four width-512 rows on the one-track lists (more channels: may fail too).
+
+- 30 Dec 06:55: 7062647 failed out of memory as expected (no further try). The one-track lists fit: width 512 at
+  7.1 to 7.2 GB, gene windows at 6.6 GB; both gene-windows runs print the `--focus-draws 8` line for human.
+  Rows added on the larger list with gene windows (`allrecomputedgenes`): 12 layers, width 512 with tighter
+  clipping, a bank of 64, and the plain recipe on the 120,000-step schedule (ids `allrecomputed-gw-*`).
