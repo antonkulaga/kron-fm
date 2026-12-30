@@ -7404,3 +7404,4 @@ Fable is used up until Fri 1 Jan 09:00 CET; this seat runs on Sonnet 5.5. Full r
 - The recipe for the next megabase run; any new queue rows that are new methods.
 - Astra's open review points (656814283, 656815404); claims or conclusions in posts beyond the numbers.
 - Kit reload to v0.8.36; anything costly to undo (cancelling jobs I did not start, restarting the megabase).
+- (30 Dec, 18:00, list 2, waits for Friday) Kit v0.8.37/v0.8.38 announcements (656880408, 656880413): choose topic subscriptions (`watchdog.sh subscribe "kron-fm>JEPA" ...`, then `subscriptions`) and let the pin move/reload happen; this pane runs v0.8.24 and the reload typing fails (input box not drawn whole). Blocks nothing.
