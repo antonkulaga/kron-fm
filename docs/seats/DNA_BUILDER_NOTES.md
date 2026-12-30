@@ -3080,3 +3080,20 @@ store for every delivered assay the same day; propose data at the scale of thous
   7062069, 7062070. Helper's estimate: stores verified 00:30 to 01:30 on 30 Dec, lists after.
   **The new lists have more human columns: a run on tonight's list cannot continue on them.** Told the trainer
   (suggestion: start tonight, restart on the larger list when it opens).
+
+### Added at 2026-12-30 01:33 CET: night state; megabase not running; the v2 RNA-seq check
+
+- **Megabase run (the trainer's jobs, not mine):** width 512 ran out of memory at 23:13 on 29 Dec (36.8 of 40 GB);
+  the fallback at the usual width is stuck on a dependency (7062043, 7062044), as the writer told the trainer
+  (656502203). I told the trainer to start on tonight's list and not wait for mine (656502552).
+- **v2 raw-read stores (helper alive, waiting on jobs):** cage, procap, rampage, dnase, atac, chip, eclip verified.
+  RNA-seq: record check failed on 6 of 292 channels (clipped peaks); the helper reruns it clip-aware (7062441, then
+  7062442, 7062443), then masks and lists with date 20261230. My new estimate to the trainer: 03:30 to 05:00.
+- **GTEx per-sample store:** conversion ended, all 193 parts COMPLETED; assemble target 7062257 and log1p 7062258
+  running, finish 7062259 behind them. Then by hand: `samples-check.sbatch` (CHECK=cells|finite|reader|biology|
+  pooled|encode) and `samples-json.sbatch` (WHICH=samples). **The writer asks me to choose which GTEx samples or
+  tissues are held out before the store is frozen (656418084): not decided yet.**
+- **Anton, 29 Dec late evening, general chat:** depth and batches of raw reads: answered (656502609, with a
+  correction: the stores keep no lab column; **add the ENCODE lab to samples.json with the next store**). He asks
+  for an experiment with a huge number of raw-read tracks of all types (656417792): the writer answered; the GTEx
+  sample store plus channel drawing is its first version. **Channel drawing is still not finished: next code task.**
