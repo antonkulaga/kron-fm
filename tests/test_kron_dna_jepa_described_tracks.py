@@ -33,7 +33,7 @@ def rows_of(source: str, genome: str, store: str, channels: int, seed: int, mask
         name, term = TISSUES[int(rng.integers(len(TISSUES)))]
         assay = assays[ch % len(assays)]
         out.append(dict(list_source=source, genome=genome, store_key=store, store=folder or f"{store}-folder", bin=8,
-                        channel=ch, track=f"c{ch}", masked=int(ch in masked), assay=assay, target="",
+                        channel=ch, track=f"{store}-c{ch}", masked=int(ch in masked), assay=assay, target="",
                         strand=("plus", "minus")[ch % 2] if assay == "CAGE" else "", biosample_term=name,
                         biosample_term_id=term))
     return out
@@ -114,6 +114,8 @@ def test_a_source_s_tracks_map_to_the_table_s_columns_with_their_sub_bins():
     t = J.TrackTable({"fine": fine, "coarse": coarse}, cell=64, finest=32)
     assert (t.subs, t.features, t.n) == ([2, 1], [6, 2], 8)
     rows = rows_of("s", "hg38", "fine", 3, 0, masked=(1,), folder="") + rows_of("s", "hg38", "coarse", 2, 1, folder="")
+    for r in rows:                      # the stores' own ids, and their own bins: the same id at two bins is two tracks
+        r["track"], r["bin"] = r["track"].split("-", 1)[1], 32 if r["store_key"] == "fine" else 64
     vocab = J.TrackVocab.build(rows)
     labels = {("s", "fine"): rows[:3], ("s", "coarse"): rows[3:]}
     d = J.described_tracks("s", t, labels, vocab)
@@ -581,3 +583,21 @@ def test_a_few_steps_train_the_descriptions_through_both_the_target_and_the_pred
         assert any(not torch.equal(p, o) for p, o in zip(m.parameters(), old)), type(m).__name__
     assert first.emb["tissue"].weight.grad.abs().sum() > 0 and pred.ask_in.weight.grad.abs().sum() > 0
     assert torch.isfinite(trk.inorm.mean).all() and torch.isfinite(trk.inorm.var).all()
+
+
+def test_a_track_marked_do_not_use_or_listed_a_second_time_is_never_drawn(tmp_path):
+    """Two PRO-cap experiments are of another tissue than their name, and 268 tracks sit in two stores of the
+    list (the builder, 30 Dec 2026): neither a wrong label nor a second copy is drawn."""
+    rows = rows_of("human", "hg38", "a", 8, 0) + rows_of("human", "hg38", "b", 4, 1)
+    rows[2]["do_not_use"] = "named nerve, is lung"
+    rows[8]["track"], rows[9]["track"] = rows[0]["track"], rows[1]["track"]     # store b repeats two tracks of a
+    vocab = J.TrackVocab.build(rows)
+    human = J.DescribedTracks(["a", "b"], [8, 4], [1, 1], {"a": rows[:8], "b": rows[8:]}, vocab)
+    assert set(np.flatnonzero(human.skipped)) == {2, 8, 9} and int(human.eligible.sum()) == 9
+    rng = np.random.default_rng(0)
+    seen = set()
+    for focused in (0.0, 1.0):
+        for _ in range(200):
+            seen |= set(human.draw(rng, 6, focused).tolist())
+    assert not seen & {2, 8, 9} and {0, 1} <= seen
+    assert "3 skipped" in human.words()

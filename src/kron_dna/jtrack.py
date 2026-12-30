@@ -825,6 +825,12 @@ def description_of(row: dict) -> dict:
                 target=text("target") or UNKNOWN)
 
 
+def is_unusable(row: dict) -> bool:
+    """The table's ``do_not_use`` column says why this track's labels are wrong (a sample of another tissue than
+    its name): it stays a plain target where it is one, and is never drawn, so its wrong label is never taught."""
+    return bool(str(row.get("do_not_use") or "").strip())
+
+
 def is_masked(row: dict) -> bool:
     """The list holds this track out (the table's ``masked`` column): never drawn in training."""
     return str(row.get("masked") or "0").strip().lower() not in ("", "0", "false", "no")
@@ -920,6 +926,7 @@ class DescribedTracks:
         self.vocab = vocab
         self.n = int(sum(c * k for c, k in zip(channels, subs)))
         index, described, masked, first, step, sub = [], [], [], [], [], []
+        skip, seen = [], set()     # tracks never drawn: unusable labels, or a second copy of a track drawn already
         at = 0
         for i, (name, c, k) in enumerate(zip(names, channels, subs)):
             rows = labels.get(name)
@@ -938,6 +945,11 @@ class DescribedTracks:
                 index.append(vocab.index(r) if r is not None else [0] * len(vocab.fields))
                 described.append(r is not None)
                 masked.append(r is not None and is_masked(r))
+                tid = (r.get("track"), str(r.get("bin") or "")) if r is not None and r.get("track") else None
+                again = tid is not None and not masked[-1] and tid in seen   # the same track, same bin, in two stores
+                skip.append(r is not None and (is_unusable(r) or again))
+                if tid is not None and not masked[-1] and not skip[-1]:
+                    seen.add(tid)
                 first.append(at + ch)
                 step.append(c)
                 sub.append(k)
@@ -946,7 +958,8 @@ class DescribedTracks:
         self.index = as_(index, np.int64).reshape(len(first), len(vocab.fields))
         self.described, self.masked = as_(described, bool), as_(masked, bool)
         self.first, self.step, self.sub = as_(first, np.int64), as_(step, np.int64), as_(sub, np.int64)
-        self.eligible = self.described & ~self.masked
+        self.skipped = as_(skip, bool)
+        self.eligible = self.described & ~self.masked & ~self.skipped
         self.focus = [vocab.fields.index(f) for f in FOCUS_FIELDS if f in vocab.fields]
         self.width = int(self.sub[self.eligible].max()) if self.eligible.any() else 1   # columns of a drawn track
 
@@ -1009,7 +1022,8 @@ class DescribedTracks:
     def words(self) -> str:
         n, e = len(self.first), int(self.eligible.sum())
         return (f"{int(self.described.sum())} of {n} tracks have descriptions, {int(self.masked.sum())} of them "
-                f"held out and never drawn, {e} can be drawn")
+                f"held out and never drawn, {int((self.skipped & ~self.masked).sum())} skipped (labels marked do_not_use, or "
+                f"a second copy of a track), {e} can be drawn")
 
 
 def described_tracks(source: str, table, labels: dict, vocab: TrackVocab) -> DescribedTracks:
