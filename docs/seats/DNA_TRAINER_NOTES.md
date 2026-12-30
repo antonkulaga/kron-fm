@@ -7366,3 +7366,19 @@ least 2-3 days if you will go out of fable".
   0.5593. Astra's matched comparison of widths: 656815404 (DNA 384 to 512 with memory heads +0.011; track state
   128 to 256 worse by 0.017).
 - Megabase on the final list: step 12,900 at 16:38, on rate. Long head run 7063343 runs.
+
+### 30 Dec, 17:00 CET (by `date` about 16:50): two days set up without Fable; handoff for a smaller model
+
+- Anton: Fable runs out in an hour or two; set experiments two days ahead, simple automation welcome, and write a
+  handoff so that Sonnet carries the routine and the sophisticated jobs wait for Fable.
+  **Handoff: `/data/uq2347/scratch/kron-dna/handoff-30dec-1700.md`** (Part A routine, Part B postponed).
+- Fixed described-tracks code: commit 04ba9f3 (pushed), 6,000-step run 7063681 on gpu2 from 16:44.
+- **Queue: 25 rows added** (backup `.queue.bak-30dec-1705`): seven `described2-*` rows that wait for the readout
+  of the 6,000-step check (`...check-of-6000-steps-6k>0.30`; one more waits for the described run's 30k readout
+  over 0.46), and 18 combinations of today's gains on the final list (five times the squared-error share with
+  width 512, 12 layers, bank 64, cells of 32, predictor reading before the final norm; 120k and 240k rows).
+- **`Q/autopilot.sh` runs (pid 1760218)**: rule 1 submits that 6k readout only if the loss held; rule 2 gives gpu3
+  back to training when no variant job waits (four rows resumed there), gpu1 stays with scoring. Filler pid
+  1723196 with RESERVE=1; sweeper pid 3619691. Megabase readout waiters added for 100k and 150k (pids 1763171,
+  1763173). Two rows ended on 30 Dec are not resumed by it: `allrecomputed-gene-windows-width-512-60k`,
+  `allrecomputed-gw-bank-64-60k` (`Q/resume.sh NODE ID` when a card is free).
