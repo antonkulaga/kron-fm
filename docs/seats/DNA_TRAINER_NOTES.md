@@ -7292,3 +7292,24 @@ least 2-3 days if you will go out of fable".
   this session only).
 - 30 Dec 12:48 (by `date`): **megabase 7063352 trains**: step 150, 1.01 s a step, 37.7 GB peak. The comment's eta
   (3 Jan 03:00) and first readout (about 21:30 today) hold.
+
+### 30 Dec, 13:00 CET (by `date`): the variant board was starved by the filler; gpu1 and gpu3 given to it
+
+- **Anton (656768910): no benchmarks for a while?** Cause: the board's variant jobs (`eval2080/vb_node4.sbatch`,
+  16 cores, 200 GB) are **exclusive to a node** (`Exclusive=NODE`) and need a 768 GB node (gpu1 to gpu7; gpu8 to
+  gpu10 have 191 GB). The filler never left a node empty, so none of the 55 ran since 27 Dec. Answered (reply
+  under 656768910); the writer's table of the track scores is 656769262.
+- **gpu1 and gpu3 are out of the filler and the sweeper** (filler pid 3619690, sweeper pid 3619691,
+  `NODES="gpu2 gpu4 gpu5 gpu6 gpu7 gpu8 gpu9 gpu10"`). Ended there, each with its checkpoint:
+  `base32-all-recomputed-tracks-60k`, `gwb-bank-64-60k` (gpu1); `gwb-width-512-240k`,
+  `onetrack-gene-windows-width-512-60k`, `allrecomputed-gene-windows-width-512-60k`,
+  `allrecomputed-gw-bank-64-60k` (gpu3). The first variant job (7056516) started on gpu3 at 12:59.
+  **When the variant jobs are through (`squeue -u uq2347 -t PD | grep -c 'kron-dna-\(eqtl\|mfass\|asb\|har\|vexseq\)'`
+  is 0, about 01:00 on 31 Dec): `cd Q; ./resume.sh NODE ID` for the six rows, one card each, wait until each has
+  loaded, then restart both loops with all ten nodes.** Rule for the future: keep one 768 GB node out of the
+  filler whenever variant jobs are queued.
+- **Promised Anton:** first board rows in genomic benchmarks this afternoon, the full table tomorrow morning.
+- Builder (656768556, acknowledged): two PRO-cap experiments are wrong samples (8 columns, `do_not_use` in the
+  label table) and 268 PRO-cap tracks train twice (`tss890` and `procap`). No restart. **The described-tracks
+  encoder must draw only rows with masked 0, empty `do_not_use`, one of each tss890/procap pair: check the
+  helper's code for it before the first run.**
