@@ -245,13 +245,21 @@ class Source:
         codes = np.asarray(self.gen.bases[off:off + self.window]).astype(np.int64)
         return G.reverse_complement(codes) if flip else codes
 
-    def read(self, off: int, flip: bool, rng: np.random.Generator | None = None, every: bool = False):
+    def read(self, off: int, flip: bool, rng: np.random.Generator | None = None, every: bool = False,
+             packed: bool = False):
         """``(base codes, table, covered)`` of a window. A source that draws channels reads the window's draw
         (from ``rng``, a training worker's generator; without one the window's own fixed draw), and the channels
-        it did not draw are zero and not covered; ``every``: all channels, whatever the source draws."""
+        it did not draw are zero and not covered; ``every``: all channels, whatever the source draws.
+        ``packed`` (training): the table of a source that draws comes as a :class:`kron_dna.jtrack.Packed`,
+        the columns that were read and their indices, a few MiB where the whole table's width is hundreds
+        (:func:`collate` puts windows together, ``J.dense_of`` lays them out on the device); a source that
+        draws nothing gives its array as ever."""
         codes = np.asarray(self.gen.bases[off:off + self.window]).astype(np.int64)
         if flip:
             codes = G.reverse_complement(codes)
+        if self.table.draws and not every and packed:
+            v, c, cov = self.table.read_packed(off, self.window, flip, picked=self.table.draw(rng, off, flip))
+            return codes, J.Packed.of(v, c, self.table.n), cov
         if self.table.draws and not every:
             x, cov = self.table.read(off, self.window, flip, picked=self.table.draw(rng, off, flip))
         else:
@@ -317,7 +325,12 @@ def read_labels(files: list) -> dict:
 
 
 def collate(items):
-    return (torch.from_numpy(np.stack([i[0] for i in items])), torch.from_numpy(np.stack([i[1] for i in items])),
+    """A batch of :meth:`Source.read`'s windows: ``(codes [B, bases], table, covered [B, columns])``. The
+    table is ``[B, cells, columns]``, or, of windows read packed, one :class:`kron_dna.jtrack.Packed`: the
+    full width of a drawing source is not built here, in host memory, but on the device when the step runs."""
+    x = (J.Packed.stack([i[1] for i in items]) if isinstance(items[0][1], J.Packed)
+         else torch.from_numpy(np.stack([i[1] for i in items])))
+    return (torch.from_numpy(np.stack([i[0] for i in items])), x,
             torch.from_numpy(np.stack([i[2] for i in items])))
 
 
@@ -616,16 +629,19 @@ def train(out: Path,
     val: dict = {}
     for n in names:                                   # fixed held-out windows per genome (none: it has no held-out part)
         offs = [srcs[n].draw(vrng, train=False) for _ in range(per)]
-        val[n] = [collate([srcs[n].read(o, False)]) for o in offs if o is not None]
+        val[n] = [collate([srcs[n].read(o, False, packed=True)]) for o in offs if o is not None]
     if step0 == 0:      # a fresh run: both states start at spread 1, where the regulariser has a gradient
         with torch.no_grad():
             for i, n in enumerate(names):
                 offs = [o for o in (srcs[n].draw(vrng) for _ in range(8)) if o is not None]
-                items = [collate([srcs[n].read(o, False)]) for o in offs]
-                x0, cov0 = torch.cat([it[1] for it in items[:2]]), torch.cat([it[2] for it in items[:2]])
+                items = [collate([srcs[n].read(o, False, packed=True)]) for o in offs]
+                # a drawing source's windows come packed: two of them at full width, on the device
+                x0 = torch.cat([J.dense_of(it[1], dev) for it in items[:2]])
+                cov0 = torch.cat([it[2] for it in items[:2]])
                 cells0 = None
                 if srcs[n].table.has_unknown:           # unknown cells read 0, the known cells' mean
-                    items = [(it[0], J.split_known(it[1])[0], it[2]) for it in items]
+                    if not srcs[n].table.draws:         # (a drawing source's statistics come from whole())
+                        items = [(it[0], J.split_known(it[1])[0], it[2]) for it in items]
                     x0, kn0 = J.split_known(x0)
                     cells0 = kn0.any(-1) if srcs[n].table.all_sparse else None
                 # the track channels' genome statistics, a window at a time
@@ -671,7 +687,7 @@ def train(out: Path,
                 continue
             # the worker's generator also draws a drawing source's channels; a source that draws none takes
             # no number from it
-            item = (n, collate([srcs[n].read(o, bool(rng.integers(2)), rng) for o in offs]))
+            item = (n, collate([srcs[n].read(o, bool(rng.integers(2)), rng, packed=True) for o in offs]))
             while not stop.is_set():
                 try:
                     q.put(item, timeout=1.0)
@@ -691,6 +707,10 @@ def train(out: Path,
         With a readout head, the DNA states also answer the hidden columns' own values (:class:`J.Readout`),
         and that loss is added here."""
         v = torch.from_numpy(vis).to(dev) if vis is not None and bool(vis.any()) else None
+        # a drawing source's windows come packed (the columns read, with their indices): the full width is laid
+        # out here, on the device, the same numbers a worker stacked in host memory before; any other table
+        # is the tensor it was
+        x = J.dense_of(x, dev)
         # a source that draws channels: ``cov`` is per step (measured in the window and drawn for it). The
         # running statistics follow those columns alone, and a row is shown only what it read
         obs = cov.to(dev) if srcs[n].table.draws else None
@@ -706,6 +726,7 @@ def train(out: Path,
         if v is not None or readout_weight:
             with torch.no_grad():                  # once a step: ``normalised`` follows the running statistics
                 xn = trk[n].normalised(x.to(dev), obs)
+            x = None                               # read through ``xn`` from here on
         if v is not None:
             with autocast_of(dtype):
                 hp = J.dna_states(dna, codes.to(dev), extra=fuser[n](xn, v), norm=False)
@@ -724,6 +745,7 @@ def train(out: Path,
                 hd = dna.core_norm(hp)
                 zp, ed = pred[n](hp if pred_reads == "pre" else hd), emb(hd)
             ht, zt = track_states(n, x, cov, observed=obs)
+            x = None
         use = train_step and bank > 0
         out_ = J.jtrack_loss(hd, ed, zp, ht, zt, reg_weight=reg_weight, sadl_weight=sadl_weight,
                              level_weight=level_weight, cov_weight=cov_weight, pred_loss=pred_loss,

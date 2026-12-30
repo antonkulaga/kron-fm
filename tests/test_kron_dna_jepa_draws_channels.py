@@ -799,3 +799,199 @@ def test_a_readout_over_every_channel_of_a_drawing_store_works_in_chunks(toy):
             assert torch.allclose(part, full[..., ct], atol=1e-6)
             m = np.stack([JT.window_moments(part[w], src.targets([o], c)[0]) for w, o in enumerate(offs[10:])])
             assert np.isfinite(JT.pearson_of_sums(m.sum(0))).all()
+
+
+# ------------------------------------------------------------- packed: the columns that were read, and no others
+
+def laid_out(values: np.ndarray, cols: np.ndarray, n: int) -> np.ndarray:
+    out = np.zeros((values.shape[0], n), dtype=np.float32)
+    out[:, cols] = values
+    return out
+
+
+@pytest.mark.parametrize("cell,finest,bin", [(64, 8, 8), (64, None, 8), (64, 32, 8), (32, 8, 32), (64, 16, 16)])
+@pytest.mark.parametrize("flip", [False, True])
+@pytest.mark.parametrize("by", [None, "tissue"])
+@pytest.mark.parametrize("route", ROUTES)
+def test_the_packed_read_is_the_dense_read_s_columns_to_the_bit_on_both_strands(tmp_path, monkeypatch, cell, finest,
+                                                                              bin, flip, by, route):
+    """``read_packed`` holds the drawn channels' columns and the whole of a store that draws nothing; laid out at
+    their indices they are ``read``'s array, byte for byte, and ``covered`` is the same."""
+    monkeypatch.setattr(J, "DRAWN_FROM", route)
+    _, drawn = big_table(tmp_path, cell=cell, finest=finest, bin=bin, by=by)
+    rng = np.random.default_rng(7)
+    batch = []
+    for at in (0, 1024, TOTAL - 2048):
+        picked = drawn.draw(rng)
+        x, cov = drawn.read(at, 2048, flip, picked=picked)
+        v, c, cov_p = drawn.read_packed(at, 2048, flip, picked=picked)
+        assert v.dtype == np.float32 and c.dtype == np.int64 and v.shape == (x.shape[0], len(c))
+        assert (np.diff(c) > 0).all() and c[0] >= 0 and c[-1] < drawn.n       # the table's order, none twice
+        want = sum(drawn.subs[i] * len(ch) for i, ch in picked.items()) + drawn.features[1]
+        assert len(c) == want < drawn.n                                     # the drawn channels and store b
+        np.testing.assert_array_equal(cov_p, cov)
+        assert not cov[np.setdiff1d(np.arange(drawn.n), c)].any()           # nothing covered is left out
+        dense = laid_out(v, c, drawn.n)
+        assert dense.tobytes() == x.tobytes()                               # the same bits, signed zeros too
+        one = J.Packed.of(v, c, drawn.n)
+        assert one.shape == (1, *x.shape) and one.nbytes == v.nbytes + c.nbytes
+        assert one.dense().numpy().tobytes() == x.tobytes()
+        batch.append((x, one))
+    # a batch: each window its own columns; laid out, the windows' dense reads stacked
+    both = J.Packed.stack([b[1] for b in batch])
+    assert len(both) == 3 and any(not torch.equal(both.cols[0], k) for k in both.cols[1:])
+    stacked = torch.from_numpy(np.stack([b[0] for b in batch]))
+    assert torch.equal(both.dense(), stacked) and both.dense().numpy().tobytes() == stacked.numpy().tobytes()
+    assert J.dense_of(both).shape == stacked.shape and J.dense_of(stacked) is stacked
+    # a drawing store that picked does not name is read whole; a store left out has no column; no draw at all
+    x, cov = drawn.read(0, 2048, flip, picked={0: picked[0]})
+    v, c, cov_p = drawn.read_packed(0, 2048, flip, picked={0: picked[0]})
+    assert len(c) == drawn.subs[0] * len(picked[0]) + drawn.features[1] + drawn.features[2]
+    assert laid_out(v, c, drawn.n).tobytes() == x.tobytes() and (cov_p == cov).all()
+    x, cov = drawn.read(0, 2048, flip, picked=picked, only={1, 2})
+    v, c, cov_p = drawn.read_packed(0, 2048, flip, picked=picked, only={1, 2})
+    assert c.min() >= drawn.starts[1] and laid_out(v, c, drawn.n).tobytes() == x.tobytes() and (cov_p == cov).all()
+    x, cov = drawn.read(0, 2048, flip)
+    v, c, cov_p = drawn.read_packed(0, 2048, flip)
+    np.testing.assert_array_equal(c, np.arange(drawn.n))
+    assert v.tobytes() == x.tobytes() and (cov_p == cov).all()
+
+
+@pytest.mark.parametrize("flip", [False, True])
+def test_one_drawn_channel_an_unsorted_draw_and_an_empty_one_pack_as_they_read(tmp_path, cells_route, flip):
+    _, drawn = big_table(tmp_path, finest=8)
+    for picked in ({0: np.array([3]), 2: np.array([10])}, {0: np.array([5, 2, 4]), 2: np.array([9, 0])},
+                   {0: np.zeros(0, dtype=np.int64), 2: np.zeros(0, dtype=np.int64)}):
+        x, cov = drawn.read(1024, 1024, flip, picked=picked)
+        v, c, cov_p = drawn.read_packed(1024, 1024, flip, picked=picked)
+        assert laid_out(v, c, drawn.n).tobytes() == x.tobytes() and (cov_p == cov).all()
+        assert J.Packed.of(v, c, drawn.n).dense().numpy().tobytes() == x.tobytes()
+    with pytest.raises(ValueError, match="do not draw"):
+        drawn.read_packed(0, 1024, flip, picked={1: np.array([0])})
+    with pytest.raises(ValueError, match="one column for each"):
+        J.Packed([torch.zeros(4, 3)], [torch.zeros(2, dtype=torch.int64)], 9)
+
+
+def test_a_table_that_draws_nothing_packs_to_every_column_and_its_source_reads_an_array(toy):
+    plain, drawing = toy
+    ref, src = JT.Source(plain, 8, 1024, 64), JT.Source(drawing, 8, 1024, 64)
+    for flip in (False, True):
+        codes, x, cov = ref.read(1024, flip)
+        codes_p, x_p, cov_p = ref.read(1024, flip, packed=True)              # nothing drawn: the array it was
+        assert isinstance(x_p, np.ndarray) and x_p.tobytes() == x.tobytes() and (cov_p == cov).all()
+        v, c, cv = ref.table.read_packed(1024, 1024, flip)
+        np.testing.assert_array_equal(c, np.arange(ref.table.n))
+        assert v.tobytes() == x.tobytes() and (cv == cov).all()
+        out = JT.collate([ref.read(1024, flip, packed=True), ref.read(2048, flip, packed=True)])
+        assert isinstance(out[1], torch.Tensor) and out[1].shape == (2, 16, ref.table.n)
+        # a drawing source: packed on request, the array otherwise (a probe's read), every channel as before
+        assert isinstance(src.read(1024, flip)[1], np.ndarray)
+        assert isinstance(src.read(1024, flip, every=True, packed=True)[1], np.ndarray)
+        d, p = src.read(1024, flip), src.read(1024, flip, packed=True)       # the window's own fixed draw
+        assert isinstance(p[1], J.Packed) and p[1].dense()[0].numpy().tobytes() == d[1].tobytes()
+        assert (p[2] == d[2]).all() and (p[0] == d[0]).all()
+
+
+def wide_store(path: Path, channels: int, cells: int, bin: int) -> Path:
+    """A store as wide as the GTEx per-sample one, cheap to write: the table is a hole in its file (it is not
+    read here), and every channel's own file is a link to one of 64 written files."""
+    rng = np.random.default_rng(0)
+    path.mkdir()
+    (path / "cells").mkdir()
+    for name in ("target.f16", "log1p.f16"):
+        with open(path / name, "wb") as f:
+            f.truncate(cells * channels * 2)
+    for k in range(64):
+        (rng.random(cells) * 4).astype(np.float16).tofile(path / "cells" / f"S{k:05d}.target.f16")
+    for k in range(64, channels):
+        os.link(path / "cells" / f"S{k % 64:05d}.target.f16", path / "cells" / f"S{k:05d}.target.f16")
+    ids = [f"s{k}" for k in range(channels)]
+    (path / "binned.json").write_text(json.dumps(dict(
+        ids=ids, cells=cells, bin=bin, total_bases=cells * bin, genome="toy", scales=[1.0] * channels,
+        nonzero_mean=[1.0] * channels, assays=["RNA-seq"] * channels,
+        tracks=[dict(channel=k, id=i, file=f"S{k:05d}", unobserved_contigs=[]) for k, i in enumerate(ids)])))
+    return path
+
+
+def test_a_window_of_256_channels_of_18711_is_a_few_mebibytes_not_292(tmp_path, cells_route):
+    """The reviewer's case: 18,711 channels at 32-base cells, 256 drawn, 4,096 rows (131,072 bases). The packed
+    read's output is under 8 MiB, and so is everything a worker hands on for the window; the dense read's array
+    is 292 MiB. The peak of numpy's allocations while reading is counted too (``tracemalloc``)."""
+    import tracemalloc
+
+    channels, rows, mib = 18711, 4096, 2 ** 20
+    st = XH.open_store(wide_store(tmp_path / "wide", channels, 2 * rows, 32))
+    table = J.TrackTable({"rnagtexsamples": st}, cell=32, draw={"rnagtexsamples": 256})
+    assert table.n == channels
+    picked = table.draw(np.random.default_rng(0))
+    assert len(picked[0]) == 256
+    for flip in (False, True):
+        table.read_packed(0, rows * 32, flip, picked=picked)                # files opened, pools made
+        tracemalloc.start()
+        v, c, cov = table.read_packed(0, rows * 32, flip, picked=picked)
+        peak_packed = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        assert v.shape == (rows, 256) and c.shape == (256,) and cov.shape == (channels,)
+        out_bytes = v.nbytes + c.nbytes + cov.nbytes
+        assert out_bytes < 8 * mib and v.nbytes == rows * 256 * 4
+        item = JT.collate([(np.zeros(rows * 32, dtype=np.int64), J.Packed.of(v, c, table.n), cov)] * 2)
+        assert item[1].nbytes < 2 * 8 * mib and item[1].shape == (2, rows, channels)
+        assert peak_packed < 32 * mib                                       # with the reader's working arrays
+        tracemalloc.start()
+        x, cov_d = table.read(0, rows * 32, flip, picked=picked)
+        peak_dense = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        assert x.nbytes == rows * channels * 4 > 292 * mib and peak_dense > 292 * mib
+        assert (x[:, c] == v).all() and int(np.count_nonzero(x)) == int(np.count_nonzero(v)) > 0
+        assert (cov_d == cov).all() and cov.sum() == 256
+        print(f"\nflip {flip}: packed output {out_bytes / mib:.2f} MiB (values {v.nbytes / mib:.2f}), peak while "
+              f"reading {peak_packed / mib:.1f} MiB; dense output {x.nbytes / mib:.1f} MiB, peak while reading "
+              f"{peak_dense / mib:.1f} MiB")
+        del x
+
+
+def test_one_training_step_from_packed_windows_is_the_step_from_dense_windows_to_the_last_bit(toy):
+    """The worker's windows read packed, collated and laid out as the training step does it, against the same
+    windows read dense and stacked (the route to 21f4a4b): the same batch, and after one step of a small model
+    the same loss, the same gradients and the same running statistics, bit for bit. On the CPU; the real loop
+    needs a card and is compared before and after the change by the memory job's two runs."""
+    _, drawing = toy
+    src = JT.Source(drawing, 8, 1024, 64)
+
+    def batch(packed: bool):
+        rng = np.random.default_rng([0, 0, 0])                              # a worker's generator
+        offs = [src.draw(rng) for _ in range(3)]
+        return JT.collate([src.read(o, bool(rng.integers(2)), rng, packed=packed) for o in offs])
+
+    def step(item):
+        torch.manual_seed(0)
+        codes, x, cov = item
+        x = J.dense_of(x, torch.device("cpu"))
+        c = J.JTrackConfig(channels=src.table.features, stores=src.table.names, d_dna=24, d_z=4, track_width=16,
+                           track_layers=1, pred_layers=0)
+        dna, trk, pred, emb = Dna(), J.TrackEncoder(c), J.Predictor(c), J.Embedding(c)
+        fuse = J.TrackFuse(src.table.n, 24, d_which=8)
+        nn.init.normal_(fuse.inp.weight, std=0.1), nn.init.normal_(fuse.out.weight, std=0.1)
+        groups = [np.concatenate([np.full(f, i) for i, f in enumerate(src.table.features)])]
+        vis = J.hide_mask(groups, np.random.default_rng(3), 0.0, present=cov.any(0).numpy())
+        v = torch.from_numpy(vis)[None] & cov
+        with torch.no_grad():
+            xn = trk.normalised(x, cov)
+        hd = dna(codes, fuse(xn, v))
+        ht, zt = trk(xn, cov & ~v, normalised=True)
+        loss, parts = J.jtrack_loss(hd, emb(hd), pred(hd), ht, zt, generator=torch.Generator().manual_seed(0))
+        loss.backward()
+        grads = [p.grad.clone() for m in (dna, trk, pred, emb, fuse) for p in m.parameters() if p.grad is not None]
+        return x, loss.detach(), parts, grads, trk.inorm.mean.clone(), trk.inorm.var.clone()
+
+    dense, packed = batch(False), batch(True)
+    assert isinstance(dense[1], torch.Tensor) and isinstance(packed[1], J.Packed)
+    assert packed[1].nbytes < dense[1].numel() * 4                          # 6 of 20 channels, and store b whole
+    assert torch.equal(dense[0], packed[0]) and torch.equal(dense[2], packed[2])
+    a, b = step(dense), step(packed)
+    assert a[0].numpy().tobytes() == b[0].numpy().tobytes()                 # the batch itself
+    assert torch.isfinite(a[1]) and a[1].item().hex() == b[1].item().hex()  # the loss, to the last bit
+    assert a[2] == b[2]
+    assert len(a[3]) == len(b[3]) > 8 and all(torch.equal(g, h) for g, h in zip(a[3], b[3]))
+    assert torch.equal(a[4], b[4]) and torch.equal(a[5], b[5])
+    assert any(g.abs().sum() > 0 for g in a[3])

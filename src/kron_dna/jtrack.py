@@ -418,7 +418,9 @@ class TrackTable:
     them). The table keeps one column per channel as before: :meth:`draw` names a window's channels,
     :meth:`read` with them gives those alone (:meth:`_drawn`: from the store's per-channel files, or from the
     table's rows where that is faster), and leaves every other channel
-    of such a store zero and not covered. Without ``draw`` nothing changes. :meth:`read_columns` reads any chosen
+    of such a store zero and not covered. Without ``draw`` nothing changes. :meth:`read_packed` gives the same
+    window without the columns that were not read, so its size follows the drawn channels and not the store's
+    (:class:`Packed`: what training holds until a step runs). :meth:`read_columns` reads any chosen
     columns, for a readout that scores channels a step did not draw."""
 
     KINDS = ("tracks_binned", "tracks", "cpg_sites", "value_binned")
@@ -556,16 +558,63 @@ class TrackTable:
         ``flip`` each from its partner's file, so a draw that holds both strands of a pair reads the pair
         swapped); the store's other channels stay zero and are not ``covered``. A drawing store ``picked`` does
         not name, and every store when ``picked`` is None, is read whole, as a table without drawing reads it.
-        ``only``: the stores (by index) to read at all; the others stay zero and not covered."""
+        ``only``: the stores (by index) to read at all; the others stay zero and not covered.
+
+        The array is as wide as the table whatever ``picked`` names: with 256 channels drawn of a store of
+        18,711 at 32 bases it is 292 MiB for 131,072 bases and 2.28 GiB for a megabase, nearly all zeros.
+        A training worker takes :meth:`read_packed`, which holds the columns that were read and no others."""
+        out, cov, _ = self._read(at, length, flip, picked, only, False)
+        return out, cov
+
+    def read_packed(self, at: int, length: int, flip: bool = False, picked: dict | None = None,
+                    only: set | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """``(values [length / cell, m] float32, cols [m] int64, covered [columns] bool)``: :meth:`read` without
+        the columns it leaves zero by construction. ``cols`` are the table's columns that were read, in the
+        table's order (increasing when each store's ``picked`` channels are, as :meth:`draw` gives them): every
+        column of a store read whole, and of a drawing store that ``picked`` names its drawn channels' columns
+        alone (on each sub-bin of the cell); a store ``only`` leaves out has none. ``values[:, j]`` is
+        :meth:`read`'s column ``cols[j]``, the same bits (the same operations up to the last copy), and every
+        other column of :meth:`read` is zero, so ``dense = zeros; dense[:, cols] = values`` is :meth:`read`'s
+        array (:class:`Packed` does that on the device, after the workers' windows are put together).
+        ``covered`` is :meth:`read`'s, one flag for every column of the table.
+
+        Host memory of one window, measured 30 Dec 2026 (``tests/test_kron_dna_jepa_draws_channels.py``, job
+        7063702; 256 channels drawn of a store of 18,711 at 32-base cells, 4,096 rows = 131,072 bases):
+        :meth:`read` gives 292.4 MiB (4,096 x 18,711 x 4 bytes), this 4.02 MiB (4.00 of values, 2 KiB of column
+        indices, 18 KiB of flags); numpy's peak while reading 300 to 304 MiB against 12 to 16 MiB. A megabase
+        window is eight times each (2.28 GiB against 32 MiB, by the same arithmetic, not measured). The size
+        follows the channels drawn, not the store's."""
+        values, cov, cols = self._read(at, length, flip, picked, only, True)
+        return values, cols, cov
+
+    def _read(self, at: int, length: int, flip: bool, picked: dict | None, only: set | None,
+              packed: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+        """:meth:`read` (``packed`` False: ``(x, covered, None)``) and :meth:`read_packed` (True) in one pass:
+        ``k`` is a store's first column of the table, ``p`` its first column of the array that is returned
+        (the same when the array is the whole table)."""
         if picked and [i for i in picked if i not in self.draws]:
             raise ValueError(f"picked names stores {[i for i in picked if i not in self.draws]} that do not draw")
         if at % self.grid or length % self.grid:
             raise ValueError(f"a window at {at} of {length} bases is off the table's {self.grid}-base grid")
         cells = length // self.cell
-        out = np.zeros((cells, self.n), dtype=np.float32)
+        cols = None
+        if packed:
+            cols = []
+            for i, (c, sub, k) in enumerate(zip(self.channels, self.subs, self.starts)):
+                if only is not None and i not in only:
+                    cols.append(np.zeros(0, dtype=np.int64))
+                elif picked is not None and i in picked:
+                    ch = np.asarray(picked[i], dtype=np.int64)
+                    cols.append((k + np.arange(sub, dtype=np.int64)[:, None] * c + ch[None, :]).reshape(-1))
+                else:
+                    cols.append(np.arange(k, k + sub * c, dtype=np.int64))
+            first = np.cumsum([0] + [len(v) for v in cols])        # a store's first column of the packed array
+            cols = np.concatenate(cols) if cols else np.zeros(0, dtype=np.int64)
+        out = np.zeros((cells, len(cols) if packed else self.n), dtype=np.float32)
         cov = np.ones(self.n, dtype=bool)
         k = 0
         for i, (st, c, b, rb, sub) in enumerate(zip(self.stores, self.channels, self.bins, self.read_bins, self.subs)):
+            p = int(first[i]) if packed else k
             if only is not None and i not in only:
                 cov[k:k + sub * c] = False
                 k += sub * c
@@ -576,7 +625,10 @@ class TrackTable:
                 if len(ch):
                     rows, ok = self._drawn(i, ch, at, length, flip)
                     for s_ in range(sub):                          # a cell's sub-bins side by side
-                        out[:, k + s_ * c + ch] = rows[:, s_]
+                        if packed:                                 # the drawn channels alone, side by side
+                            out[:, p + s_ * len(ch):p + (s_ + 1) * len(ch)] = rows[:, s_]
+                        else:
+                            out[:, k + s_ * c + ch] = rows[:, s_]
                         cov[k + s_ * c + ch] = ok
                 k += sub * c
                 continue
@@ -593,7 +645,7 @@ class TrackTable:
                     rows = np.where(k_ > 0, tot / np.maximum(k_, 1), np.nan).astype(np.float32)
                 elif b > rb:
                     rows = np.repeat(rows, b // rb, axis=0)
-                out[:, k:k + sub * c] = rows.reshape(cells, sub * c)
+                out[:, p:p + sub * c] = rows.reshape(cells, sub * c)
                 k += sub * c
                 continue
             if st.kind == "cpg_sites":
@@ -601,13 +653,13 @@ class TrackTable:
                 if rb == 1:                                        # every site at its own base of the cell
                     rows = np.zeros((length, c), dtype=np.float32)
                     rows[base] = z
-                    out[:, k:k + sub * c] = rows.reshape(cells, sub * c)
+                    out[:, p:p + sub * c] = rows.reshape(cells, sub * c)
                 else:                                              # the cell's measured sites, averaged
                     tot = np.zeros((cells, c), dtype=np.float32)
                     cnt = np.zeros((cells, c), dtype=np.float32)
                     np.add.at(tot, base // rb, z)
                     np.add.at(cnt, base // rb, (z != 0).astype(np.float32))
-                    out[:, k:k + c] = tot / np.maximum(cnt, 1.0)
+                    out[:, p:p + c] = tot / np.maximum(cnt, 1.0)
                 k += sub * c
                 continue
             if st.kind == "tracks":
@@ -625,10 +677,10 @@ class TrackTable:
             elif b > rb:                                           # coarser than the cell: repeated
                 rows = np.repeat(rows, b // rb, axis=0)
             rows = (rows * ok[None, :]).reshape(cells, sub * c)    # a cell's sub-bins side by side
-            out[:, k:k + sub * c] = rows
+            out[:, p:p + sub * c] = rows
             cov[k:k + sub * c] = np.tile(ok, sub)
             k += sub * c
-        return out, cov
+        return out, cov, cols
 
     def read_columns(self, at: int, length: int, cols, flip: bool = False) -> tuple[np.ndarray, np.ndarray]:
         """``(x [length / cell, len(cols)] float32, covered [len(cols)])``: the table's columns ``cols`` of the
@@ -658,9 +710,10 @@ class TrackTable:
         if rest.any():                                             # the other stores: read whole, then cut
             stores = {i for i in range(len(self.stores)) if i not in self.draws
                       and ((cols[rest] >= self.starts[i]) & (cols[rest] < self.starts[i] + self.features[i])).any()}
-            x, cv = self.read(at, length, flip, picked={i: np.zeros(0, dtype=np.int64) for i in self.draws},
-                              only=stores)
-            out[:, rest], cov[rest] = x[:, cols[rest]], cv[cols[rest]]
+            # packed: as wide as those stores, not as the table (the drawing stores have no column in it)
+            x, pc, cv = self.read_packed(at, length, flip, {i: np.zeros(0, dtype=np.int64) for i in self.draws},
+                                         stores)
+            out[:, rest], cov[rest] = x[:, np.searchsorted(pc, cols[rest])], cv[cols[rest]]
         return out, cov
 
     def column_chunks(self, chunk: int = 1024):
@@ -686,6 +739,78 @@ class TrackTable:
                 kn = np.isfinite(np.asarray(XH.read_rows(st.fraction, at // b, at // b + length // b))).any(1)
             any_ |= kn.reshape(cells, self.cell // b).any(1) if b <= self.cell else np.repeat(kn, b // self.cell)
         return int(any_.sum())
+
+
+class Packed:
+    """The tables of a batch's windows without the columns nobody read (:meth:`TrackTable.read_packed`): for
+    each window ``values [cells, m]`` float32 and ``cols [m]`` int64, its ``m`` columns of a table of ``n``
+    (windows of one batch may hold different columns, and different numbers of them: each has its own draw).
+    This is what a training worker hands on and what waits in the queue; :meth:`dense` builds the table as
+    :meth:`TrackTable.read` gives it, ``[B, cells, n]`` with every other column zero, on the device and only
+    when a step is run, so the full width is never held in host memory.
+
+    Before (to 21f4a4b) a worker built and stacked the full-width array for every window: with 256 channels
+    drawn of 18,711 at 32-base cells, 292.4 MiB a window of 131,072 bases and 2.28 GiB a megabase window,
+    times the batch, times the windows waiting in the queue (four for each worker) and the held-out windows
+    kept for the whole run. Now a window is 4.0 MiB (32 MiB at a megabase) in host memory, and the one
+    full-width copy is the device's, which the model's first layer read from the device before as well.
+
+    Measured 30 Dec 2026 (job 7063701, a 2080 Ti node, the real ``train`` on a synthetic store of 18,711
+    channels at 32 bases, 256 drawn, windows of 131,072 bases, batch 1, three workers, 40 steps), the
+    training process's peak resident set before and after, lower is better: the store alone 9.09 and 2.87 GiB;
+    beside a 35,128-column table that draws nothing (whose own full width stays) 14.27 and 8.87 GiB. The
+    card's peak is the same before and after (6.3 GB and 6.7 GB allocated). One window by itself
+    (job 7063702): 292.4 MiB dense, 4.02 MiB packed; the reader's own peak while it reads 300 and 12 to
+    16 MiB. Still at full width in host memory, one window at a time: the eight windows read whole for the
+    start's statistics, and a probe's ``Source.read`` without ``packed``."""
+
+    __slots__ = ("values", "cols", "n")
+
+    def __init__(self, values: list, cols: list, n: int) -> None:
+        if len(values) != len(cols) or any(v.shape[1] != len(c) for v, c in zip(values, cols)):
+            raise ValueError("a window's values hold one column for each of its column indices")
+        self.values, self.cols, self.n = list(values), list(cols), int(n)
+
+    @classmethod
+    def of(cls, values: np.ndarray, cols: np.ndarray, n: int) -> "Packed":
+        """One window, from the reader's arrays (no copy)."""
+        return cls([torch.from_numpy(np.ascontiguousarray(values))],
+                   [torch.from_numpy(np.ascontiguousarray(cols, dtype=np.int64))], n)
+
+    @classmethod
+    def stack(cls, items: list) -> "Packed":
+        """The windows of several, in order, as one batch (no copy)."""
+        if len({it.n for it in items}) != 1 or len({v.shape[0] for it in items for v in it.values}) != 1:
+            raise ValueError("windows of one batch are of one table and one length")
+        return cls([v for it in items for v in it.values], [c for it in items for c in it.cols], items[0].n)
+
+    def __len__(self) -> int:
+        return len(self.values)
+
+    @property
+    def shape(self) -> tuple:
+        """Of :meth:`dense`."""
+        return (len(self.values), self.values[0].shape[0] if self.values else 0, self.n)
+
+    @property
+    def nbytes(self) -> int:
+        return int(sum(v.numel() * v.element_size() + c.numel() * c.element_size()
+                       for v, c in zip(self.values, self.cols)))
+
+    def dense(self, device=None) -> torch.Tensor:
+        """``[B, cells, n]`` float32 on ``device``: each window's values at its columns, zero elsewhere; the
+        same numbers, bit for bit, as the windows' :meth:`TrackTable.read` stacked."""
+        b, cells, n = self.shape
+        out = torch.zeros((b, cells, n), dtype=torch.float32, device=device)
+        for row, v, c in zip(out, self.values, self.cols):
+            row.index_copy_(1, c.to(out.device), v.to(out.device))
+        return out
+
+
+def dense_of(x, device=None) -> torch.Tensor:
+    """A batch's table for the model: a :class:`Packed` one laid out on ``device``; a tensor (a table that
+    draws nothing) as it is, where it is."""
+    return x.dense(device) if isinstance(x, Packed) else x
 
 
 def fold_cells(x: torch.Tensor, sub: int) -> torch.Tensor:
