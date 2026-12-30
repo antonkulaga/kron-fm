@@ -757,3 +757,36 @@ on all data (KronLSTM predictor, a memory of 16 windows, windows drawn anywhere)
   encoder is not ahead at 120,000 steps. 32-base cells with gene windows do not fit an 11 GB card with a memory of
   32 windows; a memory of 16 is being tried.
 - A 300-step memory check of the megabase recipe on the builder's final list of 30 Dec runs (job 7063261).
+
+## 30 Dec, 22:15 CET: the evening's one-window readouts
+
+One-window JEPA, linear predictor, gene windows and a memory of 32 windows unless the name says otherwise; 24-track
+linear readout, one run each, higher is better, noise about 0.02. Comparators at the same step: gene windows with a
+memory of 32 windows on the masked corrected stores read 0.5395 at 30,000 steps and 0.551 at 60,000
+([the earlier table](https://longevity-genie.zulipchat.com/#narrow/near/656600555)). Runs by the seat on Sonnet 5.5.
+
+| Run | Step read | 24 tracks | Against the comparator |
+|---|---|---|---|
+| All recomputed tracks, width 512, tighter clipping | 45,000 | 0.569 | best so far, ahead of the 0.551 at 60,000 |
+| Masked corrected stores, width 512, tighter clipping | 45,000 / 60,000 | 0.561 / 0.553 | ahead, then level |
+| Masked corrected stores, slow memory heads, width 512, 120,000-step schedule | 90,000 | 0.559 | ahead |
+| All recomputed tracks, 12 layers | 45,000 / 30,000 | 0.556 / 0.522 | ahead at 45,000 |
+| One track per experiment | 45,000 | 0.554 | ahead |
+| All RNA-seq of 30 Dec, 12 layers | 45,000 | 0.556 | ahead |
+| Masked corrected stores, 12 layers, tighter clipping | 45,000 / 60,000 | 0.553 / 0.556 | level |
+| All RNA-seq of 30 Dec, width 512, tighter clipping | 30,000 | 0.546 | ahead of 0.5395 |
+| All RNA-seq of 30 Dec, width 512 | 30,000 | 0.537 | same |
+| All RNA-seq of 30 Dec, plain | 30,000 | 0.531 | same |
+| All RNA-seq of 30 Dec, a memory of 64 windows | 30,000 | 0.503 | worse |
+| Cells of 32 bases, memory of 16 windows | 30,000 | 0.523 | worse |
+
+- **Width 512 with tighter clipping is the best recipe at one window** (0.561 and 0.569 on two different store lists),
+  but it levels off between 45,000 and 60,000 steps (0.561 to 0.553 on the masked corrected stores), within the noise.
+- **The RNA-seq store of 30 Dec adds nothing on this score** (0.531 against 0.5395 at 30,000 steps); the score may be
+  blind to it, as for GTEx by tissue. A memory of 64 windows read 0.503: no gain from a larger memory.
+- Long schedules: eight times the steps read 0.547 at 180,000 and 0.552 at 120,000 on the first corrected stores,
+  about the level of the 60,000-step runs, so more steps alone did not help at one window.
+- Megabase on the final list at 30,000 steps: 0.551 against 0.504 for the first megabase run (+0.048, interval
+  +0.020 to +0.072), the same as the list of 29 Dec (0.552) ([the post](https://longevity-genie.zulipchat.com/#narrow/near/656976518)).
+- Described tracks: the fixed code held at 6,000 steps (readout 0.350, no plain run at that step to compare); three of
+  the six 60,000-step follow-ups run (about 21:00 to 22:00 starts, results 2 to 2.5 hours later in CET).
