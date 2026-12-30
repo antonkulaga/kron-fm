@@ -7212,3 +7212,6 @@ least 2-3 days if you will go out of fable".
   `onetrack-gw-width-512-120k`, `final-gw-width-512-clip-60k`, `final-gw-bank-64-60k`.
 - Still due: Anton's answer on the megabase restart (656545088); megabase readout at 30,000 about 11:00; tonight's
   table; the long head run when an A100 card frees; kit v0.8.33 when the watchdog says so.
+- 30 Dec 08:57: 7058512 (gene windows + bank 32 + width 512, 120k schedule, plain stores) read **0.5603** at 120,000
+  (readout 7062789). The same recipe at width 384 ended 0.5588: at 120,000 steps the wider encoder is not ahead
+  (0.02 is the noise). For tonight's table.
