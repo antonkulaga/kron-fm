@@ -7085,3 +7085,5 @@ least 2-3 days if you will go out of fable".
 - Risk: 7026963 shares its card with the dorado process; if it dies out of memory, resume it elsewhere.
 
 - 30 Dec 02:32: **megabase 7062469 trains**: step 300, 1.0 s a step, 36.6 GB peak; eta 2 Jan about 13:30; first readout (30k) about 11:00 on 30 Dec; comment set. Anton and the writer told.
+
+- 30 Dec 02:40: context past 300,000 tokens: handoff `S/handoff-30dec-0240.md` handed; clear asked.
