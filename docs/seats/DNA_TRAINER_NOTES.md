@@ -7273,3 +7273,12 @@ least 2-3 days if you will go out of fable".
   a `[bio]` flag at once; redone on Fable 5.2, Anton's rule of 30 Dec, 656746345). When it reports: read the diff,
   send it to Astra for review, start a few steps on a small card, then the 60,000-step run against
   the GTEx-by-tissue run (0.524). Promised Anton and Astra the first run this evening, hour to follow.
+- 30 Dec 12:25 (by `date`; the times of the entry above are a few minutes late): **Anton ran the restart at the
+  terminal: megabase on the final list is job 7063352, gpu13 card 1, started 12:21**, folder
+  `J/megabase-jepa-gene-windows-bank-32-linear-predictor-on-the-final-list-of-30-dec`. Old job 7062469 ended at
+  about step 33,500; its folder and 30k checkpoint stay. Readout waiters armed, pids 3179191 (30k, also reads the
+  old run's 30k beside it) and 3179192 (50k); logs `J/probe_when-megabase-on-the-final-list-*.log`. Comment set
+  (eta 3 Jan 03:00, first readout about 21:30). Closed in human decisions (656752957). **Check about 12:50 that it
+  trains (the check took 25 minutes to its first step) and correct eta from its rate.** He also granted two exact
+  commands in the pane: not run (the first would start a second megabase run, the second is the seed clean-up of
+  28 Dec, already done).
