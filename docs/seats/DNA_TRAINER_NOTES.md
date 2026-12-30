@@ -7121,3 +7121,17 @@ least 2-3 days if you will go out of fable".
   train?** (`tail J/*-7062521.out`; the run folders `J/linear-a-bank-of-32-on-the-stores-with-*`.)
 - frida 03:30: quota short until 05:40; no new helper before then. Next: gene-windows ends at 60,000 (about 05:00)
   into the JEPA table; megabase readout at 30,000 about 11:00 (waiter armed).
+
+### 30 Dec, 06:05 CET: pins at v0.8.32, the 60,000-step table, six more rows
+
+- Kit pin of this clone v0.8.32 (committed, pushed); the shared clone `/data/uq2347/sources/kron-fm` names v0.8.32
+  too (uncommitted there, as before; tooling ran the take as well, 656592860). This pane still runs v0.8.24.
+- **Gene windows + bank 32 variations at 60,000 (control 0.5508): width 512 0.5707, 120k schedule 0.5559, warm-up
+  0.5512, weight decay x5 0.5487, covariance x0.4 0.5396.** Posted in JEPA (656600555). Gene windows on the 120k
+  schedule ended 0.5588. All-new-data + bank 32 at 30k: 0.5039. The `gwb-*` rows are at 45k (width 512 0.558,
+  12 layers 0.556, clipping 0.555, others lower): their 60k ends follow, add to the table.
+- Rows added (queue was empty with idle cards): `gwb-cells-32-60k` (7062612), `gwb-width-512-tiers-cells-32-60k`,
+  `gwb-bank-64-60k`, `gwb-width-512-tiers-bank-64-60k`, `onetrack-width-512-tiers-60k`,
+  `allrecomputed-width-512-tiers-60k`. Check they train (`tail Q/fill.log`, the job watcher).
+- Asked the builder (656600841) for gene-windows variants of the two one-window lists; its final megabase list
+  (52 more RNA-seq) comes about 07:45. Anton has not answered the restart question (656545088).

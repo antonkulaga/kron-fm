@@ -729,3 +729,9 @@ Started 30 Dec at 03:12 on idle small cards (one run each, 60,000 steps, results
 with tighter gradient clipping, and 12 layers with tighter gradient clipping, both on gene windows with a memory of
 32 windows (control: that run alone, 0.5508 at 60,000 steps); and the small-card list with one track per experiment,
 the megabase run's list at one window (control: the masked corrected stores with a memory of 32 windows, 0.534).
+
+30 Dec, 06:00: ends at 60,000 steps on gene windows with a memory of 32 windows (control 0.551): width 512 0.571,
+the 120,000-step schedule read at 60,000 0.556, a warm-up of 2,000 steps 0.551, five times the weight decay 0.549,
+two fifths of the covariance term 0.540 ([the post](https://longevity-genie.zulipchat.com/#narrow/near/656600555)).
+Started for tonight: cells of 32 bases, a memory of 64 windows, each alone and with width 512, and width 512 on the
+two lists with one track per experiment.
