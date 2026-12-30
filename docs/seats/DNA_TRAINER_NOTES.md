@@ -7251,3 +7251,25 @@ least 2-3 days if you will go out of fable".
   the notes of 27 Dec). Anton's restart question 656545088 is still open.
 - Kit pin v0.8.36 (urgent release, committed and pushed). Row `final-gw-4-candidate-windows-60k` returned to the
   queue after it found no card on gpu8 (the filler counted the resumed rows' cards as idle).
+
+### 30 Dec, 12:30 CET: restart approved but blocked by auto mode; the new JEPA design starts (D48)
+
+- Memory check 7063261: the megabase recipe on the builder's final list peaks at **38.0 GB** (running list 36.7 GB),
+  1.0 s a step. Posted (general chat 656748890, human decisions 656749003).
+- **Anton: restart on the final list is OK** (656749002, 656749386). **Auto mode refused `scancel 7062469` +
+  relaunch** (12:22, "Destructive or Unwanted Actions"). Not done; the old run trains on. The whole step is
+  `J/restart-megabase-on-the-final-list.sh` (kills waiter 1211292, ends 7062469, `LIST=<final> TAG=on-the-final-list-of-30-dec
+  ./launch-megabase-all-gains.sh run --nodelist=gpu13`). Told Anton (reply under 656749386) and tooling
+  (rule gap, 656751595). **Do not work round it. When someone runs it: arm `probe_when_code.sh` for 30k and 50k on
+  the new folder `J/megabase-jepa-gene-windows-bank-32-linear-predictor-on-the-final-list-of-30-dec`, set the job
+  comment's eta from the measured rate, tell Anton the end time, edit 656545088 and 656749003 to ✅.**
+- **Long head run resumed**: 7063343, gpu12 card 1, from head step 175,000 of 200,000, account cluster, end about
+  08:00 on 31 Dec; board at 200,000 after it.
+- **D48 (Anton, 656745824): the JEPA with described tracks starts now.** Ledger entry pushed. The writer's tests:
+  the page attached to 656746119 (saved under `~/.local/state/agent-seat-blueprints/attachments/kron-fm/dna-trainer/656746119/`).
+  My step 1 design is posted for Astra's attack (656750196). The builder's label table:
+  `kron-dna-build/fancy-jepa/column-labels-of-the-one-window-list-of-20261230.tsv`. **A helper builds the option on
+  branch `jepa-described-tracks`, worktree `.worktrees/jepa-described-tracks`** (the Opus 5.6 helper was stopped by
+  a `[bio]` flag at once; redone on Fable 5.2, Anton's rule of 30 Dec, 656746345). When it reports: read the diff,
+  send it to Astra for review, start a few steps on a small card, then the 60,000-step run against
+  the GTEx-by-tissue run (0.524). Promised Anton and Astra the first run this evening, hour to follow.
