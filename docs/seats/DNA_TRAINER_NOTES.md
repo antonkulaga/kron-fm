@@ -7110,3 +7110,14 @@ least 2-3 days if you will go out of fable".
 - Gene-windows variations at 45,000 steps so far: width 512 0.558, tighter clipping 0.555, three quarters of the
   learning rate 0.546, twice the level term 0.539, no SADL 0.527, KronLSTM predictor 0.494. Ends at 60,000 about
   05:00: then the table (Due 4 of the handoff).
+
+- 30 Dec 03:30 (by `date`): **the builder (656543118): the larger list opened, it advises no restart now** (memory
+  unmeasured: 4,704 more columns at a 36.7 GB peak; 52 more RNA-seq experiments come today, one final list later).
+  Agreed (656544944): megabase 7062469 keeps its list. **Asked Anton in human decisions (656545088): restart once on
+  the final list, or keep the list (default)?** Close that post with ✅ on his answer. A 20-step memory check of the
+  final list on an A100 card when one is free (none now). Row `base32-all-recomputed-tracks-60k` (7062531, gpu1,
+  `SRC_allrecomputed`) started; filler pid 1281522; the queue is empty again after it.
+  **Check at the next wake: 7062521 (one-track list) and 7062531 printed only `pick_card` after 7 minutes; do they
+  train?** (`tail J/*-7062521.out`; the run folders `J/linear-a-bank-of-32-on-the-stores-with-*`.)
+- frida 03:30: quota short until 05:40; no new helper before then. Next: gene-windows ends at 60,000 (about 05:00)
+  into the JEPA table; megabase readout at 30,000 about 11:00 (waiter armed).
