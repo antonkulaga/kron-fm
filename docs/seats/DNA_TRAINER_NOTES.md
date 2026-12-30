@@ -7290,3 +7290,5 @@ least 2-3 days if you will go out of fable".
   auto-mode rule 8 (end and resubmit my own job on a recorded decision, 656754118); not installed yet.
   Context past 300,000 tokens: hand off and clear once the encoder helper has reported (its notice comes to
   this session only).
+- 30 Dec 12:48 (by `date`): **megabase 7063352 trains**: step 150, 1.01 s a step, 37.7 GB peak. The comment's eta
+  (3 Jan 03:00) and first readout (about 21:30 today) hold.
