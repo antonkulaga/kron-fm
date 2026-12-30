@@ -7156,3 +7156,10 @@ least 2-3 days if you will go out of fable".
 - 30 Dec 06:45: queue empty again with idle cards; rows added: `onetrack-gene-windows-width-512-60k`,
   `allrecomputed-gene-windows-width-512-60k`, `gwb16-cells-32-60k` (32-base cells with a bank of 16, to see whether
   the smaller bank fits 11 GB; if it also runs out of memory, no further 32-base row on small cards).
+
+- 30 Dec 06:55: **third out-of-memory failure, each job alone on its card** (checked by start and end times on
+  gpu3): width 512 with a bank of 64 (7062626, step 150, 8.9 GB peak logged, 10.0 GB in use). The sweeper already
+  restarted it on gpu8 (7062647): expect the same end; no third try (`Q/retried.txt`). **On 11 GB with gene windows:
+  width 512 fits only with a bank of 32 and 128-base cells; 32-base cells do not fit with a bank of 32.** The
+  logged peak under-reads by about 1.3 GB. Still to see: `gwb16-cells-32-60k` (7062648), `gwb-bank-64-60k`
+  (7062625, width 384), and the four width-512 rows on the one-track lists (more channels: may fail too).
