@@ -283,13 +283,18 @@ def collate(items):
             torch.from_numpy(np.stack([i[2] for i in items])))
 
 
-def with_draw(read: tuple, tracks, rng: np.random.Generator, k: int, focused: float) -> tuple:
+def with_draw(read: tuple, tracks, rng: np.random.Generator, k: int, focused: float,
+              counts: list | None = None) -> tuple:
     """A window as ``Source.read`` gave it, with the tracks drawn for it (described tracks,
     :class:`kron_dna.jtrack.DescribedTracks`): the table becomes the drawn tracks' columns alone, ``covered``
     says which of those count, and the columns' numbers come last. The whole table is read first and the drawn
-    columns taken from it; past this point nothing has the table's width."""
+    columns taken from it; past this point nothing has the table's width. ``counts``, when given, gets
+    ``(the draw was focused, the number of tracks drawn)`` appended, for the training log."""
     codes, x, cov, *rest = read
-    xk, picked, ok = tracks.take(x, cov, tracks.draw(rng, k, focused, cov), k)
+    drawn, narrowed = tracks.draw_flagged(rng, k, focused, cov)
+    if counts is not None:
+        counts.append((narrowed, len(drawn)))
+    xk, picked, ok = tracks.take(x, cov, drawn, k)
     return (codes, xk, ok, *rest, picked)
 
 
@@ -672,11 +677,12 @@ def train(out: Path,
                                    normalised=normalised, **more)
         return trk[n](x.to(dev), cov.to(dev), normalised=normalised, **more)
 
-    def batch_of(n: str, reads_: list, rng: np.random.Generator):
-        """A batch of a source's windows; where its tracks are described, each with its own draw of them."""
+    def batch_of(n: str, reads_: list, rng: np.random.Generator, counts: list | None = None):
+        """A batch of a source's windows; where its tracks are described, each with its own draw of them
+        (``counts``: :func:`with_draw`'s)."""
         if n not in desc:
             return collate(reads_)
-        return collate_drawn([with_draw(r_, desc[n], rng, draw_tracks, focused_draws) for r_ in reads_])
+        return collate_drawn([with_draw(r_, desc[n], rng, draw_tracks, focused_draws, counts) for r_ in reads_])
 
 
     vrng = np.random.default_rng(10_000 + seed)
@@ -744,7 +750,8 @@ def train(out: Path,
             offs = [o for o in (srcs[n].draw(rng) for _ in range(batch)) if o is not None]
             if not offs:
                 continue
-            item = (n, batch_of(n, [srcs[n].read(o, bool(rng.integers(2))) for o in offs], rng))
+            counts: list = []                          # described tracks: (focused, tracks drawn) per window
+            item = (n, batch_of(n, [srcs[n].read(o, bool(rng.integers(2))) for o in offs], rng, counts), counts)
             while not stop.is_set():
                 try:
                     q.put(item, timeout=1.0)
@@ -862,11 +869,20 @@ def train(out: Path,
     sig = torch.Generator(device=dev).manual_seed(seed + 1 + step0)
     hide_rng = np.random.default_rng([seed, step0, 999])
     shown = [0, 0.0]                                  # steps that showed tracks, and the summed share of columns
+    drew = {True: [0, 0], False: [0, 0]}              # described tracks, since the last log line: focused and
+    #                                                   uniform draws, each [windows, tracks drawn]
+
+    def drew_words(k_: bool) -> str:
+        return f"{drew[k_][1] / drew[k_][0]:.1f} ({drew[k_][0]} windows)" if drew[k_][0] else "none"
+
     step = step0
     for step in range(step0 + 1, steps + 1):
         ta = time.time()
-        n, item = q.get()
+        n, item, counts = q.get()
         tb = time.time()
+        for narrowed, tracks_ in counts:
+            drew[narrowed][0] += 1
+            drew[narrowed][1] += tracks_
         SF.set_rate(opt, optimizer, lr, step, warmup, steps)     # adamw: warm-up and cosine; schedulefree: none
         vis = J.hide_mask(groupings[n], hide_rng, dna_only) if fuse else None
         if vis is not None:
@@ -900,8 +916,11 @@ def train(out: Path,
                    f"of the columns on average" if fuse else "")
                 + (f"; readout {row['readout']:.4f} on {row['readout_columns']:.0f} hidden columns"
                    if readout_weight else "")
+                + (f"; tracks drawn per window, of at most {draw_tracks}: focused draws {drew_words(True)}, "
+                   f"uniform draws {drew_words(False)}" if desc else "")
                 + ("" if len(names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())))
             acc, t_data, t_step = {}, 0.0, 0.0
+            drew = {True: [0, 0], False: [0, 0]}
             rows = [row]
             if step % eval_every == 0 or step == steps:
                 with SF.averaged(opt):                # schedulefree: the averaged weights are evaluated

@@ -510,8 +510,8 @@ class TrackEncoder(nn.Module):
         return first(xn, self.desc_index[drawn], self.desc_sub[drawn], weight)
 
     def asked(self, drawn: torch.Tensor, ok: torch.Tensor, first) -> torch.Tensor:
-        """Described tracks: the mean description ``[B, desc_width]`` of the drawn columns that are ``ok``, with
-        the first layer's weights: what the predictor is asked for (:meth:`DescribedInput.asked`)."""
+        """Described tracks: the summary ``[B, desc_width]`` of the drawn columns that are ``ok``, with the first
+        layer's weights: what the predictor is asked for (:meth:`DescribedInput.asked`)."""
         return first.asked(self.desc_index[drawn], self.desc_weight[drawn] * ok.to(self.desc_weight.dtype))
 
     def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None, normalised: bool = False,
@@ -654,16 +654,18 @@ class Predictor(nn.Module):
                 nn.init.zeros_(lin.bias)
 
     def forward(self, h: torch.Tensor, asked: torch.Tensor | None = None) -> torch.Tensor:
-        """``asked`` ``[B, desc_width]`` (described tracks): the mean description of the tracks whose state is
-        the target (:meth:`DescribedInput.asked`). It gates the predictor's input and its output, one factor per
-        dimension and window, and shifts the output: ``z = (1 + s(a)) * P((1 + g(a)) * h) + t(a)`` with ``g``,
-        ``s``, ``t`` linear in ``a`` and zero at the start. The input gate lets a linear ``P`` read other
+        """``asked`` ``[B, desc_width]`` (described tracks): the summary of the tracks whose state is the
+        target, a mean over them of a nonlinear map of each one's description (:meth:`DescribedInput.asked`). It
+        gates the predictor's input and its output, one factor per dimension and window, and shifts the output:
+        ``z = (1 + tanh s(a)) * P((1 + tanh g(a)) * h) + t(a)`` with ``g``, ``s``, ``t`` linear in ``a`` and
+        zero at the start. Each factor stays between 0 and 2 whatever ``a`` is: a gate that is linear in ``a``
+        has no bound, and the product of two of them can grow with the weights of both. The input gate lets a linear ``P`` read other
         directions of the DNA state for another assay or tissue, which a gate on its output alone cannot (that
         only rescales what ``P`` already computed). A predictor built without descriptions ignores ``asked``."""
         if self.asks:
             if asked is None:
                 raise ValueError("this predictor is asked for described tracks: give the mean description")
-            h = h * (1.0 + self.ask_in(asked)).unsqueeze(1).to(h.dtype)
+            h = h * (1.0 + torch.tanh(self.ask_in(asked))).unsqueeze(1).to(h.dtype)
         if self.kind == "mlp":
             z = self.net(h)
         else:
@@ -675,7 +677,7 @@ class Predictor(nn.Module):
             z = self.out(self.norm(x))
         if self.asks:
             scale, shift = self.ask_out(asked).chunk(2, dim=-1)
-            z = z * (1.0 + scale).unsqueeze(1).to(z.dtype) + shift.unsqueeze(1).to(z.dtype)
+            z = z * (1.0 + torch.tanh(scale)).unsqueeze(1).to(z.dtype) + shift.unsqueeze(1).to(z.dtype)
         return z
 
 
@@ -979,15 +981,21 @@ class DescribedTracks:
 
     def draw(self, rng: np.random.Generator, k: int, focused: float = 0.5, covered: np.ndarray | None = None
              ) -> np.ndarray:
+        """:meth:`draw_flagged`'s tracks alone."""
+        return self.draw_flagged(rng, k, focused, covered)[0]
+
+    def draw_flagged(self, rng: np.random.Generator, k: int, focused: float = 0.5,
+                     covered: np.ndarray | None = None) -> tuple[np.ndarray, bool]:
         """The tracks of one window, increasing: at most ``k`` of those that can be drawn and, with ``covered``
         (``[columns]`` bool, :meth:`TrackTable.read`'s), that the window measures; all of them when they are
         fewer. With probability ``focused`` the draw is *focused*: one of the focus fields (tissue, assay) is
         picked at random among those that have a value two tracks or more share here, then one such value at
         random (each value the same chance, however many tracks it has; ``unknown`` is no value), and the draw
         is among the tracks with it. Otherwise, and when no value is shared, it is uniform over the tracks.
-        Never a held-out track, whatever ``covered`` says."""
+        Never a held-out track, whatever ``covered`` says. With the tracks comes whether the draw was focused
+        in fact (false for one that was meant to be and found no shared value)."""
         ok = self.eligible if covered is None else self.eligible & np.asarray(covered, dtype=bool)[self.first]
-        pool = np.flatnonzero(ok)
+        pool, narrowed = np.flatnonzero(ok), False
         if rng.random() < focused:
             shared = []
             for f in self.focus:
@@ -998,9 +1006,10 @@ class DescribedTracks:
             if shared:
                 f, values = shared[int(rng.integers(len(shared)))]
                 pool = pool[self.index[pool, f] == values[int(rng.integers(len(values)))]]
+                narrowed = True
         if len(pool) > k:
             pool = np.sort(rng.choice(pool, int(k), replace=False))
-        return pool
+        return pool, narrowed
 
     def take(self, x: np.ndarray, covered: np.ndarray, tracks: np.ndarray, k: int
              ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -1054,6 +1063,13 @@ class DescribedInput(nn.Module):
     gives the old path on unit-variance columns, and a run then brings the measured spread of its own draws to
     the same number once, before the first step (:meth:`scale_to_`), as it does for the states.
 
+    The predictor is told which tracks were drawn by :meth:`asked`: the mean over the drawn, covered tracks of
+    ``ask(d_t)``, a two-layer map of each track's complete description (``ask``; ``desc_width`` wide again). The
+    map comes before the mean on purpose. A description is a sum over fields, so the mean of the descriptions
+    themselves keeps how often each assay and each tissue was drawn and loses which assay went with which
+    tissue: two tracks with their tissues swapped give the same mean. The hidden layer is ``hidden`` wide
+    (``desc_width`` where ``hidden`` is 0: this map is never linear).
+
     One module for all sources: a tissue's vector is the same for the human and the mouse tracks, and the
     species is one more field."""
 
@@ -1076,6 +1092,11 @@ class DescribedInput(nn.Module):
                 nn.init.normal_(lin.weight, std=1.0 / math.sqrt(lin.in_features))
                 nn.init.zeros_(lin.bias)
         self.bias = nn.Parameter(torch.zeros(self.out))
+        ask_hidden = self.hidden or self.width         # built after the map: the map draws the weights it drew
+        self.ask = nn.Sequential(nn.Linear(self.width, ask_hidden), nn.GELU(), nn.Linear(ask_hidden, self.width))
+        for lin in (self.ask[0], self.ask[2]):
+            nn.init.normal_(lin.weight, std=1.0 / math.sqrt(lin.in_features))
+            nn.init.zeros_(lin.bias)
         with torch.no_grad():        # one track's weight: root mean square FIRST_STD, which is the spread per
             g = torch.Generator().manual_seed(0)               # unit of its unit-variance values times the weight
             self.scale_to_(self.map(torch.randn(4096, self.width, generator=g)).pow(2).mean().sqrt())
@@ -1100,11 +1121,14 @@ class DescribedInput(nn.Module):
         return sum(F.embedding(index[..., i], self.vectors(f)) for i, f in enumerate(self.vocab.fields))
 
     def asked(self, index: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
-        """The mean description of a window's drawn tracks, ``[B, desc_width]``, with the weights of the first
-        layer's mean (``[B, K]``: 0 for a column that is not covered): what the predictor is asked for. The
-        sub-bin is no part of it. Zero when nothing is covered."""
+        """The summary of a window's drawn tracks, ``[B, desc_width]``: the mean of ``ask(d_t)`` over them, with
+        the weights of the first layer's mean (``[B, K]``: 0 for a column that is not covered): what the
+        predictor is asked for. Each track's complete description goes through the two-layer ``ask`` before the
+        mean, so the summary holds which assay went with which tissue; the order of the tracks does not count.
+        The sub-bin is no part of it. Zero when nothing is covered."""
         w = weight.float()
-        return (self.describe(index) * w.unsqueeze(-1)).sum(1) / w.sum(1, keepdim=True).clamp_min(1.0)
+        a = self.ask(self.describe(index)).float()
+        return (a * w.unsqueeze(-1)).sum(1) / w.sum(1, keepdim=True).clamp_min(1.0)
 
     def forward(self, xn: torch.Tensor, index: torch.Tensor, sub: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
         """``xn`` ``[B, cells, K]`` normalised values of the drawn columns, ``index`` ``[B, K, fields]`` and

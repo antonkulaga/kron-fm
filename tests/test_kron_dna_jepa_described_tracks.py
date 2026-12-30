@@ -253,10 +253,51 @@ def test_the_first_layer_averages_over_the_covered_tracks_alone(tmp_path):
     got = first(x, pair, sub, halves)
     want = ((x[0, :, 0:1] + x[0, :, 1:2]) / 2 * w[0] + x[0, :, 2:3] * w[1]) / 2 + first.bias
     assert torch.allclose(got[0], want, atol=1e-5)
-    # the mean description the predictor is asked with has the same weights, and no sub-bin
+    # the summary the predictor is asked with has the same weights, and no sub-bin
     asked = first.asked(index, weight)
-    assert torch.allclose(asked[0], first.describe(index[0])[[0, 1, 3]].mean(0), atol=1e-6)
+    assert asked.shape == (1, 8)
+    assert torch.allclose(asked[0], first.ask(first.describe(index[0]))[[0, 1, 3]].mean(0), atol=1e-6)
     assert not first.asked(index, torch.zeros(1, 5)).any()
+
+
+def two_tracks_that_differ_in_assay_and_tissue(vocab, human) -> torch.Tensor:
+    """``[1, 2, fields]``: the vocabulary indices of two of the source's tracks, neither field shared."""
+    fa, ft = vocab.fields.index("assay"), vocab.fields.index("tissue")
+    idx = np.asarray(human.index)
+    a, b = next((a, b) for a in range(len(idx)) for b in range(len(idx))
+                if idx[a, fa] != idx[b, fa] and idx[a, ft] != idx[b, ft] and min(idx[a, ft], idx[b, ft]) > 0)
+    return torch.as_tensor(idx[[a, b]]).unsqueeze(0)
+
+
+def test_the_summary_holds_which_assay_went_with_which_tissue(tmp_path):
+    """Two drawn tracks, assay and tissue both different; then the same two with their tissues swapped. A
+    description is a sum over fields, so the mean of the descriptions is the same for both pairs (the summary
+    before); the mean of a nonlinear map of each description is not."""
+    rows, labels, vocab, human = small(tmp_path)
+    torch.manual_seed(0)
+    first = first_of(vocab)
+    index = two_tracks_that_differ_in_assay_and_tissue(vocab, human)
+    ft = vocab.fields.index("tissue")
+    swapped = index.clone()
+    swapped[0, :, ft] = index[0, [1, 0], ft]
+    assert not torch.equal(swapped, index)
+    both = torch.ones(1, 2)
+    assert torch.allclose(first.describe(index).mean(1), first.describe(swapped).mean(1), atol=1e-6)   # the flaw
+    assert not torch.allclose(first.asked(index, both), first.asked(swapped, both), atol=1e-4)
+    for hidden in (0, 16):                                 # a linear first layer keeps a nonlinear summary
+        other = first_of(vocab, hidden=hidden)
+        assert not torch.allclose(other.asked(index, both), other.asked(swapped, both), atol=1e-4)
+
+
+def test_the_summary_does_not_depend_on_the_order_of_the_tracks(tmp_path):
+    rows, labels, vocab, human = small(tmp_path)
+    torch.manual_seed(0)
+    first = first_of(vocab)
+    index = torch.as_tensor(human.index[:6]).unsqueeze(0)
+    weight = torch.tensor([[1.0, 1.0, 0.0, 1.0, 0.5, 0.5]])
+    order = torch.tensor([4, 2, 0, 5, 3, 1])
+    assert not torch.equal(index[:, order], index)
+    assert torch.allclose(first.asked(index[:, order], weight[:, order]), first.asked(index, weight), atol=1e-6)
 
 
 def test_a_sub_bin_s_vector_starts_at_zero_and_then_tells_the_sub_bins_apart(tmp_path):
@@ -366,15 +407,38 @@ def test_the_predictor_is_asked_only_with_the_option_on_and_starts_as_the_one_th
         on.ask_out.weight.normal_(std=0.3)
     za, zb = on(h, a), on(h, b)
     assert za.shape == (2, 9, 6) and not torch.allclose(za, zb) and not torch.allclose(za, on.net(h))
-    by_hand = on.net(h * (1 + on.ask_in(a)).unsqueeze(1))
+    by_hand = on.net(h * (1 + torch.tanh(on.ask_in(a))).unsqueeze(1))
     scale, shift = on.ask_out(a).chunk(2, -1)
-    assert torch.allclose(za, by_hand * (1 + scale).unsqueeze(1) + shift.unsqueeze(1), atol=1e-6)
+    assert torch.allclose(za, by_hand * (1 + torch.tanh(scale)).unsqueeze(1) + shift.unsqueeze(1), atol=1e-6)
     mixed = on(h, torch.stack([a[0], b[1]]))                            # each window is asked on its own
     assert torch.allclose(mixed[0], za[0]) and torch.allclose(mixed[1], zb[1])
     # the gradient reaches the description through the predictor from the first step, though the gates are zero
     fresh, asked = J.Predictor(config(4)), a.clone().requires_grad_(True)
     fresh(h, asked).pow(2).sum().backward()
     assert fresh.ask_in.weight.grad.abs().sum() > 0 and fresh.ask_out.weight.grad.abs().sum() > 0
+
+
+def test_the_predictor_s_gates_are_bounded_whatever_it_is_asked_with():
+    """Each gate is ``1 + tanh``: between 0 and 2. With a huge summary the output stays finite, and what the
+    gates multiply (the output less its additive shift) is at most 2 x 2 times what the widest-open gates of a
+    linear predictor could give: the predictor's map of the DNA state's absolute values, doubled twice."""
+    torch.manual_seed(0)
+    p = J.Predictor(config(4))
+    with torch.no_grad():
+        p.ask_in.weight.normal_(std=0.3)
+        p.ask_out.weight.normal_(std=0.3)
+    h = torch.randn(2, 9, 12)
+    lin = p.net[0]
+    bound = 2 * (2 * h.abs() @ lin.weight.abs().T + lin.bias.abs()) + 1e-4
+    for size in (1.0, 1e3, 1e6, 1e12):
+        a = size * torch.randn(2, 8)
+        z = p(h, a)
+        shift = p.ask_out(a).chunk(2, -1)[1].unsqueeze(1)
+        assert torch.isfinite(z).all()
+        assert ((z - shift).abs() <= bound + 1e-6 * shift.abs()).all()      # the shift's size, for rounding
+        assert (1 + torch.tanh(p.ask_in(a))).min() >= 0 and (1 + torch.tanh(p.ask_in(a))).max() <= 2
+    fresh = J.Predictor(config(4))                                          # and still the identity at the start
+    assert torch.equal(fresh(h, 1e6 * torch.randn(2, 8)), fresh.net(h))
 
 
 def test_the_kronlstm_predictor_is_asked_at_its_input_and_output_too(monkeypatch):
