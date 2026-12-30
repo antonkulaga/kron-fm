@@ -7233,3 +7233,8 @@ least 2-3 days if you will go out of fable".
 - 30 Dec 10:16: `final-60k` resumed and trains (step 5,350 at 10:11). **12 layers on gene windows + bank 32 ended
   0.5501 at 60,000** (7061260; control `base32-gene-windows-60k` 0.5508): no gain from depth. For tonight's table.
   gpu8 still lent (the loan job at 45 minutes).
+- 30 Dec 10:35: **gpu8 is back** (656708186, the loan job ran 56 minutes). `final-width-512-60k` (7063192) and
+  `final-gw-width-512-12-layers-60k` (7063193) resumed there from their checkpoints; filler pid 1911322 and sweeper
+  pid 1911323 run with all ten nodes. Kit v0.8.35 is held for tonight's 20:13 batch (tooling moves it).
+  Rows added: `final-gw-predictor-reads-before-the-final-norm-60k`, `final-gw-4-candidate-windows-60k`,
+  `onetrack-gw-bank-64-60k`, `allrecomputed-gw-width-512-120k`. Check that they start (`tail Q/fill.log`).
