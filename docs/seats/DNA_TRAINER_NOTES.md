@@ -7142,3 +7142,8 @@ least 2-3 days if you will go out of fable".
   line of each must say `--focus-draws 8: training windows of human`; if not, tell the builder.** Controls: the same
   lists without gene windows (7062521, 7062531) and `base32-gene-windows-60k` (0.5508). Kit v0.8.33 is held for the
   daily batch: take it when the watchdog says so.
+
+- 30 Dec 06:35: **row `gwb-width-512-tiers-cells-32-60k` (7062613) failed: out of memory on an 11 GB card** (10.3 GB
+  in use at about step 700). Width 512 with 32-base cells does not fit a small card: not retried (its id is twice
+  in `Q/retried.txt` so the sweeper leaves it). The other new rows train or load (7062612 cells of 32 at step 750,
+  7062625 bank 64). Gene-windows rows on the one-track lists started: 7062640, 7062641.
