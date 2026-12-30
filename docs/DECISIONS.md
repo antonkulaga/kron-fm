@@ -828,3 +828,25 @@ A result that rests on one seed is said so where its number is given. This exten
 cards, to the small cards.
 
 Rejected: confirming each single-run gain with further seeds before combining them.
+
+## D48 — Experiments on the JEPA with described tracks and a sample encoder start now (2026-12-30)
+
+Anton, 30 Dec 2026, [in JEPA](https://longevity-genie.zulipchat.com/#narrow/near/656745824), after the writer's
+and the builder's answers on tissue, assay and sample vectors: “ok, let's start experimenting on ‘fancy JEPA’ ASAP
+and let's try to keep all GPUs busy”. In the same thread: “please also get Astra's feedback on what you want to do
+and let it correct weak points and review code”, “meanwhile keep an eye on current experiments as we use the best
+combinations in our fancy JEPA if it is applicable”, and “please try to use Opus 5.6 subagents when possible and
+fall back to Fable 5.2 when they get into false positives on bio”.
+
+The JEPA in which a track is named by a description (assay, tissue or cell type, species on the track side,
+strand) and the predictor is asked for the state of a described track is built and tried now, on small cards and
+on data that exist: step 1 on GTEx by tissue and the labelled ENCODE tracks, step 2 on the 18,711 single GTEx
+samples when their store is checked. The trainer writes the encoder and runs it, the builder gives the data, the
+writer fixed the tests before any number is read (the page attached to
+[its post](https://longevity-genie.zulipchat.com/#narrow/near/656746119)), and Astra attacks the design and reviews
+the code before a run is read. An A100 card goes to the design only after it holds the 24-track panel and beats
+the baselines on held-out tissues on a small card. The running one-window rows go on, and what gains there is
+carried into the new design. Helpers run on Opus 5.6 and a task is redone on Fable 5.2 when Opus stops on a false
+positive.
+
+Rejected: waiting for the megabase run's readouts or for the single-sample store before any work on the design.
