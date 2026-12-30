@@ -697,3 +697,30 @@ windows at both checkpoints. These are paired checkpoint comparisons from one ru
 
 The gene results come from the RefSeq entries of the per-species files under
 `$SCRATCH/kron-dna-build/genes-eval/*-v1/jepa300k-long-heads-reading-the-encoder-directly-1mb-{30,50}k.genes.json`.
+
+## 30 Dec, 01:50 CET: the new-data runs at 60,000 steps, and width 512 at a megabase
+
+One-window JEPA, linear predictor, memory of 32 earlier windows, corrected stores with the imputed DNase channels
+masked; the control is the same run without new data; 24-track linear readout, one run each, higher is better
+([the post](https://longevity-genie.zulipchat.com/#narrow/near/656503134)).
+
+| Run | 30,000 steps | 45,000 steps | 60,000 steps | polyA RNA-seq, end | total RNA-seq, end |
+|---|---|---|---|---|---|
+| Control, no new data | 0.497 | 0.529 | 0.534 | 0.352 | 0.392 |
+| Five stores of tracks from raw reads | 0.519 | 0.539 | 0.540 | 0.405 | 0.426 |
+| recount3 GTEx RNA-seq of 31 tissues | 0.498 | 0.525 | 0.524 | 0.362 | 0.376 |
+| RNA-seq of twelve dog tissues | 0.508 | 0.528 | not read yet | | |
+| KronLSTM predictor | 0.436 | 0.457 | 0.462 | 0.303 | 0.315 |
+| KronLSTM predictor and track encoder | 0.413 | 0.439 | 0.436 | 0.199 | 0.265 |
+| 12 memory heads a direction | 0.489 | 0.524 | 0.529 | 0.394 | 0.391 |
+
+- **Corrected:** the lead of the raw-read stores at 30,000 steps (0.022) is 0.006 at the end; only the RNA-seq scores
+  stay ahead. GTEx by tissue and dog RNA-seq: no gain on this score, which may be blind to them.
+- **Width 512 does not fit one A100 card at a megabase** with a memory of 32 windows and the one-track list: out of
+  memory after about 200 steps at a 38.3 GB peak (job 7062042). The megabase run with all the other gains runs at
+  width 384 (job 7062449).
+- Gene-windows variations at 30,000 steps (base 0.5395): width 512 0.554, tighter clipping 0.543, 12 layers 0.542,
+  three quarters of the learning rate 0.538; lower: 1.5 times the learning rate 0.530, a third of the SADL term 0.514,
+  no SADL term 0.517, twice the level term 0.513, track state of width 64 0.514, a floor on every candidate 0.517,
+  12 candidates 0.517, five times the weight decay 0.515, two fifths of the covariance term 0.504, KronLSTM
+  predictor 0.459. Ends at 60,000 steps follow.
