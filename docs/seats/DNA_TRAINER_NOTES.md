@@ -7195,3 +7195,8 @@ least 2-3 days if you will go out of fable".
 - `gwb-*` ends at 60,000 posted (656635181): width 512 with tiers 0.557, clipping 0.554, 1.5x rate 0.553, level
   term 0.549, 0.75x rate 0.544, track state 64 0.542, floor 0.541, KronLSTM predictor 0.496 (control 0.5508).
 - Context past 300,000 tokens: handoff `S/handoff-30dec-0740.md` handed to this seat; clear asked.
+
+- 30 Dec 07:55: **gpu4 is back** (656638058); filler restarted with all ten nodes, pid 131598. Rows for its cards:
+  `final-gw-120k`, `final-gw-12-layers-60k`, `onetrack-gw-12-layers-60k`. The kit's clear stopped twice on this
+  pane; frida asked by direct message to type `/clear` and `/seats:seat dna-trainer`. The handoff's line on gpu4
+  and the filler pid are superseded by this entry.
