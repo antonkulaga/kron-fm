@@ -3187,3 +3187,26 @@ store for every delivered assay the same day; propose data at the scale of thous
 - 2026-12-30 16:37 The Opus helper for the packed read was stopped by the [bio] safeguard before changing anything (third Opus stop on this seat); the same brief runs on Fable now. Context passed 300,000 tokens: reset once this helper and job 7063676 have reported (handoff then).
 
 - 2026-12-30 16:48 **The person at the terminal: Fable runs out soon; complex or mistake-prone tasks wait for Friday (Fable back), the seat may be switched to Sonnet for simple tasks.** Handoff written with a simple list and a waits-for-Fable list (scratchpad handoff2.md, handed to self).
+
+## Until Friday: Sonnet 5.5 or wait
+
+Written 2026-12-30 17:00 on the bosun's word: Fable is used up until Friday 1 Jan 2027 09:00 CET; this seat runs on Sonnet 5.5 until then and works on list 1 only. Jobs already running go on. Unsure means list 2.
+
+### List 1: simple enough for Sonnet 5.5 (a recipe, a script or test checks the result)
+Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the lines).
+1. **Job 7063676** (record of the GTEx single-sample store, every 20th channel compared) is running, due about 17:25. Check: `sacct -j 7063676` COMPLETED, the log ends with "wrote .../binned.json" and a line with the minimum and median correlation and "N tracks under 0.999". Exit 5 means some channels are under 0.999: report the count and the first ten ids, do not fix. Job 7062259 (all channels compared, about two days) stays running and replaces the record at its end.
+2. **Checks, one at a time, after the record exists:** `sbatch samples-check.sbatch` with `--export=ALL,CHECK=cells`, then finite, reader, biology, pooled, encode; then `samples-json.sbatch` with WHICH=samples. Check: each job COMPLETED with exit 0 and its log read the same hour. A failure is reported with the log line, never repaired.
+3. **Masked copy for training:** a job (never the login node; 37,000 hard links) that runs `scripts/kron_dna/mask_channels.py` as `held-out/mask-pooled-2.sbatch` does (copy it to a new file; KRON_FM_DATA must be set): old `rnaseq-recount3-gtex-samples-v1-bin32`, new `rnaseq-recount3-gtex-samples-v1-held-out-masked-20261230-bin32`, channels = the first column of `held-out/held-out-samples.tsv` without its header (1,464 ids). Check: the job's last line prints 1464 masked channels.
+4. **Tell the trainer** (#kron-fm > JEPA): the store, its masked copy, and the list keys from `$SCRATCH/kron-dna-build/jepa-draws-channels/STATE.md`. Say the training list is not built (list 2).
+5. **People and jobs:** answer messages, `watchdog.sh nothing` for job notices, notes current, commit by path with `--only`.
+6. **The Fable helper on the packed read** (branch jepa-draws-channels-of-a-large-store) reports by itself: relay its report to the trainer as received, say it is unreviewed.
+
+### List 2: wait for Friday
+- **Review of the helper's packed-read change** and its tests; then both reading routes on the real store with identical draws; a megabase port of the reader. Needs: branch log, `jepa-draws-channels/STATE.md`, the real store's record.
+- **Next training lists** (needs the label table, the lists of 30 Dec in `move-to-corrected-tracks/`): mask ENCSR794VAJ and ENCSR964OON; mask one side of the 268 doubled PRO-cap tracks (tss890 against procap) and of the 151 doubled ChIP-seq tracks (chip492b against chiphr); the nerve remade by just-pipelines comes with their next table version.
+- **v4 raw-read batch** when just-pipelines' table has all PRO-cap: recipe in `stores-from-raw-reads-v3/STATE.md`; per-experiment remarks are in this file (donor sex of ENCSR407CCJ, ENCSR384HWB, ENCSR179FHG, ENCSR347PQY, ENCSR673CJC; ENCSR516KII with care; ENCSR178XKL each replicate alone).
+- **Held-out donors inside the pooled GTEx RNA and the splice tracks** (Astra's review): rebuild the pooled RNA from training donors; decide about splice. A design choice.
+- **Large new stores:** ChIP-Atlas 5,000 ATAC-seq; mouse recount3; the conservation track; parental-copy tracks for the mouse cross (just-pipelines trial first).
+- **Species table in a test:** mass correction fitted on training orders only; where life history enters the model is the trainer's design.
+- **Open fix:** `species_embedding.shuffled_within` iterates a set (shuffle p-values vary by 0.05).
+- **Any claim for the paper, any reading of an unclear result, any decision about what is held out.**
