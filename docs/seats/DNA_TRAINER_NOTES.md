@@ -7189,3 +7189,9 @@ least 2-3 days if you will go out of fable".
   (`...-and-the-rna-seq-of-20261230-windows-where-genes-are.json`, megabase variant): no A100 card free; the
   megabase run keeps its list until Anton answers 656545088. A 20-step check does not show the peak anyway:
   the check must run about 300 steps.
+
+### 30 Dec, 07:40 CET: second table posted; handoff and clear
+
+- `gwb-*` ends at 60,000 posted (656635181): width 512 with tiers 0.557, clipping 0.554, 1.5x rate 0.553, level
+  term 0.549, 0.75x rate 0.544, track state 64 0.542, floor 0.541, KronLSTM predictor 0.496 (control 0.5508).
+- Context past 300,000 tokens: handoff `S/handoff-30dec-0740.md` handed to this seat; clear asked.
