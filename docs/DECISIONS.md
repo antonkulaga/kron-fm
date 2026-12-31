@@ -902,3 +902,17 @@ runs the per-track render first and stops the post on an error, then the model t
 and `tracks_by_family.json` always come from one pass.
 
 Rejected: keeping the 27-column rank beside the separate columns.
+
+## D52 — Nothing is left out of the benchmark tables for a caveat; it stays in with a warning (2026-12-31)
+
+Anton, 31 Dec 2026, under the benchmark tables, [“Fuck you, do not exclude, just put warnings”](https://longevity-genie.zulipchat.com/#narrow/near/657065553),
+after AlphaGenome 2 had been left out of the medals and the three-test rank because its all-folds model trained on
+chr8/9, the chromosomes the held-out columns use.
+
+A model, run or cell with a caveat (trained on the test chromosomes, trained pair losses on test pairs, scored on only
+part of the tracks) is ranked and medalled like every other and carries a visible warning: ⚠ on the cell and a note
+in the header. This replaces the “no medal” rule for AlphaGenome 2 (D50 keeps showing it on its 14 covered tracks):
+it now takes part in the binding chr8/9, HAR chr8/9 and MFASS ranks and in the medals of each track it covers. The
+first render put it at 12.7 on the three tests and first on 9 of its 14 tracks.
+
+Rejected: leaving a model unranked so the held-out comparison stays clean.
