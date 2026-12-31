@@ -850,3 +850,30 @@ carried into the new design. Helpers run on Opus 5.6 and a task is redone on Fab
 positive.
 
 Rejected: waiting for the megabase run's readouts or for the single-sample store before any work on the design.
+
+## D49 — The model table carries a rank over 27 columns, each of the 24 tracks one column (2026-12-31)
+
+Anton, 31 Dec 2026, [in general chat](https://longevity-genie.zulipchat.com/#narrow/near/657040087), after AlphaGenome 1
+led on the 24 tracks yet ranked 15.7 in the table: “All of them must be columns”, and, asked whether the 24 tracks
+count as one column or as 24, [“obviously 2”](https://longevity-genie.zulipchat.com/#narrow/near/657040633).
+
+The model table has a second rank column: the mean rank over binding chr8/9, HAR chr8/9, MFASS and each of the 24
+held-out tracks, among the models that have all of them. The first rank column (the three held-out tests) still sets
+the row order until Anton says to switch. On the first render AlphaGenome 1 moved from 15.7 to 5.8, among our best
+four (4.5 to 5.6).
+
+Rejected: one 24-track mean as a single column of the rank.
+
+## D50 — AlphaGenome is run once and its saved scores are reused on the board (2026-12-31)
+
+Anton, 31 Dec 2026, [in general chat](https://longevity-genie.zulipchat.com/#narrow/near/657053324), after the table
+printed “not run” for AlphaGenome cells whose scores exist: “for AlphaGenome we just have to run things once and
+reuse”.
+
+An AlphaGenome score is computed once per panel and read from its saved file by every later render of the model
+table and the per-track table. A cell says “not run” only when no saved score exists. AlphaGenome 1 and 2 are shown
+on every panel they have scores for: AlphaGenome 2 on the 14 of the 24 tracks it covers (all but the 10 PRO-cap
+tracks), flagged as trained on chr8/9 and never ranked, with the mean over those same 14 tracks beside AlphaGenome 1
+(0.703), the other models and its own (0.754); the gene-finding cells of both say that AlphaGenome has no gene output.
+
+Rejected: re-running AlphaGenome for each new table, and leaving its covered cells blank.
