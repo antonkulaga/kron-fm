@@ -894,4 +894,11 @@ loop posts both tables in parts and attaches the wide HTML on every update; it a
 row order and track column order) and the per-track scores with their steps and ranks at full precision
 (`tracks_by_family.json`) for the HTML builder.
 
+The model name is long (Anton, [657058647](https://longevity-genie.zulipchat.com/#narrow/near/657058647): “the model
+naming is too long, can we have an additional column with maybe the architecture ... it must also be frozen”): the
+wide HTML shows a short model name, with the checkpoint under it, and an Architecture column, both frozen with the
+header row; the long description stays available in the file. The posts in the topic keep the long names. The loop
+runs the per-track render first and stops the post on an error, then the model table, so both tables, `board_rows.json`
+and `tracks_by_family.json` always come from one pass.
+
 Rejected: keeping the 27-column rank beside the separate columns.
