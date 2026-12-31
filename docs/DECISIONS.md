@@ -877,3 +877,21 @@ tracks), flagged as trained on chr8/9 and never ranked, with the mean over those
 (0.703), the other models and its own (0.754); the gene-finding cells of both say that AlphaGenome has no gene output.
 
 Rejected: re-running AlphaGenome for each new table, and leaving its covered cells blank.
+
+## D51 — The tracks are 24 separate columns and no rank is averaged over them; amends D49 (2026-12-31)
+
+Anton, 31 Dec 2026, in general chat, after the 27-column rank and the first wide HTML:
+[“I told to give 25 tracks separately and not average their rank”](https://longevity-genie.zulipchat.com/#narrow/near/657057445),
+then [“please generate html properly with 25 tracks as separate columns and no averaging their rating, and
+automate it”](https://longevity-genie.zulipchat.com/#narrow/near/657057955), then [“I could confuse 24 with 25”](https://longevity-genie.zulipchat.com/#narrow/near/657058442):
+the panel has 24 tracks.
+
+The model table shows each of the 24 held-out tracks as its own column, the top three marked per column, and carries
+no rank, mean rank or mean score over the tracks: the 27-column rank of D49 is removed, and so are the track mean
+in the model table and the mean rows in the per-track table. The first rank column (binding chr8/9, HAR chr8/9,
+MFASS) still sets the row order. AlphaGenome 2 shows its 14 covered tracks, flagged as trained on chr8/9. The board
+loop posts both tables in parts and attaches the wide HTML on every update; it also writes `board_rows.json` (model
+row order and track column order) and the per-track scores with their steps and ranks at full precision
+(`tracks_by_family.json`) for the HTML builder.
+
+Rejected: keeping the 27-column rank beside the separate columns.
