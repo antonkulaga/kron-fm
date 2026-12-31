@@ -916,3 +916,16 @@ it now takes part in the binding chr8/9, HAR chr8/9 and MFASS ranks and in the m
 first render put it at 12.7 on the three tests and first on 9 of its 14 tracks.
 
 Rejected: leaving a model unranked so the held-out comparison stays clean.
+
+## D53 — Encoder steps and head steps are separate columns (2026-12-31)
+
+Anton, 31 Dec 2026, [“this stuff confusing we have to clearly separate them”](https://longevity-genie.zulipchat.com/#narrow/near/657077810),
+read with Astra's explanation just above it that "300k" in a model name is the JEPA pretraining steps of the encoder and
+the heads have their own step counter.
+
+A benchmark row shows two counts in two columns: the encoder's JEPA pretraining steps, and the head steps (a run
+trained as one model shows "one model" in the first and its steps in the second). Model names carry no step count. The
+DNA window length sits under Architecture. Applies to the compact post (this seat) and the HTML download (Astra).
+
+Rejected: the step appended to the model name (it was read as one number); splitting the table into JEPA and
+from-scratch blocks (not asked for; Anton had not said which separation he meant, and he answered Astra's two-counter reading).
