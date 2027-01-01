@@ -3236,3 +3236,7 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
 - Context is very large: reset after the reviewer reports.
 
 - 2027-01-01 17:13 Longer ENCODE text lines handed to the trainer (fancy-jepa/tracks-of-the-one-window-list-text-long.tsv, 12,186 rows; ENCODE records fetched by job 7065387). Next for text: article text (thin for ENCODE), MitoAge traits Anton named.
+
+- 2027-01-01 17:23 **Review of 52d609d done (Fable reviewer): safe with named limits; reported 657863983.** Real store: packed = dense 56 of 56 windows, cells = table 56 of 56, no masked channel drawn, 300-step run on a 2080 Ti works (0.74 s a step, 6.3 GB card, 3.3 GB host). Limits: no test calls train(); probes and start statistics read dense; megabase code not wired; --fuse without --labels makes each sample its own group; mixed list and batch above 1 not tried on real data; the route rule's rates did not match (table faster at 131 kb today). Files: $SCRATCH/kron-dna-build/jepa-draws-channels/review-52d609d/.
+- **Anton (657863160): metadata of other species' samples was never resolved; resolve it from ENA, GEO, papers.** One Fable helper runs: $SCRATCH/kron-dna-build/fancy-jepa/non-human-metadata/ (table non-human-tracks-sample-metadata.tsv with text_sample and text_study). Answered him (reply under 657863160). When it reports: check a few lines against the archive myself, hand to the trainer.
+- Then: new stores for more species with the same tissues (mouse recount3, cross-species sets of the 30 Dec count), the next lists, v4.
