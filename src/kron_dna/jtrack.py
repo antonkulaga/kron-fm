@@ -1669,13 +1669,14 @@ class DescribedTracks:
             out[self.first[t] + self.step[t] * np.arange(self.sub[t])] = self.text[t]
         return out
 
-    def draw(self, rng: np.random.Generator, k: int, focused: float = 0.5, covered: np.ndarray | None = None
-             ) -> np.ndarray:
+    def draw(self, rng: np.random.Generator, k: int, focused: float = 0.5, covered: np.ndarray | None = None,
+             store: np.ndarray | None = None, store_share: float | None = None) -> np.ndarray:
         """:meth:`draw_flagged`'s tracks alone."""
-        return self.draw_flagged(rng, k, focused, covered)[0]
+        return self.draw_flagged(rng, k, focused, covered, store, store_share)[0]
 
     def draw_flagged(self, rng: np.random.Generator, k: int, focused: float = 0.5,
-                     covered: np.ndarray | None = None) -> tuple[np.ndarray, bool]:
+                     covered: np.ndarray | None = None, store: np.ndarray | None = None,
+                     store_share: float | None = None) -> tuple[np.ndarray, bool]:
         """The tracks of one window, increasing: at most ``k`` of those that can be drawn and, with ``covered``
         (``[columns]`` bool, :meth:`TrackTable.read`'s), that the window measures; all of them when they are
         fewer. With probability ``focused`` the draw is *focused*: one of the focus fields (tissue, assay) is
@@ -1683,8 +1684,32 @@ class DescribedTracks:
         random (each value the same chance, however many tracks it has; ``unknown`` is no value), and the draw
         is among the tracks with it. Otherwise, and when no value is shared, it is uniform over the tracks.
         Never a held-out track, whatever ``covered`` says. With the tracks comes whether the draw was focused
-        in fact (false for one that was meant to be and found no shared value)."""
+        in fact (false for one that was meant to be and found no shared value).
+
+        ``store`` (``[tracks]`` bool) with ``store_share`` P (--drawn-store-share; None: the draw above, number
+        for number): the tracks of the stores that draw channels get a part of the window of their own.
+        ``P * k`` of the ``k`` places are theirs (a whole number where ``P * k`` is one; else the next one up
+        with the chance of the fraction, so a single-track window, ``k`` = 1, is such a track with chance P),
+        taken uniformly among those of them that can be drawn and that the window measures, which are the
+        channels the store drew for this window; fewer when the store offers fewer. The places left go to the
+        other tracks by the rule above, focus included: a focused draw narrows the other tracks alone, and may
+        fill fewer places than it has. A window whose other tracks are none gives every place to the store's."""
         ok = self.eligible if covered is None else self.eligible & np.asarray(covered, dtype=bool)[self.first]
+        if store is not None and store_share is not None:
+            mine = np.flatnonzero(ok & store)
+            ok = ok & ~store
+            want = float(store_share) * int(k)
+            m = int(np.floor(want + 1e-9))
+            if want - m > 1e-9:
+                m += int(rng.random() < want - m)
+            m = min(m, len(mine), int(k)) if ok.any() else min(len(mine), int(k))
+            if len(mine) > m:
+                mine = rng.choice(mine, m, replace=False)
+            k = int(k) - len(mine)
+            if k == 0:                                 # no place left for another track: none is drawn
+                return np.sort(mine), False
+        else:
+            mine = None
         pool, narrowed = np.flatnonzero(ok), False
         if rng.random() < focused:
             shared = []
@@ -1699,6 +1724,8 @@ class DescribedTracks:
                 narrowed = True
         if len(pool) > k:
             pool = np.sort(rng.choice(pool, int(k), replace=False))
+        if mine is not None:
+            pool = np.sort(np.concatenate([mine, pool]))
         return pool, narrowed
 
     def take(self, x: np.ndarray, covered: np.ndarray, tracks: np.ndarray, k: int

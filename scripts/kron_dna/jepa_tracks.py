@@ -347,20 +347,38 @@ def collate(items):
 
 
 def with_draw(read: tuple, tracks, rng: np.random.Generator, k: int, focused: float,
-              counts: list | None = None, room: int | None = None) -> tuple:
+              counts: list | None = None, room: int | None = None, store=None, store_share: float | None = None
+              ) -> tuple:
     """A window as ``Source.read`` gave it, with the tracks drawn for it (described tracks,
     :class:`kron_dna.jtrack.DescribedTracks`): the table becomes the drawn tracks' columns alone, ``covered``
     says which of those count, and the columns' numbers come last. The whole table is read first and the drawn
     columns taken from it; past this point nothing has the table's width. ``counts``, when given, gets
     ``(the draw was focused, the number of tracks drawn)`` appended, for the training log. ``room``: the
     tracks the window has room for, when that is more than the ``k`` drawn (a single-track window of a run
-    that draws many: it stacks with the others, and the columns past the one track are padding)."""
+    that draws many: it stacks with the others, and the columns past the one track are padding). ``store``
+    and ``store_share`` (--drawn-store-share): :meth:`kron_dna.jtrack.DescribedTracks.draw_flagged`'s."""
     codes, x, cov, *rest = read
-    drawn, narrowed = tracks.draw_flagged(rng, k, focused, cov)
+    drawn, narrowed = tracks.draw_flagged(rng, k, focused, cov, store, store_share)
     if counts is not None:
         counts.append((narrowed, len(drawn)))
     xk, picked, ok = tracks.take(x, cov, drawn, k if room is None else room)
     return (codes, xk, ok, *rest, picked)
+
+
+def store_tracks_of(tables: dict, desc: dict) -> dict:
+    """Per described source whose table has a store that draws channels: ``[tracks]`` bool, the tracks of those
+    stores, in :class:`kron_dna.jtrack.DescribedTracks`' order (a store's channels in a row, store after store).
+    A source without such a store has no entry."""
+    out = {}
+    for n, d_ in desc.items():
+        tb_ = tables[n]
+        if not tb_.draws:
+            continue
+        at, mine = np.cumsum([0, *tb_.channels]), np.zeros(len(d_.first), dtype=bool)
+        for i_ in tb_.draws:
+            mine[at[i_]:at[i_ + 1]] = True
+        out[n] = mine
+    return out
 
 
 def collate_drawn(items):
@@ -535,6 +553,14 @@ def train(out: Path,
                                                            "state and the predictor is asked for one described "
                                                            "track, as a test asks it. The other steps draw "
                                                            "--draw-tracks. 0: never, as every run so far"),
+          drawn_store_share: float = typer.Option(
+              None, help="--describe-tracks, for a described source with a store that draws channels (draw in "
+                         "--sources): this share of a training window's drawn tracks is taken from the channels "
+                         "that store drew for the window, uniformly, and the rest from the other tracks by the "
+                         "usual rule (a focused draw narrows those alone). 0.5 with --draw-tracks 64: 32 and "
+                         "at most 32. A single-track window (--single-ask-share) is such a channel with this "
+                         "chance. Training windows only: the held-out and calibration windows keep the usual "
+                         "draw. Unset: one draw among all the tracks, as before"),
           description_vectors: Path = typer.Option(None, help="--describe-tracks: a file with one fixed vector "
                                                               "per track (make_description_vectors.py: .npz with "
                                                               "keys and vectors, and its sidecar FILE.json). A "
@@ -587,6 +613,10 @@ def train(out: Path,
                                  "--describe-tracks")
     if not 0.0 <= single_ask_share <= 1.0:
         raise typer.BadParameter("--single-ask-share is a share, in [0, 1]")
+    if drawn_store_share is not None and not describe_tracks:
+        raise typer.BadParameter("--drawn-store-share goes with --describe-tracks")
+    if drawn_store_share is not None and not 0.0 <= drawn_store_share <= 1.0:
+        raise typer.BadParameter("--drawn-store-share is a share, in [0, 1]")
     if description_vectors_only and not description_vectors:
         raise typer.BadParameter("--description-vectors-only goes with --description-vectors")
     if describe_tracks:                              # which sources' tracks have descriptions, and what they are
@@ -616,6 +646,14 @@ def train(out: Path,
             raise typer.BadParameter(f"--describe-tracks: {e}") from e
         if not desc:
             raise typer.BadParameter(f"--describe-tracks: {describe_tracks} has no row for any source of the list")
+    # --drawn-store-share: per described source with a store that draws channels, which of its tracks are such
+    # a store's (one entry a track, DescribedTracks' order). Empty without the option: the draw as it was
+    store_tracks: dict = {}
+    if drawn_store_share is not None:
+        store_tracks = store_tracks_of({n_: srcs[n_].table for n_ in desc}, desc)
+        if not store_tracks:
+            raise typer.BadParameter("--drawn-store-share: no described source of the list has a store that "
+                                     "draws channels (draw in --sources)")
     dcfg = dna_recipe(d_model, n_layers, cell, n_heads, head_dim, tiers, window)
     jts = {n: J.JTrackConfig(channels=s_.table.features, stores=s_.table.names,
                              signed=s_.table.signed if any(s_.table.signed) else [], d_dna=d_model, d_z=d_z, cell=cell,
@@ -742,7 +780,7 @@ def train(out: Path,
                                  tissue_key_map=str(tissue_key_map) if tissue_key_map else None,
                                  tissue_keys_mapped=sum("tissue_key" in r_ for rows_ in rows_of.values()
                                                         for r_ in rows_) if key_map else 0,
-                                 single_ask_share=single_ask_share,
+                                 single_ask_share=single_ask_share, drawn_store_share=drawn_store_share,
                                  description_vectors=text_file) if desc else None,
                   readout_weight=readout_weight, readout_cells=readout_cells,
                   encoder=dict(d_model=d_model, n_layers=n_layers, n_heads=n_heads, head_dim=head_dim, tiers=tiers,
@@ -794,6 +832,12 @@ def train(out: Path,
         if single_ask_share:
             say(f"described tracks: in {single_ask_share:g} of the steps every window draws one track: the target "
                 f"is that track's state and the predictor is asked for it alone")
+        if drawn_store_share is not None:
+            say(f"described tracks: in a training window of a source with a store that draws channels "
+                f"({', '.join(store_tracks)}), {drawn_store_share:g} of the tracks drawn are that store's channels "
+                f"of the window ({drawn_store_share * draw_tracks:g} of {draw_tracks}), the rest from the other "
+                f"tracks; a single-track window is such a channel with that chance; held-out and calibration "
+                f"windows keep the draw among all tracks")
         for n_ in names:
             say(f"described tracks: {n_}: " + (f"first layer from descriptions; {desc[n_].words()}" if n_ in desc
                                                else "the linear map of all its channels, as before (no row in "
@@ -830,16 +874,21 @@ def train(out: Path,
                                    normalised=normalised, **more)
         return trk[n](x.to(dev), cov.to(dev), normalised=normalised, **more)
 
-    def batch_of(n: str, reads_: list, rng: np.random.Generator, counts: list | None = None, single: bool = False):
+    def batch_of(n: str, reads_: list, rng: np.random.Generator, counts: list | None = None, single: bool = False,
+                 training: bool = False):
         """A batch of a source's windows; where its tracks are described, each with its own draw of them
         (``counts``: :func:`with_draw`'s). ``single``: one track a window (--single-ask-share), in the room of
-        --draw-tracks."""
+        --draw-tracks. ``training``: a training batch, whose draw follows --drawn-store-share where the source
+        has a store that draws channels (the held-out and calibration batches keep the draw among all tracks)."""
         if n not in desc:
             return collate(reads_)
+        more = (dict(store=store_tracks[n], store_share=drawn_store_share)
+                if training and n in store_tracks else {})
         if single:
-            return collate_drawn([with_draw(r_, desc[n], rng, 1, focused_draws, counts, room=draw_tracks)
+            return collate_drawn([with_draw(r_, desc[n], rng, 1, focused_draws, counts, room=draw_tracks, **more)
                                   for r_ in reads_])
-        return collate_drawn([with_draw(r_, desc[n], rng, draw_tracks, focused_draws, counts) for r_ in reads_])
+        return collate_drawn([with_draw(r_, desc[n], rng, draw_tracks, focused_draws, counts, **more)
+                              for r_ in reads_])
 
 
     vrng = np.random.default_rng(10_000 + seed)
@@ -967,9 +1016,9 @@ def train(out: Path,
             # the tracks the window then measures); a source that draws none takes no number from it
             reads_ = [srcs[n].read(o, bool(rng.integers(2)), rng, packed=True) for o in offs]
             if single:
-                item = (n, batch_of(n, reads_, rng, single=True), [("single", 1)] * len(offs))
+                item = (n, batch_of(n, reads_, rng, single=True, training=True), [("single", 1)] * len(offs))
             else:
-                item = (n, batch_of(n, reads_, rng, counts), counts)
+                item = (n, batch_of(n, reads_, rng, counts, training=True), counts)
             item = (*item, tally_of(n, item[1]))
             del reads_
             while not stop.is_set():
