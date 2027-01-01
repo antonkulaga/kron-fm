@@ -3253,3 +3253,20 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
 - **Context is far past 300,000 tokens: hand off and clear once the helper has reported.**
 
 - 2027-01-01 18:52 just-pipelines (657894299): table at 981 experiments, 6,111 tracks; 101 new (90 use, 10 with care); leave out ENCSR818JGZ (DNase limb, not judged); eCLIP ENCSR734ZHL (UTP3, K562) and ENCSR916SRV (TBRG4, HepG2): replicates disagree, do not use either replicate alone; GRSF1 and FASTKD2 usable, much signal on the mitochondrial genome. For the v4 batch. Trainer (657886152): single-sample run 7065520 started 18:14 on branch jepa-single-samples-described-by-text (merge 5425f0d); only about 3 of 64 drawn tracks a window are single samples, a second run reserves half.
+
+### Added at 2027-01-02 00:08 CET: night of 1 to 2 Jan
+
+- The rebuild helper ended its turn while its chain was stuck: the sum of adipose tissue had failed on a uv cache
+  symlink error, so the cell jobs could never start. I cancelled my two stuck jobs and resubmitted the sum (7065778),
+  the cell jobs (7065779, 7065780) and the assemble-check-record job (7065781). Work folder and exact lines:
+  `$SCRATCH/kron-dna-build/recount3-gtex-store/STATE.md`, heading "Pooled store v2: training donors only".
+  Still to run after 7065781: check-v2.sbatch five times, check-extra-v2.sbatch CHECK=donors and CHECK=compare,
+  samples-json-v2.sbatch, held-out/mask-pooled-v2.sbatch; then my own count of held-out donors, then Astra and the trainer.
+- just-pipelines (DM, 1 Jan 19:35): its table holds 983 experiments; all 243 eCLIP experiments are finished. New
+  remarks for the v4 raw-read batch: TBRG4 in HepG2 (ENCSR916SRV) for the mitochondrial genome only; FAM120A in HepG2
+  (ENCSR987NYS) only the places both replicates have; STAU2 in HepG2 (ENCSR979EWD) usable but less deep than ENCODE's
+  own track; the limb DNase-seq ENCSR818JGZ has not finished: leave it out.
+- Kit release v0.8.54: I ran the take as the wake line asked; it is held for the daily batch of 2 Jan 10:05 CET, and
+  the watchdog says when to run `move-to-tag.py --take` again.
+- Trainer (JEPA topic, 1 Jan 21:25): two text runs use my non-human sample lines and study text; readouts in the
+  morning of 2 Jan. Nothing asked of me.
