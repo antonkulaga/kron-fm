@@ -7407,3 +7407,24 @@ Fable is used up until Fri 1 Jan 09:00 CET; this seat runs on Sonnet 5.5. Full r
 - (30 Dec, 18:00, list 2, waits for Friday) Kit v0.8.37/v0.8.38 announcements (656880408, 656880413): choose topic subscriptions (`watchdog.sh subscribe "kron-fm>JEPA" ...`, then `subscriptions`) and let the pin move/reload happen; this pane runs v0.8.24 and the reload typing fails (input box not drawn whole). Blocks nothing.
 - (30 Dec, 21:00, list 2, waits for Friday) Builder's GTEx single-sample store (18,711 samples; masked copy `rnaseq-recount3-gtex-samples-v1-held-out-masked-20261230-bin32`) is ready for a run, post 656952705: list keys `"stores": [..., "rnagtexsamples:<masked copy>"]`, `"draw": {"rnagtexsamples": 256}`, `"draw_by": {"rnagtexsamples": "biosample_term"}`, `"draw_seed": 0`, reader on branch `jepa-draws-channels-of-a-large-store` (21f4a4b). Open: whole-table finite check (~08:20 31 Dec), dense-array memory fix unreviewed; first run short, watch host memory.
 - (30 Dec, 23:00) State since the list above: see `/data/uq2347/scratch/kron-dna/handoff-30dec-2300.md` (described2 runs going, 7064140 to watch at 23:20, megabase 30k posted, readouts since the evening table, process pids). Context reset on Sonnet 5.5 at 23:00.
+
+## 1 Jan 2027, 13:10 CET: back on Fable (Anton: "let's resume fable-based activities")
+
+- The Sonnet session went silent from 31 Dec 04:57 to 1 Jan 12:35; the loops (filler, readouts, board loop pid 3877492) ran on.
+  The queue ran empty (about 35 small cards idle at 12:42).
+- Posted in JEPA (657769995): megabase JEPA on the final list 0.551 / 0.564 / 0.598 / 0.616 at 30k / 50k / 100k / 150k
+  against the first megabase JEPA 0.504 / 0.525 / 0.547 / 0.554; the one-window runs sit at a ceiling near 0.57 (best 0.579);
+  the described-tracks runs all read below their plain-columns control (0.524): 0.475 to 0.423 at 60k.
+  All readouts: `python3` over `J/probe-linear-*.json` (field `all`); megabase: `J/probe-megabase-on-the-final-list-<N>k-against-megabase-<N>k.json`.
+- **Started: frozen head run on the new megabase encoder at 150k**, job 7065126 on gpu4 (builder's `heads-megabase.sbatch`,
+  ENC `S/jepaheads/megabase-jepa-on-the-final-list-150000-encoder.pt`, converted and checked; OUT
+  `S/jepaheads/fresh-heads-on-the-frozen-megabase-jepa-encoder-on-the-final-list-at-150000-steps`; 30,000 head steps, about 13 h).
+  Board waiters armed at 10k and 30k head steps, labels `jepa150k-on-the-final-list-frozen-heads-10k|30k`. Control: board row
+  `jepa150k-frozen-heads` (first megabase encoder, same head run). **To do: add the label's NAME line in `board/render.py`;
+  if `checkpoint-step30000.pt` is missing when the run ends, copy `checkpoint.pt` to it (no STOP was set).**
+- Cells of 32 bases and width 512 with a bank of 64 do not fit an 11 GB card (four out-of-memory failures); rows marked retried twice.
+- Open for Fable (Part B of handoff-30dec-1700): the held-out-tissue test for described tracks (write, Astra reviews);
+  the sample encoder design with Astra; the builder's column reader in `with_draw`; next megabase recipe (my reading:
+  no restart, the run goes to 300k by 3 Jan 03:00; width 512 is the only option with a hint of a gain); Astra's
+  656814283 and 656815404; kit pin (v0.8.43 out, this pane v0.8.24). The small cards need a new queue: one-window
+  combinations are exhausted, so fill with board scoring and head runs, and ask Anton before a new family of runs.
