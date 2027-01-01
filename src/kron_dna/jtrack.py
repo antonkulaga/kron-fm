@@ -1821,7 +1821,7 @@ class DescribedInput(nn.Module):
     has no text part."""
 
     def __init__(self, vocab: TrackVocab | dict, width: int, out: int, hidden: int = 0, subs: int = 1,
-                 text: int = 0, text_only: bool = False) -> None:
+                 text: int = 0, text_only: bool = False, text_alone: bool = False) -> None:
         super().__init__()
         self.vocab = vocab if isinstance(vocab, TrackVocab) else TrackVocab.from_dict(vocab)
         self.width, self.out, self.hidden, self.subs = int(width), int(out), int(hidden), int(subs)
@@ -1848,12 +1848,17 @@ class DescribedInput(nn.Module):
         with torch.no_grad():        # one track's weight: root mean square FIRST_STD, which is the spread per
             g = torch.Generator().manual_seed(0)               # unit of its unit-variance values times the weight
             self.scale_to_(self.map(torch.randn(4096, self.width, generator=g)).pow(2).mean().sqrt())
-        self.text_dim, self.text_only = int(text), bool(text_only)
+        # ``text_alone``: no field's lookup vector enters the sum, so a track is known through its text vector alone
+        # (the lookup tables stay in the module, unused, so that the weights drawn for the rest do not move). The
+        # map then starts at the size of a whole description. Tracks with one and the same line are one track.
+        self.text_dim, self.text_alone = int(text), bool(text_alone)
+        self.text_only = bool(text_only) or self.text_alone
         if self.text_only and not self.text_dim:
-            raise ValueError("text_only goes with text vectors")
+            raise ValueError("text_only goes with text vectors (text_alone too)")
         if self.text_dim:                              # built last: everything above draws the weights it drew
             self.text_map = nn.Linear(self.text_dim, self.width, bias=False)
-            nn.init.normal_(self.text_map.weight, std=1.0 / math.sqrt(self.text_dim * len(self.vocab.fields)))
+            nn.init.normal_(self.text_map.weight, std=1.0 / math.sqrt(
+                self.text_dim * (1 if self.text_alone else len(self.vocab.fields))))
             self.register_buffer("text_mean", torch.zeros(self.text_dim))
             self.register_buffer("text_scale", torch.ones(()))
             self.register_buffer("text_table", torch.zeros(1, self.text_dim), persistent=False)
@@ -1891,7 +1896,7 @@ class DescribedInput(nn.Module):
                 raise ValueError("the training tracks' text vectors are all the same")
             self.text_mean.copy_(mean.float())
             self.text_scale.copy_(scale.float())
-        return dict(width=self.text_dim, only=self.text_only, rows=int(table.shape[0]) - 1,
+        return dict(width=self.text_dim, only=self.text_only, alone=self.text_alone, rows=int(table.shape[0]) - 1,
                     training_rows=None if training is None else int(len(rows)), scale=float(self.text_scale),
                     norm_of_the_centre=float(self.text_mean.norm()))
 
@@ -1906,6 +1911,10 @@ class DescribedInput(nn.Module):
         w = self.emb[f].weight
         return torch.cat([w, torch.stack(list(self.extra[f]))]) if len(self.extra[f]) else w
 
+    def text_record(self) -> dict:
+        """What a checkpoint says of its text vectors (``alone`` only when set: earlier checkpoints lack it)."""
+        return dict(width=self.text_dim, only=self.text_only, **(dict(alone=True) if self.text_alone else {}))
+
     def describe(self, index: torch.Tensor, text: torch.Tensor | None = None) -> torch.Tensor:
         """Descriptions ``[..., desc_width]`` of vocabulary indices ``[..., fields]``; with text vectors, of
         those and the tracks' rows ``text`` ``[...]`` in the table of text vectors (required then: a description
@@ -1915,7 +1924,7 @@ class DescribedInput(nn.Module):
         if text is None:
             raise ValueError("this first layer describes tracks with text vectors: give the tracks' rows")
         return sum([F.embedding(index[..., i], self.vectors(f)) for i, f in enumerate(self.vocab.fields)
-                    if not (self.text_only and f == "tissue")], self.text_part(text))
+                    if not (self.text_alone or (self.text_only and f == "tissue"))], self.text_part(text))
 
     def asked(self, index: torch.Tensor, weight: torch.Tensor, text: torch.Tensor | None = None) -> torch.Tensor:
         """The summary of a window's drawn tracks, ``[B, desc_width]``: the mean of ``ask(d_t)`` over them, with
@@ -1956,7 +1965,7 @@ def described_state(first: DescribedInput) -> dict:
     first.fold_()
     return dict(vocab=first.vocab.to_dict(), width=first.width, out=first.out, hidden=first.hidden,
                 subs=first.subs, state=first.state_dict(),
-                **(dict(text=dict(width=first.text_dim, only=first.text_only)) if first.text_dim else {}))
+                **(dict(text=first.text_record()) if first.text_dim else {}))
 
 
 def described_from(saved: dict) -> DescribedInput:
@@ -1965,7 +1974,8 @@ def described_from(saved: dict) -> DescribedInput:
     gives it the file's vectors again."""
     text = saved.get("text") or {}
     first = DescribedInput(saved["vocab"], saved["width"], saved["out"], saved["hidden"], saved["subs"],
-                           text=int(text.get("width", 0)), text_only=bool(text.get("only", False)))
+                           text=int(text.get("width", 0)), text_only=bool(text.get("only", False)),
+                           text_alone=bool(text.get("alone", False)))
     first.load_state_dict(saved["state"])
     return first
 

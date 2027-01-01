@@ -568,6 +568,9 @@ def train(out: Path,
                                                               "vectors plus a learned linear map of its text "
                                                               "vector, centred and scaled by statistics of the "
                                                               "tracks training can draw. Default: none"),
+          description_text_alone: bool = typer.Option(False, help="--description-vectors: leave every field's "
+                                                                  "lookup vector out, so a track is described "
+                                                                  "by its text vector alone. Default: off"),
           description_vectors_only: bool = typer.Option(False, help="--description-vectors: leave the tissue's "
                                                                     "lookup vector out of the description, so "
                                                                     "the tissue is known through the text vector "
@@ -617,8 +620,8 @@ def train(out: Path,
         raise typer.BadParameter("--drawn-store-share goes with --describe-tracks")
     if drawn_store_share is not None and not 0.0 <= drawn_store_share <= 1.0:
         raise typer.BadParameter("--drawn-store-share is a share, in [0, 1]")
-    if description_vectors_only and not description_vectors:
-        raise typer.BadParameter("--description-vectors-only goes with --description-vectors")
+    if (description_vectors_only or description_text_alone) and not description_vectors:
+        raise typer.BadParameter("--description-vectors-only and --description-text-alone go with --description-vectors")
     if describe_tracks:                              # which sources' tracks have descriptions, and what they are
         if fuse or readout_weight or track_kind not in ("conv", "kronlstm"):
             raise typer.BadParameter("--describe-tracks goes with --track-kind conv or kronlstm, without --fuse "
@@ -673,7 +676,7 @@ def train(out: Path,
         first = J.DescribedInput(vocab, describe_width, track_width, describe_hidden,
                                  max(d_.width for d_ in desc.values()),
                                  text=int(text_rows.shape[1]) if text_rows is not None else 0,
-                                 text_only=description_vectors_only).to(dev)
+                                 text_only=description_vectors_only, text_alone=description_text_alone).to(dev)
         for n, d_ in desc.items():
             trk[n].describe(*d_.columns())
         if text_rows is not None:
@@ -731,8 +734,7 @@ def train(out: Path,
                 raise typer.BadParameter(f"{ck} was trained with another vocabulary of descriptions than "
                                          f"{describe_tracks} gives" + (f"; values it has no vector for: {new}"
                                                                        if new else ""))
-            if (s["describe"].get("text") or None) != (dict(width=first.text_dim, only=first.text_only)
-                                                       if first.text_dim else None):
+            if (s["describe"].get("text") or None) != (first.text_record() if first.text_dim else None):
                 raise typer.BadParameter(f"{ck} was trained with other description vectors (or without, or "
                                          f"with another --description-vectors-only): {s['describe'].get('text')}")
             if first.text_dim:
@@ -827,7 +829,8 @@ def train(out: Path,
                 f"{text_file['sidecar']['date']}), {text_file['width']} wide, for {text_file['rows']} tracks; centred and "
                 f"divided by {text_file['scale']:.4f}, both from the {text_file['training_rows']} tracks training "
                 f"can draw; a description is the sum over "
-                + (", ".join(f_ for f_ in fields if f_ != "tissue") + " and the mapped text vector (no tissue "
+                + ("the mapped text vector alone (no lookup vector of any field)" if description_text_alone else
+                   ", ".join(f_ for f_ in fields if f_ != "tissue") + " and the mapped text vector (no tissue "
                    "lookup vector)" if description_vectors_only else "its fields plus the mapped text vector"))
         if single_ask_share:
             say(f"described tracks: in {single_ask_share:g} of the steps every window draws one track: the target "

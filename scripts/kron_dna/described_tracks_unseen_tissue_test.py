@@ -535,7 +535,7 @@ def track_descriptions(first: J.DescribedInput, index: torch.Tensor, replace: di
     for i, f in enumerate(first.vocab.fields):
         if replace and f in replace:
             parts.append(replace[f])
-        elif not (first.text_only and f == "tissue"):
+        elif not (getattr(first, "text_alone", False) or (first.text_only and f == "tissue")):
             parts.append(F.embedding(index[:, i], first.vectors(f)))
     return sum(parts)
 
