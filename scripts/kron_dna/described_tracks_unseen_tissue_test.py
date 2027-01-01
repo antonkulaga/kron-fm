@@ -30,8 +30,14 @@ What it does, in the page's order:
    signal over all bins pooled, and the same after the measured mean across training tissues is subtracted from
    both (the tissue-specific part). Intervals: the held-out windows resampled.
 
-``--tissue-vectors-file`` is the hook of a later variant (a tissue's vector read from a per-track file of text
-embeddings instead of the lookup table): see :func:`tissue_vectors_from_file` and :func:`track_descriptions`.
+A run trained with ``--tissue-key-map`` is read with the same map (from its record): a held-out tissue whose
+key the map sends to a key that training drew is then the *trained* case with no alias given.
+
+A run trained with ``--description-vectors`` (a fixed text vector per track beside the lookup vectors) is read
+with the same file, or with ``--tissue-vectors-file`` (another file from the same model and template, which may
+describe tracks the run's file lacked): :func:`tissue_vectors_from_file` and :func:`track_descriptions`. With
+``--description-vectors-only`` the tissue is known through the text vector alone, and a held-out tissue is a third
+case, *described by text*: nothing is fitted, whether or not training drew the tissue.
 """
 from __future__ import annotations
 
@@ -152,30 +158,52 @@ def clean_hold_out(held: list, every: list, same_origin: str, also: list[str]) -
 
 # --------------------------------------------------------------------------------- descriptions and the hook
 
-def tissue_vectors_from_file(path: Path, keys: list[str], width: int) -> dict:
-    """HOOK, not implemented: a later variant reads a tissue's vector from a per-track file (a text embedding of
-    the track's description, mapped to the description's width by a map the checkpoint holds) in place of the
-    lookup table. It returns ``{tissue key: tensor [width]}`` for ``keys``; :func:`track_descriptions` takes such
-    vectors through ``replace``. With it a tissue that is absent from training needs no fitted vector, and its
-    case is named apart from the two the page has now."""
-    raise NotImplementedError("a tissue vector read from a file: the hook of the text-embedding variant, not built "
-                              "(this checkpoint's tissue vectors are a lookup table)")
+def tissue_vectors_from_file(path: Path, rows: list, first: J.DescribedInput) -> torch.Tensor:
+    """The text part of the descriptions of the tracks ``rows`` (label rows), ``[T, desc_width]``: each track's
+    fixed vector from the file (``kron_dna.jtrack.read_description_vectors``, by ``track_key``), centred and scaled
+    by the checkpoint's statistics of its training tracks and mapped by the checkpoint's ``text_map``
+    (:meth:`DescribedInput.text_part`). Nothing here is fitted, and a track whose tissue training never drew gets
+    its text part as any other does. It is what :func:`track_descriptions` adds as ``text``. Every row must have
+    a vector in the file, and the file must be as wide as the checkpoint's."""
+    if not first.text_dim:
+        raise typer.BadParameter("this checkpoint's descriptions have no text vectors (it was trained without "
+                                 "--description-vectors): its tissue vectors are a lookup table")
+    keys, vectors, _ = J.read_description_vectors(path)
+    at = {k: i for i, k in enumerate(keys)}
+    lost = [J.track_key(r) for r in rows if J.track_key(r) not in at]
+    if lost:
+        raise typer.BadParameter(f"{path}: no vector for {len(lost)} of the {len(rows)} tracks (the first: {lost[0]})")
+    if vectors.shape[1] != first.text_dim:
+        raise typer.BadParameter(f"{path}: vectors {vectors.shape[1]} wide, the checkpoint's are {first.text_dim}")
+    table = np.concatenate([np.zeros((1, vectors.shape[1]), np.float32), vectors[[at[J.track_key(r)] for r in rows]]])
+    first.set_text(table)                                    # the statistics stay the checkpoint's
+    with torch.no_grad():
+        return first.text_part(torch.arange(1, len(rows) + 1, device=first.text_mean.device)).float()
 
 
-def track_descriptions(first: J.DescribedInput, index: torch.Tensor, replace: dict | None = None) -> torch.Tensor:
+def track_descriptions(first: J.DescribedInput, index: torch.Tensor, replace: dict | None = None,
+                       text: torch.Tensor | None = None) -> torch.Tensor:
     """Descriptions ``[T, desc_width]`` of tracks given as vocabulary indices ``[T, fields]``: the sum of one
     vector per field, as :meth:`DescribedInput.describe`. ``replace``: ``{field: tensor [T, desc_width]}`` takes
-    that field's vectors from the caller instead of the lookup table (the hook above)."""
-    parts = []
+    that field's vectors from the caller instead of the lookup table. ``text`` ``[T, desc_width]``
+    (:func:`tissue_vectors_from_file`): the tracks' text parts, required for a checkpoint that has them; its
+    tissue lookup vector is then left out where the checkpoint was trained without it."""
+    if bool(first.text_dim) != (text is not None):
+        raise ValueError("the text parts go with a checkpoint trained with description vectors, and only with one")
+    parts = [] if text is None else [text]
     for i, f in enumerate(first.vocab.fields):
-        parts.append(replace[f] if replace and f in replace else F.embedding(index[:, i], first.vectors(f)))
+        if replace and f in replace:
+            parts.append(replace[f])
+        elif not (first.text_only and f == "tissue"):
+            parts.append(F.embedding(index[:, i], first.vectors(f)))
     return sum(parts)
 
 
-def asked_for(first: J.DescribedInput, index: torch.Tensor, replace: dict | None = None) -> torch.Tensor:
+def asked_for(first: J.DescribedInput, index: torch.Tensor, replace: dict | None = None,
+              text: torch.Tensor | None = None) -> torch.Tensor:
     """What the predictor is asked, one track at a time: ``[T, desc_width]``. :meth:`DescribedInput.asked` is the
     mean of ``ask(d)`` over the drawn tracks; over one track that is ``ask(d)``."""
-    return first.ask(track_descriptions(first, index, replace)).float()
+    return first.ask(track_descriptions(first, index, replace, text)).float()
 
 
 def pooled(z: torch.Tensor, k: int) -> torch.Tensor:
@@ -288,8 +316,9 @@ def main(out: Path,
          check_only: bool = typer.Option(False, help="stop after the record, the split and the clean hold-out "
                                                      "(CPU, no checkpoint)"),
          labels: Path = typer.Option(None, help="the label table, when not the record's"),
-         tissue_vectors_file: Path = typer.Option(None, help="HOOK (not built): tissue vectors from a per-track "
-                                                             "file instead of the lookup table"),
+         tissue_vectors_file: Path = typer.Option(None, help="for a run trained with --description-vectors: "
+                                                             "the file of per-track text vectors to read in "
+                                                             "place of the record's (same model and template)"),
          share: float = typer.Option(0.1, help="the share of the training windows every fit reads (the tenth)"),
          score_bin: int = typer.Option(128, help="bases per scored bin (the 24-track panel's: 128)"),
          vector_lr: float = 0.01, vector_epochs: int = 3, vector_batch: int = 8,
@@ -313,8 +342,15 @@ def main(out: Path,
         raise typer.BadParameter(f"--score-bin must be a multiple of the {cell}-base cell that divides the window")
     label_file = Path(labels or rec["described"]["describe_tracks"])
     fields = list(rec["described"]["describe_fields"])
-    rows_of = J.read_track_labels(label_file)
+    key_map_file = rec["described"].get("tissue_key_map")                    # the run's own map, or none
+    rows_of = J.read_track_labels(label_file, J.read_tissue_key_map(key_map_file) if key_map_file else None)
     vocab = J.TrackVocab.build((r for rows in rows_of.values() for r in rows), fields)
+    text_rec = rec["described"].get("description_vectors") or None
+    text_only = bool(text_rec and text_rec.get("only"))
+    vectors_file = Path(tissue_vectors_file or text_rec["file"]) if text_rec else None
+    if tissue_vectors_file is not None and not text_rec:
+        raise typer.BadParameter(f"{run}: the run was trained without --description-vectors; its tissue vectors "
+                                 "are a lookup table and --tissue-vectors-file has nothing to go through")
     src = JT.Source(spec, finest, window, cell)
     table = src.table
     if target_store not in table.names or (source, target_store) not in rows_of:
@@ -392,9 +428,14 @@ def main(out: Path,
             raise typer.BadParameter(f"tissue {asked_key!r} has a vector that no drawable track trained: neither case")
         cases[c] = dict(tissue=key, track=srows[c].get("track"), biosample=srows[c].get("biosample_term"),
                         set="choice" if c in choice else "final",
-                        case="trained: other tracks in training have this tissue vector; nothing is fitted"
+                        case=("described by text: the run has no tissue lookup vector, the tissue is known "
+                              f"through the track's text vector; nothing is fitted ({n_tr} drawable training "
+                              "tracks have its tissue key)") if text_only
+                        else "trained: other tracks in training have this tissue vector; nothing is fitted"
                         if n_tr else "absent: no tissue vector in training; one vector is fitted on the tenth",
-                        fitted=not n_tr, asked_tissue_key=asked_key, by_alias=key in alias,
+                        fitted=not n_tr and not text_only, asked_tissue_key=asked_key, by_alias=key in alias,
+                        tissue_key_in_the_table=J.description_of({k: v for k, v in srows[c].items()
+                                                                   if k != "tissue_key"})["tissue"],
                         training_tracks_with_this_vector=n_tr,
                         same_name_in_other_origins=dict(sorted(others.get(key, {}).items(), key=lambda kv: -kv[1])))
         print(f"  {key} ({cases[c]['set']}): {cases[c]['case']}"
@@ -405,6 +446,8 @@ def main(out: Path,
 
     result = dict(
         test="test 2 of the described-tracks page: a held-out RNA measurement of a tissue",
+        tissue_key_map=key_map_file, description_vectors=dict(text_rec, read_from=str(vectors_file)) if text_rec
+        else None,
         run=str(run), run_code=rec["code"], checkpoint=str(checkpoint) if checkpoint else None,
         script_code=subprocess.run(["git", "-C", str(Path(__file__).parent), "describe", "--always", "--dirty"],
                                    capture_output=True, text=True).stdout.strip(),
@@ -427,8 +470,6 @@ def main(out: Path,
             print(f"stopped: test 2 is not read on this run (the page: a clean hold-out). {out} holds the list. "
                   "--unclean-diagnostic goes on and marks the result.", flush=True)
         raise typer.Exit(2 if leaks else 0)
-    if tissue_vectors_file is not None:
-        tissue_vectors_from_file(tissue_vectors_file, [cases[c]["asked_tissue_key"] for c in active], 0)
     if checkpoint is None:
         raise typer.BadParameter("--checkpoint is needed")
 
@@ -493,11 +534,17 @@ def main(out: Path,
 
     index = torch.as_tensor(tracks.index[[t0 + c for c in range(len(srows))]], device=dev)   # [channels, fields]
     for c in held_ch:                                            # a trained case: the asked tissue's own vector
-        if not cases[c]["fitted"]:
+        if not cases[c]["fitted"] and not text_only:             # (text only: no tissue vector is read at all)
             index[c, ti] = vocab.at["tissue"][cases[c]["asked_tissue_key"]]
+    if bool(first.text_dim) != bool(text_rec) or first.text_only != text_only:
+        raise typer.BadParameter(f"{checkpoint}: its description vectors are not the record's")
+    # the text part of every channel of the store, held-out ones too: from the file, through the frozen map
+    tv = tissue_vectors_from_file(vectors_file, srows, first) if text_rec else None          # [channels, width]
+    text_of = lambda cs: None if tv is None else tv[cs]                                # noqa: E731
     with torch.no_grad():                                        # one track asked alone is DescribedInput.asked
-        a1 = asked_for(first, index[train_ch])
-        a2 = first.asked(index[train_ch][:, None, :], torch.ones(len(train_ch), 1, device=dev))
+        a1 = asked_for(first, index[train_ch], text=text_of(train_ch))
+        a2 = first.asked(index[train_ch][:, None, :], torch.ones(len(train_ch), 1, device=dev),
+                         None if tv is None else torch.as_tensor(train_ch, device=dev)[:, None] + 1)
         if not torch.allclose(a1, a2, atol=1e-5):
             raise RuntimeError("asked_for differs from DescribedInput.asked for one track")
         ask_train = a1
@@ -590,7 +637,7 @@ def main(out: Path,
         def dev_loss() -> tuple[float, float]:
             sm, se = torch.zeros(5, dtype=torch.float64, device=dev), 0.0
             with torch.no_grad():
-                a = asked_for(first, index[c:c + 1])
+                a = asked_for(first, index[c:c + 1], text=text_of([c]))
                 for i in dev_i:
                     p = read(states(cache_h[i].to(dev).float()[None], a))[0]
                     t = cache_y[i][:, n_tr + j].float().to(dev)
@@ -608,7 +655,7 @@ def main(out: Path,
                 ii = order[b0:b0 + vector_batch]
                 h = torch.stack([cache_h[i] for i in ii]).to(dev).float()
                 t = torch.stack([cache_y[i][:, n_tr + j] for i in ii]).to(dev).float()
-                a = asked_for(first, index[c:c + 1]).expand(len(ii), -1)
+                a = asked_for(first, index[c:c + 1], text=text_of([c])).expand(len(ii), -1)
                 loss = ((read(states(h, a)) - t) ** 2).mean() / scale
                 opt.zero_grad(set_to_none=True)
                 scaler.scale(loss).backward()
@@ -643,7 +690,7 @@ def main(out: Path,
     ctx = torch.zeros(n_tr, 2, 5, dtype=torch.float64, device=dev)        # the training tissues, for context
     ok_w = np.zeros(len(test_w), dtype=bool)
     with torch.no_grad():
-        ask_all = asked_for(first, index[used])
+        ask_all = asked_for(first, index[used], text=text_of(used))
         tick = time.time()
         for i, (_, at) in enumerate(test_w):
             y, cov = measured(at)
@@ -720,7 +767,9 @@ def main(out: Path,
                                      "then refitted on the whole tenth and frozen",
                      rows_fitted=int(mom[0].n + mom[1].n)),
         predictor=dict(asked="one described track at a time: ask(d) of its description d (the sum of its "
-                             "fields' vectors), which is DescribedInput.asked over one track",
+                             "fields' vectors" + (", without the tissue's lookup vector" if text_only else "")
+                             + (" plus the mapped text vector of the track" if text_rec else "")
+                             + "), which is DescribedInput.asked over one track",
                        reads="the last layer before the core's norm" if pre else "the DNA states after the core's norm",
                        kind=pred.kind, precision=dtype if lstm else "fp32 (DNA states computed in " + dtype + ")"),
         score=dict(signal="Pearson of predicted and measured log1p signal over all scored bins of the held-out "

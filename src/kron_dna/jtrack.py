@@ -79,6 +79,9 @@ class JTrackConfig:
                                 # more: the first layer is built from the drawn tracks' descriptions
                                 # (:class:`DescribedInput`) and the predictor is told what was drawn
     desc_fields: list = field(default_factory=list)   # described tracks: the description's fields, in order
+    desc_text: int = 0          # described tracks: the width of the tracks' fixed text vectors (a file with one
+                                # vector per track, :func:`read_description_vectors`). 0: none, a description is
+                                # the sum of its fields' vectors alone, as every run before the option
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -439,6 +442,8 @@ class TrackEncoder(nn.Module):
             self.register_buffer("desc_index", torch.zeros(n, len(c.desc_fields), dtype=torch.long))
             self.register_buffer("desc_sub", torch.zeros(n, dtype=torch.long))
             self.register_buffer("desc_weight", torch.zeros(n))
+            if int(c.desc_text) > 0:                       # the row of each column's text vector in the run's table
+                self.register_buffer("desc_text", torch.zeros(n, dtype=torch.long))
         flags = list(c.signed) or [False] * len(c.channels)
         mask = torch.cat([torch.full((int(k),), bool(f)) for k, f in zip(c.channels, flags)]
                          or [torch.zeros(0, dtype=torch.bool)]).repeat(self.sub)
@@ -494,6 +499,15 @@ class TrackEncoder(nn.Module):
         self.desc_sub.copy_(torch.as_tensor(np.asarray(sub)))
         self.desc_weight.copy_(torch.as_tensor(np.asarray(weight), dtype=torch.float32))
 
+    @torch.no_grad()
+    def describe_text(self, text) -> None:
+        """A run with description vectors: per column, the row of its track's text vector in the run's table
+        (:meth:`DescribedTracks.text_columns`)."""
+        self.desc_text.copy_(torch.as_tensor(np.asarray(text)))
+
+    def _text(self, drawn: torch.Tensor) -> torch.Tensor | None:
+        return self.desc_text[drawn] if hasattr(self, "desc_text") else None
+
     def drawn_normalised(self, x: torch.Tensor, drawn: torch.Tensor, ok: torch.Tensor) -> torch.Tensor:
         """As :meth:`normalised` for the drawn columns alone: ``x`` ``[B, cells, K]`` holds the table's columns
         ``drawn`` ``[B, K]`` of each window; ``ok`` ``[B, K]``: drawn and covered (false: padding or no data)."""
@@ -507,12 +521,13 @@ class TrackEncoder(nn.Module):
         (:class:`DescribedInput`). A column that is not ``ok`` has no weight in it."""
         xn = x if normalised else self.drawn_normalised(x, drawn, ok)
         weight = self.desc_weight[drawn] * ok.to(self.desc_weight.dtype)
-        return first(xn, self.desc_index[drawn], self.desc_sub[drawn], weight)
+        return first(xn, self.desc_index[drawn], self.desc_sub[drawn], weight, self._text(drawn))
 
     def asked(self, drawn: torch.Tensor, ok: torch.Tensor, first) -> torch.Tensor:
         """Described tracks: the summary ``[B, desc_width]`` of the drawn columns that are ``ok``, with the first
         layer's weights: what the predictor is asked for (:meth:`DescribedInput.asked`)."""
-        return first.asked(self.desc_index[drawn], self.desc_weight[drawn] * ok.to(self.desc_weight.dtype))
+        return first.asked(self.desc_index[drawn], self.desc_weight[drawn] * ok.to(self.desc_weight.dtype),
+                           self._text(drawn))
 
     def forward(self, x: torch.Tensor, covered: torch.Tensor | None = None, core=None, normalised: bool = False,
                 drawn: torch.Tensor | None = None, first=None) -> tuple[torch.Tensor, torch.Tensor]:
@@ -819,10 +834,12 @@ def description_of(row: dict) -> dict:
     ``tissue`` is the biosample's ontology id where the table has one, else its name in lower case; ``species``
     is the genome (the table's own species column is empty for a third of the sources); a track with no strand
     in its id is ``unstranded``, which is a value, not a gap; ``target`` (a ChIP-seq or eCLIP track's protein or
-    mark) is there for a run that names it among its fields. An empty cell is ``unknown``."""
+    mark) is there for a run that names it among its fields. An empty cell is ``unknown``. ``tissue_key``, where
+    a row has it, is the tissue's key whatever the other two cells say: :func:`read_track_labels` sets it from a
+    key map (one tissue named two ways by two origins), and no label table has the column by itself."""
     text = lambda k: str(row.get(k) or "").strip()                     # noqa: E731
     return dict(assay=text("assay") or UNKNOWN,
-                tissue=text("biosample_term_id") or text("biosample_term").lower() or UNKNOWN,
+                tissue=text("tissue_key") or text("biosample_term_id") or text("biosample_term").lower() or UNKNOWN,
                 strand=text("strand") or "unstranded", species=text("genome") or UNKNOWN,
                 target=text("target") or UNKNOWN)
 
@@ -896,20 +913,84 @@ class TrackVocab:
         return ", ".join(f"{len(self.keys[f]) - 1} values of {f}" for f in self.fields)
 
 
-def read_track_labels(path: str | Path) -> dict:
+def read_tissue_key_map(path: str | Path) -> dict:
+    """A tissue key map, ``{from: to}``: a tab-separated file of two columns, the tissue key a label row has
+    (:func:`description_of`: the ontology id, or the name in lower case) and the key it is to have, so that one
+    tissue named two ways (GTEx by name, ENCODE by ontology id) is one vector. A first line ``from<TAB>to`` is
+    the header; empty lines and lines that start with ``#`` are skipped; further columns are notes. A key given
+    two targets, or a target that is itself mapped on (a chain), is an error."""
+    out: dict = {}
+    for n, line in enumerate(open(path), 1):
+        cells = [c.strip() for c in line.rstrip("\n").split("\t")]
+        if not line.strip() or line.startswith("#") or (not out and cells[:2] == ["from", "to"]):
+            continue
+        if len(cells) < 2 or not cells[0] or not cells[1]:
+            raise ValueError(f"{path}, line {n}: two tab-separated cells are needed, from and to")
+        if out.get(cells[0], cells[1]) != cells[1]:
+            raise ValueError(f"{path}, line {n}: {cells[0]!r} is mapped to {out[cells[0]]!r} and to {cells[1]!r}")
+        out[cells[0]] = cells[1]
+    chained = sorted(set(out) & set(out.values()))
+    if chained:
+        raise ValueError(f"{path}: {chained[:4]} are both mapped and mapped to: a map is applied once")
+    return out
+
+
+def read_track_labels(path: str | Path, tissue_keys: dict | None = None) -> dict:
     """The label table as ``(list_source, store_key) -> rows in the store's channel order``. A store whose
-    channel numbers are not 0, 1, 2, ... once each is an error: a row would then describe another channel."""
+    channel numbers are not 0, 1, 2, ... once each is an error: a row would then describe another channel.
+    ``tissue_keys`` (:func:`read_tissue_key_map`): a row whose tissue key is in the map gets the mapped key as
+    ``tissue_key``, which every later reading of the row uses (:func:`description_of`); the row's own cells
+    stay. None: the rows as the table has them."""
     import csv
 
     out: dict = {}
     with open(path, newline="") as f:
         for r in csv.DictReader(f, delimiter="\t"):
+            if tissue_keys:
+                to = tissue_keys.get(description_of(r)["tissue"])
+                if to is not None:
+                    r["tissue_key"] = to
             out.setdefault((r["list_source"], r["store_key"]), []).append(r)
     for key, rows in out.items():
         rows.sort(key=lambda r: int(r["channel"]))
         if [int(r["channel"]) for r in rows] != list(range(len(rows))):
             raise ValueError(f"{path}: the rows of {key[0]}/{key[1]} do not number its channels 0 to {len(rows) - 1}")
     return out
+
+
+def track_key(row: dict) -> str:
+    """A track's key in a file of description vectors: ``list_source/store_key/track`` of its label row (the
+    track id alone is not enough: the same id sits in two stores of a list, and in two sources)."""
+    return f"{row.get('list_source')}/{row.get('store_key')}/{row.get('track')}"
+
+
+def read_description_vectors(path: str | Path) -> tuple[list, np.ndarray, dict]:
+    """A file with one fixed vector per track (``scripts/kron_dna/make_description_vectors.py``: a text line of
+    the track's metadata, embedded by a text model): ``(keys, vectors [tracks, width] float32, sidecar)``.
+    ``.npz``: the arrays ``keys`` (:func:`track_key`) and ``vectors``; ``.safetensors``: the tensor ``vectors``,
+    its keys in the sidecar. The sidecar, ``<file>.json``, says which model, which template and when, and is
+    required: a vector whose text is not on record cannot be made again."""
+    path = Path(path)
+    side = Path(str(path) + ".json")
+    if not side.exists():
+        raise ValueError(f"{path}: no sidecar {side.name} (model, template, date)")
+    sidecar = json.load(open(side))
+    if any(not sidecar.get(k) for k in ("model", "template", "date")):
+        raise ValueError(f"{side}: model, template and date are needed")
+    if path.suffix == ".npz":
+        with np.load(path, allow_pickle=False) as z:
+            keys, vectors = [str(k) for k in z["keys"]], np.asarray(z["vectors"], dtype=np.float32)
+    elif path.suffix == ".safetensors":
+        from safetensors.numpy import load_file
+
+        keys, vectors = [str(k) for k in sidecar.get("keys") or []], load_file(path)["vectors"].astype(np.float32)
+    else:
+        raise ValueError(f"{path}: a .npz or a .safetensors file")
+    if vectors.ndim != 2 or len(keys) != len(vectors) or len(set(keys)) != len(keys) or not len(keys):
+        raise ValueError(f"{path}: {len(keys)} keys ({len(set(keys))} distinct) for vectors of shape {vectors.shape}")
+    if not np.isfinite(vectors).all():
+        raise ValueError(f"{path}: a vector is not finite")
+    return keys, vectors, {k: v for k, v in sidecar.items() if k != "keys"}
 
 
 class DescribedTracks:
@@ -922,12 +1003,17 @@ class DescribedTracks:
     checked against the rows' ``track`` and ``store`` so that a table made for another version of a store
     (another order, another set of held-out tracks) is refused instead of describing the wrong channels.
 
-    A track can be drawn when it has a description and the list does not hold it out."""
+    A track can be drawn when it has a description and the list does not hold it out.
 
-    def __init__(self, names, channels, subs, labels: dict, vocab: TrackVocab, ids=None, folders=None) -> None:
+    ``text_at`` (a run with description vectors): :func:`track_key` -> the track's row in the run's table of
+    text vectors, 1 or more; row 0 is "no vector". ``text`` then holds each track's row. A track that can be drawn
+    must have one (a held-out or skipped track may lack it, and reads row 0)."""
+
+    def __init__(self, names, channels, subs, labels: dict, vocab: TrackVocab, ids=None, folders=None,
+                 text_at: dict | None = None) -> None:
         self.vocab = vocab
         self.n = int(sum(c * k for c, k in zip(channels, subs)))
-        index, described, masked, first, step, sub = [], [], [], [], [], []
+        index, described, masked, first, step, sub, text = [], [], [], [], [], [], []
         skip, seen = [], set()     # tracks never drawn: unusable labels, or a second copy of a track drawn already
         at = 0
         for i, (name, c, k) in enumerate(zip(names, channels, subs)):
@@ -946,6 +1032,7 @@ class DescribedTracks:
                 r = rows[ch] if rows is not None else None
                 index.append(vocab.index(r) if r is not None else [0] * len(vocab.fields))
                 described.append(r is not None)
+                text.append(int(text_at.get(track_key(r), 0)) if text_at is not None and r is not None else 0)
                 masked.append(r is not None and is_masked(r))
                 tid = (r.get("track"), str(r.get("bin") or "")) if r is not None and r.get("track") else None
                 again = tid is not None and not masked[-1] and tid in seen   # the same track, same bin, in two stores
@@ -962,6 +1049,12 @@ class DescribedTracks:
         self.first, self.step, self.sub = as_(first, np.int64), as_(step, np.int64), as_(sub, np.int64)
         self.skipped = as_(skip, bool)
         self.eligible = self.described & ~self.masked & ~self.skipped
+        self.text = as_(text, np.int64)
+        if text_at is not None and (self.eligible & (self.text == 0)).any():
+            t = int(np.flatnonzero(self.eligible & (self.text == 0))[0])
+            raise ValueError(f"{int((self.eligible & (self.text == 0)).sum())} tracks that can be drawn have no "
+                             f"description vector in the file (the first: track {t} of the source, column "
+                             f"{int(self.first[t])}): make the file again from this label table")
         self.focus = [vocab.fields.index(f) for f in FOCUS_FIELDS if f in vocab.fields]
         self.width = int(self.sub[self.eligible].max()) if self.eligible.any() else 1   # columns of a drawn track
 
@@ -978,6 +1071,14 @@ class DescribedTracks:
             index[cols], sub[cols] = self.index[t], np.arange(self.sub[t])
             weight[cols] = 1.0 / self.sub[t] if self.eligible[t] else 0.0
         return index, sub, weight
+
+    def text_columns(self) -> np.ndarray:
+        """Per table column, for :meth:`TrackEncoder.describe_text`: the row of its track's text vector in the
+        run's table (a track's sub-bins share it; 0: none)."""
+        out = np.zeros(self.n, dtype=np.int64)
+        for t in range(len(self.first)):
+            out[self.first[t] + self.step[t] * np.arange(self.sub[t])] = self.text[t]
+        return out
 
     def draw(self, rng: np.random.Generator, k: int, focused: float = 0.5, covered: np.ndarray | None = None
              ) -> np.ndarray:
@@ -1035,13 +1136,15 @@ class DescribedTracks:
                 f"a second copy of a track), {e} can be drawn")
 
 
-def described_tracks(source: str, table, labels: dict, vocab: TrackVocab) -> DescribedTracks:
+def described_tracks(source: str, table, labels: dict, vocab: TrackVocab, text_at: dict | None = None
+                     ) -> DescribedTracks:
     """:class:`DescribedTracks` of a source's :class:`TrackTable`, from the label table's rows of that source
-    (:func:`read_track_labels`), each store checked against its own ids and folder where it has them."""
+    (:func:`read_track_labels`), each store checked against its own ids and folder where it has them.
+    ``text_at``: :class:`DescribedTracks`'s."""
     own = {name: labels[(source, name)] for name in table.names if (source, name) in labels}
     ids = [list(st.ids) if getattr(st, "ids", None) is not None else None for st in table.stores]
     folders = [Path(str(st.path)).name if getattr(st, "path", None) else None for st in table.stores]
-    return DescribedTracks(table.names, table.channels, table.subs, own, vocab, ids, folders)
+    return DescribedTracks(table.names, table.channels, table.subs, own, vocab, ids, folders, text_at)
 
 
 class DescribedInput(nn.Module):
@@ -1071,9 +1174,22 @@ class DescribedInput(nn.Module):
     (``desc_width`` where ``hidden`` is 0: this map is never linear).
 
     One module for all sources: a tissue's vector is the same for the human and the mouse tracks, and the
-    species is one more field."""
+    species is one more field.
 
-    def __init__(self, vocab: TrackVocab | dict, width: int, out: int, hidden: int = 0, subs: int = 1) -> None:
+    Text vectors (``text`` > 0: their width). Each track also has a fixed vector from a file, a text model's
+    embedding of a line of its metadata (:func:`read_description_vectors`). Its description is then the sum
+    above plus ``text_map`` (linear, no bias) of that vector, centred by ``text_mean`` and divided by the one
+    number ``text_scale``: a text model puts every such line in one narrow cone (embeddinggemma's cosines between
+    tissue names all lie in 0.82 to 0.96), so raw vectors differ by a few per cent of their length. Both
+    statistics are taken over the tracks training can draw, once (:meth:`set_text`), and saved with the weights.
+    ``text_only``: the tissue's lookup vector is left out of the sum, so the tissue is known through the text
+    alone and a tissue no track was trained on needs no fitted vector; the other fields keep their lookup
+    vectors. The map starts at the size of one field's vector, so with ``text_only`` a description starts as
+    large as without text. The table of vectors is not saved (the file is on the run's record); a track at row 0
+    has no text part."""
+
+    def __init__(self, vocab: TrackVocab | dict, width: int, out: int, hidden: int = 0, subs: int = 1,
+                 text: int = 0, text_only: bool = False) -> None:
         super().__init__()
         self.vocab = vocab if isinstance(vocab, TrackVocab) else TrackVocab.from_dict(vocab)
         self.width, self.out, self.hidden, self.subs = int(width), int(out), int(hidden), int(subs)
@@ -1100,6 +1216,15 @@ class DescribedInput(nn.Module):
         with torch.no_grad():        # one track's weight: root mean square FIRST_STD, which is the spread per
             g = torch.Generator().manual_seed(0)               # unit of its unit-variance values times the weight
             self.scale_to_(self.map(torch.randn(4096, self.width, generator=g)).pow(2).mean().sqrt())
+        self.text_dim, self.text_only = int(text), bool(text_only)
+        if self.text_only and not self.text_dim:
+            raise ValueError("text_only goes with text vectors")
+        if self.text_dim:                              # built last: everything above draws the weights it drew
+            self.text_map = nn.Linear(self.text_dim, self.width, bias=False)
+            nn.init.normal_(self.text_map.weight, std=1.0 / math.sqrt(self.text_dim * len(self.vocab.fields)))
+            self.register_buffer("text_mean", torch.zeros(self.text_dim))
+            self.register_buffer("text_scale", torch.ones(()))
+            self.register_buffer("text_table", torch.zeros(1, self.text_dim), persistent=False)
 
     @torch.no_grad()
     def scale_to_(self, std: torch.Tensor | float, target: float = FIRST_STD) -> float:
@@ -1111,32 +1236,73 @@ class DescribedInput(nn.Module):
         self.map[-1].bias.mul_(f)
         return f
 
+    @torch.no_grad()
+    def set_text(self, table, training=None) -> dict:
+        """The run's table of text vectors, ``[tracks + 1, text]`` as the file has them (row 0: no vector, any
+        content). ``training``: the rows of the tracks training can draw; given, the centre (their mean per
+        dimension) and the scale (the root mean square of their centred values, one number) are taken from
+        them, each row once. Not given: the statistics stay as they are (a checkpoint's, loaded with the
+        weights). Returns what a record keeps of it."""
+        table = torch.as_tensor(np.asarray(table), dtype=torch.float32)
+        if table.ndim != 2 or table.shape[1] != self.text_dim:
+            raise ValueError(f"text vectors of shape {tuple(table.shape)} for a layer built for width {self.text_dim}")
+        self.text_table = table.to(self.text_mean.device)
+        if training is not None:
+            rows = torch.as_tensor(np.unique(np.asarray(training)), dtype=torch.long)
+            rows = rows[rows > 0]
+            if len(rows) < 2:
+                raise ValueError("fewer than two training tracks with a text vector: no centre and no scale")
+            own = table[rows].double()
+            mean = own.mean(0)
+            scale = (own - mean).pow(2).mean().sqrt()
+            if not float(scale) > 0:
+                raise ValueError("the training tracks' text vectors are all the same")
+            self.text_mean.copy_(mean.float())
+            self.text_scale.copy_(scale.float())
+        return dict(width=self.text_dim, only=self.text_only, rows=int(table.shape[0]) - 1,
+                    training_rows=None if training is None else int(len(rows)), scale=float(self.text_scale),
+                    norm_of_the_centre=float(self.text_mean.norm()))
+
+    def text_part(self, text: torch.Tensor) -> torch.Tensor:
+        """The text part of the descriptions ``[..., desc_width]`` of tracks given by their rows ``[...]`` in
+        the table: ``text_map`` of the centred, scaled vector; zero for row 0."""
+        v = (self.text_table[text] - self.text_mean) / self.text_scale
+        return self.text_map(v) * (text > 0).unsqueeze(-1).to(v.dtype)
+
     def vectors(self, f: str) -> torch.Tensor:
         """The field's vectors ``[values, desc_width]``, with those added since the checkpoint (``extra``)."""
         w = self.emb[f].weight
         return torch.cat([w, torch.stack(list(self.extra[f]))]) if len(self.extra[f]) else w
 
-    def describe(self, index: torch.Tensor) -> torch.Tensor:
-        """Descriptions ``[..., desc_width]`` of vocabulary indices ``[..., fields]``."""
-        return sum(F.embedding(index[..., i], self.vectors(f)) for i, f in enumerate(self.vocab.fields))
+    def describe(self, index: torch.Tensor, text: torch.Tensor | None = None) -> torch.Tensor:
+        """Descriptions ``[..., desc_width]`` of vocabulary indices ``[..., fields]``; with text vectors, of
+        those and the tracks' rows ``text`` ``[...]`` in the table of text vectors (required then: a description
+        without its text part would be another track's)."""
+        if not self.text_dim:
+            return sum(F.embedding(index[..., i], self.vectors(f)) for i, f in enumerate(self.vocab.fields))
+        if text is None:
+            raise ValueError("this first layer describes tracks with text vectors: give the tracks' rows")
+        return sum([F.embedding(index[..., i], self.vectors(f)) for i, f in enumerate(self.vocab.fields)
+                    if not (self.text_only and f == "tissue")], self.text_part(text))
 
-    def asked(self, index: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
+    def asked(self, index: torch.Tensor, weight: torch.Tensor, text: torch.Tensor | None = None) -> torch.Tensor:
         """The summary of a window's drawn tracks, ``[B, desc_width]``: the mean of ``ask(d_t)`` over them, with
         the weights of the first layer's mean (``[B, K]``: 0 for a column that is not covered): what the
         predictor is asked for. Each track's complete description goes through the two-layer ``ask`` before the
         mean, so the summary holds which assay went with which tissue; the order of the tracks does not count.
         The sub-bin is no part of it. Zero when nothing is covered."""
         w = weight.float()
-        a = self.ask(self.describe(index)).float()
+        a = self.ask(self.describe(index, text)).float()
         return (a * w.unsqueeze(-1)).sum(1) / w.sum(1, keepdim=True).clamp_min(1.0)
 
-    def forward(self, xn: torch.Tensor, index: torch.Tensor, sub: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
+    def forward(self, xn: torch.Tensor, index: torch.Tensor, sub: torch.Tensor, weight: torch.Tensor,
+                text: torch.Tensor | None = None) -> torch.Tensor:
         """``xn`` ``[B, cells, K]`` normalised values of the drawn columns, ``index`` ``[B, K, fields]`` and
         ``sub`` ``[B, K]`` what they are, ``weight`` ``[B, K]`` (a column's share of its track, 0 where it does
         not count) -> ``[B, cells, width]``. The weights of a track's columns add up to 1, so their sum is the
         number of tracks that count, and the product is one matrix product: nothing of size cells x K x width
         is held."""
-        w = self.map(self.describe(index) + self.sub(sub))                      # [B, K, width]
+        w = self.map(self.describe(index, text) + self.sub(sub))                # [B, K, width]
         tracks = weight.float().sum(1).clamp_min(1.0)                           # a window with none gives the bias
         xw = xn * (weight.float() / tracks.unsqueeze(1)).unsqueeze(1).to(xn.dtype)
         return torch.bmm(xw.to(w.dtype), w) + self.bias
@@ -1157,12 +1323,17 @@ def described_state(first: DescribedInput) -> dict:
     its weights (vectors added since are folded in first)."""
     first.fold_()
     return dict(vocab=first.vocab.to_dict(), width=first.width, out=first.out, hidden=first.hidden,
-                subs=first.subs, state=first.state_dict())
+                subs=first.subs, state=first.state_dict(),
+                **(dict(text=dict(width=first.text_dim, only=first.text_only)) if first.text_dim else {}))
 
 
 def described_from(saved: dict) -> DescribedInput:
-    """The described first layer of a checkpoint (its ``describe`` entry), with its weights."""
-    first = DescribedInput(saved["vocab"], saved["width"], saved["out"], saved["hidden"], saved["subs"])
+    """The described first layer of a checkpoint (its ``describe`` entry), with its weights. One with text
+    vectors comes back with its map, centre and scale and without the table: :meth:`DescribedInput.set_text`
+    gives it the file's vectors again."""
+    text = saved.get("text") or {}
+    first = DescribedInput(saved["vocab"], saved["width"], saved["out"], saved["hidden"], saved["subs"],
+                           text=int(text.get("width", 0)), text_only=bool(text.get("only", False)))
     first.load_state_dict(saved["state"])
     return first
 

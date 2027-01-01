@@ -284,17 +284,19 @@ def collate(items):
 
 
 def with_draw(read: tuple, tracks, rng: np.random.Generator, k: int, focused: float,
-              counts: list | None = None) -> tuple:
+              counts: list | None = None, room: int | None = None) -> tuple:
     """A window as ``Source.read`` gave it, with the tracks drawn for it (described tracks,
     :class:`kron_dna.jtrack.DescribedTracks`): the table becomes the drawn tracks' columns alone, ``covered``
     says which of those count, and the columns' numbers come last. The whole table is read first and the drawn
     columns taken from it; past this point nothing has the table's width. ``counts``, when given, gets
-    ``(the draw was focused, the number of tracks drawn)`` appended, for the training log."""
+    ``(the draw was focused, the number of tracks drawn)`` appended, for the training log. ``room``: the
+    tracks the window has room for, when that is more than the ``k`` drawn (a single-track window of a run
+    that draws many: it stacks with the others, and the columns past the one track are padding)."""
     codes, x, cov, *rest = read
     drawn, narrowed = tracks.draw_flagged(rng, k, focused, cov)
     if counts is not None:
         counts.append((narrowed, len(drawn)))
-    xk, picked, ok = tracks.take(x, cov, drawn, k)
+    xk, picked, ok = tracks.take(x, cov, drawn, k if room is None else room)
     return (codes, xk, ok, *rest, picked)
 
 
@@ -457,6 +459,31 @@ def train(out: Path,
                                               help="--describe-tracks: the fields a description sums, of assay, "
                                                    "tissue, strand, species and target (the protein or mark of "
                                                    "a ChIP-seq or eCLIP track, which the default leaves out)"),
+          tissue_key_map: Path = typer.Option(None, help="--describe-tracks: a tab-separated file FROM, TO of "
+                                                         "tissue keys (the ontology id, or the name in lower "
+                                                         "case), applied when the label table is read: a track "
+                                                         "whose tissue key is FROM is described, drawn and "
+                                                         "focused as TO, so one tissue named two ways (GTEx by "
+                                                         "name, ENCODE by ontology id) is one vector. Default: "
+                                                         "none, the keys as the table gives them"),
+          single_ask_share: float = typer.Option(0.0, help="--describe-tracks: the share of steps whose windows "
+                                                           "each draw ONE track (by the same rule, --focused-"
+                                                           "draws included), so the target is that one track's "
+                                                           "state and the predictor is asked for one described "
+                                                           "track, as a test asks it. The other steps draw "
+                                                           "--draw-tracks. 0: never, as every run so far"),
+          description_vectors: Path = typer.Option(None, help="--describe-tracks: a file with one fixed vector "
+                                                              "per track (make_description_vectors.py: .npz with "
+                                                              "keys and vectors, and its sidecar FILE.json). A "
+                                                              "track's description is then the sum of its fields' "
+                                                              "vectors plus a learned linear map of its text "
+                                                              "vector, centred and scaled by statistics of the "
+                                                              "tracks training can draw. Default: none"),
+          description_vectors_only: bool = typer.Option(False, help="--description-vectors: leave the tissue's "
+                                                                    "lookup vector out of the description, so "
+                                                                    "the tissue is known through the text vector "
+                                                                    "alone and an unseen tissue needs no fitting "
+                                                                    "(assay, strand and species keep theirs)"),
           seed: int = 0, log_every: int = 50, eval_every: int = 500, eval_windows: int = 16,
           save_every: int = 250, keep: str = typer.Option("1000,2000,5000,10000,20000,50000", help="steps kept"),
           workers: int = 3) -> None:
@@ -491,6 +518,14 @@ def train(out: Path,
               f"their focus ({focus_floor} + the map's share), of {focus_draws} candidates each", flush=True)
     names = list(srcs)
     desc, vocab, fields = {}, None, [f_.strip() for f_ in describe_fields.split(",") if f_.strip()]
+    key_map, text_file, text_at, text_rows = None, None, None, None    # the options of 1 Jan 2027, all off by default
+    if (tissue_key_map or single_ask_share or description_vectors or description_vectors_only) and not describe_tracks:
+        raise typer.BadParameter("--tissue-key-map, --single-ask-share and --description-vectors go with "
+                                 "--describe-tracks")
+    if not 0.0 <= single_ask_share <= 1.0:
+        raise typer.BadParameter("--single-ask-share is a share, in [0, 1]")
+    if description_vectors_only and not description_vectors:
+        raise typer.BadParameter("--description-vectors-only goes with --description-vectors")
     if describe_tracks:                              # which sources' tracks have descriptions, and what they are
         if fuse or readout_weight or track_kind not in ("conv", "kronlstm"):
             raise typer.BadParameter("--describe-tracks goes with --track-kind conv or kronlstm, without --fuse "
@@ -501,12 +536,17 @@ def train(out: Path,
         if not fields or set(fields) - set(J.description_of({})) or len(set(fields)) != len(fields):
             raise typer.BadParameter(f"--describe-fields: distinct names of {sorted(J.description_of({}))}")
         try:
-            rows_of = J.read_track_labels(describe_tracks)
+            key_map = J.read_tissue_key_map(tissue_key_map) if tissue_key_map else None
+            rows_of = J.read_track_labels(describe_tracks, key_map)
             vocab = J.TrackVocab.build((r_ for rows_ in rows_of.values() for r_ in rows_), fields)
+            if description_vectors:                  # row 0 of the run's table: no vector
+                keys_, text_rows, text_side = J.read_description_vectors(description_vectors)
+                text_at = {k_: i_ + 1 for i_, k_ in enumerate(keys_)}
+                text_rows = np.concatenate([np.zeros((1, text_rows.shape[1]), dtype=np.float32), text_rows])
             for sp in specs:
                 if srcs[sp["name"]].table.has_unknown:          # a value store's unknown cells: the old path
                     continue
-                d_ = J.described_tracks(sp["name"], srcs[sp["name"]].table, rows_of, vocab)
+                d_ = J.described_tracks(sp["name"], srcs[sp["name"]].table, rows_of, vocab, text_at)
                 if d_.eligible.any():
                     desc[sp["name"]] = d_
         except ValueError as e:
@@ -519,7 +559,8 @@ def train(out: Path,
                              sub=1, track_kind=track_kind, track_width=track_width,
                              track_layers=track_layers, track_heads=track_heads, pred_kind=pred_kind, pred_width=pred_width,
                              pred_layers=pred_layers, pred_hidden=pred_hidden, pred_blocks=pred_blocks, pred_heads=pred_heads, seed=seed,
-                             desc_width=describe_width if n in desc else 0, desc_fields=fields if n in desc else [])
+                             desc_width=describe_width if n in desc else 0, desc_fields=fields if n in desc else [],
+                             desc_text=int(text_rows.shape[1]) if text_rows is not None and n in desc else 0)
            for n, s_ in srcs.items()}
     dna = G.KronGenome(dcfg).to(dev)
     dna.checkpoint_core = checkpoint_core
@@ -529,9 +570,18 @@ def train(out: Path,
     first = None                                     # described tracks: one first layer for every described source
     if desc:
         first = J.DescribedInput(vocab, describe_width, track_width, describe_hidden,
-                                 max(d_.width for d_ in desc.values())).to(dev)
+                                 max(d_.width for d_ in desc.values()),
+                                 text=int(text_rows.shape[1]) if text_rows is not None else 0,
+                                 text_only=description_vectors_only).to(dev)
         for n, d_ in desc.items():
             trk[n].describe(*d_.columns())
+        if text_rows is not None:
+            # the centre and the scale: over the tracks training can draw, of every described source, each once.
+            # A resume loads the checkpoint's over them (the same, for the same file and table)
+            text_file = dict(file=str(description_vectors), sidecar=text_side, **first.set_text(
+                text_rows, np.concatenate([d_.text[d_.eligible] for d_ in desc.values()])))
+            for n, d_ in desc.items():
+                trk[n].describe_text(d_.text_columns())
     if fuse and track_kind == "core":
         raise typer.BadParameter("--fuse goes with --track-kind conv or fixed")
     fuser = torch.nn.ModuleDict({n: J.TrackFuse(srcs[n].table.n, d_model) for n in names} if fuse else {}).to(dev)
@@ -575,8 +625,21 @@ def train(out: Path,
                 raise typer.BadParameter(f"{ck} was trained with another vocabulary of descriptions than "
                                          f"{describe_tracks} gives" + (f"; values it has no vector for: {new}"
                                                                        if new else ""))
+            if (s["describe"].get("text") or None) != (dict(width=first.text_dim, only=first.text_only)
+                                                       if first.text_dim else None):
+                raise typer.BadParameter(f"{ck} was trained with other description vectors (or without, or "
+                                         f"with another --description-vectors-only): {s['describe'].get('text')}")
+            if first.text_dim:
+                mine = (first.text_mean.detach().cpu().clone(), float(first.text_scale))
             first.load_state_dict(s["describe"]["state"])
+            if first.text_dim and not (torch.allclose(first.text_mean.cpu(), mine[0], atol=1e-6)
+                                       and abs(float(first.text_scale) - mine[1]) <= 1e-6 * mine[1]):
+                raise typer.BadParameter(f"{ck}: the centre and scale of {description_vectors} over the tracks "
+                                         "training can draw are not the checkpoint's: another file or table")
             for n, d_ in desc.items():                   # the checkpoint's columns, against the table's now
+                if first.text_dim and not torch.equal(trk[n].desc_text.cpu(), torch.as_tensor(d_.text_columns())):
+                    raise typer.BadParameter(f"{ck}: {description_vectors} gives the tracks of {n} other rows "
+                                             "than at the checkpoint")
                 if any(not torch.equal(a_.cpu(), torch.as_tensor(b_).to(a_.dtype)) for a_, b_ in
                        zip((trk[n].desc_index, trk[n].desc_sub, trk[n].desc_weight), d_.columns())):
                     raise typer.BadParameter(f"{ck}: {describe_tracks} describes the tracks of {n} (or holds "
@@ -607,7 +670,12 @@ def train(out: Path,
                                  focused_draws=focused_draws, describe_width=describe_width,
                                  describe_hidden=describe_hidden, describe_fields=fields, vocabulary=vocab.sizes(),
                                  sources={n: d_.words() for n, d_ in desc.items()},
-                                 parameters=n_par(first.parameters())) if desc else None,
+                                 parameters=n_par(first.parameters()),
+                                 tissue_key_map=str(tissue_key_map) if tissue_key_map else None,
+                                 tissue_keys_mapped=sum("tissue_key" in r_ for rows_ in rows_of.values()
+                                                        for r_ in rows_) if key_map else 0,
+                                 single_ask_share=single_ask_share,
+                                 description_vectors=text_file) if desc else None,
                   readout_weight=readout_weight, readout_cells=readout_cells,
                   encoder=dict(d_model=d_model, n_layers=n_layers, n_heads=n_heads, head_dim=head_dim, tiers=tiers,
                                layer_tiers=dcfg.layer_tiers),
@@ -645,6 +713,19 @@ def train(out: Path,
             f"vocabulary of {describe_tracks.name}: {vocab.words()}; {draw_tracks} tracks drawn for a window, "
             f"{focused_draws:g} of the windows on one tissue or one assay; first layer and vectors "
             f"{record['described']['parameters'] / 1e6:.2f} M, one for all described sources")
+        if key_map:
+            say(f"described tracks: tissue keys mapped by {tissue_key_map.name} ({len(key_map)} keys in the map): "
+                f"{record['described']['tissue_keys_mapped']} tracks now share another key's tissue vector")
+        if text_file:
+            say(f"described tracks: text vectors of {description_vectors.name} ({text_file['sidecar']['model']}, "
+                f"{text_file['sidecar']['date']}), {text_file['width']} wide, for {text_file['rows']} tracks; centred and "
+                f"divided by {text_file['scale']:.4f}, both from the {text_file['training_rows']} tracks training "
+                f"can draw; a description is the sum over "
+                + (", ".join(f_ for f_ in fields if f_ != "tissue") + " and the mapped text vector (no tissue "
+                   "lookup vector)" if description_vectors_only else "its fields plus the mapped text vector"))
+        if single_ask_share:
+            say(f"described tracks: in {single_ask_share:g} of the steps every window draws one track: the target "
+                f"is that track's state and the predictor is asked for it alone")
         for n_ in names:
             say(f"described tracks: {n_}: " + (f"first layer from descriptions; {desc[n_].words()}" if n_ in desc
                                                else "the linear map of all its channels, as before (no row in "
@@ -677,21 +758,35 @@ def train(out: Path,
                                    normalised=normalised, **more)
         return trk[n](x.to(dev), cov.to(dev), normalised=normalised, **more)
 
-    def batch_of(n: str, reads_: list, rng: np.random.Generator, counts: list | None = None):
+    def batch_of(n: str, reads_: list, rng: np.random.Generator, counts: list | None = None, single: bool = False):
         """A batch of a source's windows; where its tracks are described, each with its own draw of them
-        (``counts``: :func:`with_draw`'s)."""
+        (``counts``: :func:`with_draw`'s). ``single``: one track a window (--single-ask-share), in the room of
+        --draw-tracks."""
         if n not in desc:
             return collate(reads_)
+        if single:
+            return collate_drawn([with_draw(r_, desc[n], rng, 1, focused_draws, counts, room=draw_tracks)
+                                  for r_ in reads_])
         return collate_drawn([with_draw(r_, desc[n], rng, draw_tracks, focused_draws, counts) for r_ in reads_])
 
 
     vrng = np.random.default_rng(10_000 + seed)
     per = max(1, eval_windows // len(names))
     val: dict = {}
-    for n in names:                                   # fixed held-out windows per genome (none: it has no held-out part)
+    val_single: dict = {}                             # --single-ask-share: the same held-out windows, one fixed
+    srng = np.random.default_rng(20_000 + seed)       # track each, from a generator of their own (vrng goes on
+    for n in names:                                   # as without the option)
+        # fixed held-out windows per genome (none: it has no held-out part)
         offs = [srcs[n].draw(vrng, train=False) for _ in range(per)]
-        val[n] = [batch_of(n, [srcs[n].read(o, False)], vrng) for o in offs if o is not None]   # described: one
-    #                                                                                            fixed draw each
+        for o in offs:
+            if o is None:
+                continue
+            read_ = srcs[n].read(o, False)
+            val.setdefault(n, []).append(batch_of(n, [read_], vrng))               # described: one fixed draw each
+            if single_ask_share and n in desc:
+                val_single.setdefault(n, []).append(batch_of(n, [read_], srng, single=True))
+            del read_
+        val.setdefault(n, [])
     cal: dict = {}      # described sources: a batch of drawn calibration windows each
     if step0 == 0:      # a fresh run: both states start at spread 1, where the regulariser has a gradient
         with torch.no_grad():
@@ -751,7 +846,13 @@ def train(out: Path,
             if not offs:
                 continue
             counts: list = []                          # described tracks: (focused, tracks drawn) per window
-            item = (n, batch_of(n, [srcs[n].read(o, bool(rng.integers(2))) for o in offs], rng, counts), counts)
+            if single_ask_share and n in desc and rng.random() < single_ask_share:
+                # a single-track step: every window of the batch draws one track. Counted apart in the log
+                # ("single"), so the mean number drawn in the other steps stays what it was
+                item = (n, batch_of(n, [srcs[n].read(o, bool(rng.integers(2))) for o in offs], rng, single=True),
+                        [("single", 1)] * len(offs))
+            else:
+                item = (n, batch_of(n, [srcs[n].read(o, bool(rng.integers(2))) for o in offs], rng, counts), counts)
             while not stop.is_set():
                 try:
                     q.put(item, timeout=1.0)
@@ -855,6 +956,10 @@ def train(out: Path,
                         acc.setdefault(k_, []).append(v)
                         if k_ == "corr":
                             acc.setdefault(f"corr_{n}", []).append(v)
+                for item in val_single.get(n, []):        # --single-ask-share: one track asked, as a test asks
+                    _, p = forward(n, *item, gen_=g, diagnostics=True)
+                    acc.setdefault("pred_single", []).append(p["pred"])
+                    acc.setdefault("corr_single", []).append(p["corr"])
         dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train()
         if first is not None:
             first.train()
@@ -869,8 +974,8 @@ def train(out: Path,
     sig = torch.Generator(device=dev).manual_seed(seed + 1 + step0)
     hide_rng = np.random.default_rng([seed, step0, 999])
     shown = [0, 0.0]                                  # steps that showed tracks, and the summed share of columns
-    drew = {True: [0, 0], False: [0, 0]}              # described tracks, since the last log line: focused and
-    #                                                   uniform draws, each [windows, tracks drawn]
+    drew = {True: [0, 0], False: [0, 0], "single": [0, 0]}   # described tracks, since the last log line: focused
+    #                                    and uniform draws, each [windows, tracks drawn]; single-track windows apart
 
     def drew_words(k_: bool) -> str:
         return f"{drew[k_][1] / drew[k_][0]:.1f} ({drew[k_][0]} windows)" if drew[k_][0] else "none"
@@ -917,10 +1022,11 @@ def train(out: Path,
                 + (f"; readout {row['readout']:.4f} on {row['readout_columns']:.0f} hidden columns"
                    if readout_weight else "")
                 + (f"; tracks drawn per window, of at most {draw_tracks}: focused draws {drew_words(True)}, "
-                   f"uniform draws {drew_words(False)}" if desc else "")
+                   f"uniform draws {drew_words(False)}"
+                   + (f"; single-track windows {drew['single'][0]}" if single_ask_share else "") if desc else "")
                 + ("" if len(names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())))
             acc, t_data, t_step = {}, 0.0, 0.0
-            drew = {True: [0, 0], False: [0, 0]}
+            drew = {True: [0, 0], False: [0, 0], "single": [0, 0]}
             rows = [row]
             if step % eval_every == 0 or step == steps:
                 with SF.averaged(opt):                # schedulefree: the averaged weights are evaluated
@@ -935,14 +1041,17 @@ def train(out: Path,
                     f"{ev['std_min_emb']:.3f}, track {ev['std_min_trk']:.3f}; sample share DNA "
                     f"{ev['share_dna']:.3f}, track {ev['share_trk']:.3f}"
                     + (f"; readout {ev['readout']:.4f} (DNA alone, every measured column)" if readout_weight
-                       else ""))
+                       else "")
+                    + (f"; one track asked alone: pred {ev['pred_single']:.4f}, correlation "
+                       f"{ev['corr_single']:.3f}" if "corr_single" in ev else ""))
             if fields is None:
                 fields = (["step", "phase", "total", "pred", "mse", "corr", "reg_dna", "reg_trk", "level_dna",
                            "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna", "supply_dna",
                            "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
                            "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk",
                            "readout", "readout_columns", "grad_jepa", "grad_readout"]
-                          + [f"corr_{k_}" for k_ in names])
+                          + [f"corr_{k_}" for k_ in names]
+                          + (["pred_single", "corr_single"] if single_ask_share else []))
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
             with open(mfile, "a", newline="") as f:

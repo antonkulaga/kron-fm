@@ -517,7 +517,7 @@ def test_a_checkpoint_keeps_the_vocabulary_with_the_vectors_and_an_old_one_still
                       pred=old_pred, emb=J.Embedding(old_c), step=1)
     o = torch.load(tmp_path / "old.pt", weights_only=False)
     before = {k: v for k, v in o["jt"].items() if not k.startswith("desc_")}          # as older code wrote it
-    assert "describe" not in o and set(o["jt"]) - set(before) == {"desc_width", "desc_fields"}
+    assert "describe" not in o and set(o["jt"]) - set(before) == {"desc_width", "desc_fields", "desc_text"}
     assert J.filled(before) == old_c.to_dict() and J.filled(before) != c.to_dict()
     again = J.TrackEncoder(J.JTrackConfig(**before))
     again.load_state_dict(o["track"])
