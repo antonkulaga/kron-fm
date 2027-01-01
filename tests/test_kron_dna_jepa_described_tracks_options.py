@@ -405,3 +405,221 @@ def test_the_unseen_tissue_test_reads_a_track_s_text_part_from_the_file_through_
         T.tissue_vectors_from_file(tmp_path / "vectors.npz", store, plain)
     with pytest.raises(typer.BadParameter, match="no vector for 1 of"):
         T.tissue_vectors_from_file(tmp_path / "vectors.npz", store + [dict(store[0], track="new")], first)
+
+
+def test_the_maker_takes_a_track_s_line_from_a_table_by_source_store_and_channel_and_drops_a_part(tmp_path, capsys,
+                                                                                                 monkeypatch):
+    M = _load("make_description_vectors")
+    long = ("assay: DNase-seq; biosample: A172 (cell line); species: Homo sapiens; experiment: DNase-seq on A172; "
+            "library: DNA; lab: A Lab, UW")
+    table = tmp_path / "long.tsv"
+    table.write_text("list_source\tstore_key\tchannel\ttrack\ttext_long\n"
+                     f"human\ta\t0\ta-c0\t{long}\n"
+                     "human\ta\t01\tanother-id\tassay: x; lab: B\n"          # the channel is a number; another id
+                     "human\ta\t2\ta-c2\t  \n"                               # an empty line
+                     "mouse\ta\t0\ta-c0\tassay: CAGE; lab: C; biosample: liver\n")
+    lines = M.read_lines_table(table, "text_long")
+    row = dict(list_source="human", store_key="a", channel=0, track="a-c0", assay="DNase-seq", biosample_term="A172")
+    assert M.line_from_table(row, lines) == (long, "")
+    assert M.line_from_table(dict(row, channel="1", track="a-c1"), lines) == ("", "another track id")
+    assert M.line_from_table(dict(row, channel=2, track="a-c2"), lines) == ("", "an empty line")
+    assert M.line_from_table(dict(row, channel=3, track="a-c3"), lines) == ("", "no row")
+    assert M.line_from_table(dict(row, store_key="b"), lines) == ("", "no row")          # the store is in the key
+    assert M.line_from_table(dict(row, list_source="mouse"), lines)[0].startswith("assay: CAGE")
+    assert M.drop_part(long, "lab") == long[:-len("; lab: A Lab, UW")]
+    assert M.drop_part("assay: CAGE; lab: C; biosample: liver", "lab") == "assay: CAGE; biosample: liver"
+    assert M.drop_part(long, "library") == long.replace("; library: DNA", "")
+    assert M.drop_part(long, "la") == long and M.drop_part(long, "no such") == long   # a whole key, never a prefix
+    (tmp_path / "twice.tsv").write_text("list_source\tstore_key\tchannel\ttext_long\nh\ta\t0\tx\nh\ta\t00\ty\n")
+    with pytest.raises(SystemExit, match="two rows"):
+        M.read_lines_table(tmp_path / "twice.tsv", "text_long")
+    with pytest.raises(SystemExit, match="columns"):
+        M.read_lines_table(table, "no_such_column")
+
+    # the whole script without a model: three tracks, one takes the table's line, two keep the default
+    labels = write_table(tmp_path / "labels.tsv", rows_of("human", "hg38", "a", 3, 0))
+    out = tmp_path / "v.npz"
+
+    def printed(*more):
+        monkeypatch.setattr("sys.argv", ["make_description_vectors.py", str(labels), str(out), "--lines-only", *more])
+        M.main()
+        return capsys.readouterr().out
+
+    plain = printed()
+    assert "lines from" not in plain and "lab:" not in plain                  # the default is the line it was
+    text = printed("--lines-from", str(table), "--lines-column", "text_long")
+    assert "1 tracks take theirs, 2 keep the default line" in text and "'human/a': 2" in text
+    assert "another track id" in text and "an empty line" in text and "lab: A Lab, UW" in text
+    text = printed("--lines-from", str(table), "--lines-column", "text_long", "--drop-part", "lab")
+    assert "--drop-part lab: taken out of 1 of 3 lines" in text and "lab: A Lab" not in text
+    with pytest.raises(SystemExit, match="go together"):
+        printed("--lines-from", str(table))
+    assert not out.exists()
+
+
+# ------------------------------------------------------------------ the unseen-tissue test's lock and vector check
+
+def test_the_lock_fixes_the_split_the_runs_and_the_comparisons_at_the_first_call(tmp_path):
+    import typer
+
+    T = _load("described_tracks_unseen_tissue_test")
+    lock = tmp_path / "locks" / "unseen-tissue-test-lock-x.json"
+    fixed = dict(source="human", target_store="rnagtex", choice_tissues=["kidney"], final_tissues=["salivary gland"],
+                 also_held_out=["putamen"])
+    with pytest.raises(typer.BadParameter, match="first call"):               # no runs: nothing is written
+        T.open_lock(lock, fixed)
+    assert not lock.exists()
+    runs = T.parse_lock_runs([f"text={tmp_path / 'a'}", f"lookup={tmp_path / 'b'}"])
+    pairs = T.parse_lock_comparisons(["text vs lookup"], runs)
+    first = T.open_lock(lock, fixed, runs, pairs)
+    assert first["runs"] == runs and first["comparisons"] == [["text", "lookup"]] and first["final_reads"] == {}
+    again = T.open_lock(lock, fixed)                                          # a later call: the split alone
+    assert again == first == T.open_lock(lock, fixed, runs, pairs)
+    before = lock.read_text()
+    for other in (dict(fixed, choice_tissues=["salivary gland"], final_tissues=["kidney"]),     # the split swapped
+                  dict(fixed, final_tissues=[]), dict(fixed, also_held_out=[]), dict(fixed, target_store="other")):
+        with pytest.raises(typer.BadParameter, match="differs from it"):
+            T.open_lock(lock, other)
+    with pytest.raises(typer.BadParameter, match="differs from it"):          # another list of runs
+        T.open_lock(lock, fixed, dict(runs, third=str(tmp_path / "c")), pairs)
+    with pytest.raises(typer.BadParameter, match="differs from it"):          # a comparison dropped
+        T.open_lock(lock, fixed, runs, [])
+    assert lock.read_text() == before                                         # a refused call changes nothing
+    for bad in (["text"], ["text vs text"], ["text vs nobody"], ["text vs lookup", "text vs lookup"]):
+        with pytest.raises(typer.BadParameter):
+            T.parse_lock_comparisons(bad, runs)
+    with pytest.raises(typer.BadParameter, match="twice"):
+        T.parse_lock_runs([f"a={tmp_path / 'a'}", f"b={tmp_path / 'a'}"])
+    assert T.name_in_lock(first, tmp_path / "a") == "text" and T.name_in_lock(first, tmp_path / "zzz") is None
+
+
+def test_a_final_read_is_reserved_once_per_run_and_no_output_is_overwritten(tmp_path):
+    import typer
+
+    T = _load("described_tracks_unseen_tissue_test")
+    lock = tmp_path / "lock.json"
+    fixed = dict(source="human", target_store="rnagtex", choice_tissues=["kidney"], final_tissues=["salivary gland"],
+                 also_held_out=["putamen"])
+    runs = T.parse_lock_runs([f"text={tmp_path / 'a'}", f"lookup={tmp_path / 'b'}"])
+    T.open_lock(lock, fixed, runs, [])
+    with pytest.raises(typer.BadParameter, match="not among the runs"):       # a run the lock does not list
+        T.reserve_final_read(lock, tmp_path / "c", dict(out="x"))
+    assert T.reserve_final_read(lock, tmp_path / "a", dict(out="first.json")) == "text"
+    held = json.load(open(lock))["final_reads"]["text"]
+    assert held["state"] == "reserved, not finished" and held["out"] == "first.json" and held["reserved"]
+    with pytest.raises(typer.BadParameter, match="read once per run"):        # another file name does not get by
+        T.reserve_final_read(lock, tmp_path / "a", dict(out="second.json"))
+    assert T.reserve_final_read(lock, tmp_path / "b", dict(out="b.json")) == "lookup"     # the other run has its own
+
+    out = tmp_path / "results" / "final.json"
+    T.claim_output(out, lock, "final read", tmp_path / "a", dict(stopped="started"))
+    assert json.load(open(out)) == dict(stopped="started")
+    for kind in ("check only", "choice tissues", "final read"):               # a later call of any kind
+        with pytest.raises(typer.BadParameter, match="no output is overwritten"):
+            T.claim_output(out, lock, kind, tmp_path / "a", dict(stopped="check only"))
+    assert json.load(open(out)) == dict(stopped="started")
+    T.fill_output(out, dict(scores=1))                                        # the same call's result
+    T.finish_final_read(lock, "text", out)
+    record = json.load(open(lock))
+    assert record["final_reads"]["text"]["state"] == "finished"
+    assert record["final_reads"]["text"]["out_md5"] == T.md5_of(out)
+    assert [o["kind"] for o in record["outputs"]] == ["final read"] and record["outputs"][0]["out"] == str(out)
+    with pytest.raises(typer.BadParameter, match="read once per run"):        # finished: still once
+        T.reserve_final_read(lock, tmp_path / "a", dict(out="third.json"))
+    # the script itself refuses an existing OUT before it reads anything, and --read-final with a check or a cap
+    from typer.testing import CliRunner
+
+    common = ["--run", str(tmp_path / "a"), "--lock", str(lock), "--choice-tissues", "kidney",
+              "--final-tissues", "salivary gland"]
+    res = CliRunner().invoke(T.app, [str(out), *common, "--check-only"])
+    assert res.exit_code != 0 and "no output is overwritten" in str(res.output) + str(res.exception)
+    for more in (["--check-only"], ["--max-test-windows", "5"], ["--vectors-swap-diagnostic"],
+                 ["--unclean-diagnostic"]):
+        res = CliRunner().invoke(T.app, [str(tmp_path / "new.json"), *common, "--read-final", *more])
+        assert res.exit_code != 0 and "reads the final tissues once" in str(res.output) + str(res.exception)
+    res = CliRunner().invoke(T.app, [str(tmp_path / "new.json"), "--run", str(tmp_path / "a"), "--choice-tissues",
+                                     "kidney", "--final-tissues", "salivary gland"])
+    assert res.exit_code != 0 and "lock" in str(res.output).lower()           # --lock is required
+    assert not (tmp_path / "new.json").exists()
+
+
+def test_the_vectors_file_must_be_the_training_record_s_and_a_swap_is_a_diagnostic(tmp_path):
+    import shutil
+
+    import typer
+
+    T = _load("described_tracks_unseen_tissue_test")
+    rows, labels, vocab, _ = small(tmp_path)
+    path, vec = vectors_file(tmp_path, rows)
+    side = dict(model="a-text-model", template="assay: {assay}", date="2027-01-01T10:00:00+0100", labels_md5="abc")
+    json.dump(side, open(str(path) + ".json", "w"))
+    import os
+
+    made = T.datetime.strptime(side["date"], "%Y-%m-%dT%H:%M:%S%z").timestamp()
+    os.utime(path, (made - 2, made - 2))                                      # written just before its sidecar
+    keys, vectors, sidecar = J.read_description_vectors(path)
+    text_at = {k: i + 1 for i, k in enumerate(keys)}
+    tracks = {s: J.DescribedTracks(names, chans, [1] * len(names),
+                                   {k[1]: v for k, v in labels.items() if k[0] == s}, vocab, text_at=text_at)
+              for s, names, chans in (("human", ["a", "b"], [40, 24]), ("mouse", ["a"], [16]))}
+    first = J.DescribedInput(vocab, 8, 16, 16, 1, text=vectors.shape[1])
+    table = np.concatenate([np.zeros((1, vectors.shape[1]), np.float32), vectors])
+    kept = first.set_text(table, np.concatenate([d.text[d.eligible] for d in tracks.values()]))   # as the trainer
+    text_rec = dict(file=str(path), sidecar=sidecar, **kept)
+    rec = dict(sources=[dict(name="human", stores=["a:/x/a-folder", "b:/x/b-folder"]),
+                        dict(name="mouse", stores=["a:/y/a-folder"]), dict(name="rat", stores=["a:/z/none"])])
+
+    train = T.training_text_keys(rec, labels)                                 # training's own rule, from the table
+    assert len(train) == kept["training_rows"] == 77 and "human/a/a-c3" not in train
+    report, centre = T.check_vectors(text_rec, path, rec, labels)
+    assert not report["diagnostic"] and report["md5"] == T.md5_of(path) and report["sidecar_equals_the_record_s"]
+    assert report["not_verifiable"] and report["md5_in_the_training_record"] is None     # the record has no digest
+    assert T.check_centre(first, centre) < 1e-5
+    with pytest.raises(typer.BadParameter, match="differs from the\n?.*checkpoint|checkpoint"):
+        T.check_centre(first, centre + 0.01)
+
+    # another template with the same keys and width: a copy under another name, with another sidecar
+    other = tmp_path / "other.npz"
+    shutil.copy2(path, other)
+    json.dump(dict(side, template="biosample: {biosample_term}"), open(str(other) + ".json", "w"))
+    with pytest.raises(typer.BadParameter, match="not verifiably") as e:
+        T.check_vectors(text_rec, other, rec, labels)
+    assert "another file" in str(e.value) and "template" in str(e.value)
+    report, _ = T.check_vectors(text_rec, other, rec, labels, swap=True)      # the intended swap: a diagnostic
+    assert report["diagnostic"] and len(report["differs"]) == 2
+
+    # the record's path with other content: the held-out rows alone changed (the time tells), then a training row
+    with np.load(path) as z:
+        k_, v_ = z["keys"], z["vectors"].copy()
+    held = list(k_).index("human/a/a-c3")
+    v_[held] += 1.0
+    np.savez(path, keys=k_, vectors=v_)
+    with pytest.raises(typer.BadParameter, match="after its sidecar's date"):
+        T.check_vectors(text_rec, path, rec, labels)
+    os.utime(path, (made - 2, made - 2))                                      # ... and a forged time gets by here:
+    report, _ = T.check_vectors(text_rec, path, rec, labels)                  # the record has no digest to hold it to
+    assert not report["diagnostic"]
+    lock = tmp_path / "lock.json"                                             # the lock's md5 from the first reading
+    T.open_lock(lock, dict(source="human"), dict(text=str(tmp_path)), [])
+    assert T.pin_vectors(lock, tmp_path, path, "the-md5-at-the-first-reading")["md5"] == "the-md5-at-the-first-reading"
+    with pytest.raises(typer.BadParameter, match="when first\n?.*read|first"):
+        T.pin_vectors(lock, tmp_path, path, report["md5"])
+    assert T.pin_vectors(lock, tmp_path / "another-run", path, report["md5"])["md5"] == report["md5"]
+    with pytest.raises(typer.BadParameter, match="md5"):                      # a record that does hold a digest
+        T.check_vectors(dict(text_rec, md5="0" * 32), path, rec, labels)
+    v_[list(k_).index("human/a/a-c0")] += 1.0                                 # a track training drew
+    np.savez(path, keys=k_, vectors=v_)
+    os.utime(path, (made - 2, made - 2))
+    with pytest.raises(typer.BadParameter, match="scale of the training tracks"):
+        T.check_vectors(text_rec, path, rec, labels)
+    assert T.check_vectors(text_rec, path, rec, labels, swap=True)[0]["diagnostic"]
+
+
+def test_the_unseen_tissue_test_names_its_two_kinds_of_reading():
+    T = _load("described_tracks_unseen_tissue_test")
+    assert T.NO_FIT == "prediction without any fitting" and T.FIT == "fitting on held-out tissue measurements"
+    src = inspect.getsource(T.main)
+    assert "NO_FIT: dict(" in src and "FIT: dict(" in src and "for section, fitted in ((NO_FIT, False), (FIT, True))" in src
+    doc = " ".join(T.__doc__.split())
+    assert "kidney" in doc and "salivary gland" in doc and "--also-held-out putamen" in doc and "--lock" in doc
+    assert 'default="kidney"' not in src and "salivary" not in src            # the split is given, not built in

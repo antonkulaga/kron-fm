@@ -26,6 +26,18 @@ part of the full line by the ``text`` column of FILE for the track's source (a t
 ``life-history`` takes that whole text, ``taxonomy`` its species, order and family parts only. A track whose
 source FILE lacks keeps the old species part; the sidecar counts them.
 
+``--lines-from FILE --lines-column text_long`` takes each track's line from a table instead (the dna-builder's
+longer lines: the experiment's and the sample's own descriptions, the library, the lab). FILE has the columns
+``list_source``, ``store_key``, ``channel`` and the named column, one row per track channel; a label row finds its
+line by those three (the channel as a number), and the row's ``track``, where FILE has that column, must be the
+label row's too. A track with no row, another track id or an empty line keeps the default line (``--template``
+and ``--species-text`` as given); the sidecar counts them by source and store. ``--drop-part KEY`` (repeatable)
+then removes the ``; KEY: value`` part from every line, up to the next ``; `` (``--drop-part lab`` takes the
+lab's name out, the last part of an ENCODE line); a value that holds a ``; `` itself would be cut at it.
+
+A line longer than the model reads is cut by the model at its ``max_seq_length`` tokens: the script counts the
+tokens of every distinct line and the sidecar says how many lines were cut.
+
 ``--limit N`` embeds the first N distinct lines only and writes nothing unless ``--write-limited`` is given: a
 check that the model loads, on a login node. ``--lines-only`` prints the examples and the counts and loads no model.
 
@@ -142,6 +154,49 @@ def line_of(row: dict, template: str = "full", species_text: dict | None = None)
     return "; ".join(parts)
 
 
+def channel_of(value) -> str:
+    """A channel as it is compared: the number without spaces or leading zeros ('' when it is not a number)."""
+    v = str(value if value is not None else "").strip()
+    return str(int(v)) if v.isdigit() else ""
+
+
+def read_lines_table(path: Path, column: str) -> dict:
+    """``{(list_source, store_key, channel): (track or None, line)}`` of a table of lines per track channel."""
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    need = {"list_source", "store_key", "channel", column}
+    if not rows or need - set(rows[0]):
+        raise SystemExit(f"{path}: a table with the columns {sorted(need)} is needed")
+    out: dict = {}
+    for r in rows:
+        key = (str(r["list_source"]).strip(), str(r["store_key"]).strip(), channel_of(r["channel"]))
+        if not key[2]:
+            raise SystemExit(f"{path}: the channel {r['channel']!r} of {key[0]}/{key[1]} is not a number")
+        if key in out:
+            raise SystemExit(f"{path}: two rows for {'/'.join(key)}")
+        out[key] = ((r["track"].strip() if "track" in r and r["track"] is not None else None),
+                    " ".join((r.get(column) or "").split()))
+    return out
+
+
+def line_from_table(row: dict, table: dict) -> tuple[str, str]:
+    """``(line, '')`` of a label row from :func:`read_lines_table`, or ``('', why)`` when it keeps the default."""
+    key = (str(row.get("list_source") or "").strip(), str(row.get("store_key") or "").strip(),
+           channel_of(row.get("channel")))
+    if key not in table:
+        return "", "no row"
+    track, line = table[key]
+    if track is not None and track != str(row.get("track") or "").strip():
+        return "", "another track id"
+    return (line, "") if line else ("", "an empty line")
+
+
+def drop_part(line: str, key: str) -> str:
+    """``line`` without its ``KEY: value`` parts: each from ``KEY: `` at the start of a ``; ``-separated part to
+    the next ``; `` or the end."""
+    return "; ".join(p for p in line.split("; ") if not p.startswith(f"{key}: ") and p != f"{key}:")
+
+
 def read_rows(path: Path) -> list[dict]:
     with open(path, newline="") as f:
         rows = list(csv.DictReader(f, delimiter="\t"))
@@ -167,6 +222,20 @@ def examples(rows: list[dict], lines: list[str], n: int = 5) -> list[dict]:
     return out
 
 
+def token_counts(model, distinct: list[str], prompt_name: str = "") -> dict:
+    """How many tokens each distinct line has against what the model reads (``max_seq_length``); the model's
+    prompt, when it has one for this call, is counted with the line. ``{}`` when the model has no tokenizer."""
+    tok, limit = getattr(model, "tokenizer", None), getattr(model, "max_seq_length", None)
+    if tok is None or not limit:
+        return {}
+    prompts = dict(getattr(model, "prompts", {}) or {})
+    prompt = prompts.get(prompt_name or getattr(model, "default_prompt_name", None) or "", "")
+    n = [len(ids) for ids in tok([prompt + line for line in distinct], truncation=False,
+                                 add_special_tokens=True)["input_ids"]]
+    return dict(max_seq_length=int(limit), prompt_counted=prompt, longest_tokens=max(n),
+                distinct_lines_cut=sum(v > limit for v in n), tokens=n)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("labels", type=Path, help="the label table (column_labels.py)")
@@ -182,6 +251,12 @@ def main() -> None:
                     help="a table list_source, genome, text: its text replaces the species part of the full line")
     ap.add_argument("--species-part", default="", choices=("",) + SPECIES_PARTS,
                     help="with --species-text: taxonomy (species, order, family) or life-history (the whole text)")
+    ap.add_argument("--lines-from", type=Path, default=None,
+                    help="a table list_source, store_key, channel[, track] and a column of lines: each track's "
+                         "line is taken from it; a track it lacks keeps the default line")
+    ap.add_argument("--lines-column", default="", help="with --lines-from: the column of lines (text_long)")
+    ap.add_argument("--drop-part", action="append", default=[], metavar="KEY",
+                    help="remove the '; KEY: value' part from every line (repeatable; lab)")
     ap.add_argument("--limit", type=int, default=0, help="embed the first N distinct lines only (a check)")
     ap.add_argument("--write-limited", action="store_true", help="with --limit: write the files all the same")
     ap.add_argument("--lines-only", action="store_true", help="print the examples and the counts; no model")
@@ -202,8 +277,43 @@ def main() -> None:
                      f"source: " + ("its species, order and family parts" if a.species_part == "taxonomy"
                                     else "the whole text") + "; a source that file lacks keeps the part above)")
 
+    if bool(a.lines_from) != bool(a.lines_column):
+        raise SystemExit("--lines-from and --lines-column go together")
+    if a.lines_from:
+        template_name = f"{a.lines_column} of {a.lines_from.name}, else {template_name}"
+        template = (f"the column {a.lines_column} of {a.lines_from.name} for the track (joined on list_source, "
+                    f"store_key and channel; the track id must agree); a track that table lacks keeps: " + template)
+    if a.drop_part:
+        template_name += "".join(f", without the {k}" for k in a.drop_part)
+        template += "   (then without the parts " + ", ".join(f"'; {k}: ...'" for k in a.drop_part) + ")"
+
     rows = read_rows(a.labels)
     lines = [line_of(r, a.template, species_text) for r in rows]
+    kept_default: dict = {}
+    why_default: dict = {}
+    if a.lines_from:
+        if "channel" not in rows[0]:
+            raise SystemExit(f"{a.labels}: --lines-from joins on the column channel, which the label table lacks")
+        lines_table = read_lines_table(a.lines_from, a.lines_column)
+        for i, r in enumerate(rows):
+            line, why = line_from_table(r, lines_table)
+            if line:
+                lines[i] = line
+            else:
+                k = f"{r.get('list_source')}/{r.get('store_key')}"
+                kept_default[k] = kept_default.get(k, 0) + 1
+                why_default[why] = why_default.get(why, 0) + 1
+        print(f"lines from {a.lines_from.name} ({a.lines_column}): {len(rows) - sum(kept_default.values())} tracks "
+              f"take theirs, {sum(kept_default.values())} keep the default line"
+              + (f" (by source and store: {kept_default}; why: {why_default})" if kept_default else ""), flush=True)
+    dropped: dict = {}
+    for k in a.drop_part:
+        new = [drop_part(line, k) for line in lines]
+        dropped[k] = sum(x != y for x, y in zip(new, lines))
+        if any(not x for x in new):
+            raise SystemExit(f"--drop-part {k}: a line would be left empty")
+        lines = new
+        print(f"--drop-part {k}: taken out of {dropped[k]} of {len(lines)} lines", flush=True)
     fell_back: dict = {}
     if species_text is not None:
         for r in rows:
@@ -234,6 +344,14 @@ def main() -> None:
     t0 = time.time()
     model = SentenceTransformer(a.model, device=a.device)
     more = dict(prompt_name=a.prompt_name) if a.prompt_name else {}
+    cut = token_counts(model, distinct, a.prompt_name)
+    if cut:
+        per_line = dict(zip(distinct, cut["tokens"]))
+        cut["tracks_cut"] = sum(per_line.get(line, 0) > cut["max_seq_length"] for line in lines)
+        del cut["tokens"]
+        print(f"tokens: the model reads {cut['max_seq_length']} a line; the longest line has {cut['longest_tokens']}"
+              f" (prompt included), {cut['distinct_lines_cut']} distinct lines of {len(distinct)} are cut "
+              f"({cut['tracks_cut']} tracks)", flush=True)
     vec = np.asarray(model.encode(distinct, batch_size=a.batch_size, convert_to_numpy=True,
                                   normalize_embeddings=False, show_progress_bar=len(distinct) > 64, **more),
                      dtype=np.float32)
@@ -261,6 +379,17 @@ def main() -> None:
                    tracks_with_the_species_text=(len(rows) - sum(fell_back.values())) if a.species_text else None,
                    tracks_keeping_the_old_species_part=sum(fell_back.values()) if a.species_text else None,
                    tracks_keeping_the_old_species_part_by_source=fell_back if a.species_text else None,
+                   lines_from=str(a.lines_from.resolve()) if a.lines_from else None,
+                   lines_from_md5=hashlib.md5(a.lines_from.read_bytes()).hexdigest() if a.lines_from else None,
+                   lines_column=a.lines_column or None,
+                   lines_join="list_source, store_key, channel (as a number); the track id must agree"
+                   if a.lines_from else None,
+                   tracks_with_a_line_from_the_table=(len(rows) - sum(kept_default.values())) if a.lines_from else None,
+                   tracks_keeping_the_default_line=sum(kept_default.values()) if a.lines_from else None,
+                   tracks_keeping_the_default_line_by_source_and_store=kept_default if a.lines_from else None,
+                   tracks_keeping_the_default_line_by_reason=why_default if a.lines_from else None,
+                   dropped_parts=dropped or None, longest_line_characters=max(map(len, lines)),
+                   tokens=cut or None,
                    date=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                    labels=str(a.labels.resolve()), labels_md5=hashlib.md5(a.labels.read_bytes()).hexdigest(),
                    tracks=len(keys), distinct_lines=len(distinct), width=int(vectors.shape[1]),

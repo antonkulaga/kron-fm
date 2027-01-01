@@ -2,7 +2,30 @@
 description (``kron_dna.jtrack.DescribedInput``, DECISIONS D48).
 
     python scripts/kron_dna/described_tracks_unseen_tissue_test.py OUT.json --run RUN_DIR --checkpoint CKPT \
-        --choice-tissues kidney --final-tissues "salivary gland" [--read-final] [--check-only]
+        --lock SCRATCH/jepatracks/unseen-tissue-test-lock-NAME.json \
+        --choice-tissues kidney --final-tissues "salivary gland" --also-held-out putamen \
+        [--lock-run NAME=RUN_DIR ... --lock-comparison "NAME vs NAME" ...] [--read-final] [--check-only]
+
+**The split that is used** (the reviewer's decision of 1 Jan 2027; the documented default, given on every call and
+not built into the code): **kidney** is read to choose between design variants, **salivary gland** is the locked
+final comparison, read once per run, and **putamen** is excluded (``--also-held-out putamen``: held out in
+substance, never scored).
+
+**The lock** (``--lock FILE``, required; one file per comparison, shared by all its calls). The first call
+writes it and needs ``--lock-run NAME=RUN_DIR`` for every run that will be read on the final tissues and
+``--lock-comparison "A vs B"`` for every comparison between them that will be reported. It fixes the source and
+the store, the choice tissues and the final tissues (by their tracks' ids), the names excluded, those runs and those comparisons. Every
+later call must give the same split (and the same runs and comparisons, when it gives them) or it fails. The lock
+also keeps, per run, the digest of the description-vectors file first read for it, every output file written, and
+the final reads:
+
+- **no output file is ever overwritten**: the call fails when OUT exists, under any name and in any mode;
+- **a final read is reserved before scoring**: with ``--read-final`` the run's entry is written into the lock
+  after the checks and before the model is loaded, and a run that has an entry is refused. One final read per
+  locked run, whatever OUT is called. A job that dies after reserving has used the read: only a person frees it,
+  by hand in the lock, with a note;
+- ``--read-final`` is refused for a run the lock does not list, with ``--check-only``, with a trial cap on the
+  windows, and for any diagnostic.
 
 What it does, in the page's order:
 
@@ -34,18 +57,37 @@ A run trained with ``--tissue-key-map`` is read with the same map (from its reco
 key the map sends to a key that training drew is then the *trained* case with no alias given.
 
 A run trained with ``--description-vectors`` (a fixed text vector per track beside the lookup vectors) is read
-with the same file, or with ``--tissue-vectors-file`` (another file from the same model and template, which may
-describe tracks the run's file lacked): :func:`tissue_vectors_from_file` and :func:`track_descriptions`. With
+with the file its record names, and that file is checked against the record first (:func:`check_vectors`): the
+same path, a sidecar equal to the one the record holds (model, template, date, label table digest, command), a
+file not changed after its sidecar's date, the centre and the scale of its training tracks' vectors equal to the
+record's (and, once the checkpoint is loaded, its centre equal to the checkpoint's in every dimension), and the
+md5 the lock holds for this run from its first reading. The training record of the code up to feba360 stores no
+digest of the file itself, so the vectors of tracks training never drew (the held-out ones) are tied to training
+only through the sidecar, the file's time and the lock's md5 from the first reading on: say so when a score is
+reported. Another file (``--tissue-vectors-file``), or the record's file when a check fails, is read only with
+``--vectors-swap-diagnostic``; the output is then marked a diagnostic and is not a reading of test 2.
+:func:`tissue_vectors_from_file` and :func:`track_descriptions` build the descriptions. With
 ``--description-vectors-only`` the tissue is known through the text vector alone, and a held-out tissue is a third
 case, *described by text*: nothing is fitted, whether or not training drew the tissue.
+
+**Two kinds of reading, reported apart** in the output and the printed table: ``prediction without any fitting``
+(the tissue's description is built from what training left: trained vectors or the text vector) and ``fitting on
+held-out tissue measurements`` (the *absent* case: a tissue vector fitted on the held-out tissue's own measured
+signal on the tenth). In both, the nearest-tissue baseline is chosen with the held-out tissue's measured signal
+on the tenth.
 """
 from __future__ import annotations
 
+import fcntl
+import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -154,6 +196,305 @@ def clean_hold_out(held: list, every: list, same_origin: str, also: list[str]) -
                     k2 = f"{r.get('assay')} | {tissue_key(r)} | {r.get('biosample_term')} | {src}"
                     others[key][k2] = others[key].get(k2, 0) + 1
     return leaks, others
+
+
+# ---------------------------------------------------------------------------------------------------- the lock
+
+NO_FIT = "prediction without any fitting"
+FIT = "fitting on held-out tissue measurements"
+LOCK_WHAT = ("the lock of one unseen-tissue comparison (described_tracks_unseen_tissue_test.py): the split, the "
+             "runs and the comparisons read on the final tissues, fixed at the first call; the final reads, "
+             "reserved before scoring, one per run; every output written")
+
+
+def now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+def md5_of(path: Path) -> str:
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 22), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def parse_lock_runs(items: list[str]) -> dict:
+    """``NAME=RUN_DIR`` each -> ``{name: resolved folder}``; a name or a folder given twice is refused."""
+    out: dict = {}
+    for it in items:
+        name, _, folder = it.partition("=")
+        name, folder = name.strip(), folder.strip()
+        if not name or not folder:
+            raise typer.BadParameter(f"--lock-run {it!r}: NAME=RUN_DIR")
+        path = str(Path(folder).resolve())
+        if name in out or path in out.values():
+            raise typer.BadParameter(f"--lock-run {it!r}: the name or the folder is given twice")
+        out[name] = path
+    return out
+
+
+def parse_lock_comparisons(items: list[str], runs: dict) -> list:
+    """``"A vs B"`` each -> sorted ``[[A, B], ...]`` of names of ``runs``."""
+    out = []
+    for it in items:
+        pair = [v.strip() for v in it.split(" vs ")]
+        if len(pair) != 2 or pair[0] == pair[1] or any(v not in runs for v in pair):
+            raise typer.BadParameter(f"--lock-comparison {it!r}: 'A vs B', two different names of --lock-run "
+                                     f"({sorted(runs)})")
+        if pair in out:
+            raise typer.BadParameter(f"--lock-comparison {it!r}: given twice")
+        out.append(pair)
+    return sorted(out)
+
+
+@contextmanager
+def lock_held(lock: Path):
+    """The lock file is read and rewritten by one process at a time (an advisory flock on ``FILE.flock``)."""
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(str(lock) + ".flock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
+def load_lock(lock: Path) -> dict | None:
+    if not lock.exists():
+        return None
+    try:
+        return json.load(open(lock))
+    except json.JSONDecodeError as e:
+        raise typer.BadParameter(f"{lock}: not readable as a lock ({e}); a person repairs it, nothing is read")
+
+
+def save_lock(lock: Path, record: dict) -> None:
+    tmp = Path(f"{lock}.tmp-{os.getpid()}")
+    with open(tmp, "w") as f:
+        json.dump(record, f, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, lock)
+
+
+def open_lock(lock: Path, fixed: dict, runs: dict | None = None, comparisons: list | None = None) -> dict:
+    """The lock's record: written at the first call, matched at every later one.
+
+    ``fixed``: ``source``, ``target_store``, ``choice_tissues``, ``final_tissues`` (the ids of the held-out
+    tissues' tracks: a tissue's key differs between runs with and without a key map, its track id does not) and
+    ``also_held_out`` of this call (lists sorted). ``runs`` (:func:`parse_lock_runs`) and ``comparisons`` (:func:`parse_lock_comparisons`):
+    the runs read on the final tissues and the comparisons between them; required at the first call, and matched
+    at a later one when given. A call that differs from the record fails and changes nothing."""
+    with lock_held(lock):
+        record = load_lock(lock)
+        if record is None:
+            if not runs:
+                raise typer.BadParameter(
+                    f"{lock} does not exist: the first call writes it and needs --lock-run NAME=RUN_DIR for every "
+                    "run that will be read on the final tissues (and --lock-comparison 'A vs B' for each "
+                    "comparison between them)")
+            record = dict(what=LOCK_WHAT, created=now(), **fixed, runs=runs, comparisons=comparisons or [],
+                          vectors={}, final_reads={}, outputs=[])
+            save_lock(lock, record)
+            return record
+    given = dict(fixed)
+    if runs:
+        given["runs"] = runs
+    if comparisons is not None and (comparisons or runs):
+        given["comparisons"] = comparisons
+    differs = {k: dict(lock=record.get(k), this_call=v) for k, v in given.items() if record.get(k) != v}
+    if differs:
+        raise typer.BadParameter(f"{lock} was fixed on {record.get('created')} and this call differs from it: "
+                                 f"{json.dumps(differs)}. A lock is not changed; another comparison has another lock")
+    return record
+
+
+def change_lock(lock: Path, change) -> dict:
+    """Reads the lock, applies ``change(record)`` (which may raise: nothing is then written) and writes it."""
+    with lock_held(lock):
+        record = load_lock(lock)
+        if record is None:
+            raise typer.BadParameter(f"{lock} is gone")
+        change(record)
+        save_lock(lock, record)
+        return record
+
+
+def name_in_lock(record: dict, run: Path) -> str | None:
+    """The name under which the lock lists ``run`` among the runs read on the final tissues, or None."""
+    return next((n for n, folder in record["runs"].items() if folder == str(Path(run).resolve())), None)
+
+
+def reserve_final_read(lock: Path, run: Path, entry: dict) -> str:
+    """Writes the run's final read into the lock, before anything of a final tissue is read. Refused for a run
+    the lock does not list and for a run that has an entry already (whatever became of that read)."""
+    def change(record: dict) -> None:
+        name = name_in_lock(record, run)
+        if name is None:
+            raise typer.BadParameter(f"{lock}: {run} is not among the runs fixed for the final tissues "
+                                     f"({sorted(record['runs'])}); it is not read on them")
+        had = record["final_reads"].get(name)
+        if had:
+            raise typer.BadParameter(f"{lock}: the final tissues were read for {name!r} already ({had.get('state')}, "
+                                     f"reserved {had.get('reserved')}, output {had.get('out')}): they are read once "
+                                     "per run")
+        record["final_reads"][name] = dict(entry, state="reserved, not finished", reserved=now())
+    return name_in_lock(change_lock(lock, change), run)
+
+
+def finish_final_read(lock: Path, name: str, out: Path) -> None:
+    def change(record: dict) -> None:
+        record["final_reads"][name].update(state="finished", finished=now(), out_md5=md5_of(out))
+    change_lock(lock, change)
+
+
+def pin_vectors(lock: Path, run: Path, file: Path, md5: str) -> dict:
+    """The digest of the description-vectors file of a run, kept by the lock from the first reading on: a later
+    call that finds another digest for the same run is refused. Returns the lock's entry."""
+    key = str(Path(run).resolve())
+
+    def change(record: dict) -> None:
+        had = record.setdefault("vectors", {}).get(key)
+        if had and had["md5"] != md5:
+            raise typer.BadParameter(f"{lock}: the description vectors of {run} had the md5 {had['md5']} when first "
+                                     f"read ({had['first_read']}, {had['file']}); {file} has {md5} now")
+        if not had:
+            record["vectors"][key] = dict(file=str(Path(file).resolve()), md5=md5, first_read=now())
+    return change_lock(lock, change)["vectors"][key]
+
+
+def claim_output(out: Path, lock: Path, kind: str, run: Path, content: dict) -> None:
+    """Creates ``out`` with ``content`` and lists it in the lock; fails when it exists. Nothing is overwritten."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(out, "x") as f:
+            json.dump(content, f, indent=1)
+    except FileExistsError:
+        raise typer.BadParameter(f"{out} exists: no output is overwritten, give another name")
+    change_lock(lock, lambda record: record["outputs"].append(
+        dict(out=str(out.resolve()), kind=kind, run=str(Path(run).resolve()), written=now())))
+
+
+def fill_output(out: Path, content: dict) -> None:
+    """The finished result in place of this call's own claim (:func:`claim_output`), in one step."""
+    tmp = Path(f"{out}.tmp-{os.getpid()}")
+    with open(tmp, "w") as f:
+        json.dump(content, f, indent=1)
+    os.replace(tmp, out)
+
+
+# ------------------------------------------------------------------------- the vectors file against the record
+
+def training_text_keys(rec: dict, rows_of: dict) -> list[str]:
+    """The keys of the tracks training could draw, over every source of the record, by the rule of
+    ``kron_dna.jtrack.DescribedTracks`` read from the label table alone: described, not masked, not
+    ``do_not_use``, not a second copy of a track (same id, same bin) met earlier in the source's stores. These
+    are the tracks whose text vectors gave the run its centre and scale."""
+    keys = []
+    for spec in rec["sources"]:
+        seen: set = set()
+        for store in spec["stores"]:
+            rows = rows_of.get((spec["name"], str(store).split(":", 1)[0]))
+            for r in rows or []:
+                masked = J.is_masked(r)
+                tid = (r.get("track"), str(r.get("bin") or "")) if r.get("track") else None
+                skip = J.is_unusable(r) or (tid is not None and not masked and tid in seen)
+                if tid is not None and not masked and not skip:
+                    seen.add(tid)
+                if not masked and not skip:
+                    keys.append(J.track_key(r))
+    return keys
+
+
+def check_vectors(text_rec: dict, file: Path, rec: dict, rows_of: dict, swap: bool = False) -> tuple[dict, np.ndarray]:
+    """Is ``file`` the description-vectors file the run was trained with? ``text_rec``: the record's
+    ``described.description_vectors`` (``file``, ``sidecar``, ``width``, ``training_rows``, ``scale``,
+    ``norm_of_the_centre``; a ``md5`` when a later trainer stores one).
+
+    Checked: the path; the sidecar beside ``file`` against the record's copy, key by key; the file's time against
+    its sidecar's date; the width; the number of training tracks, and the centre's norm and the scale of their
+    vectors (``DescribedInput.set_text``'s statistics) against the record's; the md5 against the record's, when
+    the record has one. Not checkable from a record without a digest: the content of the vectors of tracks
+    training never drew.
+
+    Any difference is refused unless ``swap`` (``--vectors-swap-diagnostic``); the returned report then says
+    ``diagnostic`` and what differs. Returns the report and the centre ``[width]`` of the training tracks'
+    vectors in ``file`` (None when a training track has no vector), for the check against the checkpoint."""
+    file = Path(file)
+    keys, vectors, side = J.read_description_vectors(file)
+    recorded = {k: v for k, v in (text_rec.get("sidecar") or {}).items() if k != "keys"}
+    differs = []
+    if file.resolve() != Path(text_rec["file"]).resolve():
+        differs.append(f"another file than the record's ({text_rec['file']})")
+    other = sorted(k for k in set(side) | set(recorded) if side.get(k) != recorded.get(k))
+    if other:
+        differs.append("the sidecar differs from the record's in " + ", ".join(
+            f"{k} ({str(recorded.get(k))[:60]!r} at training, {str(side.get(k))[:60]!r} now)" for k in other))
+    changed_after = None
+    try:
+        made = datetime.strptime(str(side.get("date")), "%Y-%m-%dT%H:%M:%S%z").timestamp()
+        changed_after = round(file.stat().st_mtime - made)
+        if changed_after > 120:
+            differs.append(f"the file was written {changed_after} s after its sidecar's date")
+    except ValueError:
+        pass
+    md5 = md5_of(file)
+    recorded_md5 = text_rec.get("md5") or text_rec.get("file_md5")
+    if recorded_md5 and recorded_md5 != md5:
+        differs.append(f"md5 {md5}, the record's is {recorded_md5}")
+    if vectors.shape[1] != int(text_rec["width"]):
+        differs.append(f"vectors {vectors.shape[1]} wide, the record's {text_rec['width']}")
+    at = {k: i for i, k in enumerate(keys)}
+    train = list(dict.fromkeys(training_text_keys(rec, rows_of)))
+    lost = [k for k in train if k not in at]
+    centre, stats = None, dict(training_tracks=len(train), without_a_vector=len(lost))
+    if lost:
+        differs.append(f"no vector for {len(lost)} tracks training could draw (the first: {lost[0]})")
+    elif len(train) >= 2:
+        own = vectors[[at[k] for k in train]].astype(np.float64)
+        centre = own.mean(0)
+        stats.update(scale=float(np.sqrt(((own - centre) ** 2).mean())), norm_of_the_centre=float(np.linalg.norm(centre)))
+        if len(train) != int(text_rec["training_rows"]):
+            differs.append(f"{len(train)} tracks training could draw by the label table, the record has "
+                           f"{text_rec['training_rows']}")
+        for k in ("scale", "norm_of_the_centre"):
+            if not np.isclose(stats[k], float(text_rec[k]), rtol=1e-4, atol=0.0):
+                differs.append(f"the {k.replace('_', ' ')} of the training tracks' vectors is {stats[k]:.6g}, the "
+                               f"record's {float(text_rec[k]):.6g}")
+    else:
+        differs.append("fewer than two tracks training could draw")
+    if differs and not swap:
+        raise typer.BadParameter(f"{file} is not verifiably the description vectors of the run: "
+                                 + "; ".join(differs) + ". --vectors-swap-diagnostic reads it all the same and "
+                                 "marks the output a diagnostic, not a reading of test 2")
+    report = dict(read_from=str(file.resolve()), md5=md5, md5_in_the_training_record=recorded_md5,
+                  same_path_as_the_record=file.resolve() == Path(text_rec["file"]).resolve(),
+                  sidecar_equals_the_record_s=not other, seconds_from_the_sidecar_s_date_to_the_file_s_time=changed_after,
+                  statistics_of_the_training_tracks=stats, diagnostic=bool(differs), differs=differs,
+                  verified=("the path, the sidecar (model, template, date, label table md5, command), the file's "
+                            "time against the sidecar's date, the width, the number of training tracks, the scale "
+                            "and the centre's norm of their vectors"
+                            + (", the md5 against the record's" if recorded_md5 else "")),
+                  not_verifiable=None if recorded_md5 else
+                  "the training record stores no digest of the file: the vectors of tracks training never drew "
+                  "(the held-out tissues') are tied to training only by the sidecar, the file's time and the md5 "
+                  "the lock keeps from the first reading on")
+    return report, (None if centre is None else centre.astype(np.float32))
+
+
+def check_centre(first: J.DescribedInput, centre: np.ndarray | None) -> float:
+    """The centre of the training tracks' vectors in the file against the checkpoint's, in every dimension;
+    returns the largest difference. Refused when they differ (or when the file gave no centre)."""
+    if centre is None:
+        raise typer.BadParameter("the file gave no centre of the training tracks' vectors to hold against the "
+                                 "checkpoint's")
+    mean = first.text_mean.detach().float().cpu().numpy().reshape(-1)
+    worst = float(np.abs(mean - centre).max())
+    if mean.shape != centre.shape or worst > 1e-4 * max(float(np.abs(mean).max()), 1e-6) + 1e-6:
+        raise typer.BadParameter(f"the centre of the training tracks' vectors in the file differs from the "
+                                 f"checkpoint's by up to {worst:.3g}: not the file the checkpoint was trained with")
+    return worst
 
 
 # --------------------------------------------------------------------------------- descriptions and the hook
@@ -297,8 +638,16 @@ def main(out: Path,
                                                       "comma-separated track ids, tissue keys or biosamples; "
                                                       "'' for none"),
          final_tissues: str = typer.Option(..., help="held-out tissues read once, with --read-final; '' for none"),
-         read_final: bool = typer.Option(False, help="fit and score the final tissues too. Refused when OUT "
-                                                     "already holds a reading of them"),
+         lock: Path = typer.Option(..., help="the comparison's lock (a json, one per comparison, shared by all "
+                                             "its calls): written at the first call, matched at every later "
+                                             "one; it holds the split, the runs and comparisons of the final "
+                                             "read, the final reads and every output"),
+         lock_run: list[str] = typer.Option([], help="NAME=RUN_DIR, a run that will be read on the final tissues; "
+                                                     "all of them at the first call, which fixes the list"),
+         lock_comparison: list[str] = typer.Option([], help="'NAME vs NAME', a comparison that will be reported "
+                                                            "on the final tissues; fixed at the first call"),
+         read_final: bool = typer.Option(False, help="fit and score the final tissues too: once per run of the "
+                                                     "lock, reserved in the lock before scoring"),
          source: str = typer.Option("human", help="the source of the list whose tracks are tested"),
          target_store: str = typer.Option("rnagtex", help="its store that holds the held-out RNA tracks and the "
                                                           "training tissues' (the name before the colon)"),
@@ -318,7 +667,12 @@ def main(out: Path,
          labels: Path = typer.Option(None, help="the label table, when not the record's"),
          tissue_vectors_file: Path = typer.Option(None, help="for a run trained with --description-vectors: "
                                                              "the file of per-track text vectors to read in "
-                                                             "place of the record's (same model and template)"),
+                                                             "place of the record's; only with "
+                                                             "--vectors-swap-diagnostic"),
+         vectors_swap_diagnostic: bool = typer.Option(False, help="read a description-vectors file that is not "
+                                                                  "verifiably the run's (another file, template "
+                                                                  "or content); the output is marked a diagnostic "
+                                                                  "and is not a reading of test 2"),
          share: float = typer.Option(0.1, help="the share of the training windows every fit reads (the tenth)"),
          score_bin: int = typer.Option(128, help="bases per scored bin (the 24-track panel's: 128)"),
          vector_lr: float = 0.01, vector_epochs: int = 3, vector_batch: int = 8,
@@ -328,6 +682,17 @@ def main(out: Path,
          max_test_windows: int = typer.Option(0, help="a cap on the held-out windows, for a trial only (recorded)"),
          draws: int = 1000, seed: int = 0) -> None:
     t_start = time.time()
+    if out.exists():
+        raise typer.BadParameter(f"{out} exists: no output is overwritten, give another name")
+    if out.resolve() == lock.resolve():
+        raise typer.BadParameter("OUT and --lock are one file")
+    if read_final and (check_only or unclean_diagnostic or vectors_swap_diagnostic or tissue_vectors_file is not None
+                       or max_fit_windows or max_test_windows):
+        raise typer.BadParameter("--read-final reads the final tissues once: not with --check-only, a diagnostic, "
+                                 "--tissue-vectors-file or a cap on the windows")
+    if tissue_vectors_file is not None and not vectors_swap_diagnostic:
+        raise typer.BadParameter("--tissue-vectors-file reads another file than the run's record names: only with "
+                                 "--vectors-swap-diagnostic, and the output is then a diagnostic")
     rec = read_record(run)
     if not rec.get("described"):
         raise typer.BadParameter(f"{run}: the run has no described tracks")
@@ -381,12 +746,23 @@ def main(out: Path,
             f"the split must put every held-out tissue of {target_store} in exactly one of --choice-tissues and "
             f"--final-tissues. Held out: {[tissue_key(srows[c]) for c in held_ch]}; not assigned: {unassigned}; "
             f"in both: {[tissue_key(srows[c]) for c in set(choice) & set(final)]}; not a held-out tissue: {stray}")
-    if read_final and out.exists():
-        try:
-            if json.load(open(out)).get("split", {}).get("final_was_read"):
-                raise typer.BadParameter(f"{out} already holds a reading of the final tissues: they are read once")
-        except json.JSONDecodeError:
-            pass
+    lock_runs = parse_lock_runs(list(lock_run))
+    locked = open_lock(lock, dict(source=source, target_store=target_store,
+                                  choice_tissues=sorted(str(srows[c].get("track")) for c in choice),
+                                  final_tissues=sorted(str(srows[c].get("track")) for c in final),
+                                  also_held_out=sorted(a_.strip().lower() for a_ in also_held_out)),
+                       lock_runs or None, parse_lock_comparisons(list(lock_comparison), lock_runs))
+    run_name = name_in_lock(locked, run)
+    if read_final and run_name is None:
+        raise typer.BadParameter(f"{lock}: {run} is not among the runs fixed for the final tissues "
+                                 f"({sorted(locked['runs'])}); it is not read on them")
+    if read_final and locked["final_reads"].get(run_name):
+        raise typer.BadParameter(f"{lock}: the final tissues were read for {run_name!r} already "
+                                 f"({locked['final_reads'][run_name]}): they are read once per run")
+    print(f"lock {lock} (fixed {locked['created']}): choice {locked['choice_tissues']}, final "
+          f"{locked['final_tissues']}, excluded {locked['also_held_out']}; runs of the final read "
+          f"{sorted(locked['runs'])}, comparisons {locked['comparisons']}; this run is "
+          + (f"{run_name!r} of them" if run_name else "not one of them (choice tissues only)"), flush=True)
     active = choice + (final if read_final else [])
     print(f"run {run.name}, code {rec['code']}; {source}/{target_store}: {len(train_ch)} training tissues, held out "
           f"{[tissue_key(srows[c]) for c in held_ch]}; choice {[tissue_key(srows[c]) for c in choice]}, final "
@@ -409,6 +785,22 @@ def main(out: Path,
     else:
         print("clean hold-out: no drawable track of the same origin names a held-out tissue (which donors a pooled "
               "track holds is not in the label table and was not checked)", flush=True)
+
+    # the description vectors: the run's own file, checked against the record; anything else is a diagnostic
+    vectors_check, centre = None, None
+    if text_rec:
+        vectors_check, centre = check_vectors(text_rec, vectors_file, rec, rows_of, swap=vectors_swap_diagnostic)
+        if vectors_check["diagnostic"]:
+            print(f"DIAGNOSTIC, not a reading of test 2: {vectors_file} is not verifiably the run's description "
+                  f"vectors: {'; '.join(vectors_check['differs'])}", flush=True)
+        else:
+            vectors_check["in_the_lock"] = pin_vectors(lock, run, vectors_file, vectors_check["md5"])
+            print(f"description vectors {vectors_file.name}: the record's file, sidecar and training statistics; "
+                  f"md5 {vectors_check['md5']} (the record stores none: "
+                  f"{vectors_check['not_verifiable'] or 'it does, and they agree'})", flush=True)
+    diagnostic = ([] if clean else ["not a clean hold-out"]) + (
+        ["the description vectors are not verifiably the run's: " + "; ".join(vectors_check["differs"])]
+        if vectors_check and vectors_check["diagnostic"] else [])
 
     # the case of each held-out tissue, from the run's vocabulary and what training could draw
     alias = dict(a.split("=", 1) for a in tissue_alias)
@@ -446,8 +838,11 @@ def main(out: Path,
 
     result = dict(
         test="test 2 of the described-tracks page: a held-out RNA measurement of a tissue",
-        tissue_key_map=key_map_file, description_vectors=dict(text_rec, read_from=str(vectors_file)) if text_rec
-        else None,
+        tissue_key_map=key_map_file,
+        description_vectors=dict(text_rec, read_from=str(vectors_file), check=vectors_check) if text_rec else None,
+        lock=dict(file=str(lock.resolve()), created=locked["created"], runs=locked["runs"],
+                  comparisons=locked["comparisons"], this_run=run_name, also_held_out=locked["also_held_out"]),
+        diagnostic=diagnostic or None,
         run=str(run), run_code=rec["code"], checkpoint=str(checkpoint) if checkpoint else None,
         script_code=subprocess.run(["git", "-C", str(Path(__file__).parent), "describe", "--always", "--dirty"],
                                    capture_output=True, text=True).stdout.strip(),
@@ -455,23 +850,38 @@ def main(out: Path,
         target_store_folder=Path(str(store.path)).name,
         split=dict(choice=[tissue_key(srows[c]) for c in choice], final=[tissue_key(srows[c]) for c in final],
                    read_final=read_final, final_was_read=bool(read_final and final),
-                   note="the final tissues are fitted, chosen on and scored only with --read-final, once"),
+                   note="the final tissues are fitted, chosen on and scored only with --read-final, once per "
+                        "run of the lock, reserved there before scoring"),
         clean_hold_out=dict(clean=clean, leaks=leaks, same_origin=same_origin, also_held_out=list(also_held_out),
                             not_checked="which donors a pooled track holds (the label table does not say)"),
-        readable_as_test_2=clean,
+        readable_as_test_2=not diagnostic,
         tissues={cases[c]["tissue"]: cases[c] for c in held_ch},
         training_tissues=[tissue_key(srows[c]) for c in train_ch],
         neither_training_nor_held_out=left)
     if check_only or (leaks and not unclean_diagnostic):
         result["stopped"] = "check only" if check_only else "not a clean hold-out"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        json.dump(result, open(out, "w"), indent=1)
+        claim_output(out, lock, "check only" if check_only else "stopped: not a clean hold-out", run, result)
         if leaks and not check_only:
             print(f"stopped: test 2 is not read on this run (the page: a clean hold-out). {out} holds the list. "
                   "--unclean-diagnostic goes on and marks the result.", flush=True)
         raise typer.Exit(2 if leaks else 0)
-    if checkpoint is None:
-        raise typer.BadParameter("--checkpoint is needed")
+    if checkpoint is None or not Path(checkpoint).exists():
+        raise typer.BadParameter("--checkpoint is needed, an existing file")
+    if read_final and diagnostic:
+        raise typer.BadParameter(f"--read-final is not for a diagnostic: {diagnostic}")
+    # the final read is reserved in the lock, and the output claimed, before the model is loaded
+    settings = dict(share=share, score_bin=score_bin, vector_lr=vector_lr, vector_epochs=vector_epochs,
+                    vector_batch=vector_batch, vector_like=vector_like, draws=draws, seed=seed,
+                    tissue_alias=list(tissue_alias))
+    if read_final:
+        reserve_final_read(lock, run, dict(run=str(run.resolve()), checkpoint=str(Path(checkpoint).resolve()),
+                                           out=str(out.resolve()), script_code=result["script_code"],
+                                           vectors_md5=vectors_check["md5"] if vectors_check else None,
+                                           settings=settings, job=os.environ.get("SLURM_JOB_ID")))
+    kind = "diagnostic" if diagnostic else ("final read" if read_final else "choice tissues")
+    result["settings"] = settings
+    claim_output(out, lock, kind, run, dict(result, stopped="started and not finished: this call's claim on the "
+                                                            "file, replaced by the result when it ends"))
 
     # ------------------------------------------------------------------------------------------ the model
     dev = torch.device("cuda")
@@ -538,6 +948,8 @@ def main(out: Path,
             index[c, ti] = vocab.at["tissue"][cases[c]["asked_tissue_key"]]
     if bool(first.text_dim) != bool(text_rec) or first.text_only != text_only:
         raise typer.BadParameter(f"{checkpoint}: its description vectors are not the record's")
+    if text_rec and not vectors_check["diagnostic"]:
+        vectors_check["largest_difference_of_the_centre_from_the_checkpoint_s"] = check_centre(first, centre)
     # the text part of every channel of the store, held-out ones too: from the file, through the frozen map
     tv = tissue_vectors_from_file(vectors_file, srows, first) if text_rec else None          # [channels, width]
     text_of = lambda cs: None if tv is None else tv[cs]                                # noqa: E731
@@ -782,7 +1194,18 @@ def main(out: Path,
                              "resample; each is given by itself)",
                    baselines="both families are given, measured tracks and the model's predictions for them: the "
                              "page does not say which it means"),
-        scores=scores,
+        **{NO_FIT: dict(
+            note="nothing was fitted for these tissues: each was asked from the predictor by a description built "
+                 "from what training left (trained vectors, or the track's text vector). The shared ridge readout "
+                 "was fitted on the training tissues' measurements on the tenth. Only the nearest-tissue baseline "
+                 "was chosen with the held-out tissue's measured signal on the tenth",
+            tissues={cases[c]["tissue"]: scores[cases[c]["tissue"]] for c in active if not cases[c]["fitted"]}),
+           FIT: dict(
+            note="for these tissues one tissue vector was fitted on the held-out tissue's own measured signal on "
+                 "the tenth (training chromosomes), model and readout frozen: the score on the held-out "
+                 "chromosomes is of a description fitted to the tissue's measurements, not of a prediction "
+                 "without them. The nearest-tissue baseline was chosen on the same measurements",
+            tissues={cases[c]["tissue"]: scores[cases[c]["tissue"]] for c in active if cases[c]["fitted"]})},
         training_tissues_on_the_held_out_chromosomes=dict(
             note="context: the same model and readout on the tissues the readout was fitted on (the mean "
                  "subtracted includes the tissue itself)",
@@ -790,30 +1213,34 @@ def main(out: Path,
             tissue_specific={tissue_key(srows[c]): num(ctx_r[q, 1]) for q, c in enumerate(train_ch)},
             mean_signal=num(np.nanmean(ctx_r[:, 0])), mean_tissue_specific=num(np.nanmean(ctx_r[:, 1]))),
         tissues={cases[c]["tissue"]: cases[c] for c in held_ch})
-    out.parent.mkdir(parents=True, exist_ok=True)
-    json.dump(result, open(out, "w"), indent=1)
+    fill_output(out, result)
+    if read_final:
+        finish_final_read(lock, run_name, out)
 
     fmt = lambda v: "   n/a" if v is None else f"{v:+.3f}"                           # noqa: E731
     print(f"\nheld-out chromosomes {', '.join(spec['held_out'])}: {nw} windows; Pearson, higher is better"
-          + ("" if clean else "   ** NOT A CLEAN HOLD-OUT: not readable as test 2 **"))
+          + ("" if not diagnostic else f"   ** A DIAGNOSTIC, not readable as test 2: {'; '.join(diagnostic)} **"))
     print(f"training tissues for context: signal {np.nanmean(ctx_r[:, 0]):.3f}, tissue-specific "
           f"{np.nanmean(ctx_r[:, 1]):.3f} (mean of {n_tr})")
-    for c in active:
-        key = cases[c]["tissue"]
-        print(f"\n{key} ({cases[c]['set']}; {'vector fitted on the tenth' if cases[c]['fitted'] else 'nothing fitted'}"
-              f"; nearest training tissue: {cases[c]['nearest_training_tissue']})")
-        print(f"  {'':44s} {'signal':>24s} {'tissue-specific':>24s}")
-        for ent in ENT:
-            cells_ = []
-            for kind in KIND[:2]:
-                r_ = scores[key][kind][ent]
-                lo_, hi_ = r_["interval_95"]
-                cells_.append(f"{fmt(r_['pearson'])} [{fmt(lo_)}, {fmt(hi_)}]")
-            print(f"  {ent:44s} {cells_[0]:>24s} {cells_[1]:>24s}")
-        for ent in ENT[1:]:
-            d = scores[key][KIND[1]][ent]["model_minus_this"]
-            print(f"  tissue-specific, model minus {ent}: {fmt(d['difference'])} "
-                  f"[{fmt(d['interval_95'][0])}, {fmt(d['interval_95'][1])}]")
+    for section, fitted in ((NO_FIT, False), (FIT, True)):
+        members = [c for c in active if cases[c]["fitted"] == fitted]
+        print(f"\n=== {section} ===" + ("" if members else "\n  (no tissue of this reading)"))
+        for c in members:
+            key = cases[c]["tissue"]
+            print(f"\n{key} ({cases[c]['set']}; {'vector fitted on the tenth' if cases[c]['fitted'] else 'nothing fitted'}"
+                  f"; nearest training tissue: {cases[c]['nearest_training_tissue']})")
+            print(f"  {'':44s} {'signal':>24s} {'tissue-specific':>24s}")
+            for ent in ENT:
+                cells_ = []
+                for kind in KIND[:2]:
+                    r_ = scores[key][kind][ent]
+                    lo_, hi_ = r_["interval_95"]
+                    cells_.append(f"{fmt(r_['pearson'])} [{fmt(lo_)}, {fmt(hi_)}]")
+                print(f"  {ent:44s} {cells_[0]:>24s} {cells_[1]:>24s}")
+            for ent in ENT[1:]:
+                d = scores[key][KIND[1]][ent]["model_minus_this"]
+                print(f"  tissue-specific, model minus {ent}: {fmt(d['difference'])} "
+                      f"[{fmt(d['interval_95'][0])}, {fmt(d['interval_95'][1])}]")
     print(f"\n{out}", flush=True)
 
 
