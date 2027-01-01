@@ -3270,3 +3270,8 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   the watchdog says when to run `move-to-tag.py --take` again.
 - Trainer (JEPA topic, 1 Jan 21:25): two text runs use my non-human sample lines and study text; readouts in the
   morning of 2 Jan. Nothing asked of me.
+- 2027-01-02 00:25: my duplicate submission raced the helper's (it was alive); I cancelled mine, the helper cancelled
+  its own and resubmitted once (7065801 sum, 7065802 and 7065803 cells). Lesson: a helper that "completed" with jobs
+  pending may still wake; message it before submitting in its folder.
+- FANTOM5 CAGE text: `fancy-jepa/fantom5_long_text.py` wrote the long-text table with FANTOM5 sample descriptions
+  for all 1,796 CAGE tracks; told the trainer in the JEPA topic. Mouse strain still missing (not in FANTOM5's tables).
