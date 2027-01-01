@@ -337,6 +337,45 @@ def test_the_maker_s_lines_hold_every_field_a_row_has_and_its_keys_are_the_train
     assert {"list_source", "store_key", "track", "assay", "biosample_term"} <= set(COLUMNS)
 
 
+def test_the_maker_s_three_variants_tissue_only_and_the_species_text_cut_to_taxonomy_or_whole(tmp_path):
+    M = _load("make_description_vectors")
+    row = dict(list_source="human", store_key="rna", track="ENCFF1_P", assay="polyA plus RNA-seq", strand="plus",
+               biosample_term="kidney", biosample_class="tissue", species="Homo sapiens", genome="hg38",
+               life_stage="adult", age="53", age_units="year", sex="male", role="experiment")
+    old = ("assay: polyA plus RNA-seq; strand: plus; biosample: kidney (tissue); species: Homo sapiens; "
+           "life stage: adult; age: 53 year; sex: male; role: experiment")
+    assert M.line_of(row) == M.line_of(row, "full", None) == old               # the default is the line it was
+    assert M.line_of(row, "tissue-only") == "biosample: kidney (tissue)"
+    assert M.line_of(dict(row, biosample_class=""), "tissue-only") == "biosample: kidney"
+    with pytest.raises(ValueError):
+        M.line_of(row, "no such template")
+
+    human = ("species: Homo sapiens (Human); order: Primates; family: Hominidae; maximum lifespan: 122.5 years; "
+             "adult body mass: 62 kg; litter size: 1")
+    table = tmp_path / "species.tsv"
+    table.write_text("list_source\tgenome\ttext\n"
+                     f"human\thg38\t{human}\n"
+                     "liver_csab\tcsab_1\tspecies: Chlorocebus sabaeus; order: Primates; family: Cercopithecidae\n"
+                     "liver_none\tnone_1\t\n")
+    whole, taxonomy = M.read_species_text(table, "life-history"), M.read_species_text(table, "taxonomy")
+    assert M.taxonomy_of(human) == "species: Homo sapiens (Human); order: Primates; family: Hominidae"
+    assert M.line_of(row, "full", whole) == old.replace("species: Homo sapiens", human)
+    assert M.line_of(row, "full", taxonomy) == old.replace(
+        "species: Homo sapiens", "species: Homo sapiens (Human); order: Primates; family: Hominidae")
+    by_genome = dict(row, list_source="human_other_list")                      # joined on the genome when the source
+    assert M.line_of(by_genome, "full", taxonomy) == M.line_of(row, "full", taxonomy)      # is not in the table
+    csab = dict(list_source="liver_csab", store_key="liver", track="t", assay="ChIP-seq", biosample_term="liver",
+                genome="csab_1")
+    assert M.line_of(csab, "full", whole) == M.line_of(csab, "full", taxonomy) == (
+        "assay: ChIP-seq; biosample: liver; species: Chlorocebus sabaeus; order: Primates; family: Cercopithecidae")
+    for missing in (dict(csab, list_source="liver_xxx", genome="xxx_asm1"),    # not in the table, and in it with no
+                    dict(csab, list_source="liver_none", genome="none_1")):    # text: the old species part stays
+        assert not M.species_text_of(missing, whole)
+        assert M.line_of(missing, "full", whole) == M.line_of(missing)
+        assert M.line_of(missing).endswith(f"species: genome assembly {missing['genome']}")
+    assert M.species_text_of(row, None) == ""
+
+
 def test_the_unseen_tissue_test_reads_a_track_s_text_part_from_the_file_through_the_checkpoint_s_map(tmp_path):
     T = _load("described_tracks_unseen_tissue_test")
     rows, vocab, human, table, first, _ = with_text(tmp_path, only=True)
