@@ -3275,3 +3275,8 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   pending may still wake; message it before submitting in its folder.
 - FANTOM5 CAGE text: `fancy-jepa/fantom5_long_text.py` wrote the long-text table with FANTOM5 sample descriptions
   for all 1,796 CAGE tracks; told the trainer in the JEPA topic. Mouse strain still missing (not in FANTOM5's tables).
+- 2027-01-02 00:49: **pooled GTEx store v2 done and checked.** `rnaseq-recount3-gtex-v2-training-donors-only-bin8` and
+  `…-held-out-tissues-masked-bin8` (kidney, salivary gland masked). My own count: old lists 40 samples of 23 held-out
+  donors in 21 pools; new lists, sum records and samples.json none. Reported to the trainer and Astra in the JEPA
+  topic. Next training list must name the masked v2 copy in place of the v1 one. The helper has ended; no job of the
+  v2 work is queued. Biology check fails on MBP and MYH7 as in v1 (rule of the check, still not looked into).
