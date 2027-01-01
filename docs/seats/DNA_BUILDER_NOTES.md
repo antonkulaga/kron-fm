@@ -3234,3 +3234,5 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
 - Writer answered: conservation, ChIP-Atlas, mouse recount3 not built; estimates start now.
 - Then, in order: next training lists (masks), v4 raw-read batch, pooled GTEx from training donors, MYH7 rule, the 251 channels.
 - Context is very large: reset after the reviewer reports.
+
+- 2027-01-01 17:13 Longer ENCODE text lines handed to the trainer (fancy-jepa/tracks-of-the-one-window-list-text-long.tsv, 12,186 rows; ENCODE records fetched by job 7065387). Next for text: article text (thin for ENCODE), MitoAge traits Anton named.
