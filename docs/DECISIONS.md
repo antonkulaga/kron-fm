@@ -929,3 +929,30 @@ DNA window length sits under Architecture. Applies to the compact post (this sea
 
 Rejected: the step appended to the model name (it was read as one number); splitting the table into JEPA and
 from-scratch blocks (not asked for; Anton had not said which separation he meant, and he answered Astra's two-counter reading).
+
+## D54 — A track's description enters the JEPA as a text embedding from the best text model of the day (2027-01-01)
+
+Anton, 1 Jan 2027, JEPA topic: [“if we think that text description of the sample can make things richer we need to get
+embeddings and best as of 2027”](https://longevity-genie.zulipchat.com/#narrow/near/657774758). He named
+`google/embeddinggemma-biomed` and accepted its terms on Hugging Face
+([“I accepted the terms, so you have access”](https://longevity-genie.zulipchat.com/#narrow/near/657778139)).
+
+Each track or sample gets a written description (assay, tissue or cell, species, and for a species its life history
+from AnAge and mitoage), embedded once with that model and given to the track side through a learned linear map, in
+place of or beside the learned lookup vectors. Longer text taken from the articles, and for GTEx the way the donor
+died, are tried as experiments of their own. The descriptions cover every species of the training list: his
+[“I wonder why you focused on GTEx only, we want diverse species and samples”](https://longevity-genie.zulipchat.com/#narrow/near/657861834);
+metadata of the other species is resolved from GEO, ENA and the papers.
+
+Rejected: learned lookup vectors alone (a new tissue or species has no vector); a general text encoder of an earlier year.
+
+## D55 — Small cards try one change each in parallel against past runs; what works is combined on the A100s (2027-01-01)
+
+Anton, 1 Jan 2027, JEPA topic, [“we use small cards for many parallel experiments and we try to avoid seeds and to use
+more historical data for controls. Then we combine everything that works well at new recipe and put on
+A100-s”](https://longevity-genie.zulipchat.com/#narrow/near/657855617).
+
+A small-card run changes one thing, is read against a run that already exists where one fits (D47 stands: no seed or
+twin), and the changes that help are put together in one recipe that gets an A100 card.
+
+Rejected: a repeat of each run before it is believed; a new A100 run for a single untested change.

@@ -790,3 +790,37 @@ memory of 32 windows on the masked corrected stores read 0.5395 at 30,000 steps 
   +0.020 to +0.072), the same as the list of 29 Dec (0.552) ([the post](https://longevity-genie.zulipchat.com/#narrow/near/656976518)).
 - Described tracks: the fixed code held at 6,000 steps (readout 0.350, no plain run at that step to compare); three of
   the six 60,000-step follow-ups run (about 21:00 to 22:00 starts, results 2 to 2.5 hours later in CET).
+
+## 1 Jan 2027, 21:00 CET: tracks and samples described by text
+
+Anton's direction of the day is D54 and D55 in `docs/DECISIONS.md`. Every run below has a linear predictor, one window,
+60,000 steps, one small card, and the list with GTEX by tissue in which kidney and salivary gland are held out cleanly
+(the splice store masked, one tissue key for GTEx and ENCODE names, a quarter of the questions asking one track).
+Text vectors come from `google/embeddinggemma-biomed`. The control of all of them is the first row. No result yet:
+readouts on the 24 tracks at 30,000 steps late on 1 Jan, at 60,000 steps in the morning of 2 Jan.
+
+| run (job) | what changes against the control |
+|---|---|
+| lookup vectors on the clean list (7065377) | the control |
+| full description as text (7065378) | a text vector added to the lookup vectors |
+| text in place of the tissue lookup (7065380) | the tissue lookup vector dropped |
+| tissue name only as text (7065399) | the text is the tissue name alone |
+| full text with species taxonomy (7065400) | the species' taxonomy added to the text |
+| full text with species life history (7065401) | lifespan, body mass and the like from AnAge added |
+| longer ENCODE text (7065437) | the longer line per track from the builder |
+| longer ENCODE text without the lab (7065438) | the lab name removed from it |
+| single GTEx samples with their long text, as drawn (7065520) | 17,247 single samples join the list, about 3 in a window |
+| single GTEx samples, half of each window (7065569) | about 25 single samples in a window |
+
+The six described runs of 28 to 30 Dec (0.475 to 0.423 against 0.524 for plain columns at 60,000 steps) are not
+readable as an unseen-tissue test: the splice store leaked 12 to 16 tracks of the held-out tissues, GTEx and ENCODE
+used different tissue keys, and kidney RNA-seq was in training. Astra's review fixed the reading: kidney chooses,
+salivary gland is read once under a lock, and 21 of the 31 pooled GTEx tracks contain held-out donors, so a strict
+donor score leaves them out.
+
+Not yet run: text per non-human track from the builder's table of 108 tracks; the species part restored in the long
+lines (301 lack it); a species left out whole before any cross-species claim for life history.
+
+The megabase JEPA on the final list reads 0.616 on the 24 tracks at 150,000 steps (the first megabase run: 0.554). With
+frozen heads at 10,000 head steps it leads the first megabase encoder on gene finding (0.754 against 0.714 for three
+species) and on binding on chr8/9; the other tests are inside their noise.
