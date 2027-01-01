@@ -3224,3 +3224,13 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
 - **Done since the handoff (list 1):** record of the GTEx single-sample store, five of six checks, samples.json, masked copy, hand-over to the trainer (656952705).
 - **Friday, in order (list 2):** (1) review of 52d609d; (2) both reading routes on the real store with identical draws; (3) next training lists: mask ENCSR794VAJ's ENCODE tracks and ENCSR964OON, one side of the 268 doubled PRO-cap tracks and 151 doubled ChIP-seq tracks; (4) v4 raw-read batch from the pipeline table (880 experiments, 5,307 tracks at 03:00 on 31 Dec; 83 PRO-cap experiments changed content so the PRO-cap store is stale; ENCSR794VAJ remade; ENCSR081JYH is "use"; eCLIP three changed to "use": ENCSR121GQH, ENCSR181NRW and one more, see their DM 657078085); (5) pooled GTEx RNA from training donors only; (6) MYH7 biology rule.
 - Nothing else is running of mine but 7062259 (full compare, replaces the record at its end) and 7063739.
+
+## Added at 2027-01-01 16:58: back on Fable, Friday 1 Jan
+
+- The person at the terminal: "let's resume fable-based activities". Stopped by quota from 31 Dec 04:20 to 1 Jan about 16:50.
+- **GTEx store, last checks:** finite OK (7063739, both tables). Full compare 7062259 (exit 5 by design) wrote the original store's record: median r 1.000, min 0.961, **251 of 18,711 channels under 0.999 or without variation: not looked into yet** (ids in the record's check_pearson_cells_vs_bigwig). The masked copy keeps the sampled record.
+- **Anton (1 Jan, JEPA topic):** text descriptions of samples embedded with google/embeddinggemma-biomed (the trainer's two runs started 16:35); he wants life history of the species in the text and, as separate experiments, longer texts from articles. Done by me: `fancy-jepa/species-of-the-training-list-life-history-and-text.tsv` (species_text.py; 16 of 19 sources with AnAge traits, 3 taxonomy only; posted 657855055 with the caution that lifespan in the text spoils the lifespan test on that run) and `fancy-jepa/gtex-single-samples-text-short-and-long.tsv` (gtex_sample_text.py; 18,711 rows). **Next for this: longer ENCODE lines (experiment and biosample descriptions), then text from the papers.**
+- **Review of 52d609d** (packed read): one Fable reviewer running (Opus not tried: three Opus stops on this code); it also reads the real store by both routes and tries a short run. Trainer told not to start a single-sample run before it reports.
+- Writer answered: conservation, ChIP-Atlas, mouse recount3 not built; estimates start now.
+- Then, in order: next training lists (masks), v4 raw-read batch, pooled GTEx from training donors, MYH7 rule, the 251 channels.
+- Context is very large: reset after the reviewer reports.
