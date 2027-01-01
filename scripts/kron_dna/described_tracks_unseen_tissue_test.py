@@ -725,6 +725,16 @@ def main(out: Path,
     store = table.stores[si]
     if getattr(store, "kind", "") != "tracks_binned" or int(store.bin) > score_bin or score_bin % int(store.bin):
         raise typer.BadParameter(f"{target_store}: a pre-binned store whose bin divides --score-bin is needed")
+    # A store made by masking channels of another (``masked_from`` in its binned.json) marks the masked channels as
+    # covered nowhere, so that they supervise nothing in training. The test scores exactly those channels, so the
+    # measured signal and its coverage are read from the store it was masked from (the same ids, bin and scales).
+    measured_store = store
+    masked_from = json.loads((Path(str(store.path)) / "binned.json").read_text()).get("masked_from")
+    if masked_from:
+        measured_store = XH.BinnedTrackStore.open(Path(str(store.path)).parent / str(masked_from))
+        if (list(measured_store.ids) != list(store.ids) or int(measured_store.bin) != int(store.bin)
+                or not np.array_equal(np.asarray(measured_store.scales), np.asarray(store.scales))):
+            raise typer.BadParameter(f"{masked_from}: not the store {target_store} was masked from (ids, bin or scales)")
     t0 = int(sum(table.channels[:si]))                        # the store's first track in the source's numbering
     srows = rows_of[(source, target_store)]
     held_ch = [c for c, r in enumerate(srows) if J.is_masked(r)]
@@ -848,6 +858,7 @@ def main(out: Path,
                                    capture_output=True, text=True).stdout.strip(),
         label_table=str(label_file), source=source, target_store=target_store,
         target_store_folder=Path(str(store.path)).name,
+        measured_signal_and_coverage_from=Path(str(measured_store.path)).name,
         split=dict(choice=[tissue_key(srows[c]) for c in choice], final=[tissue_key(srows[c]) for c in final],
                    read_final=read_final, final_was_read=bool(read_final and final),
                    note="the final tissues are fitted, chosen on and scored only with --read-final, once per "
@@ -930,8 +941,8 @@ def main(out: Path,
     def measured(at: int) -> tuple[torch.Tensor, np.ndarray]:
         """``(log1p signal [bins, store channels] float32, covered [channels])`` of the window at ``at``."""
         b = int(store.bin)
-        y = np.asarray(XH.read_rows(store.log1p, at // b, at // b + window // b), dtype=np.float32)
-        return torch.from_numpy(y.reshape(bins, sb, -1).mean(1)), store.covered(at, window)
+        y = np.asarray(XH.read_rows(measured_store.log1p, at // b, at // b + window // b), dtype=np.float32)
+        return torch.from_numpy(y.reshape(bins, sb, -1).mean(1)), measured_store.covered(at, window)
 
     def states(h: torch.Tensor, ask: torch.Tensor) -> torch.Tensor:
         """Predicted track states ``[T, bins, d_z]``: ``h`` ``[B, cells, d_dna]`` (B is 1 or T) asked ``ask``
