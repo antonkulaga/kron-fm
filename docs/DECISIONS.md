@@ -956,3 +956,18 @@ A small-card run changes one thing, is read against a run that already exists wh
 twin), and the changes that help are put together in one recipe that gets an A100 card.
 
 Rejected: a repeat of each run before it is believed; a new A100 run for a single untested change.
+
+## D56 — The track encoder and the predictor are shared across species wherever tracks are described (2027-01-02)
+
+Anton, 2 Jan 2027, JEPA topic: [“So does it mean we have to train a cross-species predictor?”](https://longevity-genie.zulipchat.com/#narrow/near/658055937),
+[“And the track encoder must be also shared”](https://longevity-genie.zulipchat.com/#narrow/near/658056076),
+[“I wonder why we added more species but have separate predictor and encoder that destroys benefits of it”](https://longevity-genie.zulipchat.com/#narrow/near/658056362).
+
+Until now each genome had its own track encoder and predictor, and only the DNA encoder and the description layer
+were shared: a leftover of the design with one output column per track. With described tracks one track encoder and
+one predictor serve every described species, so the species in the description is what tells their tracks apart and
+a species outside training can be asked for. New JEPA runs with descriptions use the shared networks; a per-genome
+run is kept only as the control of the first comparison.
+
+Rejected: per-genome networks with a shared description layer alone (a predictor then hears one species in all its
+questions and has no reason to use it; a left-out species has no predictor).
