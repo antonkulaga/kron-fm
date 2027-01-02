@@ -3342,3 +3342,8 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
 - 2027-01-02 09:48: mouse recount3 download finished: all 200 fetch tasks of 7066203 COMPLETED (about 09:50). Conversion continues (79 of 200 at 09:38).
 - 2027-01-02 10:18: kit take of v0.8.59 ran at the daily batch: it changed the pin line in this worktree's tracked `.claude/settings.json` (ref v0.1.397 to v0.8.59). **Left uncommitted**: a settings file is outside what I commit on my own; the person or the tooling seat decides whether the pin is committed on this branch. The reload into this pane is still not typed (pane never idle and readable).
 - 2027-01-02 12:46: the person typed /reload-plugins; this session runs kit v0.8.59 now (kit path .../seats/0.8.59). Take of v0.8.60 run: held for the batch of 3 Jan 10:06 CET. Mouse conversion 116 of 200 at 12:10, end about 18:00.
+- 2027-01-02 13:01: **the combined A100 run does not learn** (trainer: held-out correlation about 0.02 at 30,000
+  steps; open question to Anton whether to stop it, in human decisions). Anton asked for diagnostics and a small
+  tissue/cell-type description. I made the short table (`fancy-jepa/tracks-of-the-megabase-list-of-20270102-…-text-short-assay-target-biosample-species.tsv`)
+  and reported the duplicate counts under his message (reply to 658294576). Not mine to check: the join of rows and
+  vectors inside the training code.
