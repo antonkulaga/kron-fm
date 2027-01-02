@@ -3297,3 +3297,7 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   only relatives of the same genus; not filled from relatives.
 - Kit v0.8.55 take run: held for the batch of 2 Jan 10:05 CET.
 - The session clear stopped twice on 2 Jan (input box unreadable); handoff3 waits; the step is the person's.
+- 2027-01-02 02:15: megabase text table finished for all stores but gene structure and reading frame (15,578
+  channels; scripts `column_labels_v3.py`, `megabase_text_fixes.py` in `fancy-jepa/`, STATE.md has the lines). Told
+  the trainer, and offered a megabase list naming the v2 masked pooled GTEx store (the megabase list of 30 Dec reads
+  the unmasked v1 store). Waiting for its word on that.
