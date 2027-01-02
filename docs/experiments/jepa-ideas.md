@@ -959,3 +959,29 @@ Open (asked of Anton, 2 Jan 13:50): restart the A100 run with the plain track en
 the small field embedding and the short text against the long text with the plain track encoder; why the KronLSTM
 track encoder fails on described tracks (its input is one described track at a time in place of all columns).
 Running: one-window text-alone run with a KronLSTM predictor to 60,000 steps (job 7067182), on Anton's word.
+
+## 2 Jan 2027, 14:40 CET: the text comparison is complete (twelve runs, 60,000 steps, kidney read)
+
+One window, linear predictor, clean list with kidney and salivary gland held out; control: learned lookup vectors,
+no text. Higher is better. "Gain over own average" is the diagnostic: the model's kidney prediction minus its own
+mean prediction over training tissues, scored tissue-specifically.
+
+| how tracks are described | 24 tracks | kidney tissue-specific | gain over own average |
+|---|---|---|---|
+| lookup vectors, no text (control) | 0.434 | 0.220 | +0.055 |
+| tissue name as text only | 0.431 | 0.222 | +0.034 |
+| full text with species taxonomy | 0.431 | 0.216 | +0.022 |
+| text alone, no lookup vector | 0.429 | 0.216 | -0.010 |
+| longer text alone, no lookup vector | 0.429 | 0.213 | +0.010 |
+| longer lines with non-human sample and study lines | 0.429 | 0.221 | +0.032 |
+| longer ENCODE lines without the lab | 0.428 | 0.213 | -0.027 |
+| longer lines with non-human sample lines | 0.424 | 0.218 | +0.001 |
+| full text with species life history | 0.423 | 0.218 | +0.002 |
+| full text beside the lookups | 0.422 | 0.216 | -0.006 |
+| longer ENCODE lines | 0.417 | 0.217 | -0.038 |
+| text in place of the tissue lookup | 0.413 | 0.220 | +0.028 |
+
+Reading: text alone costs nothing measurable, so lookup vectors are not needed (good for a universal model). No
+description moves the unseen-tissue score (0.213 to 0.222); the predictor barely separates tissues. Salivary gland
+is unread; asked Astra for the go. Untested ideas that follow: a draw or loss that asks one window for two tissues
+and rewards their difference; these need Anton's yes.
