@@ -3301,3 +3301,9 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   channels; scripts `column_labels_v3.py`, `megabase_text_fixes.py` in `fancy-jepa/`, STATE.md has the lines). Told
   the trainer, and offered a megabase list naming the v2 masked pooled GTEx store (the megabase list of 30 Dec reads
   the unmasked v1 store). Waiting for its word on that.
+- 2027-01-02 02:19: **list and tables for the combined A100 run handed to the trainer** (its request 658066087,
+  due 15:00 CET): `move-to-corrected-tracks/sources-megabase-one-track-per-experiment-20270102-clean-gtex-stores-and-protein-codon-features[-windows-where-genes-are].json`
+  and the two tables of the same name in `fancy-jepa/` (15,706 channels). The key `esmc` in a megabase list is untried.
+- Anton (reply to my post, 658067566) wants recount3 and similar RNA-seq added for variety. I answered with the plan:
+  **mouse recount3 first, about 20,000 samples spread over tissues, ages, strains, studies; then human archive
+  studies; a text line per sample.** Owed: start it today, post the measured rate and an estimate.
