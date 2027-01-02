@@ -924,3 +924,38 @@ cat left out of all four runs; noise about 0.02):
 Single GTEx samples described by their long text, at 60,000 steps: 0.436 with samples as drawn (about three a
 window) and 0.424 with half of each window reserved for them, against 0.417 for their control, the run with the
 longer ENCODE lines. Both are within noise of it. The age and donor tests on these runs are not written yet.
+
+## 2 Jan 2027, 14:05 CET: the combined megabase recipe fails on its KronLSTM track encoder
+
+The combined A100 run (megabase recipe of 30 Dec, tracks described by text alone, one track encoder and predictor
+for all species; job 7066212) scores 0.383 on the 24 tracks at 30,000 steps (1 Mb context) against 0.551 for the
+megabase run of 30 Dec at the same step. Its own held-out check shows why: the predictor follows held-out human
+tracks with a correlation of about 0.02, flat from the start (megabase run of 30 Dec: 0.49; one-window run with
+shared networks and text alone: 0.39). The short small-card test before the launch already showed 0.08 at 2,000
+steps and was read only for errors, memory and speed. Rule from this: a short test before an A100 launch is read on
+the held-out correlation of the main source against a working run at the same step.
+
+Diagnostics, each the combined recipe with one part changed, 2,000 steps at one 131 kb window on a small card,
+read on the held-out human correlation at 2,000 steps (higher is better; working runs show 0.33 to 0.54):
+
+| one part changed | human held-out correlation | job |
+|---|---|---|
+| nothing (the A100 recipe) | 0.08 | 7066083 |
+| plain (conv) track encoder in place of the KronLSTM one | 0.32 | 7067111 |
+| learned vectors (assay, tissue, strand, species) in place of text | 0.16 | 7067113 |
+| learned vectors with the target too | 0.10 | 7067158 |
+| short text (assay, target, biosample, species) | 0.10 | 7067129 |
+| KronLSTM predictor | 0.10 | 7067126 |
+| one hidden predictor layer | 0.10 | 7067127 |
+| no ESM-C tracks | 0.06 | 7067114 |
+| no stopped target | 0.78 | 7067112 |
+
+The KronLSTM track encoder came from the plain-columns megabase recipe, where it worked; with described tracks it
+does not. All one-window described runs used the plain track encoder. The 0.78 without a stopped target is not
+comparable: the target is trained too and may become easy to predict; it needs a 24-track readout. Rows between
+0.06 and 0.16 cannot be told apart from one short run each.
+
+Open (asked of Anton, 2 Jan 13:50): restart the A100 run with the plain track encoder. Untested ideas from this:
+the small field embedding and the short text against the long text with the plain track encoder; why the KronLSTM
+track encoder fails on described tracks (its input is one described track at a time in place of all columns).
+Running: one-window text-alone run with a KronLSTM predictor to 60,000 steps (job 7067182), on Anton's word.
