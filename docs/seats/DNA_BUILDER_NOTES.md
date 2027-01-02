@@ -3347,3 +3347,4 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   tissue/cell-type description. I made the short table (`fancy-jepa/tracks-of-the-megabase-list-of-20270102-…-text-short-assay-target-biosample-species.tsv`)
   and reported the duplicate counts under his message (reply to 658294576). Not mine to check: the join of rows and
   vectors inside the training code.
+- 2027-01-02 14:16: mouse conversion 144 of 200 at 14:15 (about 12 an hour); estimate corrected again in the JEPA topic: converted ~19:00, tables Sunday ~08:00, checks ~12:30.
