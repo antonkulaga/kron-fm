@@ -3312,3 +3312,10 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   It hands back first with the selection table, measured rates and an estimate (owed to Anton in the JEPA topic),
   then at the end. Submit nothing in its folder without messaging it first. Open point it must settle: recount3 mouse
   coverage is on mm10, our mouse stores are on mm39.
+- 2027-01-02 02:27: Astra checked the new megabase list and tables: they agree row for row. Its caution: 26
+  unmasked human ENCODE rows are labelled "kidney" (both strands of ENCSR071ZMO among them) and the splice-site
+  summaries stay unmasked, so a result on this list is "transfer to held-out GTEx tracks", not "unseen tissue".
+  For a strict unseen-tissue list those rows must be masked too (not asked yet).
+- Anton asked about CellGemma (658070928). I offered (658071386 reply): a second description per RNA-seq sample, its
+  top expressed genes in order from recount3's gene counts, for the GTEx and mouse sample tables. **Owed unless he
+  objects**; not started. Job 7066010's exit 6 is by the fetch script's design (127 experiments not returned).
