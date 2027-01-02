@@ -645,8 +645,9 @@ def main(out: Path,
         mean_ = lambda v: float(np.nanmean([np.nan if x is None else x for x in v]))     # noqa: E731
         own_r = mean_(e["development_pearson"] for e in entry["per_predictor"].values())
         pool_r = mean_(entry["pooled"]["development_pearson_by_species"].values())
+        per_ = "a ridge per trained species" if shared else "each predictor's own ridge"
         print(f"readout of {' '.join(kd)}: {len(have)} trained species; development Pearson, mean over species: "
-              f"{own_r:.4f} with each predictor's own ridge, {pool_r:.4f} with one ridge pooled "
+              f"{own_r:.4f} with {per_}, {pool_r:.4f} with one ridge pooled "
               f"over the species (in use: {readout})", flush=True)
     del mom
 
