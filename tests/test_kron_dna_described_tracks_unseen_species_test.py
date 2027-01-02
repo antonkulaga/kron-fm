@@ -304,3 +304,218 @@ def test_a_species_that_was_trained_on_stops_the_reading(S, tmp_path, monkeypatc
     assert r.exit_code == 2 and "NOT LEFT OUT WHOLE" in r.output
     o = json.loads((tmp_path / "o.json").read_text())
     assert o["stopped"] == "a species was not left out whole" and not o["left_out_whole"]["clean"]
+
+
+# ----------------------------------------------- what a reading for a comparison of runs carries (review, 2 Jan)
+
+def test_a_track_whose_name_ends_in_multi_is_secondary_unless_the_tracks_are_named(S):
+    rows = [row("liver_u", "gu", t, g) for t, g in KINDS]
+    assert S.primary_of(rows) == [True, False, True, False]
+    assert S.primary_of([row("liver_u", "gu", "second", "H3K27ac-multi")]) == [False]       # by its target too
+    assert S.primary_of(rows, primary=["H3K27ac"]) == [True, False, False, False]
+    assert S.primary_of(rows, secondary=["H3K4me3"]) == [True, True, False, True]
+    with pytest.raises(ValueError, match="both primary and secondary"):
+        S.primary_of(rows, primary=["H3K27ac"], secondary=["H3K27ac"])
+
+
+def test_a_fixed_relative_is_one_trained_source_per_unseen_species(S):
+    both = ["liver_fcat", "liver_mdom"]
+    assert S.fixed_relatives(["liver_fcat=liver_clup", "liver_mdom = liver_shar"], both) == {
+        "liver_fcat": "liver_clup", "liver_mdom": "liver_shar"}
+    assert S.fixed_relatives(None, both) == {}
+    for pairs, why in ((["liver_fcat"], "write UNSEEN=TRAINED"), (["liver_fcat="], "write UNSEEN=TRAINED"),
+                       (["liver_x=liver_clup"], "is not a --species-source"),
+                       (["liver_fcat=liver_clup", "liver_fcat=liver_shar"], "two relatives"),
+                       (["liver_fcat=liver_mdom"], "itself a left-out species")):
+        with pytest.raises(ValueError, match=why):
+            S.fixed_relatives(pairs, both)
+
+
+def window_file(S, path, x, y, species="liver_u", starts=None, run="a run"):
+    """A per-window file from predictions ``x`` ``[windows, tracks, 3, bins]`` and measured ``y``
+    ``[windows, tracks, bins]``, as the script writes one."""
+    nw, n_k, _, bins = x.shape
+    per = np.full((nw, n_k, S.REL + 1, 5), np.nan)
+    five = S.T.five(torch.as_tensor(x), torch.as_tensor(y)[:, :, None].expand(-1, -1, 3, -1)).numpy()
+    per[:, :, list(S.SAVED_ENTRY)] = five
+    starts = list(range(0, nw * 100, 100)) if starts is None else starts
+    S.save_windows(path, ["chr1"] * nw, starts, starts, ["training part"] * nw, ["H3K27ac", "H3K27acmulti"][:n_k],
+                   [True, False][:n_k], S.window_sums(per, bins), dict(species=species, run=run, step=60000))
+
+
+def test_the_paired_interval_of_two_runs_over_the_windows_they_share(S, tmp_path):
+    rng = np.random.default_rng(0)
+    nw, n_k, bins = 60, 2, 12
+    y = rng.standard_normal((nw, n_k, bins))
+    xa = y[:, :, None] + 0.5 * rng.standard_normal((nw, n_k, 3, bins))           # run A: the better one
+    xb = y[:, :, None] + 2.0 * rng.standard_normal((nw, n_k, 3, bins))
+    window_file(S, tmp_path / "a.npz", xa, y, run="A")
+    window_file(S, tmp_path / "b.npz", xb, y, run="B")
+    f = S.read_windows(tmp_path / "a.npz")
+    assert list(f["predictions"]) == list(S.SAVED) and tuple(f["sums_order"]) == S.SUMS
+    assert f["sums"].shape == (nw, n_k, 3, 6) and (f["sums"][..., 0] == bins).all() and f["meta"]["run"] == "A"
+    # a Pearson is made again from the sums of the windows
+    direct = lambda x, k, e: float(np.corrcoef(x[:, k, e].ravel(), y[:, k].ravel())[0, 1])   # noqa: E731
+    assert S.pearson_of_sums(f["sums"].sum(0))[1, 2] == pytest.approx(direct(xa, 1, 2), abs=1e-9)
+    r = S.paired_bootstrap(tmp_path / "a.npz", tmp_path / "b.npz", draws=200, seed=1)
+    assert r["windows"] == nw and r["a"]["run"] == "A" and r["b"]["run"] == "B" and r["species"] == "liver_u"
+    assert list(r["tracks"]) == ["H3K27ac", "H3K27acmulti"] and r["what_this_can_claim"] == S.WHAT_THIS_CAN_CLAIM
+    for k, t in enumerate(r["tracks"].values()):
+        assert t["primary"] is (k == 0)
+        assert t["a"] == pytest.approx(direct(xa, k, 0), abs=1e-9) and t["b"] == pytest.approx(direct(xb, k, 0), abs=1e-9)
+        assert t["difference"] == pytest.approx(t["a"] - t["b"], abs=1e-12)
+        assert 0 < t["interval_95"][0] < t["difference"] < t["interval_95"][1]           # A is better, clearly
+    assert r == S.paired_bootstrap(tmp_path / "a.npz", tmp_path / "b.npz", draws=200, seed=1)       # seeded
+    # a run against itself: no difference, and an interval of no width
+    same = S.paired_bootstrap(tmp_path / "a.npz", tmp_path / "a.npz", draws=50)
+    assert all(t["difference"] == 0 and t["interval_95"] == [0, 0] for t in same["tracks"].values())
+    # each run's own gain over the average of the descriptions, and the difference of the two gains
+    g = S.paired_bootstrap(tmp_path / "a.npz", tmp_path / "b.npz", "model", "average_description", draws=50)
+    want = (direct(xa, 0, 0) - direct(xa, 0, 1)) - (direct(xb, 0, 0) - direct(xb, 0, 1))
+    assert g["tracks"]["H3K27ac"]["difference"] == pytest.approx(want, abs=1e-9) and g["minus"] == "average_description"
+    with pytest.raises(ValueError, match="no prediction"):
+        S.paired_bootstrap(tmp_path / "a.npz", tmp_path / "b.npz", "the best")
+    # refused: other windows (a start moved, a window fewer, another order), another species, another signal
+    starts = list(range(0, nw * 100, 100))
+    window_file(S, tmp_path / "moved.npz", xb, y, starts=starts[:-1] + [starts[-1] + 1])
+    window_file(S, tmp_path / "fewer.npz", xb[:-1], y[:-1])
+    window_file(S, tmp_path / "turned.npz", xb, y, starts=starts[::-1])
+    for other in ("moved", "fewer", "turned"):
+        with pytest.raises(ValueError, match="the window ids differ"):
+            S.paired_bootstrap(tmp_path / "a.npz", tmp_path / f"{other}.npz", draws=10)
+    window_file(S, tmp_path / "cat.npz", xb, y, species="liver_fcat")
+    with pytest.raises(ValueError, match="two species"):
+        S.paired_bootstrap(tmp_path / "a.npz", tmp_path / "cat.npz", draws=10)
+    window_file(S, tmp_path / "signal.npz", xb, y + 0.1)
+    with pytest.raises(ValueError, match="measured sums"):
+        S.paired_bootstrap(tmp_path / "a.npz", tmp_path / "signal.npz", draws=10)
+    import typer
+
+    with pytest.raises(typer.BadParameter, match="no output is overwritten"):
+        window_file(S, tmp_path / "a.npz", xa, y)
+
+
+def flat(r) -> str:
+    """What a call printed, on one line, without the frame an error is drawn in."""
+    return " ".join(r.output.replace("│", " ").split())
+
+
+def test_a_reading_for_a_comparison_of_runs_on_a_toy_model(S, tmp_path, monkeypatch):
+    import json
+
+    run = toy(tmp_path, monkeypatch, S)
+    ckpt = ["--checkpoint", str(run / "checkpoint.pt"), "--share", "0.5"]
+    # a relative that lacks a mark, one that is no trained species, and a track named that is not there
+    r = call(S, tmp_path, run, tmp_path / "no.json", "--check-only", "--fixed-relative", "liver_u=liver_c")
+    assert r.exit_code != 0 and "liver_c has no drawable track of the mark of H3K4me3" in flat(r)
+    r = call(S, tmp_path, run, tmp_path / "no.json", "--check-only", "--fixed-relative", "liver_u=liver_x")
+    assert r.exit_code != 0 and "liver_x is not a trained liver species of the run" in flat(r)
+    r = call(S, tmp_path, run, tmp_path / "no.json", "--check-only", "--primary-track", "H3K9me3")
+    assert r.exit_code != 0 and "no scored track is named" in flat(r)
+    assert not (tmp_path / "no.json").exists()
+    # the check alone already says what the reading will be
+    r = call(S, tmp_path, run, tmp_path / "check.json", "--check-only", "--fixed-relative", "liver_u=liver_b")
+    assert r.exit_code == 0 and "fixed relative: liver_b" in r.output, r.output
+    check = json.loads((tmp_path / "check.json").read_text())
+    assert check["reading"]["fixed_relative"] == {"liver_u": "liver_b"} and check["reading"]["step"] is None
+    assert check["what_this_can_claim"] == S.WHAT_THIS_CAN_CLAIM
+
+    r = call(S, tmp_path, run, tmp_path / "out.json", *ckpt, "--fixed-relative", "liver_u=liver_b", "--seed", "3",
+             "--expect-step", "7", "--readout", "pooled")
+    assert r.exit_code == 0, r.output
+    o = json.loads((tmp_path / "out.json").read_text())
+    said = flat(r)
+    # 1. the record of the reading
+    rd = o["reading"]
+    assert rd["run"] == str(run) and rd["step"] == 7 and rd["step_expected"] == 7 and rd["step_is_the_expected"] is True
+    assert rd["readout"] == "pooled" and "one ridge per mark" in rd["readout_in_words"] and "pooled" in rd["readout_in_words"]
+    assert rd["seed"] == 3 and rd["split"]["liver_u"]["file"].endswith("split.u8") and rd["split"]["liver_u"]["seed"] == 3
+    assert rd["split"]["liver_u"]["share_kept_apart"] == 0.5
+    assert rd["primary_tracks"] == {"liver_u": ["H3K27ac", "H3K4me3"]}
+    assert rd["secondary_tracks"] == {"liver_u": ["H3K27acmulti", "H3K4me3multi"]} and "multi" in rd["primary_rule"]
+    assert rd["fixed_relative"] == {"liver_u": "liver_b"} and "held fixed" in rd["test_dna"]
+    # a toy run has a predictor per genome: said as the one departure, and in the note of what may be claimed
+    assert len(rd["departures_from_the_reviewed_reading"]) == 1
+    assert "transfer by an ensemble of trained species" in rd["departures_from_the_reviewed_reading"][0]
+    assert "PRIMARY tracks" in said and "SECONDARY tracks (reported apart" in said
+    assert said.index("PRIMARY tracks") < said.index("H3K4me3 (H3K4me3; primary") < said.index("SECONDARY tracks")
+    assert said.index("SECONDARY tracks") < said.index("H3K27acmulti (H3K27ac-multi; secondary")
+    # 5. what the reading can claim, in the output and printed
+    claim = o["what_this_can_claim"]
+    assert claim == S.WHAT_THIS_CAN_CLAIM and f"what this can claim: {claim}" in said
+    for words in ("tests the value of the matching description", "two whole recipes", "No claim reaches beyond",
+                  "'transfer by an ensemble of trained species'"):
+        assert words in claim
+    res = o["species_results"]["liver_u"]
+    assert res["fixed_relative"] == "liver_b" and res["primary_tracks"] == ["H3K27ac", "H3K4me3"]
+    tracks = res[S.T.NO_FIT]["tracks"]
+    assert o["score"]["fixed_relative_entry"] == S.REL_OWN and o["score"]["comparators"][S.ENT[2]] == S.SELECTED
+    for name, t in tracks.items():
+        assert t["primary"] is (not name.endswith("multi"))
+        # 2. the model against the average over the descriptions and against the fixed relative, both fixed before
+        assert list(t["scores"]) == S.ENT[:5] + [S.REL_OWN]
+        fixed = t["comparators_fixed_in_advance"]
+        avg, rel = fixed["average_over_trained_species_descriptions"], fixed["fixed_relative"]
+        model = t["scores"][S.ENT[0]]["pearson"]
+        assert avg["entry"] == S.ENT[1] and avg["pearson"] == t["scores"][S.ENT[1]]["pearson"]
+        assert avg["trained_species"] == sorted(t["by_predictor"]) and avg["model_pearson"] == model
+        assert avg["model_minus_it"] == pytest.approx(model - avg["pearson"], abs=1e-12)
+        assert avg["model_minus_it"] == t["differences"][f"{S.ENT[0]} MINUS {S.ENT[1]}"]["difference"]
+        assert rel["source"] == "liver_b" and rel["pearson"] == t["scores"][S.REL_OWN]["pearson"]
+        assert rel["pearson"] == pytest.approx(t["by_predictor"]["liver_b"]["own_description"], abs=1e-6)
+        d = t["differences"][f"{S.ENT[0]} MINUS {S.REL_OWN}"]
+        assert d["difference"] == rel["model_minus_it"] and d["interval_95"] == rel["model_minus_it_interval_95"]
+        assert d["comparator"] == S.FIXED
+        # 3. the best single trained species: kept, and marked as selected with target data
+        sel = t["comparator_selected_with_target_data"]
+        assert sel["source"] == t["best_single_trained_species"] and "selected with target data" in sel["selected_with"]
+        assert sel["pearson"] == t["scores"][S.ENT[2]]["pearson"]
+        assert t["best_single_trained_species_is"].startswith(S.SELECTED)
+        how = {e: v["comparator"] for e, v in t["scores"].items()}
+        assert how == {S.ENT[0]: S.MODEL, S.ENT[1]: S.FIXED, S.ENT[2]: S.SELECTED, S.ENT[3]: S.SELECTED,
+                       S.ENT[4]: S.FIXED, S.REL_OWN: S.FIXED}
+        assert t["differences"][f"{S.ENT[3]} MINUS {S.ENT[2]}"]["comparator"] == S.SELECTED
+    assert said.index("FIXED IN ADVANCE") < said.index(S.REL_OWN) < said.index("SELECTED WITH TARGET DATA")
+    assert said.index("SELECTED WITH TARGET DATA") < said.index(S.ENT[2], said.index("SELECTED WITH TARGET DATA"))
+    assert said.count("SELECTED WITH TARGET DATA") == 4 and said.count("FIXED IN ADVANCE") == 4
+    # 4. the per-window file: named in the output, its windows the scored ones, every Pearson made again from it
+    pw = res["per_window_file"]
+    assert pw["file"] == str(tmp_path / "out.liver_u.windows.npz") == rd["per_window_files"]["liver_u"]
+    f = S.read_windows(pw["file"])
+    nw = res["windows"]["scored"]["windows"]
+    assert pw["windows"] == nw == len(f["contig"]) and set(f["contig"]) == {"chr1"}
+    assert len(set(f["start"].tolist())) == nw and (f["start"] % WINDOW == 0).all() and (f["start"] == f["offset"]).all()
+    assert sorted(set(f["part"])) == ["held-out part", "training part"] and (f["part"] == "held-out part").sum() == 7
+    assert list(f["tracks"]) == list(tracks) and f["primary"].tolist() == [True, False, True, False]
+    assert f["meta"]["species"] == "liver_u" and f["meta"]["step"] == 7 and f["meta"]["fixed_relative"] == "liver_b"
+    again = S.pearson_of_sums(f["sums"].sum(0))                                               # [tracks, 3]
+    for k, t in enumerate(tracks.values()):
+        for j, ent in enumerate((S.ENT[0], S.ENT[1], S.REL_OWN)):
+            assert again[k, j] == pytest.approx(t["scores"][ent]["pearson"], abs=1e-9)
+    assert np.allclose(f["sums"][:, :, 0][..., [2, 4]], f["sums"][:, :, 2][..., [2, 4]])     # one measured signal
+    same = S.paired_bootstrap(pw["file"], pw["file"], draws=20)
+    assert same["windows"] == nw and all(t["difference"] == 0 for t in same["tracks"].values())
+    # neither file is overwritten: the json is new here, the windows are not
+    (tmp_path / "out.json").rename(tmp_path / "moved.json")
+    r = call(S, tmp_path, run, tmp_path / "out.json", *ckpt)
+    assert r.exit_code != 0 and "windows.npz exists" in flat(r)
+
+    # without a relative, at another step than the expected, with the tracks named and a readout per predictor
+    r = call(S, tmp_path, run, tmp_path / "plain.json", *ckpt, "--secondary-track", "H3K4me3",
+             "--max-test-windows", "6")
+    assert r.exit_code == 0, r.output
+    assert "NOT THE EXPECTED STEP: the checkpoint is at step 7, expected 60000" in flat(r)
+    p = json.loads((tmp_path / "plain.json").read_text())
+    rd = p["reading"]
+    assert rd["step_expected"] == 60000 and rd["step_is_the_expected"] is False and rd["fixed_relative"] == {"liver_u": None}
+    assert rd["primary_tracks"] == {"liver_u": ["H3K27ac", "H3K27acmulti", "H3K4me3multi"]}
+    assert rd["secondary_tracks"] == {"liver_u": ["H3K4me3"]} and "--secondary-track" in rd["primary_rule"]
+    assert len(rd["departures_from_the_reviewed_reading"]) == 5       # step, readout, no relative, trial, predictors
+    t = p["species_results"]["liver_u"][S.T.NO_FIT]["tracks"]["H3K27ac"]
+    assert list(t["scores"]) == S.ENT[:5] and t["comparators_fixed_in_advance"]["fixed_relative"] is None
+    assert p["score"]["fixed_relative_entry"] is None
+    f = S.read_windows(p["species_results"]["liver_u"]["per_window_file"]["file"])
+    assert len(f["contig"]) == 6 and np.isnan(f["sums"][:, :, 2][..., [1, 3, 5]]).all() and np.isfinite(f["sums"][:, :, :2]).all()
+    r = call(S, tmp_path, run, tmp_path / "both.json", "--check-only", "--primary-track", "H3K27ac",
+             "--secondary-track", "H3K4me3")
+    assert r.exit_code != 0 and "give one of the two" in flat(r)

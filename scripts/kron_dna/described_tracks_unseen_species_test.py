@@ -5,6 +5,8 @@ by their descriptions (``kron_dna.jtrack.DescribedInput``, DECISIONS D48). The s
     python scripts/kron_dna/described_tracks_unseen_species_test.py OUT.json --run RUN_DIR --checkpoint CKPT \
         --full-sources FULL_LIST.json --species-source liver_mdom --species-source liver_fcat \
         [--species-vector unknown|mean-of-trained|own-untrained] [--readout per-predictor|pooled] [--check-only]
+        [--fixed-relative liver_fcat=liver_clup --fixed-relative liver_mdom=liver_shar]
+        [--primary-track NAME | --secondary-track NAME] [--expect-step 60000]
 
 **Status of every reading of this script: "choice"** (read to choose between designs). There is no lock in this
 first version: a final reading, on other species than the ones designs were chosen on, needs one (as the tissue
@@ -59,6 +61,29 @@ all sources are in one space, so one ridge per target pooled over the trained li
 readout (``--readout pooled``); ``--readout per-predictor`` there means one ridge per trained species and
 target, on the same predictor, each applied to the predictions made with that species in the average.
 
+**What a reading for a comparison of runs carries** (the review of 2 January 2027; for an exploratory comparison).
+
+* *The record of the reading* (``reading`` of the output): the run and the checkpoint's step (``--expect-step``,
+  60,000 by default; another step is said aloud and listed under ``departures_from_the_reviewed_reading``), the
+  readout in words (reviewed: one ridge per mark, pooled), the seed, each species' split file and its tenth, and
+  which tracks are primary. The primary tracks are the marks themselves (H3K27ac, H3K4me3); a track whose name
+  ends in ``multi`` is secondary and printed apart (``--primary-track`` / ``--secondary-track`` name them
+  otherwise).
+* *The test DNA is held fixed*: every prediction of one species is scored on the same windows and the same DNA
+  states. The model is compared with two comparators fixed in advance: the average prediction over the
+  descriptions of the trained species that have the mark (entry 1 of :data:`ENT` / :data:`ENT_SHARED`), and one
+  relative named before the reading, ``--fixed-relative UNSEEN=TRAINED`` (reviewed: the dog ``liver_clup`` for the
+  cat ``liver_fcat``, the Tasmanian devil ``liver_shar`` for the opossum ``liver_mdom``). A relative that lacks a
+  mark of the unseen species stops the call.
+* *The best single trained species is selected with target data* (the unseen species' own measurements, on the
+  tenth): it is kept, and the output and the printed table mark it so, apart from the comparators fixed in advance.
+* *Per-window sums* are written beside the output, one ``OUT.<species>.windows.npz`` per species (named in the
+  output): for every scored window its contig and start, and per track n, sum x, sum y, sum xx, sum yy, sum xy of
+  the model, of the average over descriptions and of the fixed relative (x the prediction, y the measured signal).
+  :func:`paired_bootstrap` takes two such files, of two runs, and gives the difference in Pearson with an interval
+  from resampling the windows they share; it refuses files whose windows differ.
+* ``what_this_can_claim``, in the output and printed: what a reading may and may not be said to show.
+
 Nothing is fitted on the unseen species' measurements; the only choice that reads them is the best single
 species, on the tenth. The output keeps the tissue test's two headings all the same. No output file is
 overwritten. ``--max-fit-windows`` / ``--max-test-windows`` cap the windows for a trial and are recorded.
@@ -66,6 +91,7 @@ overwritten. ``--max-fit-windows`` / ``--max-test-windows`` cap the windows for 
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -109,6 +135,30 @@ ENT_SHARED = ["model: the shared predictor asked with the unseen species' own de
               "swapped in, averaged"]
 DIFFS_SHARED = [(0, 1), (0, 2), (0, 5)]
 NOT_SHARED = (3, 4)
+# the comparator named before the reading by --fixed-relative: one more entry, after those of ENT / ENT_SHARED
+REL = len(ENT)
+REL_OWN = "the fixed relative (its predictor, its own description), named before the reading by --fixed-relative"
+REL_SHARED = ("the shared predictor asked with the fixed relative's description, named before the reading by "
+              "--fixed-relative")
+# how each entry came to be compared with the model: fixed before the reading, or selected with target data (the
+# unseen species' own measurements, on the tenth)
+MODEL, FIXED, SELECTED = "model", "fixed in advance", "selected with target data"
+HOW = [MODEL, FIXED, SELECTED, SELECTED, FIXED, FIXED, FIXED]
+SELECTED_WITH = ("the unseen species' own measured signal, on the tenth of its genome kept apart: selected with "
+                 "target data, and apart from the comparators fixed in advance")
+# the per-window file: the predictions whose sums it holds, and the sums (x the prediction, y the measured signal)
+SAVED = ("model", "average_description", "fixed_relative")
+SAVED_ENTRY = (0, 1, REL)
+SUMS = ("n", "sum_x", "sum_y", "sum_xx", "sum_yy", "sum_xy")
+EXPECTED_STEP = 60000
+WHAT_THIS_CAN_CLAIM = (
+    "An exploratory reading (status: choice). Within one run, the gain of the model over the average of the trained "
+    "species' descriptions, on the same DNA windows, tests the value of the matching description. Comparing two "
+    "runs compares two whole recipes, everything that differs between the runs together. No claim reaches beyond "
+    "the species read here (cat and opossum in the reviewed comparison). A run with a separate predictor per "
+    "genome has no predictor of the unseen species, and its result may only be reported as 'transfer by an "
+    "ensemble of trained species'. The best single trained species is selected with the unseen species' own "
+    "measurements and stands apart from the comparators fixed in advance.")
 
 
 # ------------------------------------------------------------------------------------------- pure helpers
@@ -218,6 +268,143 @@ def run_drawable(rows_of: dict, rec_sources: list) -> list:
             for (src, store), rows in rows_of.items() for r in rows]
 
 
+def primary_of(rows: list, primary=(), secondary=()) -> list[bool]:
+    """Per track (a label row): is it primary? ``primary`` names the primary tracks and every other is secondary;
+    else ``secondary`` names the secondary ones and every other is primary; with neither, a track whose name ends
+    in ``multi`` (or whose target ends in ``-multi``) is secondary. A name in both lists is an error."""
+    primary, secondary = set(primary or ()), set(secondary or ())
+    if primary & secondary:
+        raise ValueError(f"both primary and secondary: {sorted(primary & secondary)}")
+    out = []
+    for r in rows:
+        name = str(r.get("track") or "")
+        if primary:
+            out.append(name in primary)
+        elif secondary:
+            out.append(name not in secondary)
+        else:
+            out.append(not (name.endswith("multi") or str(r.get("target") or "").endswith("-multi")))
+    return out
+
+
+def fixed_relatives(pairs, species: list) -> dict:
+    """``{unseen source: trained source}`` of ``--fixed-relative UNSEEN=TRAINED``. Each unseen source is one of
+    ``species`` (the ``--species-source`` names), is named once, and is not its own relative."""
+    out = {}
+    for pair in pairs or ():
+        unseen, eq, relative = str(pair).partition("=")
+        unseen, relative = unseen.strip(), relative.strip()
+        if not eq or not unseen or not relative:
+            raise ValueError(f"--fixed-relative {pair!r}: write UNSEEN=TRAINED, two source names")
+        if unseen not in species:
+            raise ValueError(f"--fixed-relative {pair!r}: {unseen} is not a --species-source ({species})")
+        if unseen in out:
+            raise ValueError(f"--fixed-relative: {unseen} is given two relatives")
+        if relative in species:
+            raise ValueError(f"--fixed-relative {pair!r}: {relative} is itself a left-out species of this call")
+        out[unseen] = relative
+    return out
+
+
+def window_sums(per: np.ndarray, bins: int) -> np.ndarray:
+    """``[windows, tracks, len(SAVED), len(SUMS)]`` of the per-window sums ``per`` ``[windows, tracks, entries, 5]``
+    (:func:`five` of the tissue test: p, t, pp, tt, pt): n, then the five, for the entries :data:`SAVED_ENTRY`.
+    An entry that was not made (no fixed relative) is NaN."""
+    five = per[:, :, list(SAVED_ENTRY)]
+    return np.concatenate([np.full(five.shape[:-1] + (1,), float(bins)), five], -1)
+
+
+def pearson_of_sums(sums: np.ndarray) -> np.ndarray:
+    """Pearson from sums in the order of :data:`SUMS`, ``[..., 6]``."""
+    sums = np.asarray(sums, dtype=np.float64)
+    return T.pearson_of(sums[..., 1:], sums[..., 0])
+
+
+def save_windows(path: Path, contig: list, start: list, offset: list, part: list, tracks: list, primary: list,
+                 sums: np.ndarray, meta: dict) -> None:
+    """The per-window file of one unseen species: each scored window's contig, start in the contig, global offset
+    and part of the split, and ``sums`` (:func:`window_sums`). Nothing is overwritten."""
+    if path.exists():
+        raise typer.BadParameter(f"{path} exists: no output is overwritten, give another name")
+    tmp = Path(f"{path}.tmp-{os.getpid()}.npz")
+    np.savez(tmp, contig=np.asarray(contig, dtype=str), start=np.asarray(start, dtype=np.int64),
+             offset=np.asarray(offset, dtype=np.int64), part=np.asarray(part, dtype=str),
+             tracks=np.asarray(tracks, dtype=str), primary=np.asarray(primary, dtype=bool),
+             predictions=np.asarray(SAVED, dtype=str), sums_order=np.asarray(SUMS, dtype=str),
+             sums=np.asarray(sums, dtype=np.float64), meta=np.asarray(json.dumps(meta)))
+    os.replace(tmp, path)
+
+
+def read_windows(path) -> dict:
+    """A per-window file (:func:`save_windows`) as a dict of arrays, ``meta`` a dict."""
+    with np.load(path, allow_pickle=False) as f:
+        d = {k: f[k] for k in f.files}
+    d["meta"] = json.loads(str(d["meta"]))
+    if tuple(d["sums_order"]) != SUMS or d["sums"].shape != (len(d["contig"]), len(d["tracks"]),
+                                                            len(d["predictions"]), len(SUMS)):
+        raise ValueError(f"{path}: not a per-window file of this script")
+    return d
+
+
+def paired_bootstrap(file_a, file_b, prediction: str = "model", minus: str | None = None, draws: int = 1000,
+                     seed: int = 0) -> dict:
+    """The difference in Pearson between two runs read on the same windows of one unseen species, run A minus run
+    B, per track, with a 95 % interval from resampling the windows (the same windows drawn for both runs).
+
+    ``file_a``, ``file_b``: the per-window files of two readings (``OUT.<species>.windows.npz``). ``prediction``:
+    one of :data:`SAVED`. With ``minus`` (another of :data:`SAVED`) the quantity of each run is its own gain,
+    Pearson of ``prediction`` less Pearson of ``minus``, and the result is the difference of the two gains.
+    Refused (``ValueError``): files of two species, windows whose ids (contig and start) differ in any place,
+    tracks that differ, and measured sums that differ (then the two did not score the same signal)."""
+    a, b = read_windows(file_a), read_windows(file_b)
+    if a["meta"].get("species") != b["meta"].get("species"):
+        raise ValueError(f"the two files are of two species: {a['meta'].get('species')} and {b['meta'].get('species')}")
+    if len(a["contig"]) != len(b["contig"]) or not (np.array_equal(a["contig"], b["contig"])
+                                                    and np.array_equal(a["start"], b["start"])):
+        raise ValueError(f"the window ids differ ({len(a['contig'])} and {len(b['contig'])} windows): a paired "
+                         "interval needs the same windows, contig and start, in the same order")
+    if list(a["tracks"]) != list(b["tracks"]):
+        raise ValueError(f"the tracks differ: {list(a['tracks'])} and {list(b['tracks'])}")
+    for name in (prediction, minus):
+        for d in (a, b):
+            if name is not None and name not in list(d["predictions"]):
+                raise ValueError(f"no prediction {name!r}: {list(d['predictions'])}")
+    at = {n: i for i, n in enumerate(a["predictions"])}
+    ya, yb = a["sums"][:, :, 0][..., [0, 2, 4]], b["sums"][:, :, 0][..., [0, 2, 4]]         # n, sum y, sum yy
+    if not np.allclose(ya, yb, rtol=1e-6, atol=1e-6):
+        raise ValueError("the measured sums of the two files differ: they did not score the same signal")
+
+    def value(d: dict, ix) -> np.ndarray:
+        """Per track, over the windows ``ix``: the Pearson of ``prediction`` (less that of ``minus``)."""
+        s = d["sums"][ix].sum(0)                                                            # [tracks, SAVED, 6]
+        r = pearson_of_sums(s[:, at[prediction]])
+        return r if minus is None else r - pearson_of_sums(s[:, at[minus]])
+
+    nw = len(a["contig"])
+    if nw < 2:
+        raise ValueError(f"{nw} windows: nothing to resample")
+    every = np.arange(nw)
+    pa, pb = value(a, every), value(b, every)
+    rng = np.random.default_rng(seed)
+    with np.errstate(invalid="ignore"):
+        boot = np.stack([value(a, ix) - value(b, ix) for ix in rng.integers(0, nw, (draws, nw))])   # [draws, K]
+    tracks = {}
+    for k, name in enumerate(a["tracks"]):
+        v = boot[:, k][np.isfinite(boot[:, k])]
+        ok = np.isfinite(pa[k]) and np.isfinite(pb[k]) and len(v)
+        tracks[str(name)] = dict(
+            primary=bool(a["primary"][k]), a=T.num(pa[k]), b=T.num(pb[k]),
+            difference=T.num(pa[k] - pb[k]) if ok else None,
+            interval_95=[T.num(np.percentile(v, 2.5)), T.num(np.percentile(v, 97.5))] if ok else [None, None])
+    return dict(what=f"Pearson of {prediction}" + (f" less Pearson of {minus}" if minus else "")
+                     + ", run A minus run B, per track; interval: 95 %, the shared windows resampled, paired",
+                species=a["meta"].get("species"), a=dict(file=str(file_a), run=a["meta"].get("run"),
+                                                         step=a["meta"].get("step")),
+                b=dict(file=str(file_b), run=b["meta"].get("run"), step=b["meta"].get("step")),
+                windows=int(nw), draws=int(draws), seed=int(seed), prediction=prediction, minus=minus,
+                tracks=tracks, what_this_can_claim=WHAT_THIS_CAN_CLAIM)
+
+
 # -------------------------------------------------------------------------------------------------- the test
 
 @app.command()
@@ -256,6 +443,21 @@ def main(out: Path,
          max_fit_windows: int = typer.Option(0, help="a cap on each tenth, for a trial only (recorded)"),
          max_test_windows: int = typer.Option(0, help="a cap on the scored windows of each unseen species, for a "
                                                       "trial only (recorded)"),
+         fixed_relative: list[str] = typer.Option(None, help="UNSEEN=TRAINED: the trained relative an unseen "
+                                                             "species is compared with, fixed before the reading; "
+                                                             "repeat per species. The reviewed pair: "
+                                                             "liver_fcat=liver_clup (cat: the dog) and "
+                                                             "liver_mdom=liver_shar (opossum: the Tasmanian "
+                                                             "devil). The relative must have every mark scored"),
+         primary_track: list[str] = typer.Option(None, help="a primary track, by its name (repeat); every other "
+                                                            "track is then secondary. Default: a track whose "
+                                                            "name ends in multi is secondary, the others primary"),
+         secondary_track: list[str] = typer.Option(None, help="a secondary track, by its name (repeat); every "
+                                                              "other track is then primary. Not with "
+                                                              "--primary-track"),
+         expect_step: int = typer.Option(EXPECTED_STEP, help="the step the checkpoint is expected at; another "
+                                                             "step is said aloud and recorded as a departure "
+                                                             "from the reviewed reading (0: none expected)"),
          device: str = typer.Option("cuda", help="cuda; cpu is for the script's own test on a toy model"),
          draws: int = 1000, seed: int = 0) -> None:
     t_start = time.time()
@@ -267,6 +469,18 @@ def main(out: Path,
         raise typer.BadParameter("--readout is per-predictor or pooled")
     if len(set(species_source)) != len(species_source):
         raise typer.BadParameter("--species-source: a name is given twice")
+    primary_track, secondary_track = list(primary_track or []), list(secondary_track or [])
+    if primary_track and secondary_track:
+        raise typer.BadParameter("--primary-track names every primary track, --secondary-track every secondary "
+                                 "one: give one of the two")
+    try:
+        relative_of = fixed_relatives(fixed_relative, list(species_source))
+    except ValueError as e:
+        raise typer.BadParameter(str(e))
+    window_file = {n: out.with_name(f"{out.stem}.{n}.windows.npz") for n in species_source}
+    for f in window_file.values():
+        if f.exists():
+            raise typer.BadParameter(f"{f} exists: no output is overwritten, give another name")
     rec = T.read_record(run)
     if not rec.get("described"):
         raise typer.BadParameter(f"{run}: the run has no described tracks")
@@ -327,6 +541,11 @@ def main(out: Path,
         raise typer.BadParameter(f"{len(donors)} sources of the run match {donor_pattern!r} and have a store "
                                  f"{target_store!r} with label rows: two or more are needed")
     names = list(donors)
+    for unseen, relative in relative_of.items():
+        if relative not in names:
+            raise typer.BadParameter(f"--fixed-relative {unseen}={relative}: {relative} is not a trained liver "
+                                     f"species of the run (a source that matches {donor_pattern!r} and has the "
+                                     f"store {target_store!r}): {names}")
 
     # the vectors file of a text run: the run's own, checked against the record
     vectors_check, centre = None, None
@@ -370,6 +589,15 @@ def main(out: Path,
         for d_ in names:
             el = donors[d_]["tracks"].eligible[donors[d_]["t0"]:donors[d_]["t0"] + len(donors[d_]["rows"])]
             match[d_] = same_kind_channels(urows, donors[d_]["rows"], el)
+        prim = primary_of(urows, primary_track, secondary_track)
+        relative = relative_of.get(name)
+        if relative is not None:
+            lacks = [f"{r.get('track')} ({r.get('assay')} {r.get('target')})" for j, r in enumerate(urows)
+                     if match[relative][j] < 0]
+            if lacks:
+                raise typer.BadParameter(f"--fixed-relative {name}={relative}: {relative} has no drawable track "
+                                         f"of the mark of {', '.join(lacks)}; a fixed relative must have every "
+                                         "mark it is compared on")
         desc = []
         for j, r in enumerate(urows):
             d = J.description_of(r)
@@ -398,7 +626,7 @@ def main(out: Path,
                 raise typer.BadParameter(f"{name}/{r.get('track')}: {n_d} trained species have a drawable track "
                                          f"of {r.get('assay')} {r.get('target')}")
             desc.append(dict(track=r.get("track"), channel=chans[j], assay=r.get("assay"), target=r.get("target"),
-                             primary=not str(r.get("target") or "").endswith("-multi"), fields=per_field,
+                             primary=prim[j], fields=per_field,
                              text_vector=None if have is None else f"{J.track_key(r)}: in the run's file",
                              trained_species_with_this_kind=[d_ for d_ in names if match[d_][j] >= 0]))
         all_w = T.tiles(src.train, window, src.grid)
@@ -406,7 +634,8 @@ def main(out: Path,
         side = Path(spec["split"]).with_suffix(".json")
         marks = json.loads(side.read_text()).get("codes") if side.exists() else None
         species[name] = dict(spec=spec, src=src, tracks=tr, store=store, t0=t0, rows=urows, chans=chans,
-                             match=match, desc=desc, all_w=all_w, part=part, why=why, marks=marks)
+                             match=match, desc=desc, all_w=all_w, part=part, why=why, marks=marks,
+                             relative=relative)
         print(f"{name} ({genome}): " + ("left out whole: not a source of the run, its genome no other source's, no "
                                        "drawable track with its species key" if not why else
                                        "NOT LEFT OUT WHOLE: " + "; ".join(why)), flush=True)
@@ -414,10 +643,17 @@ def main(out: Path,
               + ", ".join(f"{PARTS[q]} {int((part == q).sum())}" for q in range(3))
               + f" of the {len(all_w)} non-overlapping windows of {window} bases", flush=True)
         for d in desc:
-            print(f"  {d['track']} ({d['assay']} {d['target']}{'' if d['primary'] else ', a multi version'}): "
+            print(f"  {d['track']} ({d['assay']} {d['target']}; {'primary' if d['primary'] else 'secondary'}): "
                   + "; ".join(f"{f} {v}" for f, v in d["fields"].items())
                   + (f"; text vector {d['text_vector']}" if d["text_vector"] else "")
                   + f"; {len(d['trained_species_with_this_kind'])} trained species have this kind", flush=True)
+        print(f"  fixed relative: " + (f"{relative} (named before the reading; it has every mark scored)"
+                                       if relative else "none given (--fixed-relative): no such comparison"),
+              flush=True)
+    named = set(primary_track) | set(secondary_track)
+    unknown = sorted(named - {str(r.get("track")) for s_ in species.values() for r in s_["rows"]})
+    if unknown:
+        raise typer.BadParameter(f"--primary-track / --secondary-track: no scored track is named {unknown}")
     print(f"trained liver species ({len(names)}): {', '.join(names)}", flush=True)
     notes = ["every source has its own predictor and its own track encoder: the unseen species has no predictor, "
              "and its DNA is read through each trained liver species' predictor, whose own species was the same in "
@@ -437,10 +673,36 @@ def main(out: Path,
                      "readouts, one per target, tell them apart")
     for note in notes:
         print(f"note: {note}", flush=True)
+    primary_rule = ("the tracks named by --primary-track are primary, every other secondary" if primary_track else
+                    "the tracks named by --secondary-track are secondary, every other primary" if secondary_track
+                    else "a track whose name ends in multi (or whose target ends in -multi) is secondary, every "
+                         "other primary")
+    pooled_words = "one ridge per mark (assay and target), pooled over the trained liver species' rows"
+    reading = dict(
+        run=str(run), run_name=run.name, run_code=rec["code"], checkpoint=str(checkpoint) if checkpoint else None,
+        step=None, step_expected=expect_step or None, step_is_the_expected=None,
+        readout=readout, readout_in_words=pooled_words if readout == "pooled" else (
+            "one ridge per trained species and mark, on the one shared predictor" if shared else
+            "one ridge per trained species' predictor and mark"),
+        reviewed_readout=pooled_words, seed=seed, training_seed=rec.get("seed"),
+        split={n: dict(file=s_["spec"]["split"], marks=s_["marks"], share_kept_apart=share, seed=seed,
+                       scored="every non-overlapping window of the genome outside the tenth kept apart")
+               for n, s_ in species.items()},
+        primary_rule=primary_rule,
+        primary_tracks={n: [d["track"] for d in s_["desc"] if d["primary"]] for n, s_ in species.items()},
+        secondary_tracks={n: [d["track"] for d in s_["desc"] if not d["primary"]] for n, s_ in species.items()},
+        secondary_tracks_are="reported apart from the primary ones, in the printed table and by each track's "
+                             "primary flag",
+        fixed_relative={n: s_["relative"] for n, s_ in species.items()},
+        test_dna="held fixed: every prediction of one species (the model, each comparator) is scored on the same "
+                 "windows and the same DNA states",
+        per_window_files={n: str(f) for n, f in window_file.items()},
+        departures_from_the_reviewed_reading=None)
     related = "species related to a left-out one (another marsupial, another carnivore) may be among them: not checked"
 
     result = dict(
         test="the liver tracks of a species left out of training whole, asked by their descriptions",
+        what_this_can_claim=WHAT_THIS_CAN_CLAIM, reading=reading,
         status=STATUS, run=str(run), run_code=rec["code"], checkpoint=str(checkpoint) if checkpoint else None,
         script_code=subprocess.run(["git", "-C", str(Path(__file__).parent), "describe", "--always", "--dirty"],
                                    capture_output=True, text=True).stdout.strip(),
@@ -485,6 +747,23 @@ def main(out: Path,
     if "describe" not in ck or ck["describe"]["vocab"] != vocab.to_dict():
         raise typer.BadParameter(f"{checkpoint}: its vocabulary of descriptions is not the one {label_file} gives")
     step = int(ck["step"])
+    reading.update(step=step, step_is_the_expected=(step == expect_step) if expect_step else None)
+    departures = []
+    if expect_step and step != expect_step:
+        departures.append(f"the checkpoint is at step {step}, and step {expect_step} was expected")
+        print(f"** NOT THE EXPECTED STEP: the checkpoint is at step {step}, expected {expect_step} "
+              "(--expect-step); recorded as a departure from the reviewed reading **", flush=True)
+    if readout != "pooled":
+        departures.append(f"the readout is {readout}; the reviewed readout is {pooled_words}")
+    departures += [f"{n} has no fixed relative (--fixed-relative)" for n, s_ in species.items() if not s_["relative"]]
+    if max_fit_windows or max_test_windows:
+        departures.append("a trial: the windows are capped")
+    if problems:
+        departures.append("a species was not left out whole")
+    if not shared:
+        departures.append("a separate predictor per genome: the result may only be reported as 'transfer by an "
+                          "ensemble of trained species'")
+    reading["departures_from_the_reviewed_reading"] = departures
     for n in species:
         if n in ck["sources"] or any(k.startswith(n + ".") for k in ck["pred"]):
             raise typer.BadParameter(f"{checkpoint}: it has a predictor of {n}: the source was not left out")
@@ -658,8 +937,11 @@ def main(out: Path,
     si_ = fields.index("species") if "species" in fields else None
     fmt = lambda v: "   n/a" if v is None else f"{v:+.3f}"                           # noqa: E731
     result["species_results"] = {}
+    ents_n = list(ents) + [REL_SHARED if shared else REL_OWN]    # and the fixed relative, when one was named
+    diffs_n = list(diffs_of) + [(0, REL)]
     for name, sp in species.items():
         src, store, urows, chans = sp["src"], sp["store"], sp["rows"], sp["chans"]
+        rel_t = names.index(sp["relative"]) if sp["relative"] else None
         n_k = len(urows)
         kd_of = [kind_of(r) for r in urows]
         has = torch.tensor([[sp["match"][n][k] >= 0 for k in range(n_k)] for n in names], device=dev)
@@ -730,7 +1012,7 @@ def main(out: Path,
         own_r = np.where(has.cpu().numpy(), own_r, np.nan)
         best = torch.as_tensor(np.nanargmax(own_r, 0), device=dev)
 
-        per = np.zeros((len(rest), n_k, len(ents), 5))
+        per = np.zeros((len(rest), n_k, len(ents_n), 5))
         grid = torch.zeros(n_s, n_a, n_k, 5, dtype=torch.float64, device=dev)
         ok_w = np.zeros(len(rest), dtype=bool)
         tick = time.time()
@@ -747,11 +1029,16 @@ def main(out: Path,
                 ep = entry_predictions(p, has, best, swap)
                 if shared:
                     ep[:, NOT_SHARED] = float("nan")
+                # the fixed relative: its own description of its track of the same kind (through its own
+                # predictor, or through the shared one), read by its readout; NaN when none was named
+                ep = torch.cat([ep, (torch.full_like(ep[:, :1], float("nan")) if rel_t is None
+                                     else p[rel_t, 1 + rel_t][:, None])], 1)
                 per[i] = T.five(ep, y[:, None].expand_as(ep)).cpu().numpy()
                 if i == 9 or (i + 1) % 200 == 0:
                     print(f"  {name}: scored window {i + 1} of {len(rest)}, "
                           f"{(time.time() - tick) / (i + 1):.2f} s a window", flush=True)
         per, part = per[ok_w], sp["part"][rest][ok_w]
+        kept = [sp["all_w"][wi] for wi in rest[ok_w]]                            # (contig, global offset)
         nw = len(per)
         if nw < 2:
             raise RuntimeError(f"{name}: no scored window was covered")
@@ -771,22 +1058,42 @@ def main(out: Path,
         tracks_out = {}
         for k, r in enumerate(urows):
             rows_ = {}
-            for e, ent_ in enumerate(ents):
+            for e, ent_ in enumerate(ents_n):
                 if not np.isfinite(point[k, e]):
                     continue
                 rows_[ent_] = dict(pearson=T.num(point[k, e]), interval_95=interval(boot[:, k, e]),
+                                  comparator=HOW[e],
                                   sums_p_t_pp_tt_pt=[float(v) for v in total[k, e]],
                                   by_part={pn: dict(windows=c_, pearson=T.num(T.pearson_of(s_[k, e], float(c_ * bins)))
                                                     if c_ > 1 else None) for pn, (c_, s_) in by_part.items()})
             diffs = {}
-            for a_, b_ in diffs_of:
+            for a_, b_ in diffs_n:
                 if np.isfinite(point[k, a_]) and np.isfinite(point[k, b_]):
-                    diffs[f"{ents[a_]} MINUS {ents[b_]}"] = dict(difference=T.num(point[k, a_] - point[k, b_]),
-                                                               interval_95=interval(boot[:, k, a_] - boot[:, k, b_]))
+                    diffs[f"{ents_n[a_]} MINUS {ents_n[b_]}"] = dict(
+                        difference=T.num(point[k, a_] - point[k, b_]),
+                        interval_95=interval(boot[:, k, a_] - boot[:, k, b_]),
+                        comparator=SELECTED if SELECTED in (HOW[a_], HOW[b_]) else FIXED)
+
+            def against(e: int) -> dict | None:
+                """The model beside entry ``e`` of this track, and the model less it; None when it was not made."""
+                if not (np.isfinite(point[k, 0]) and np.isfinite(point[k, e])):
+                    return None
+                return dict(entry=ents_n[e], pearson=T.num(point[k, e]), interval_95=interval(boot[:, k, e]),
+                            model_pearson=T.num(point[k, 0]), model_minus_it=T.num(point[k, 0] - point[k, e]),
+                            model_minus_it_interval_95=interval(boot[:, k, 0] - boot[:, k, e]))
             ds = [t for t in range(n_s) if sp["match"][names[t]][k] >= 0]
             tracks_out[str(r.get("track"))] = dict(
                 target=r.get("target"), primary=sp["desc"][k]["primary"], scores=rows_, differences=diffs,
+                comparators_fixed_in_advance=dict(
+                    how="named before the reading; no measurement of the unseen species chose them; the same "
+                        "windows and DNA states as the model",
+                    average_over_trained_species_descriptions=dict(
+                        against(1) or {}, trained_species=[names[t] for t in ds]),
+                    fixed_relative=dict(against(REL) or {}, source=sp["relative"]) if sp["relative"] else None),
+                comparator_selected_with_target_data=dict(
+                    against(2) or {}, source=names[int(best[k])], selected_with=SELECTED_WITH),
                 best_single_trained_species=names[int(best[k])],
+                best_single_trained_species_is=SELECTED + ": " + SELECTED_WITH,
                 chosen_by="Pearson, on the tenth of the unseen genome, of " + (
                     "the shared predictor asked with each trained species' description" if shared else
                     "each trained species' predictor asked with its own description")
@@ -805,7 +1112,31 @@ def main(out: Path,
                  "readouts fitted on the trained species' own tracks and genomes. Only the best single trained "
                  "species was chosen with the unseen species' measured signal, on the tenth kept apart",
             tracks=tracks_out)
+        # the per-window sums, for paired intervals across runs (:func:`paired_bootstrap`)
+        start_of = {ch: (s0, off) for ch, s0, _, off in src.train}
+        save_windows(window_file[name], [ch for ch, _ in kept],
+                     [start_of[ch][0] + at - start_of[ch][1] for ch, at in kept], [at for _, at in kept],
+                     [PARTS[q] for q in part], [str(r.get("track")) for r in urows],
+                     [d["primary"] for d in sp["desc"]], window_sums(per, bins),
+                     dict(species=name, genome=sp["spec"]["genome"], run=str(run), run_code=rec["code"],
+                          checkpoint=str(checkpoint), step=step, readout=readout, seed=seed, window=window,
+                          score_bin=score_bin, bins_per_window=bins, fixed_relative=sp["relative"],
+                          shared_track_model=shared, trial=result["trial"], output=str(out),
+                          predictions={SAVED[0]: ents_n[0], SAVED[1]: ents_n[1],
+                                       SAVED[2]: ents_n[REL] if sp["relative"] else None},
+                          sums="x the prediction, y the measured log1p signal, over the bins of one window"))
         result["species_results"][name] = {
+            "fixed_relative": sp["relative"],
+            "primary_tracks": [d["track"] for d in sp["desc"] if d["primary"]],
+            "secondary_tracks": [d["track"] for d in sp["desc"] if not d["primary"]],
+            "per_window_file": dict(
+                file=str(window_file[name]), windows=int(nw),
+                window_id="contig and start (the start in the contig; offset is the place in the genome's one "
+                          "array of bases)",
+                predictions=list(SAVED), sums=list(SUMS),
+                shape="sums[window, track, prediction, sum]; x the prediction, y the measured log1p signal",
+                use="paired_bootstrap(file of run A, file of run B) of this script: the difference in Pearson "
+                    "with an interval over the windows, refused when the window ids differ"),
             "windows": dict(window=window, score_bin=score_bin, bins_per_window=bins, all=len(sp["all_w"]),
                             the_tenth=dict(share=share, drawn=int(len(tenth)), covered=n_choice, seed=seed,
                                            of_the_training_part=int(len(in_train)), cap=max_fit_windows or None,
@@ -821,24 +1152,40 @@ def main(out: Path,
               f"choice" + ("" if not problems else "   ** A DIAGNOSTIC: the species was not left out whole **")
               + (" ** A TRIAL: the windows are capped **" if result["trial"] else ""))
         print(f"=== {T.NO_FIT} ===")
+        print(f"the test DNA is held fixed: every row of a track is scored on the same {nw} windows; fixed relative: "
+              f"{sp['relative'] or 'none given'}")
+        heads = ((MODEL, None),
+                 (FIXED, "compared with, FIXED IN ADVANCE (no measurement of the unseen species chose them):"),
+                 (SELECTED, "SELECTED WITH TARGET DATA (the best single trained species, chosen with the unseen "
+                            "species' own measured signal on the tenth kept apart; apart from the comparators "
+                            "fixed in advance):"))
         for prim in (True, False):
-            for k, r in enumerate(urows):
-                if sp["desc"][k]["primary"] != prim:
-                    continue
+            ks = [k for k in range(n_k) if sp["desc"][k]["primary"] == prim]
+            if ks:
+                print("\n--- " + ("PRIMARY tracks" if prim else "SECONDARY tracks (reported apart from the primary "
+                                                                 "ones)") + " ---")
+            for k in ks:
+                r = urows[k]
                 to = tracks_out[str(r.get("track"))]
-                print(f"\n{r.get('track')} ({r.get('target')}{'' if prim else ', a multi version, secondary'}; "
-                      f"best single trained species: {to['best_single_trained_species']})")
-                for ent, v in to["scores"].items():
-                    print(f"  {fmt(v['pearson'])} [{fmt(v['interval_95'][0])}, {fmt(v['interval_95'][1])}]  {ent}")
-                    print("      " + ", ".join(f"{pn}: {fmt(b['pearson'])} ({b['windows']} windows)"
-                                               for pn, b in v["by_part"].items()))
-                for dn_, v in to["differences"].items():
-                    print(f"  {fmt(v['difference'])} [{fmt(v['interval_95'][0])}, {fmt(v['interval_95'][1])}]  "
-                          f"difference: {dn_}")
+                print(f"\n{r.get('track')} ({r.get('target')}; {'primary' if prim else 'secondary'}; "
+                      f"best single trained species, selected with target data: {to['best_single_trained_species']})")
+                for how, head in heads:
+                    rows_ = [(ent, v) for ent, v in to["scores"].items() if v["comparator"] == how]
+                    dfs_ = [(dn_, v) for dn_, v in to["differences"].items() if v["comparator"] == how]
+                    if head and (rows_ or dfs_):
+                        print(f"  {head}")
+                    for ent, v in rows_:
+                        print(f"  {fmt(v['pearson'])} [{fmt(v['interval_95'][0])}, {fmt(v['interval_95'][1])}]  {ent}")
+                        print("      " + ", ".join(f"{pn}: {fmt(b['pearson'])} ({b['windows']} windows)"
+                                                   for pn, b in v["by_part"].items()))
+                    for dn_, v in dfs_:
+                        print(f"  {fmt(v['difference'])} [{fmt(v['interval_95'][0])}, {fmt(v['interval_95'][1])}]  "
+                              f"difference: {dn_}")
+        print(f"\nper-window sums of {name}: {window_file[name]}")
         print(f"\n=== {FIT} ===\n  (no track of this reading: this version fits nothing on the unseen species)")
 
     result.update(
-        step=step, seconds=round(time.time() - t_start),
+        step=step, reading=reading, seconds=round(time.time() - t_start),
         readout=dict(in_use=readout,
                      kind="a ridge from a predictor's state to the measured log1p signal of one target, inputs "
                           "standardised, strength alpha x the mean diagonal of x'x; per-predictor: one per trained "
@@ -865,12 +1212,24 @@ def main(out: Path,
         score=dict(signal="Pearson of predicted and measured log1p signal over all scored bins pooled, per track",
                    entries=[e_ for i_, e_ in enumerate(ents) if not (shared and i_ in NOT_SHARED)],
                    differences=[[ents[a_], ents[b_]] for a_, b_ in diffs_of],
+                   fixed_relative_entry=ents_n[REL] if relative_of else None,
+                   comparators={e_: HOW[i_] for i_, e_ in enumerate(ents_n)
+                                if not (shared and i_ in NOT_SHARED) and (i_ != REL or relative_of)},
+                   selected_with_target_data=SELECTED_WITH,
                    averaged="predictions are averaged over predictors (and descriptions) before the score",
                    intervals=f"95 %, {draws} resamplings of the scored windows",
                    rederive="each score is pearson_of(sums_p_t_pp_tt_pt, windows x bins_per_window)",
                    no_measured_baseline="no baseline from another species' measured signal: the genomes are not "
                                         "aligned here"))
     T.fill_output(out, result)
+    print(f"\nthe reading: run {run.name}, step {step}"
+          + (f" (expected {expect_step})" if expect_step and step != expect_step else "")
+          + f"; readout: {reading['readout_in_words']}; seed {seed}; primary tracks: "
+          + "; ".join(f"{n}: {', '.join(v)}" for n, v in reading["primary_tracks"].items())
+          + "; fixed relatives: " + "; ".join(f"{n}: {v or 'none'}" for n, v in reading["fixed_relative"].items()))
+    for d_ in departures:
+        print(f"departure from the reviewed reading: {d_}")
+    print(f"what this can claim: {WHAT_THIS_CAN_CLAIM}")
     print(f"\nstatus: {STATUS}\n{out}", flush=True)
 
 

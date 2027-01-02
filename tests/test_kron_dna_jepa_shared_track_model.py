@@ -361,3 +361,47 @@ def test_a_run_with_a_predictor_per_source_is_read_as_before(S, tmp_path, monkey
     assert o["readout"]["in_use"] == "per-predictor" and o["predictor"]["shared_track_model"] is False
     t = o["species_results"]["liver_u"][S.T.NO_FIT]["tracks"]["H3K27ac"]
     assert list(t["scores"]) == S.ENT[:5] and "by_predictor" in t and len(t["differences"]) == 3
+
+
+def test_a_shared_run_is_compared_with_the_average_and_a_fixed_relative(S, tmp_path, monkeypatch):
+    """The reviewed reading: one shared predictor, one pooled ridge per mark, the comparators fixed in advance
+    apart from the best single species, and the per-window sums of two readings paired."""
+    specs = sources(tmp_path, monkeypatch, S)[:3]
+    run = tmp_path / "shared"
+    assert train(S, tmp_path, run, specs, *described(tmp_path, "--shared-track-model"), steps=6).exit_code == 0
+    ckpt = ["--checkpoint", str(run / "checkpoint.pt"), "--share", "0.5", "--expect-step", "6"]
+    r = call(S, tmp_path, run, tmp_path / "out.json", *ckpt, "--fixed-relative", "liver_u=liver_b")
+    assert r.exit_code == 0, r.output
+    o = json.loads((tmp_path / "out.json").read_text())
+    rd = o["reading"]
+    assert rd["step"] == 6 and rd["step_is_the_expected"] is True and rd["readout"] == "pooled"
+    assert rd["readout_in_words"] == rd["reviewed_readout"] and rd["departures_from_the_reviewed_reading"] == []
+    assert o["score"]["fixed_relative_entry"] == S.REL_SHARED and o["what_this_can_claim"] == S.WHAT_THIS_CAN_CLAIM
+    assert o["score"]["entries"] == [S.ENT_SHARED[i] for i in (0, 1, 2, 5)]               # as before
+    res = o["species_results"]["liver_u"]
+    tracks = res[S.T.NO_FIT]["tracks"]
+    for name, t in tracks.items():
+        assert list(t["scores"]) == [S.ENT_SHARED[i] for i in (0, 1, 2)] + [S.REL_SHARED]
+        by = t["by_trained_species"]
+        fixed = t["comparators_fixed_in_advance"]
+        rel, avg = fixed["fixed_relative"], fixed["average_over_trained_species_descriptions"]
+        # the fixed relative: the shared predictor asked with liver_b's description, the score filed under it
+        assert rel["source"] == "liver_b" and rel["pearson"] == pytest.approx(by["liver_b"]["own_description"], abs=1e-6)
+        assert avg["trained_species"] == sorted(by) and avg["entry"] == S.ENT_SHARED[1]
+        assert [v["comparator"] for v in t["scores"].values()] == [S.MODEL, S.FIXED, S.SELECTED, S.FIXED]
+        assert [v["comparator"] for v in t["differences"].values()] == [S.FIXED, S.SELECTED, S.FIXED]
+        assert t["comparator_selected_with_target_data"]["source"] == t["best_single_trained_species"]
+    assert "SELECTED WITH TARGET DATA" in r.output and "FIXED IN ADVANCE" in r.output
+    # a second reading of the same run on the same windows pairs with the first: no difference
+    r = call(S, tmp_path, run, tmp_path / "again.json", *ckpt, "--fixed-relative", "liver_u=liver_b")
+    assert r.exit_code == 0, r.output
+    a, b = (str(tmp_path / f"{n}.liver_u.windows.npz") for n in ("out", "again"))
+    assert res["per_window_file"]["file"] == a
+    pair = S.paired_bootstrap(a, b, draws=20)
+    assert pair["windows"] == res["windows"]["scored"]["windows"] and pair["a"]["step"] == 6
+    assert all(t["difference"] == pytest.approx(0, abs=1e-9) for t in pair["tracks"].values())
+    # capped otherwise, the windows are others and the pair is refused
+    r = call(S, tmp_path, run, tmp_path / "few.json", *ckpt, "--max-test-windows", "5")
+    assert r.exit_code == 0, r.output
+    with pytest.raises(ValueError, match="the window ids differ"):
+        S.paired_bootstrap(a, str(tmp_path / "few.liver_u.windows.npz"), draws=20)
