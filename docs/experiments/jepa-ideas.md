@@ -824,3 +824,48 @@ lines (301 lack it); a species left out whole before any cross-species claim for
 The megabase JEPA on the final list reads 0.616 on the 24 tracks at 150,000 steps (the first megabase run: 0.554). With
 frozen heads at 10,000 head steps it leads the first megabase encoder on gene finding (0.754 against 0.714 for three
 species) and on binding on chr8/9; the other tests are inside their noise.
+
+## 2 Jan 2027, 06:00 CET: text descriptions at 30,000 and 45,000 steps, shared networks, the combined A100 run
+
+**Text beside or in place of the learned vectors changes nothing we can measure on the 24 tracks.** Eight runs on
+the clean held-out list, one window, 24-track linear readout (higher is better, noise about 0.02):
+
+| run | 30,000 steps | 45,000 steps |
+|---|---|---|
+| lookup control (learned vectors for assay, tissue, strand, species) | 0.397 | 0.418 |
+| longer ENCODE lines without the lab name | 0.407 | 0.426 |
+| full description with species taxonomy | 0.406 | 0.412 |
+| tissue name text only | 0.404 | 0.418 |
+| full description with species life history | 0.401 | 0.420 |
+| full description text beside the lookups | 0.399 | 0.414 |
+| longer ENCODE lines | 0.396 | 0.408 |
+| text in place of the tissue lookup | 0.392 | 0.413 |
+
+The 24-track readout uses only the DNA encoder, so it cannot show whether a description carries to an unseen
+tissue. That is the unseen-tissue test: kidney readings of all twelve text runs at 60,000 steps are armed under one
+lock (`unseen-tissue-test/lock-of-the-text-comparison-on-the-clean-held-out-list-20270102.json`), salivary gland is
+read once after Astra has seen the kidney table. Longer lines with non-human sample lines: 0.389 and 0.385 at 30,000
+steps, within noise of their control (0.396). Single GTEx samples at 30,000 steps: 0.402 with half of each window
+reserved for them, 0.384 as drawn, against 0.392 for their control.
+
+**Described tracks still score below plain columns at one window** (0.40 against 0.489 at 30,000 steps for the
+plain-columns run with GTEx). The combined A100 run carries this risk.
+
+**One track encoder and predictor for all species (D56).** Until 2 Jan every genome had its own track encoder and
+predictor, so a description could not carry from one species to another, and the species plan of 1 Jan could not
+test what it claimed. `--shared-track-model` shares both across all described sources; the per-genome pair of runs
+with opossum and cat left out is a weak reading, the shared pair (learned labels against text alone with life
+history) is the real one. `--description-text-alone` removes every learned lookup vector, so a track is its text
+vector alone.
+
+**The combined A100 run (D57), started 2 Jan 04:10 CET, job 7066212.** Megabase recipe of 30 Dec + every measured
+track given by its text embedding alone + one track encoder and predictor for 28 described species and strains +
+ESM-C codon features as plain columns, on the builder's clean list of 2 Jan. Stores without a description (gene
+structure, reading frame) train as plain columns on 10 % of each source's steps; the 10 % is untested. Measured
+before the start: 0.77 s a step and 6.9 GB at a 131 kb window, 0.92 s a step and 32 GB at the megabase window.
+Control: the megabase run of 30 Dec at the same step (24 tracks: 0.551, 0.564, 0.598, 0.616, 0.593 at 30,000, 50,000,
+100,000, 150,000, 200,000 steps; the first megabase JEPA reads 0.554 and 0.538 at the last two).
+
+Not yet run: the species test on the shared pair (Astra's review of the script first); age and donor tests on the
+single-sample run; FANTOM5 sample lines and expression-profile text per GTEx sample; recount3 samples in the
+megabase list; one predictor layer for the shared predictor.
