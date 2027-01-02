@@ -872,3 +872,41 @@ Control: the megabase run of 30 Dec at the same step (24 tracks: 0.551, 0.564, 0
 Not yet run: the species test on the shared pair (Astra's review of the script first); age and donor tests on the
 single-sample run; FANTOM5 sample lines and expression-profile text per GTEx sample; recount3 samples in the
 megabase list; one predictor layer for the shared predictor.
+
+## 2 Jan 2027, 09:30 CET: the text runs at 60,000 steps and the first kidney readings
+
+Text neither helps nor hurts. Clean one-window list, 60,000 steps, higher is better; 24-track noise about 0.02.
+Kidney is GTEx RNA-seq on chr8 and chr9 in the unseen-tissue test: the locked tissue-specific score, and Astra's
+diagnostic with each side's own mean removed (are the predicted kidney deviations the measured ones).
+
+| run | 24 tracks | kidney, locked score | kidney deviations followed |
+|---|---|---|---|
+| lookup control (learned vectors) | 0.434 | 0.220 | 0.055 |
+| tissue name text only | 0.431 | 0.222 | 0.034 |
+| full description with species taxonomy | 0.431 | 0.216 | 0.022 |
+| longer ENCODE lines without the lab name | 0.428 | 0.213 | -0.027 |
+| full description with species life history | 0.423 | 0.218 | 0.002 |
+| full description text beside the lookups | 0.422 | 0.216 | -0.006 |
+| longer ENCODE lines | 0.417 | 0.217 | -0.038 |
+| text in place of the tissue lookup | 0.413 | 0.220 | 0.028 |
+
+The locked score does not separate the runs, and each is within 0.003 of what the same model predicts for the average
+training tissue; the measured average of the 29 training tissues scores 0.930 on plain signal, the models about
+0.22. Kidney is the easy case for the control (a trained kidney vector, ENCODE kidney tracks in training). The
+plain-columns run with the same GTEx tracks scores 0.523 on the 24 tracks at 60,000 steps: describing tracks costs
+about 0.09 at one window, with learned vectors or with text.
+
+Text alone, with no learned vector of any field, at 30,000 steps: 0.402 (short text) and 0.395 (longer text),
+against 0.397 for the lookup control and 0.392 for text in place of the tissue lookup. Dropping the learned vectors
+costs nothing on this readout.
+
+The combined A100 run at the 1 Mb context: 0.317 against 0.446 at 5,000 steps and 0.400 against 0.506 at 10,000
+for the megabase run of 30 Dec; the megabase run of 30 Dec scores 0.614 at 200,000 steps (first megabase JEPA 0.565).
+
+The unseen-species test reads liver H3K27ac and H3K4me3 of cat and opossum (there is no RNA-seq in those stores).
+Astra cleared it as exploratory: baselines are the average over donor descriptions and a relative fixed in advance
+(dog for cat, Tasmanian devil for opossum); the best single donor is selected with target data and reported apart;
+a gain over the average within one run tests the matching description, two runs compared are two whole recipes.
+
+Idea not yet tried: since the predictor barely separates tissues, a loss term or a draw that asks the same window
+for two tissues and rewards the difference between them (today 25 % of questions are single-track).
