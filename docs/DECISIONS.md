@@ -971,3 +971,17 @@ run is kept only as the control of the first comparison.
 
 Rejected: per-genome networks with a shared description layer alone (a predictor then hears one species in all its
 questions and has no reason to use it; a left-out species has no predictor).
+
+## D57 — The next A100 JEPA run is the megabase recipe with text descriptions and shared networks (2027-01-02)
+
+Anton, 2 Jan 2027, JEPA topic: [“so far as I understand our recent new recipe run is extremely successful. That means
+that we can take it as base, add text embeddings, shared predictor and latent targets and put it on this A100 with
+megabase window after a short test on a small card”](https://longevity-genie.zulipchat.com/#narrow/near/658063219).
+
+Base: the megabase JEPA on the final list of 30 Dec (job 7063352: gene windows, bank of 32, linear predictor, learned
+latent target). Added: tracks given by description with text embeddings (D54) and one track encoder and predictor for
+all species (D56). A short run on a small card comes first (start, save, resume, memory).
+
+Said before the start, by the trainer and the writer: at one window described tracks score about 0.09 below columns on
+the 24 tracks, so the combined run changes three things at once and a lower score could not be assigned to one of
+them. Rejected: waiting for the morning's readings of the one-window runs before the start (the writer's proposal).
