@@ -860,11 +860,14 @@ vector alone.
 
 **The combined A100 run (D57), started 2 Jan 04:10 CET, job 7066212.** Megabase recipe of 30 Dec + every measured
 track given by its text embedding alone + one track encoder and predictor for 28 described species and strains +
-ESM-C codon features as plain columns, on the builder's clean list of 2 Jan. Stores without a description (gene
+ESM-C codon features, on the builder's clean list of 2 Jan. The 128 human ESM-C channels have label rows, so they
+are described tracks with a text vector each, drawn through the shared predictor like the measured tracks (Astra
+checked the run's manifest); they are not plain columns, as first planned. Stores without a description (gene
 structure, reading frame) train as plain columns on 10 % of each source's steps; the 10 % is untested. Measured
 before the start: 0.77 s a step and 6.9 GB at a 131 kb window, 0.92 s a step and 32 GB at the megabase window.
-Control: the megabase run of 30 Dec at the same step (24 tracks: 0.551, 0.564, 0.598, 0.616, 0.593 at 30,000, 50,000,
-100,000, 150,000, 200,000 steps; the first megabase JEPA reads 0.554 and 0.538 at the last two).
+Control: the megabase run of 30 Dec at the same step (24 tracks: 0.551, 0.564, 0.598, 0.616 at 30,000, 50,000,
+100,000, 150,000 steps at a 1 Mb context; the first megabase JEPA reads 0.554 at 150,000). Megabase readouts use
+`--context 1048576`: two readouts of 2 Jan ran at 131 kb by my omission and are kept apart as `-context-131kb` files.
 
 Not yet run: the species test on the shared pair (Astra's review of the script first); age and donor tests on the
 single-sample run; FANTOM5 sample lines and expression-profile text per GTEx sample; recount3 samples in the
