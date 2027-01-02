@@ -3307,3 +3307,8 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
 - Anton (reply to my post, 658067566) wants recount3 and similar RNA-seq added for variety. I answered with the plan:
   **mouse recount3 first, about 20,000 samples spread over tissues, ages, strains, studies; then human archive
   studies; a text line per sample.** Owed: start it today, post the measured rate and an estimate.
+- 2027-01-02 02:20: **one helper running (Fable): the mouse recount3 per-sample store**, work folder
+  `$SCRATCH/kron-dna-build/recount3-mouse-store/` (its own STATE.md), store name `rnaseq-recount3-mouse-samples-v1-bin32`.
+  It hands back first with the selection table, measured rates and an estimate (owed to Anton in the JEPA topic),
+  then at the end. Submit nothing in its folder without messaging it first. Open point it must settle: recount3 mouse
+  coverage is on mm10, our mouse stores are on mm39.
