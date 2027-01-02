@@ -3331,3 +3331,10 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   recount3 mouse total is 417,948 (not 417,966).
 - Kit: ran the take of v0.8.57 for this worktree at about 04:20; its output listed auto-mode rule refills, which I did
   not apply (permission rules are not mine to change; the tooling seat's).
+- 2027-01-02 04:24: **the mouse helper has ended** (interim hand-back). The chain runs by itself: fetch 7066203
+  (1-200%8), convert lanes 1-12, then `tail-submit.sh` once 200 markers are in `select/convert-done/`. **If a part
+  fails the tail never starts**: resubmit lines under "IF A PART FAILS" in its STATE.md. A background watcher of this
+  session wakes me when no `kron-dna-build-recount3-mouse` job is left; after a clear, check by hand:
+  `ls select/convert-done | wc -l`, `logs/tail-submit.log`, squeue. Corrected estimate posted (658113142 then the
+  correction): converted today ~15:30, tables Sunday ~04:30, checks ~09:00, finite ~22:00.
+  Not done by the helper: bulk filter not validated by hand; mouse biology check untried on real data (AUC 0.90).
