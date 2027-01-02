@@ -3319,3 +3319,8 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
 - Anton asked about CellGemma (658070928). I offered (658071386 reply): a second description per RNA-seq sample, its
   top expressed genes in order from recount3's gene counts, for the GTEx and mouse sample tables. **Owed unless he
   objects**; not started. Job 7066010's exit 6 is by the fetch script's design (127 experiments not returned).
+- 2027-01-02 02:50: expression-profile text for the 18,711 GTEx samples done (`fancy-jepa/gene-lists/`, job 7066050)
+  and told to the trainer. The same for the mouse samples is owed once the mouse store's selection exists (mouse
+  symbols upper-cased, as the model card says). The trainer keeps single GTEx samples out of the first combined run.
+- Context passed 300,000 tokens again at about 02:40 on 2 Jan; the clear stops on the unreadable input box, so a
+  fresh handoff is written and the step is the person's.
