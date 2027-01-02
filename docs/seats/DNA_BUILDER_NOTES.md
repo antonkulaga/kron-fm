@@ -3348,3 +3348,11 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   and reported the duplicate counts under his message (reply to 658294576). Not mine to check: the join of rows and
   vectors inside the training code.
 - 2027-01-02 14:16: mouse conversion 144 of 200 at 14:15 (about 12 an hour); estimate corrected again in the JEPA topic: converted ~19:00, tables Sunday ~08:00, checks ~12:30.
+- 2027-01-02 14:31: Anton (JEPA topic, replies to my post 658325649 to 658327352): are there embeddings that know
+  cell lines and tissues better as of 2027; "maybe we can actually measure on cell lines and assays to see how
+  embedding differentiates. Also, drop all the crap older than 2026"; he asked the trainer to sort out the model
+  search. **I took the measurement** (reply 658327615, first table promised for today about 18:00 CET): one helper
+  (Fable) runs it in `$SCRATCH/kron-dna-build/text-encoder-on-our-tracks/` (its own STATE.md): neighbours in text
+  space by assay, tissue, target for long, short and bare-name descriptions; text similarity against measured
+  signal similarity within an assay, with the plain tissue label as control. Any other encoder the trainer names
+  (2026 or later) goes through the same test. Also: Anton said the A100 of the combined run may be stopped (trainer's).
