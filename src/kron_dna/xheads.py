@@ -785,6 +785,26 @@ def train_counts(labels: np.ndarray, split: np.ndarray, bits: dict, step: int = 
     return pos, n
 
 
+def identity_channel_ids(identity: dict) -> list:
+    """A head's channel ids, column by column, from a store identity as a checkpoint's stage or a run record keeps
+    it: the primary's ``ids``, then each further genome's own channels as :class:`SpeciesStores` names them,
+    ``<genome>:<id>``. A column several genomes train (strains of one species sharing a channel the primary lacks)
+    bears the name of the genome that brought it, the first in the order given, as the live head's ``ids`` do:
+    named by the last one instead, the column matched no channel of the new head and an ``--init`` left its
+    readout row at fresh weights (the mouse strains' two shared channels, 21 Dec 2026). The primary's ids alone
+    when a column beyond them is named by no genome."""
+    primary = list(identity.get("ids") or [])
+    out = list(primary)
+    for g, e in (identity.get("species") or {}).items():
+        for i, c in zip(e.get("ids") or [], e.get("channels") or []):
+            c = int(c)
+            if c >= len(primary):
+                out += [None] * (c + 1 - len(out))
+                if out[c] is None:
+                    out[c] = f"{g}:{i}"
+    return out if None not in out else primary
+
+
 def store_of_record(entry: dict):
     """A head's store as a run record lists it (``xheads.stores[name]``): the store at its path, or, for a head
     with further genomes, the same :class:`SpeciesStores` (the channel map is checked against the record)."""
@@ -1272,9 +1292,15 @@ class StagePlan:
     lr_head: float = 4e-4                  # peak rate of each new head
     warmup_inherited: int = 200            # joint updates to the inherited peak
     warmup_head: int = 200                 # a head's own labelled updates to its peak
+    core_scale: float = 1.0                # the core side's rate as a share of the inherited rate (--core-lr-scale)
 
     def to_dict(self) -> dict:
-        return dict(self.__dict__)
+        """The settings as a checkpoint stores them. ``core_scale`` is written only when it is not 1, so a stage
+        saved before the setting existed still compares equal to the same run started again."""
+        out = dict(self.__dict__)
+        if out["core_scale"] == 1.0:
+            del out["core_scale"]
+        return out
 
 
 class Stage:
@@ -1298,33 +1324,49 @@ class Stage:
             if unknown:
                 raise ValueError(f"the checkpoint's stage has other heads than this run: {sorted(unknown)}")
 
-    def activate(self, name: str, identity: dict, rebuilt: bool = False, species_added: bool = False) -> None:
+    def activate(self, name: str, identity: dict, rebuilt: bool = False, species_added: bool = False,
+                 species_reunit: bool = False) -> None:
         """Adopt head ``name``'s store at this step (a checkpoint boundary); a second call must give the same store.
         ``rebuilt``: the store was built again (another record) with every channel id and every constant the head
         decodes with unchanged, so the head goes on; the change is kept in the state's ``store_changes`` (head,
         stage step, the record before and after). ``species_added``: the store has further genomes the head was
         not trained on before (the head's outputs and every genome it had are unchanged), kept in ``store_changes``
-        the same way with ``was`` None. Anything else that differs is still refused."""
+        the same way with ``was`` None. ``species_reunit``: a further genome's store was built again in another
+        unit, so its scales and non-zero means moved with its record and path (its channel ids, bin, genome, size
+        and head columns did not). That genome's rows decode with their own store's constants
+        (:meth:`SpeciesStores.consts`), so the head goes on and trains those rows toward the new target; the change
+        is kept in ``store_changes`` with the constants before and after. The primary store's constants are never
+        excused: every row of the primary genome decodes with them. Anything else that differs is still refused."""
         if name not in self.state["updates"]:
             raise ValueError(f"head {name!r} is not registered: {self.plan.heads}")
         saved = self.state["stores"].get(name)
         if saved is not None and saved != identity:
             moved = store_differences(saved, identity)
             new = {f"species.{g}" for g in set(identity.get("species") or {}) - set(saved.get("species") or {})}
+            reunit = ("record_sha256", "path") + CONSTANTS
             left = [m for m in moved if not (species_added and m in new)
-                    and not (rebuilt and m.endswith(("record_sha256", ".path")))]
+                    and not (rebuilt and m.endswith(("record_sha256", ".path")))
+                    and not (species_reunit and m.startswith("species.") and m.count(".") >= 2
+                             and m.rsplit(".", 1)[1] in reunit)]
             if left:
+                consts = [m for m in left if m.startswith("species.") and m.rsplit(".", 1)[1] in CONSTANTS]
                 raise ValueError(f"head {name!r} was activated on another store ({', '.join(left)} differ)"
                                  + ("" if rebuilt else "; a store rebuilt with the same channels and constants is "
                                                        "taken with rebuilt=True")
                                  + ("" if species_added or not new else "; further genomes added to it with "
-                                                                         "species_added=True"))
+                                                                         "species_added=True")
+                                 + ("" if species_reunit or not consts else "; a further genome's store rebuilt in "
+                                    "another unit (its own scales and non-zero means) with species_reunit=True"))
             records = lambda i: {"": i.get("record_sha256"),
                                  **{g: e.get("record_sha256") for g, e in (i.get("species") or {}).items()}}
             was, now = records(saved), records(identity)
+            before, after = saved.get("species") or {}, identity.get("species") or {}
+            consts = lambda g: {k: [before[g].get(k), after[g].get(k)] for k in CONSTANTS
+                                if g in before and g in after and before[g].get(k) != after[g].get(k)}
             self.state.setdefault("store_changes", []).extend(
-                dict(head=name, genome=g or None, stage_step=self.state["stage_step"], was=was.get(g), now=now.get(g))
-                for g in sorted(now) if was.get(g) != now.get(g))
+                dict(head=name, genome=g or None, stage_step=self.state["stage_step"], was=was.get(g), now=now.get(g),
+                     **(consts(g) if g else {}))
+                for g in sorted(now) if was.get(g) != now.get(g) or (g and consts(g)))
             self.state["stores"][name] = identity
         if saved is None:
             self.state["stores"][name] = identity
@@ -1371,6 +1413,9 @@ class Stage:
         return None
 
 
+CONSTANTS = ("scales", "nonzero_mean")       # what a store's rows decode with
+
+
 def store_differences(saved: dict, now: dict) -> list[str]:
     """The fields in which two store identities differ; a further genome's fields are named ``species.<genome>.<field>``
     (a genome on one side only: ``species.<genome>``)."""
@@ -1411,7 +1456,8 @@ def extend_state(state: dict, added: list[str]) -> dict:
 def merge_optimizer_state(saved: dict, fresh: dict, n_old_groups: int) -> dict:
     """An optimizer state for a model that gained heads: ``saved`` (the checkpoint's) for its first ``n_old_groups``
     groups, ``fresh`` (this run's new optimizer) for the groups after them. The groups are role-ordered
-    (:func:`param_groups`: inherited, then each head in registration order), so a head appended at the end leaves
+    (:func:`param_groups`: inherited, the core side where it has its own rate, then each head in registration
+    order), so a head appended at the end leaves
     every earlier parameter's index unchanged; that is checked, group by group."""
     if len(saved["param_groups"]) != n_old_groups or len(fresh["param_groups"]) < n_old_groups:
         raise ValueError(f"the checkpoint's optimizer has {len(saved['param_groups'])} groups, expected {n_old_groups}")
@@ -1423,16 +1469,26 @@ def merge_optimizer_state(saved: dict, fresh: dict, n_old_groups: int) -> dict:
                 param_groups=list(saved["param_groups"]) + list(fresh["param_groups"][n_old_groups:]))
 
 
-def param_groups(model: G.KronGenome, weight_decay: float = 0.1) -> list[dict]:
+def param_groups(model: G.KronGenome, weight_decay: float = 0.1, core_apart: bool = False) -> list[dict]:
     """AdamW groups for a stage: the inherited weights (decayed, then norms/biases/embeddings as genome-train splits
-    them) and one pair per further head, each tagged ``role`` ("inherited" or the head's name) so a rate goes to it."""
+    them) and one pair per further head, each tagged ``role`` ("inherited" or the head's name) so a rate goes to it.
+    ``core_apart`` (--core-lr-scale): the inherited weights in two roles, "inherited" first for the decoder or fused
+    layer and the base heads reading it, then "core" for what --freeze-core would freeze
+    (:func:`kron_dna.genome.reads_core` false: stem, down path, core, its norm, context rows, the heads on the core
+    itself). The first group stays an "inherited" one, so the rate a log reads from it is the run's own."""
     def decays(n: str, p: torch.Tensor) -> bool:
         return p.ndim >= 2 and "context" not in n
 
     groups = []
     named = [(n, p) for n, p in model.named_parameters()]
     inherited = [(n, p) for n, p in named if not n.startswith("xheads.")]
-    for role, rows in [("inherited", inherited)] + [
+    first = [("inherited", inherited)]
+    if core_apart:
+        first = [("inherited", [(n, p) for n, p in inherited if G.reads_core(n)]),
+                 ("core", [(n, p) for n, p in inherited if not G.reads_core(n)])]
+        if not first[0][1] or not first[1][1]:
+            raise ValueError("--core-lr-scale: this model has no core side or no decoder side to give two rates")
+    for role, rows in first + [
             (h, [(n, p) for n, p in named if n.startswith(f"xheads.{h}.")]) for h in model.xheads]:
         groups.append(dict(params=[p for n, p in rows if decays(n, p)], weight_decay=weight_decay, role=role))
         groups.append(dict(params=[p for n, p in rows if not decays(n, p)], weight_decay=0.0, role=role))
@@ -1474,12 +1530,15 @@ def parse_scales(specs: list[str], heads: list[str]) -> dict[str, float]:
 
 def set_rates(opt: torch.optim.Optimizer, stage: Stage, labelled: list[str], factor: float = 1.0) -> dict[str, float]:
     """Set every group's rate for the coming step (``factor``: the run's schedule as a share of its peak, see
-    :meth:`Stage.lr_inherited`): the inherited groups from the stage, each head's own schedule
+    :meth:`Stage.lr_inherited`): the inherited groups from the stage (the "core" groups of
+    :func:`param_groups` at the plan's ``core_scale`` of it), each head's own schedule
     when it has labels in this step, else 0 (AdamW then leaves it alone: no gradient, and no decay at rate 0).
     In the head-only phase the caller also turns the inherited parameters' ``requires_grad`` off (:func:`freeze`),
     so their moment estimates do not move either. Returns the rates by role."""
     rates = {"inherited": stage.lr_inherited(factor), **{h: (stage.lr_head(h, factor) if h in labelled else 0.0)
                                                           for h in stage.plan.heads}}
+    if any(g["role"] == "core" for g in opt.param_groups):      # --core-lr-scale: the core side, a share of it
+        rates["core"] = rates["inherited"] * stage.plan.core_scale
     for g in opt.param_groups:
         g["lr"] = rates[g["role"]]
     return rates

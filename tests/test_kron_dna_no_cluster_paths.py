@@ -32,7 +32,8 @@ SUFFIXES = (".py", ".sh", ".sbatch", ".txt", ".md")
 # 20 Dec, when `docs` joined the scan: two files there name the account and neither is this seat's to edit.
 # DNA_BUILDER.md is a priming, changed only through `change-priming`; DNA_TRAINER_NOTES.md is another seat's
 # notes. Both owners told; they come off as each is cleared.
-KNOWN: set = {"docs/seats/DNA_BUILDER.md", "docs/seats/DNA_TRAINER_NOTES.md"}
+# 21 Dec: DNA_TRAINER_NOTES.md came off, its seat having cleared it (the merge of dna-builder into main).
+KNOWN: set = {"docs/seats/DNA_BUILDER.md"}
 
 
 def account() -> str:

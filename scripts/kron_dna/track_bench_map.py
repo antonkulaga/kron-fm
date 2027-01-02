@@ -1,7 +1,11 @@
 """A per-base track benchmark scored from a model's binned heads, for models that have no head of the benchmark's own.
 
     uv run python scripts/kron_dna/track_bench_map.py WINDOWS.csv MAP.json OUT_DIR LABEL=CHECKPOINT [...]
-        [--context 1048576] [--chunk 131072] [--one-strand]
+        [--context 1048576] [--chunk 131072] [--one-strand] [--strands-apart] [--requirements REQUIREMENTS.json]
+
+Use ``--requirements`` to enforce per-track source files, expected heads, recorded updates and pair
+eligibility before inference. Maps can embed these checks as ``requirements``. An explicit conflicting
+file is refused. See kron_dna.track_requirements for the format and the offline check.
 
 ``WINDOWS.csv``: rows of 131,072-base windows (``chrom``, ``start``, ``end``, 0-based half-open) on the primary
 genome. ``MAP.json``: ``{"genome", "tracks": n, "map": [{"track": k, "head": NAME, "channel": c, "id": ...}, ...]}``:
@@ -15,6 +19,12 @@ bin is turned into signal in the store's own units (:func:`kron_dna.xheads.signa
 each 128-base bin. Writes ``OUT_DIR/pred_128bp_<LABEL>__ctx<context>.npy`` float32 ``[windows, 1024, tracks]`` (NaN
 for a track the map lacks) and ``<the same>.json`` (checkpoint, step, map, settings): the form
 ``track_pair_ci.py`` and the benchmark's own scorer read.
+
+``--strands-apart`` also writes the two predictions that are averaged, each in the same form and against the same
+targets: ``<the same>__forward.npy`` (the window as it is) and ``<the same>__reverse.npy`` (the reverse complement's
+output, reversed, each channel taken from its strand partner). In the reverse file a track of the plus strand is
+what the head's minus-strand channel predicted, and the other way round: scoring the two files apart tells a weak
+channel from a weak strand of the DNA.
 """
 from __future__ import annotations
 
@@ -55,9 +65,9 @@ def check_ids(record_ids: list, entries: list[dict], head: str) -> None:
     for e in entries:
         if str(e["head"]) == head and "id" in e:
             c = int(e["channel"])
-            if c >= len(record_ids) or str(record_ids[c]) != str(e["id"]):
+            if c < 0 or c >= len(record_ids) or str(record_ids[c]) != str(e["id"]):
                 raise ValueError(f"head {head} channel {c}: the checkpoint has "
-                                 f"{record_ids[c] if c < len(record_ids) else 'no such channel'!r}, the map {e['id']!r}")
+                                 f"{record_ids[c] if 0 <= c < len(record_ids) else 'no such channel'!r}, the map {e['id']!r}")
 
 
 def coords(win) -> list[tuple]:
@@ -104,15 +114,24 @@ def main(argv: list[str]) -> None:
             opts["chunk"] = int(argv.pop(0))
         elif a == "--one-strand":
             opts["both"] = False
+        elif a == "--strands-apart":
+            opts["apart"] = True
+        elif a == "--requirements":
+            opts["requirements"] = Path(argv.pop(0))
         elif a == "--device":
             opts["device"] = argv.pop(0)
         else:
             pos.append(a)
     windows, map_file, out, checkpoints = Path(pos[0]), Path(pos[1]), Path(pos[2]), pos[3:]
+    if opts.get("apart") and not opts["both"]:
+        raise SystemExit("--strands-apart needs both strands: drop --one-strand")
     spec = importlib.util.spec_from_file_location("track_bench", Path(__file__).with_name("track_bench.py"))
     TB = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(TB)
     m = json.loads(map_file.read_text())
+    if "requirements" in m or "requirements" in opts:
+        from kron_dna.track_requirements import resolve_rules
+        opts["requirements"] = resolve_rules(m, opts.get("requirements"))
     heads = by_head(m["map"])
     win = pl.read_csv(windows)
     assert (win["end"] - win["start"] == WIN).all(), "every window must be 131,072 bases"
@@ -141,12 +160,18 @@ def main(argv: list[str]) -> None:
             stores[h] = X.open_store(stores_rec[h]["path"])
             if stores[h].kind != "tracks_binned":
                 raise SystemExit(f"{label}: head {h} is {stores[h].kind}, a binned track head is needed")
+        evidence = {}
+        if "requirements" in opts:
+            from kron_dna.track_requirements import check
+            evidence = check(m["map"], state["run_record"], int(state["step"]),
+                             Path(where).with_name("xheads.csv"), opts["requirements"])
         model = model.to(dev).eval()
         model.x_active, model.x_span = set(heads), (flank, flank + WIN)
         unit = 2 ** model.config.n_down
         consts = {h: st.consts(dev) for h, st in stores.items()}
         swap = {h: torch.as_tensor(np.asarray(st.swap)).to(dev) for h, st in stores.items()}
         pred = np.full((win.height, WIN // BIN, int(m["tracks"])), np.nan, dtype=np.float32)
+        apart = {k: pred.copy() for k in ("forward", "reverse")} if opts.get("apart") else {}
         t0 = time.time()
 
         def run(codes: np.ndarray) -> dict:                        # head -> [cells, T] signal in the store's units
@@ -169,14 +194,22 @@ def main(argv: list[str]) -> None:
             fwd = run(codes)
             rev = run(G.reverse_complement(codes)) if opts["both"] else None
             for h, (tracks, chans) in heads.items():
-                s = fwd[h] if rev is None else (fwd[h] + rev[h].flip(0)[:, swap[h]]) / 2
-                pred[k][:, tracks] = to_bins(s[:, torch.as_tensor(chans, device=dev)].cpu().numpy())
+                back = None if rev is None else rev[h].flip(0)[:, swap[h]]     # the reverse pass on the window's own axes
+                s = fwd[h] if back is None else (fwd[h] + back) / 2
+                pick = torch.as_tensor(chans, device=dev)
+                pred[k][:, tracks] = to_bins(s[:, pick].cpu().numpy())
+                for side, one in zip(apart, (fwd[h], back)):
+                    apart[side][k][:, tracks] = to_bins(one[:, pick].cpu().numpy())
             if k % 16 == 0:
                 print(f"{label}: window {k + 1}/{win.height}, {time.time() - t0:.0f} s", flush=True)
         np.save(out / f"{name}.npy", pred)
+        for side, one in apart.items():
+            np.save(out / f"{name}__{side}.npy", one)
         (out / f"{name}.json").write_text(json.dumps(dict(
             label=label, checkpoint=Path(where).name, run=Path(where).parent.name, step=int(state.get("step", -1)),
-            context=context, chunk=opts["chunk"], both_strands=opts["both"], windows=win.height, map=m["map"],
+            context=context, chunk=opts["chunk"], both_strands=opts["both"], strands_apart=sorted(apart),
+            windows=win.height, map=m["map"],
+            **({"requirements": opts["requirements"], "verified": evidence} if evidence else {}),
             units="signal per 128-base bin, the stores' own units", seconds=round(time.time() - t0, 1),
             commit=((state.get("run_record") or {}).get("source") or {}).get("commit")), indent=1))
         print(f"{label}: {win.height} windows in {time.time() - t0:.0f} s -> {out / name}.npy", flush=True)

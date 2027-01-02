@@ -9,6 +9,12 @@ background peak callers use: per bin the largest of the control there, its mean 
 (1 kb and 10 kb) and its genome mean. Both sides are first scaled to the smaller library (the sum of coverage, as
 deepTools' ``readCount``), and the pseudocount stays 1.
 
+``--pseudo 0`` gives the fold enrichment of a peak caller's signal track, ``chip / background``: a bin with no ChIP
+read is 0, as in ENCODE's "fold change over control" files, where ``--pseudo 1`` makes it ``1 / (background + 1)``
+and no cell of the track is ever zero. A track that shares a model's output with such an ENCODE file must be made
+with 0 (20 Dec: thirteen species' liver tracks made with 1 pulled the human liver outputs up to their floor). The
+background is never under the control's genome mean, so the division is safe wherever the control has reads.
+
 Both inputs are coverage at ``--bin`` bases without normalisation (``bamCoverage --binSize 8 --extendReads 200
 --normalizeUsing None``), on the same chromosomes.
 """
@@ -41,6 +47,8 @@ def smoothed_ratio(chip: np.ndarray, control: np.ndarray, chip_scale: float, con
                    control_mean: float, widths: tuple[int, ...], pseudo: float = 1.0) -> np.ndarray:
     """``(chip * chip_scale + pseudo) / (background(control * control_scale) + pseudo)``; ``control_mean`` is the
     scaled control's genome mean."""
+    if pseudo <= 0 and control_mean <= 0:
+        raise ValueError("pseudo 0 needs a control with reads: its genome mean is the background's floor")
     bg = background(control.astype(np.float32) * np.float32(control_scale), control_mean, widths)
     return ((chip.astype(np.float32) * np.float32(chip_scale) + pseudo) / (bg + pseudo)).astype(np.float32)
 

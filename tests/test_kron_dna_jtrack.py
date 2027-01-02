@@ -331,9 +331,89 @@ def test_signed_columns_skip_log1p_and_the_running_statistics():
 
 def test_table_refuses_a_store_that_is_not_binned_tracks_or_does_not_nest():
     with pytest.raises(ValueError, match="not a binned track store"):
-        J.TrackTable({"a": types.SimpleNamespace(kind="binary", bin=1, ids=["x"])})
+        J.TrackTable({"a": types.SimpleNamespace(kind="contacts", bin=5000, ids=["x"])})
     with pytest.raises(ValueError, match="nest"):
         J.TrackTable({"a": fake_store(8, 1, 48, 0)}, cell=64)
+
+
+def sparse_store(values: np.ndarray, bin: int, kind: str = "fraction_binned", swap=None):
+    c = values.shape[1]
+    return types.SimpleNamespace(kind=kind, bin=bin, ids=[f"c{i}" for i in range(c)], fraction=values.astype(np.float16),
+                                 swap=np.arange(c) if swap is None else np.asarray(swap))
+
+
+def test_a_methylation_cell_reads_standardised_and_an_unknown_cell_reads_zero():
+    v = np.full((8, 2), np.nan, dtype=np.float32)
+    v[:, 0] = [0.0, 1.0, 0.0, 1.0, np.nan, np.nan, 1.0, np.nan]       # known mean 0.6, spread 0.49
+    v[2, 1] = 0.5                                                      # one known value: spread floored
+    t = J.TrackTable({"m": sparse_store(v, 64)}, cell=64)
+    assert t.signed == [True] and t.n == 2 and t.methyl == [True]
+    mean, std = t.stats[0]
+    np.testing.assert_allclose(mean, [0.6, 0.5], atol=1e-3)
+    np.testing.assert_allclose(std[0], np.std([0, 1, 0, 1, 1]), atol=1e-3)
+    assert std[1] == 1.0                                               # a single value says nothing of the spread
+    x, cov = t.read(0, 512)
+    assert cov.all() and x.shape == (8, 2)
+    np.testing.assert_allclose(x[:4, 0], (np.array([0, 1, 0, 1]) - 0.6) / std[0], atol=2e-3)
+    assert x[4, 0] == 0 and x[5, 0] == 0 and x[7, 0] == 0              # unknown: neither high nor low
+    assert x[2, 1] == 0 and (x[[0, 1, 3], 1] == 0).all()               # its only value is its own mean
+
+
+def test_sparse_cells_finer_than_the_read_bin_average_over_the_known_ones_alone():
+    v = np.array([[1.0], [np.nan], [3.0], [5.0], [np.nan], [np.nan], [np.nan], [-1.0]], dtype=np.float32)
+    t = J.TrackTable({"v": sparse_store(v, 32, kind="value_binned")}, cell=64)
+    assert t.signed == [True] and t.methyl == [False]      # a value store is signed and is no methylation
+    mean, std = t.stats[0]
+    x, _ = t.read(0, 256)
+    z = (v[:, 0] - mean[0]) / std[0]
+    np.testing.assert_allclose(x[:, 0], [z[0], (z[2] + z[3]) / 2, 0.0, z[7]], atol=1e-3)
+
+
+def test_a_sparse_store_coarser_than_the_cell_is_repeated_and_a_flip_takes_the_partner_channel():
+    v = np.array([[1.0, 2.0], [3.0, np.nan]], dtype=np.float32)
+    t = J.TrackTable({"v": sparse_store(v, 128, kind="value_binned", swap=[1, 0])}, cell=64)
+    (m0, m1), (s0, s1) = t.stats[0]
+    x, _ = t.read(0, 256)
+    np.testing.assert_allclose(x[:, 0], np.repeat((v[:, 0] - m0) / s0, 2), atol=1e-3)
+    f, _ = t.read(0, 256, flip=True)
+    np.testing.assert_allclose(f[:, 0], [0, 0, (2.0 - m1) / s1, (2.0 - m1) / s1], atol=1e-3)   # reversed, partner's z
+    np.testing.assert_allclose(f[:, 1], np.repeat(((v[:, 0] - m0) / s0)[::-1], 2), atol=1e-3)
+
+
+def test_labels_read_as_the_share_of_a_cells_bases_and_flip_as_the_store_flips():
+    from kron_dna import xheads as XH
+    bits = np.zeros(256, dtype=np.uint8)
+    bits[0:16] = 1                                                     # plus-strand label on a quarter of cell 0
+    bits[192:256] = 2                                                  # minus-strand label on all of cell 3
+    st = XH.LabelStore(path=None, ids=["cds_plus", "cds_minus"], labels=bits, swap=np.array([1, 0]),
+                       positives=np.array([16, 64]), genome="g")
+    t = J.TrackTable({"genes": st}, cell=64)
+    assert t.signed == [False] and t.bins == [1]
+    x, cov = t.read(0, 256)
+    np.testing.assert_allclose(x[:, 0], [0.25, 0, 0, 0])
+    np.testing.assert_allclose(x[:, 1], [0, 0, 0, 1])
+    f, _ = t.read(0, 256, flip=True)                                   # the other strand: reversed, strands exchanged
+    np.testing.assert_allclose(f[:, 0], [1, 0, 0, 0])
+    np.testing.assert_allclose(f[:, 1], [0, 0, 0, 0.25])
+    fine = J.TrackTable({"genes": st}, cell=64, finest=16)
+    y, _ = fine.read(0, 256)
+    assert y.shape == (4, 8) and y[0, 0] == 1.0 and y[0, 2] == 0.0     # sub-bin after sub-bin, each all channels
+
+
+def test_a_per_cpg_store_given_as_cells_is_refused():
+    st = sparse_store(np.zeros((4, 1), dtype=np.float32), 1)
+    st.pos = np.arange(4)
+    with pytest.raises(ValueError, match="CpgSites"):
+        J.TrackTable({"cpg": st})
+
+
+def test_sparse_statistics_are_the_same_at_every_opening_and_survive_a_channel_with_no_value():
+    rng = np.random.default_rng(0)
+    v = rng.normal(2.0, 3.0, (50_000, 2)).astype(np.float32)
+    v[:, 1] = np.nan
+    a, b = J.sparse_stats(sparse_store(v, 32)), J.sparse_stats(sparse_store(v, 32))
+    np.testing.assert_array_equal(a[0], b[0])
+    assert abs(a[0][0] - 2.0) < 0.05 and abs(a[1][0] - 3.0) < 0.05 and (a[0][1], a[1][1]) == (0.0, 1.0)
 
 
 # --------------------------------------------------------------------------------------------------------- modules
@@ -914,6 +994,321 @@ def test_the_weight_is_the_caller_s_to_apply_and_it_scales_the_norm():
     base = shared(x).pow(2).mean()
     got = J.grad_norms(dict(one=base, ten=10.0 * base), list(shared.parameters()))
     assert abs(got["ten"] - 10.0 * got["one"]) < 1e-5 * max(got["ten"], 1.0)
+
+
+# ------------------------------------------------------------------------------- genomes without tracks (DNA only)
+
+def test_a_genome_without_tracks_is_split_by_its_own_flags_or_by_the_names_given():
+    contigs = [dict(chrom="NC_1", start=0, end=5000, offset=0, held_out=False),
+               dict(chrom="NW_2", start=0, end=5000, offset=5000, held_out=True),
+               dict(chrom="NW_3", start=0, end=900, offset=10000, held_out=False),     # no room for a window
+               dict(chrom="scaf", start=100, end=4100, offset=10900)]                  # no flag: trained on
+    train, val = J.split_contigs(contigs, None, 1024, 128)
+    assert [c[0] for c in train] == ["NC_1", "scaf"] and [c[0] for c in val] == ["NW_2"]
+    assert train[1] == ("scaf", 100, 4100, 10900)
+    train, val = J.split_contigs(contigs, ("NC_1",), 1024, 128)                         # names override the flags
+    assert [c[0] for c in train] == ["NW_2", "scaf"] and [c[0] for c in val] == ["NC_1"]
+    train, val = J.split_contigs(contigs, (), 1024, 128)                                # nothing held out
+    assert len(train) == 3 and val == []
+
+
+def test_a_source_list_needs_a_genome_with_tracks_and_the_masked_base_term_for_one_without():
+    J.check_sources(1, 0, 0.0)
+    J.check_sources(2, 800, 0.5)
+    with pytest.raises(ValueError, match="needs one genome with tracks"):
+        J.check_sources(0, 5, 1.0)
+    with pytest.raises(ValueError, match="--mlm-weight above 0"):
+        J.check_sources(1, 5, 0.0)
+    with pytest.raises(ValueError, match="0 or more"):
+        J.check_sources(1, 0, -1.0)
+
+
+class _BaseReader(nn.Module):
+    """A stand-in for the DNA model: logits per base from an embedding of the input codes (it sees MASK as code 5)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.emb = nn.Embedding(6, 8)
+        self.head = nn.Linear(8, 4)
+        self.seen = None
+
+    def forward(self, seq):
+        self.seen = seq.clone()
+        return self.head(self.emb(seq)), None, None
+
+
+def test_the_masked_base_term_counts_masked_known_bases_alone_and_trains_the_model():
+    torch.manual_seed(0)
+    m = _BaseReader()
+    seq = torch.randint(0, 4, (2, 400))
+    seq[0, :50] = 4                                                    # N: never masked, never counted
+    g = torch.Generator().manual_seed(1)
+    loss, n = J.masked_base_term(m, seq, 0.25, g)
+    masked = m.seen == 5
+    assert n == int(masked.sum()) and 140 < n < 240                     # a quarter of the 750 known bases
+    assert not bool(masked[0, :50].any()) and bool((m.seen[~masked] == seq[~masked]).all())
+    assert abs(float(loss) - math.log(4)) < 0.5                        # an untrained reader: about chance
+    loss.backward()
+    assert m.head.weight.grad is not None and float(m.head.weight.grad.abs().sum()) > 0
+
+
+def test_a_window_of_unknown_bases_gives_a_zero_loss_that_still_has_a_graph():
+    m = _BaseReader()
+    loss, n = J.masked_base_term(m, torch.full((1, 64), 4), 0.5)
+    assert n == 0 and float(loss) == 0.0
+    loss.backward()                                                    # no NaN into the weights
+    assert torch.isfinite(m.head.weight.grad).all()
+
+
+# ----------------------------------------------------------------------------------------------- contact maps' term
+
+def test_the_contact_term_counts_measured_pairs_alone_and_reaches_the_dna_states():
+    from kron_dna import contacts as CT
+    torch.manual_seed(0)
+    head = CT.ContactHead(d_model=16, width=8, reach=4, tracks=2)
+    states = torch.randn(2, 12, 16, requires_grad=True)                # 12 bins: 3 contact cells of 4 bins
+    cells = torch.arange(3).repeat_interleave(4).expand(2, 12).clone()
+    cells[1] = -1                                                      # the second window has no maps
+    target = torch.full((2, 3, 4, 2), float("nan"))
+    target[0, 0, 0], target[0, 0, 1], target[0, 0, 2], target[0, 1, 1] = 1.0, 2.0, 0.5, 3.0
+    loss, parts = J.contact_term(head, states, cells, target)
+    assert parts["contact_pairs"] == 8.0 and math.isfinite(float(loss)) and float(loss) > 0
+    loss.backward()
+    assert float(states.grad[0].abs().sum()) > 0 and float(states.grad[1].abs().sum()) == 0   # no maps: no gradient
+    same, _ = J.contact_term(head, states.detach(), cells, torch.where(torch.isnan(target), target, target))
+    target2 = target.clone()
+    target2[0, 2, 3] = float("nan")                                    # an unmeasured pair stays out whatever it holds
+    again, _ = J.contact_term(head, states.detach(), cells, target2)
+    assert float(same) == pytest.approx(float(again))
+
+
+def test_a_batch_with_no_measured_pair_costs_nothing_and_reports_no_correlation():
+    from kron_dna import contacts as CT
+    head = CT.ContactHead(d_model=16, width=8, reach=4, tracks=2)
+    loss, parts = J.contact_term(head, torch.randn(1, 8, 16), torch.zeros(1, 8, dtype=torch.long).fill_(-1),
+                                 torch.full((1, 2, 4, 2), float("nan")))
+    assert float(loss) == 0.0 and parts["contact_pairs"] == 0.0 and math.isnan(parts["contact_r"])
+
+
+def test_contact_targets_pad_to_the_longest_window_and_mark_a_window_without_maps():
+    a = (np.array([0, 0, 1]), np.ones((2, 4, 1), dtype=np.float32))
+    b = (np.array([0, 1, 2]), np.ones((3, 4, 1), dtype=np.float32))
+    assert J.pad_contacts([None, None]) is None
+    cells, target = J.pad_contacts([a, None, b])
+    assert cells.shape == (3, 3) and target.shape == (3, 3, 4, 1)
+    assert cells[1].tolist() == [-1, -1, -1] and bool(torch.isnan(target[1]).all()) and bool(torch.isnan(target[0, 2]).all())
+
+
+# ------------------------------------------------------------------------- short records packed into one window
+
+def test_short_records_fill_a_window_whole_cells_each_in_a_segment_of_its_own():
+    rng = np.random.default_rng(0)
+    bases = np.concatenate([np.full(1000, 0), np.full(2100, 1), np.full(300, 2)]).astype(np.uint8)
+    rows = [(0, 1000, False), (1000, 2100, True), (3100, 300, False)]          # the last is under the least length
+    codes, seg = J.pack_records(rows, bases, 4096, 64, rng, least=512)
+    assert codes.shape == (4096,) and seg.shape == (64,)
+    starts = np.flatnonzero(np.diff(seg)) + 1
+    assert (np.diff(np.concatenate([[0], starts * 64, [4096]])) % 64 == 0).all()
+    for k in np.unique(seg):
+        piece = codes[np.repeat(seg, 64) == k]
+        assert len(set(piece.tolist())) == 1                               # one record (or the N tail) per segment
+        assert piece[0] != 2                                               # the too-short record is never placed
+        assert len(piece) in (960, 2048) or piece[0] == 4 or len(piece) < 2048   # whole cells of the record, or what was left
+    assert set(codes.tolist()) <= {0, 1, 4}
+
+
+def test_a_circular_record_is_read_round_the_circle_and_a_linear_one_is_not():
+    bases = np.arange(200, dtype=np.uint8) % 4
+    marked = bases.copy()
+    marked[:] = 1
+    marked[0] = 0                                                          # one marked base at the record's start
+    codes, _ = J.pack_records([(0, 200, True)], marked, 128, 64, np.random.default_rng(3), least=64)
+    whole = codes[:128]
+    assert (whole == 0).sum() <= 1 and set(whole.tolist()) <= {0, 1}       # 128 consecutive bases of the circle
+    seen_wrap = False
+    for seed in range(40):                                                 # some start past base 72 wraps over the end
+        c, _ = J.pack_records([(0, 200, True)], np.arange(200, dtype=np.int64) % 251, 128, 64,
+                              np.random.default_rng(seed), least=64)
+        seen_wrap |= bool((np.diff(c[:128]) < 0).any())
+        lin, _ = J.pack_records([(0, 200, False)], np.arange(200, dtype=np.int64) % 251, 128, 64,
+                                np.random.default_rng(seed), least=64)
+        assert (np.diff(lin[:128]) == 1).all()                             # a linear record never wraps
+    assert seen_wrap
+
+
+def test_packing_ends_when_no_record_can_be_placed_and_the_rest_is_unknown_bases():
+    codes, seg = J.pack_records([(0, 100, False)], np.zeros(100, dtype=np.uint8), 2048, 64, np.random.default_rng(0),
+                                least=512)
+    assert (codes == 4).all() and (seg == 0).all()
+    codes, seg = J.pack_records([], np.zeros(1, dtype=np.uint8), 256, 64, np.random.default_rng(0))
+    assert (codes == 4).all()
+
+
+def test_the_masked_base_term_passes_the_segments_to_the_model():
+    class Seg(_BaseReader):
+        def forward(self, seq, segments=None):
+            self.got = segments
+            return super().forward(seq)
+    m = Seg()
+    seg = torch.zeros(1, 4, dtype=torch.long)
+    J.masked_base_term(m, torch.randint(0, 4, (1, 256)), 0.2, segments=seg)
+    assert m.got is not None and m.got.shape == (1, 4)
+    J.masked_base_term(m, torch.randint(0, 4, (1, 256)), 0.2)
+    assert m.got is None
+
+
+# ------------------------------------------------------------------------------- contacts between two windows
+
+def test_a_partner_window_is_on_the_same_chromosome_apart_from_the_first_and_within_reach():
+    contigs = [("chr1", 0, 100_000, 0), ("chr1", 150_000, 400_000, 100_000), ("chr2", 0, 300_000, 350_000)]
+    rng = np.random.default_rng(0)
+    off = 20_000 // 128 * 128                                          # on chr1's first piece, chromosome base 19,968
+    seen = set()
+    for _ in range(200):
+        b = J.draw_partner(contigs, off, 8192, 128, 120_000, rng)
+        assert b is not None and b % 128 == 0
+        piece = next(c for c in contigs if c[3] <= b and b + 8192 <= c[3] + c[2] - c[1])
+        assert piece[0] == "chr1"                                      # never another chromosome
+        pos_b = piece[1] + (b - piece[3])
+        assert 8192 <= abs(pos_b - off) <= 120_000                     # no overlap, within reach on the chromosome
+        seen.add(piece[1])
+    assert seen == {0}                                                 # the second piece starts 150 kb on: out of reach
+    far = {next(c for c in contigs if c[3] <= b and b + 8192 <= c[3] + c[2] - c[1])[1]
+           for b in (J.draw_partner(contigs, off, 8192, 128, 300_000, rng) for _ in range(200))}
+    assert far == {0, 150_000}                                         # with a longer reach both pieces are drawn
+    assert J.draw_partner(contigs, 10**9, 8192, 128, 120_000, rng) is None
+    assert J.draw_partner([("chr3", 0, 9000, 0)], 0, 8192, 128, 120_000, rng) is None      # no room for a second window
+
+
+def test_the_pair_term_counts_measured_pairs_and_trains_both_windows():
+    from kron_dna import contacts as CT
+    torch.manual_seed(0)
+    head = CT.ContactPairHead(d_model=16, width=8, reach=6, tracks=2)
+    a, b = torch.randn(1, 8, 16, requires_grad=True), torch.randn(1, 8, 16, requires_grad=True)
+    cells = torch.arange(2).repeat_interleave(4).unsqueeze(0)
+    target = torch.full((1, 2, 2, 2), float("nan"))
+    target[0, 0, 0], target[0, 1, 1, 0] = torch.tensor([1.0, 2.0]), 0.5
+    sep = torch.tensor([[[3, 4], [2, 9]]])                             # 9 is past the head's reach: clamped, not an error
+    loss, parts = J.pair_term(head, a, b, cells, cells, sep, target)
+    assert parts["pair_pairs"] == 3.0 and float(loss) > 0 and -1.0 <= parts["pair_r"] <= 1.0
+    loss.backward()
+    assert float(a.grad.abs().sum()) > 0 and float(b.grad.abs().sum()) > 0
+    none, parts = J.pair_term(head, a.detach(), b.detach(), cells, cells, sep, torch.full((1, 2, 2, 2), float("nan")))
+    assert float(none) == 0.0 and math.isnan(parts["pair_r"])
+
+
+def test_pairs_pad_to_the_largest_rectangle_and_a_window_without_a_partner_is_all_unknown():
+    one = (np.zeros(64, dtype=np.int64), np.zeros(4, dtype=np.int64), np.ones(4, dtype=np.int64),
+           np.ones((1, 2, 3), dtype=np.float32), np.full((1, 2), 5))
+    two = (np.ones(64, dtype=np.int64), np.zeros(4, dtype=np.int64), np.zeros(4, dtype=np.int64),
+           np.ones((2, 1, 3), dtype=np.float32), np.full((2, 1), 7))
+    assert J.pad_pairs([None]) is None
+    codes, ca, cb, target, sep = J.pad_pairs([one, None, two])
+    assert codes.shape == (3, 64) and target.shape == (3, 2, 2, 3) and sep.shape == (3, 2, 2)
+    assert (codes[1] == 4).all() and (ca[1] == -1).all() and bool(torch.isnan(target[1]).all())
+    assert bool(torch.isnan(target[0, 1]).all()) and bool(torch.isnan(target[2, :, 1]).all())
+    assert sep[0, 0].tolist() == [5, 5] and sep[2, :, 0].tolist() == [7, 7]
+
+
+def test_a_resume_sees_a_store_that_changed_under_the_same_name(tmp_path):
+    """The masked DNase store of 21 Dec 2026: the same 303 channels under the same head name at another path. The
+    saved settings of a source cannot tell the two apart; the stores' paths and record hashes can."""
+    def store(name, record, text):
+        d = tmp_path / name
+        d.mkdir()
+        (d / record).write_text(text)
+        return d
+
+    v2, v3 = store("dnase-rest-v2-bin8", "binned.json", '{"ids": ["a"]}'), store("dnase-rest-v3-bin8", "binned.json", '{"ids": ["a"], "masked": 1}')
+    rna, hic, bare = store("rna", "binned.json", "{}"), store("map-5kb", "hic.json", "{}"), tmp_path / "bare"
+    bare.mkdir()
+    spec = lambda d: [dict(name="human", genome="hg38", stores=[f"dnase303r:{d}", f"rna:{rna}", f"odd:{bare}"],
+                           contacts=[str(hic)]), dict(name="pig", genome="pig", stores=[f"liver:{rna}"])]
+    was, now = J.store_identities(spec(v2)), J.store_identities(spec(v3))
+    assert set(was["human"]) == {"dnase303r", "rna", "odd", "contacts:map-5kb"} and was["human"]["odd"]["record_sha256"] is None
+    assert was["human"]["rna"] == was["pig"]["liver"] and len(was["human"]["rna"]["record_sha256"]) == 64
+    assert J.store_changes(was, J.store_identities(spec(v2))) == []                   # the same list again
+    moved = J.store_changes(was, now)
+    assert len(moved) == 1 and moved[0].startswith("human/dnase303r: another path") and "v3-bin8" in moved[0]
+    assert J.store_changes(was, now, {"dnase303r"}) == [] and J.store_changes(was, now, {"human/dnase303r"}) == []
+    assert J.store_changes(was, now, {"pig/dnase303r"}) == moved                      # named for another source
+    (v2 / "binned.json").write_text('{"ids": ["a"], "rebuilt": true}')               # rewritten in place
+    assert J.store_changes(was, J.store_identities(spec(v2))) == [f"human/dnase303r: the record at {v2.resolve()} changed"]
+    fewer = J.store_identities([dict(name="human", genome="hg38", stores=[f"rna:{rna}", f"new:{rna}"])])
+    lines = J.store_changes(was, fewer, {"dnase303r", "new", "odd"})                  # a flag excuses no coming or going
+    assert "human/dnase303r: the store is gone" in lines and "human/new: the store is new" in lines
+    assert "pig: the source is gone" in lines and "human/contacts:map-5kb: the store is gone" in lines
+
+
+def _layout(channels, stores):
+    return J.JTrackConfig(channels=channels, stores=stores, d_z=4, track_width=8, track_layers=1).to_dict()
+
+
+def test_a_list_without_shares_gives_every_source_its_own_modules_under_its_own_name():
+    specs = [dict(name="human", stores=["a:x"]), dict(name="frog"), dict(name="mouse", stores=["a:y"])]
+    mod = J.module_names(specs, {"human": _layout([3], ["a"]), "mouse": _layout([5], ["a"])})
+    assert mod == {"human": "human", "mouse": "mouse"}             # the names, the order and so the checkpoint keys
+    assert list(mod) == ["human", "mouse"]                         # are what they were before the key existed
+
+
+def test_sources_that_share_a_name_train_one_track_encoder_and_predictor():
+    frame, both = _layout([6], ["frame"]), _layout([14, 6], ["genes", "frame"])
+    specs = [dict(name="human", stores=["a:x"]),
+             dict(name="fly", stores=["frame:p"], shares="annotated-frame"),
+             dict(name="frog", stores=["genes:q", "frame:r"], shares="annotated-genes-frame"),
+             dict(name="eel"),
+             dict(name="bee", stores=["frame:s"], shares="annotated-frame")]
+    mod = J.module_names(specs, dict(human=_layout([3], ["a"]), fly=frame, frog=both, bee=frame))
+    assert mod == dict(human="human", fly="annotated-frame", frog="annotated-genes-frame", bee="annotated-frame")
+    keys = list(dict.fromkeys(mod.values()))
+    assert keys == ["human", "annotated-frame", "annotated-genes-frame"]
+
+
+@pytest.mark.parametrize("specs, configs, words", [
+    ([dict(name="fly", shares="ann"), dict(name="bee", shares="ann")],
+     dict(fly=_layout([6], ["frame"]), bee=_layout([14, 6], ["genes", "frame"])), "one track encoder reads one layout"),
+    ([dict(name="fly", shares="bee"), dict(name="bee")], dict(fly=_layout([6], ["frame"]), bee=_layout([6], ["frame"])),
+     "is the name of a source"),
+    ([dict(name="fly", shares="human"), dict(name="human")], dict(fly=_layout([6], ["frame"])),
+     "is the name of a source"),
+    ([dict(name="eel", shares="ann")], {}, "has no track store"),
+    ([dict(name="fly", shares="ann.frame")], dict(fly=_layout([6], ["frame"])), "holds a dot"),
+])
+def test_a_share_that_cannot_work_is_refused(specs, configs, words):
+    with pytest.raises(ValueError, match=words):
+        J.module_names(specs, configs)
+
+
+def test_a_shared_track_encoder_reads_a_source_as_a_module_of_its_own_with_the_same_weights():
+    """The control of a run with shared modules is a run without them: sharing must change who trains a module and
+    nothing in what the module computes. The shared modules are built as the trainer builds them (one per name, from
+    the first member's settings), given the weights of a source's own modules, and read both members' windows."""
+    cfg = J.JTrackConfig(channels=[6], stores=["frame"], d_z=4, d_dna=16, track_width=8, track_layers=1)
+    specs = [dict(name="fly", stores=["frame:p"], shares="annotated-frame"),
+             dict(name="bee", stores=["frame:s"], shares="annotated-frame")]
+    mod = J.module_names(specs, {"fly": cfg.to_dict(), "bee": cfg.to_dict()})
+    members = {k: [n for n in mod if mod[n] == k] for k in dict.fromkeys(mod.values())}
+    torch.manual_seed(0)
+    own_trk, own_pred = J.TrackEncoder(cfg).eval(), J.Predictor(cfg).eval()
+    trk = nn.ModuleDict({k: J.TrackEncoder(J.JTrackConfig(**cfg.to_dict())) for k in members}).eval()
+    pred = nn.ModuleDict({k: J.Predictor(J.JTrackConfig(**cfg.to_dict())) for k in members}).eval()
+    assert list(trk) == ["annotated-frame"] and len(list(trk.parameters())) == len(list(own_trk.parameters()))
+    trk["annotated-frame"].load_state_dict(own_trk.state_dict())
+    pred["annotated-frame"].load_state_dict(own_pred.state_dict())
+    g = torch.Generator().manual_seed(1)
+    for n in ("fly", "bee"):
+        x, cov = torch.rand(2, 12, 6, generator=g), torch.ones(2, 6, dtype=torch.bool)
+        hd = torch.randn(2, 12, 16, generator=g)
+        with torch.no_grad():
+            h0, z0 = own_trk(x, cov)
+            h1, z1 = trk[mod[n]](x, cov)
+            assert torch.equal(h0, h1) and torch.equal(z0, z1)
+            assert torch.equal(own_pred(hd), pred[mod[n]](hd))
+
+
+def test_spread_takes_evenly_spaced_items_in_order():
+    assert J.spread(list(range(10)), 4) == [0, 2, 5, 7]
+    assert J.spread([1, 2, 3], 8) == [1, 2, 3] and J.spread([], 4) == []
 
 
 def test_windows_are_kept_in_proportion_to_the_focus_map():

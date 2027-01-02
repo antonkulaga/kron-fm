@@ -151,11 +151,15 @@ def autocast_of(dtype: str):
     return torch.autocast("cuda", dtype=kinds.get(dtype, torch.float16), enabled=dtype in kinds)
 
 
-def used_parameters(model, seq: torch.Tensor, dtype: str) -> list:
+def used_parameters(model, seq: torch.Tensor, dtype: str, full: bool = False) -> list:
     """The encoder's parameters a pass to the core touches (a ``KronGenome`` also builds heads and a base readout,
-    which this model never runs): those that get a gradient from the core states."""
+    which this model never runs): those that get a gradient from the core states. ``full``: also those the whole
+    model's masked-base logits touch (the decoder and the base readout: a run with ``--mlm-weight`` trains them)."""
     with autocast_of(dtype):
-        J.dna_states(model, seq).float().pow(2).mean().backward()
+        probe = J.dna_states(model, seq).float().pow(2).mean()
+        if full:
+            probe = probe + model(seq)[0].float().pow(2).mean()
+        probe.backward()
     used = [p for p in model.parameters() if p.grad is not None]
     model.zero_grad(set_to_none=True)
     return used
@@ -167,10 +171,30 @@ class Source:
     """One genome with its measured tracks: where windows are drawn and what the track encoder reads there.
     ``spec``: ``name``, ``genome`` (a prepared genome's folder name), ``stores`` (``NAME:PATH`` each), ``share``
     (how often a step draws it), and where training may read: ``split`` (a per-base file, code 1 = training) or
-    ``held_out`` (chromosomes left out). A source whose every store is a value store (known on few cells: the
-    protein features on coding cells) draws only windows with at least ``min_known`` cells that hold a value
-    (default 16: the loss and its statistics are over those cells alone, and a spread over one or two cells is
-    none).
+    ``held_out`` (chromosomes left out). ``shares`` (optional): the name of a track encoder and predictor that every
+    source with this name trains together (:func:`kron_dna.jtrack.module_names`); without it the source has its own.
+
+    A spec with no ``stores`` is a genome without tracks: ``table`` is None, its windows come from every sequence
+    with room (:func:`kron_dna.jtrack.split_contigs`; ``held_out`` absent: the prepared genome's own flags), and
+    a step on it trains the masked-base term alone (``train --mlm-weight``).
+
+    ``records`` (true, with no ``stores``): a prepared genome whose sequences are shorter than a window, as the
+    mitochondrial store: each window is whole records laid end to end, every one a segment of its own
+    (:func:`kron_dna.jtrack.pack_records`), training records and held-out ones by the store's ``held_out`` flags.
+
+    ``contacts`` (optional): the genome's contact-map stores, all of one cell size and reach
+    (:class:`kron_dna.contacts.ContactStores`); a window's pairs then come with it for ``train --contact-weight``.
+
+    ``contacts_far`` (optional): contact-map stores whose reach is longer than a window (the 100 kb maps out to
+    20 Mb). ``partner`` then draws a second window of the same chromosome within that reach, and ``read`` with it
+    gives the contacts between the two (``train --pair-weight``).
+
+    ``unknown`` (optional; ``{store name: "nan" or "zero"}`` or one word): how a value store's cells without a
+    value read (:func:`kron_dna.jtrack.unknown_reading`; absent: NaN for a store whose record carries its
+    constants, as the per-codon protein features, 0 for every other). A source whose every store is a value
+    store read with NaN (known on few cells: the protein features on coding cells) draws only windows with at
+    least ``min_known`` cells that hold a value (default 16: the loss and its statistics are over those cells
+    alone, and a spread over one or two cells is none).
 
     ``draw`` (``{store name: channels}``): a store with very many channels gives each window that many of them,
     drawn anew, and the rest count as not measured in that step (:class:`kron_dna.jtrack.ChannelDraw`);
@@ -182,33 +206,65 @@ class Source:
         self.name, self.share = spec["name"], float(spec.get("share", 1.0))
         self.gen = Genome(spec["genome"])
         f = int(spec.get("finest", finest))                  # a source may set its own (cattle and rat: 1)
+        stores = list(spec.get("stores") or [])
         if spec.get("draw_by") and not spec.get("draw"):
             raise typer.BadParameter(f"{self.name}: draw_by without draw")
         try:
-            self.table = J.TrackTable.open(list(spec["stores"]), cell=cell, finest=None if f >= cell else f,
+            self.table = J.TrackTable.open(stores, cell=cell, finest=None if f >= cell else f,
                                            draw=spec.get("draw"), draw_by=spec.get("draw_by"),
-                                           draw_seed=int(spec.get("draw_seed", 0)))
+                                           draw_seed=int(spec.get("draw_seed", 0)),
+                                           unknown=spec.get("unknown")) if stores else None
         except ValueError as e:
             raise typer.BadParameter(f"{self.name}: {e}") from e
         self.split = np.memmap(spec["split"], dtype=np.uint8, mode="r") if spec.get("split") else None
-        self.min_known = int(spec.get("min_known", 16)) if self.table.all_sparse else 0
+        self.min_known = int(spec.get("min_known", 16)) if self.table is not None and self.table.all_sparse else 0
         held = tuple(spec.get("held_out", ()))
-        self.window, self.grid = window, int(np.lcm(self.table.grid, cell))
+        self.window, self.grid = window, int(np.lcm(self.table.grid, cell)) if self.table else int(np.lcm(128, cell))
+        self.cell = cell
+        self.records = bool(spec.get("records"))
+        # (26 Dec) windows drawn where genes are: the source's own focus map (scripts/kron_dna/focus_map.py), read
+        # only when the trainer sets focus_draws; a probe draws its windows evenly whatever the list says. Set
+        # here, before a records source returns: it has no focus map and draws as it always did
+        self.focus, self.focus_cols, self.focus_bin, self.focus_draws, self.focus_floor = None, [], 128, 0, 0.0
+        if self.records:
+            if self.table is not None:
+                raise typer.BadParameter(f"{self.name}: \"records\" goes with no \"stores\"")
+            if spec.get("focus_map"):
+                raise typer.BadParameter(f"{self.name}: \"focus_map\" does not go with \"records\" (a window "
+                                         "packed from whole records has no one place on the map)")
+            unit = max(cell, 64)                             # a segment starts on a cell of the model
+            ok = [r for r in self.gen.contigs if (r["end"] - r["start"]) // unit * unit >= 1024]
+            pick = lambda held_: [(int(r["offset"]), int(r["end"] - r["start"]), bool(r.get("circular", False)))  # noqa: E731
+                                  for r in ok if bool(r.get("held_out") or False) == held_]
+            self.unit, self.train, self.val, self.contacts, self.far = unit, pick(False), pick(True), None, None
+            if not self.train:
+                raise typer.BadParameter(f"{self.name}: no training record of 1,024 bases or more")
+            return
+        self.contacts = self.far = None
+        if spec.get("contacts") or spec.get("contacts_far"):
+            from kron_dna import contacts as CT
+            layout = pl.DataFrame(self.gen.contigs)
+            if spec.get("contacts"):
+                self.contacts = CT.ContactStores([Path(p_) for p_ in spec["contacts"]], layout)
+            if spec.get("contacts_far"):
+                self.far = CT.ContactStores([Path(p_) for p_ in spec["contacts_far"]], layout)
         if window % self.grid:
             raise typer.BadParameter(f"{self.name}: --window must be a multiple of {self.grid}")
         rows = [(r["chrom"], int(r["start"]), int(r["end"]), int(r["offset"])) for r in self.gen.contigs
                 if r["end"] - r["start"] >= window + self.grid]
-        if self.split is None:                           # by chromosome: numbered ones and X, minus the held-out
+        if self.records:
+            pass                                         # set above
+        elif self.table is None and self.split is None:  # no tracks: every sequence with room, its own held-out
+            self.train, self.val = J.split_contigs(self.gen.contigs, tuple(spec["held_out"]) if "held_out" in spec
+                                                   else None, window, self.grid)
+        elif self.split is None:                         # by chromosome: numbered ones and X, minus the held-out
             self.train = J.training_contigs(self.gen.contigs, held, window, self.grid)
             self.val = [r for r in rows if r[0] in held]
         else:
             self.train = self.val = rows
         if not self.train:
             raise typer.BadParameter(f"{self.name}: no contig has room for a window of {window} bases")
-        # (26 Dec) windows drawn where genes are: the source's own focus map (scripts/kron_dna/focus_map.py), read
-        # only when the trainer sets focus_draws; a probe draws its windows evenly whatever the list says
-        self.focus, self.focus_cols, self.focus_bin, self.focus_draws, self.focus_floor = None, [], 128, 0, 0.0
-        if spec.get("focus_map"):
+        if spec.get("focus_map"):                        # with or without tracks: the map is on the genome's layout
             meta = json.loads((Path(spec["focus_map"]) / "focus.json").read_text())
             if meta.get("genome") != spec["genome"]:
                 raise typer.BadParameter(f"{self.name}: the focus map is of {meta.get('genome')}, not {spec['genome']}")
@@ -224,7 +280,13 @@ class Source:
         return bool((codes == 1).all()) if train else bool((codes != 1).all())
 
     def draw(self, rng: np.random.Generator, train: bool = True) -> int | None:
-        """The offset of a window wholly inside the training part (or wholly outside it); None after 200 misses."""
+        """The offset of a window wholly inside the training part (or wholly outside it); None after 200 misses,
+        or when that part has no sequence with room. A training draw of a source with a focus map, when the trainer
+        set ``focus_draws`` above 1: of that many candidates, one kept in proportion to its focus."""
+        if not (self.train if train else self.val):
+            return None
+        if self.records:                                 # a seed: the window is packed from it when it is read
+            return ("records", train, int(rng.integers(1 << 62)))
         k = self.focus_draws if (train and self.focus is not None) else 0
         cands = []
         for _ in range(200):
@@ -241,30 +303,66 @@ class Source:
         scores = [J.window_focus(self.focus, self.focus_cols, o, self.window, self.focus_bin) for o in cands]
         return cands[J.pick_by_focus(scores, rng, self.focus_floor)]
 
+    def partner(self, rng: np.random.Generator, off, train: bool = True) -> int | None:
+        """A second window for the one at ``off``: same chromosome, the same part (training or held out), no
+        overlap, within the far maps' reach. None without far maps, or when none is found."""
+        if self.far is None or not isinstance(off, (int, np.integer)):
+            return None
+        rows = self.train if train else self.val
+        for _ in range(20):
+            b = J.draw_partner(rows, int(off), self.window, self.grid, (self.far.diagonals - 1) * self.far.cell, rng)
+            if b is None:
+                return None
+            if self._fits(b, train):
+                return b
+        return None
+
     def bases(self, off: int, flip: bool = False) -> np.ndarray:
         codes = np.asarray(self.gen.bases[off:off + self.window]).astype(np.int64)
         return G.reverse_complement(codes) if flip else codes
 
-    def read(self, off: int, flip: bool, rng: np.random.Generator | None = None, every: bool = False,
-             packed: bool = False):
-        """``(base codes, table, covered)`` of a window. A source that draws channels reads the window's draw
-        (from ``rng``, a training worker's generator; without one the window's own fixed draw), and the channels
-        it did not draw are zero and not covered; ``every``: all channels, whatever the source draws.
-        ``packed`` (training): the table of a source that draws comes as a :class:`kron_dna.jtrack.Packed`,
-        the columns that were read and their indices, a few MiB where the whole table's width is hundreds
-        (:func:`collate` puts windows together, ``J.dense_of`` lays them out on the device); a source that
-        draws nothing gives its array as ever."""
+    def read(self, off, flip: bool, rng: np.random.Generator | None = None, every: bool = False,
+             packed: bool = False, partner: int | None = None):
+        """``(codes, table, covered, contacts, segments, pair)`` of the window ``draw`` gave: the last three are
+        None unless the source has contact maps, packs short records, or ``partner`` names a second window
+        (then ``pair`` is its bases and the contacts between the two, :func:`kron_dna.jtrack.pad_pairs`).
+
+        A source that draws channels reads the window's draw (from ``rng``, a training worker's generator;
+        without one the window's own fixed draw), and the channels it did not draw are zero and not covered;
+        ``every``: all channels, whatever the source draws. ``packed`` (training): the table of a source that
+        draws comes as a :class:`kron_dna.jtrack.Packed`, the columns that were read and their indices, a few
+        MiB where the whole table's width is hundreds (:func:`collate` puts windows together, ``J.dense_of``
+        lays them out on the device); a source that draws nothing gives its array as ever."""
+        empty = np.zeros(0, dtype=np.float32), np.zeros(0, dtype=bool)
+        if self.records:
+            _, train, seed = off
+            codes, seg = J.pack_records(self.train if train else self.val, self.gen.bases, self.window, self.unit,
+                                        np.random.default_rng(seed))
+            if flip:
+                codes, seg = G.reverse_complement(codes), seg[::-1].copy()
+            return codes, *empty, None, seg, None
         codes = np.asarray(self.gen.bases[off:off + self.window]).astype(np.int64)
         if flip:
             codes = G.reverse_complement(codes)
+        if self.table is None:
+            return codes, *empty, None, None, None
         if self.table.draws and not every and packed:
             v, c, cov = self.table.read_packed(off, self.window, flip, picked=self.table.draw(rng, off, flip))
-            return codes, J.Packed.of(v, c, self.table.n), cov
-        if self.table.draws and not every:
+            x = J.Packed.of(v, c, self.table.n)
+        elif self.table.draws and not every:
             x, cov = self.table.read(off, self.window, flip, picked=self.table.draw(rng, off, flip))
         else:
             x, cov = self.table.read(off, self.window, flip)
-        return codes, x, cov
+        con = self.contacts.window(off, self.window, self.cell, flip) if self.contacts is not None else None
+        pair = None
+        got = self.far.pair(off, partner, self.window, self.cell) if partner is not None and self.far is not None else None
+        if got is not None:
+            cells_a, cells_b, target, sep = got
+            codes_b = np.asarray(self.gen.bases[partner:partner + self.window]).astype(np.int64)
+            if flip:                                     # both windows on the other strand: their bins run backwards
+                codes_b, cells_a, cells_b = G.reverse_complement(codes_b), cells_a[::-1].copy(), cells_b[::-1].copy()
+            pair = (codes_b, cells_a, cells_b, target, sep)
+        return codes, x, cov, con, None, pair
 
     def targets(self, offs: list, cols) -> torch.Tensor:
         """``[windows, cells, len(cols)]``: log1p of the table's columns ``cols`` in the windows at ``offs``, every
@@ -337,13 +435,22 @@ def read_labels(files: list) -> dict:
 
 
 def collate(items):
-    """A batch of :meth:`Source.read`'s windows: ``(codes [B, bases], table, covered [B, columns])``. The
-    table is ``[B, cells, columns]``, or, of windows read packed, one :class:`kron_dna.jtrack.Packed`: the
-    full width of a drawing source is not built here, in host memory, but on the device when the step runs."""
+    """A batch of ``Source.read`` results: codes, table, covered, and the contact targets of the windows that have
+    any (:func:`kron_dna.jtrack.pad_contacts`; None when none has), and the segments of windows packed from
+    short records (None for whole windows), and the between-window contacts of the windows that came with a
+    partner (:func:`kron_dna.jtrack.pad_pairs`; None when none did). The table is ``[B, cells, columns]``, or,
+    of windows read packed, one :class:`kron_dna.jtrack.Packed`: the full width of a drawing source is not
+    built here, in host memory, but on the device when the step runs. A window given as its first three values
+    alone (a test's, made by hand) gives a batch of those three."""
     x = (J.Packed.stack([i[1] for i in items]) if isinstance(items[0][1], J.Packed)
          else torch.from_numpy(np.stack([i[1] for i in items])))
+    if len(items[0]) == 3:                            # windows given as (codes, table, covered) alone: those three
+        return (torch.from_numpy(np.stack([i[0] for i in items])), x,
+                torch.from_numpy(np.stack([i[2] for i in items])))
+    seg = None if items[0][4] is None else torch.from_numpy(np.stack([i[4] for i in items]))
     return (torch.from_numpy(np.stack([i[0] for i in items])), x,
-            torch.from_numpy(np.stack([i[2] for i in items])))
+            torch.from_numpy(np.stack([i[2] for i in items])), J.pad_contacts([i[3] for i in items]), seg,
+            J.pad_pairs([i[5] for i in items]))
 
 
 def with_draw(read: tuple, tracks, rng: np.random.Generator, k: int, focused: float,
@@ -379,6 +486,47 @@ def store_tracks_of(tables: dict, desc: dict) -> dict:
             mine[at[i_]:at[i_ + 1]] = True
         out[n] = mine
     return out
+
+
+WITHOUT_DESCRIPTIONS = "_stores_without_descriptions"      # the name's ending of a source set apart (below)
+
+
+def undescribed_apart(specs: list, labelled, share: float) -> tuple[list, dict]:
+    """``--undescribed-stores-share``: a source list in which every source that has stores with rows in the
+    label table and stores without any is two sources. ``labelled``: the table's ``(list_source, store_key)``
+    pairs. The first keeps the name, the stores with rows, and everything else of the entry (its contact maps
+    too), with ``1 - share`` of the entry's share; the second, ``NAME_stores_without_descriptions``, follows it
+    in the list with the other stores, the same genome, split or held-out chromosomes, ``finest`` and focus map,
+    and ``share`` of the entry's share. The label table has no row under the second name, so it trains as any
+    source without descriptions does: a linear map of all its columns, its own track encoder and predictor.
+    ``draw``, ``draw_by`` and ``unknown`` given per store go with their stores. A source of one kind of store
+    only, or without stores, is passed on as it is. Returns the list and ``{source: its stores set apart}``."""
+    names, out, apart = {sp["name"] for sp in specs}, [], {}
+    for sp in specs:
+        stores = list(sp.get("stores") or [])
+        has = [st for st in stores if (sp["name"], st.split(":", 1)[0]) in labelled]
+        rest = [st for st in stores if st not in has]
+        if not has or not rest:
+            out.append(sp)
+            continue
+        twin = sp["name"] + WITHOUT_DESCRIPTIONS
+        if twin in names:
+            raise ValueError(f"{twin} is already a source of the list")
+        own = lambda v, sts: ({k: x for k, x in v.items() if k in {st.split(":", 1)[0] for st in sts}}   # noqa: E731
+                              if isinstance(v, dict) else v)
+        mine = dict(sp, stores=has, share=float(sp.get("share", 1.0)) * (1.0 - share))
+        other = dict(name=twin, **{k: sp[k] for k in ("genome", "split", "held_out", "finest", "focus_map",
+                                                       "focus_columns") if k in sp},
+                     stores=rest, share=float(sp.get("share", 1.0)) * share)
+        for k in ("draw", "draw_by", "unknown"):
+            if k in sp:
+                mine[k], other[k] = own(sp[k], has), own(sp[k], rest)
+                for d in (mine, other):
+                    if not d[k] or (k == "draw_by" and not d.get("draw")):
+                        del d[k]
+        out += [mine, other]
+        apart[sp["name"]] = [st.split(":", 1)[0] for st in rest]
+    return out, apart
 
 
 def collate_drawn(items):
@@ -430,7 +578,9 @@ def train(out: Path,
           sources: Path = typer.Option(None, help="a JSON list of genomes with their track stores (name, genome, "
                                                  "stores, share, split or held_out), in place of the two above: "
                                                  "each step draws one of them, each has its own track encoder "
-                                                 "and its own predictor on the shared DNA encoder"),
+                                                 "and its own predictor on the shared DNA encoder; sources that "
+                                                 "give the same \"shares\": NAME (and have one channel layout) "
+                                                 "train one track encoder and one predictor between them"),
           finest: int = typer.Option(64, help="every track store is read at its own resolution, down to this many "
                                               "bases (8: an 8-bp store keeps its 8 sub-bins per 64-base cell; 64: "
                                               "all at the cell, as the first trials). A source's own \"finest\" "
@@ -504,6 +654,31 @@ def train(out: Path,
                                          "SADL and every readout still take the states after it"),
           dna_reg: float = typer.Option(1.0, help="factor on the DNA embedding's level, correlation and shape terms "
                                                   "(0: the DNA side is held by the prediction alone)"),
+          mlm_weight: float = typer.Option(0.0, help="weight of the DNA model's own masked-base loss on the steps "
+                                                     "that draw a source without stores (a genome without tracks: "
+                                                     "--sources entries with no \"stores\"), which is how such "
+                                                     "genomes train the encoder; the decoder and the base readout "
+                                                     "then train too. 0: off, and such a source is refused"),
+          mlm_mask: float = typer.Option(0.15, help="--mlm-weight: the share of known bases masked"),
+          contact_weight: float = typer.Option(0.0, help="weight of the contact maps' term on the steps of a source "
+                                                         "that names \"contacts\" stores: a contact head on the "
+                                                         "DNA states answers log1p(observed / expected) of every "
+                                                         "pair of the window's contact cells the maps measured, as "
+                                                         "genome-train's does. Only pairs with both ends inside "
+                                                         "the window count: at 131 kb that is up to 130 kb. 0: off"),
+          contact_width: int = typer.Option(64, help="--contact-weight and --pair-weight: the heads' width"),
+          pair_weight: float = typer.Option(0.0, help="weight of the contacts between two windows, on the steps of "
+                                                      "a source that names \"contacts_far\" stores (maps whose "
+                                                      "reach is longer than a window): a second window of the same "
+                                                      "chromosome is drawn within the maps' reach, the DNA encoder "
+                                                      "reads it too, and a pair head answers every measured pair "
+                                                      "between the two. This is how a contact past the window's "
+                                                      "length reaches the model. 0: off"),
+          pair_share: float = typer.Option(0.5, help="--pair-weight: the share of such a source's steps that draw "
+                                                     "a second window (each costs a second pass of the encoder)"),
+          pair_grad: str = typer.Option("both", help="--pair-weight: both (the term trains the encoder through "
+                                                     "both windows) | first (the second window's states are "
+                                                     "read without a gradient: about the memory of one window)"),
           d_model: int = 384, n_layers: int = 9,
           n_heads: int = typer.Option(8, help="memory heads per direction of each core layer"),
           head_dim: int = typer.Option(128, help="width of one memory head (16..256), whatever --d-model"),
@@ -593,7 +768,20 @@ def train(out: Path,
                                                   "--dtype fp32)"),
           seed: int = 0, log_every: int = 50, eval_every: int = 500, eval_windows: int = 16,
           save_every: int = 250, keep: str = typer.Option("1000,2000,5000,10000,20000,50000", help="steps kept"),
-          workers: int = 3) -> None:
+          workers: int = 3,
+          stores_exchanged: str = typer.Option("", help="on resume: stores (comma separated, STORE or SOURCE/STORE) "
+                                                   "that were exchanged on purpose since the checkpoint: another "
+                                                   "path or another record under the same name and channels (a "
+                                                   "rebuilt or a masked store). Without it a resume on a store "
+                                                   "that changed is refused"),
+          undescribed_stores_share: float = typer.Option(
+              None, help="--describe-tracks, for a source that has stores with rows in the label table and "
+                         "stores without any (gene structure and reading frame beside the assays): the stores "
+                         "without rows train as a source of their own, NAME_stores_without_descriptions, on the "
+                         "same genome, split and focus map, with its own plain track encoder and predictor and "
+                         "this share of the source's steps (the described stores keep the rest, with the "
+                         "source's contact maps). Unset: such stores are not drawn and are no target, as before, "
+                         "and the log names them")) -> None:
     dev = torch.device(device)
     if dev.type == "cuda":
         torch.cuda.init()
@@ -615,7 +803,25 @@ def train(out: Path,
     pred_entry = predictor_entry(pred_kind, pred_layers, pred_hidden, pred_width, pred_blocks, pred_heads)
     if pred_reads not in ("post", "pre"):
         raise typer.BadParameter(f"--pred-reads {pred_reads}: post or pre")
+    apart: dict = {}                                 # --undescribed-stores-share: source -> its stores set apart
+    if undescribed_stores_share is not None:
+        if not describe_tracks or not 0.0 < undescribed_stores_share < 1.0:
+            raise typer.BadParameter("--undescribed-stores-share goes with --describe-tracks and is a share "
+                                     "strictly between 0 and 1")
+        try:
+            specs, apart = undescribed_apart(specs, set(J.read_track_labels(describe_tracks)),
+                                             undescribed_stores_share)
+        except ValueError as e:
+            raise typer.BadParameter(f"--undescribed-stores-share: {e}") from e
     srcs = {sp["name"]: Source(sp, finest, window, cell) for sp in specs}
+    all_names = list(srcs)
+    names = [n for n in all_names if srcs[n].table is not None]          # the genomes with tracks: the JEPA's
+    dna_names = [n for n in all_names if srcs[n].table is None]          # DNA alone: the masked-base term's
+    genome_of = {sp["name"]: sp["genome"] for sp in specs}
+    try:
+        J.check_sources(len(names), len(dna_names), mlm_weight)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from e
     focused = []
     for s_ in srcs.values():
         s_.focus_draws, s_.focus_floor = focus_draws, focus_floor
@@ -626,7 +832,6 @@ def train(out: Path,
             raise typer.BadParameter("--focus-draws is set and no source of --sources names a focus_map")
         print(f"--focus-draws {focus_draws}: training windows of {', '.join(focused)} are kept in proportion to "
               f"their focus ({focus_floor} + the map's share), of {focus_draws} candidates each", flush=True)
-    names = list(srcs)
     desc, vocab, fields = {}, None, [f_.strip() for f_ in describe_fields.split(",") if f_.strip()]
     key_map, text_file, text_at, text_rows = None, None, None, None    # the options of 1 Jan 2027, all off by default
     if (tissue_key_map or single_ask_share or description_vectors or description_vectors_only) and not describe_tracks:
@@ -661,15 +866,28 @@ def train(out: Path,
                 text_at = {k_: i_ + 1 for i_, k_ in enumerate(keys_)}
                 text_rows = np.concatenate([np.zeros((1, text_rows.shape[1]), dtype=np.float32), text_rows])
             for sp in specs:
+                if srcs[sp["name"]].table is None:              # a genome without tracks: nothing to describe
+                    continue
                 if srcs[sp["name"]].table.has_unknown:          # a value store's unknown cells: the old path
                     continue
                 d_ = J.described_tracks(sp["name"], srcs[sp["name"]].table, rows_of, vocab, text_at)
                 if d_.eligible.any():
+                    if sp.get("shares"):
+                        raise typer.BadParameter(
+                            f"{sp['name']} has rows in {describe_tracks.name} and \"shares\": "
+                            f"\"{sp['shares']}\" in --sources: one track encoder for sources of one channel "
+                            "layout is not built for described tracks (--shared-track-model is their way)")
                     desc[sp["name"]] = d_
         except ValueError as e:
             raise typer.BadParameter(f"--describe-tracks: {e}") from e
         if not desc:
             raise typer.BadParameter(f"--describe-tracks: {describe_tracks} has no row for any source of the list")
+        if [n_ for n_ in apart if n_ not in desc]:
+            raise typer.BadParameter(
+                f"--undescribed-stores-share: the stores of {[n_ for n_ in apart if n_ not in desc]} that have "
+                "rows in the table give no track that can be drawn (all held out, or a store with unknown cells "
+                "read as NaN): such a source trains whole on the linear map, so leave the option out or take "
+                "the store out of the list")
     # --drawn-store-share: per described source with a store that draws channels, which of its tracks are such
     # a store's (one entry a track, DescribedTracks' order). Empty without the option: the draw as it was
     store_tracks: dict = {}
@@ -686,12 +904,21 @@ def train(out: Path,
                              pred_layers=pred_layers, pred_hidden=pred_hidden, pred_blocks=pred_blocks, pred_heads=pred_heads, seed=seed,
                              desc_width=describe_width if n in desc else 0, desc_fields=fields if n in desc else [],
                              desc_text=int(text_rows.shape[1]) if text_rows is not None and n in desc else 0)
-           for n, s_ in srcs.items()}
+           for n, s_ in srcs.items() if s_.table is not None}
     dna = G.KronGenome(dcfg).to(dev)
     dna.checkpoint_core = checkpoint_core
-    trk = torch.nn.ModuleDict({n: J.TrackEncoder(jts[n]) for n in names}).to(dev)       # one track encoder and
-    pred = torch.nn.ModuleDict({n: J.Predictor(jts[n]) for n in names}).to(dev)        # one predictor per genome
-    #                                                  (--shared-track-model, below: one of each for the described)
+    try:                                              # which track encoder and predictor a source trains: its own,
+        mod = J.module_names(specs, {n: jts[n].to_dict() for n in names})   # or the one its "shares" names
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from e
+    keys = list(dict.fromkeys(mod[n] for n in names))                  # the modules, in the list's order
+    members = {k_: [n for n in names if mod[n] == k_] for k_ in keys}
+    grouped = {k_: v for k_, v in members.items() if v != [k_]}        # "shares" in --sources: one layout, one module
+    trk = torch.nn.ModuleDict({k_: J.TrackEncoder(jts[members[k_][0]]) for k_ in keys}).to(dev)   # one track encoder
+    pred = torch.nn.ModuleDict({k_: J.Predictor(jts[members[k_][0]]) for k_ in keys}).to(dev)     # and one predictor
+    #                                                                    per genome, or per group that shares one
+    #                                       (--shared-track-model, below: one of each for the described sources,
+    #                                        which are never in a group: each is its own key here)
     emb = J.Embedding(jts[names[0]]).to(dev)
     # --shared-track-model: the described sources' encoders and predictors become one (the first one's weights;
     # the others drew theirs and drop them, so every later draw is the one it would have been). Empty: off
@@ -714,22 +941,43 @@ def train(out: Path,
                 trk[n].describe_text(d_.text_columns())
     if fuse and track_kind == "core":
         raise typer.BadParameter("--fuse goes with --track-kind conv or fixed")
+    if grouped and (fuse or readout_weight):
+        raise typer.BadParameter("\"shares\" in --sources is not built for --fuse or --readout-weight: their "
+                                 "modules are one per source")
     fuser = torch.nn.ModuleDict({n: J.TrackFuse(srcs[n].table.n, d_model) for n in names} if fuse else {}).to(dev)
     if readout_weight and not fuse:
         raise typer.BadParameter("--readout-weight goes with --fuse: without it no column is hidden")
     reads = torch.nn.ModuleDict({n: J.Readout(srcs[n].table.n, d_model) for n in names}
                                 if readout_weight else {}).to(dev)
+    con_names = [n for n in names if srcs[n].contacts is not None] if contact_weight > 0 else []
+    if contact_weight > 0 and not con_names:
+        raise typer.BadParameter("--contact-weight: no source with tracks names \"contacts\" stores")
+    if contact_weight < 0:
+        raise typer.BadParameter("--contact-weight is 0 or more")
+    from kron_dna import contacts as CT
+    con_heads = torch.nn.ModuleDict({n: CT.ContactHead(d_model, contact_width, srcs[n].contacts.diagonals,
+                                                       len(srcs[n].contacts.names)) for n in con_names}).to(dev)
+    pair_names = [n for n in names if srcs[n].far is not None] if pair_weight > 0 else []
+    if pair_weight > 0 and not pair_names:
+        raise typer.BadParameter("--pair-weight: no source with tracks names \"contacts_far\" stores")
+    if pair_weight < 0 or not 0.0 < pair_share <= 1.0 or pair_grad not in ("both", "first"):
+        raise typer.BadParameter("--pair-weight is 0 or more, --pair-share in (0, 1], --pair-grad both or first")
+    pair_heads = torch.nn.ModuleDict({n: CT.ContactPairHead(d_model, contact_width, srcs[n].far.diagonals,
+                                                            len(srcs[n].far.names)) for n in pair_names}).to(dev)
     lab = read_labels(labels) if fuse else {}
     groupings, group_lines = {}, {}
     for sp in specs if fuse else []:
-        groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(sp, srcs[sp["name"]].table, lab)
-    dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train()
+        if srcs[sp["name"]].table is not None:
+            groupings[sp["name"]], group_lines[sp["name"]] = groupings_of(sp, srcs[sp["name"]].table, lab)
+    dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train(), con_heads.train()
+    pair_heads.train()
     if first is not None:
         first.train()
     probe_seq = torch.randint(0, 4, (1, 8192), device=dev)
-    dna_params = used_parameters(dna, probe_seq, dtype)
+    dna_params = used_parameters(dna, probe_seq, dtype, full=mlm_weight > 0)
     params = (dna_params + list(trk.parameters()) + list(pred.parameters()) + list(emb.parameters())
-              + list(fuser.parameters()) + list(reads.parameters())
+              + list(fuser.parameters()) + list(reads.parameters()) + list(con_heads.parameters())
+              + list(pair_heads.parameters())
               + (list(first.parameters()) if first is not None else []))
     if optimizer not in SF.KINDS:
         raise typer.BadParameter("--optimizer is adamw or schedulefree")
@@ -737,6 +985,7 @@ def train(out: Path,
     scaler = torch.amp.GradScaler("cuda", enabled=dtype == "fp16")
     out.mkdir(parents=True, exist_ok=True)
     step0 = 0
+    stores_now, exchanged_now = J.store_identities(specs), []
     ck = out / "checkpoint.pt"
     jt_dicts = {n: jts[n].to_dict() for n in names}
     if ck.exists():
@@ -757,6 +1006,22 @@ def train(out: Path,
         if shared and J.shared_state_differs(s["track"], s["pred"], shared):
             raise typer.BadParameter(f"{ck} says its track model is shared, and the sources' weights differ: "
                                      f"{J.shared_state_differs(s['track'], s['pred'], shared)[:4]}")
+        if s.get("modules", {n: n for n in names}) != mod:
+            raise typer.BadParameter(f"{ck} was trained with other \"shares\" in --sources: resume needs the same")
+        # a source's saved settings hold channel counts and store names, no path: a list rewritten in place on a
+        # rebuilt or masked store of the same channels would resume on the other store and say nothing (21 Dec 2026)
+        swapped = {x_.strip() for x_ in stores_exchanged.split(",") if x_.strip()}
+        if "stores" in s:
+            moved = J.store_changes(s["stores"], stores_now, swapped)
+            if moved:
+                raise typer.BadParameter(f"{ck} was trained on other stores: " + "; ".join(moved) + ". Name a store "
+                                         "exchanged on purpose with --stores-exchanged, or start a run of its own")
+            exchanged_now = [f"{a_}/{n_}" for a_, e_ in stores_now.items() for n_, v_ in e_.items()
+                             if s["stores"].get(a_, {}).get(n_) not in (None, v_)]
+        else:
+            exchanged_now = []
+            print(f"note: {ck} holds no record of its stores (older code): this resume cannot check them; from "
+                  "its next save it can", flush=True)
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
         emb.load_state_dict(s["emb"])
         if first is not None:
@@ -793,16 +1058,33 @@ def train(out: Path,
                     f"{ck} was trained without a readout head: resume it with --readout-weight 0, or start "
                     "a run of its own")
             reads.load_state_dict(s["readout"])
+        if con_names:
+            if "contact" not in s:
+                raise typer.BadParameter(f"{ck} was trained without a contact head: resume it with "
+                                         "--contact-weight 0, or start a run of its own")
+            con_heads.load_state_dict(s["contact"])
+        if pair_names:
+            if "pair" not in s:
+                raise typer.BadParameter(f"{ck} was trained without a pair head: resume it with --pair-weight 0, "
+                                         "or start a run of its own")
+            pair_heads.load_state_dict(s["pair"])
         opt.load_state_dict(s["optimizer"])
         SF.to_train(opt)                              # schedulefree: saved with the averaged weights in place
         step0 = int(s["step"])
     code = subprocess.run(["git", "-C", str(Path(__file__).parent), "rev-parse", "--short", "HEAD"],
                           capture_output=True, text=True).stdout.strip()
     n_par = lambda ps: sum(p.numel() for p in ps)                       # noqa: E731
-    record = dict(code=code, sources=[dict(sp, channels=srcs[sp["name"]].table.n) for sp in specs],
+    record = dict(code=code, sources=[dict(sp, channels=srcs[sp["name"]].table.n if srcs[sp["name"]].table else 0)
+                                      for sp in specs], mlm_weight=mlm_weight, mlm_mask=mlm_mask,
+                  contact_weight=contact_weight, contact_width=contact_width,
+                  contacts={n: dict(maps=srcs[n].contacts.names, cell=srcs[n].contacts.cell,
+                                    reach_cells=srcs[n].contacts.diagonals) for n in con_names},
+                  pair_weight=pair_weight, pair_share=pair_share, pair_grad=pair_grad,
+                  pairs={n: dict(maps=srcs[n].far.names, cell=srcs[n].far.cell, reach_cells=srcs[n].far.diagonals)
+                         for n in pair_names},
                   finest=finest, cell=cell, window=window, batch=batch, steps=steps, lr=lr,
                   optimizer=optimizer,
-                  warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
+                  weight_decay=weight_decay, clip=clip, d_z=d_z, warmup=warmup, reg_weight=reg_weight, sadl_weight=sadl_weight, level_weight=level_weight,
                   cov_weight=cov_weight, pred_loss=pred_loss, mse_weight=mse_weight,
                   dna_reg=dna_reg, stop_target=stop_target, pred_reads=pred_reads, dtype=dtype, seed=seed, bank=bank,
                   fuse=fuse, dna_only=dna_only if fuse else None, groups=group_lines,
@@ -816,17 +1098,24 @@ def train(out: Path,
                                  tissue_keys_mapped=sum("tissue_key" in r_ for rows_ in rows_of.values()
                                                         for r_ in rows_) if key_map else 0,
                                  single_ask_share=single_ask_share, drawn_store_share=drawn_store_share,
-                                 description_vectors=text_file) if desc else None,
+                                 description_vectors=text_file,
+                                 **(dict(undescribed_stores_share=undescribed_stores_share, stores_set_apart=apart)
+                                    if undescribed_stores_share is not None else {})) if desc else None,
                   readout_weight=readout_weight, readout_cells=readout_cells,
                   encoder=dict(d_model=d_model, n_layers=n_layers, n_heads=n_heads, head_dim=head_dim, tiers=tiers,
                                layer_tiers=dcfg.layer_tiers),
                   track=dict(kind=track_kind, **(dict(width=track_width, layers=track_layers) if track_kind in
                                                  ("conv", "kronlstm") else {}),
                              **(dict(heads=track_heads) if track_kind == "kronlstm" else {})),
-                  predictor=pred_entry,
+                  predictor=predictor_entry(pred_kind, pred_layers, pred_hidden, pred_width, pred_blocks,
+                                            pred_heads),
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
     if shared:                                       # off: the record is the one it was, key for key
         record.update(shared_track_model=True, shared_sources=shared)
+    if exchanged_now:                                    # said in the manifest: from this step on, other stores
+        record["stores_exchanged"] = exchanged_now
+        print(f"--stores-exchanged: from step {step0} on, other stores under the same names: "
+              + ", ".join(exchanged_now), flush=True)
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
     log = open(out / "train.log", "a")
@@ -836,10 +1125,18 @@ def train(out: Path,
         log.write(msg + "\n")
         log.flush()
 
-    say("jepa-tracks: " + "; ".join(f"{n} ({specs[i]['genome']}): "
+    say("jepa-tracks: " + "; ".join(f"{n} ({genome_of[n]}): "
                                    f"{sum(srcs[n].table.channels)} channels ({srcs[n].table.n} columns) of "
                                    f"{len(srcs[n].table.names)} stores, share "
-                                   f"{srcs[n].share:g}" for i, n in enumerate(names))
+                                   f"{srcs[n].share:g}" for n in names)
+        + "".join(f"; {n}: {len(srcs[n].contacts.names)} contact maps at {srcs[n].contacts.cell} bases, pairs up to "
+                  f"{min(srcs[n].contacts.diagonals - 1, window // srcs[n].contacts.cell) * srcs[n].contacts.cell:,} "
+                  f"bases apart inside a window, weight {contact_weight:g}" for n in con_names)
+        + "".join(f"; {n}: {len(srcs[n].far.names)} contact maps at {srcs[n].far.cell:,} bases between two windows "
+                  f"up to {(srcs[n].far.diagonals - 1) * srcs[n].far.cell:,} bases apart, on {pair_share:g} of its "
+                  f"steps, weight {pair_weight:g}, gradient through {pair_grad}" for n in pair_names)
+        + (f"; {len(dna_names)} genomes without tracks, share {sum(srcs[n].share for n in dna_names):g} together, "
+           f"on the masked-base term at weight {mlm_weight:g} ({mlm_mask:g} of the bases masked)" if dna_names else "")
         + f"; stores read down to {finest} bases; {cell}-base cells; DNA encoder {record['parameters']['dna'] / 1e6:.1f} M, track "
           f"encoders {record['parameters']['track'] / 1e6:.2f} M ({track_kind}), predictors "
           f"{record['parameters']['pred'] / 1e6:.2f} M ("
@@ -880,6 +1177,18 @@ def train(out: Path,
             say(f"described tracks: {n_}: " + (f"first layer from descriptions; {desc[n_].words()}" if n_ in desc
                                                else "the linear map of all its channels, as before (no row in "
                                                     "the table, or a store with unknown cells)"))
+        for n_ in desc:
+            none_ = [s_ for s_ in srcs[n_].table.names if (n_, s_) not in rows_of]
+            if none_:
+                say(f"described tracks: {n_}: NO ROW in the table for its stores {', '.join(none_)} "
+                    f"({sum(c_ for s_, c_ in zip(srcs[n_].table.names, srcs[n_].table.channels) if s_ in none_)} "
+                    f"channels): they are never drawn, so in this run they are no input of the track encoder and "
+                    f"no target (--undescribed-stores-share trains them as a source of their own)")
+        for n_, v_ in apart.items():
+            say(f"described tracks: {n_}: its stores without a row in the table ({', '.join(v_)}) train as the "
+                f"source {n_}{WITHOUT_DESCRIPTIONS} (a linear map of all their columns, its own track encoder "
+                f"and predictor), on {undescribed_stores_share:g} of the steps of {n_}: share "
+                f"{srcs[n_ + WITHOUT_DESCRIPTIONS].share:g} against {srcs[n_].share:g}")
     if shared:
         say(f"shared track model: one track encoder and one predictor for {len(shared)} described sources "
             f"({', '.join(shared)}); per source stay the columns' running statistics, their descriptions' "
@@ -889,11 +1198,16 @@ def train(out: Path,
     for n_ in names:
         for d_ in srcs[n_].table.draws.values():
             say(f"draw: {n_}: {d_.words()}")
+    for k_, v in grouped.items():
+        say(f"shared: {k_}: one track encoder and one predictor for {len(v)} sources ({', '.join(v[:4])}"
+            + (", ..." if len(v) > 4 else "") + ")")
 
     def save(path: Path, with_opt: bool) -> None:
         state = dict(dna_config=asdict(dcfg), jt=jt_dicts[names[0]], sources=jt_dicts, dna=dna.state_dict(),
                      track=trk.state_dict(), pred=pred.state_dict(), emb=emb.state_dict(), step=int(step),
-                     record=record)
+                     record=record, stores=stores_now)
+        if grouped:                                   # source -> the name of its modules in "track" and "pred"
+            state["modules"] = mod
         if shared:                                    # kron_dna.jtrack.share_track_models: the layout
             state.update(shared_track_model=True, shared_sources=shared)
         if fuse:
@@ -902,6 +1216,10 @@ def train(out: Path,
             state["describe"] = J.described_state(first)
         if readout_weight:
             state["readout"] = reads.state_dict()
+        if con_names:
+            state["contact"] = con_heads.state_dict()
+        if pair_names:
+            state["pair"] = pair_heads.state_dict()
         if with_opt:
             state["optimizer"] = opt.state_dict()
         tmp = Path(str(path) + ".tmp")
@@ -916,9 +1234,9 @@ def train(out: Path,
         more = dict(drawn=drawn.to(dev), first=first) if drawn is not None else dict(observed=observed)
         if track_kind in ("core", "kronlstm"):                # KronLSTM blocks: in the run's precision
             with autocast_of(dtype):
-                return trk[n](x.to(dev), cov.to(dev), core=core if track_kind == "core" else None,
+                return trk[mod[n]](x.to(dev), cov.to(dev), core=core if track_kind == "core" else None,
                                    normalised=normalised, **more)
-        return trk[n](x.to(dev), cov.to(dev), normalised=normalised, **more)
+        return trk[mod[n]](x.to(dev), cov.to(dev), normalised=normalised, **more)
 
     def batch_of(n: str, reads_: list, rng: np.random.Generator, counts: list | None = None, single: bool = False,
                  training: bool = False):
@@ -936,30 +1254,45 @@ def train(out: Path,
         return collate_drawn([with_draw(r_, desc[n], rng, draw_tracks, focused_draws, counts, **more)
                               for r_ in reads_])
 
-
     vrng = np.random.default_rng(10_000 + seed)
-    per = max(1, eval_windows // len(names))
+    per = max(1, eval_windows // len(keys))
     val: dict = {}
     val_single: dict = {}                             # --single-ask-share: the same held-out windows, one fixed
     srng = np.random.default_rng(20_000 + seed)       # track each, from a generator of their own (vrng goes on
-    for n in names:                                   # as without the option)
-        # fixed held-out windows per genome (none: it has no held-out part)
-        offs = [srcs[n].draw(vrng, train=False) for _ in range(per)]
-        for o in offs:
+    for k_ in keys:                                   # as without the option)
+        # fixed held-out windows per genome (none: it has no held-out part);
+        if k_ in grouped:                             # of a group's module: one window each of a few of its genomes
+            drawn = [(n, srcs[n].draw(vrng, train=False)) for n in J.spread(members[k_], max(per, 4))]
+        else:
+            drawn = [(k_, srcs[k_].draw(vrng, train=False)) for _ in range(per)]
+        val[k_] = []
+        for n, o in drawn:
             if o is None:
                 continue
-            read_ = srcs[n].read(o, False, packed=True)      # a drawing source: its own fixed draw
-            val.setdefault(n, []).append(batch_of(n, [read_], vrng))               # described: one fixed draw each
+            # a drawing source: its own fixed draw; with far maps: a held-out partner window
+            read_ = srcs[n].read(o, False, packed=True,
+                                 partner=srcs[n].partner(vrng, o, train=False) if n in pair_names else None)
+            val[k_].append((n, batch_of(n, [read_], vrng)))                        # described: one fixed draw each
             if single_ask_share and n in desc:
                 val_single.setdefault(n, []).append(batch_of(n, [read_], srng, single=True))
             del read_
-        val.setdefault(n, [])
+    val_dna = []                                      # up to 16 fixed held-out windows of the genomes without tracks
+    for n in dna_names:
+        o = srcs[n].draw(vrng, train=False) if len(val_dna) < 16 else None
+        if o is not None:
+            it_ = collate([srcs[n].read(o, False)])
+            val_dna.append((it_[0], it_[4]))
     cal: dict = {}      # described sources: a batch of drawn calibration windows each
     if step0 == 0:      # a fresh run: both states start at spread 1, where the regulariser has a gradient
         with torch.no_grad():
-            for i, n in enumerate(names):
-                offs = [o for o in (srcs[n].draw(vrng) for _ in range(8)) if o is not None]
-                reads0 = [srcs[n].read(o, False, packed=True) for o in offs]
+            for i, k_ in enumerate(keys):
+                n = members[k_][0]
+                if k_ in grouped:                     # one calibration for the group: a window each of 8 of its genomes
+                    offs = [(m_, srcs[m_].draw(vrng)) for m_ in J.spread(members[k_], 8)]
+                else:
+                    offs = [(n, srcs[n].draw(vrng)) for _ in range(8)]
+                offs = [(m_, o) for m_, o in offs if o is not None]
+                reads0 = [srcs[m_].read(o, False, packed=True) for m_, o in offs]
                 items = [collate([r_]) for r_ in reads0]
                 # a drawing source's windows come packed: two of them at full width, on the device. A described
                 # source never needs that width (its first layer is scaled on drawn windows, below)
@@ -968,26 +1301,26 @@ def train(out: Path,
                 cells0 = None
                 if srcs[n].table.has_unknown:           # unknown cells read 0, the known cells' mean
                     if not srcs[n].table.draws:         # (a drawing source's statistics come from whole())
-                        items = [(it[0], J.split_known(it[1])[0], it[2]) for it in items]
+                        items = [(it[0], J.split_known(it[1])[0], *it[2:]) for it in items]
                     x0, kn0 = J.split_known(x0)
                     cells0 = kn0.any(-1) if srcs[n].table.all_sparse else None
                 # the track channels' genome statistics, a window at a time
                 if srcs[n].table.draws:
                     # every channel's, from the windows read whole (the eight draws above hold few of a large
                     # store's channels), 512 cells at a time; a channel a window does not measure is left out
-                    def whole(n=n, offs=offs):
-                        for o in offs:
-                            _, xa, ca = srcs[n].read(o, False, every=True)
+                    def whole(k_=k_, offs=offs):
+                        for m_, o in offs:
+                            _, xa, ca, *_ = srcs[m_].read(o, False, every=True)
                             xa, ca = torch.from_numpy(xa), torch.from_numpy(ca)
-                            if srcs[n].table.has_unknown:
+                            if srcs[m_].table.has_unknown:
                                 xa = J.split_known(xa)[0]
                             for a_ in range(0, xa.shape[0], 512):
-                                yield trk[n].features(xa[a_:a_ + 512].to(dev)), ca
-                    set_ = trk[n].inorm.calibrate_observed(whole())
-                    say(f"start: {n}: statistics of {set_} of {srcs[n].table.n} columns from {len(offs)} windows "
+                                yield trk[k_].features(xa[a_:a_ + 512].to(dev)), ca
+                    set_ = trk[k_].inorm.calibrate_observed(whole())
+                    say(f"start: {k_}: statistics of {set_} of {srcs[n].table.n} columns from {len(offs)} windows "
                         "read whole")
                 else:
-                    trk[n].inorm.calibrate_from(trk[n].features(it[1].to(dev)) for it in items)
+                    trk[k_].inorm.calibrate_from(trk[k_].features(it[1].to(dev)) for it in items)
                 if i == 0:
                     with autocast_of(dtype):
                         f_emb = J.unit_scale_(emb.out, emb(J.dna_states(dna, items[0][0].to(dev))))
@@ -1002,8 +1335,8 @@ def train(out: Path,
                 else:
                     z0 = track_states(n, x0[:2], cov0[:2],
                                       observed=cov0[:2].to(dev) if srcs[n].table.draws else None)[1]
-                    f_trk = J.unit_scale_(trk[n].out, z0 if cells0 is None else z0[cells0[:2].to(dev)])
-                say(f"start: {n}: track state scaled by {f_trk:.2f} to spread 1"
+                    f_trk = J.unit_scale_(trk[k_].out, z0 if cells0 is None else z0[cells0[:2].to(dev)])
+                say(f"start: {k_}: track state scaled by {f_trk:.2f} to spread 1"
                     + (f"; DNA embedding by {f_emb:.2f}" if i == 0 else ""))
                 del reads0, items, x0, cov0, cells0
             if cal:
@@ -1052,13 +1385,13 @@ def train(out: Path,
             return None
         cols_, ok_ = batch_[-1].numpy(), batch_[2].numpy()
         return (len(cols_), int((store_cols[n][cols_] & ok_).sum()), int((held_cols[n][cols_] & ok_).sum()))
-    shares = np.array([srcs[n].share for n in names], dtype=np.float64)
+    shares = np.array([srcs[n].share for n in all_names], dtype=np.float64)
     shares = shares / shares.sum()
 
     def feeder(k: int) -> None:
         rng = np.random.default_rng([seed, step0, k])
         while not stop.is_set():
-            n = names[int(rng.choice(len(names), p=shares))]
+            n = all_names[int(rng.choice(len(all_names), p=shares))]
             offs = [o for o in (srcs[n].draw(rng) for _ in range(batch)) if o is not None]
             if not offs:
                 continue
@@ -1066,9 +1399,11 @@ def train(out: Path,
             # a single-track step: every window of the batch draws one track. Counted apart in the log
             # ("single"), so the mean number drawn in the other steps stays what it was
             single = bool(single_ask_share and n in desc and rng.random() < single_ask_share)
+            want_pair = n in pair_names and rng.random() < pair_share
             # the worker's generator also draws a drawing source's channels (before the described draw among
             # the tracks the window then measures); a source that draws none takes no number from it
-            reads_ = [srcs[n].read(o, bool(rng.integers(2)), rng, packed=True) for o in offs]
+            reads_ = [srcs[n].read(o, bool(rng.integers(2)), rng, packed=True,
+                                   partner=srcs[n].partner(rng, o) if want_pair else None) for o in offs]
             if single:
                 item = (n, batch_of(n, reads_, rng, single=True, training=True), [("single", 1)] * len(offs))
             else:
@@ -1086,9 +1421,10 @@ def train(out: Path,
         threading.Thread(target=feeder, args=(k,), daemon=True).start()
 
     bank_dna: list = []
-    bank_trk: dict = {n: [] for n in names}
+    bank_trk: dict = {k_: [] for k_ in keys}          # per track encoder: its own states
 
-    def forward(n, codes, x, cov, drawn=None, gen_=None, diagnostics=False, train_step=False, vis=None):
+    def forward(n, codes, x, cov, con=None, seg=None, pair=None, drawn=None, gen_=None, diagnostics=False,
+                train_step=False, vis=None):
         """``vis`` (merged design): the columns this step shows. They enter the core with the DNA; the target
         is the track state of the others. None, or nothing shown: DNA alone predicts every track.
         With a readout head, the DNA states also answer the hidden columns' own values (:class:`J.Readout`),
@@ -1115,25 +1451,25 @@ def train(out: Path,
         xn = None
         if v is not None or readout_weight:
             with torch.no_grad():                  # once a step: ``normalised`` follows the running statistics
-                xn = trk[n].normalised(x.to(dev), obs)
+                xn = trk[mod[n]].normalised(x.to(dev), obs)
             x = None                               # read through ``xn`` from here on
         if v is not None:
             with autocast_of(dtype):
                 hp = J.dna_states(dna, codes.to(dev), extra=fuser[n](xn, v), norm=False)
                 hd = dna.core_norm(hp)
-                zp, ed = pred[n](hp if pred_reads == "pre" else hd), emb(hd)
+                zp, ed = pred[mod[n]](hp if pred_reads == "pre" else hd), emb(hd)
             ht, zt = track_states(n, xn, cov.to(dev) & ~v, normalised=True)
         elif xn is not None:
             with autocast_of(dtype):
                 hp = J.dna_states(dna, codes.to(dev), norm=False)
                 hd = dna.core_norm(hp)
-                zp, ed = pred[n](hp if pred_reads == "pre" else hd), emb(hd)
+                zp, ed = pred[mod[n]](hp if pred_reads == "pre" else hd), emb(hd)
             ht, zt = track_states(n, xn, cov.to(dev), normalised=True)
         else:
             with autocast_of(dtype):
                 hp = J.dna_states(dna, codes.to(dev), norm=False)
                 hd = dna.core_norm(hp)
-                zp, ed = pred[n](hp if pred_reads == "pre" else hd, ask), emb(hd)
+                zp, ed = pred[mod[n]](hp if pred_reads == "pre" else hd, ask), emb(hd)
             ht, zt = track_states(n, x, cov, drawn=drawn, observed=obs)
             x = None
         use = train_step and bank > 0
@@ -1142,7 +1478,7 @@ def train(out: Path,
                              mse_weight=mse_weight, dna_reg=dna_reg,
                              learned_target=track_kind != "fixed", stop_target=stop_target, generator=gen_,
                              diagnostics=diagnostics, bank_dna=torch.cat(bank_dna) if use and bank_dna else None,
-                             bank_trk=torch.cat(bank_trk[n]) if use and bank_trk[n] else None, cells=cells_)
+                             bank_trk=torch.cat(bank_trk[mod[n]]) if use and bank_trk[mod[n]] else None, cells=cells_)
         if train_step and bank > 0:                    # this batch's states, for the next steps' regulariser
             with torch.no_grad():
                 for b_ in range(zp.shape[0]):
@@ -1152,11 +1488,27 @@ def train(out: Path,
                         at_ = cells_[b_].nonzero().squeeze(1)
                         pick = at_[torch.randperm(len(at_), device=dev)[:512]]
                     bank_dna.append(ed[b_, pick].detach().float())
-                    bank_trk[n].append(zt[b_, pick].detach().float())
-                del bank_dna[:-bank], bank_trk[n][:-bank]
+                    bank_trk[mod[n]].append(zt[b_, pick].detach().float())
+                del bank_dna[:-bank], bank_trk[mod[n]][:-bank]
+        if n in con_heads and con is not None:         # the window's measured pairs, on the same DNA states
+            with autocast_of(dtype):
+                c_, cparts = J.contact_term(con_heads[n], hd, con[0], con[1])
+            total_, parts_ = out_
+            parts_.update(cparts)
+            out_ = (total_ + contact_weight * c_, parts_)
+            parts_["total"] = float(out_[0].detach())
+        if n in pair_heads and pair is not None:       # a second window of the chromosome: the contacts between
+            with autocast_of(dtype):
+                with torch.set_grad_enabled(pair_grad == "both" and torch.is_grad_enabled()):
+                    hb = J.dna_states(dna, pair[0].to(dev))
+                p_, pparts = J.pair_term(pair_heads[n], hd, hb, pair[1], pair[2], pair[4], pair[3])
+            total_, parts_ = out_
+            parts_.update(pparts)
+            out_ = (total_ + pair_weight * p_, parts_)
+            parts_["total"] = float(out_[0].detach())
         if readout_weight:
             # the columns this step hid and the genome measures: never one the model was given as an input
-            scored = J.scored_columns(cov.to(dev), v, trk[n].sub)
+            scored = J.scored_columns(cov.to(dev), v, trk[mod[n]].sub)
             pick = (torch.randperm(hd.shape[1], device=dev)[:readout_cells]
                     if readout_cells and hd.shape[1] > readout_cells else None)
             with autocast_of(dtype):
@@ -1176,34 +1528,48 @@ def train(out: Path,
                 parts_["grad_jepa"], parts_["grad_readout"] = g_["jepa"] / s_, g_["readout"] / s_
         return out_
 
+    def mlm_step(codes, gen_=None, seg=None):
+        """A step on a genome without tracks: the DNA model's masked-base loss, weighted. ``seg``: the segments of
+        a window packed from short records."""
+        with autocast_of(dtype):
+            l_, k_ = J.masked_base_term(dna, codes.to(dev), mlm_mask, gen_, seg)
+        return mlm_weight * l_, dict(total=float(mlm_weight * l_.detach()), mlm=float(l_.detach()), mlm_bases=float(k_))
+
     def evaluate() -> dict:
-        dna.eval(), trk.eval(), pred.eval(), emb.eval(), fuser.eval(), reads.eval()
+        dna.eval(), trk.eval(), pred.eval(), emb.eval(), fuser.eval(), reads.eval(), con_heads.eval()
+        pair_heads.eval()
         if first is not None:
             first.eval()
         g = torch.Generator(device=dev).manual_seed(seed)
         acc: dict = {}
         with torch.no_grad():
-            for n in names:
-                for item in val[n]:
+            for codes_, seg_ in val_dna:
+                acc.setdefault("mlm", []).append(mlm_step(codes_, g, seg_)[1]["mlm"])
+            for key in keys:
+                for n, item in val[key]:
                     _, p = forward(n, *item, gen_=g, diagnostics=True)
                     for k_, v in p.items():
                         acc.setdefault(k_, []).append(v)
                         if k_ == "corr":
-                            acc.setdefault(f"corr_{n}", []).append(v)
-                for item in val_single.get(n, []):        # --single-ask-share: one track asked, as a test asks
-                    _, p = forward(n, *item, gen_=g, diagnostics=True)
-                    acc.setdefault("pred_single", []).append(p["pred"])
-                    acc.setdefault("corr_single", []).append(p["corr"])
-        dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train()
+                            acc.setdefault(f"corr_{key}", []).append(v)
+                for n in members[key]:
+                    for item in val_single.get(n, []):    # --single-ask-share: one track asked, as a test asks
+                        _, p = forward(n, *item, gen_=g, diagnostics=True)
+                        acc.setdefault("pred_single", []).append(p["pred"])
+                        acc.setdefault("corr_single", []).append(p["corr"])
+        dna.train(), trk.train(), pred.train(), emb.train(), fuser.train(), reads.train(), con_heads.train()
+        pair_heads.train()
         if first is not None:
             first.train()
-        return {k_: float(np.mean(v)) for k_, v in acc.items()}
+        return {k_: float(np.nanmean(v)) if k_ in ("contact_r", "pair_r") else float(np.mean(v))
+                for k_, v in acc.items()}
 
     keep_at = {int(s) for s in keep.split(",") if s}
     mfile = out / "metrics.csv"
     fields = None
     acc: dict = {}
-    seen = {n: 0 for n in names}
+    seen = {k_: 0 for k_ in keys}
+    seen_dna = 0
     t0, t_data, t_step = time.time(), 0.0, 0.0
     sig = torch.Generator(device=dev).manual_seed(seed + 1 + step0)
     hide_rng = np.random.default_rng([seed, step0, 999])
@@ -1230,14 +1596,17 @@ def train(out: Path,
             drew[narrowed][0] += 1
             drew[narrowed][1] += tracks_
         SF.set_rate(opt, optimizer, lr, step, warmup, steps)     # adamw: warm-up and cosine; schedulefree: none
-        if fuse and srcs[n].table.draws:               # hidden and shown among the columns this step read
-            vis = J.hide_mask(groupings[n], hide_rng, dna_only, present=item[2].any(0).numpy())
+        if srcs[n].table is None:                     # a genome without tracks: the masked-base term alone
+            loss, parts = mlm_step(item[0], sig, item[4])
         else:
-            vis = J.hide_mask(groupings[n], hide_rng, dna_only) if fuse else None
-        if vis is not None:
-            shown[0] += bool(vis.any())
-            shown[1] += float(vis.mean())
-        loss, parts = forward(n, *item, gen_=sig, train_step=True, vis=vis)
+            if fuse and srcs[n].table.draws:           # hidden and shown among the columns this step read
+                vis = J.hide_mask(groupings[n], hide_rng, dna_only, present=item[2].any(0).numpy())
+            else:
+                vis = J.hide_mask(groupings[n], hide_rng, dna_only) if fuse else None
+            if vis is not None:
+                shown[0] += bool(vis.any())
+                shown[1] += float(vis.mean())
+            loss, parts = forward(n, *item, gen_=sig, train_step=True, vis=vis)
         if not torch.isfinite(loss):
             say(f"step {step}: the loss is not finite on {n} ({parts}); stopping")
             raise typer.Exit(2)
@@ -1249,29 +1618,38 @@ def train(out: Path,
         scaler.update()
         t_data += tb - ta
         t_step += time.time() - tb
-        seen[n] += 1
+        if n in mod:
+            seen[mod[n]] += 1
+        else:
+            seen_dna += 1
         for k_, v in parts.items():
             acc.setdefault(k_, []).append(v)
         if step % log_every == 0 or step == steps:
             row = dict(step=step, phase="train", **{k_: float(np.mean(v)) for k_, v in acc.items()})
             m = len(acc["total"])
-            say(f"step {step}: training, loss {row['total']:.4f} (pred {row['pred']:.4f}; DNA embedding/track state: "
-                f"reg {row['reg_dna']:.5f}/{row.get('reg_trk', float('nan')):.5f}, level "
-                f"{row['level_dna']:.3f}/{row.get('level_trk', float('nan')):.3f}, cov "
-                f"{row['cov_dna']:.3f}/{row.get('cov_trk', float('nan')):.3f}, sadl "
+            nan = float("nan")                        # a term no step of this stretch had (all on DNA-only genomes)
+            say(f"step {step}: training, loss {row['total']:.4f} (pred {row.get('pred', nan):.4f}; DNA embedding/track state: "
+                f"reg {row.get('reg_dna', nan):.5f}/{row.get('reg_trk', nan):.5f}, level "
+                f"{row.get('level_dna', nan):.3f}/{row.get('level_trk', nan):.3f}, cov "
+                f"{row.get('cov_dna', nan):.3f}/{row.get('cov_trk', nan):.3f}, sadl "
                 f"{row.get('sadl_dna', 0):.4f}/{row.get('sadl_trk', 0):.4f}), {t_step / m:.2f} s a step + "
                 f"{t_data / m:.2f} s waiting for data, {peak_gb():.1f} GB peak"
                 + (f"; tracks shown in {shown[0]} of {step - step0} steps, {shown[1] / max(step - step0, 1):.2f} "
                    f"of the columns on average" if fuse else "")
                 + (f"; readout {row['readout']:.4f} on {row['readout_columns']:.0f} hidden columns"
-                   if readout_weight else "")
+                   if readout_weight and "readout" in row else "")
                 + (f"; tracks drawn per window, of at most {draw_tracks}: focused draws {drew_words(True)}, "
                    f"uniform draws {drew_words(False)}"
                    + (f"; single-track windows {drew['single'][0]}" if single_ask_share else "") if desc else "")
                 + (f"; of the tracks drawn, those of stores that draw channels: "
                    f"{of_store[1] / max(of_store[0], 1):.2f} a window ({of_store[0]} windows, single-track ones "
                    f"counted), held out or masked among the drawn columns {of_store[2]}" if store_cols else "")
-                + ("" if len(names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())))
+                + (f"; masked bases {row['mlm']:.4f} nats on {len(acc['mlm'])} steps of genomes without tracks"
+                   if "mlm" in row else "")
+                + (f"; contacts {row['contact']:.4f} on {len(acc['contact'])} steps" if "contact" in row else "")
+                + (f"; between two windows {row['pair']:.4f} on {len(acc['pair'])} steps" if "pair" in row else "")
+                + ("" if len(all_names) == 1 else "; steps " + ", ".join(f"{k_} {v}" for k_, v in seen.items())
+                   + (f", without tracks {seen_dna}" if dna_names else "")))
             acc, t_data, t_step = {}, 0.0, 0.0
             drew = {True: [0, 0], False: [0, 0], "single": [0, 0]}
             of_store = [0, 0, 0]
@@ -1281,7 +1659,7 @@ def train(out: Path,
                     ev = evaluate()
                 rows.append(dict(step=step, phase="held-out", **ev))
                 say(f"step {step}: held-out pred {ev['pred']:.4f}, correlation {ev['corr']:.3f}"
-                    + ("" if len(names) == 1 else " (" + ", ".join(f"{k_} {ev[f'corr_{k_}']:.3f}" for k_ in names
+                    + ("" if len(keys) == 1 else " (" + ", ".join(f"{k_} {ev[f'corr_{k_}']:.3f}" for k_ in keys
                                                                     if f"corr_{k_}" in ev) + ")")
                     + f", explained {ev['r2']:.3f}; rank DNA "
                     f"{ev['rank_dna']:.1f} of {d_model}; of {d_z}: embedding {ev['rank_emb']:.1f}, prediction "
@@ -1291,14 +1669,21 @@ def train(out: Path,
                     + (f"; readout {ev['readout']:.4f} (DNA alone, every measured column)" if readout_weight
                        else "")
                     + (f"; one track asked alone: pred {ev['pred_single']:.4f}, correlation "
-                       f"{ev['corr_single']:.3f}" if "corr_single" in ev else ""))
+                       f"{ev['corr_single']:.3f}" if "corr_single" in ev else "")
+                    + (f"; masked bases {ev['mlm']:.4f} nats on {len(val_dna)} held-out windows of genomes "
+                       f"without tracks" if "mlm" in ev else "")
+                    + (f"; contacts: squared error {ev['contact']:.4f}, Pearson {ev['contact_r']:.3f} over pairs two "
+                       f"or more cells apart (higher is better)" if "contact" in ev else "")
+                    + (f"; contacts between two windows: squared error {ev['pair']:.4f}, Pearson {ev['pair_r']:.3f} "
+                       f"(higher is better)" if "pair" in ev else ""))
             if fields is None:
                 fields = (["step", "phase", "total", "pred", "mse", "corr", "reg_dna", "reg_trk", "level_dna",
                            "level_trk", "cov_dna", "cov_trk", "sadl_dna", "sadl_trk", "demand_dna", "supply_dna",
                            "demand_trk", "supply_trk", "r2", "rank_dna", "rank_emb", "rank_pred", "rank_trk",
                            "share_dna", "share_trk", "std_min_emb", "std_min_trk", "std_mean_trk",
-                           "readout", "readout_columns", "grad_jepa", "grad_readout"]
-                          + [f"corr_{k_}" for k_ in names]
+                           "readout", "readout_columns", "grad_jepa", "grad_readout", "mlm", "mlm_bases", "contact",
+                           "contact_pairs", "contact_r", "pair", "pair_pairs", "pair_r"]
+                          + [f"corr_{k_}" for k_ in keys]
                           + (["pred_single", "corr_single"] if single_ask_share else []))
                 if not mfile.exists():
                     csv.DictWriter(open(mfile, "w", newline=""), fields).writeheader()
@@ -1480,7 +1865,10 @@ def species_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="
             continue
         is_signed = np.repeat(np.array(src.table.signed), src.table.features)
         sharp = np.repeat(np.array(src.table.bins) <= readout_cell, src.table.features)   # at 64: every store
-        cols = np.flatnonzero(is_signed if methylation else ~is_signed & (sharp | (readout_cell >= 64)))
+        # --methylation reads the methylation stores alone: until 21 Dec 2026 it read every signed column, so a
+        # value store (reporter assay, missense scores) of a source was scored as methylation with them
+        is_methyl = np.repeat(np.array(src.table.methyl), src.table.features)
+        cols = np.flatnonzero(is_methyl if methylation else ~is_signed & (sharp | (readout_cell >= 64)))
         if not len(cols):
             skipped.append(sp["name"])
             continue
@@ -1908,8 +2296,9 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
         enc = fuse_m = None
         if "fuse" in s:
             enc = J.TrackEncoder(J.JTrackConfig(**s["sources"][source]))
-            enc.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["track"].items()
-                                 if k_.startswith(source + ".")})
+            key = s.get("modules", {}).get(source, source)             # a source that shares its modules: their name
+            enc.load_state_dict({k_[len(key) + 1:]: v for k_, v in s["track"].items()
+                                 if k_.startswith(key + ".")})
             fuse_m = J.TrackFuse(src.table.n, dna.config.d_model)
             fuse_m.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["fuse"].items()
                                     if k_.startswith(source + ".")})
@@ -1926,8 +2315,9 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
                     f"training only ever aligns them when the two step together; this model steps at "
                     f"{2 ** dna.config.n_down} bases and the table is read at {src.table.cell}")
             pred_m = J.Predictor(J.JTrackConfig(**s["sources"][source]))
-            pred_m.load_state_dict({k_[len(source) + 1:]: v for k_, v in s["pred"].items()
-                                    if k_.startswith(source + ".")})
+            key = s.get("modules", {}).get(source, source)
+            pred_m.load_state_dict({k_[len(key) + 1:]: v for k_, v in s["pred"].items()
+                                    if k_.startswith(key + ".")})
             pred_m = pred_m.to(dev).eval()
         models.append((label, dna, enc, fuse_m, int(s["step"]), pred_m))
     norm_enc = next((m[2] for m in models if m[2] is not None), None)
@@ -1940,7 +2330,7 @@ def fused_probe(out: Path, checkpoints: list[str] = typer.Argument(..., help="LA
     ys = []
     t0 = time.time()
     for o in offs[0] + offs[1]:
-        codes, x, cov = src.read(o, False)
+        codes, x, cov, *_ = src.read(o, False)
         # a source that draws channels: the model is shown the window's own draw (what its track encoder and
         # fuse layer were trained on), the targets are read whole
         ys.append(src.targets([o], tcols)[0] if src.table.draws
@@ -2139,7 +2529,7 @@ def jepa_readout(out: Path, checkpoints: list[str] = typer.Argument(..., help="L
     moms: dict = {}
     t0 = time.time()
     for o in offs[1]:
-        codes, x, cov = src.read(o, False)
+        codes, x, cov, *_ = src.read(o, False)
         # a source that draws channels: shown the window's own draw, scored on the targets read whole
         y = (src.targets([o], tcols)[0] if src.table.draws
              else torch.from_numpy(np.log1p(x[:, tcols].clip(min=0)))).to(dev)

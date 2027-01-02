@@ -733,7 +733,7 @@ def test_a_source_reads_a_worker_s_draw_a_window_s_own_and_every_channel(toy):
     state = rng.bit_generator.state
     ref.read(off, True, rng)                                          # a source that draws nothing takes no number
     assert rng.bit_generator.state == state
-    codes, x, cov = src.read(off, True, rng)
+    codes, x, cov, *_ = src.read(off, True, rng)      # (merged 2 Jan 2027: a read gives six values)
     assert rng.bit_generator.state != state
     np.testing.assert_array_equal(codes, full[0])
     assert cov.sum() == 6 * 8 + 14 and cov[160:].all()                # six channels at eight sub-bins, and store b
@@ -876,8 +876,8 @@ def test_a_table_that_draws_nothing_packs_to_every_column_and_its_source_reads_a
     plain, drawing = toy
     ref, src = JT.Source(plain, 8, 1024, 64), JT.Source(drawing, 8, 1024, 64)
     for flip in (False, True):
-        codes, x, cov = ref.read(1024, flip)
-        codes_p, x_p, cov_p = ref.read(1024, flip, packed=True)              # nothing drawn: the array it was
+        codes, x, cov, *_ = ref.read(1024, flip)
+        codes_p, x_p, cov_p, *_ = ref.read(1024, flip, packed=True)          # nothing drawn: the array it was
         assert isinstance(x_p, np.ndarray) and x_p.tobytes() == x.tobytes() and (cov_p == cov).all()
         v, c, cv = ref.table.read_packed(1024, 1024, flip)
         np.testing.assert_array_equal(c, np.arange(ref.table.n))
@@ -965,7 +965,7 @@ def test_one_training_step_from_packed_windows_is_the_step_from_dense_windows_to
 
     def step(item):
         torch.manual_seed(0)
-        codes, x, cov = item
+        codes, x, cov, *_ = item
         x = J.dense_of(x, torch.device("cpu"))
         c = J.JTrackConfig(channels=src.table.features, stores=src.table.names, d_dna=24, d_z=4, track_width=16,
                            track_layers=1, pred_layers=0)

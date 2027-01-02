@@ -594,6 +594,24 @@ def haplotype_channels(hap1, hap2) -> torch.Tensor:
     return 0.5 * (F.one_hot(a, N_IN) + F.one_hot(b, N_IN)).movedim(-1, -2).float()
 
 
+def diploid_channels(inputs: torch.Tensor, other: torch.Tensor, targets: torch.Tensor | None = None,
+                     soft: torch.Tensor | None = None) -> torch.Tensor:
+    """A person's two haplotypes as one training input (``genome-train --donor-draw``): integer ``inputs`` ``[B, L]``
+    (the first haplotype, after masking) and ``other`` ``[B, L]`` (the second, unmasked; equal to the first in a row
+    that is no donor window) -> ``[B, 6, L]`` float32. Where both show a base, they differ and the position is no
+    masked-LM target (``targets == -100``; ``None``: no targets), the input is 0.5 of each, as
+    :func:`haplotype_channels` gives; N, MASK and every target position keep what they had, so the loss and its
+    targets are unchanged. ``soft``: the ``[B, 6, L]`` input :func:`soft_base_channels` already made of ``inputs``,
+    kept wherever the haplotypes agree (None: the one-hot of ``inputs``)."""
+    x = one_hot(inputs)
+    other = other.to(inputs.device).long()
+    het = (inputs < 4) & (other < 4) & (other != inputs)
+    if targets is not None:
+        het = het & (targets == -100)
+    mixed = 0.5 * x + 0.5 * F.one_hot(other.clamp(max=N_IN - 1), N_IN).transpose(1, 2).float()
+    return torch.where(het.unsqueeze(1), mixed, x if soft is None else soft)
+
+
 #: IUPAC nucleotide codes as weights over A, C, G, T (equal shares). N and anything unknown (gap, '.', '-')
 #: go to the N channel, as :func:`encode_bases` does, so an all-N stretch looks to the model as it always has.
 IUPAC = {"A": "A", "C": "C", "G": "G", "T": "T", "U": "T", "R": "AG", "Y": "CT", "S": "CG", "W": "AT", "K": "GT",

@@ -171,9 +171,17 @@ def test_a_store_without_recorded_statistics_takes_them_from_its_known_cells():
     assert mean[0] == mean[1] and std[0] == std[1]
     np.testing.assert_allclose(mean, 2.0, atol=0.1)
     np.testing.assert_allclose(std, 0.5, atol=0.1)
-    x, _ = J.TrackTable({"v": st}, cell=64, finest=8).read(0, 4096)
+    # (merged with the megabase code, 2 Jan 2027) a value store whose record holds no constants reads its
+    # unknown cells as 0 unless the table is told otherwise: this store asks for NaN by name
+    t = J.TrackTable({"v": st}, cell=64, finest=8, unknown={"v": "nan"})
+    assert t.sparse == [True] and t.has_unknown and t.all_sparse
+    x, _ = t.read(0, 4096)
     known = x[np.isfinite(x)]
     assert abs(float(known.mean())) < 0.2 and abs(float(known.std()) - 1) < 0.2
+    z = J.TrackTable({"v": st}, cell=64, finest=8)           # no word, no record: the megabase reading
+    assert z.sparse == [False] and not z.has_unknown and np.isfinite(z.read(0, 4096)[0]).all()
+    with pytest.raises(ValueError, match="nan.*zero"):
+        J.TrackTable({"v": st}, cell=64, finest=8, unknown="none")
 
 
 def test_the_readout_scores_known_cells_only_and_is_the_old_loss_without_a_mask():

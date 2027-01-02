@@ -64,3 +64,17 @@ def test_files_round_trip_with_a_short_last_bin(tmp_path):
     assert a[40:56] == pytest.approx(np.full(16, 21 / (k + 1)), rel=1e-5)
     assert a[:40] == pytest.approx(np.full(40, 1 / (k + 1)), rel=1e-5)
     assert b == pytest.approx(np.full(21, 3 / (k + 1)), rel=1e-5) and not np.isnan(a).any()
+
+
+def test_without_a_pseudocount_an_empty_bin_is_zero_and_with_one_it_never_is():
+    chip = np.array([0, 0, 8, 0], dtype=np.float32)
+    control = np.array([2, 0, 2, 2], dtype=np.float32)
+    fe = cr.smoothed_ratio(chip, control, 1.0, 1.0, control_mean=1.5, widths=(1,), pseudo=0.0)
+    assert fe.tolist() == [0.0, 0.0, 4.0, 0.0]                   # the hole in the control is floored at the genome mean
+    old = cr.smoothed_ratio(chip, control, 1.0, 1.0, control_mean=1.5, widths=(1,), pseudo=1.0)
+    assert (old > 0).all() and old[0] == pytest.approx(1 / 3)
+
+
+def test_no_pseudocount_and_an_empty_control_is_refused():
+    with pytest.raises(ValueError):
+        cr.smoothed_ratio(np.ones(3, dtype=np.float32), np.zeros(3, dtype=np.float32), 1.0, 1.0, 0.0, (1,), pseudo=0.0)

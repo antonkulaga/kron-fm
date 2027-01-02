@@ -220,6 +220,50 @@ def test_groups_cover_every_parameter_once_and_rates_follow_the_stage(device):
     assert m.stem.weight.requires_grad and X.set_rates(opt, st, [])["dnase"] == 0.0
 
 
+def test_core_lr_scale_gives_the_core_side_its_own_share_of_the_inherited_rate(device):
+    """--core-lr-scale: the part --freeze-core would freeze is a role of its own at a share of the inherited rate;
+    the decoder side and the heads keep theirs, and the first AdamW step moves each side by about its own rate."""
+    cfg = small("v2").config.to_dict() | {"xheads": [["dnase", 3]]}
+    m = G.KronGenome(G.KronGenomeConfig(**cfg)).to(device)
+    groups = X.param_groups(m, core_apart=True)
+    seen = [id(p) for g in groups for p in g["params"]]
+    assert len(seen) == len(set(seen)) == len(list(m.parameters()))
+    assert [g["role"] for g in groups] == ["inherited"] * 2 + ["core"] * 2 + ["dnase"] * 2
+    name = {id(p): n for n, p in m.named_parameters()}
+    for g in groups:
+        for p in g["params"]:
+            n = name[id(p)]
+            assert (g["role"] == "core") == (not n.startswith("xheads.") and not G.reads_core(n)), n
+    assert name[id(m.stem.weight)] in {name[id(p)] for g in groups[2:4] for p in g["params"]}
+    plan = X.StagePlan(**(PLAN | {"heads": ["dnase"], "head_only": 0, "warmup_inherited": 1, "warmup_head": 1,
+                                  "core_scale": 0.1}))
+    st = X.Stage(plan)
+    st.activate("dnase", {})
+    opt = torch.optim.AdamW(groups, lr=0.0)
+    rates = X.set_rates(opt, st, ["dnase"], 0.5)
+    assert rates == {"inherited": pytest.approx(2e-5), "core": pytest.approx(2e-6), "dnase": pytest.approx(2e-4)}
+    assert [g["lr"] for g in opt.param_groups] == [rates["inherited"]] * 2 + [rates["core"]] * 2 + [rates["dnase"]] * 2
+    before = {n: p.detach().clone() for n, p in m.named_parameters()}
+    m.x_active = {"dnase"}
+    seq, seg, ctx, extra = batch_for(1, 512, device)
+    m(seq, seg, ctx, extra)
+    m.last_x["dnase"].pow(2).mean().backward()
+    opt.step()
+    step = {role: max((float((p.detach() - before[name[id(p)]]).abs().max()) for g in opt.param_groups
+                       if g["role"] == role for p in g["params"] if p.grad is not None), default=0.0)
+            for role in ("core", "inherited", "dnase")}
+    assert 0.5 * rates["core"] < step["core"] < 1.2 * rates["core"]              # Adam's first step is about the rate
+    assert 0.5 * rates["dnase"] < step["dnase"] < 1.2 * rates["dnase"]
+    assert step["inherited"] == 0.0 or 0.5 * rates["inherited"] < step["inherited"] < 1.2 * rates["inherited"]
+    # one rate, as before: no "core" role, no rate for it, and nothing new in the saved plan
+    assert [g["role"] for g in X.param_groups(m)] == ["inherited"] * 2 + ["dnase"] * 2
+    assert "core" not in X.set_rates(torch.optim.AdamW(X.param_groups(m), lr=0.0), st, ["dnase"])
+    assert "core_scale" not in X.StagePlan(**PLAN).to_dict() and plan.to_dict()["core_scale"] == 0.1
+    with pytest.raises(ValueError):          # a resume with another scale is another stage
+        X.added_heads(X.StagePlan(**(PLAN | {"heads": ["dnase"]})).to_dict(),
+                      X.StagePlan(**(PLAN | {"heads": ["dnase"], "core_scale": 0.1})))
+
+
 # ------------------------------------------------------------------------------------- 0/1 labels (splice sites)
 
 BITS = {"donor_plus": 0, "acceptor_plus": 1, "donor_minus": 2, "acceptor_minus": 3}
@@ -533,6 +577,48 @@ def test_a_rebuilt_store_of_a_further_genome_is_taken_the_same_way():
     assert [(c["genome"], c["was"], c["now"]) for c in st.state["store_changes"]] == [(None, "h1", "h2"), ("mm10", "m1", "m2")]
 
 
+def test_a_further_genomes_store_in_another_unit_is_taken_only_when_asked_and_never_the_primarys():
+    """The liver stores of 21 Dec 2026: fold enrichment without a pseudocount in place of the first build, so each
+    of the 14 genomes' scales and non-zero means moved while its channels and their head columns did not."""
+    st = X.Stage(X.StagePlan(heads=["chip"]))
+    pig = dict(ids=["H3K27ac"], scales=[3.78], nonzero_mean=[0.695], bin=128, genome="pig", total_bases=10,
+               record_sha256="p1", path="/x/pig/liver-v1", channels=[0])
+    dog = dict(pig, genome="dog", record_sha256="d1", path="/x/dog/liver-v1", scales=[3.7], nonzero_mean=[0.6])
+    v1 = dict(ids=["a"], scales=[2.0], nonzero_mean=[0.5], bin=128, record_sha256="h1", species={"pig": pig, "dog": dog})
+    pig2 = dict(pig, scales=[4.05], nonzero_mean=[1.179], record_sha256="p2", path="/x/pig/liver-v2")
+    v2 = dict(v1, species={"pig": pig2, "dog": dog})
+    st.activate("chip", v1)
+    with pytest.raises(ValueError, match="species.pig.nonzero_mean.*species_reunit=True"):
+        st.activate("chip", v2)                                       # not by accident
+    with pytest.raises(ValueError, match="species.pig.nonzero_mean, species.pig.scales differ"):
+        st.activate("chip", v2, rebuilt=True)                         # a rebuild keeps its constants: not this
+    with pytest.raises(ValueError, match="species.pig.channels"):     # another head column is another layout
+        st.activate("chip", dict(v2, species={"pig": dict(pig2, channels=[1]), "dog": dog}), species_reunit=True)
+    with pytest.raises(ValueError, match="species.pig.ids"):          # other channels are another store
+        st.activate("chip", dict(v2, species={"pig": dict(pig2, ids=["H3K4me3"]), "dog": dog}), species_reunit=True)
+    with pytest.raises(ValueError, match="species.pig.bin"):
+        st.activate("chip", dict(v2, species={"pig": dict(pig2, bin=32), "dog": dog}), species_reunit=True)
+    with pytest.raises(ValueError, match=r"\(nonzero_mean differ\)"):  # the primary's constants are never excused
+        st.activate("chip", dict(v2, nonzero_mean=[0.9]), species_reunit=True)
+    with pytest.raises(ValueError, match=r"\(record_sha256 differ\)"):  # nor its record, without rebuilt
+        st.activate("chip", dict(v2, record_sha256="h2"), species_reunit=True)
+    with pytest.raises(ValueError, match="species.cat differ"):       # a genome more is an addition, asked apart
+        st.activate("chip", dict(v2, species=dict(v2["species"], cat=dog)), species_reunit=True)
+    step = st.state["stage_step"]
+    st.activate("chip", v2, species_reunit=True)
+    assert st.state["stores"]["chip"] == v2
+    assert st.state["store_changes"] == [dict(head="chip", genome="pig", stage_step=step, was="p1", now="p2",
+                                              scales=[[3.78], [4.05]], nonzero_mean=[[0.695], [1.179]])]
+    st.activate("chip", v2)                                           # from then on v2 is the head's store
+    with pytest.raises(ValueError):
+        st.activate("chip", v1)
+    # the primary rebuilt on its old constants and a further genome in another unit, in one restart
+    dog2 = dict(dog, nonzero_mean=[0.9], record_sha256="d2", path="/x/dog/liver-v2")
+    st.activate("chip", dict(v2, record_sha256="h2", species={"pig": pig2, "dog": dog2}), rebuilt=True, species_reunit=True)
+    assert [(c["genome"], c["was"], c["now"], c.get("nonzero_mean")) for c in st.state["store_changes"][1:]] == [
+        (None, "h1", "h2", None), ("dog", "d1", "d2", [[0.6], [0.9]])]
+
+
 def test_genomes_added_to_a_heads_store_are_taken_only_when_asked_and_only_as_additions():
     st = X.Stage(X.StagePlan(heads=["splice"]))
     mouse = dict(ids=["m"], record_sha256="m1", path="/x/mm10/s", channels=[0])
@@ -657,3 +743,10 @@ def test_strains_of_one_species_share_a_channel_the_primary_genome_lacks(tmp_pat
     assert both.consts("cpu", genome="strain2")[1].tolist() == pytest.approx([0.6, 1.2])   # its own constants there
     with pytest.raises(ValueError):                           # the order matters: strain2 comes after strain1
         X.SpeciesStores(a, {"strain2": s2, "strain1": s1})
+    # a checkpoint's stage names its columns as the live head does, so an --init matches every readout row: the
+    # shared column bears the first strain's name (named by the last, it matched nothing and started fresh, 21 Dec)
+    assert X.identity_channel_ids(both.identity) == both.ids
+    assert X.identity_channel_ids(apart.identity) == apart.ids
+    assert X.identity_channel_ids(a.identity) == a.ids                                    # no further genome
+    gap = dict(both.identity, species={"strain1": dict(both.identity["species"]["strain1"], channels=[3])})
+    assert X.identity_channel_ids(gap) == ["h1"]             # a column no genome names: the primary's ids alone

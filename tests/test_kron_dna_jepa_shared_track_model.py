@@ -20,6 +20,10 @@ from test_kron_dna_jepa_described_tracks import config
 
 BASE = "d38e6806c57ce44b709ff82f943803e7e6ea34fa"        # the trainer before the option: what "off" must equal
 SHARED_KEYS = ("blocks.", "out_norm.", "out.")
+#: What the megabase code's options add to the record of a run that uses none of them, and to its log's columns
+MEGABASE_OFF = dict(mlm_weight=0.0, mlm_mask=0.15, contact_weight=0.0, contact_width=64, contacts={}, pair_weight=0.0,
+                    pair_share=0.5, pair_grad="both", pairs={}, weight_decay=0.01, clip=1.0, d_z=6)
+MEGABASE_COLUMNS = ("mlm", "mlm_bases", "contact", "contact_pairs", "contact_r", "pair", "pair_pairs", "pair_r")
 
 
 def train(S, tmp_path, out: Path, specs: list, *more, steps: int = 4, app=None):
@@ -109,14 +113,26 @@ def test_off_the_trainer_is_the_one_before_the_option_tensor_for_tensor(S, tmp_p
     assert r0.exit_code == 0, r0.output
     now = torch.load(tmp_path / "now" / "checkpoint.pt", weights_only=False)
     before = torch.load(tmp_path / "before" / "checkpoint.pt", weights_only=False)
-    assert list(now) == list(before) and "shared_track_model" not in now
+    # (2 Jan 2027, merged with the megabase code, 8602698) three things the megabase code adds to EVERY run, and
+    # that this comparison therefore takes out before it asks for equality; nothing else may differ:
+    #  - the checkpoint's "stores" (where each store of the list is and what its record says: a resume checks it);
+    #  - the record's keys of the megabase options, each at the value that turns it off (MEGABASE_OFF);
+    #  - the log columns of the masked-base and contact terms, empty in a run that has neither.
+    assert [k for k in now if k != "stores"] == list(before) and "shared_track_model" not in now
+    assert sorted(now["stores"]) == sorted(sp["name"] for sp in specs)
     a, b = tensors(now), tensors(before)
     assert list(a) == list(b) and len(a) > 50
     assert [k for k in a if not torch.equal(a[k], b[k])] == []
     ra, rb = record_of(tmp_path / "now"), record_of(tmp_path / "before")
-    assert list(ra) == list(rb) and "shared_track_model" not in ra
-    assert {k: v for k, v in ra.items() if k != "code"} == {k: v for k, v in rb.items() if k != "code"}
-    assert (tmp_path / "now" / "metrics.csv").read_text() == (tmp_path / "before" / "metrics.csv").read_text()
+    assert {k: ra[k] for k in ra if k not in rb} == MEGABASE_OFF
+    assert [k for k in ra if k in rb] == list(rb) and "shared_track_model" not in ra
+    assert {k: v for k, v in ra.items() if k not in ("code", *MEGABASE_OFF)} == \
+        {k: v for k, v in rb.items() if k != "code"}
+    import csv
+    ma, mb = (list(csv.DictReader(open(tmp_path / d / "metrics.csv"))) for d in ("now", "before"))
+    assert len(ma) == len(mb) > 2 and [k for k in ma[0] if k not in MEGABASE_COLUMNS] == list(mb[0])
+    assert [{k: v for k, v in r.items() if k not in MEGABASE_COLUMNS} for r in ma] == mb
+    assert {r[k] for r in ma for k in MEGABASE_COLUMNS} == {""}
     # and nothing of the sources is one object: a predictor and a track encoder each
     assert not J.shared_state_differs(now["track"], now["pred"], ["liver_a"])
     assert J.shared_state_differs(now["track"], now["pred"], ["liver_a", "liver_b"])
