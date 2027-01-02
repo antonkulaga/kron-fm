@@ -985,3 +985,26 @@ Reading: text alone costs nothing measurable, so lookup vectors are not needed (
 description moves the unseen-tissue score (0.213 to 0.222); the predictor barely separates tissues. Salivary gland
 is unread; asked Astra for the go. Untested ideas that follow: a draw or loss that asks one window for two tissues
 and rewards their difference; these need Anton's yes.
+
+## 2 Jan 2027, 15:10 CET: final salivary gland readings of the text comparison (read once, Astra's go)
+
+Transfer to held-out GTEx RNA-seq; 60,000-step checkpoints; table script
+`unseen-tissue-test/final_table.py` in the scratch folder of the runs.
+
+| run | how asked | signal | tissue-specific | predicted mean of training tissues | gain over own average [95 %] |
+|---|---|---|---|---|---|
+| text alone, no lookup vector | text, no fit | 0.243 | 0.193 | 0.193 | +0.002 [-0.001, +0.005] |
+| longer text alone, no lookup vector | text, no fit | 0.254 | 0.193 | 0.194 | -0.001 [-0.007, +0.006] |
+| text in place of the tissue lookup | text, no fit | 0.229 | 0.192 | 0.193 | -0.007 [-0.010, -0.004] |
+| lookup control | fitted vector | 0.249 | 0.192 | 0.195 | -0.027 [-0.046, -0.010] |
+| full description text beside the lookups | fitted vector | 0.252 | 0.192 | 0.194 | -0.031 [-0.051, -0.014] |
+| full description with species taxonomy | fitted vector | 0.247 | 0.193 | 0.194 | -0.024 [-0.039, -0.012] |
+| longer ENCODE lines | fitted vector | 0.244 | 0.194 | 0.195 | -0.024 [-0.040, -0.010] |
+| longer ENCODE lines without the lab name | fitted vector | 0.252 | 0.192 | 0.194 | -0.032 [-0.051, -0.014] |
+| longer lines with non-human sample lines | fitted vector | 0.247 | 0.193 | 0.194 | -0.023 [-0.038, -0.011] |
+| longer lines with sample and study lines | fitted vector | 0.248 | 0.193 | 0.194 | -0.022 [-0.035, -0.009] |
+| tissue name text only | fitted vector | 0.233 | 0.192 | 0.194 | -0.028 [-0.042, -0.015] |
+| full description with species life history | failed before final scoring (job 7067288, file-system error at 41 s); reservation kept, no retry under this lock | | | | |
+
+Reading: no run predicts anything specific to salivary gland beyond its average-tissue prediction. Rows asked by
+text and rows with a fitted vector are different tests and are not ranked against each other.
