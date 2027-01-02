@@ -48,6 +48,17 @@ predictor's states are mapped to signal by that predictor's own readout:
    description with another species' text vector swapped in (with ``text_alone`` that is (b)). Intervals: the
    scored windows resampled.
 
+**A run with one track model for all described sources** (``jepa_tracks.py train --shared-track-model``; its
+record says ``shared_track_model: true``). There the unseen species is asked of THE predictor, the one every
+described source was trained through, and no donor predictor stands in for it. The model is that predictor asked
+with the unseen species' description. Beside it: the same predictor asked with each trained liver species' own
+description of its track of the same kind (averaged, and the best single one, chosen on the tenth), and, for a run
+with text vectors beside lookup vectors, the unseen track's description with another species' text vector swapped
+in (:data:`ENT_SHARED`; the two entries that compare predictors have no meaning and are left out). The states of
+all sources are in one space, so one ridge per target pooled over the trained liver species is the default
+readout (``--readout pooled``); ``--readout per-predictor`` there means one ridge per trained species and
+target, on the same predictor, each applied to the predictions made with that species in the average.
+
 Nothing is fitted on the unseen species' measurements; the only choice that reads them is the best single
 species, on the tenth. The output keeps the tissue test's two headings all the same. No output file is
 overwritten. ``--max-fit-windows`` / ``--max-test-windows`` cap the windows for a trial and are recorded.
@@ -87,6 +98,17 @@ ENT = ["model: the unseen species' own description, through every trained liver 
        "the unseen track's description with another species' text vector swapped in, averaged"]
 # the differences that are reported with intervals: (entry, the entry it is compared with)
 DIFFS = [(0, 1), (3, 2), (0, 4), (0, 5)]
+# a run with one track model for all described sources: the same places, read through THE shared predictor.
+# Entries 3 and 4 compare predictors, and there is one: they are not made
+ENT_SHARED = ["model: the shared predictor asked with the unseen species' own description",
+              "the shared predictor asked with each trained liver species' description, averaged",
+              "the shared predictor asked with the best single trained species' description, chosen on the tenth",
+              "(not made with a shared predictor: the model through one species' predictor)",
+              "(not made with a shared predictor: every predictor asked with another species' description)",
+              "the shared predictor asked with the unseen track's description, another species' text vector "
+              "swapped in, averaged"]
+DIFFS_SHARED = [(0, 1), (0, 2), (0, 5)]
+NOT_SHARED = (3, 4)
 
 
 # ------------------------------------------------------------------------------------------- pure helpers
@@ -217,9 +239,11 @@ def main(out: Path,
                                                             "vectors a drawable track has) | own-untrained (the "
                                                             "vector the vocabulary holds for the species, never "
                                                             "drawn)"),
-         readout: str = typer.Option("per-predictor", help="per-predictor (one ridge per trained species' "
-                                                           "predictor and target) | pooled (one ridge per target "
-                                                           "over all trained species' rows)"),
+         readout: str = typer.Option(None, help="per-predictor (one ridge per trained species' "
+                                                "predictor and target) | pooled (one ridge per target "
+                                                "over all trained species' rows). Default: per-predictor for a "
+                                                "run with one predictor per source, pooled for a run with a "
+                                                "shared track model (its record says shared_track_model)"),
          unclean_diagnostic: bool = typer.Option(False, help="go on when the species was not left out whole; the "
                                                              "result says it is not a reading of this test"),
          check_only: bool = typer.Option(False, help="stop after the record, the left-out check and the "
@@ -239,13 +263,17 @@ def main(out: Path,
         raise typer.BadParameter(f"{out} exists: no output is overwritten, give another name")
     if species_vector not in ("unknown", "mean-of-trained", "own-untrained"):
         raise typer.BadParameter("--species-vector is unknown, mean-of-trained or own-untrained")
-    if readout not in ("per-predictor", "pooled"):
+    if readout not in (None, "per-predictor", "pooled"):
         raise typer.BadParameter("--readout is per-predictor or pooled")
     if len(set(species_source)) != len(species_source):
         raise typer.BadParameter("--species-source: a name is given twice")
     rec = T.read_record(run)
     if not rec.get("described"):
         raise typer.BadParameter(f"{run}: the run has no described tracks")
+    # one track model for all described sources (the trainer's --shared-track-model): THE predictor is asked
+    shared = bool(rec.get("shared_track_model"))
+    readout = readout or ("pooled" if shared else "per-predictor")
+    ents, diffs_of = (ENT_SHARED, DIFFS_SHARED) if shared else (ENT, DIFFS)
     window, cell, finest = int(rec["window"]), int(rec["cell"]), int(rec["finest"])
     if score_bin % cell or window % score_bin:
         raise typer.BadParameter(f"--score-bin must be a multiple of the {cell}-base cell that divides the window")
@@ -287,6 +315,9 @@ def main(out: Path,
             continue
         if not spec.get("split"):
             raise typer.BadParameter(f"{spec['name']}: this test reads sources split by a per-base file")
+        if shared and spec["name"] not in rec.get("shared_sources", []):
+            raise typer.BadParameter(f"{spec['name']}: the run's track model is shared, and this source is not "
+                                     "among the record's shared_sources (its tracks had no descriptions)")
         src = JT.Source(spec, finest, window, cell)
         tr = J.described_tracks(spec["name"], src.table, rows_of, vocab)
         si = src.table.names.index(target_store)
@@ -391,6 +422,11 @@ def main(out: Path,
     notes = ["every source has its own predictor and its own track encoder: the unseen species has no predictor, "
              "and its DNA is read through each trained liver species' predictor, whose own species was the same in "
              "every question it was trained on"]
+    if shared:
+        notes = ["the run has one track encoder and one predictor for all its described sources "
+                 f"({len(rec.get('shared_sources', []))}): the unseen species' DNA is read through that predictor, "
+                 "asked with the unseen species' description; in training the species varied from question to "
+                 "question"]
     if not text_alone and "species" in fields:
         notes.append("the unknown-species vector (index 0) was never trained: every trained track has a species. "
                      "Neither was the vector the vocabulary holds for a left-out species (the label table keeps "
@@ -452,6 +488,16 @@ def main(out: Path,
     for n in species:
         if n in ck["sources"] or any(k.startswith(n + ".") for k in ck["pred"]):
             raise typer.BadParameter(f"{checkpoint}: it has a predictor of {n}: the source was not left out")
+    if bool(ck.get("shared_track_model")) != shared:
+        raise typer.BadParameter(f"{checkpoint}: shared_track_model is {bool(ck.get('shared_track_model'))} and "
+                                 f"the run's record says {shared}")
+    if shared:
+        if list(ck.get("shared_sources") or []) != list(rec.get("shared_sources") or []):
+            raise typer.BadParameter(f"{checkpoint}: its shared_sources are not the record's")
+        differ = J.shared_state_differs(ck["track"], ck["pred"], ck["shared_sources"])
+        if differ:
+            raise typer.BadParameter(f"{checkpoint} says its track model is shared, and the sources' weights "
+                                     f"differ: {differ[:4]}")
     dna = G.KronGenome(G.KronGenomeConfig(**ck["dna_config"]))
     dna.load_state_dict(ck["dna"])
     first = J.described_from(ck["describe"])
@@ -470,7 +516,8 @@ def main(out: Path,
             raise typer.BadParameter(f"{checkpoint}: the predictor of {n} is not asked for described tracks")
         if d_z not in (None, int(jt.d_z)):
             raise typer.BadParameter("the predictors' states differ in width")
-        preds[n], d_z = pr.to(dev).eval(), int(jt.d_z)
+        # a shared track model: one predictor object for all (the sources' copies were checked equal above)
+        preds[n], d_z = (preds[names[0]] if shared and preds else pr.to(dev).eval()), int(jt.d_z)
     del ck
     dna, first = dna.to(dev).eval(), first.to(dev).eval()
     for m in (dna, first, *preds.values()):
@@ -645,9 +692,10 @@ def main(out: Path,
         def said(at: int) -> torch.Tensor:
             """``[S, A, K, bins]``: every predictor asked every description of every track, read by its readout."""
             h = dna_state(src, at)
-            outs = []
+            outs, z = [], None
             for t, n in enumerate(names):
-                z = states(preds[n], h, asks.reshape(n_a * n_k, -1)).reshape(n_a, n_k, bins, d_z)
+                if z is None or not shared:          # a shared predictor says it once; the readouts may differ
+                    z = states(preds[n], h, asks.reshape(n_a * n_k, -1)).reshape(n_a, n_k, bins, d_z)
                 outs.append(torch.einsum("akbd,kd->akb", z, w_all[t]) + b_all[t][None, :, None])
             return torch.stack(outs)
 
@@ -681,7 +729,7 @@ def main(out: Path,
         own_r = np.where(has.cpu().numpy(), own_r, np.nan)
         best = torch.as_tensor(np.nanargmax(own_r, 0), device=dev)
 
-        per = np.zeros((len(rest), n_k, len(ENT), 5))
+        per = np.zeros((len(rest), n_k, len(ents), 5))
         grid = torch.zeros(n_s, n_a, n_k, 5, dtype=torch.float64, device=dev)
         ok_w = np.zeros(len(rest), dtype=bool)
         tick = time.time()
@@ -696,6 +744,8 @@ def main(out: Path,
                 y = y[:, chans].to(dev).T
                 grid += T.five(p, y.expand_as(p))
                 ep = entry_predictions(p, has, best, swap)
+                if shared:
+                    ep[:, NOT_SHARED] = float("nan")
                 per[i] = T.five(ep, y[:, None].expand_as(ep)).cpu().numpy()
                 if i == 9 or (i + 1) % 200 == 0:
                     print(f"  {name}: scored window {i + 1} of {len(rest)}, "
@@ -720,33 +770,37 @@ def main(out: Path,
         tracks_out = {}
         for k, r in enumerate(urows):
             rows_ = {}
-            for e, ent in enumerate(ENT):
+            for e, ent_ in enumerate(ents):
                 if not np.isfinite(point[k, e]):
                     continue
-                rows_[ent] = dict(pearson=T.num(point[k, e]), interval_95=interval(boot[:, k, e]),
+                rows_[ent_] = dict(pearson=T.num(point[k, e]), interval_95=interval(boot[:, k, e]),
                                   sums_p_t_pp_tt_pt=[float(v) for v in total[k, e]],
                                   by_part={pn: dict(windows=c_, pearson=T.num(T.pearson_of(s_[k, e], float(c_ * bins)))
                                                     if c_ > 1 else None) for pn, (c_, s_) in by_part.items()})
             diffs = {}
-            for a_, b_ in DIFFS:
+            for a_, b_ in diffs_of:
                 if np.isfinite(point[k, a_]) and np.isfinite(point[k, b_]):
-                    diffs[f"{ENT[a_]} MINUS {ENT[b_]}"] = dict(difference=T.num(point[k, a_] - point[k, b_]),
+                    diffs[f"{ents[a_]} MINUS {ents[b_]}"] = dict(difference=T.num(point[k, a_] - point[k, b_]),
                                                                interval_95=interval(boot[:, k, a_] - boot[:, k, b_]))
             ds = [t for t in range(n_s) if sp["match"][names[t]][k] >= 0]
             tracks_out[str(r.get("track"))] = dict(
                 target=r.get("target"), primary=sp["desc"][k]["primary"], scores=rows_, differences=diffs,
                 best_single_trained_species=names[int(best[k])],
-                chosen_by="Pearson, on the tenth of the unseen genome, of each trained species' predictor asked "
-                          "with its own description against the unseen species' measured signal",
+                chosen_by="Pearson, on the tenth of the unseen genome, of " + (
+                    "the shared predictor asked with each trained species' description" if shared else
+                    "each trained species' predictor asked with its own description")
+                + " against the unseen species' measured signal",
                 on_the_tenth={names[t]: T.num(own_r[t, k]) for t in ds},
-                by_predictor={names[t]: dict(
+                **{"by_trained_species" if shared else "by_predictor": {names[t]: dict(
                     unseen_species_description=T.num(grid_r[t, 0, k]), own_description=T.num(grid_r[t, 1 + t, k]),
                     other_trained_species_descriptions={names[u]: T.num(grid_r[t, 1 + u, k]) for u in ds if u != t},
                     **(dict(text_vector_swapped_in={names[u]: T.num(grid_r[t, 1 + n_s + u, k]) for u in ds})
-                       if swap else {})) for t in ds})
+                       if swap else {})) for t in ds}})
         section = dict(
             note="nothing was fitted on the unseen species' measurements: each track was asked by a description "
-                 "built from what training left, through the trained liver species' predictors, and read by "
+                 "built from what training left, through "
+                 + ("the run's one shared predictor" if shared else "the trained liver species' predictors")
+                 + ", and read by "
                  "readouts fitted on the trained species' own tracks and genomes. Only the best single trained "
                  "species was chosen with the unseen species' measured signal, on the tenth kept apart",
             tracks=tracks_out)
@@ -791,18 +845,25 @@ def main(out: Path,
                           "with its own description; pooled: one per target over all trained species' rows",
                      why_per_predictor="every source has its own predictor and track encoder, and nothing in the "
                                        "loss ties one source's track states to another's",
+                     **(dict(why_pooled="one track encoder and one predictor for all described sources: their "
+                                        "states are in one space; per-predictor here is one ridge per trained "
+                                        "species and target on that same predictor") if shared else {}),
                      inputs=d_z, alpha_grid=list(ALPHAS),
                      alpha_chosen_by="Pearson on the development part (every fifth used window of the tenth), "
                                      "then refitted on the whole tenth and frozen",
                      fitted_on=fit_rec, by_target=readout_rec),
         predictor=dict(asked="one described track at a time: ask(d) of its description d, which is "
                              "DescribedInput.asked over one track",
-                       which="the unseen species has no predictor: each trained liver species' predictor is run "
+                       shared_track_model=shared,
+                       which="the run's one predictor, shared by all described sources, is run on the unseen "
+                             "species' DNA states" if shared else
+                             "the unseen species has no predictor: each trained liver species' predictor is run "
                              "on the unseen species' DNA states",
                        reads="the last layer before the core's norm" if pre else "the DNA states after the core's norm",
                        kind=next(iter(preds.values())).kind),
         score=dict(signal="Pearson of predicted and measured log1p signal over all scored bins pooled, per track",
-                   entries=ENT, differences=[[ENT[a_], ENT[b_]] for a_, b_ in DIFFS],
+                   entries=[e_ for i_, e_ in enumerate(ents) if not (shared and i_ in NOT_SHARED)],
+                   differences=[[ents[a_], ents[b_]] for a_, b_ in diffs_of],
                    averaged="predictions are averaged over predictors (and descriptions) before the score",
                    intervals=f"95 %, {draws} resamplings of the scored windows",
                    rederive="each score is pearson_of(sums_p_t_pp_tt_pt, windows x bins_per_window)",

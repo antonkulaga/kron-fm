@@ -576,11 +576,29 @@ def train(out: Path,
                                                                     "the tissue is known through the text vector "
                                                                     "alone and an unseen tissue needs no fitting "
                                                                     "(assay, strand and species keep theirs)"),
+          shared_track_model: bool = typer.Option(
+              False, help="--describe-tracks: ONE track encoder and ONE predictor for all described sources, in "
+                          "place of one of each per source, so that a track's description alone (its species "
+                          "among the fields) tells the sources' tracks apart and the predictor can be asked for a "
+                          "species it never saw. Shared: every learned weight of the track encoder after the "
+                          "described first layer (blocks, out_norm, out) and every weight of the predictor. Still "
+                          "per source, as buffers: the columns' running statistics (inorm), desc_index, desc_sub, "
+                          "desc_weight, desc_text; and the regulariser's bank of earlier windows. A source without "
+                          "descriptions keeps its own encoder and predictor. The checkpoint's layout is the one "
+                          "it was (track['<source>.<name>'], pred['<source>.<name>']): the shared sources' keys "
+                          "of the shared parts hold the same tensors, and the checkpoint and the record say "
+                          "shared_track_model: true and name shared_sources (kron_dna.jtrack.share_track_models). "
+                          "Default: off, every tensor as before"),
+          device: str = typer.Option("cuda", help="cuda; cpu is for the script's own test on a toy model (with "
+                                                  "--dtype fp32)"),
           seed: int = 0, log_every: int = 50, eval_every: int = 500, eval_windows: int = 16,
           save_every: int = 250, keep: str = typer.Option("1000,2000,5000,10000,20000,50000", help="steps kept"),
           workers: int = 3) -> None:
-    dev = torch.device("cuda")
-    torch.cuda.init()
+    dev = torch.device(device)
+    if dev.type == "cuda":
+        torch.cuda.init()
+    elif dtype != "fp32":
+        raise typer.BadParameter("--device cpu is for a test on a toy model: it takes --dtype fp32")
     torch.manual_seed(seed)
     G.LEAN_CONV = True
     if sources:
@@ -620,6 +638,9 @@ def train(out: Path,
         raise typer.BadParameter("--drawn-store-share goes with --describe-tracks")
     if drawn_store_share is not None and not 0.0 <= drawn_store_share <= 1.0:
         raise typer.BadParameter("--drawn-store-share is a share, in [0, 1]")
+    if shared_track_model and not describe_tracks:
+        raise typer.BadParameter("--shared-track-model goes with --describe-tracks: without descriptions nothing "
+                                 "tells the sources' tracks apart")
     if (description_vectors_only or description_text_alone) and not description_vectors:
         raise typer.BadParameter("--description-vectors-only and --description-text-alone go with --description-vectors")
     if describe_tracks:                              # which sources' tracks have descriptions, and what they are
@@ -670,7 +691,11 @@ def train(out: Path,
     dna.checkpoint_core = checkpoint_core
     trk = torch.nn.ModuleDict({n: J.TrackEncoder(jts[n]) for n in names}).to(dev)       # one track encoder and
     pred = torch.nn.ModuleDict({n: J.Predictor(jts[n]) for n in names}).to(dev)        # one predictor per genome
+    #                                                  (--shared-track-model, below: one of each for the described)
     emb = J.Embedding(jts[names[0]]).to(dev)
+    # --shared-track-model: the described sources' encoders and predictors become one (the first one's weights;
+    # the others drew theirs and drop them, so every later draw is the one it would have been). Empty: off
+    shared: list = J.share_track_models(trk, pred, list(desc)) if shared_track_model else []
     first = None                                     # described tracks: one first layer for every described source
     if desc:
         first = J.DescribedInput(vocab, describe_width, track_width, describe_hidden,
@@ -724,6 +749,14 @@ def train(out: Path,
             raise typer.BadParameter(f"{ck} was trained with other drawn channels "
                                      f"({draws_of((s.get('record') or {}).get('sources') or [])}): resume needs "
                                      "the same draw, draw_by and draw_seed in --sources")
+        if bool(s.get("shared_track_model")) != shared_track_model or list(s.get("shared_sources") or []) != shared:
+            raise typer.BadParameter(
+                f"{ck} was trained " + (f"with --shared-track-model over {s.get('shared_sources')}"
+                                        if s.get("shared_track_model") else "without --shared-track-model")
+                + ": resume needs the same" + (f" (now: {shared})" if shared else ""))
+        if shared and J.shared_state_differs(s["track"], s["pred"], shared):
+            raise typer.BadParameter(f"{ck} says its track model is shared, and the sources' weights differ: "
+                                     f"{J.shared_state_differs(s['track'], s['pred'], shared)[:4]}")
         dna.load_state_dict(s["dna"]), trk.load_state_dict(s["track"]), pred.load_state_dict(s["pred"])
         emb.load_state_dict(s["emb"])
         if first is not None:
@@ -792,6 +825,8 @@ def train(out: Path,
                              **(dict(heads=track_heads) if track_kind == "kronlstm" else {})),
                   predictor=pred_entry,
                   parameters=dict(dna=n_par(dna_params), track=n_par(trk.parameters()), pred=n_par(pred.parameters())))
+    if shared:                                       # off: the record is the one it was, key for key
+        record.update(shared_track_model=True, shared_sources=shared)
     with open(out / "manifest.txt", "a") as f:
         f.write(f"code {code}, {time.strftime('%F %T')}, from step {step0}\nrecord: {json.dumps(record)}\n")
     log = open(out / "train.log", "a")
@@ -845,6 +880,12 @@ def train(out: Path,
             say(f"described tracks: {n_}: " + (f"first layer from descriptions; {desc[n_].words()}" if n_ in desc
                                                else "the linear map of all its channels, as before (no row in "
                                                     "the table, or a store with unknown cells)"))
+    if shared:
+        say(f"shared track model: one track encoder and one predictor for {len(shared)} described sources "
+            f"({', '.join(shared)}); per source stay the columns' running statistics, their descriptions' "
+            f"indices and the regulariser's bank"
+            + (f"; with their own encoder and predictor: {', '.join(n_ for n_ in names if n_ not in shared)}"
+               if len(shared) < len(names) else ""))
     for n_ in names:
         for d_ in srcs[n_].table.draws.values():
             say(f"draw: {n_}: {d_.words()}")
@@ -853,6 +894,8 @@ def train(out: Path,
         state = dict(dna_config=asdict(dcfg), jt=jt_dicts[names[0]], sources=jt_dicts, dna=dna.state_dict(),
                      track=trk.state_dict(), pred=pred.state_dict(), emb=emb.state_dict(), step=int(step),
                      record=record)
+        if shared:                                    # kron_dna.jtrack.share_track_models: the layout
+            state.update(shared_track_model=True, shared_sources=shared)
         if fuse:
             state["fuse"] = fuser.state_dict()
         if first is not None:                         # the vocabulary with the vectors: what each one stands for
@@ -973,7 +1016,15 @@ def train(out: Path,
                 f_first = first.scale_to_(float((np.array([at_[k_] for k_ in cal]) * w_).sum() / w_.sum()))
                 say(f"start: described first layer scaled by {f_first:.2f} to spread {J.FIRST_STD:.3f} per unit on "
                     f"{draw_tracks} drawn tracks (before: " + ", ".join(f"{k_} {v_:.3f}" for k_, v_ in at_.items()) + ")")
-                for k_, it in cal.items():
+                if shared:                            # one map to the shared space: scaled once, for all
+                    f_trk, at_ = J.unit_scale_shared_(
+                        trk[shared[0]].out,
+                        [track_states(k_, it[1][:2], it[2][:2], drawn=it[-1][:2])[1] for k_, it in cal.items()],
+                        [srcs[k_].share for k_ in cal])
+                    say(f"start: the shared track encoder's state scaled by {f_trk:.2f} to spread 1 on average "
+                        f"over its sources, each by its share (before: "
+                        + ", ".join(f"{k_} {v_:.3f}" for k_, v_ in zip(cal, at_)) + ")")
+                for k_, it in cal.items() if not shared else ():
                     f_trk = J.unit_scale_(trk[k_].out, track_states(k_, it[1][:2], it[2][:2], drawn=it[-1][:2])[1])
                     say(f"start: {k_}: track state scaled by {f_trk:.2f} to spread 1")
                 cal.clear()
@@ -1166,6 +1217,7 @@ def train(out: Path,
     def drew_words(k_: bool) -> str:
         return f"{drew[k_][1] / drew[k_][0]:.1f} ({drew[k_][0]} windows)" if drew[k_][0] else "none"
 
+    peak_gb = lambda: torch.cuda.max_memory_allocated() / 2 ** 30 if dev.type == "cuda" else 0.0     # noqa: E731
     step = step0
     for step in range(step0 + 1, steps + 1):
         ta = time.time()
@@ -1208,7 +1260,7 @@ def train(out: Path,
                 f"{row['level_dna']:.3f}/{row.get('level_trk', float('nan')):.3f}, cov "
                 f"{row['cov_dna']:.3f}/{row.get('cov_trk', float('nan')):.3f}, sadl "
                 f"{row.get('sadl_dna', 0):.4f}/{row.get('sadl_trk', 0):.4f}), {t_step / m:.2f} s a step + "
-                f"{t_data / m:.2f} s waiting for data, {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB peak"
+                f"{t_data / m:.2f} s waiting for data, {peak_gb():.1f} GB peak"
                 + (f"; tracks shown in {shown[0]} of {step - step0} steps, {shown[1] / max(step - step0, 1):.2f} "
                    f"of the columns on average" if fuse else "")
                 + (f"; readout {row['readout']:.4f} on {row['readout_columns']:.0f} hidden columns"

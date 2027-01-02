@@ -1285,6 +1285,89 @@ class Predictor(nn.Module):
         return z
 
 
+# ------------------------------------------------------------------------- one track model for every described source
+
+SHARED_TRACK_PARTS = ("blocks", "out_norm", "out")    # a described track encoder's learned weights: everything
+#                                                       after the first layer, which is the run's DescribedInput
+
+
+def share_track_models(track: nn.ModuleDict, pred: nn.ModuleDict, names) -> list:
+    """``--shared-track-model``: the described sources ``names`` get ONE track encoder and ONE predictor, so that
+    a track's description alone (its species among the fields) tells the sources' tracks apart, and the predictor
+    can be asked for a species whose source it never saw.
+
+    Done by sharing the modules, in place: every learned weight of a described track encoder
+    (:data:`SHARED_TRACK_PARTS`: its blocks, its last norm and its map to ``d_z``; the first layer is the run's
+    :class:`DescribedInput`, already one for all) becomes the first name's, and ``pred[n]`` becomes the first
+    name's :class:`Predictor`, the same object. What a source's table alone decides stays that source's, as
+    buffers of its own :class:`TrackEncoder`: the running statistics of its columns (``inorm.mean``,
+    ``inorm.var``), what the first layer needs to know of each column (``desc_index``, ``desc_sub``,
+    ``desc_weight``, ``desc_text``) and which columns are signed. None of them is a learned weight.
+
+    The checkpoint's layout does not change, so everything that reads ``track["<source>.<name>"]`` and
+    ``pred["<source>.<name>"]`` reads a shared run as it reads any other: every shared source's keys are there,
+    and those of the shared parts hold the same tensors (saved once: ``torch.save`` stores a tensor that several
+    keys share one time). :func:`shared_state_differs` checks that of a loaded checkpoint. A source that is not
+    in ``names`` (its tracks have no descriptions) keeps its own encoder and predictor.
+
+    Returns ``names`` as a list: what the checkpoint and the record name as ``shared_sources``."""
+    names = list(names)
+    if not names:
+        raise ValueError("a shared track model needs at least one described source")
+    lead = names[0]
+    shapes = lambda m: {k: tuple(v.shape) for k, v in m.state_dict().items()}                    # noqa: E731
+    for n in names:
+        if not getattr(track[n], "described", False) or not getattr(pred[n], "asks", False):
+            raise ValueError(f"a shared track model is for described sources: the tracks of {n} have no "
+                             "descriptions")
+        if track[n].kind != track[lead].kind or pred[n].kind != pred[lead].kind:
+            raise ValueError(f"{n} and {lead} have track encoders or predictors of different kinds")
+        for part in SHARED_TRACK_PARTS:
+            if shapes(getattr(track[n], part)) != shapes(getattr(track[lead], part)):
+                raise ValueError(f"the track encoders of {n} and {lead} differ in the shape of {part}")
+        if shapes(pred[n]) != shapes(pred[lead]):
+            raise ValueError(f"the predictors of {n} and {lead} differ in shape")
+    for n in names[1:]:
+        for part in SHARED_TRACK_PARTS:
+            setattr(track[n], part, getattr(track[lead], part))
+        pred[n] = pred[lead]
+    return names
+
+
+def shared_state_differs(track_state: dict, pred_state: dict, names) -> list:
+    """Of a saved shared track model (:func:`share_track_models`): the keys under which a source of ``names``
+    holds another value than the first of them, where all must hold the same. Empty: the checkpoint is what a
+    shared run saves. A key a source lacks is named too."""
+    names = list(names)
+    lead, out = names[0], []
+    for state, shared in ((track_state, lambda k: k.split(".", 1)[0] in SHARED_TRACK_PARTS), (pred_state, None)):
+        mine = {k[len(lead) + 1:]: v for k, v in state.items() if k.startswith(lead + ".")}
+        for k, v in mine.items():
+            if shared is not None and not shared(k):
+                continue
+            for n in names[1:]:
+                w = state.get(f"{n}.{k}")
+                if w is None or w.shape != v.shape or not torch.equal(w, v):
+                    out.append(f"{n}.{k}")
+    return out
+
+
+@torch.no_grad()
+def unit_scale_shared_(linear: nn.Linear, zs: list, weights=None) -> tuple[float, list]:
+    """:func:`unit_scale_` for a map that several sources share: ``zs`` holds each source's output of it, and
+    ``linear`` is rescaled once, so that the weighted mean over the sources of each one's mean spread over
+    dimensions is 1 (``weights``: how often a step draws each; equal without). Returns the factor and the
+    sources' spreads before it."""
+    spreads = [float(z.reshape(-1, z.shape[-1]).float().std(0).mean()) for z in zs]
+    w = np.ones(len(spreads)) if weights is None else np.asarray(weights, dtype=np.float64)
+    f = 1.0 / max(float((np.asarray(spreads) * w).sum() / w.sum()), 1e-6)
+    linear.weight.mul_(f)
+    if linear.bias is not None:
+        linear.bias.mul_(f)
+    return f, spreads
+
+
+
 class Readout(nn.Module):
     """Per cell: DNA state -> the normalised value of every track column (:meth:`TrackEncoder.normalised`).
 
@@ -2300,11 +2383,15 @@ def pick_by_focus(scores: list[float], rng: np.random.Generator, floor: float = 
 
 
 def save_checkpoint(path: str | Path, *, dna_config: dict, jt: JTrackConfig, dna, track, pred, emb, step: int,
-                    optimizer=None, record: dict | None = None, first=None) -> None:
+                    optimizer=None, record: dict | None = None, first=None, shared=None) -> None:
     """``first``: the run's :class:`DescribedInput` (described tracks); saved under ``describe`` with its
-    vocabulary (:func:`described_state`), so the checkpoint says what its description vectors stand for."""
+    vocabulary (:func:`described_state`), so the checkpoint says what its description vectors stand for.
+    ``shared``: the sources of a shared track model (:func:`share_track_models`); the checkpoint then says
+    ``shared_track_model: True`` and names them under ``shared_sources``."""
     state = dict(dna_config=dna_config, jt=jt.to_dict(), dna=dna.state_dict(), track=track.state_dict(),
                  pred=pred.state_dict(), emb=emb.state_dict(), step=int(step), record=record or {})
+    if shared:
+        state.update(shared_track_model=True, shared_sources=list(shared))
     if first is not None:
         state["describe"] = described_state(first)
     if optimizer is not None:
