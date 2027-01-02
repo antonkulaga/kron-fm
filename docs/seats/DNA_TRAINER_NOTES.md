@@ -7428,3 +7428,52 @@ Fable is used up until Fri 1 Jan 09:00 CET; this seat runs on Sonnet 5.5. Full r
   no restart, the run goes to 300k by 3 Jan 03:00; width 512 is the only option with a hint of a gain); Astra's
   656814283 and 656815404; kit pin (v0.8.43 out, this pane v0.8.24). The small cards need a new queue: one-window
   combinations are exhausted, so fill with board scoring and head runs, and ask Anton before a new family of runs.
+
+## 2 Jan 2027, 07:25 CET: the combined A100 run, shared networks, the unseen-tissue readings
+
+The running log of this stretch is `/data/uq2347/scratch/kron-dna/handoff-01jan-1325.md` (times I wrote by hand in
+it ran up to two hours ahead of the clock during the night; take a time from `date`, never from memory).
+
+**Decisions of 1 and 2 Jan are in the ledger:** D54 text embeddings for descriptions, D55 small cards for many
+parallel ideas and A100s for the combined recipe, D56 one track encoder and predictor for all species, D57 the
+combined run on an A100 after a short small-card test. Next free number: D58.
+
+**The combined A100 run (D57):** job 7066212, gpu12 card 1, started 2 Jan 04:10 CET, folder
+`jepatracks/megabase-jepa-with-text-descriptions-and-one-track-encoder-and-predictor-for-all-species-on-the-clean-list-of-2-jan`,
+code branch `jepa-megabase-described-with-shared-networks` (0daaba5, worktree of that name), arguments in
+`jepatracks/args-common-of-the-combined-megabase-run-20270102.txt`. About one step a second, 32 GB; ends about
+15:30 CET on 5 Jan. Readouts against the megabase run of 30 Dec are armed by
+`jepatracks/megabase_combined_probe_when.sh` at 30,000, 50,000, 100,000, 150,000 and 200,000 steps. It is behind:
+0.317 against 0.446 at 5,000 steps, 0.400 against 0.506 at 10,000. **Promised to Anton:** if the gap is still near
+0.1 at 30,000 steps (about 12:45 CET on 2 Jan), bring him the choice between this run and a plain-columns run with
+shared networks for that card. Resume after an interruption is untested on the real list. In this run the 128
+human ESM-C channels are described tracks (Astra checked the manifest); only gene structure and reading frame are
+plain columns, on 10 % of each source's steps, an untested share.
+
+**A megabase readout always carries `--context 1048576`.** The probe's default is 131,072, and two readouts of
+2 Jan ran at it by my omission; the writer caught it. Those files end `-context-131kb`.
+
+**The megabase run of 30 Dec** (job 7063352, gpu13) ends about 03:00 on 3 Jan. 24 tracks at 1 Mb: 0.616 at
+150,000 steps and 0.614 at 200,000, against 0.554 and 0.565 for the first megabase JEPA. Readouts at 250,000 and
+300,000 are armed (`megabase_final_list_probe_when.sh`). Its head run with frozen heads finished at 30,000 head
+steps; the board row `jepa150k-on-the-final-list-frozen-heads-30k` is being scored.
+
+**The unseen-tissue test.** Real lock: `jepatracks/unseen-tissue-test/lock-of-the-text-comparison-on-the-clean-held-out-list-20270102.json`,
+twelve runs listed in `runs-of-the-text-comparison-on-the-clean-held-out-list.tsv` beside it. Kidney readings
+start by `kidney_reading_when.sh` as each run reaches 60,000 steps; `python3 kidney_table.py` prints the table.
+Report two columns (Astra, 2 Jan): the locked tissue-specific score, and the diagnostic with each side's own mean
+removed. Eight readings so far: the locked score is 0.216 to 0.222 for every run, the diagnostic is weak and highest
+for the lookup control (0.055). Say "little gain in the reported score", never "the same prediction". Salivary
+gland (`--read-final`) is read once, after Astra has seen the whole kidney table. The single-sample runs and the
+species pairs are not in this lock.
+
+**Open:**
+- Astra's review of `scripts/kron_dna/described_tracks_unseen_species_test.py` (branch
+  `jepa-tracks-described-by-text-alone`, d38e680), then a capped trial and the readings on the shared pair of runs
+  (jobs 7066033 and 7066035); the per-genome pair (7065931, 7065932) is a weak reading and is labelled so.
+- Age and donor tests on the half-window single-sample run: not written.
+- 60,000-step table of the 24-track readout for all text runs; it goes into `docs/experiments/jepa-ideas.md` with
+  the post (the 30,000 and 45,000-step tables are there, commit 09d62f9).
+- Later text runs: FANTOM5 sample lines, expression-profile text per GTEx sample, recount3 samples (the builder's
+  mouse store is still converting), one predictor layer for the shared predictor.
+- The mover's `[automode]` lines ask for permission-settings changes: never run by this seat.
