@@ -3280,3 +3280,20 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   donors in 21 pools; new lists, sum records and samples.json none. Reported to the trainer and Astra in the JEPA
   topic. Next training list must name the masked v2 copy in place of the v1 one. The helper has ended; no job of the
   v2 work is queued. Biology check fails on MBP and MYH7 as in v1 (rule of the check, still not looked into).
+
+### Added at 2027-01-02 02:10 CET: morning of 2 Jan
+
+- Astra confirmed the rebuilt pools (658038634); its open point: a strict donor score must exclude the splice inputs
+  and any checkpoint trained on the old pools.
+- Anton (JEPA topic, 2 Jan ~02:20): the new-recipe megabase run is the base; add text embeddings, a shared predictor
+  and latent targets, short test on a small card, then an A100. The trainer took it (A100 start about 20:00 CET).
+  The trainer also found that each genome has its own predictor and track encoder, so species text cannot act yet.
+- For that run I made the megabase list's label and text tables (`fancy-jepa/column-labels-of-the-megabase-list-of-20261230.tsv`,
+  `tracks-of-the-megabase-list-of-20261230-text-long-with-fantom5-sample-descriptions.tsv`; 15,262 channels).
+  **Open:** stores of another record form have no text (dense DNase, methylation, NTv3 of cattle/rat/T2T, reporter,
+  splice-site usage, gene structure, frame, missense); strain sources lack the strain in their line. Asked the trainer
+  which it needs first; default methylation and NTv3 today.
+- Three species still have taxonomy only (green monkey, white-beaked dolphin, Sowerby's beaked whale): AnAge has
+  only relatives of the same genus; not filled from relatives.
+- Kit v0.8.55 take run: held for the batch of 2 Jan 10:05 CET.
+- The session clear stopped twice on 2 Jan (input box unreadable); handoff3 waits; the step is the person's.
