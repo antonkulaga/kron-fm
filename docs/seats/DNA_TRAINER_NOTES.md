@@ -7477,3 +7477,11 @@ species pairs are not in this lock.
 - Later text runs: FANTOM5 sample lines, expression-profile text per GTEx sample, recount3 samples (the builder's
   mouse store is still converting), one predictor layer for the shared predictor.
 - The mover's `[automode]` lines ask for permission-settings changes: never run by this seat.
+
+## 2 Jan 2027, 10:25 CET: reset at 300,000 tokens
+
+The handoff for the next session is `/data/uq2347/scratch/kron-dna/handoff-02jan-1020.md` (also handed by
+`hand.sh`). It lists what Anton waits for: the combined A100 run's readout at 30,000 steps (about 12:45 CET) and
+the choice I promised him if it is still about 0.1 behind; the last four kidney readings and then salivary
+gland; the exploratory species readings after 16:00 CET. The species test script as Astra reviewed it is f1724f4
+on `jepa-one-predictor-for-all-species`.

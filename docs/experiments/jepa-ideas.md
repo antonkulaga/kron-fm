@@ -910,3 +910,17 @@ a gain over the average within one run tests the matching description, two runs 
 
 Idea not yet tried: since the predictor barely separates tissues, a loss term or a draw that asks the same window
 for two tissues and rewards the difference between them (today 25 % of questions are single-track).
+
+## 2 Jan 2027, 10:25 CET: shared networks and single samples on the 24 tracks
+
+Sharing the track encoder and predictor across species costs nothing on the 24 tracks at 30,000 steps (opossum and
+cat left out of all four runs; noise about 0.02):
+
+| tracks named by | one network per genome | one network for all species |
+|---|---|---|
+| learned labels | 0.403 | 0.396 |
+| text alone, with species life history | 0.388 | 0.400 |
+
+Single GTEx samples described by their long text, at 60,000 steps: 0.436 with samples as drawn (about three a
+window) and 0.424 with half of each window reserved for them, against 0.417 for their control, the run with the
+longer ENCODE lines. Both are within noise of it. The age and donor tests on these runs are not written yet.
