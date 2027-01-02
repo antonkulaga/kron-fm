@@ -3339,3 +3339,4 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   correction): converted today ~15:30, tables Sunday ~04:30, checks ~09:00, finite ~22:00.
   Not done by the helper: bulk filter not validated by hand; mouse biology check untried on real data (AUC 0.90).
 - 2027-01-02 07:13: mouse conversion 42 of 200 parts at 07:12 (about 15 an hour, no failure); estimate corrected in the JEPA topic: converted ~17:30, tables Sunday ~06:30, checks ~11:00. Kit v0.8.58 take run, held for the 10:05 batch.
+- 2027-01-02 09:48: mouse recount3 download finished: all 200 fetch tasks of 7066203 COMPLETED (about 09:50). Conversion continues (79 of 200 at 09:38).
