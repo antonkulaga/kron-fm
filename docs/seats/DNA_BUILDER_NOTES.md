@@ -3324,3 +3324,10 @@ Work folder: `$SCRATCH/kron-dna-build/recount3-gtex-store/` (STATE.md has the li
   symbols upper-cased, as the model card says). The trainer keeps single GTEx samples out of the first combined run.
 - Context passed 300,000 tokens again at about 02:40 on 2 Jan; the clear stops on the unreadable input box, so a
   fresh handoff is written and the step is the person's.
+- 2027-01-02 04:19: mouse recount3 store: selection done (20,000 samples, 7,182 studies, rule at most 4 a study),
+  full fetch array 7066203 running with convert lanes and an automatic tail (see its STATE.md, "FULL FETCH" and
+  "IF A PART FAILS"). **Estimate posted for Anton** in the JEPA topic: cells today 17:00 to 19:00, tables Sunday 08:00,
+  record and checks Sunday 13:00, finite check Monday 02:00. Correct it there when the 8-stream rate is known.
+  recount3 mouse total is 417,948 (not 417,966).
+- Kit: ran the take of v0.8.57 for this worktree at about 04:20; its output listed auto-mode rule refills, which I did
+  not apply (permission rules are not mine to change; the tooling seat's).
